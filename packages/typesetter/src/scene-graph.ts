@@ -129,10 +129,32 @@ export type LayoutCursor = {
 
 const CURSOR_WIDTH = 1;
 
+// The extent of a selection within a row, relative to the row's origin on its
+// baseline. `top` is negative above the baseline.
+type SelectionBounds = {
+  x: number;
+  width: number;
+  top: number;
+  bottom: number;
+};
+
+const makeSelectionRect = (bounds: SelectionBounds): Rect => ({
+  type: 'rect',
+  x: bounds.x,
+  y: bounds.top,
+  width: bounds.width,
+  height: bounds.bottom - bounds.top,
+  fill: 'Highlight',
+  stroke: 'none',
+  style: {},
+});
+
 const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   const pen = { x: 0, y: 0 };
 
-  const selectionBoxes: Rect[] = [];
+  // The extent of the selected nodes in this row, if any. The selection is
+  // drawn as a single rectangle covering all of them.
+  let selectionBounds: SelectionBounds | null = null;
 
   const children: Node[] = [];
 
@@ -251,22 +273,25 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
       }
 
       if (isSelection && layer === 'selection') {
-        const yMin = -Math.max(Layout.getHeight(node), ascent);
-
-        const height = Math.max(
-          Layout.getHeight(node) + Layout.getDepth(node),
-          fontSize,
-        );
-
-        // Draw the cursor.
-        selectionBoxes.push({
-          type: 'rect',
-          x: pen.x,
-          y: yMin,
-          width: Layout.getWidth(node),
-          height: height,
-          style: {},
-        });
+        // `getHeight` and `getDepth` include the node's shift, e.g. the
+        // axis-height shift of a fraction.
+        const top = -Layout.getHeight(node);
+        const bottom = Layout.getDepth(node);
+        const width = Layout.getWidth(node);
+        if (selectionBounds) {
+          selectionBounds.width += width;
+          selectionBounds.top = Math.min(selectionBounds.top, top);
+          selectionBounds.bottom = Math.max(selectionBounds.bottom, bottom);
+        } else {
+          // The rectangle is never shorter than the cursor, so that short
+          // content, e.g. a '-', still gets a full-height highlight.
+          selectionBounds = {
+            x: pen.x,
+            width,
+            top: Math.min(-ascent, top),
+            bottom: Math.max(fontSize - ascent, bottom),
+          };
+        }
       }
 
       const advance = Layout.getWidth(node);
@@ -429,15 +454,12 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
     cancelRegion = null;
   }
 
-  // Draw the selection.
-  if (layer === 'selection') {
-    for (const selectionBox of selectionBoxes) {
-      children.unshift({
-        ...selectionBox,
-        fill: 'Highlight',
-        stroke: 'none',
-      });
-    }
+  // Draw the selection behind the content of this row.
+  // TypeScript doesn't see the assignments in the forEach callbacks above, so
+  // it narrows `selectionBounds` to `null` here. Widen it again.
+  const finalSelectionBounds = selectionBounds as SelectionBounds | null;
+  if (finalSelectionBounds !== null && layer === 'selection') {
+    children.unshift(makeSelectionRect(finalSelectionBounds));
   }
 
   return {
