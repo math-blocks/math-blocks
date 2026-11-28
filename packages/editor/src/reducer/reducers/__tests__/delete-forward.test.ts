@@ -98,6 +98,88 @@ describe('Delete', () => {
     expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 1));
   });
 
+  describe('nodes with several parts', () => {
+    // x_{i}^{2} y: the subsup is at index 1, its subscript is [1, 0] and its
+    // superscript is [1, 1].
+    const subsupRow = (): State['row'] =>
+      b.row([b.char('x'), b.subsup([b.char('i')], [b.char('2')]), b.char('y')]);
+
+    it('puts the cursor after the subscript at the end of the subscript', () => {
+      const state: State = {
+        row: subsupRow(),
+        selection: SelectionUtils.makeSelection([1, 0], 1),
+        selecting: false,
+      };
+
+      const newState = reducer(state, action);
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([b.char('x'), b.char('i'), b.char('2'), b.char('y')]),
+      );
+      expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 2));
+    });
+
+    it('puts the cursor after the superscript at the end of the superscript', () => {
+      const state: State = {
+        row: subsupRow(),
+        selection: SelectionUtils.makeSelection([1, 1], 1),
+        selecting: false,
+      };
+
+      const newState = reducer(state, action);
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([b.char('x'), b.char('i'), b.char('2'), b.char('y')]),
+      );
+      expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 3));
+    });
+
+    it('skips a missing subscript', () => {
+      const state: State = {
+        row: b.row([b.char('x'), b.subsup(undefined, [b.char('2')])]),
+        selection: SelectionUtils.makeSelection([1, 1], 1),
+        selecting: false,
+      };
+
+      const newState = reducer(state, action);
+
+      expect(newState.row).toEqualEditorNode(b.row([b.char('x'), b.char('2')]));
+      expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 2));
+    });
+
+    it('puts the cursor after the cell it was in, in a matrix', () => {
+      const matrix = b.matrix(
+        [
+          b.row([b.char('a')]),
+          b.row([b.char('b')]),
+          b.row([b.char('c')]),
+          b.row([b.char('d')]),
+        ],
+        2,
+        2,
+      );
+      const state: State = {
+        row: b.row([matrix, b.char('z')]),
+        selection: SelectionUtils.makeSelection([0, 1], 1),
+        selecting: false,
+      };
+
+      const newState = reducer(state, action);
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([
+          b.char('a'),
+          b.char('b'),
+          b.char('c'),
+          b.char('d'),
+          b.char('z'),
+        ]),
+      );
+      // Between the second cell's contents and the third's.
+      expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 2));
+    });
+  });
+
   it('does nothing at the end of the top-level row', () => {
     const state: State = {
       row: b.row([b.char('x')]),
