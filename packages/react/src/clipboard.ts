@@ -104,16 +104,18 @@ export const selectionToClipboard = (
 
 /**
  * Puts the content on the clipboard in place of what the browser would copy.
- * Call it from a `copy` event handler.
+ * Call it from a `copy` or `cut` event handler. Returns false when the event
+ * has no clipboard to write to.
  */
 export const writeToClipboard = (
   e: ClipboardEvent,
   content: ClipboardContent,
-): void => {
+): boolean => {
   if (!e.clipboardData) {
-    return;
+    return false;
   }
   e.clipboardData.setData('text/plain', content.text);
   e.clipboardData.setData('text/html', content.html);
   e.preventDefault();
+  return true;
 };

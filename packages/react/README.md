@@ -105,6 +105,14 @@ TODO:
 - Selection
 - Click to position cursor
 
+### Copying and cutting
+
+Copying a selection in the editor (Ctrl+C, or Cmd+C on macOS) puts it on the
+clipboard the way `MathRenderer` does: as TeX in `text/plain` and as MathML in
+`text/html`. Cutting (Ctrl+X or Cmd+X) copies the selection and then deletes
+it, as Backspace would, in one undo step. A read-only editor can be copied
+from but not cut from.
+
 ### Keyboard shortcuts
 
 `MathEditor` has keyboard shortcuts that follow the platform's own text
