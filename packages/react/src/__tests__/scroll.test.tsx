@@ -312,6 +312,54 @@ describe('MathEditor scroll to cursor', () => {
     expect(onCursorMove).not.toHaveBeenCalled();
   });
 
+  test('getting narrower scrolls to the cursor, but getting taller does not', () => {
+    // jsdom has no ResizeObserver. This one lets the test say when the
+    // scroller resized.
+    const callbacks: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          callbacks.push(callback);
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    const resize = (): void => {
+      act(() => {
+        for (const callback of callbacks) {
+          callback();
+        }
+      });
+    };
+    try {
+      const { scroller, press, cursor } = setup();
+      press('End', { ctrlKey: true });
+      const wide = scroller.scrollLeft;
+
+      // As if the user scrolled away from the cursor, then the editor got
+      // taller but not wider: nothing changes.
+      scroller.scrollLeft = 0;
+      resize();
+      expect(scroller.scrollLeft).toBe(0);
+      scroller.scrollLeft = wide;
+
+      // The editor gets narrower, which would put the cursor past its right
+      // edge.
+      const narrow = WIDTH / 2;
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(
+        narrow,
+      );
+      resize();
+      const margin = getCursorMargin(FONT_SIZE, narrow);
+      expect(scroller.scrollLeft).toBeGreaterThan(wide);
+      expect(cursor().right - scroller.scrollLeft).toBeCloseTo(narrow - margin);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test('a new font size scrolls to the cursor', () => {
     const { scroller, press, rerender, expectCursorInView } = setup();
     press('End', { ctrlKey: true });

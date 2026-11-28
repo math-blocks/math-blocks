@@ -63,8 +63,8 @@ type Props = {
 
   // What the editor does when its math is wider than the editor:
   // - 'scroll' (the default): the editor is no wider than its container and
-  //   the math scrolls sideways inside it. After each change the editor
-  //   scrolls just enough to keep the cursor, or the moving end of a
+  //   the math scrolls sideways inside it. After each change, and when its
+  //   width changes, the editor scrolls just enough to keep the cursor, or the moving end of a
   //   selection, in view. The math can also be scrolled with a trackpad,
   //   Shift + mouse wheel, a scrollbar or a swipe, without moving the cursor.
   // - 'visible': the editor grows to fit its math, even past its container,
@@ -400,30 +400,39 @@ export const MathEditor = (props: Props): React.ReactNode => {
   // neither, such as focusing the editor, leave the scroll position alone, so
   // that it stays where the user scrolled it.
   const { cursor } = scene;
-  useLayoutEffect(() => {
+  const offset = getSceneOffset(scene);
+
+  // Scrolls just enough to show the cursor, with a margin, in 'scroll' mode.
+  // It's rebuilt each render so that it sees the latest cursor.
+  const scrollToCursor = (): void => {
     const scroller = scrollerRef.current;
-    const svg = svgRef.current;
-    if (!cursor || !scroller || !svg) {
+    if (overflow !== 'scroll' || !cursor || !scroller) {
       return;
     }
-    const offset = getSceneOffset(scene);
-
-    if (overflow === 'scroll') {
-      // The SVG is the scroller's only content, so the cursor's position in
-      // the SVG is its position in the scroller's content.
-      const start = offset.x + cursor.x;
-      const end = start + cursor.width;
-      const { clientWidth } = scroller;
-      const scrollLeft = getScrollLeftToShow(
-        { scrollLeft: scroller.scrollLeft, clientWidth },
-        start,
-        end,
-        getCursorMargin(fontSize, clientWidth),
-      );
-      if (scrollLeft !== scroller.scrollLeft) {
-        scroller.scrollLeft = scrollLeft;
-      }
+    // The SVG is the scroller's only content, so the cursor's position in the
+    // SVG is its position in the scroller's content.
+    const start = offset.x + cursor.x;
+    const end = start + cursor.width;
+    const { clientWidth } = scroller;
+    const scrollLeft = getScrollLeftToShow(
+      { scrollLeft: scroller.scrollLeft, clientWidth },
+      start,
+      end,
+      getCursorMargin(fontSize, clientWidth),
+    );
+    if (scrollLeft !== scroller.scrollLeft) {
+      scroller.scrollLeft = scrollLeft;
     }
+  };
+  const scrollToCursorRef = useRef(scrollToCursor);
+  scrollToCursorRef.current = scrollToCursor;
+
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    if (!cursor || !svg) {
+      return;
+    }
+    scrollToCursor();
 
     const onCursorMove = onCursorMoveRef.current;
     if (onCursorMove) {
@@ -439,8 +448,8 @@ export const MathEditor = (props: Props): React.ReactNode => {
         height: cursor.height,
       });
     }
-    // scene is left out: it's new on every render. The cursor's position
-    // stands in for it.
+    // scene, offset and scrollToCursor are left out: they're new on every
+    // render. The cursor's position stands in for them.
     // oxlint-disable-next-line react/exhaustive-deps
   }, [
     state,
@@ -451,6 +460,30 @@ export const MathEditor = (props: Props): React.ReactNode => {
     cursor?.width,
     cursor?.height,
   ]);
+
+  // When the editor gets narrower or wider, e.g. because the window was
+  // resized, scroll to the cursor again so that it doesn't end up past an
+  // edge. Changes to the height alone, such as a fraction making the math
+  // taller, leave the scroll position alone.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (
+      overflow !== 'scroll' ||
+      !scroller ||
+      typeof ResizeObserver === 'undefined'
+    ) {
+      return;
+    }
+    let width = scroller.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (scroller.clientWidth !== width) {
+        width = scroller.clientWidth;
+        scrollToCursorRef.current();
+      }
+    });
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [overflow]);
 
   const classNames: Record<string, boolean> = {
     [styles.container]: true,

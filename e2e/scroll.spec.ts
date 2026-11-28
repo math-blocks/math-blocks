@@ -158,6 +158,23 @@ test('Home and End scroll to the cursor', async ({ page }) => {
   await expectCaretInside(editor);
 });
 
+test('getting narrower keeps the cursor in view', async ({ page }) => {
+  const container = section(page, 'scroll');
+  const editor = editorIn(container);
+  const scroller = scrollerOf(editor);
+  await editor.click();
+  await moveToEnd(page);
+  await expectCaretInside(editor);
+  const before = await scrollLeft(scroller);
+
+  // Narrow the editor's row, as a narrower window or flex parent would.
+  await container.locator('> div').evaluate((row) => {
+    (row as HTMLElement).style.width = '180px';
+  });
+  await expect.poll(() => scrollLeft(scroller)).toBeGreaterThan(before);
+  await expectCaretInside(editor);
+});
+
 test('a new row scrolls to the cursor', async ({ page }) => {
   const container = section(page, 'scroll');
   const editor = editorIn(container);
