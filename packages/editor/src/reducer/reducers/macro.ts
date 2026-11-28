@@ -25,14 +25,9 @@ export const startMacro = (state: State): State => {
   const { focus } = selection;
   const { start, end } = SelectionUtils.getPathAndRange(selection);
 
-  const newRow = PathUtils.updateRowAtPath(row, focus.path, (node) => {
-    const beforeSelection = node.children.slice(0, start);
-    const afterSelection = node.children.slice(end);
-    return {
-      ...node,
-      children: [...beforeSelection, newNode, ...afterSelection],
-    };
-  });
+  const newRow = PathUtils.spliceRowAtPath(row, focus.path, start, end, () => [
+    newNode,
+  ]);
 
   if (newRow === row) {
     return state;
@@ -91,20 +86,15 @@ export const completeMacro = (
           return state;
         }
 
-        const newRow = PathUtils.updateRowAtPath(
+        const newNode = isAccentType(macroString)
+          ? b.accent([], macroString)
+          : b.char(macroValue);
+        const newRow = PathUtils.spliceRowAtPath(
           state.row,
           grandparentPath,
-          (node) => {
-            const newNode = isAccentType(macroString)
-              ? b.accent([], macroString)
-              : b.char(macroValue);
-            const beforeMacro = node.children.slice(0, index);
-            const afterMacro = node.children.slice(index + 1);
-            return {
-              ...node,
-              children: [...beforeMacro, newNode, ...afterMacro],
-            };
-          },
+          index,
+          index + 1,
+          () => [newNode],
         );
 
         if (newRow !== state.row) {

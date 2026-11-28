@@ -49,25 +49,11 @@ export const insertChar = (state: State, char: string): State => {
     }
   }
 
-  const newRow = PathUtils.updateRowAtPath(row, path, (node) => {
-    const beforeSelection = node.children.slice(0, start);
-    const afterSelection = node.children.slice(end);
-
-    if (composedChar) {
-      return {
-        ...node,
-        children: [
-          ...beforeSelection.slice(0, -1),
-          composedChar,
-          ...afterSelection,
-        ],
-      };
-    }
-    return {
-      ...node,
-      children: [...beforeSelection, newNode, ...afterSelection],
-    };
-  });
+  // A composed char, such as '≤' from '<' and '=', replaces the char before
+  // the cursor.
+  const newRow = composedChar
+    ? PathUtils.spliceRowAtPath(row, path, start - 1, end, () => [composedChar])
+    : PathUtils.spliceRowAtPath(row, path, start, end, () => [newNode]);
 
   if (newRow === row) {
     console.log('row update failed');

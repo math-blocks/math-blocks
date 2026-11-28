@@ -13,15 +13,13 @@ export const frac = (state: State): State => {
   if (!SelectionUtils.isCollapsed(selection)) {
     const { start, end } = SelectionUtils.getPathAndRange(selection);
 
-    const newRow = PathUtils.updateRowAtPath(row, focus.path, (node) => {
-      const beforeSelection = node.children.slice(0, start);
-      const afterSelection = node.children.slice(end);
-      const frac = b.frac(node.children.slice(start, end), []);
-      return {
-        ...node,
-        children: [...beforeSelection, frac, ...afterSelection],
-      };
-    });
+    const newRow = PathUtils.spliceRowAtPath(
+      row,
+      focus.path,
+      start,
+      end,
+      (selected) => [b.frac(selected, [])],
+    );
 
     if (newRow !== row) {
       const newFocus = {
@@ -59,18 +57,13 @@ export const frac = (state: State): State => {
     const start = index;
     const end = focus.offset;
 
-    const newRow = PathUtils.updateRowAtPath(row, focus.path, (node) => {
-      const beforeSelection = node.children.slice(0, start);
-      const afterSelection = node.children.slice(end);
-      const frac = b.frac(
-        node.children.slice(start, end), // numerator
-        [], // denonminator
-      );
-      return {
-        ...node,
-        children: [...beforeSelection, frac, ...afterSelection],
-      };
-    });
+    const newRow = PathUtils.spliceRowAtPath(
+      row,
+      focus.path,
+      start,
+      end,
+      (numerator) => [b.frac(numerator, [])],
+    );
 
     if (newRow !== row) {
       const newFocus = {

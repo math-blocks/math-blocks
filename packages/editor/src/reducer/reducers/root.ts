@@ -10,15 +10,13 @@ export const root = (state: State, withIndex: boolean): State => {
 
   const { start, end } = SelectionUtils.getPathAndRange(selection);
 
-  const newRow = PathUtils.updateRowAtPath(row, focus.path, (node) => {
-    const beforeSelection = node.children.slice(0, start);
-    const afterSelection = node.children.slice(end);
-    const root = b.root(withIndex ? [] : null, node.children.slice(start, end));
-    return {
-      ...node,
-      children: [...beforeSelection, root, ...afterSelection],
-    };
-  });
+  const newRow = PathUtils.spliceRowAtPath(
+    row,
+    focus.path,
+    start,
+    end,
+    (radicand) => [b.root(withIndex ? [] : null, radicand)],
+  );
 
   if (newRow !== row) {
     const newFocus = !SelectionUtils.isCollapsed(selection)
