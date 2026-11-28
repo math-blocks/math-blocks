@@ -332,11 +332,18 @@ type Props = {
   readonly accessibilityHidden?: boolean;
 
   readonly onMouseDown?: React.MouseEventHandler<SVGSVGElement>;
+  readonly onDoubleClick?: React.MouseEventHandler<SVGSVGElement>;
 };
 
 const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
-  const { scene, style, showHitboxes, accessibilityHidden, onMouseDown } =
-    props;
+  const {
+    scene,
+    style,
+    showHitboxes,
+    accessibilityHidden,
+    onMouseDown,
+    onDoubleClick,
+  } = props;
   const { width, height } = scene;
   const padding = CURSOR_WIDTH / 2;
   const viewBox = `-${padding} 0 ${width + CURSOR_WIDTH} ${height}`;
@@ -384,6 +391,7 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
       ref={ref}
       aria-hidden={accessibilityHidden ? true : undefined}
       onMouseDown={onMouseDown}
+      onDoubleClick={onDoubleClick}
     >
       {!shared && glyphDefs.length > 0 && (
         <defs>

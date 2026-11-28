@@ -565,4 +565,23 @@ test.describe('renderer', () => {
       .toMatchObject({ text: `$$${TEX}$$ world!` });
     expect(errors).toEqual([]);
   });
+
+  test('double-clicking the math selects all of it for copying', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/baseline');
+    const svg = page.locator('p svg').first();
+    await expect(svg.locator('use').first()).toBeAttached();
+    await recordCopies(page);
+
+    await svg.dblclick({ position: { x: 10, y: 10 } });
+
+    await expect(svg.locator('rect').first()).toBeAttached();
+    // The browser didn't select a word of its own.
+    expect(await page.evaluate(() => String(window.getSelection()))).toBe('');
+    await page.keyboard.press('ControlOrMeta+c');
+    await expect.poll(() => copied(page)).toMatchObject({ text: TEX });
+    expect(errors).toEqual([]);
+  });
 });

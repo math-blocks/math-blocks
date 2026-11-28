@@ -209,6 +209,8 @@ export type RendererSelection = {
   readonly selection: Editor.Selection | undefined;
   // Starts selecting. Undefined when the math isn't selectable.
   readonly onMouseDown: React.MouseEventHandler<SVGSVGElement> | undefined;
+  // Selects all of the math. Undefined when the math isn't selectable.
+  readonly onDoubleClick: React.MouseEventHandler<SVGSVGElement> | undefined;
 };
 
 /**
@@ -368,8 +370,28 @@ export const useRendererSelection = ({
     mouse.onMouseDown(e, e.shiftKey);
   };
 
+  // A double click selects all of the math, the way double clicking a word
+  // in text selects the word, so it can be copied without dragging across
+  // all of it.
+  const onDoubleClick = (e: React.MouseEvent<SVGSVGElement>): void => {
+    if (e.button !== 0 || e.currentTarget.closest(CONTROLS)) {
+      return;
+    }
+    setState((prev) => ({
+      ...withRow(prev, row),
+      selecting: false,
+      selection: Editor.SelectionUtils.makeSelection2(
+        [],
+        0,
+        [],
+        row.children.length,
+      ),
+    }));
+  };
+
   return {
     selection: hasSelection ? current.selection : undefined,
     onMouseDown: selectable ? onMouseDown : undefined,
+    onDoubleClick: selectable ? onDoubleClick : undefined,
   };
 };

@@ -373,6 +373,69 @@ test('changing one character of the math clears the selection', () => {
   expect(highlights(container)).toHaveLength(0);
 });
 
+describe('double click', () => {
+  // A double click as the browser sends it: two clicks, then dblclick.
+  const doubleClick = (svg: Element, x: number): void => {
+    for (let i = 0; i < 2; i++) {
+      fireEvent.mouseDown(svg, { clientX: x, clientY: 30 });
+      fireEvent.mouseUp(window, { clientX: x, clientY: 30 });
+    }
+    fireEvent.doubleClick(svg, { clientX: x, clientY: 30 });
+  };
+
+  test('selects all of the math', () => {
+    const { container } = renderMath(<MathRenderer row={math} />);
+
+    doubleClick(getSvg(container), 67);
+
+    expect(drawing(container)).toEqual(
+      expectedHighlight({
+        anchor: { path: [], offset: 0 },
+        focus: { path: [], offset: 7 },
+      }),
+    );
+  });
+
+  test('a drag after it starts a new selection', () => {
+    const { container } = renderMath(<MathRenderer row={math} />);
+    doubleClick(getSvg(container), 67);
+
+    drag(getSvg(container), 67, 257);
+
+    expect(drawing(container)).toEqual(expectedHighlight(anchor2focus5));
+  });
+
+  test('selects nothing when the math is not selectable', () => {
+    const { container } = renderMath(
+      <MathRenderer row={math} selectable={false} />,
+    );
+
+    doubleClick(getSvg(container), 67);
+
+    expect(highlights(container)).toHaveLength(0);
+  });
+
+  test('selects nothing inside a link', () => {
+    const { container } = renderMath(
+      <a href="#here">
+        <MathRenderer row={math} />
+      </a>,
+    );
+
+    doubleClick(getSvg(container), 67);
+
+    expect(highlights(container)).toHaveLength(0);
+  });
+
+  test('selects nothing when there is no math', () => {
+    const { container } = renderMath(<MathRenderer row={row([])} />);
+
+    doubleClick(getSvg(container), 1);
+
+    expect(highlights(container)).toHaveLength(0);
+  });
+});
+
 test('selecting leaves the MathML for screen readers unchanged', () => {
   const { container } = renderMath(<MathRenderer row={math} />);
   const mathml = container.querySelector('math')?.parentElement?.outerHTML;

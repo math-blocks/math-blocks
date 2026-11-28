@@ -141,6 +141,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
           showHitboxes={showHitboxes}
           accessibilityHidden={true}
           onMouseDown={userSelection.onMouseDown}
+          onDoubleClick={userSelection.onDoubleClick}
           style={{
             ...style,
             verticalAlign,
