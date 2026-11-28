@@ -301,7 +301,9 @@ describe('copying', () => {
 
     select(textNode(container, 'Solve'), 0, textNode(container, '.'), 1);
 
-    expect(copy()?.get('text/plain')).toBe('Solve  for x, then $y-1$.');
+    // The spaces either side of the math collapse into one, as they do on
+    // the page.
+    expect(copy()?.get('text/plain')).toBe('Solve for x, then $y-1$.');
   });
 
   test('a selection of text alone is left to the browser', () => {
@@ -414,6 +416,20 @@ describe('toText', () => {
 
   test('no line breaks at the start or end', () => {
     expect(textOf('<p>one</p>')).toBe('one');
+  });
+
+  test('whitespace in the markup collapses as it does on the page', () => {
+    expect(textOf('<p>\n  Solve   this\n  for x\n</p><p>\n  next\n</p>')).toBe(
+      'Solve this for x\n\nnext',
+    );
+  });
+
+  test('no spaces at the start or end of a line', () => {
+    expect(textOf('one <br> two<div> three </div>')).toBe('one\ntwo\nthree');
+  });
+
+  test('whitespace in <pre> is kept', () => {
+    expect(textOf('<pre>a  b\n  c</pre>')).toBe('a  b\n  c');
   });
 
   test('scripts and styles are left out', () => {

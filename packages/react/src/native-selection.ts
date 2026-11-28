@@ -139,19 +139,33 @@ const BLOCKS = new Set([
 ]);
 const PARAGRAPHS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 const SKIPPED = new Set(['script', 'style', 'template']);
+// Elements whose whitespace is kept as it is.
+const PREFORMATTED = new Set(['pre', 'textarea', 'listing', 'plaintext']);
 
 /**
  * The text of a copy of part of the page, with line breaks where the browser
  * would put them: around blocks such as paragraphs and list items, and for
- * <br>. Table cells are separated by tabs. A fragment that isn't in the page
+ * <br>. Table cells are separated by tabs. Whitespace collapses as it does on
+ * the page, except inside <pre>. A fragment that isn't in the page
  * has no layout, so this goes by each element's usual display rather than
  * its computed style.
  */
 export const toText = (fragment: DocumentFragment): string => {
   let text = '';
+  // How many <pre>-like elements the walk is inside. Their whitespace is
+  // kept; elsewhere it collapses, as the browser does when it lays text out.
+  let preformatted = 0;
+  // Drops spaces at the end of the text so far, e.g. before a line break.
+  const trimEnd = (): void => {
+    text = text.replace(/ +$/, '');
+  };
   // Ends the text so far with at least `count` line breaks, unless there's
   // no text yet.
   const breakLine = (count: number): void => {
+    if (count === 0) {
+      return;
+    }
+    trimEnd();
     if (text === '') {
       return;
     }
@@ -163,7 +177,16 @@ export const toText = (fragment: DocumentFragment): string => {
   };
   const visit = (node: Node): void => {
     if (node.nodeType === Node.TEXT_NODE) {
-      text += (node as Text).data;
+      const data = (node as Text).data;
+      if (preformatted > 0) {
+        text += data;
+        return;
+      }
+      // Runs of whitespace, including line breaks in the markup, are one
+      // space, and there's none at the start of a line or after a space.
+      const collapsed = data.replace(/[ \t\n\r\f]+/g, ' ');
+      const atLineStart = text === '' || /[ \t\n]$/.test(text);
+      text += atLineStart ? collapsed.replace(/^ /, '') : collapsed;
       return;
     }
     if (!(node instanceof Element)) {
@@ -175,19 +198,28 @@ export const toText = (fragment: DocumentFragment): string => {
       return;
     }
     if (name === 'br') {
+      trimEnd();
       text += '\n';
       return;
     }
     const lines = PARAGRAPHS.has(name) ? 2 : BLOCKS.has(name) ? 1 : 0;
     if ((name === 'td' || name === 'th') && node.previousElementSibling) {
+      trimEnd();
       text += '\t';
     }
+    const pre = PREFORMATTED.has(name);
     breakLine(lines);
+    if (pre) {
+      preformatted++;
+    }
     node.childNodes.forEach(visit);
+    if (pre) {
+      preformatted--;
+    }
     breakLine(lines);
   };
   visit(fragment);
-  return text.replace(/\n+$/, '');
+  return text.replace(/[ \n]+$/, '');
 };
 
 const toHtml = (fragment: DocumentFragment): string => {
