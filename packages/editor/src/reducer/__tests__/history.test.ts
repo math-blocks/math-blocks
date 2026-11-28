@@ -115,19 +115,52 @@ describe('HistoryUtils', () => {
     expect(history.past.map(text)).toEqual(['ab', 'abc', 'abcd']);
   });
 
-  it("keeps the present's selecting flag on undo and redo", () => {
-    let history = type(HistoryUtils.create(empty), 'x');
-    history = HistoryUtils.push(history, {
-      ...history.present,
-      selecting: true,
+  // `selecting` isn't part of the content. MathEditor sets it on Shift keydown
+  // (StartSelecting) and clears it on Shift keyup (StopSelecting), so it means
+  // "Shift is held right now". It still ends up in undo history: typing a
+  // capital letter is Shift down, the letter, Shift up, so the state stored as
+  // the undo step for that letter was taken while Shift was held. If undo
+  // restored that flag, `selecting` would stay true after Shift was released,
+  // and plain arrow keys would extend the selection. So undo and redo take the
+  // row and cursor from history but keep `selecting` from the present.
+  describe('the selecting flag (whether Shift is held)', () => {
+    const shiftDown = (history: HistoryUtils.History): HistoryUtils.History =>
+      HistoryUtils.push(
+        history,
+        reducer(history.present, { type: 'StartSelecting' }),
+      );
+    const shiftUp = (history: HistoryUtils.History): HistoryUtils.History =>
+      HistoryUtils.push(
+        history,
+        reducer(history.present, { type: 'StopSelecting' }),
+      );
+
+    it('stays false when undoing a letter typed with Shift', () => {
+      // Type a capital X: Shift down, X, Shift up.
+      let history = shiftUp(type(shiftDown(HistoryUtils.create(empty)), 'X'));
+      expect(text(history.present)).toBe('X');
+      expect(history.present.selecting).toBe(false);
+      // The undo step was stored while Shift was held.
+      expect(history.past[history.past.length - 1].selecting).toBe(true);
+
+      // Mod+Z, with Shift released.
+      history = HistoryUtils.undo(history);
+      expect(text(history.present)).toBe('');
+      expect(history.present.selecting).toBe(false);
     });
-    history = HistoryUtils.undo(history);
-    expect(history.present.selecting).toBe(true);
-    history = HistoryUtils.push(history, {
-      ...history.present,
-      selecting: false,
+
+    it('stays true when redoing with Mod+Shift+Z', () => {
+      let history = HistoryUtils.undo(type(HistoryUtils.create(empty), 'x'));
+      expect(history.future[0].selecting).toBe(false);
+
+      // Mod+Shift+Z: Shift is held while redo runs.
+      history = HistoryUtils.redo(shiftDown(history));
+      expect(text(history.present)).toBe('x');
+      expect(history.present.selecting).toBe(true);
+
+      // Releasing Shift clears it as usual.
+      history = shiftUp(history);
+      expect(history.present.selecting).toBe(false);
     });
-    history = HistoryUtils.redo(history);
-    expect(history.present.selecting).toBe(false);
   });
 });
