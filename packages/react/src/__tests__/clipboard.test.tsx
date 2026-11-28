@@ -264,6 +264,16 @@ describe('copying from a MathRenderer', () => {
     });
   });
 
+  test('copies all of the math after a double click', () => {
+    const container = renderMath({});
+    const svg = container.querySelector('svg') as Element;
+    fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
+    fireEvent.mouseUp(window);
+    fireEvent.doubleClick(svg, { clientX: 67, clientY: 30 });
+
+    expect(copy().data.get('text/plain')).toBe('2x+5=10');
+  });
+
   test('copies inline math as inline MathML', () => {
     const container = renderMath({ mathStyle: Typesetter.MathStyle.Text });
     const svg = container.querySelector('svg') as Element;

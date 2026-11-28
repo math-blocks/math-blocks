@@ -26,7 +26,8 @@ it a `className` or `style` prop.
 Users can select math by dragging across it. The selection follows the math's
 structure, the way it does in `MathEditor`: part of a row, a whole fraction,
 and so on. It's highlighted the way the editor highlights a selection, and a
-mouse down anywhere else clears it.
+mouse down anywhere else clears it. Double-clicking the math selects all of
+it.
 
 Copying a selection puts it on the clipboard twice:
 
