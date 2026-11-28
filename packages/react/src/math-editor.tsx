@@ -190,6 +190,8 @@ export const MathEditor = (props: Props): React.ReactNode => {
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  // The <div> around the SVG. With overflow: 'scroll' it's the element that
+  // scrolls the math sideways.
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   // Keyboard shortcuts. shortcuts.ts holds the bindings and what each one does.

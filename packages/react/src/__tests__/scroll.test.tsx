@@ -4,6 +4,11 @@
 // MathEditor scrolls math that's wider than the editor and keeps the cursor in
 // view. See https://github.com/math-blocks/math-blocks/issues/904.
 //
+// The "scroller" is the <div> inside the editor that wraps the math's <svg>.
+// With overflow: 'scroll' it has `overflow-x: auto`, so it's the element that
+// scrolls; its scrollLeft is how far the math is scrolled. With
+// overflow: 'visible' it's a plain <div> that never scrolls.
+//
 // jsdom doesn't lay anything out, so these tests give the editor's scroller a
 // width and a working scrollLeft. Every bounding box is at (0, 0), so
 // onCursorMove reports the cursor's position in the scroller's content, which
@@ -87,7 +92,10 @@ const found = <T,>(element: T | null): T => {
 };
 
 type Setup = {
+  // The editor's box, the element with role="textbox".
   readonly editor: HTMLElement;
+  // The <div> inside the editor that scrolls the math (see the top of the
+  // file).
   readonly scroller: HTMLElement;
   readonly svg: SVGSVGElement;
   readonly press: (key: string, modifiers?: KeyModifiers) => void;
@@ -222,11 +230,11 @@ describe('MathEditor overflow', () => {
     expect(scroller.hasAttribute('tabindex')).toBe(false);
   });
 
-  test("keeps an editable editor's scroller out of the tab order", () => {
+  test("keeps an editable editor's scrolling <div> out of the tab order", () => {
     expect(setup().scroller.getAttribute('tabindex')).toBe('-1');
   });
 
-  test("leaves a read-only editor's scroller to the browser", () => {
+  test("leaves a read-only editor's scrolling <div> focusable, as browsers make it", () => {
     expect(setup({ readonly: true }).scroller.hasAttribute('tabindex')).toBe(
       false,
     );
