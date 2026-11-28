@@ -59,6 +59,11 @@ const PAGES = [
   { path: '/', heading: 'MathBlocks Demos', drawsMath: false },
   { path: '/baseline', heading: 'Baseline Alignment Demo', drawsMath: true },
   { path: '/editor', heading: null, drawsMath: true },
+  {
+    path: '/editor-api',
+    heading: 'Driving the editor from code',
+    drawsMath: false,
+  },
   { path: '/parser', heading: null, drawsMath: true },
   { path: '/mathml', heading: 'MathML Test Page', drawsMath: true },
   { path: '/handwriting', heading: null, drawsMath: false },
@@ -970,6 +975,71 @@ test.describe('renderer', () => {
     expect(await page.evaluate(() => String(window.getSelection()))).toBe('');
     await page.keyboard.press('ControlOrMeta+c');
     await expect.poll(() => copied(page)).toMatchObject({ text: TEX });
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('editor-api', () => {
+  // What Tex.print gives for the quadratic formula the page builds. Tex.print
+  // writes the minus sign as '-'.
+  const QUADRATIC_TEX = 'x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}';
+
+  const stepCount = async (page: Page): Promise<number> => {
+    const status = await page.getByText(/^Step 0 of \d+$/).textContent();
+    return Number(status?.split(' of ')[1]);
+  };
+
+  test('stepping through the script builds the quadratic formula', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor-api');
+    const step = page.getByRole('button', { name: 'Step' });
+    const log = page.getByTestId('log').getByRole('listitem');
+    const count = await stepCount(page);
+    expect(count).toBeGreaterThan(10);
+
+    for (let i = 1; i <= count; i++) {
+      await step.click();
+      await expect(log).toHaveCount(i);
+    }
+
+    await expect(page.getByTestId('tex')).toHaveText(QUADRATIC_TEX);
+    await expect(page.getByText(`Done: ${count} steps`)).toBeVisible();
+    await expect(step).toBeDisabled();
+    // The editor draws the formula, and the log shows the calls in order.
+    await expect(page.locator('svg use').first()).toBeAttached();
+    await expect(log.first()).toContainText("editor.insert('x=')");
+    await expect(log.last()).toContainText("editor.moveToEnd('top')");
+    expect(errors).toEqual([]);
+  });
+
+  test('play runs steps until paused, and reset starts over', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor-api');
+    const log = page.getByTestId('log').getByRole('listitem');
+    const tex = page.getByTestId('tex');
+    const count = await stepCount(page);
+
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(log).toHaveCount(2, { timeout: 5000 });
+    await page.getByRole('button', { name: 'Pause' }).click();
+    const played = await log.count();
+    // Nothing more runs while paused.
+    await page.waitForTimeout(1500);
+    await expect(log).toHaveCount(played);
+    await expect(tex).not.toHaveText('');
+
+    await page.getByRole('button', { name: 'Reset' }).click();
+    await expect(log).toHaveCount(0);
+    await expect(tex).toHaveText('');
+    await expect(page.getByText(`Step 0 of ${count}`)).toBeVisible();
+
+    // After a reset, the script runs from the start again.
+    await page.getByRole('button', { name: 'Step' }).click();
+    await expect(tex).toHaveText('x=');
     expect(errors).toEqual([]);
   });
 });
