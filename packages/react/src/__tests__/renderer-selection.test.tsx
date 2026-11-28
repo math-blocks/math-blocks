@@ -113,7 +113,7 @@ const anchor2focus5: Editor.Selection = {
   focus: { path: [], offset: 5 },
 };
 
-test('draws nothing until the user selects something', () => {
+test('draws no selection highlight until the user selects something', () => {
   const { container } = renderMath(<MathRenderer row={math} />);
 
   expect(highlights(container)).toHaveLength(0);
