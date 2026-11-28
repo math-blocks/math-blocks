@@ -71,8 +71,8 @@ const SHORTCUT_ACTIONS: {
   moveToRowEnd: { type: 'MoveToEnd', scope: 'row' },
   moveByRowBackward: { type: 'MoveByRow', direction: 'backward' },
   moveByRowForward: { type: 'MoveByRow', direction: 'forward' },
-  moveToFormulaStart: { type: 'MoveToStart', scope: 'formula' },
-  moveToFormulaEnd: { type: 'MoveToEnd', scope: 'formula' },
+  moveToStart: { type: 'MoveToStart', scope: 'top' },
+  moveToEnd: { type: 'MoveToEnd', scope: 'top' },
   exitRowForward: { type: 'ExitRow', direction: 'forward' },
   exitRowBackward: { type: 'ExitRow', direction: 'backward' },
   extendLeft: { type: 'ArrowLeft', extend: true },
@@ -85,8 +85,8 @@ const SHORTCUT_ACTIONS: {
     extend: true,
   },
   extendByRowForward: { type: 'MoveByRow', direction: 'forward', extend: true },
-  extendToFormulaStart: { type: 'MoveToStart', scope: 'formula', extend: true },
-  extendToFormulaEnd: { type: 'MoveToEnd', scope: 'formula', extend: true },
+  extendToStart: { type: 'MoveToStart', scope: 'top', extend: true },
+  extendToEnd: { type: 'MoveToEnd', scope: 'top', extend: true },
   selectAll: { type: 'SelectAll' },
 };
 
@@ -196,12 +196,13 @@ export const MathEditor = (props: Props): React.ReactNode => {
     [props.readonly, props.shortcuts, platform],
   );
 
-  // Tab and Shift+Tab only move out of a sub-formula when the cursor is in
-  // one. Otherwise they're left alone, so they move focus out of the editor.
-  const insideSubformula = state.selection.focus.path.length > 0;
+  // Tab and Shift+Tab only move out of a part, such as a numerator, when the
+  // cursor is in one. Otherwise they're left alone, so they move focus out of
+  // the editor.
+  const insideNestedPart = state.selection.focus.path.length > 0;
   const isShortcutEnabled = (command: ShortcutCommand): boolean =>
     (command !== 'exitRowForward' && command !== 'exitRowBackward') ||
-    insideSubformula;
+    insideNestedPart;
 
   const runShortcut = (command: ShortcutCommand): void => {
     let newHistory: Editor.History;

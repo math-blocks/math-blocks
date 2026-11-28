@@ -21,8 +21,8 @@ export type ShortcutCommand =
   | 'moveToRowEnd'
   | 'moveByRowBackward'
   | 'moveByRowForward'
-  | 'moveToFormulaStart'
-  | 'moveToFormulaEnd'
+  | 'moveToStart'
+  | 'moveToEnd'
   | 'exitRowForward'
   | 'exitRowBackward'
   | 'extendLeft'
@@ -31,8 +31,8 @@ export type ShortcutCommand =
   | 'extendToRowEnd'
   | 'extendByRowBackward'
   | 'extendByRowForward'
-  | 'extendToFormulaStart'
-  | 'extendToFormulaEnd'
+  | 'extendToStart'
+  | 'extendToEnd'
   | 'selectAll'
   | 'undo'
   | 'redo';
@@ -75,9 +75,9 @@ export type Shortcut = {
   readonly labels: readonly string[];
 };
 
-// The defaults follow the platform's own text fields. A part of the formula,
-// such as a numerator, plays the role of a word, and the whole formula plays
-// the role of the line (or document).
+// The defaults follow the platform's own text fields. A part of the math,
+// such as a numerator, plays the role of a word, and everything in the editor
+// plays the role of the line (or document).
 //
 // Windows and Linux: Home and End move within the line, Ctrl+Home and
 // Ctrl+End to the ends of the document, and Ctrl+Left and Ctrl+Right by a word.
@@ -88,8 +88,8 @@ const WINDOWS_AND_LINUX_SHORTCUTS: ShortcutBindings = {
   moveToRowEnd: ['End'],
   moveByRowBackward: ['Control+ArrowLeft'],
   moveByRowForward: ['Control+ArrowRight'],
-  moveToFormulaStart: ['Control+Home'],
-  moveToFormulaEnd: ['Control+End'],
+  moveToStart: ['Control+Home'],
+  moveToEnd: ['Control+End'],
   exitRowForward: ['Tab'],
   exitRowBackward: ['Shift+Tab'],
   extendLeft: ['Shift+ArrowLeft'],
@@ -98,8 +98,8 @@ const WINDOWS_AND_LINUX_SHORTCUTS: ShortcutBindings = {
   extendToRowEnd: ['Shift+End'],
   extendByRowBackward: ['Control+Shift+ArrowLeft'],
   extendByRowForward: ['Control+Shift+ArrowRight'],
-  extendToFormulaStart: ['Control+Shift+Home'],
-  extendToFormulaEnd: ['Control+Shift+End'],
+  extendToStart: ['Control+Shift+Home'],
+  extendToEnd: ['Control+Shift+End'],
   selectAll: ['Control+A'],
   undo: ['Control+Z'],
   redo: ['Control+Shift+Z', 'Control+Y'],
@@ -115,8 +115,8 @@ const MAC_SHORTCUTS: ShortcutBindings = {
   moveToRowEnd: [],
   moveByRowBackward: ['Alt+ArrowLeft'],
   moveByRowForward: ['Alt+ArrowRight'],
-  moveToFormulaStart: ['Meta+ArrowLeft', 'Meta+ArrowUp', 'Control+A'],
-  moveToFormulaEnd: ['Meta+ArrowRight', 'Meta+ArrowDown', 'Control+E'],
+  moveToStart: ['Meta+ArrowLeft', 'Meta+ArrowUp', 'Control+A'],
+  moveToEnd: ['Meta+ArrowRight', 'Meta+ArrowDown', 'Control+E'],
   exitRowForward: ['Tab'],
   exitRowBackward: ['Shift+Tab'],
   extendLeft: ['Shift+ArrowLeft'],
@@ -125,8 +125,8 @@ const MAC_SHORTCUTS: ShortcutBindings = {
   extendToRowEnd: [],
   extendByRowBackward: ['Alt+Shift+ArrowLeft'],
   extendByRowForward: ['Alt+Shift+ArrowRight'],
-  extendToFormulaStart: ['Meta+Shift+ArrowLeft', 'Meta+Shift+ArrowUp'],
-  extendToFormulaEnd: ['Meta+Shift+ArrowRight', 'Meta+Shift+ArrowDown'],
+  extendToStart: ['Meta+Shift+ArrowLeft', 'Meta+Shift+ArrowUp'],
+  extendToEnd: ['Meta+Shift+ArrowRight', 'Meta+Shift+ArrowDown'],
   selectAll: ['Meta+A'],
   undo: ['Meta+Z'],
   redo: ['Meta+Shift+Z'],
@@ -152,8 +152,8 @@ const DESCRIPTIONS: { readonly [Command in ShortcutCommand]: string } = {
   moveByRowBackward:
     'Move to the start of the current part, or of the previous part',
   moveByRowForward: 'Move to the end of the current part, or of the next part',
-  moveToFormulaStart: 'Move to the start of the formula',
-  moveToFormulaEnd: 'Move to the end of the formula',
+  moveToStart: 'Move to the start',
+  moveToEnd: 'Move to the end',
   exitRowForward: 'Move out of the current part, forward',
   exitRowBackward: 'Move out of the current part, backward',
   extendLeft: 'Extend the selection left',
@@ -164,8 +164,8 @@ const DESCRIPTIONS: { readonly [Command in ShortcutCommand]: string } = {
     'Select to the start of the current part, or of the previous part',
   extendByRowForward:
     'Select to the end of the current part, or of the next part',
-  extendToFormulaStart: 'Select to the start of the formula',
-  extendToFormulaEnd: 'Select to the end of the formula',
+  extendToStart: 'Select to the start',
+  extendToEnd: 'Select to the end',
   selectAll: 'Select all',
   undo: 'Undo',
   redo: 'Redo',
@@ -224,7 +224,7 @@ export const resolveShortcuts = (
  * left out, which matches what MathEditor does.
  *
  * `Tab` and `Shift+Tab` only apply while the cursor is inside a part of the
- * formula, such as a numerator, so they still move focus out of the editor
+ * math, such as a numerator, so they still move focus out of the editor
  * otherwise. They're listed either way.
  */
 export const getShortcuts = (
@@ -272,7 +272,7 @@ export const isShortcutEvent = (
  * Registers the shortcuts in `bindings` on `target`, the editor's hidden
  * input, so they only fire while it has focus. Each one calls `run` with its
  * command. A command that `isEnabled` rejects lets its key through, e.g. so
- * `Tab` moves focus when there's no sub-formula to leave.
+ * `Tab` moves focus when there's no part to leave.
  */
 export const useShortcuts = (
   target: RefObject<HTMLElement | null>,

@@ -128,7 +128,7 @@ const moveIntoNumerator = (press: Setup['press']): void => {
 
 describe('MathEditor shortcuts', () => {
   describe('moving', () => {
-    test('Home and End move to the start and end of the sub-formula', () => {
+    test('Home and End move to the start and end of the current part', () => {
       const { press, latest } = setup();
       moveIntoNumerator(press);
       expect(latest().selection).toEqual(makeSelection([1, 0], 1));
@@ -140,7 +140,7 @@ describe('MathEditor shortcuts', () => {
       expect(latest().selection).toEqual(makeSelection([1, 0], 0));
     });
 
-    test('Mod+Home and Mod+End move to the start and end of the formula', () => {
+    test('Mod+Home and Mod+End move to the start and end of everything', () => {
       const { press, latest } = setup();
       moveIntoNumerator(press);
 
@@ -151,7 +151,7 @@ describe('MathEditor shortcuts', () => {
       expect(latest().selection).toEqual(makeSelection([], 0));
     });
 
-    test('Tab and Shift+Tab move out of the sub-formula', () => {
+    test('Tab and Shift+Tab move out of the current part', () => {
       const { press, latest } = setup();
       moveIntoNumerator(press);
 
@@ -164,7 +164,7 @@ describe('MathEditor shortcuts', () => {
       expect(latest().selection).toEqual(makeSelection([], 1));
     });
 
-    test('Tab is left alone outside a sub-formula, so focus can leave', () => {
+    test('Tab is left alone outside a part, so focus can leave', () => {
       const { press, onChange } = setup();
       press('ArrowRight');
       onChange.mockClear();
@@ -187,7 +187,7 @@ describe('MathEditor shortcuts', () => {
       expect(latest().selection).toEqual(makeSelection2([], 0, [], 1));
     });
 
-    test('Shift+Home and Shift+End select to the start and end of the sub-formula', () => {
+    test('Shift+Home and Shift+End select to the start and end of the current part', () => {
       const { press, latest } = setup();
       moveIntoNumerator(press);
 
@@ -198,7 +198,7 @@ describe('MathEditor shortcuts', () => {
       expect(latest().selection).toEqual(makeSelection2([1, 0], 1, [1, 0], 0));
     });
 
-    test('Mod+Shift+End selects to the end of the formula', () => {
+    test('Mod+Shift+End selects to the end of everything', () => {
       const { press, latest } = setup();
       moveIntoNumerator(press);
 
@@ -330,7 +330,7 @@ describe('MathEditor shortcuts', () => {
       expect(text(latest())).toBe('');
     });
 
-    test('Ctrl+Left and Ctrl+Right move to the ends of the sub-formula, like moving by a word', () => {
+    test('Ctrl+Left and Ctrl+Right move to the ends of the current part, like moving by a word', () => {
       mockPlatform('Win32');
       const { press, latest } = setup();
       moveIntoNumerator(press);
@@ -399,7 +399,7 @@ describe('MathEditor shortcuts', () => {
       expect(onChange).not.toHaveBeenCalled();
     });
 
-    test('Cmd+Left and Cmd+Right move to the start and end of the formula', () => {
+    test('Cmd+Left and Cmd+Right move to the start and end of everything', () => {
       const { press, latest } = setup();
       moveIntoNumerator(press);
 
@@ -409,7 +409,7 @@ describe('MathEditor shortcuts', () => {
       expect(latest().selection).toEqual(makeSelection([], 0));
     });
 
-    test('Cmd+Up and Cmd+Down move to the start and end of the formula', () => {
+    test('Cmd+Up and Cmd+Down move to the start and end of everything', () => {
       const { press, latest } = setup();
       moveIntoNumerator(press);
 
@@ -419,7 +419,7 @@ describe('MathEditor shortcuts', () => {
       expect(latest().selection).toEqual(makeSelection([], 0));
     });
 
-    test('Ctrl+A and Ctrl+E move to the start and end of the formula', () => {
+    test('Ctrl+A and Ctrl+E move to the start and end of everything', () => {
       const { press, latest } = setup();
       moveIntoNumerator(press);
 
@@ -435,7 +435,7 @@ describe('MathEditor shortcuts', () => {
       expect(latest().selection).toEqual(makeSelection2([], 0, [], 3));
     });
 
-    test('Option+Left and Option+Right move to the start and end of the sub-formula', () => {
+    test('Option+Left and Option+Right move to the start and end of the current part', () => {
       const { press, latest } = setup();
       moveIntoNumerator(press);
 
@@ -456,7 +456,7 @@ describe('MathEditor shortcuts', () => {
       // From the start of the denominator to the start of the numerator.
       press('ArrowLeft', { altKey: true });
       expect(latest().selection).toEqual(makeSelection([1, 0], 0));
-      // Out of the fraction to the start of the formula.
+      // Out of the fraction to the start of everything.
       press('ArrowLeft', { altKey: true });
       expect(latest().selection).toEqual(makeSelection([], 0));
     });
@@ -470,7 +470,7 @@ describe('MathEditor shortcuts', () => {
       // From the end of the numerator to the end of the denominator.
       press('ArrowRight', { altKey: true });
       expect(latest().selection).toEqual(makeSelection([1, 1], 1));
-      // Out of the fraction to the end of the formula.
+      // Out of the fraction to the end of everything.
       press('ArrowRight', { altKey: true });
       expect(latest().selection).toEqual(makeSelection([], 3));
     });
@@ -544,7 +544,7 @@ describe('MathEditor shortcuts', () => {
     test('a rebound key is free for typing', () => {
       // With Home rebound, Home does nothing, and Ctrl+Home is free too.
       const { press, onChange } = setup({
-        shortcuts: { moveToRowStart: 'Mod+J', moveToFormulaStart: [] },
+        shortcuts: { moveToRowStart: 'Mod+J', moveToStart: [] },
       });
       press('ArrowRight');
       onChange.mockClear();
@@ -581,7 +581,7 @@ describe('getShortcuts', () => {
     expect(find('moveByRowBackward')?.hotkeys).toEqual(['Alt+ArrowLeft']);
     // Home and End aren't bound on macOS, so these aren't listed.
     expect(find('moveToRowStart')).toBeUndefined();
-    expect(find('moveToFormulaEnd')?.hotkeys).toEqual([
+    expect(find('moveToEnd')?.hotkeys).toEqual([
       'Meta+ArrowRight',
       'Meta+ArrowDown',
       'Control+E',
