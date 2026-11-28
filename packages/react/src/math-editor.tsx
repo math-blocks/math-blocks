@@ -10,14 +10,8 @@ import { useMissingGlyphs } from './use-missing-glyphs';
 import styles from './editor.module.css';
 import SceneRenderer from './scene-renderer';
 import useEventListener from './use-event-listener';
-import {
-  SHORTCUT_ACTIONS,
-  detectShortcutPlatform,
-  isShortcutEvent,
-  resolveShortcuts,
-  useShortcuts,
-} from './shortcuts';
-import type { ShortcutCommand, ShortcutsConfig } from './shortcuts';
+import { applyShortcut, useEditorShortcuts } from './shortcuts';
+import type { ShortcutsConfig } from './shortcuts';
 
 import type { EditingEvent } from './math-keypad';
 
@@ -165,43 +159,22 @@ export const MathEditor = (props: Props): React.ReactNode => {
   const inputRef = useRef<HTMLInputElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
-  // The platform picks the default shortcuts and what `Mod` means.
-  const platform = useMemo(detectShortcutPlatform, []);
-  const shortcuts = useMemo(
-    () => resolveShortcuts(props.readonly ? false : props.shortcuts, platform),
-    [props.readonly, props.shortcuts, platform],
-  );
-
-  // Tab and Shift+Tab only move out of a part, such as a numerator, when the
-  // cursor is in one. Otherwise they're left alone, so they move focus out of
-  // the editor.
-  const insideNestedPart = state.selection.focus.path.length > 0;
-  const isShortcutEnabled = (command: ShortcutCommand): boolean =>
-    (command !== 'exitRowForward' && command !== 'exitRowBackward') ||
-    insideNestedPart;
-
-  const runShortcut = (command: ShortcutCommand): void => {
-    let newHistory: Editor.History;
-    if (command === 'undo') {
-      newHistory = Editor.HistoryUtils.undo(history);
-    } else if (command === 'redo') {
-      newHistory = Editor.HistoryUtils.redo(history);
-    } else {
-      newHistory = Editor.HistoryUtils.push(
-        history,
-        reducer(state, SHORTCUT_ACTIONS[command]),
-      );
-    }
-    if (newHistory === history) {
-      return;
-    }
-    setHistory(newHistory);
-    // Like typing, every shortcut calls onChange, even when only the cursor
-    // moves.
-    props.onChange?.(newHistory.present);
-  };
-
-  useShortcuts(inputRef, shortcuts, isShortcutEnabled, runShortcut, platform);
+  // Keyboard shortcuts. shortcuts.ts holds the bindings and what each one does.
+  const isShortcut = useEditorShortcuts({
+    target: inputRef,
+    config: props.readonly ? false : props.shortcuts,
+    canExitRow: state.selection.focus.path.length > 0,
+    run: (command) => {
+      const newHistory = applyShortcut(history, command, reducer);
+      if (newHistory === history) {
+        return;
+      }
+      setHistory(newHistory);
+      // Like typing, every shortcut calls onChange, even when only the cursor
+      // moves.
+      props.onChange?.(newHistory.present);
+    },
+  });
 
   const handleKeydown = useCallback(
     (e: KeyboardEvent): void => {
@@ -209,7 +182,7 @@ export const MathEditor = (props: Props): React.ReactNode => {
         // Leave shortcuts to the handlers useShortcuts registers on the
         // input. Stopping the event here, in the capture phase on window,
         // would keep it from reaching them.
-        if (isShortcutEvent(e, shortcuts, isShortcutEnabled, platform)) {
+        if (isShortcut(e)) {
           return;
         }
 
@@ -238,9 +211,7 @@ export const MathEditor = (props: Props): React.ReactNode => {
         e.stopPropagation();
       }
     },
-    // isShortcutEnabled only depends on state, which is listed.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-    [state, props, active, shortcuts, platform, setState],
+    [state, props, active, isShortcut, setState],
   );
 
   const handleKeyUp = useCallback(
