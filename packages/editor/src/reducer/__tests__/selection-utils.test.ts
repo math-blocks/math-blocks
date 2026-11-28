@@ -1,4 +1,7 @@
+import * as b from '../../char/builders';
 import * as SelectionUtils from '../selection-utils';
+
+import type { CharNode } from '../../char/types';
 
 describe('SelectionUtils.isCollapsed', () => {
   it('should return true if the anchor and focus are at the same location', () => {
@@ -102,5 +105,45 @@ describe('getPathAndRange', () => {
       start: 1, // smae as the thir element in each path
       end: 2,
     });
+  });
+});
+
+describe('SelectionUtils.replaceSelection', () => {
+  const show = (node: CharNode): string =>
+    node.type === 'char'
+      ? node.value
+      : node.type === 'row'
+        ? node.children.map(show).join('')
+        : node.type;
+  const row = b.row([b.char('a'), b.char('b'), b.char('c')]);
+
+  it('inserts at the cursor when the selection is collapsed', () => {
+    const selection = SelectionUtils.makeSelection([], 1);
+
+    const result = SelectionUtils.replaceSelection(row, selection, () =>
+      b.char('x'),
+    );
+
+    expect(show(result)).toEqual('axbc');
+  });
+
+  it('replaces only the selected nodes', () => {
+    const selection = SelectionUtils.makeSelection2([], 0, [], 2);
+
+    const result = SelectionUtils.replaceSelection(row, selection, () =>
+      b.char('x'),
+    );
+
+    expect(show(result)).toEqual('xc');
+  });
+
+  it("returns the same root when the selection's path isn't a row", () => {
+    const selection = SelectionUtils.makeSelection([7, 0], 0);
+
+    const result = SelectionUtils.replaceSelection(row, selection, () =>
+      b.char('x'),
+    );
+
+    expect(result).toBe(row);
   });
 });

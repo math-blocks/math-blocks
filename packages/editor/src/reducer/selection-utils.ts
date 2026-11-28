@@ -1,4 +1,3 @@
-import { traverseNode } from '../char/transforms';
 import { CharNode, CharRow } from '../char/types';
 
 import * as PathUtils from './path-utils';
@@ -87,15 +86,10 @@ export const makeSelection2 = (
   };
 };
 
-const replaceElements = <T>(
-  inArray: readonly T[],
-  from: number,
-  to: number,
-  withElement: T,
-): readonly T[] => {
-  return [...inArray.slice(0, from), withElement, ...inArray.slice(to + 1)];
-};
-
+/**
+ * Replaces the selection, or inserts at the cursor when the selection is
+ * collapsed, with the node `callback` returns.
+ */
 export const replaceSelection = (
   root: CharRow,
   selection: Selection,
@@ -103,21 +97,5 @@ export const replaceSelection = (
 ): CharRow => {
   const { start, end, path } = getPathAndRange(selection);
 
-  return traverseNode(
-    root,
-    {
-      exit: (node, currentPath) => {
-        if (PathUtils.equals(currentPath, path) && node.type === 'row') {
-          const newNode = callback();
-
-          return {
-            ...node,
-            children: replaceElements(node.children, start, end, newNode),
-          };
-        }
-        return undefined;
-      },
-    },
-    [],
-  );
+  return PathUtils.spliceRowAtPath(root, path, start, end, () => [callback()]);
 };
