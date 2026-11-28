@@ -68,13 +68,19 @@ export const updateRowAtPath = (
 
 /**
  * Replaces the children from `start` up to (but not including) `end` in the
- * row at `path`. `replace` gets the removed children and returns the nodes to
- * put in their place, e.g. `(removed) => [b.frac(removed, [])]` to wrap them,
- * `() => [node]` to replace them, or `() => []` to delete them. With
- * `start === end`, nothing is removed and the nodes are inserted at `start`.
+ * row at `path`. With `start === end`, nothing is removed and the new nodes
+ * are inserted at `start`.
  *
- * Like updateRowAtPath, it returns a new root, or `root` itself when `path`
- * isn't a row.
+ * @param root The row to update. It isn't modified.
+ * @param path The path from `root` to the row whose children are replaced.
+ * @param start The index of the first child to remove.
+ * @param end The index just after the last child to remove.
+ * @param replace Gets the removed children and returns the nodes to put in
+ *   their place, e.g. `(removed) => [b.frac(removed, [])]` to wrap them,
+ *   `() => [node]` to replace them, or `() => []` to delete them. It isn't
+ *   called when `path` isn't a row.
+ * @returns A new root with the row at `path` updated, or `root` itself when
+ *   `path` isn't a row, like updateRowAtPath.
  */
 export const spliceRowAtPath = (
   root: CharRow,
