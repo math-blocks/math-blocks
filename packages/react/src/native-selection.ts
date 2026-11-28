@@ -106,6 +106,90 @@ const replaceMath = (
   return found;
 };
 
+// Elements that start and end a line of text, by their usual display. A
+// paragraph (and a heading) is set off by a blank line, the way the browser's
+// own copy and innerText do it.
+const BLOCKS = new Set([
+  'address',
+  'article',
+  'aside',
+  'blockquote',
+  'dd',
+  'details',
+  'div',
+  'dl',
+  'dt',
+  'fieldset',
+  'figcaption',
+  'figure',
+  'footer',
+  'form',
+  'header',
+  'hr',
+  'li',
+  'main',
+  'nav',
+  'ol',
+  'pre',
+  'section',
+  'summary',
+  'table',
+  'tr',
+  'ul',
+]);
+const PARAGRAPHS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+const SKIPPED = new Set(['script', 'style', 'template']);
+
+/**
+ * The text of a copy of part of the page, with line breaks where the browser
+ * would put them: around blocks such as paragraphs and list items, and for
+ * <br>. Table cells are separated by tabs. A fragment that isn't in the page
+ * has no layout, so this goes by each element's usual display rather than
+ * its computed style.
+ */
+export const toText = (fragment: DocumentFragment): string => {
+  let text = '';
+  // Ends the text so far with at least `count` line breaks, unless there's
+  // no text yet.
+  const breakLine = (count: number): void => {
+    if (text === '') {
+      return;
+    }
+    let existing = 0;
+    while (existing < count && text[text.length - 1 - existing] === '\n') {
+      existing++;
+    }
+    text += '\n'.repeat(count - existing);
+  };
+  const visit = (node: Node): void => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      text += (node as Text).data;
+      return;
+    }
+    if (!(node instanceof Element)) {
+      node.childNodes.forEach(visit);
+      return;
+    }
+    const name = node.localName;
+    if (SKIPPED.has(name)) {
+      return;
+    }
+    if (name === 'br') {
+      text += '\n';
+      return;
+    }
+    const lines = PARAGRAPHS.has(name) ? 2 : BLOCKS.has(name) ? 1 : 0;
+    if ((name === 'td' || name === 'th') && node.previousElementSibling) {
+      text += '\t';
+    }
+    breakLine(lines);
+    node.childNodes.forEach(visit);
+    breakLine(lines);
+  };
+  visit(fragment);
+  return text.replace(/\n+$/, '');
+};
+
 const toHtml = (fragment: DocumentFragment): string => {
   const container = document.createElement('div');
   container.appendChild(fragment);
@@ -137,7 +221,7 @@ const onCopy = (e: ClipboardEvent): void => {
       const forHtml = range.cloneContents();
       found = replaceMath(forText, 'text') || found;
       replaceMath(forHtml, 'html');
-      text += forText.textContent ?? '';
+      text += toText(forText);
       html += toHtml(forHtml);
     }
   } finally {

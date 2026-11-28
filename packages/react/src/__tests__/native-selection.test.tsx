@@ -21,6 +21,7 @@ import * as Typesetter from '@math-blocks/typesetter';
 
 import MathRenderer from '../math-renderer';
 import { FontDataContext } from '../font-data-context';
+import { toText } from '../native-selection';
 
 let fontData: FontData;
 
@@ -241,6 +242,14 @@ describe('copying', () => {
     );
   });
 
+  test('keeps the line break between paragraphs', () => {
+    const container = renderPage();
+
+    select(textNode(container, 'for x'), 0, textNode(container, 'Not this'), 3);
+
+    expect(copy()?.get('text/plain')).toBe('for x, then $y-1$.\n\nNot');
+  });
+
   test('part of the text around the math', () => {
     const container = renderPage();
 
@@ -361,5 +370,55 @@ describe('before hydration', () => {
     expect(markup).toMatch(/<span style="[^"]*user-select:none[^"]*"><math/);
     // Nothing is marked for copying until the page is hydrated, and copying.
     expect(markup).not.toContain('data-math-blocks');
+  });
+});
+
+describe('toText', () => {
+  const textOf = (html: string): string => {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    return toText(template.content);
+  };
+
+  test('inline text runs together', () => {
+    expect(textOf('a <b>bold</b> <span>move</span>')).toBe('a bold move');
+  });
+
+  test('a paragraph is set off by a blank line', () => {
+    expect(textOf('<p>one</p><p>two</p>')).toBe('one\n\ntwo');
+  });
+
+  test('other blocks start a new line', () => {
+    expect(textOf('<ul><li>one</li><li>two</li></ul><div>three</div>')).toBe(
+      'one\ntwo\nthree',
+    );
+  });
+
+  test('nested blocks give one line break, not several', () => {
+    expect(textOf('<div><div><p>one</p></div></div><div>two</div>')).toBe(
+      'one\n\ntwo',
+    );
+  });
+
+  test('a line break', () => {
+    expect(textOf('one<br>two')).toBe('one\ntwo');
+  });
+
+  test('table cells are separated by tabs and rows by line breaks', () => {
+    expect(
+      textOf(
+        '<table><tr><td>a</td><td>b</td></tr><tr><th>c</th><td>d</td></tr></table>',
+      ),
+    ).toBe('a\tb\nc\td');
+  });
+
+  test('no line breaks at the start or end', () => {
+    expect(textOf('<p>one</p>')).toBe('one');
+  });
+
+  test('scripts and styles are left out', () => {
+    expect(textOf('one<script>x()</script><style>p{}</style> two')).toBe(
+      'one two',
+    );
   });
 });
