@@ -1,0 +1,13 @@
+# Tool versions for working on math-blocks with mise
+# (https://mise.jdx.dev). Run `mise install` once; the scripts in package.json
+# cover everything else.
+#
+# Keep the versions in step with the rest of the repo:
+# - node: `.nvmrc`, and `node-version` in .github/workflows/*.yml. "24" means
+#   the newest 24.x, but mise counts any 24.x that's already installed as a
+#   match. Run `mise upgrade node` to move to the newest.
+# - pnpm: `packageManager` in package.json. pnpm checks that they match, so
+#   this one is exact.
+[tools]
+node = "24"
+pnpm = "10.34.9"
