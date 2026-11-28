@@ -49,13 +49,12 @@ const measure = (editor: Locator): Promise<Heights> =>
     };
   });
 
-const setRowWidth = (page: Page, width: string): Promise<void> =>
-  page
-    .getByTestId('scroll')
-    .locator('> div')
-    .evaluate((row, width) => {
-      (row as HTMLElement).style.width = width;
-    }, width);
+// Sets the editor's max-width, replacing the demo's 240px. React only sets a
+// style again when its value changes, so this stays put.
+const setMaxWidth = (editor: Locator, maxWidth: string): Promise<void> =>
+  editor.evaluate((element, maxWidth) => {
+    (element as HTMLElement).style.maxWidth = maxWidth;
+  }, maxWidth);
 
 test.beforeEach(async ({ page }) => {
   await page.goto('#/narrow-editor');
@@ -66,12 +65,12 @@ test('the scrollbar goes below the math, not over it', async ({ page }) => {
   const editor = scrollingEditor(page);
 
   // The math fits: there's no scrollbar.
-  await setRowWidth(page, '2000px');
+  await setMaxWidth(editor, 'none');
   const fits = await measure(editor);
   expect(fits.scrollbar).toBe(0);
 
   // The math overflows: the scrollbar appears and takes up space.
-  await setRowWidth(page, '240px');
+  await setMaxWidth(editor, '240px');
   await expect
     .poll(async () => (await measure(editor)).scrollbar)
     .toBeGreaterThan(0);
@@ -87,7 +86,6 @@ test('typing keeps the cursor in view above the scrollbar', async ({
   page,
 }) => {
   const editor = scrollingEditor(page);
-  await setRowWidth(page, '240px');
   await editor.click();
   const mac = await page.evaluate(() =>
     /mac/i.test(navigator.platform + navigator.userAgent),

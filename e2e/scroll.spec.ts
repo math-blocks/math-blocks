@@ -72,10 +72,8 @@ test("nothing draws outside a narrow editor's box", async ({ page }) => {
     true,
   );
 
-  // The editor fits in its 240px row, beside its buttons.
-  const row = await box(container.locator('> div'));
-  const editorBox = await box(editor);
-  expect(editorBox.x + editorBox.width).toBeLessThanOrEqual(row.x + row.width);
+  // The editor stops at its max-width: 240px, beside its buttons.
+  expect((await box(editor)).width).toBeCloseTo(240, 0);
 
   // The buttons beside it aren't drawn over: a click at their centre lands on
   // them.
@@ -167,7 +165,9 @@ test('getting narrower keeps the cursor in view', async ({ page }) => {
   await expectCaretInside(editor);
   const before = await scrollLeft(scroller);
 
-  // Narrow the editor's row, as a narrower window or flex parent would.
+  // Make the editor's row narrower than the editor's max-width, as a narrower
+  // window or flex parent would. The editor shrinks to fit beside its
+  // buttons.
   await container.locator('> div').evaluate((row) => {
     (row as HTMLElement).style.width = '180px';
   });
@@ -201,17 +201,8 @@ test('deleting keeps the cursor in view', async ({ page }) => {
   }
 });
 
+// The demo's scrolling editor has max-width: 240px in its style.
 test.describe('a max-width the app sets', () => {
-  // Gives the editor's row room, so that the editor's own max-width: 100%
-  // wouldn't stop it at 150px.
-  test.beforeEach(async ({ page }) => {
-    await section(page, 'scroll')
-      .locator('> div')
-      .evaluate((row) => {
-        (row as HTMLElement).style.width = '800px';
-      });
-  });
-
   for (const order of ['before', 'after'] as const) {
     test(`in a class wins when the app's CSS loads ${order} the editor's`, async ({
       page,
@@ -228,6 +219,8 @@ test.describe('a max-width the app sets', () => {
         // Added by hand, as if the app passed it in className. The editor
         // isn't re-rendered before the check, so React doesn't remove it.
         element.classList.add('app-narrow');
+        // The demo's inline max-width would beat any class, so drop it.
+        (element as HTMLElement).style.maxWidth = '';
       }, order);
       expect((await box(editor)).width).toBeCloseTo(150, 0);
     });
@@ -238,9 +231,6 @@ test.describe('a max-width the app sets', () => {
   }) => {
     const editor = editorIn(section(page, 'scroll'));
     const scroller = scrollerOf(editor);
-    await editor.evaluate((element) => {
-      (element as HTMLElement).style.maxWidth = '300px';
-    });
     await editor.click();
     // Select everything and delete it, so that typing starts from empty math.
     await page.keyboard.press((await isMac(page)) ? 'Meta+a' : 'Control+a');
@@ -255,8 +245,8 @@ test.describe('a max-width the app sets', () => {
       const newWidth = (await box(editor)).width;
       const newScrollLeft = await scrollLeft(scroller);
       expect(newWidth).toBeGreaterThanOrEqual(width);
-      expect(newWidth).toBeLessThanOrEqual(300.5);
-      if (newWidth < 300) {
+      expect(newWidth).toBeLessThanOrEqual(240.5);
+      if (newWidth < 240) {
         // Still growing: the math fits, so nothing scrolls.
         expect(newScrollLeft).toBe(0);
         grew ||= newWidth > width;
@@ -267,13 +257,14 @@ test.describe('a max-width the app sets', () => {
     }
     // It grew at first, and scrolled once it reached its max-width.
     expect(grew).toBe(true);
-    expect(width).toBeCloseTo(300, 0);
+    expect(width).toBeCloseTo(240, 0);
     expect(scrolled).toBe(true);
   });
 
   test('in style keeps the cursor in view when typing', async ({ page }) => {
     const editor = editorIn(section(page, 'scroll'));
-    // React doesn't manage the demo editor's style, so this stays put.
+    // Overrides the demo's max-width: 240px. React only sets a style again
+    // when its value changes, so this stays put.
     await editor.evaluate((element) => {
       (element as HTMLElement).style.maxWidth = '150px';
     });

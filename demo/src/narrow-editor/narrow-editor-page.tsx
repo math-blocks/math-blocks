@@ -25,13 +25,15 @@ const section: React.CSSProperties = {
   marginBottom: 32,
 };
 
-// The editor shares a row with a button, which it mustn't draw over.
+// The editor shares a row with buttons, which it mustn't draw over.
 const row: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 8,
-  width: WIDTH,
 };
+
+// A row of a fixed width, for the overflow: 'visible' example.
+const fixedRow: React.CSSProperties = { ...row, width: WIDTH };
 
 const NarrowEditorPage: React.FunctionComponent = () => {
   const fontData = useFont('stix-two-math');
@@ -65,11 +67,17 @@ const NarrowEditorPage: React.FunctionComponent = () => {
 
       <section style={section} data-testid="scroll">
         <p style={label}>
-          overflow: &apos;scroll&apos; (the default): the math scrolls inside
-          the editor, which keeps the cursor in view.
+          overflow: &apos;scroll&apos; (the default), with max-width: {WIDTH}px:
+          the editor grows with its math up to its max-width, then the math
+          scrolls inside it, keeping the cursor in view.
         </p>
         <div style={row}>
-          <MathEditor row={math} readonly={false} fontSize={48} />
+          <MathEditor
+            row={math}
+            readonly={false}
+            fontSize={48}
+            style={{ maxWidth: WIDTH }}
+          />
           <button type="button" onClick={() => setMath(Tex.parse(OTHER))}>
             New
           </button>
@@ -84,7 +92,7 @@ const NarrowEditorPage: React.FunctionComponent = () => {
           overflow: &apos;visible&apos;: the editor grows to fit its math, past
           its {WIDTH}px container (outlined).
         </p>
-        <div style={{ ...row, outline: '1px dashed gray' }}>
+        <div style={{ ...fixedRow, outline: '1px dashed gray' }}>
           <MathEditor
             row={initial}
             readonly={false}
