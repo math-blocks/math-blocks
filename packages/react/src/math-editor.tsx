@@ -10,6 +10,8 @@ import { useMissingGlyphs } from './use-missing-glyphs';
 import styles from './editor.module.css';
 import SceneRenderer from './scene-renderer';
 import useEventListener from './use-event-listener';
+import { useEditorShortcuts } from './shortcuts';
+import type { ShortcutsConfig } from './shortcuts';
 
 import type { EditingEvent } from './math-keypad';
 
@@ -42,13 +44,36 @@ type Props = {
   // placeholder instead. `group` is set when the character's glyph group isn't
   // loaded. It's called again only when the set of missing characters changes.
   readonly onMissingGlyph?: (char: string, group: string | undefined) => void;
+
+  // Keyboard shortcuts, such as Mod+Z to undo. They only fire while the editor
+  // has focus. Pass `false` to turn them all off, or an object to rebind or
+  // turn off (with `null`) some of them, e.g. `{redo: 'Mod+Y', selectAll:
+  // null}`. Use `getShortcuts` with the same value to list the active ones.
+  readonly shortcuts?: ShortcutsConfig;
 };
 
 const reducer = Editor.getReducer(macros);
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
 
-const keydownToAction = (key: string): Editor.Action | null => {
-  console.log(key);
+const keydownToAction = (e: KeyboardEvent): Editor.Action | null => {
+  const { key } = e;
+  // Don't type the letter of a shortcut such as Ctrl+C or Cmd+R. Alt is left
+  // out of this check because it's used to type characters:
+  // - On macOS, Option (Alt) types special characters, such as Option+P for
+  //   π and Option+= for ≠. The event's `key` is that character.
+  // - On Windows, Alt codes compose characters, such as Alt+0177 for ±.
+  // - AltGr, which types characters such as '{' on some layouts, sets both
+  //   ctrlKey and altKey on Windows. So Ctrl only blocks a key when Alt isn't
+  //   also held.
+  if (key.length === 1 && (e.metaKey || (e.ctrlKey && !e.altKey))) {
+    return null;
+  }
+  // An arrow key with Alt, Ctrl or Cmd held is either a shortcut, which
+  // useShortcuts handles, or not one of the editor's, such as Alt+Left (the
+  // browser's Back) on Windows. Don't move the cursor one step for it.
+  if (key.startsWith('Arrow') && (e.altKey || e.ctrlKey || e.metaKey)) {
+    return null;
+  }
   switch (key) {
     case '(':
     case ')':
@@ -115,7 +140,15 @@ export const MathEditor = (props: Props): React.ReactNode => {
     };
   }, [props.row]);
 
-  const [state, setState] = useState<Editor.State>(memoizedState);
+  const [history, setHistory] = useState<Editor.History>(() =>
+    Editor.HistoryUtils.create(memoizedState),
+  );
+  const state = history.present;
+  // Records a new state. Content changes become undo steps, cursor and
+  // selection changes don't (see HistoryUtils.push).
+  const setState = useCallback((newState: Editor.State): void => {
+    setHistory((history) => Editor.HistoryUtils.push(history, newState));
+  }, []);
   const [active, setActive] = useState<boolean>(false);
   const [mouseDown, setMouseDown] = useState<boolean>(false);
 
@@ -126,10 +159,26 @@ export const MathEditor = (props: Props): React.ReactNode => {
   const inputRef = useRef<HTMLInputElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
+  // Keyboard shortcuts. shortcuts.ts holds the bindings and what each one does.
+  const isShortcut = useEditorShortcuts({
+    target: inputRef,
+    config: props.readonly ? false : props.shortcuts,
+    history,
+    setHistory,
+    onChange: props.onChange,
+  });
+
   const handleKeydown = useCallback(
     (e: KeyboardEvent): void => {
       if (active && !props.readonly) {
-        const action = keydownToAction(e.key);
+        // Leave shortcuts to the handlers useShortcuts registers on the
+        // input. Stopping the event here, in the capture phase on window,
+        // would keep it from reaching them.
+        if (isShortcut(e)) {
+          return;
+        }
+
+        const action = keydownToAction(e);
 
         if (e.key === 'Enter' && props.onSubmit) {
           props.onSubmit(state);
@@ -154,7 +203,7 @@ export const MathEditor = (props: Props): React.ReactNode => {
         e.stopPropagation();
       }
     },
-    [state, props, active],
+    [state, props, active, isShortcut, setState],
   );
 
   const handleKeyUp = useCallback(
@@ -166,7 +215,7 @@ export const MathEditor = (props: Props): React.ReactNode => {
         }
       }
     },
-    [props, state, active],
+    [props, state, active, setState],
   );
 
   useEventListener('keydown', handleKeydown);
@@ -204,7 +253,7 @@ export const MathEditor = (props: Props): React.ReactNode => {
         setState(newState);
       }
     },
-    [state, active, props.readonly],
+    [state, active, props.readonly, setState],
   ) as EventListener;
 
   // TODO: don't add event listener to window otherwise this event will
@@ -230,7 +279,7 @@ export const MathEditor = (props: Props): React.ReactNode => {
       const newState = reducer(state, detail);
       setState(newState);
     },
-    [state, active, props.readonly],
+    [state, active, props.readonly, setState],
   ) as EventListener;
 
   // TODO: don't add event listener to window otherwise this event will
@@ -271,13 +320,14 @@ export const MathEditor = (props: Props): React.ReactNode => {
 
   // We need to update the state.zipper when props.zipper changes otherwise
   // it looks like fast-refresh is broken.
+  // A new row starts a new undo history.
   React.useEffect(() => {
     const newState = {
       selecting: false,
       selection: Editor.SelectionUtils.makeSelection([], 0),
       row: props.row,
     };
-    setState(newState);
+    setHistory(Editor.HistoryUtils.create(newState));
   }, [props.row]);
 
   const { className, style = {}, fontSize = 64, showHitboxes, inline } = props;
