@@ -226,6 +226,50 @@ test('a new row clears the selection', () => {
   expect(highlights(container)).toHaveLength(0);
 });
 
+// The same math as `math`, built again, so its nodes have new IDs.
+const buildMath = (): Editor.types.CharRow =>
+  row([
+    char('2'),
+    char('x'),
+    char('+'),
+    char('5'),
+    char('='),
+    char('1'),
+    char('0'),
+  ]);
+
+test('the same math as a new row keeps the selection', () => {
+  const { container, rerender } = renderMath(<MathRenderer row={math} />);
+  drag(getSvg(container), 67, 257);
+  const selected = highlights(container).length;
+
+  // E.g. a parent that builds the row on each render.
+  rerender(<MathRenderer row={buildMath()} />);
+
+  expect(selected).toBeGreaterThan(0);
+  expect(highlights(container)).toHaveLength(selected);
+});
+
+test('a drag carries on across rerenders with the same math', () => {
+  const { container, rerender } = renderMath(
+    <MathRenderer row={buildMath()} />,
+  );
+  const svg = getSvg(container);
+
+  fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
+  rerender(<MathRenderer row={buildMath()} />);
+  fireEvent.mouseMove(window, { clientX: 257, clientY: 30 });
+  rerender(<MathRenderer row={buildMath()} />);
+  fireEvent.mouseUp(window);
+
+  // The rows' node IDs differ, so leave them out.
+  const withoutIds = (markup: string): string =>
+    markup.replace(/ id="\d+"/g, '');
+  expect(withoutIds(drawing(container))).toEqual(
+    withoutIds(expectedHighlight(anchor2focus5)),
+  );
+});
+
 test('selectable={false} turns selecting off', () => {
   const { container } = renderMath(
     <MathRenderer row={math} selectable={false} />,

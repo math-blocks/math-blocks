@@ -19,6 +19,31 @@ const initialState = (row: Editor.types.CharRow): Editor.State => ({
   selection: Editor.SelectionUtils.makeSelection([], 0),
 });
 
+// A row's content without its nodes' IDs, which the builders make new each
+// time even for the same math.
+const contentKey = (row: Editor.types.CharRow): string =>
+  JSON.stringify(row, (key, value: unknown) =>
+    key === 'id' ? undefined : value,
+  );
+
+/**
+ * The state for `row`, keeping the selection when `row` is the same math as
+ * the state's row, e.g. a parent that builds the row again on each render. A
+ * selection is made of paths into the row, so it still fits. Different math
+ * starts with nothing selected.
+ */
+const withRow = (
+  state: Editor.State,
+  row: Editor.types.CharRow,
+): Editor.State => {
+  if (state.row === row) {
+    return state;
+  }
+  return contentKey(state.row) === contentKey(row)
+    ? { ...state, row }
+    : initialState(row);
+};
+
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), Math.max(min, max));
 
@@ -74,16 +99,13 @@ export const useRendererSelection = ({
   getScene,
 }: Options): RendererSelection => {
   const [state, setState] = useState<Editor.State>(() => initialState(row));
-  // A new row starts with nothing selected.
-  const current = state.row === row ? state : initialState(row);
+  const current = withRow(state, row);
 
   const mouse = useMouseSelection({
     svgRef,
     getScene,
     dispatch: (action) =>
-      setState((prev) =>
-        reducer(prev.row === row ? prev : initialState(row), action),
-      ),
+      setState((prev) => reducer(withRow(prev, row), action)),
   });
 
   const clear = useCallback(
