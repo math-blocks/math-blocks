@@ -90,6 +90,21 @@ const clampToScene = (
   };
 };
 
+/**
+ * Whether the focus is somewhere the user edits text: an input, a text area
+ * or a contenteditable element. Text selected there isn't always part of the
+ * page's selection (Firefox reports it as collapsed), so a copy there is left
+ * to the browser.
+ */
+const isEditing = (): boolean => {
+  const active = document.activeElement;
+  return (
+    active instanceof HTMLInputElement ||
+    active instanceof HTMLTextAreaElement ||
+    (active instanceof HTMLElement && active.isContentEditable)
+  );
+};
+
 type Options = {
   readonly row: Editor.types.CharRow;
   // Whether the user can select the math at all.
@@ -208,7 +223,7 @@ export const useRendererSelection = ({
     }
     const onCopy = (e: ClipboardEvent): void => {
       const native = window.getSelection();
-      if (native && !native.isCollapsed) {
+      if ((native && !native.isCollapsed) || isEditing()) {
         return;
       }
       const content = selectionToClipboard(selectedFrom, selection, display);

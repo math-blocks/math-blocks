@@ -265,6 +265,22 @@ describe('copying from a MathRenderer', () => {
     expect(data.size).toBe(0);
   });
 
+  test.each(['input', 'textarea'] as const)(
+    'leaves copying from a focused %s to the browser',
+    (tag) => {
+      const container = renderMath({});
+      drag(container.querySelector('svg') as Element, 67, 257);
+      // E.g. tabbed into, which doesn't clear the math's selection. Firefox
+      // reports text selected in it as a collapsed page selection.
+      const field = document.createElement(tag);
+      container.appendChild(field);
+      field.focus();
+
+      expect(copy().event.defaultPrevented).toBe(false);
+      field.remove();
+    },
+  );
+
   test('leaves copying alone once the selection is cleared', () => {
     const container = renderMath({});
     drag(container.querySelector('svg') as Element, 67, 257);
