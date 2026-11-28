@@ -201,6 +201,56 @@ test('deleting keeps the cursor in view', async ({ page }) => {
   }
 });
 
+test.describe('a max-width the app sets', () => {
+  // Gives the editor's row room, so that the editor's own max-width: 100%
+  // wouldn't stop it at 150px.
+  test.beforeEach(async ({ page }) => {
+    await section(page, 'scroll')
+      .locator('> div')
+      .evaluate((row) => {
+        (row as HTMLElement).style.width = '800px';
+      });
+  });
+
+  for (const order of ['before', 'after'] as const) {
+    test(`in a class wins when the app's CSS loads ${order} the editor's`, async ({
+      page,
+    }) => {
+      const editor = editorIn(section(page, 'scroll'));
+      await editor.evaluate((element, order) => {
+        const style = document.createElement('style');
+        style.textContent = '.app-narrow { max-width: 150px; }';
+        if (order === 'before') {
+          document.head.prepend(style);
+        } else {
+          document.head.append(style);
+        }
+        // Added by hand, as if the app passed it in className. The editor
+        // isn't re-rendered before the check, so React doesn't remove it.
+        element.classList.add('app-narrow');
+      }, order);
+      expect((await box(editor)).width).toBeCloseTo(150, 0);
+    });
+  }
+
+  test('in style keeps the cursor in view when typing', async ({ page }) => {
+    const editor = editorIn(section(page, 'scroll'));
+    // React doesn't manage the demo editor's style, so this stays put.
+    await editor.evaluate((element) => {
+      (element as HTMLElement).style.maxWidth = '150px';
+    });
+    expect((await box(editor)).width).toBeCloseTo(150, 0);
+    await editor.click();
+    await moveToEnd(page);
+    await expectCaretInside(editor);
+    for (const key of ['+', '1', '2']) {
+      await page.keyboard.press(key);
+      await expectCaretInside(editor);
+    }
+    expect((await box(editor)).width).toBeCloseTo(150, 0);
+  });
+});
+
 test('a new row scrolls to the cursor', async ({ page }) => {
   const container = section(page, 'scroll');
   const editor = editorIn(container);
