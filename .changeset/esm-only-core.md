@@ -2,4 +2,4 @@
 '@math-blocks/core': minor
 ---
 
-Breaking: the package only ships ES modules. The CommonJS build (`dist/index.js` and `dist/index.d.ts`) and the `require` condition in `exports` are gone, and `main` and `types` point at `dist/index.mjs` and `dist/index.d.mts`. Import it with `import`, or with `require` on Node 20.19 or later, where `require` can load ES modules.
+Breaking: the package only ships ES modules, and its `package.json` sets `"type": "module"`. The CommonJS build and the `require` condition in `exports` are gone. `dist/index.js` and `dist/index.d.ts` are now the ES module build and its types; the separate `dist/index.mjs` and `dist/index.d.mts` files are gone. Import the package with `import`, or with `require` on Node 20.19 or later, where `require` can load ES modules.

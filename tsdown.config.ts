@@ -1,7 +1,8 @@
 import { defineConfig } from 'tsdown';
 
 // Builds every package in packages/* from src/index.ts into dist/:
-//   index.mjs + index.d.mts  (ESM; there's no CommonJS build)
+//   index.js  + index.d.ts   (ESM: each package.json sets "type": "module",
+//                             and there's no CommonJS build)
 //   index.css                (packages/react only, extracted CSS modules)
 export default defineConfig({
   workspace: 'packages/*',
