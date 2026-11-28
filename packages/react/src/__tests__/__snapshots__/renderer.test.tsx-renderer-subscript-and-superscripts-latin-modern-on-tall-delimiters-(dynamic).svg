@@ -12,25 +12,6 @@
     </defs>
     <g fill="currentColor" stroke="none" transform="translate(0,0.2)">
         <g transform="translate(0,99.9)" id="20">
-            <g transform="translate(34.32,0)" id="1"></g>
-            <g transform="translate(111,0)" id="11">
-                <g transform="translate(42.117,0)" id="12">
-                    <g transform="translate(0,-15)" id="6">
-                        <g transform="translate(0,-23.4)" id="7">
-                            <g transform="translate(31.8,0)" id="3"></g>
-                        </g>
-                        <g transform="translate(0,0)"></g>
-                        <g transform="translate(0,53.4)" id="8"></g>
-                    </g>
-                </g>
-            </g>
-            <g transform="translate(336.114,0)" id="15">
-                <g transform="translate(0,-68.4)" id="17"></g>
-                <g transform="translate(0,65.4)" id="16"></g>
-            </g>
-            <g transform="translate(361.314,0)" id="18"></g>
-        </g>
-        <g transform="translate(0,99.9)" id="20">
             <use id="0" aria-hidden="true" href="#mbR1-LM-Math-147" transform="translate(0,0) scale(0.06,-0.06)"></use>
             <g transform="translate(34.32,0)" id="1">
                 <use aria-hidden="true" href="#mbR1-LM-Math-11" transform="translate(15,0) scale(0.06,-0.06)"></use>

@@ -15,27 +15,6 @@
     <g fill="currentColor" stroke="none" transform="translate(0,0.12)">
         <g transform="translate(0,64.08)" id="17">
             <g transform="translate(0,0)">
-                <g transform="translate(-0.24,-13.5)"></g>
-                <g transform="translate(0,0)" id="4"></g>
-            </g>
-            <g transform="translate(89.22,0)" id="5"></g>
-            <g transform="translate(162.42,0)">
-                <g transform="translate(16.44,-11.1)"></g>
-                <g transform="translate(0,0)" id="8"></g>
-            </g>
-            <g transform="translate(178.86,0)" id="9"></g>
-            <g transform="translate(252.06,0)">
-                <g transform="translate(25.86,-11.1)"></g>
-                <g transform="translate(0,0)" id="12"></g>
-            </g>
-            <g transform="translate(277.92,0)" id="13"></g>
-            <g transform="translate(351.12,0)">
-                <g transform="translate(31.98,-13.5)"></g>
-                <g transform="translate(0,0)" id="16"></g>
-            </g>
-        </g>
-        <g transform="translate(0,64.08)" id="17">
-            <g transform="translate(0,0)">
                 <g transform="translate(-0.24,-13.5)">
                     <use aria-hidden="true" href="#mbR1-STIX2-196" transform="translate(0,0) scale(0.06,-0.06)"></use>
                 </g>

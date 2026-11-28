@@ -205,4 +205,50 @@ test.describe('editor', () => {
     await expect.poll(() => editor.locator('use').count()).toBe(typedCount);
     expect(errors).toEqual([]);
   });
+
+  test('a selection is highlighted by one rectangle covering it', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const editor = mathEditor(page);
+    await expect(editor.locator('use').first()).toBeAttached();
+
+    // The initial example is x = (-b ± √(b²-4ac)) / 2a. Move to the end and
+    // select all three of its nodes: 'x', '=' and the fraction.
+    await editor.click();
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press('ArrowRight');
+    }
+    await page.keyboard.down('Shift');
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('ArrowLeft');
+    }
+    await page.keyboard.up('Shift');
+
+    const highlights = editor.locator('rect[fill="Highlight"]');
+    await expect(highlights).toHaveCount(1);
+    const highlight = await highlights.boundingBox();
+    expect(highlight).not.toBeNull();
+
+    // Every glyph, including the superscript and the fraction's numerator and
+    // denominator, is inside the highlight.
+    const glyphs = await editor
+      .locator('use')
+      .evaluateAll((uses) =>
+        uses.map((use) => use.getBoundingClientRect().toJSON() as DOMRect),
+      );
+    expect(glyphs.length).toBeGreaterThan(0);
+    for (const glyph of glyphs) {
+      expect(glyph.left).toBeGreaterThanOrEqual(highlight!.x - 1);
+      expect(glyph.right).toBeLessThanOrEqual(
+        highlight!.x + highlight!.width + 1,
+      );
+      expect(glyph.top).toBeGreaterThanOrEqual(highlight!.y - 1);
+      expect(glyph.bottom).toBeLessThanOrEqual(
+        highlight!.y + highlight!.height + 1,
+      );
+    }
+    expect(errors).toEqual([]);
+  });
 });

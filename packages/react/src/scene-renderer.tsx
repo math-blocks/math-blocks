@@ -404,7 +404,10 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
         </defs>
       )}
       <g fill="currentColor" stroke="none" transform={translate(0, yAdjust)}>
-        {drawGroup(scene.selection, undefined, ids)}
+        {/* The selection layer is empty when nothing is selected and there's
+            no cursor to draw. */}
+        {scene.selection.children.length > 0 &&
+          drawGroup(scene.selection, undefined, ids)}
         {/**
          * We set 'fill' and stroke to 'currentColor' so that the base
          * color is whatever the current CSS 'color' property is set up.

@@ -6,9 +6,6 @@
     </defs>
     <g fill="currentColor" stroke="none" transform="translate(0,0.18)">
         <g transform="translate(0,39.42)" id="45">
-            <g transform="translate(33.54,0)" id="43"></g>
-        </g>
-        <g transform="translate(0,39.42)" id="45">
             <use id="42" aria-hidden="true" href="#mbR1-STIX2-309" transform="translate(0,0) scale(0.06,-0.06)"></use>
             <g transform="translate(33.54,0)" id="43">
                 <use aria-hidden="true" href="#mbR1-STIX2-102" transform="translate(15,0) scale(0.06,-0.06)"></use>

@@ -7,17 +7,6 @@
     <g fill="currentColor" stroke="none" transform="translate(0,0.44)">
         <g transform="translate(0,55.98)" id="41">
             <g transform="translate(0,0)" id="39">
-                <g transform="translate(35.58,0)" id="40">
-                    <g transform="translate(0,-15.48)" id="33">
-                        <g transform="translate(0,-11.76)" id="34"></g>
-                        <g transform="translate(0,0)"></g>
-                        <g transform="translate(0,53.34)" id="35"></g>
-                    </g>
-                </g>
-            </g>
-        </g>
-        <g transform="translate(0,55.98)" id="41">
-            <g transform="translate(0,0)" id="39">
                 <g aria-hidden="true">
                     <rect x="5.04" y="-37.38" width="25.5" height="35.34" rx="5.1000000000000005" fill="none" stroke="currentColor" stroke-width="4.08"></rect>
                     <path d="M 224,170 L 224,186 C 224,295 385,373 385,520C 385,624 298,669 200,669C 99,669 30,612 30,531C 30,484 49,461 81,461C 105,461 126,474 126,505C 126,543 105,544 105,577C 105,608 132,631 191,631C 255,631 295,596 295,517C 295,363 184,326 184,196L 184,170 ZM 262,48 C 262,79 241,107 206,107C 169,107 147,80 147,48C 147,15 166,-8 205,-8C 241,-8 262,16 262,48Z" transform="translate(9.075,-5.829) scale(0.041999999999999996,-0.041999999999999996)"></path>

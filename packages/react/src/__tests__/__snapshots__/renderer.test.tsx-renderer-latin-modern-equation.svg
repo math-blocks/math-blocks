@@ -11,10 +11,6 @@
     </defs>
     <g fill="currentColor" stroke="none" transform="translate(0,0.06)">
         <g transform="translate(0,39.96)" id="7">
-            <g transform="translate(64.32,0)" id="2"></g>
-            <g transform="translate(171,0)" id="4"></g>
-        </g>
-        <g transform="translate(0,39.96)" id="7">
             <use id="0" aria-hidden="true" href="#mbR1-LM-Math-18" transform="translate(0,0) scale(0.06,-0.06)"></use>
             <use id="1" aria-hidden="true" href="#mbR1-LM-Math-147" transform="translate(30,0) scale(0.06,-0.06)"></use>
             <g transform="translate(64.32,0)" id="2">

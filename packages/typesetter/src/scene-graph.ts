@@ -144,10 +144,41 @@ export type LayoutCursor = {
 
 const CURSOR_WIDTH = 1;
 
+// Returns the selection highlight for a row whose `selected` nodes follow its
+// `left` nodes. It's one rectangle covering all of the selected nodes, in the
+// row's coordinates with its origin on the baseline. It's never shorter than
+// the cursor, which spans `ascent` above the baseline and `fontSize` in all, so
+// that short content, e.g. a '-', still gets a full-height highlight.
+const makeSelectionRect = (
+  left: readonly types.Node[],
+  selected: readonly types.Node[],
+  ascent: number,
+  fontSize: number,
+): Rect => {
+  // `getHeight` and `getDepth` include each node's shift, e.g. the
+  // axis-height shift of a fraction.
+  const top = Math.min(
+    -ascent,
+    ...selected.map((node) => -Layout.getHeight(node)),
+  );
+  const bottom = Math.max(
+    fontSize - ascent,
+    ...selected.map((node) => Layout.getDepth(node)),
+  );
+  return {
+    type: 'rect',
+    x: Layout.hlistWidth(left),
+    y: top,
+    width: Layout.hlistWidth(selected),
+    height: bottom - top,
+    fill: 'Highlight',
+    stroke: 'none',
+    style: {},
+  };
+};
+
 const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   const pen = { x: 0, y: 0 };
-
-  const selectionBoxes: Rect[] = [];
 
   const children: Node[] = [];
 
@@ -195,8 +226,8 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   }
 
   // Records where the cursor is, or the selection's focus. It's recorded on
-  // the selection layer, whether or not the cursor is drawn, so that the
-  // editor can scroll to it.
+  // the content layer, whether or not the cursor is drawn, so that the editor
+  // can scroll to it.
   const recordCursor = (x: number): void => {
     context.cursor?.record({
       x: context.origin.x + x - CURSOR_WIDTH / 2,
@@ -207,9 +238,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   };
 
   sections.forEach((section, index) => {
-    const isSelection = hasSelection && index === 1;
-
-    if (layer === 'selection' && !context.inSelection) {
+    if (layer === 'content' && !context.inSelection) {
       if (box.content.type === 'cursor' && index === 1) {
         recordCursor(pen.x);
       } else if (hasSelection) {
@@ -287,25 +316,6 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
           cancelRegion.yMin = Math.min(cancelRegion.yMin, yMin);
           cancelRegion.yMax = Math.max(cancelRegion.yMax, yMax);
         }
-      }
-
-      if (isSelection && layer === 'selection') {
-        const yMin = -Math.max(Layout.getHeight(node), ascent);
-
-        const height = Math.max(
-          Layout.getHeight(node) + Layout.getDepth(node),
-          fontSize,
-        );
-
-        // Draw the cursor.
-        selectionBoxes.push({
-          type: 'rect',
-          x: pen.x,
-          y: yMin,
-          width: Layout.getWidth(node),
-          height: height,
-          style: {},
-        });
       }
 
       const advance = Layout.getWidth(node);
@@ -468,15 +478,14 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
     cancelRegion = null;
   }
 
-  // Draw the selection.
-  if (layer === 'selection') {
-    for (const selectionBox of selectionBoxes) {
-      children.unshift({
-        ...selectionBox,
-        fill: 'Highlight',
-        stroke: 'none',
-      });
-    }
+  // Draw the selection behind the content of this row, as one rectangle.
+  if (
+    hasSelection &&
+    layer === 'selection' &&
+    box.content.type === 'selection'
+  ) {
+    const { left, selection } = box.content;
+    children.unshift(makeSelectionRect(left, selection, ascent, fontSize));
   }
 
   return {
@@ -727,6 +736,53 @@ export type Scene = {
   readonly cursor: CursorBox | null;
 };
 
+// Returns true if `box` or a box inside it has a selection to highlight, or a
+// cursor to draw when `showCursor` is set.
+const hasSelectionOrCursor = (
+  box: types.HBox | types.VBox,
+  showCursor: boolean,
+): boolean => {
+  if (box.type === 'VBox') {
+    return box.content.some(
+      (node) =>
+        (node.type === 'HBox' || node.type === 'VBox') &&
+        hasSelectionOrCursor(node, showCursor),
+    );
+  }
+  const { content } = box;
+  switch (content.type) {
+    case 'selection':
+      return true;
+    case 'cursor':
+      if (showCursor) {
+        return true;
+      }
+      return [...content.left, ...content.right].some(
+        (node) =>
+          (node.type === 'HBox' || node.type === 'VBox') &&
+          hasSelectionOrCursor(node, showCursor),
+      );
+    case 'static':
+      return content.nodes.some(
+        (node) =>
+          (node.type === 'HBox' || node.type === 'VBox') &&
+          hasSelectionOrCursor(node, showCursor),
+      );
+    default:
+      throw new UnreachableCaseError(content);
+  }
+};
+
+const emptyGroup = (box: types.HBox, loc: Point): Group => ({
+  type: 'group',
+  x: loc.x,
+  y: loc.y,
+  bounds: box,
+  children: [],
+  style: {},
+  id: box.id,
+});
+
 export const processBox = (
   box: types.HBox,
   fontData: FontData,
@@ -742,16 +798,22 @@ export const processBox = (
     layer: 'content',
   };
   let cursor: CursorBox | null = null;
-  const contentLayer = _processBox(box, loc, context);
-  const selectionLayer = _processBox(box, loc, {
+  // The cursor's position is recorded while building the content layer, which
+  // is always built, unlike the selection layer.
+  const contentLayer = _processBox(box, loc, {
     ...context,
-    layer: 'selection',
     cursor: {
       record: (box) => {
         cursor = box;
       },
     },
   });
+  // The selection layer only holds the selection highlight and the cursor.
+  // When there's neither, it would be an empty copy of the content's groups,
+  // so leave it empty instead.
+  const selectionLayer = hasSelectionOrCursor(box, context.showCursor)
+    ? _processBox(box, loc, { ...context, layer: 'selection' })
+    : emptyGroup(box, loc);
   const debugLayer = _processBox(box, loc, { ...context, layer: 'debug' });
   const hitboxes = _processBox(box, loc, { ...context, layer: 'hitboxes' });
 
