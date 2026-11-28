@@ -197,6 +197,19 @@ test('dragging above the math counts as before it', () => {
   expect(copyText()).toBe('lve $$2x+5=10$$');
 });
 
+// To turn a drag that leaves the math into a text selection, the renderer
+// asks the browser where in the page's text the mouse is. Browsers answer
+// with one of two functions: the standard document.caretPositionFromPoint,
+// which the renderer uses when it's there, or the older, non-standard
+// document.caretRangeFromPoint, which is all Safari before 18.4 and Chrome
+// before 128 have. This checks the second, fallback path.
+//
+// jsdom has neither function, and each test starts with neither stubbed (see
+// afterEach). caretAt(..., 'range') stubs only caretRangeFromPoint, so the
+// renderer has to use it. If it did, the text selection ends where the stub
+// says, three characters into "for x.", and the copy holds "for" after the
+// math. If it didn't, there'd be no text selection, and the copy would be the
+// math alone.
 test('uses caretRangeFromPoint where caretPositionFromPoint is missing', () => {
   const container = renderPage();
   const svg = container.querySelector('svg') as SVGSVGElement;
