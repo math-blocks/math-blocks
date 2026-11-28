@@ -466,6 +466,78 @@ test.describe('renderer', () => {
     expect(errors).toEqual([]);
   });
 
+  test('dragging back off the math takes it out of the selection', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/baseline');
+    const paragraph = page.locator('p').nth(1);
+    const svg = paragraph.locator('svg');
+    await expect(svg.locator('use').first()).toBeAttached();
+    await recordCopies(page);
+
+    const start = await paragraph.boundingBox();
+    const math = await svg.boundingBox();
+    if (!start || !math) {
+      throw new Error('the paragraph has no bounding box');
+    }
+    const y = math.y + math.height / 2;
+    // Drag from the start of "Hello," past the math, which selects it...
+    await page.mouse.move(start.x + 1, y);
+    await page.mouse.down();
+    await page.mouse.move(math.x + math.width + 200, y, { steps: 10 });
+    await expect(svg.locator('rect').first()).toBeAttached();
+
+    // ...then back into "Hello,", without letting go, which leaves it out.
+    await page.mouse.move(start.x + 40, y, { steps: 10 });
+    await expect(svg.locator('rect')).toHaveCount(0);
+    await page.mouse.up();
+    await expect(svg.locator('rect')).toHaveCount(0);
+
+    // Only the text is copied, by the browser.
+    await page.keyboard.press('ControlOrMeta+c');
+    await expect
+      .poll(() => copied(page))
+      .toMatchObject({ text: expect.not.stringContaining('$') });
+    expect(errors).toEqual([]);
+  });
+
+  test('a vertical drag that never touches the math selects it', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/baseline');
+    const paragraph = page.locator('p').nth(1);
+    const svg = paragraph.locator('svg');
+    await expect(svg.locator('use').first()).toBeAttached();
+    await recordCopies(page);
+
+    const before = await page.locator('p').nth(0).boundingBox();
+    const after = await page.locator('p').nth(2).boundingBox();
+    const math = await svg.boundingBox();
+    if (!before || !after || !math) {
+      throw new Error('the page has no layout');
+    }
+    // Drag straight down the left edge of the page, from the paragraph above
+    // the math's to the one below it. The pointer stays left of the math.
+    const x = 2;
+    expect(x).toBeLessThan(math.x);
+    await page.mouse.move(x, before.y + before.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, after.y + 10, { steps: 15 });
+    await page.mouse.up();
+
+    // All of the math is highlighted and copied in place of the math.
+    await expect(svg.locator('rect').first()).toBeAttached();
+    await page.keyboard.press('ControlOrMeta+c');
+    await expect
+      .poll(() => copied(page))
+      .toMatchObject({
+        text: expect.stringContaining(`Hello, $$${TEX}$$ world!`),
+      });
+    expect(errors).toEqual([]);
+  });
+
   test('dragging from the math into the text selects the text and all of the math', async ({
     page,
   }) => {

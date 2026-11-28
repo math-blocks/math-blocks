@@ -202,6 +202,19 @@ describe('highlighting', () => {
     expect(highlighted(first)).toBe(false);
   });
 
+  test('a selection that shrinks off the math stops highlighting it', () => {
+    const container = renderPage();
+    const [first] = Array.from(container.querySelectorAll('svg'));
+    // E.g. dragging past the math, then back before it without letting go.
+    select(textNode(container, 'Solve'), 0, textNode(container, 'for x'), 3);
+    expect(highlighted(first)).toBe(true);
+
+    select(textNode(container, 'Solve'), 0, textNode(container, 'Solve'), 3);
+
+    expect(highlighted(first)).toBe(false);
+    expect(copy()).toBe(null);
+  });
+
   test('math that is not selectable is not highlighted', () => {
     const container = renderPage({ selectable: false });
     const [first] = Array.from(container.querySelectorAll('svg'));
