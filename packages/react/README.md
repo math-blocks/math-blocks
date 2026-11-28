@@ -28,6 +28,12 @@ structure, the way it does in `MathEditor`: part of a row, a whole fraction,
 and so on. It's highlighted the way the editor highlights a selection, and a
 mouse down anywhere else clears it.
 
+Copying a selection puts it on the clipboard twice:
+
+- as TeX in `text/plain`, from `print` in `@math-blocks/tex`, e.g. `x^{2}+1`,
+  for calculators, documents and messages;
+- as MathML in `text/html`, for apps that paste real math, such as Word.
+
 Math inside a link, button, label or draggable element isn't selected by a
 mouse down there, which is left to the element. Pass `selectable={false}` to
 turn selecting off anywhere else, e.g. for decorative math. Pass `selection`
