@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    // NodeNext follows how the newest Node resolves packages: through
+    // "exports", with "type" and the file extension deciding whether a file is
+    // an ES module or CommonJS.
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext"
+  },
+  // The packages only ship ESM, so this checks them from an ES module.
+  "files": ["consumer.mts"]
+}
