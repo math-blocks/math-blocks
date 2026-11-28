@@ -294,6 +294,75 @@ test('the selection prop is drawn in place of what the user selects', () => {
   expect(drawing(container)).toEqual(expectedHighlight(selection));
 });
 
+test('with the selection prop, a mouse down leaves the page alone', () => {
+  const { container } = renderMath(
+    <MathRenderer
+      row={math}
+      selection={{
+        anchor: { path: [], offset: 0 },
+        focus: { path: [], offset: 1 },
+      }}
+    />,
+  );
+  const range = document.createRange();
+  range.selectNodeContents(container.querySelector('p') as Node);
+  window.getSelection()?.addRange(range);
+
+  const notCancelled = fireEvent.mouseDown(getSvg(container), {
+    clientX: 67,
+    clientY: 30,
+  });
+
+  expect(notCancelled).toBe(true);
+  expect(window.getSelection()?.rangeCount).toBe(1);
+  window.getSelection()?.removeAllRanges();
+});
+
+describe.each([
+  ['a link', (m: React.ReactElement) => <a href="#here">{m}</a>],
+  ['a button', (m: React.ReactElement) => <button>{m}</button>],
+  [
+    'a draggable element',
+    (m: React.ReactElement) => <span draggable="true">{m}</span>,
+  ],
+])('inside %s', (_, wrap) => {
+  test('a mouse down is left to the control and selects nothing', () => {
+    const { container } = renderMath(wrap(<MathRenderer row={math} />));
+    const svg = getSvg(container);
+
+    const notCancelled = fireEvent.mouseDown(svg, {
+      clientX: 67,
+      clientY: 30,
+    });
+    fireEvent.mouseMove(window, { clientX: 257, clientY: 30 });
+    fireEvent.mouseUp(window);
+
+    expect(notCancelled).toBe(true);
+    expect(highlights(container)).toHaveLength(0);
+  });
+});
+
+test('changing one character of the math clears the selection', () => {
+  const { container, rerender } = renderMath(<MathRenderer row={math} />);
+  drag(getSvg(container), 67, 257);
+
+  rerender(
+    <MathRenderer
+      row={row([
+        char('2'),
+        char('x'),
+        char('+'),
+        char('6'),
+        char('='),
+        char('1'),
+        char('0'),
+      ])}
+    />,
+  );
+
+  expect(highlights(container)).toHaveLength(0);
+});
+
 test('selecting leaves the MathML for screen readers unchanged', () => {
   const { container } = renderMath(<MathRenderer row={math} />);
   const mathml = container.querySelector('math')?.parentElement?.outerHTML;

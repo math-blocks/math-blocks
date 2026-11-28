@@ -28,9 +28,10 @@ structure, the way it does in `MathEditor`: part of a row, a whole fraction,
 and so on. It's highlighted the way the editor highlights a selection, and a
 mouse down anywhere else clears it.
 
-Pass `selectable={false}` for math that's decorative or part of a control.
-Pass `selection` to draw a selection of your own; it's drawn in place of
-anything the user selects.
+Math inside a link, button, label or draggable element isn't selected by a
+mouse down there, which is left to the element. Pass `selectable={false}` to
+turn selecting off anywhere else, e.g. for decorative math. Pass `selection`
+to draw a selection of your own; the user then can't select anything.
 
 ### Accessibility
 

@@ -19,12 +19,34 @@ const initialState = (row: Editor.types.CharRow): Editor.State => ({
   selection: Editor.SelectionUtils.makeSelection([], 0),
 });
 
-// A row's content without its nodes' IDs, which the builders make new each
-// time even for the same math.
-const contentKey = (row: Editor.types.CharRow): string =>
-  JSON.stringify(row, (key, value: unknown) =>
-    key === 'id' ? undefined : value,
+/**
+ * Whether two values hold the same content, leaving out nodes' IDs, which the
+ * builders make new each time even for the same math. It stops at the first
+ * difference, and at subtrees the two share.
+ */
+const sameContent = (a: unknown, b: unknown): boolean => {
+  if (a === b) {
+    return true;
+  }
+  if (
+    typeof a !== 'object' ||
+    typeof b !== 'object' ||
+    a === null ||
+    b === null ||
+    Array.isArray(a) !== Array.isArray(b)
+  ) {
+    return false;
+  }
+  const keys = Object.keys(a).filter((key) => key !== 'id');
+  if (keys.length !== Object.keys(b).filter((key) => key !== 'id').length) {
+    return false;
+  }
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  return keys.every(
+    (key) => key in right && sameContent(left[key], right[key]),
   );
+};
 
 /**
  * The state for `row`, keeping the selection when `row` is the same math as
@@ -39,10 +61,12 @@ const withRow = (
   if (state.row === row) {
     return state;
   }
-  return contentKey(state.row) === contentKey(row)
-    ? { ...state, row }
-    : initialState(row);
+  return sameContent(state.row, row) ? { ...state, row } : initialState(row);
 };
+
+// Elements whose own mouse down behavior selecting math would break.
+const CONTROLS =
+  'a[href], button, label, summary, select, [draggable="true"], [role="button"], [role="link"]';
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), Math.max(min, max));
@@ -161,7 +185,9 @@ export const useRendererSelection = ({
   }, [hasSelection, clear, svgRef]);
 
   const onMouseDown = (e: React.MouseEvent<SVGSVGElement>): void => {
-    if (e.button !== 0) {
+    // Math inside a control is left to the control: a link stays draggable
+    // and a button still takes the focus.
+    if (e.button !== 0 || e.currentTarget.closest(CONTROLS)) {
       return;
     }
     // Keep the browser from starting a text selection of its own. That also

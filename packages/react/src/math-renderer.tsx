@@ -74,7 +74,9 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
 
     const userSelection = useRendererSelection({
       row: props.row,
-      selectable,
+      // A selection passed as a prop is drawn in place of the user's, so the
+      // user can't select anything.
+      selectable: selectable && props.selection === undefined,
       svgRef,
       getScene: () => scene,
     });
