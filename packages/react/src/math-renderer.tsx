@@ -79,6 +79,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       selectable: selectable && props.selection === undefined,
       svgRef,
       getScene: () => scene,
+      display: mathStyle === Typesetter.MathStyle.Display ? 'block' : 'inline',
     });
     const selection = props.selection ?? userSelection.selection;
 
