@@ -11,6 +11,7 @@ import styles from './editor.module.css';
 import SceneRenderer from './scene-renderer';
 import useEventListener from './use-event-listener';
 import {
+  SHORTCUT_ACTIONS,
   detectShortcutPlatform,
   isShortcutEvent,
   resolveShortcuts,
@@ -59,36 +60,6 @@ type Props = {
 
 const reducer = Editor.getReducer(macros);
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
-
-// The action for each command in shortcuts.ts. Undo and redo aren't reducer
-// actions: MathEditor handles them with its history.
-const SHORTCUT_ACTIONS: {
-  readonly [
-    Command in Exclude<ShortcutCommand, 'undo' | 'redo'>
-  ]: Editor.Action;
-} = {
-  moveToRowStart: { type: 'MoveToStart', scope: 'row' },
-  moveToRowEnd: { type: 'MoveToEnd', scope: 'row' },
-  moveByRowBackward: { type: 'MoveByRow', direction: 'backward' },
-  moveByRowForward: { type: 'MoveByRow', direction: 'forward' },
-  moveToStart: { type: 'MoveToStart', scope: 'top' },
-  moveToEnd: { type: 'MoveToEnd', scope: 'top' },
-  exitRowForward: { type: 'ExitRow', direction: 'forward' },
-  exitRowBackward: { type: 'ExitRow', direction: 'backward' },
-  extendLeft: { type: 'ArrowLeft', extend: true },
-  extendRight: { type: 'ArrowRight', extend: true },
-  extendToRowStart: { type: 'MoveToStart', scope: 'row', extend: true },
-  extendToRowEnd: { type: 'MoveToEnd', scope: 'row', extend: true },
-  extendByRowBackward: {
-    type: 'MoveByRow',
-    direction: 'backward',
-    extend: true,
-  },
-  extendByRowForward: { type: 'MoveByRow', direction: 'forward', extend: true },
-  extendToStart: { type: 'MoveToStart', scope: 'top', extend: true },
-  extendToEnd: { type: 'MoveToEnd', scope: 'top', extend: true },
-  selectAll: { type: 'SelectAll' },
-};
 
 const keydownToAction = (e: KeyboardEvent): Editor.Action | null => {
   const { key } = e;

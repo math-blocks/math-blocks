@@ -15,6 +15,8 @@ import { useHotkeys } from '@tanstack/react-hotkeys';
 import type { UseHotkeyDefinition } from '@tanstack/react-hotkeys';
 import type { RefObject } from 'react';
 
+import type { Action } from '@math-blocks/editor';
+
 /** The commands that MathEditor's keyboard shortcuts run. */
 export type ShortcutCommand =
   | 'moveToRowStart'
@@ -169,6 +171,36 @@ const DESCRIPTIONS: { readonly [Command in ShortcutCommand]: string } = {
   selectAll: 'Select all',
   undo: 'Undo',
   redo: 'Redo',
+};
+
+/**
+ * The editor action each command runs. Undo and redo aren't reducer actions:
+ * MathEditor handles them with its undo history.
+ */
+export const SHORTCUT_ACTIONS: {
+  readonly [Command in Exclude<ShortcutCommand, 'undo' | 'redo'>]: Action;
+} = {
+  moveToRowStart: { type: 'MoveToStart', scope: 'row' },
+  moveToRowEnd: { type: 'MoveToEnd', scope: 'row' },
+  moveByRowBackward: { type: 'MoveByRow', direction: 'backward' },
+  moveByRowForward: { type: 'MoveByRow', direction: 'forward' },
+  moveToStart: { type: 'MoveToStart', scope: 'top' },
+  moveToEnd: { type: 'MoveToEnd', scope: 'top' },
+  exitRowForward: { type: 'ExitRow', direction: 'forward' },
+  exitRowBackward: { type: 'ExitRow', direction: 'backward' },
+  extendLeft: { type: 'ArrowLeft', extend: true },
+  extendRight: { type: 'ArrowRight', extend: true },
+  extendToRowStart: { type: 'MoveToStart', scope: 'row', extend: true },
+  extendToRowEnd: { type: 'MoveToEnd', scope: 'row', extend: true },
+  extendByRowBackward: {
+    type: 'MoveByRow',
+    direction: 'backward',
+    extend: true,
+  },
+  extendByRowForward: { type: 'MoveByRow', direction: 'forward', extend: true },
+  extendToStart: { type: 'MoveToStart', scope: 'top', extend: true },
+  extendToEnd: { type: 'MoveToEnd', scope: 'top', extend: true },
+  selectAll: { type: 'SelectAll' },
 };
 
 // The commands in the order the defaults list them.
