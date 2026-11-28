@@ -8,7 +8,8 @@ import { macros } from '@math-blocks/tex';
 import { useFontData } from './font-data-context';
 import { useMissingGlyphs } from './use-missing-glyphs';
 import styles from './editor.module.css';
-import SceneRenderer from './scene-renderer';
+import SceneRenderer, { getSceneOffset } from './scene-renderer';
+import { getCursorMargin, getScrollLeftToShow } from './scroll-to-cursor';
 import useEventListener from './use-event-listener';
 import { useEditorShortcuts } from './shortcuts';
 import type { ShortcutsConfig } from './shortcuts';
@@ -16,7 +17,22 @@ import { useMouseSelection } from './use-mouse-selection';
 
 import type { EditingEvent } from './math-keypad';
 
-const { useEffect, useState, useRef, useCallback, useMemo } = React;
+const { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } =
+  React;
+
+/**
+ * The cursor's box, in pixels in the viewport, like the result of
+ * `getBoundingClientRect()`. For a selection, it's a cursor-sized box at the
+ * selection's focus, the end that moves when the selection is extended.
+ */
+export type CursorRect = {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly width: number;
+  readonly height: number;
+};
 
 type Props = {
   // The initial value for the editor
@@ -45,6 +61,22 @@ type Props = {
   // placeholder instead. `group` is set when the character's glyph group isn't
   // loaded. It's called again only when the set of missing characters changes.
   readonly onMissingGlyph?: (char: string, group: string | undefined) => void;
+
+  // What the editor does when its math is wider than the editor:
+  // - 'scroll' (the default): the editor is no wider than its container and
+  //   the math scrolls sideways inside it. After each change, and when its
+  //   width changes, the editor scrolls just enough to keep the cursor, or the moving end of a
+  //   selection, in view. The math can also be scrolled with a trackpad,
+  //   Shift + mouse wheel, a scrollbar or a swipe, without moving the cursor.
+  // - 'visible': the editor grows to fit its math, even past its container,
+  //   and never scrolls. Use `onCursorMove` to scroll a container of your own.
+  readonly overflow?: 'scroll' | 'visible';
+
+  // Called after rendering when the cursor has moved, or when the state has
+  // changed, with the cursor's box in the viewport (see CursorRect). It isn't
+  // called when the page scrolls, which moves the box too. In 'scroll' mode
+  // it's called after the editor has scrolled to the cursor.
+  readonly onCursorMove?: (rect: CursorRect) => void;
 
   // Keyboard shortcuts, such as Mod+Z to undo. They only fire while the editor
   // has focus. Pass `false` to turn them all off, or an object to rebind or
@@ -158,6 +190,9 @@ export const MathEditor = (props: Props): React.ReactNode => {
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  // The <div> around the SVG. With overflow: 'scroll' it's the element that
+  // scrolls the math sideways.
+  const scrollerRef = useRef<HTMLDivElement>(null);
 
   // Keyboard shortcuts. shortcuts.ts holds the bindings and what each one does.
   const isShortcut = useEditorShortcuts({
@@ -338,10 +373,109 @@ export const MathEditor = (props: Props): React.ReactNode => {
   };
 
   const scene = Typesetter.typeset(state.row, context, options);
+  const overflow = props.overflow ?? 'scroll';
+
+  // The latest onCursorMove, so that passing a new function each render
+  // doesn't count as a change that scrolls to the cursor.
+  const onCursorMoveRef = useRef(props.onCursorMove);
+  onCursorMoveRef.current = props.onCursorMove;
+
+  // After any change to the state (typing, moving the cursor, selecting, a new
+  // `row`, undo), or anything that moves the cursor, such as a new font size,
+  // scroll just enough to show the cursor. This runs before the browser
+  // paints, so the cursor never shows out of view. Re-renders that change
+  // neither, such as focusing the editor, leave the scroll position alone, so
+  // that it stays where the user scrolled it.
+  const { cursor } = scene;
+  const offset = getSceneOffset(scene);
+
+  // Scrolls just enough to show the cursor, with a margin, in 'scroll' mode.
+  // It's rebuilt each render so that it sees the latest cursor.
+  const scrollToCursor = (): void => {
+    const scroller = scrollerRef.current;
+    if (overflow !== 'scroll' || !cursor || !scroller) {
+      return;
+    }
+    // The SVG is the scroller's only content, so the cursor's position in the
+    // SVG is its position in the scroller's content.
+    const start = offset.x + cursor.x;
+    const end = start + cursor.width;
+    const { clientWidth } = scroller;
+    const scrollLeft = getScrollLeftToShow(
+      { scrollLeft: scroller.scrollLeft, clientWidth },
+      start,
+      end,
+      getCursorMargin(fontSize, clientWidth),
+    );
+    if (scrollLeft !== scroller.scrollLeft) {
+      scroller.scrollLeft = scrollLeft;
+    }
+  };
+  const scrollToCursorRef = useRef(scrollToCursor);
+  scrollToCursorRef.current = scrollToCursor;
+
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    if (!cursor || !svg) {
+      return;
+    }
+    scrollToCursor();
+
+    const onCursorMove = onCursorMoveRef.current;
+    if (onCursorMove) {
+      const bounds = svg.getBoundingClientRect();
+      const left = bounds.left + offset.x + cursor.x;
+      const top = bounds.top + offset.y + cursor.y;
+      onCursorMove({
+        left,
+        top,
+        right: left + cursor.width,
+        bottom: top + cursor.height,
+        width: cursor.width,
+        height: cursor.height,
+      });
+    }
+    // scene, offset and scrollToCursor are left out: they're new on every
+    // render. The cursor's position stands in for them.
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [
+    state,
+    overflow,
+    fontSize,
+    cursor?.x,
+    cursor?.y,
+    cursor?.width,
+    cursor?.height,
+  ]);
+
+  // When the editor gets narrower or wider, e.g. because the window was
+  // resized, scroll to the cursor again so that it doesn't end up past an
+  // edge. Changes to the height alone, such as a fraction making the math
+  // taller, leave the scroll position alone.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (
+      overflow !== 'scroll' ||
+      !scroller ||
+      typeof ResizeObserver === 'undefined'
+    ) {
+      return;
+    }
+    let width = scroller.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (scroller.clientWidth !== width) {
+        width = scroller.clientWidth;
+        scrollToCursorRef.current();
+      }
+    });
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [overflow]);
 
   const classNames: Record<string, boolean> = {
     [styles.container]: true,
     [styles.focus]: active,
+    [styles.scroll]: overflow === 'scroll',
   };
 
   if (className) {
@@ -389,7 +523,17 @@ export const MathEditor = (props: Props): React.ReactNode => {
         autoComplete="off"
         spellCheck="false"
       />
-      <SceneRenderer scene={scene} ref={svgRef} showHitboxes={showHitboxes} />
+      <div
+        ref={scrollerRef}
+        className={overflow === 'scroll' ? styles.scroller : undefined}
+        // Browsers make a scroll container with nothing focusable inside it
+        // focusable, so that it can be scrolled with the keyboard. An editable
+        // editor is focusable itself and scrolls to the cursor, so keep this
+        // out of the tab order. A read-only editor isn't, so it keeps it.
+        tabIndex={overflow === 'scroll' && !props.readonly ? -1 : undefined}
+      >
+        <SceneRenderer scene={scene} ref={svgRef} showHitboxes={showHitboxes} />
+      </div>
     </div>
   );
 };
