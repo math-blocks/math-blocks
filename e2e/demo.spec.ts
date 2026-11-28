@@ -356,4 +356,55 @@ test.describe('renderer', () => {
       });
     expect(errors).toEqual([]);
   });
+
+  test('copied math pastes as its TeX', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/baseline');
+    const svg = page.locator('p svg').first();
+    await expect(svg.locator('use').first()).toBeAttached();
+
+    // A text area to paste into, which records what the paste carries. The
+    // demo page has none of its own.
+    await page.evaluate(() => {
+      const field = document.createElement('textarea');
+      field.setAttribute('aria-label', 'Paste here');
+      field.addEventListener('paste', (e) => {
+        (window as unknown as Record<string, unknown>).pasted = {
+          text: e.clipboardData?.getData('text/plain'),
+          html: e.clipboardData?.getData('text/html'),
+        };
+      });
+      document.body.appendChild(field);
+    });
+    const field = page.getByRole('textbox', { name: 'Paste here' });
+
+    // Select 2x+, as in the test above, and copy it.
+    const box = await svg.boundingBox();
+    if (!box) {
+      throw new Error('the math has no bounding box');
+    }
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + 2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.3, y, { steps: 5 });
+    await page.mouse.up();
+    await expect(svg.locator('rect').first()).toBeAttached();
+    await page.keyboard.press('ControlOrMeta+c');
+
+    // Paste it, through the system clipboard, into the text area.
+    await field.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+
+    await expect(field).toHaveValue('2x+');
+    const pasted = await page.evaluate(
+      () => (window as unknown as Record<string, unknown>).pasted,
+    );
+    expect(pasted).toEqual({
+      text: '2x+',
+      // Browsers may wrap pasted HTML, e.g. in <meta charset>, so only check
+      // that the MathML is there.
+      html: expect.stringContaining('<mn>2</mn><mi>x</mi><mo>+</mo></math>'),
+    });
+    expect(errors).toEqual([]);
+  });
 });
