@@ -11,19 +11,6 @@
     </defs>
     <g fill="currentColor" stroke="none" transform="translate(0,0.262)">
         <g transform="translate(0,41.718)" id="18">
-            <g transform="translate(33.3,0)" id="2">
-                <g transform="translate(0,-21.6)" id="3"></g>
-            </g>
-            <g transform="translate(57.03,0)" id="4"></g>
-            <g transform="translate(163.53,0)" id="9">
-                <g transform="translate(0,12.6)" id="10"></g>
-            </g>
-            <g transform="translate(238.29,0)" id="11"></g>
-            <g transform="translate(344.79,0)" id="16">
-                <g transform="translate(0,12.6)" id="17"></g>
-            </g>
-        </g>
-        <g transform="translate(0,41.718)" id="18">
             <use id="0" aria-hidden="true" href="#mbR1-STIX2-287" transform="translate(0,0) scale(0.06,-0.06)"></use>
             <g transform="translate(33.3,0)" id="2">
                 <g transform="translate(0,-21.6)" id="3">

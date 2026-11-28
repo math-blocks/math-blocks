@@ -10,10 +10,6 @@
     </defs>
     <g fill="currentColor" stroke="none" transform="translate(0,0)">
         <g transform="translate(0,46.2)" id="26">
-            <g transform="translate(29.7,0)" id="16"></g>
-            <g transform="translate(166.14,0)" id="23"></g>
-        </g>
-        <g transform="translate(0,46.2)" id="26">
             <use id="14" aria-hidden="true" href="#mbR1-STIX2-92" transform="translate(0,0) scale(0.06,-0.06)"></use>
             <g transform="translate(29.7,0)" style="color:orange" id="16">
                 <use aria-hidden="true" href="#mbR1-STIX2-103" transform="translate(15,0) scale(0.06,-0.06)"></use>

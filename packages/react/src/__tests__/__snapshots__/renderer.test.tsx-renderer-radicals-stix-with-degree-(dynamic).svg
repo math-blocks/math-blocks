@@ -7,15 +7,6 @@
     <g fill="currentColor" stroke="none" transform="translate(0,0.78)">
         <g transform="translate(0,56.28)" id="5">
             <g transform="translate(0,0)" id="2">
-                <g transform="translate(3.765,-24.231)" id="3"></g>
-                <g transform="translate(0,-0.96)"></g>
-                <g transform="translate(47.64,0)">
-                    <g transform="translate(0,0)" id="4"></g>
-                </g>
-            </g>
-        </g>
-        <g transform="translate(0,56.28)" id="5">
-            <g transform="translate(0,0)" id="2">
                 <g transform="translate(3.765,-24.231)" id="3">
                     <use id="0" aria-hidden="true" href="#mbR1-STIX2-94" transform="translate(0,0) scale(0.033,-0.033)"></use>
                 </g>

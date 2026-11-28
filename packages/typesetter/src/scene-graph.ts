@@ -672,6 +672,53 @@ export type Scene = {
   readonly debug: Group;
 };
 
+// Returns true if `box` or a box inside it has a selection to highlight, or a
+// cursor to draw when `showCursor` is set.
+const hasSelectionOrCursor = (
+  box: types.HBox | types.VBox,
+  showCursor: boolean,
+): boolean => {
+  if (box.type === 'VBox') {
+    return box.content.some(
+      (node) =>
+        (node.type === 'HBox' || node.type === 'VBox') &&
+        hasSelectionOrCursor(node, showCursor),
+    );
+  }
+  const { content } = box;
+  switch (content.type) {
+    case 'selection':
+      return true;
+    case 'cursor':
+      if (showCursor) {
+        return true;
+      }
+      return [...content.left, ...content.right].some(
+        (node) =>
+          (node.type === 'HBox' || node.type === 'VBox') &&
+          hasSelectionOrCursor(node, showCursor),
+      );
+    case 'static':
+      return content.nodes.some(
+        (node) =>
+          (node.type === 'HBox' || node.type === 'VBox') &&
+          hasSelectionOrCursor(node, showCursor),
+      );
+    default:
+      throw new UnreachableCaseError(content);
+  }
+};
+
+const emptyGroup = (box: types.HBox, loc: Point): Group => ({
+  type: 'group',
+  x: loc.x,
+  y: loc.y,
+  bounds: box,
+  children: [],
+  style: {},
+  id: box.id,
+});
+
 export const processBox = (
   box: types.HBox,
   fontData: FontData,
@@ -685,10 +732,12 @@ export const processBox = (
     layer: 'content',
   };
   const contentLayer = _processBox(box, loc, context);
-  const selectionLayer = _processBox(box, loc, {
-    ...context,
-    layer: 'selection',
-  });
+  // The selection layer only holds the selection highlight and the cursor.
+  // When there's neither, it would be an empty copy of the content's groups,
+  // so leave it empty instead.
+  const selectionLayer = hasSelectionOrCursor(box, context.showCursor)
+    ? _processBox(box, loc, { ...context, layer: 'selection' })
+    : emptyGroup(box, loc);
   const debugLayer = _processBox(box, loc, { ...context, layer: 'debug' });
   const hitboxes = _processBox(box, loc, { ...context, layer: 'hitboxes' });
 
