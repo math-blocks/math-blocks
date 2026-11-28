@@ -11,6 +11,24 @@
   border: solid 1px rgb(50, 50, 50);
 }
 
+/*
+ * overflow: 'scroll'. The editor is no wider than its container (counting its
+ * border and padding), and can shrink below its math's width in a flex or grid
+ * layout. The math scrolls inside .scroller.
+ */
+.scroll {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.scroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* Keep the scrollbar small where it takes up space, e.g. on Windows. */
+  scrollbar-width: thin;
+}
+
 @media screen and (prefers-color-scheme: dark) {
   .container {
     border: solid 1px rgb(87, 87, 87);

@@ -120,6 +120,21 @@ const processInterpolatedGlyph = (
   };
 };
 
+/**
+ * Where the cursor is, in the scene's coordinates (the same ones as its
+ * layers, with y pointing down from the top of the scene).
+ *
+ * For a collapsed selection it's the caret. For a selection that spans some
+ * nodes it's a caret-sized box at the selection's focus, the end that moves
+ * when the selection is extended, so that it can be scrolled into view.
+ */
+export type CursorBox = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
+
 export type LayoutCursor = {
   readonly parent: number;
   readonly prev: number;
@@ -179,8 +194,32 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
     sections.push(box.content.right);
   }
 
+  // Records where the cursor is, or the selection's focus. It's recorded on
+  // the selection layer, whether or not the cursor is drawn, so that the
+  // editor can scroll to it.
+  const recordCursor = (x: number): void => {
+    context.cursor?.record({
+      x: context.origin.x + x - CURSOR_WIDTH / 2,
+      y: context.origin.y + pen.y - ascent,
+      width: CURSOR_WIDTH,
+      height: fontSize,
+    });
+  };
+
   sections.forEach((section, index) => {
     const isSelection = hasSelection && index === 1;
+
+    if (layer === 'selection' && !context.inSelection) {
+      if (box.content.type === 'cursor' && index === 1) {
+        recordCursor(pen.x);
+      } else if (hasSelection) {
+        // The selection is sections[1]. Its focus is at its start or its end.
+        const focusIndex = context.selectionFocus === 'start' ? 1 : 2;
+        if (index === focusIndex) {
+          recordCursor(pen.x);
+        }
+      }
+    }
 
     // There should only be two sections max.  If there are two sections
     // then we should draw a cursor in between the two of them.
@@ -637,12 +676,21 @@ const processVBox = (box: types.VBox, loc: Point, context: Context): Group => {
 type Options = {
   readonly showCursor?: boolean;
   readonly debug?: boolean;
+  // Which end of a selection that spans some nodes is its focus. Defaults to
+  // 'end'.
+  readonly selectionFocus?: 'start' | 'end';
 };
 
 type Context = {
   readonly fontData: FontData;
   readonly showCursor: boolean;
   readonly inSelection: boolean;
+  readonly selectionFocus: 'start' | 'end';
+  // The position of the current box's origin in the scene. Groups are
+  // positioned within their parent, so this adds up their positions.
+  readonly origin: Point;
+  // Collects the position of the cursor, on the selection layer.
+  readonly cursor?: { readonly record: (box: CursorBox) => void };
   // When computing "hitboxes", only Groups and Rect and returned.  Groups
   // remain unchanged from other layers, but Rects and the bounding boxes of
   // Glyphs and horizontal Kerns.
@@ -654,11 +702,15 @@ const _processBox = (
   loc: Point,
   context: Context,
 ): Group => {
+  const boxContext: Context = {
+    ...context,
+    origin: { x: context.origin.x + loc.x, y: context.origin.y + loc.y },
+  };
   switch (box.type) {
     case 'HBox':
-      return processHBox(box, loc, context);
+      return processHBox(box, loc, boxContext);
     case 'VBox':
-      return processVBox(box, loc, context);
+      return processVBox(box, loc, boxContext);
   }
 };
 
@@ -670,6 +722,9 @@ export type Scene = {
   readonly selection: Group;
   readonly hitboxes: Group;
   readonly debug: Group;
+  // Where the cursor, or the focus of the selection, is. It's null when the
+  // scene was typeset without a selection.
+  readonly cursor: CursorBox | null;
 };
 
 export const processBox = (
@@ -681,13 +736,21 @@ export const processBox = (
   const context: Context = {
     showCursor: !!options.showCursor,
     inSelection: false,
+    selectionFocus: options.selectionFocus ?? 'end',
+    origin: { x: 0, y: 0 },
     fontData: fontData,
     layer: 'content',
   };
+  let cursor: CursorBox | null = null;
   const contentLayer = _processBox(box, loc, context);
   const selectionLayer = _processBox(box, loc, {
     ...context,
     layer: 'selection',
+    cursor: {
+      record: (box) => {
+        cursor = box;
+      },
+    },
   });
   const debugLayer = _processBox(box, loc, { ...context, layer: 'debug' });
   const hitboxes = _processBox(box, loc, { ...context, layer: 'hitboxes' });
@@ -699,6 +762,7 @@ export const processBox = (
     selection: selectionLayer,
     debug: debugLayer,
     hitboxes: hitboxes,
+    cursor: cursor,
   };
 
   return scene;
