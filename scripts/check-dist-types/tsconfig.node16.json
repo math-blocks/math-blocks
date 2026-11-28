@@ -1,9 +1,0 @@
-{
-  "extends": "./tsconfig.base.json",
-  "compilerOptions": {
-    "module": "Node16",
-    "moduleResolution": "Node16"
-  },
-  // The packages only ship ESM, so this checks them from an ES module.
-  "files": ["consumer.mts"]
-}
