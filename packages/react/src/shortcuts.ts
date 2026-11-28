@@ -16,8 +16,9 @@ import type { UseHotkeyDefinition } from '@tanstack/react-hotkeys';
 import { useCallback, useMemo } from 'react';
 import type { RefObject } from 'react';
 
-import { HistoryUtils } from '@math-blocks/editor';
+import { HistoryUtils, getReducer } from '@math-blocks/editor';
 import type { Action, History, State } from '@math-blocks/editor';
+import { macros } from '@math-blocks/tex';
 
 /** The commands that MathEditor's keyboard shortcuts run. */
 export type ShortcutCommand =
@@ -339,17 +340,15 @@ const useShortcuts = (
   });
 };
 
+const reducer = getReducer(macros);
+
 /**
  * Runs a shortcut's command against an undo history: undo, redo, or the
  * command's editor action, recorded with HistoryUtils.push. Returns `history`
  * itself when nothing changes, such as undo with nothing to undo or Tab at the
- * top level, so the caller can skip updating and calling onChange.
+ * top level.
  */
-export const applyShortcut = (
-  history: History,
-  command: ShortcutCommand,
-  reduce: (state: State, action: Action) => State,
-): History => {
+const applyShortcut = (history: History, command: ShortcutCommand): History => {
   if (command === 'undo') {
     return HistoryUtils.undo(history);
   }
@@ -358,19 +357,22 @@ export const applyShortcut = (
   }
   return HistoryUtils.push(
     history,
-    reduce(history.present, SHORTCUT_ACTIONS[command]),
+    reducer(history.present, SHORTCUT_ACTIONS[command]),
   );
 };
 
 /**
  * Sets up MathEditor's keyboard shortcuts: detects the platform, applies the
  * `shortcuts` prop (`config`) to the platform's defaults and registers the
- * hotkeys on `target`, the editor's hidden input. Each shortcut calls `run`
- * with its command.
+ * hotkeys on `target`, the editor's hidden input.
  *
- * `canExitRow` says whether the cursor is inside a part, such as a numerator.
- * Tab and Shift+Tab only move out of a part when it's true. Otherwise they're
- * left alone, so they move focus out of the editor.
+ * Each shortcut updates the editor's undo history with `setHistory`: undo,
+ * redo, or its command's action as a new step. Like typing, every shortcut that
+ * changes the history calls `onChange`, even when only the cursor moves.
+ *
+ * Tab and Shift+Tab only move out of a part, such as a numerator, when the
+ * cursor is inside one. Otherwise they're left alone, so they move focus out of
+ * the editor.
  *
  * Returns a function that says whether a keydown event is one of the active
  * shortcuts. MathEditor's own key handler uses it to leave those keys to the
@@ -379,25 +381,36 @@ export const applyShortcut = (
 export const useEditorShortcuts = ({
   target,
   config,
-  canExitRow,
-  run,
+  history,
+  setHistory,
+  onChange,
 }: {
   readonly target: RefObject<HTMLElement | null>;
   readonly config: ShortcutsConfig | undefined;
-  readonly canExitRow: boolean;
-  readonly run: (command: ShortcutCommand) => void;
+  readonly history: History;
+  readonly setHistory: (history: History) => void;
+  readonly onChange: ((state: State) => unknown) | undefined;
 }): ((event: KeyboardEvent) => boolean) => {
   const platform = useMemo(detectShortcutPlatform, []);
   const bindings = useMemo(
     () => resolveShortcuts(config, platform),
     [config, platform],
   );
+  const canExitRow = history.present.selection.focus.path.length > 0;
   const isEnabled = useCallback(
     (command: ShortcutCommand): boolean =>
       (command !== 'exitRowForward' && command !== 'exitRowBackward') ||
       canExitRow,
     [canExitRow],
   );
+  const run = (command: ShortcutCommand): void => {
+    const newHistory = applyShortcut(history, command);
+    if (newHistory === history) {
+      return;
+    }
+    setHistory(newHistory);
+    onChange?.(newHistory.present);
+  };
 
   useShortcuts(target, bindings, isEnabled, run, platform);
 

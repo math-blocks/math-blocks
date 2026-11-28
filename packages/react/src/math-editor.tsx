@@ -10,7 +10,7 @@ import { useMissingGlyphs } from './use-missing-glyphs';
 import styles from './editor.module.css';
 import SceneRenderer from './scene-renderer';
 import useEventListener from './use-event-listener';
-import { applyShortcut, useEditorShortcuts } from './shortcuts';
+import { useEditorShortcuts } from './shortcuts';
 import type { ShortcutsConfig } from './shortcuts';
 
 import type { EditingEvent } from './math-keypad';
@@ -163,17 +163,9 @@ export const MathEditor = (props: Props): React.ReactNode => {
   const isShortcut = useEditorShortcuts({
     target: inputRef,
     config: props.readonly ? false : props.shortcuts,
-    canExitRow: state.selection.focus.path.length > 0,
-    run: (command) => {
-      const newHistory = applyShortcut(history, command, reducer);
-      if (newHistory === history) {
-        return;
-      }
-      setHistory(newHistory);
-      // Like typing, every shortcut calls onChange, even when only the cursor
-      // moves.
-      props.onChange?.(newHistory.present);
-    },
+    history,
+    setHistory,
+    onChange: props.onChange,
   });
 
   const handleKeydown = useCallback(
