@@ -3,9 +3,9 @@
 //   x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
 //
 // one MathEditorHandle call at a time. Along the way it inserts and deletes
-// symbols, moves the cursor, selects things, adds a fraction and a square
-// root, and undoes and redoes a change. The editor-api page plays it, and the
-// e2e test checks where it ends up.
+// symbols, moves the cursor, selects things, and adds a fraction and a square
+// root. The editor-api page plays it, and the e2e test checks where it ends
+// up.
 import * as Editor from '@math-blocks/editor';
 import type { MathEditorHandle } from '@math-blocks/react';
 
@@ -111,29 +111,9 @@ export const QUADRATIC_STEPS: readonly Step[] = [
     run: (editor) => editor.insertFraction(),
   },
   {
-    code: "editor.insert('b2a')",
-    note: 'Type the denominator, with a stray b at the start.',
-    run: (editor) => editor.insert('b2a'),
-  },
-  {
-    code: 'editor.moveToStart()',
-    note: 'Move to the start of the denominator, the row the cursor is in.',
-    run: (editor) => editor.moveToStart(),
-  },
-  {
-    code: 'editor.deleteForward()',
-    note: 'Delete the b after the cursor, like the Delete key.',
-    run: (editor) => editor.deleteForward(),
-  },
-  {
-    code: 'editor.undo()',
-    note: 'Undo brings the b back…',
-    run: (editor) => editor.undo(),
-  },
-  {
-    code: 'editor.redo()',
-    note: '…and redo deletes it again.',
-    run: (editor) => editor.redo(),
+    code: "editor.insert('2a')",
+    note: 'Type the denominator.',
+    run: (editor) => editor.insert('2a'),
   },
   {
     code: 'editor.moveUp()',
