@@ -3,10 +3,11 @@
 # cover everything else.
 #
 # Keep the versions in step with the rest of the repo:
-# - node: `.nvmrc`, and `node-version` in .github/workflows/*.yml (^24.22.1).
-#   "24" means the newest 24.x, but mise counts any 24.x that's already
-#   installed as a match. If `node -v` prints something older than 24.22.1,
-#   run `mise upgrade node` (or `mise uninstall` the old one and reinstall).
+# - node: `.nvmrc`, and `node-version` in .github/workflows/*.yml ("24").
+#   The repo needs 24.22.1 or newer. "24" means the newest 24.x, but mise
+#   counts any 24.x that's already installed as a match. If `node -v` prints
+#   something older than 24.22.1, run `mise upgrade node` (or `mise uninstall`
+#   the old one and reinstall).
 # - pnpm: `packageManager` in package.json. pnpm checks that they match, so
 #   this one is exact.
 [tools]
