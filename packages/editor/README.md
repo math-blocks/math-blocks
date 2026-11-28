@@ -27,8 +27,8 @@ around and selecting, which keyboard shortcuts and on-screen keypads use:
   `extend: true` to `ArrowLeft` or `ArrowRight` to extend the selection
   instead.
 - `MoveToStart`, `MoveToEnd`: move to the start or end of the current row
-  (`scope: 'row'`), such as a numerator or an exponent, or of the whole formula
-  (`scope: 'formula'`). They take `extend: true` too.
+  (`scope: 'row'`), such as a numerator or an exponent, or of the top-level row
+  (`scope: 'top'`), which holds everything in the editor. They take `extend: true` too.
 - `MoveByRow`: move by row, the way moving by word works in a text field: to
   the start (`direction: 'backward'`) or end (`'forward'`) of the current row,
   or, when already there, into the previous or next row and to its start or
@@ -36,7 +36,7 @@ around and selecting, which keyboard shortcuts and on-screen keypads use:
 - `ExitRow`: move out of the current row, to just after
   (`direction: 'forward'`) or just before (`direction: 'backward'`) the node
   that contains it. In the top-level row it returns the same state.
-- `SelectAll`: select the whole formula.
+- `SelectAll`: select everything.
 
 ## Editor.HistoryUtils
 

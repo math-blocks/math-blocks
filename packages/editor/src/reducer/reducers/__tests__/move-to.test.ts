@@ -31,10 +31,10 @@ describe('MoveToStart', () => {
     expect(newState.selection).toEqual(SelectionUtils.makeSelection([2, 1], 0));
   });
 
-  it('moves to the start of the whole formula', () => {
+  it('moves to the start of the top-level row', () => {
     const newState = reducer(stateAt([2, 1], 2), {
       type: 'MoveToStart',
-      scope: 'formula',
+      scope: 'top',
     });
     expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 0));
   });
@@ -51,10 +51,10 @@ describe('MoveToStart', () => {
     expect(newState.selecting).toBe(false);
   });
 
-  it('extends the selection to the start of the formula', () => {
+  it('extends the selection to the start of the top-level row', () => {
     const newState = reducer(stateAt([2, 1], 2), {
       type: 'MoveToStart',
-      scope: 'formula',
+      scope: 'top',
       extend: true,
     });
     expect(newState.selection).toEqual(
@@ -97,10 +97,10 @@ describe('MoveToEnd', () => {
     expect(newState.selection).toEqual(SelectionUtils.makeSelection([2, 1], 3));
   });
 
-  it('moves to the end of the whole formula', () => {
+  it('moves to the end of the top-level row', () => {
     const newState = reducer(stateAt([2, 0], 0), {
       type: 'MoveToEnd',
-      scope: 'formula',
+      scope: 'top',
     });
     expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 4));
   });
@@ -116,10 +116,10 @@ describe('MoveToEnd', () => {
     );
   });
 
-  it('extends the selection to the end of the formula', () => {
+  it('extends the selection to the end of the top-level row', () => {
     const newState = reducer(stateAt([], 1), {
       type: 'MoveToEnd',
-      scope: 'formula',
+      scope: 'top',
       extend: true,
     });
     expect(newState.selection).toEqual(
@@ -129,7 +129,7 @@ describe('MoveToEnd', () => {
 });
 
 describe('ExitRow', () => {
-  it('moves forward out of a sub-formula, to after its node', () => {
+  it('moves forward out of a nested row, to after its node', () => {
     const newState = reducer(stateAt([2, 0], 0), {
       type: 'ExitRow',
       direction: 'forward',
@@ -137,7 +137,7 @@ describe('ExitRow', () => {
     expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 3));
   });
 
-  it('moves backward out of a sub-formula, to before its node', () => {
+  it('moves backward out of a nested row, to before its node', () => {
     const newState = reducer(stateAt([2, 1], 3), {
       type: 'ExitRow',
       direction: 'backward',
@@ -161,7 +161,7 @@ describe('ExitRow', () => {
     expect(twice.selection).toEqual(SelectionUtils.makeSelection([], 2));
   });
 
-  it('collapses a selection inside the sub-formula', () => {
+  it('collapses a selection inside the nested row', () => {
     const state: State = {
       ...stateAt([], 0),
       selection: SelectionUtils.makeSelection2([2, 1], 0, [2, 1], 2),
@@ -185,7 +185,7 @@ describe('ExitRow', () => {
 });
 
 describe('SelectAll', () => {
-  it('selects the whole formula from inside a sub-formula', () => {
+  it('selects everything from inside a nested row', () => {
     const newState = reducer(stateAt([2, 1], 1), { type: 'SelectAll' });
     expect(newState.selection).toEqual(
       SelectionUtils.makeSelection2([], 0, [], 4),
@@ -193,7 +193,7 @@ describe('SelectAll', () => {
     expect(newState.row).toBe(math);
   });
 
-  it('leaves an empty formula with a collapsed selection', () => {
+  it('leaves an empty row with a collapsed selection', () => {
     const state: State = {
       row: b.row([]),
       selecting: false,
@@ -279,7 +279,7 @@ describe('MoveByRow', () => {
     expect(state.selection).toEqual(SelectionUtils.makeSelection([], 4));
   });
 
-  it('returns the same state at the start or end of the formula', () => {
+  it('returns the same state at the start or end of the top-level row', () => {
     const start = stateAt([], 0);
     expect(reducer(start, backward)).toBe(start);
     const end = stateAt([], 4);
