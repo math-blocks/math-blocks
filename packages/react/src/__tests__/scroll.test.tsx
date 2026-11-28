@@ -183,9 +183,19 @@ describe('getScrollLeftToShow', () => {
   });
 
   test("shrinks the margin when the view can't fit it on both sides", () => {
+    // A 21px-wide view, scrolled to the start, and a 1px cursor at 100-101,
+    // past its right edge. A 20px margin on both sides would need a view
+    // 20 + 1 + 20 = 41px wide, so the margin shrinks to (21 - 1) / 2 = 10px.
     const narrow = { scrollLeft: 0, clientWidth: 21 };
-    // A 1px span in a 21px view fits 10px on either side, not 20.
+    // Scrolling to 90 shows 90-111: 10px, the cursor, then 10px.
     expect(getScrollLeftToShow(narrow, 100, 101, 20)).toBe(90);
+    // With the full 20px margin, it would scroll to 101 + 20 - 21 = 100,
+    // putting the cursor at the left edge with no margin there. The next call
+    // would then scroll back left to make room, and so on. With the shrunk
+    // margin, the next call leaves the view where it is.
+    expect(
+      getScrollLeftToShow({ ...narrow, scrollLeft: 90 }, 100, 101, 20),
+    ).toBe(90);
   });
 });
 
