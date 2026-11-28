@@ -1,13 +1,15 @@
 # Tool versions and tasks for working on math-blocks with mise
 # (https://mise.jdx.dev). Run `mise install` once, then `mise run <task>`.
 #
-# Both versions are exact. A fuzzy version such as "24" is satisfied by any
-# 24.x that's already installed, so different machines end up on different
-# Node versions. Keep them in step with the rest of the repo:
-# - node: the floor of `node-version` in .github/workflows/*.yml (^24.22.1)
-# - pnpm: `packageManager` in package.json (pnpm checks that they match)
+# Keep the versions in step with the rest of the repo:
+# - node: `.nvmrc`, and `node-version` in .github/workflows/*.yml (^24.22.1).
+#   "24" means the newest 24.x, but mise counts any 24.x that's already
+#   installed as a match. If `node -v` prints something older than 24.22.1,
+#   run `mise upgrade node` (or `mise uninstall` the old one and reinstall).
+# - pnpm: `packageManager` in package.json. pnpm checks that they match, so
+#   this one is exact.
 [tools]
-node = "24.22.1"
+node = "24"
 pnpm = "10.34.9"
 
 [tasks.install]
