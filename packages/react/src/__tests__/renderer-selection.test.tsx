@@ -217,7 +217,7 @@ test('only the left button selects', () => {
   expect(highlights(container)).toHaveLength(0);
 });
 
-test('a new row clears the selection', () => {
+test('updating the math being rendered clears the selection', () => {
   const { container, rerender } = renderMath(<MathRenderer row={math} />);
   drag(getSvg(container), 67, 257);
 
