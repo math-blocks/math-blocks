@@ -165,6 +165,24 @@ test('dragging below the math counts as after it', () => {
   expect(copyText()).toBe('$$2x+5=10$$ for');
 });
 
+// WebKit paints a selection that starts just before an inline SVG as if it
+// started at the beginning of the line, so the selection starts inside the
+// SVG instead. See e2e/demo.spec.ts for how that looks.
+test('dragging to the right into text selects from inside the SVG', () => {
+  const container = renderPage();
+  const svg = container.querySelector('svg') as SVGSVGElement;
+  caretAt(textIn(container, 'for x.'), 3);
+
+  fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
+  fireEvent.mouseMove(window, { clientX: 5000, clientY: 30 });
+  fireEvent.mouseUp(window);
+
+  const selection = document.getSelection();
+  expect(selection?.anchorNode).toBe(svg);
+  expect(selection?.anchorOffset).toBe(0);
+  expect(copyText()).toBe('$$2x+5=10$$ for');
+});
+
 test('dragging to the left into text selects from after the math', () => {
   const container = renderPage();
   const svg = container.querySelector('svg') as SVGSVGElement;

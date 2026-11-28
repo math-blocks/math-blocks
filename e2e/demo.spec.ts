@@ -566,6 +566,62 @@ test.describe('renderer', () => {
     expect(errors).toEqual([]);
   });
 
+  // WebKit used to paint the text selection that a drag from the math to the
+  // right makes as if it started at the beginning of the line: over the text
+  // before the math, and over the math under its own highlight.
+  test('dragging from the math into the text highlights only the math and the text after it', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/baseline');
+    const paragraph = page.locator('p').nth(1);
+    const svg = paragraph.locator('svg');
+    await expect(svg.locator('use').first()).toBeAttached();
+
+    const line = await paragraph.boundingBox();
+    const math = await svg.boundingBox();
+    if (!line || !math) {
+      throw new Error('the paragraph has no bounding box');
+    }
+    // The text before the math, "Hello, ".
+    const before = {
+      x: line.x,
+      y: math.y,
+      width: math.x - line.x - 1,
+      height: math.height,
+    };
+    // The math, leaving out its edges, where the text selection next to it
+    // can show through at a fraction of a pixel.
+    const inside = {
+      x: math.x + 2,
+      y: math.y,
+      width: math.width - 4,
+      height: math.height,
+    };
+    const unselected = await page.screenshot({ clip: before });
+    // All of the math, highlighted by the renderer alone.
+    await svg.dblclick({ position: { x: 10, y: 10 } });
+    await expect(svg.locator('rect').first()).toBeAttached();
+    const allSelected = await page.screenshot({ clip: inside });
+    await page.getByRole('heading').click();
+    await expect(svg.locator('rect')).toHaveCount(0);
+
+    const y = math.y + math.height / 2;
+    await page.mouse.move(math.x + math.width * 0.6, y);
+    await page.mouse.down();
+    await page.mouse.move(math.x + math.width + 40, y, { steps: 10 });
+    await page.mouse.up();
+    await expect(svg.locator('rect').first()).toBeAttached();
+
+    expect((await page.screenshot({ clip: before })).equals(unselected)).toBe(
+      true,
+    );
+    expect((await page.screenshot({ clip: inside })).equals(allSelected)).toBe(
+      true,
+    );
+    expect(errors).toEqual([]);
+  });
+
   test('double-clicking the math selects all of it for copying', async ({
     page,
   }) => {

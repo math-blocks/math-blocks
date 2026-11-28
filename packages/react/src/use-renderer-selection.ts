@@ -180,11 +180,22 @@ const selectTextFromMath = (
   ) {
     return false;
   }
-  const after = isAfter(first, e);
-  const anchorOffset = after ? indexInParent(first) : indexInParent(last) + 1;
-  document
-    .getSelection()
-    ?.setBaseAndExtent(parent, anchorOffset, caret.node, caret.offset);
+  const selection = document.getSelection();
+  if (isAfter(first, e)) {
+    // Start inside the SVG rather than just before it, in the parent. Both
+    // take in all of the math, but WebKit paints a selection that starts just
+    // before an inline SVG as if it started at the beginning of the line: it
+    // highlights the text before the math, and tints the SVG under the
+    // math's own highlight.
+    selection?.setBaseAndExtent(first, 0, caret.node, caret.offset);
+  } else {
+    selection?.setBaseAndExtent(
+      parent,
+      indexInParent(last) + 1,
+      caret.node,
+      caret.offset,
+    );
+  }
   return true;
 };
 
