@@ -289,6 +289,30 @@ describe('MathEditor scroll to cursor', () => {
     expect(scroller.scrollLeft).toBeCloseTo(atEnd);
   });
 
+  test('deleting keeps the cursor in view', () => {
+    const { scroller, press, expectCursorInView } = setup();
+    // At the end: each Backspace moves the cursor left as the math shrinks.
+    press('End', { ctrlKey: true });
+    const atEnd = scroller.scrollLeft;
+    for (let i = 0; i < 4; i++) {
+      press('Backspace');
+      expectCursorInView();
+    }
+    expect(scroller.scrollLeft).toBeLessThan(atEnd);
+
+    // At the left edge of the view, with math scrolled out of view to the
+    // left: deleting moves the cursor past the edge, so the view follows it.
+    for (let i = 0; i < 6; i++) {
+      press('ArrowLeft');
+    }
+    const before = scroller.scrollLeft;
+    for (let i = 0; i < 4; i++) {
+      press('Backspace');
+      expectCursorInView();
+    }
+    expect(scroller.scrollLeft).toBeLessThan(before);
+  });
+
   test('Home and End scroll to the cursor', () => {
     const { scroller, press, expectCursorInView } = setup();
     press('End');

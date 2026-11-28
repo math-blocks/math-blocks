@@ -175,6 +175,32 @@ test('getting narrower keeps the cursor in view', async ({ page }) => {
   await expectCaretInside(editor);
 });
 
+test('deleting keeps the cursor in view', async ({ page }) => {
+  const editor = editorIn(section(page, 'scroll'));
+  const scroller = scrollerOf(editor);
+  await editor.click();
+  await moveToEnd(page);
+  await expectCaretInside(editor);
+  const atEnd = await scrollLeft(scroller);
+
+  // Deleting from the end: the math gets shorter and the caret moves left.
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('Backspace');
+    await expectCaretInside(editor);
+  }
+  expect(await scrollLeft(scroller)).toBeLessThan(atEnd);
+
+  // Deleting from the middle, with math hidden past the left edge.
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('ArrowLeft');
+  }
+  await expectCaretInside(editor);
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Backspace');
+    await expectCaretInside(editor);
+  }
+});
+
 test('a new row scrolls to the cursor', async ({ page }) => {
   const container = section(page, 'scroll');
   const editor = editorIn(container);
