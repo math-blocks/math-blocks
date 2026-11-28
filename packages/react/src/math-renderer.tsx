@@ -88,7 +88,9 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       display,
     });
     // A text selection across the page that takes in this math selects all of
-    // it, and is drawn in place of a selection inside the math.
+    // it. That's drawn in place of a selection inside the math, as a highlight
+    // over the whole SVG, so that it meets the highlight of the text on either
+    // side.
     const inTextSelection = useNativeSelection({
       enabled: selectable,
       row: props.row,
@@ -96,16 +98,12 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       svgRef,
       mathmlRef,
     });
+    const highlighted =
+      props.selection === undefined &&
+      inTextSelection &&
+      props.row.children.length > 0;
     const selection =
-      props.selection ??
-      (inTextSelection && props.row.children.length > 0
-        ? Editor.SelectionUtils.makeSelection2(
-            [],
-            0,
-            [],
-            props.row.children.length,
-          )
-        : userSelection.selection);
+      props.selection ?? (highlighted ? undefined : userSelection.selection);
 
     const context: Typesetter.Context = {
       fontData: fontData,
@@ -140,6 +138,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
           scene={scene}
           showHitboxes={showHitboxes}
           accessibilityHidden={true}
+          highlighted={highlighted}
           onMouseDown={userSelection.onMouseDown}
           onDoubleClick={userSelection.onDoubleClick}
           style={{
