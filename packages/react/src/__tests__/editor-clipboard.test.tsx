@@ -1,8 +1,9 @@
 /**
  * @vitest-environment jsdom
  */
-// Copying and cutting a selection in MathEditor. See
-// https://github.com/math-blocks/math-blocks/issues/933.
+// Copying, cutting and pasting in MathEditor. See
+// https://github.com/math-blocks/math-blocks/issues/933 and
+// https://github.com/math-blocks/math-blocks/issues/959.
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
@@ -289,5 +290,104 @@ describe('cutting', () => {
     });
 
     expect(editor.onChange.mock.calls.length).toBe(calls);
+  });
+});
+
+// A `paste` event carrying `text` as text/plain, or with no clipboard.
+const paste = (target: Element, text: string | null): ClipboardEvent => {
+  const event = new Event('paste', {
+    bubbles: true,
+    cancelable: true,
+  }) as ClipboardEvent;
+  Object.defineProperty(event, 'clipboardData', {
+    value:
+      text === null
+        ? null
+        : {
+            getData: (format: string) => (format === 'text/plain' ? text : ''),
+          },
+  });
+  act(() => {
+    target.dispatchEvent(event);
+  });
+  return event;
+};
+
+describe('pasting', () => {
+  test('inserts pasted TeX at the cursor', () => {
+    const editor = setup();
+    editor.press('End', { ctrlKey: true });
+
+    const event = paste(editor.input, '-y^{2}');
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(print(latest(editor.onChange).row)).toBe('2x+\\frac{a+b}{c}-y^{2}');
+    // The cursor is after what was pasted.
+    expect(latest(editor.onChange).selection).toEqual(
+      Editor.SelectionUtils.makeSelection([], 7),
+    );
+  });
+
+  test('replaces the selection', () => {
+    const editor = setup();
+    selectFromEnd(editor, 2);
+
+    paste(editor.input, '$=y$');
+
+    expect(print(latest(editor.onChange).row)).toBe('2x=y');
+  });
+
+  test('pastes what copying put on the clipboard', () => {
+    const editor = setup();
+    selectFromEnd(editor, 2);
+    const copied = dispatch(editor.input, 'copy').data.get('text/plain') ?? '';
+    editor.press('End', { ctrlKey: true });
+
+    paste(editor.input, copied);
+
+    expect(print(latest(editor.onChange).row)).toBe(
+      '2x+\\frac{a+b}{c}+\\frac{a+b}{c}',
+    );
+  });
+
+  test('is one undo step', () => {
+    const editor = setup();
+    editor.press('End', { ctrlKey: true });
+    paste(editor.input, '+1+2');
+
+    editor.press('z', { ctrlKey: true });
+
+    expect(print(latest(editor.onChange).row)).toBe('2x+\\frac{a+b}{c}');
+  });
+
+  test.each([['\\notacommand'], [''], ['   ']])(
+    'changes nothing for %j, but keeps it out of the hidden input',
+    (text) => {
+      const editor = setup();
+      const calls = editor.onChange.mock.calls.length;
+
+      const event = paste(editor.input, text);
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(editor.onChange.mock.calls.length).toBe(calls);
+    },
+  );
+
+  test('changes nothing without a clipboard', () => {
+    const editor = setup();
+    const calls = editor.onChange.mock.calls.length;
+
+    paste(editor.input, null);
+
+    expect(editor.onChange.mock.calls.length).toBe(calls);
+  });
+
+  test('changes nothing in a read-only editor', () => {
+    const editor = setup({ readonly: true });
+
+    const event = paste(editor.input, 'x');
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(editor.onChange).not.toHaveBeenCalled();
   });
 });

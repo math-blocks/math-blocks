@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 import * as Editor from '@math-blocks/editor';
-import { print } from '@math-blocks/tex';
+import { parse, print } from '@math-blocks/tex';
 
 import { mathElement } from './editor-mathml';
 
@@ -118,4 +118,40 @@ export const writeToClipboard = (
   e.clipboardData.setData('text/html', content.html);
   e.preventDefault();
   return true;
+};
+
+// The delimiters TeX is often set off by in text, such as the `$…$` and
+// `$$…$$` a text selection across a MathRenderer is copied with.
+const DELIMITERS: readonly (readonly [string, string])[] = [
+  ['$$', '$$'],
+  ['\\[', '\\]'],
+  ['$', '$'],
+  ['\\(', '\\)'],
+];
+
+/**
+ * The math in pasted text, read as TeX, or null when it isn't TeX the parser
+ * understands. Delimiters around the whole text, such as `$…$`, are dropped.
+ * Line breaks and tabs count as spaces, as they do in TeX.
+ */
+export const rowFromClipboard = (text: string): Editor.types.CharRow | null => {
+  let tex = text.replace(/\s+/g, ' ').trim();
+  for (const [open, close] of DELIMITERS) {
+    const inner = tex.slice(open.length, -close.length);
+    if (
+      tex.length >= open.length + close.length &&
+      tex.startsWith(open) &&
+      tex.endsWith(close) &&
+      // Not text with math in it, such as `$x$ and $y$`.
+      !inner.includes(close)
+    ) {
+      tex = inner.trim();
+      break;
+    }
+  }
+  try {
+    return parse(tex);
+  } catch {
+    return null;
+  }
 };

@@ -96,6 +96,13 @@ export type Action =
       readonly type: 'InsertChar';
       readonly char: string;
     }
+  // Inserts the nodes of `row` at the cursor, or in place of the selection,
+  // e.g. for a paste. The nodes go in as they are, so give each insert nodes
+  // of its own, with their own IDs, such as a row that was just parsed.
+  | {
+      readonly type: 'InsertRow';
+      readonly row: types.CharRow;
+    }
   | { readonly type: 'StartSelecting' }
   | { readonly type: 'StopSelecting' }
   | {

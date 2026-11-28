@@ -14,7 +14,11 @@ import useEventListener from './use-event-listener';
 import { useEditorShortcuts } from './shortcuts';
 import type { ShortcutsConfig } from './shortcuts';
 import { useMouseSelection } from './use-mouse-selection';
-import { selectionToClipboard, writeToClipboard } from './clipboard';
+import {
+  rowFromClipboard,
+  selectionToClipboard,
+  writeToClipboard,
+} from './clipboard';
 
 import type { EditingEvent } from './math-keypad';
 
@@ -392,6 +396,30 @@ export const MathEditor = (props: Props): React.ReactNode => {
     }
   };
 
+  // Pasting reads the clipboard's text as TeX, e.g. math copied from a
+  // MathRenderer or another editor, and puts it at the cursor or in place of
+  // the selection, in one undo step. Text that isn't TeX the parser
+  // understands changes nothing.
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>): void => {
+    // Nothing should land in the hidden <input>, which isn't shown.
+    e.preventDefault();
+    if (props.readonly) {
+      return;
+    }
+    // The native event's clipboardData is null when there's no clipboard,
+    // which React's types leave out.
+    const data = e.nativeEvent.clipboardData;
+    const row = data && rowFromClipboard(data.getData('text/plain'));
+    if (!row || row.children.length === 0) {
+      return;
+    }
+    const newState = reducer(state, { type: 'InsertRow', row });
+    setState(newState);
+    if (props.onChange) {
+      props.onChange(newState);
+    }
+  };
+
   const context: Typesetter.Context = {
     fontData: fontData,
     baseFontSize: fontSize,
@@ -560,6 +588,7 @@ export const MathEditor = (props: Props): React.ReactNode => {
         onFocus={() => setActive(true)}
         onCopy={handleCopy}
         onCut={handleCut}
+        onPaste={handlePaste}
         autoCapitalize="off"
         autoCorrect="off"
         autoComplete="off"

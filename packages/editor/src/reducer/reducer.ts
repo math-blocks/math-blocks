@@ -13,6 +13,7 @@ import { cancel } from './reducers/cancel';
 import { subsup } from './reducers/subsup';
 import { root } from './reducers/root';
 import { insertChar } from './reducers/insert-char';
+import { insertRow } from './reducers/insert-row';
 import { color } from './reducers/color';
 import { setSelection } from './reducers/set-selection';
 import {
@@ -109,6 +110,8 @@ export const getReducer =
       // current startZipper.
       case 'InsertChar':
         return insertChar(state, action.char);
+      case 'InsertRow':
+        return insertRow(state, action.row);
       case 'StartSelecting':
         return state.selecting
           ? state
