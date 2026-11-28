@@ -46,9 +46,19 @@ export const QUADRATIC_STEPS: readonly Step[] = [
     run: (editor) => editor.deleteBackward(),
   },
   {
-    code: "editor.insert('±')",
-    note: 'Any symbol can be inserted.',
-    run: (editor) => editor.insert('±'),
+    code: "editor.apply({ type: 'Backslash' })",
+    note: 'Start a command, like typing \\. apply() runs any editor action.',
+    run: (editor) => editor.apply({ type: 'Backslash' }),
+  },
+  {
+    code: "editor.insert('pm')",
+    note: 'Type the command’s name.',
+    run: (editor) => editor.insert('pm'),
+  },
+  {
+    code: "editor.apply({ type: 'Space' })",
+    note: 'Space finishes the command: \\pm becomes ±.',
+    run: (editor) => editor.apply({ type: 'Space' }),
   },
   {
     code: 'editor.insertSqrt()',
