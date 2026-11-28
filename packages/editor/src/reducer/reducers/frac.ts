@@ -77,6 +77,33 @@ export const frac = (state: State): State => {
         selection: { anchor: newFocus, focus: newFocus },
       };
     }
+  } else if (
+    focusRow?.type === 'row' &&
+    SelectionUtils.isCollapsed(selection)
+  ) {
+    // There's nothing before the cursor to take as the numerator, e.g. at the
+    // start of a row or right after '=', so insert an empty fraction and put
+    // the cursor in its numerator.
+    const newRow = PathUtils.spliceRowAtPath(
+      row,
+      focus.path,
+      focus.offset,
+      focus.offset,
+      () => [b.frac([], [])],
+    );
+
+    if (newRow !== row) {
+      const newFocus = {
+        path: [...focus.path, focus.offset, 0], // moves cursor into numerator
+        offset: 0,
+      };
+
+      return {
+        ...state,
+        row: newRow,
+        selection: { anchor: newFocus, focus: newFocus },
+      };
+    }
   }
 
   return state;

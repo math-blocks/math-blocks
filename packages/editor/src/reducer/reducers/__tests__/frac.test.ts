@@ -87,6 +87,47 @@ describe('frac', () => {
         SelectionUtils.makeSelection([0, 1], 0),
       );
     });
+    it('should insert an empty fraction when there is no numerator to take', () => {
+      // Arrange
+      const state: State = {
+        row: b.row([b.char('x'), b.char('=')]),
+        selection: SelectionUtils.makeSelection([], 2),
+        selecting: false,
+      };
+      const action: Action = { type: 'Fraction' };
+
+      // Act
+      const newState = reducer(state, action);
+
+      // Assert
+      expect(newState.row).toEqualEditorNode(
+        b.row([b.char('x'), b.char('='), b.frac([], [])]),
+      );
+      expect(newState.selection).toEqual(
+        SelectionUtils.makeSelection([2, 0], 0),
+      );
+    });
+
+    it('should insert an empty fraction at the start of a nested row', () => {
+      // Arrange
+      const state: State = {
+        row: b.row([b.root(null, [b.char('x')])]),
+        selection: SelectionUtils.makeSelection([0, 1], 0),
+        selecting: false,
+      };
+      const action: Action = { type: 'Fraction' };
+
+      // Act
+      const newState = reducer(state, action);
+
+      // Assert
+      expect(newState.row).toEqualEditorNode(
+        b.row([b.root(null, [b.frac([], []), b.char('x')])]),
+      );
+      expect(newState.selection).toEqual(
+        SelectionUtils.makeSelection([0, 1, 0, 0], 0),
+      );
+    });
   });
 
   describe('with selection', () => {

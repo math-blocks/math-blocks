@@ -5,6 +5,7 @@ import * as builders from '../char/builders';
 import { moveLeft } from './reducers/move-left';
 import { moveRight } from './reducers/move-right';
 import { backspace } from './reducers/backspace';
+import { deleteForward } from './reducers/delete-forward';
 import { frac } from './reducers/frac';
 import { matrix } from './reducers/matrix';
 import { moveVertically } from './reducers/move-vertically';
@@ -15,7 +16,7 @@ import { root } from './reducers/root';
 import { insertChar } from './reducers/insert-char';
 import { insertRow } from './reducers/insert-row';
 import { color } from './reducers/color';
-import { setSelection } from './reducers/set-selection';
+import { setSelection, selectRange } from './reducers/set-selection';
 import {
   moveToStart,
   moveToEnd,
@@ -84,6 +85,8 @@ export const getReducer =
         return moveVertically(state, action);
       case 'Backspace':
         return backspace(state);
+      case 'Delete':
+        return deleteForward(state);
       case 'Subscript':
         return subsup(state, 0);
       case 'Superscript':
@@ -128,6 +131,8 @@ export const getReducer =
           : state;
       case 'UpdateSelection':
         return setSelection(state, action.intersections, action.selecting);
+      case 'SetSelection':
+        return selectRange(state, action.selection);
       case 'InsertMatrix':
       case 'AddRow':
       case 'AddColumn':

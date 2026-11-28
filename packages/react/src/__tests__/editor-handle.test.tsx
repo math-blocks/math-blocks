@@ -1,0 +1,442 @@
+/**
+ * @vitest-environment jsdom
+ */
+// Driving MathEditor through its ref. See
+// https://github.com/math-blocks/math-blocks/issues/950.
+import fs from 'fs';
+import path from 'path';
+import React from 'react';
+import { act, render } from '@testing-library/react';
+// In the jsdom environment, Vitest resolves 'buffer' to the npm polyfill, which
+// has no Blob, so ask for Node's module.
+import { Blob } from 'node:buffer';
+
+import * as Editor from '@math-blocks/editor';
+import { getFontData, parse } from '@math-blocks/opentype';
+import type { FontData } from '@math-blocks/opentype';
+import { print } from '@math-blocks/tex';
+
+import MathEditor from '../math-editor';
+import { FontDataContext } from '../font-data-context';
+import type { MathEditorHandle } from '../editor-handle';
+
+const { row, char, frac } = Editor.builders;
+const { makeSelection, makeRangeSelection } = Editor.SelectionUtils;
+
+const ASSETS = path.join(__dirname, '../../../../assets');
+
+let fontData: FontData;
+
+beforeAll(async () => {
+  const font = await parse(
+    new Blob([fs.readFileSync(path.join(ASSETS, 'STIX2Math.otf'))]),
+  );
+  fontData = getFontData(font, 'STIX2');
+});
+
+type Setup = {
+  readonly handle: MathEditorHandle;
+  readonly input: HTMLInputElement;
+  readonly container: HTMLElement;
+  readonly onChange: ReturnType<typeof vi.fn>;
+  // Runs `fn` against the handle inside act(), so the editor re-renders.
+  readonly run: <T>(fn: (handle: MathEditorHandle) => T) => T;
+  readonly rerender: (math: Editor.types.CharRow) => void;
+};
+
+const setup = (
+  math: Editor.types.CharRow = row([]),
+  props: { readonly readonly?: boolean } = {},
+): Setup => {
+  const onChange = vi.fn();
+  const ref = React.createRef<MathEditorHandle>();
+  const element = (math: Editor.types.CharRow): React.ReactElement => (
+    <FontDataContext.Provider value={fontData}>
+      <MathEditor
+        ref={ref}
+        row={math}
+        readonly={props.readonly ?? false}
+        onChange={onChange}
+      />
+    </FontDataContext.Provider>
+  );
+  const { container, rerender } = render(element(math));
+  const input = container.querySelector('input');
+  if (!input || !ref.current) {
+    throw new Error('MathEditor did not render');
+  }
+  const handle = ref.current;
+  return {
+    handle,
+    input,
+    container,
+    onChange,
+    run: (fn) => {
+      let result: ReturnType<typeof fn> | undefined;
+      act(() => {
+        result = fn(handle);
+      });
+      return result as ReturnType<typeof fn>;
+    },
+    rerender: (math) => rerender(element(math)),
+  };
+};
+
+const tex = (state: Editor.State): string => print(state.row);
+
+describe('MathEditorHandle', () => {
+  describe('apply', () => {
+    test('applies a batch of actions as one update and one undo step', () => {
+      const { run, onChange, handle } = setup();
+
+      const state = run((handle) =>
+        handle.apply([
+          { type: 'InsertChar', char: 'x' },
+          { type: 'Superscript' },
+          { type: 'InsertChar', char: '2' },
+          { type: 'ArrowRight' },
+        ]),
+      );
+
+      expect(tex(state)).toBe('x^{2}');
+      expect(state.selection).toEqual(makeSelection([], 2));
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith(state);
+      expect(handle.getState()).toBe(state);
+
+      // One undo step takes the whole batch back.
+      const undone = run((handle) => handle.undo());
+      expect(undone.row.children).toEqual([]);
+      expect(handle.canUndo()).toBe(false);
+    });
+
+    test('takes a single action', () => {
+      const { run } = setup();
+
+      const state = run((handle) =>
+        handle.apply({ type: 'InsertChar', char: 'y' }),
+      );
+
+      expect(tex(state)).toBe('y');
+    });
+
+    test("doesn't call onChange when nothing changes", () => {
+      const { run, onChange } = setup();
+
+      run((handle) => handle.deleteBackward());
+
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    test('calls in a row each see the state the last one left', () => {
+      const { handle, onChange } = setup();
+
+      // Without act(), React doesn't re-render between the calls.
+      handle.insert('a');
+      handle.insert('b');
+      const state = handle.insert('c');
+
+      expect(tex(state)).toBe('abc');
+      expect(onChange).toHaveBeenCalledTimes(3);
+    });
+
+    test('draws the new state', () => {
+      const { run, container } = setup();
+      const glyphs = (): number => container.querySelectorAll('use').length;
+      const before = glyphs();
+
+      run((handle) => handle.insert('xyz'));
+
+      expect(glyphs()).toBe(before + 3);
+    });
+  });
+
+  test('insert inserts text at the cursor, replacing the selection', () => {
+    const { run } = setup(row([char('a'), char('b'), char('c')]));
+
+    run((handle) => handle.select(makeRangeSelection([], 1, [], 2)));
+    const state = run((handle) => handle.insert('2-x'));
+
+    // Like typing, '-' becomes a minus sign. Tex.print writes it as '-'.
+    expect(
+      state.row.children.map((node) =>
+        node.type === 'char' ? node.value : '',
+      ),
+    ).toEqual(['a', '2', '−', 'x', 'c']);
+    expect(state.selection).toEqual(makeSelection([], 4));
+  });
+
+  test('deleteBackward deletes before the cursor', () => {
+    const { run } = setup(row([char('a'), char('b')]));
+
+    run((handle) => handle.moveToEnd());
+    const state = run((handle) => handle.deleteBackward());
+
+    expect(tex(state)).toBe('a');
+  });
+
+  test('deleteForward deletes after the cursor', () => {
+    const { run } = setup(row([char('a'), char('b')]));
+
+    const state = run((handle) => handle.deleteForward());
+
+    expect(tex(state)).toBe('b');
+    expect(state.selection).toEqual(makeSelection([], 0));
+  });
+
+  describe('moving', () => {
+    // a 1/2 b: the fraction is at index 1.
+    const math = row([char('a'), frac([char('1')], [char('2')]), char('b')]);
+
+    test('moveRight and moveLeft move into and out of nodes', () => {
+      const { run } = setup(math);
+
+      run((handle) => handle.moveRight());
+      expect(run((handle) => handle.moveRight()).selection).toEqual(
+        makeSelection([1, 0], 0),
+      );
+      expect(run((handle) => handle.moveLeft()).selection).toEqual(
+        makeSelection([], 1),
+      );
+    });
+
+    test('moveRight and moveLeft extend the selection', () => {
+      const { run } = setup(math);
+
+      run((handle) => handle.moveRight({ extend: true }));
+      run((handle) => handle.moveRight({ extend: true }));
+      expect(run((handle) => handle.getState()).selection).toEqual(
+        makeRangeSelection([], 0, [], 2),
+      );
+      expect(
+        run((handle) => handle.moveLeft({ extend: true })).selection,
+      ).toEqual(makeRangeSelection([], 0, [], 1));
+    });
+
+    test('moveDown and moveUp move between the parts of a fraction', () => {
+      const { run } = setup(math);
+
+      run((handle) => handle.select(makeSelection([1, 0], 1)));
+      expect(run((handle) => handle.moveDown()).selection.focus.path).toEqual([
+        1, 1,
+      ]);
+      expect(run((handle) => handle.moveUp()).selection.focus.path).toEqual([
+        1, 0,
+      ]);
+    });
+
+    test('moveToStart and moveToEnd move within the row by default', () => {
+      const numerator = row([
+        frac([char('1'), char('2'), char('3')], [char('4')]),
+      ]);
+      const { run } = setup(numerator);
+
+      run((handle) => handle.select(makeSelection([0, 0], 1)));
+      expect(run((handle) => handle.moveToEnd()).selection).toEqual(
+        makeSelection([0, 0], 3),
+      );
+      expect(run((handle) => handle.moveToStart()).selection).toEqual(
+        makeSelection([0, 0], 0),
+      );
+    });
+
+    test("moveToStart and moveToEnd move to the ends of everything with 'top'", () => {
+      const { run } = setup(math);
+
+      run((handle) => handle.select(makeSelection([1, 0], 0)));
+      expect(run((handle) => handle.moveToEnd('top')).selection).toEqual(
+        makeSelection([], 3),
+      );
+      expect(run((handle) => handle.moveToStart('top')).selection).toEqual(
+        makeSelection([], 0),
+      );
+    });
+
+    test('moveToEnd extends the selection', () => {
+      const { run } = setup(math);
+
+      run((handle) => handle.moveRight());
+      expect(
+        run((handle) => handle.moveToEnd('top', { extend: true })).selection,
+      ).toEqual(makeRangeSelection([], 1, [], 3));
+    });
+
+    test('exitRow moves out of the row the cursor is in', () => {
+      const { run } = setup(math);
+
+      run((handle) => handle.select(makeSelection([1, 1], 0)));
+      expect(run((handle) => handle.exitRow()).selection).toEqual(
+        makeSelection([], 2),
+      );
+      run((handle) => handle.select(makeSelection([1, 1], 0)));
+      expect(run((handle) => handle.exitRow('backward')).selection).toEqual(
+        makeSelection([], 1),
+      );
+    });
+  });
+
+  describe('selecting', () => {
+    test('select sets the selection', () => {
+      const { run, onChange } = setup(row([char('a'), char('b')]));
+
+      const state = run((handle) =>
+        handle.select(makeRangeSelection([], 0, [], 2)),
+      );
+
+      expect(state.selection).toEqual(makeRangeSelection([], 0, [], 2));
+      expect(onChange).toHaveBeenCalledTimes(1);
+    });
+
+    test('select ignores a selection outside the math', () => {
+      const { run, onChange } = setup(row([char('a')]));
+
+      const state = run((handle) => handle.select(makeSelection([], 5)));
+
+      expect(state.selection).toEqual(makeSelection([], 0));
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    test('selectAll selects everything', () => {
+      const { run } = setup(row([char('a'), char('b')]));
+
+      expect(run((handle) => handle.selectAll()).selection).toEqual(
+        makeRangeSelection([], 0, [], 2),
+      );
+    });
+
+    test("changing the selection isn't an undo step", () => {
+      const { run, handle } = setup(row([char('a')]));
+
+      run((handle) => handle.selectAll());
+
+      expect(handle.canUndo()).toBe(false);
+    });
+  });
+
+  describe('structures', () => {
+    test('insertFraction takes the term before the cursor as the numerator', () => {
+      const { run } = setup();
+
+      run((handle) => handle.insert('x=2'));
+      const state = run((handle) => handle.insertFraction());
+
+      expect(tex(state)).toBe('x=\\frac{2}{}');
+      expect(state.selection).toEqual(makeSelection([2, 1], 0));
+    });
+
+    test('insertFraction with nothing to take puts the cursor in the numerator', () => {
+      const { run } = setup();
+
+      run((handle) => handle.insert('x='));
+      const state = run((handle) => handle.insertFraction());
+
+      expect(tex(state)).toBe('x=\\frac{}{}');
+      expect(state.selection).toEqual(makeSelection([2, 0], 0));
+    });
+
+    test('insertFraction makes the selection the numerator', () => {
+      const { run } = setup(row([char('a'), char('+'), char('b')]));
+
+      run((handle) => handle.selectAll());
+      const state = run((handle) => handle.insertFraction());
+
+      expect(tex(state)).toBe('\\frac{a+b}{}');
+      expect(state.selection).toEqual(makeSelection([0, 1], 0));
+    });
+
+    test('insertSqrt puts the cursor in the radicand', () => {
+      const { run } = setup();
+
+      const state = run((handle) => handle.insertSqrt());
+
+      expect(tex(state)).toBe('\\sqrt{}');
+      expect(state.selection).toEqual(makeSelection([0, 1], 0));
+    });
+
+    test('insertSqrt makes the selection the radicand', () => {
+      const { run } = setup(row([char('a'), char('b')]));
+
+      run((handle) => handle.selectAll());
+      const state = run((handle) => handle.insertSqrt());
+
+      expect(tex(state)).toBe('\\sqrt{ab}');
+    });
+
+    test('insertSuperscript and insertSubscript move into the new script', () => {
+      const { run } = setup(row([char('x')]));
+
+      run((handle) => handle.moveToEnd());
+      const sup = run((handle) => handle.insertSuperscript());
+      expect(sup.selection).toEqual(makeSelection([1, 1], 0));
+
+      run((handle) => handle.insert('2'));
+      run((handle) => handle.exitRow('backward'));
+      const sub = run((handle) => handle.insertSubscript());
+      expect(sub.selection).toEqual(makeSelection([1, 0], 0));
+
+      const state = run((handle) => handle.insert('i'));
+      expect(tex(state)).toBe('x_{i}^{2}');
+    });
+  });
+
+  describe('undo and redo', () => {
+    test('undo and redo step through changes to the content', () => {
+      const { run, handle, onChange } = setup();
+
+      run((handle) => handle.insert('a'));
+      run((handle) => handle.insert('b'));
+      expect(handle.canUndo()).toBe(true);
+      expect(handle.canRedo()).toBe(false);
+
+      expect(tex(run((handle) => handle.undo()))).toBe('a');
+      expect(handle.canRedo()).toBe(true);
+      expect(tex(run((handle) => handle.redo()))).toBe('ab');
+      expect(onChange).toHaveBeenCalledTimes(4);
+    });
+
+    test('undo with nothing to undo returns the state and does nothing', () => {
+      const { run, handle, onChange } = setup(row([char('a')]));
+
+      const state = run((handle) => handle.undo());
+
+      expect(state).toBe(handle.getState());
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('focus', () => {
+    test("methods don't move focus", () => {
+      const { run, input } = setup();
+
+      run((handle) => handle.insert('x'));
+
+      expect(document.activeElement).not.toBe(input);
+    });
+
+    test('focus and blur focus and blur the input', () => {
+      const { run, input } = setup();
+
+      run((handle) => handle.focus());
+      expect(document.activeElement).toBe(input);
+
+      run((handle) => handle.blur());
+      expect(document.activeElement).not.toBe(input);
+    });
+  });
+
+  test('works while the editor is readonly', () => {
+    const { run } = setup(row([]), { readonly: true });
+
+    expect(tex(run((handle) => handle.insert('x')))).toBe('x');
+  });
+
+  test('a new row replaces the state the handle reads', () => {
+    const { run, rerender, handle } = setup(row([char('a')]));
+
+    run((handle) => handle.insert('b'));
+    act(() => rerender(row([char('z')])));
+
+    expect(tex(handle.getState())).toBe('z');
+    expect(handle.canUndo()).toBe(false);
+  });
+});
