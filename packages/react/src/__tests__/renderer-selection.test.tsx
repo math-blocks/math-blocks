@@ -342,6 +342,16 @@ describe.each([
   });
 });
 
+test('changing the math and back again leaves the selection cleared', () => {
+  const { container, rerender } = renderMath(<MathRenderer row={math} />);
+  drag(getSvg(container), 67, 257);
+
+  rerender(<MathRenderer row={row([char('1'), char('+'), char('2')])} />);
+  rerender(<MathRenderer row={math} />);
+
+  expect(highlights(container)).toHaveLength(0);
+});
+
 test('changing one character of the math clears the selection', () => {
   const { container, rerender } = renderMath(<MathRenderer row={math} />);
   drag(getSvg(container), 67, 257);

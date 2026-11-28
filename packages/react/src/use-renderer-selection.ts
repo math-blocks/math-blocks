@@ -124,6 +124,14 @@ export const useRendererSelection = ({
 }: Options): RendererSelection => {
   const [state, setState] = useState<Editor.State>(() => initialState(row));
   const current = withRow(state, row);
+  // Store the state for the new row, so that a selection cleared by a change
+  // of math stays cleared if the math changes back. Setting state while
+  // rendering makes React render again at once, before anything is drawn;
+  // withRow returns the same state once it's stored, so that's the only
+  // extra render.
+  if (current !== state) {
+    setState(current);
+  }
 
   const mouse = useMouseSelection({
     svgRef,
