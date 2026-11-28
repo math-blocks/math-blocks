@@ -1,0 +1,340 @@
+import * as React from 'react';
+
+import type * as Editor from '@math-blocks/editor';
+
+import { rowToClipboard } from './clipboard';
+
+// The page's own text selection doesn't take in MathRenderer's math: the SVG
+// has no text, and the hidden MathML for screen readers can't be selected (see
+// editor-mathml.tsx). So that a text selection across the math behaves as if
+// the math were text, this module
+//
+// - tells each renderer when a text selection covers any of it, so that it
+//   can highlight all of its math (`selectionchange`), and
+// - puts each covered expression's TeX, in order, in place of the math when
+//   the selection is copied (`copy`), the way KaTeX's copy-tex does. The HTML
+//   gets each expression's MathML.
+//
+// One pair of listeners on the document serves every renderer.
+
+// The attribute that marks a renderer's elements, so that they can be found
+// in a copy of the selected part of the page. It's only set while copying.
+const MATH_ATTRIBUTE = 'data-math-blocks-copy';
+
+type Entry = {
+  // Whether the renderer takes part in text selections. One that doesn't is
+  // left out of what's copied, as the browser would leave it out.
+  readonly isEnabled: () => boolean;
+  // The renderer's elements: its SVG and its hidden MathML.
+  readonly getElements: () => readonly Element[];
+  readonly getRow: () => Editor.types.CharRow;
+  readonly getDisplay: () => 'block' | 'inline';
+  // Called when the text selection changes. `covered` is whether it covers
+  // any of the renderer's elements.
+  readonly onChange: (covered: boolean) => void;
+};
+
+const entries = new Map<string, Entry>();
+let nextId = 0;
+
+/** Whether there's a text selection that isn't empty. */
+export const hasTextSelection = (): boolean => {
+  const selection = document.getSelection();
+  return !!selection && selection.rangeCount > 0 && !selection.isCollapsed;
+};
+
+/** Whether the text selection covers any part of any of the elements. */
+const covers = (elements: readonly Element[]): boolean => {
+  const selection = document.getSelection();
+  if (!selection || !hasTextSelection()) {
+    return false;
+  }
+  for (let i = 0; i < selection.rangeCount; i++) {
+    const range = selection.getRangeAt(i);
+    if (elements.some((element) => range.intersectsNode(element))) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const onSelectionChange = (): void => {
+  for (const entry of entries.values()) {
+    entry.onChange(entry.isEnabled() && covers(entry.getElements()));
+  }
+};
+
+// TeX in text is set off by dollar signs: one for inline math, two for
+// display math.
+const delimit = (tex: string, display: 'block' | 'inline'): string =>
+  display === 'block' ? `$$${tex}$$` : `$${tex}$`;
+
+/**
+ * Replaces each renderer in a copy of part of the page with its TeX (for
+ * text/plain) or its MathML (for text/html). A renderer's SVG and hidden
+ * MathML are replaced once, by whichever comes first; the other is removed.
+ * Renderers that aren't selectable are removed. Returns whether there were
+ * any renderers.
+ */
+const replaceMath = (
+  fragment: DocumentFragment,
+  kind: 'text' | 'html',
+): boolean => {
+  const seen = new Set<string>();
+  let found = false;
+  for (const element of Array.from(
+    fragment.querySelectorAll(`[${MATH_ATTRIBUTE}]`),
+  )) {
+    const id = element.getAttribute(MATH_ATTRIBUTE) ?? '';
+    const entry = entries.get(id);
+    found = true;
+    if (!entry || !entry.isEnabled() || seen.has(id)) {
+      element.remove();
+      continue;
+    }
+    seen.add(id);
+    const display = entry.getDisplay();
+    const content = rowToClipboard(entry.getRow(), display);
+    if (kind === 'text') {
+      element.replaceWith(delimit(content.text, display));
+    } else {
+      const template = document.createElement('template');
+      template.innerHTML = content.html;
+      element.replaceWith(template.content);
+    }
+  }
+  return found;
+};
+
+// Elements that start and end a line of text, by their usual display. A
+// paragraph (and a heading) is set off by a blank line, the way the browser's
+// own copy and innerText do it.
+const BLOCKS = new Set([
+  'address',
+  'article',
+  'aside',
+  'blockquote',
+  'dd',
+  'details',
+  'div',
+  'dl',
+  'dt',
+  'fieldset',
+  'figcaption',
+  'figure',
+  'footer',
+  'form',
+  'header',
+  'hr',
+  'li',
+  'main',
+  'nav',
+  'ol',
+  'pre',
+  'section',
+  'summary',
+  'table',
+  'tr',
+  'ul',
+]);
+const PARAGRAPHS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+const SKIPPED = new Set(['script', 'style', 'template']);
+// Elements whose whitespace is kept as it is.
+const PREFORMATTED = new Set(['pre', 'textarea', 'listing', 'plaintext']);
+
+/**
+ * The text of a copy of part of the page, with line breaks where the browser
+ * would put them: around blocks such as paragraphs and list items, and for
+ * <br>. Table cells are separated by tabs. Whitespace collapses as it does on
+ * the page, except inside <pre>. A fragment that isn't in the page
+ * has no layout, so this goes by each element's usual display rather than
+ * its computed style.
+ */
+export const toText = (fragment: DocumentFragment): string => {
+  let text = '';
+  // How many <pre>-like elements the walk is inside. Their whitespace is
+  // kept; elsewhere it collapses, as the browser does when it lays text out.
+  let preformatted = 0;
+  // Drops spaces at the end of the text so far, e.g. before a line break.
+  const trimEnd = (): void => {
+    text = text.replace(/ +$/, '');
+  };
+  // Ends the text so far with at least `count` line breaks, unless there's
+  // no text yet.
+  const breakLine = (count: number): void => {
+    if (count === 0) {
+      return;
+    }
+    trimEnd();
+    if (text === '') {
+      return;
+    }
+    let existing = 0;
+    while (existing < count && text[text.length - 1 - existing] === '\n') {
+      existing++;
+    }
+    text += '\n'.repeat(count - existing);
+  };
+  const visit = (node: Node): void => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const data = (node as Text).data;
+      if (preformatted > 0) {
+        text += data;
+        return;
+      }
+      // Runs of whitespace, including line breaks in the markup, are one
+      // space, and there's none at the start of a line or after a space.
+      const collapsed = data.replace(/[ \t\n\r\f]+/g, ' ');
+      const atLineStart = text === '' || /[ \t\n]$/.test(text);
+      text += atLineStart ? collapsed.replace(/^ /, '') : collapsed;
+      return;
+    }
+    if (!(node instanceof Element)) {
+      node.childNodes.forEach(visit);
+      return;
+    }
+    const name = node.localName;
+    if (SKIPPED.has(name)) {
+      return;
+    }
+    if (name === 'br') {
+      trimEnd();
+      text += '\n';
+      return;
+    }
+    const lines = PARAGRAPHS.has(name) ? 2 : BLOCKS.has(name) ? 1 : 0;
+    if ((name === 'td' || name === 'th') && node.previousElementSibling) {
+      trimEnd();
+      text += '\t';
+    }
+    const pre = PREFORMATTED.has(name);
+    breakLine(lines);
+    if (pre) {
+      preformatted++;
+    }
+    node.childNodes.forEach(visit);
+    if (pre) {
+      preformatted--;
+    }
+    breakLine(lines);
+  };
+  visit(fragment);
+  return text.replace(/[ \n]+$/, '');
+};
+
+const toHtml = (fragment: DocumentFragment): string => {
+  const container = document.createElement('div');
+  container.appendChild(fragment);
+  return container.innerHTML;
+};
+
+const onCopy = (e: ClipboardEvent): void => {
+  const selection = document.getSelection();
+  if (!selection || !hasTextSelection() || !e.clipboardData) {
+    return;
+  }
+  let text = '';
+  let html = '';
+  let found = false;
+  // Mark the renderers' elements so that they can be found in copies of the
+  // selection, and unmark them straight after. That all happens before the
+  // page is next drawn, so nothing else sees the marks.
+  const marked: Element[] = [];
+  for (const [id, entry] of entries) {
+    for (const element of entry.getElements()) {
+      element.setAttribute(MATH_ATTRIBUTE, id);
+      marked.push(element);
+    }
+  }
+  try {
+    for (let i = 0; i < selection.rangeCount; i++) {
+      const range = selection.getRangeAt(i);
+      const forText = range.cloneContents();
+      const forHtml = range.cloneContents();
+      found = replaceMath(forText, 'text') || found;
+      replaceMath(forHtml, 'html');
+      text += toText(forText);
+      html += toHtml(forHtml);
+    }
+  } finally {
+    for (const element of marked) {
+      element.removeAttribute(MATH_ATTRIBUTE);
+    }
+  }
+  // Without math in it, the browser copies the selection as usual.
+  if (!found) {
+    return;
+  }
+  e.clipboardData.setData('text/plain', text);
+  e.clipboardData.setData('text/html', html);
+  e.preventDefault();
+};
+
+const register = (entry: Entry): string => {
+  const id = `${nextId++}`;
+  if (entries.size === 0) {
+    document.addEventListener('selectionchange', onSelectionChange);
+    document.addEventListener('copy', onCopy);
+  }
+  entries.set(id, entry);
+  return id;
+};
+
+const unregister = (id: string): void => {
+  entries.delete(id);
+  if (entries.size === 0) {
+    document.removeEventListener('selectionchange', onSelectionChange);
+    document.removeEventListener('copy', onCopy);
+  }
+};
+
+type Options = {
+  // Whether the renderer takes part in text selections: highlighted when one
+  // covers it, and copied as TeX.
+  readonly enabled: boolean;
+  readonly row: Editor.types.CharRow;
+  readonly display: 'block' | 'inline';
+  readonly svgRef: React.RefObject<Element | null>;
+  readonly mathmlRef: React.RefObject<Element | null>;
+};
+
+/**
+ * Makes a renderer part of the page's text selection. Returns whether a text
+ * selection covers any of its math.
+ */
+export const useNativeSelection = ({
+  enabled,
+  row,
+  display,
+  svgRef,
+  mathmlRef,
+}: Options): boolean => {
+  const [covered, setCovered] = React.useState<boolean>(false);
+
+  const latest = React.useRef({ enabled, row, display });
+  latest.current = { enabled, row, display };
+
+  // Even a renderer that isn't selectable registers, so that its hidden
+  // MathML is left out of what's copied.
+  React.useEffect(() => {
+    const getElements = (): Element[] =>
+      [svgRef.current, mathmlRef.current].filter(
+        (element): element is Element => element !== null,
+      );
+    const id = register({
+      isEnabled: () => latest.current.enabled,
+      getElements,
+      getRow: () => latest.current.row,
+      getDisplay: () => latest.current.display,
+      onChange: setCovered,
+    });
+    // The page may already have a selection, e.g. after a rerender.
+    onSelectionChange();
+    return () => {
+      unregister(id);
+      setCovered(false);
+    };
+  }, [svgRef, mathmlRef]);
+
+  return enabled && covered;
+};

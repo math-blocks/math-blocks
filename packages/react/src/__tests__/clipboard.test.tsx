@@ -139,6 +139,16 @@ describe('toMarkup', () => {
     expect(() => toMarkup(<span onClick={() => undefined}>x</span>)).toThrow();
   });
 
+  test('writes nothing for empty children', () => {
+    expect(toMarkup(null)).toBe('');
+    expect(toMarkup(false)).toBe('');
+    expect(toMarkup(<mi>{null}</mi>)).toBe('<mi></mi>');
+  });
+
+  test('refuses things that are neither elements nor text', () => {
+    expect(() => toMarkup(new Map() as unknown as React.ReactNode)).toThrow();
+  });
+
   test('only serializes elements and text', () => {
     const Component = (): React.ReactElement => <mi>x</mi>;
     expect(() => toMarkup(<Component />)).toThrow();
@@ -174,6 +184,12 @@ describe('writeToClipboard', () => {
     });
     expect(event.defaultPrevented).toBe(true);
   });
+});
+
+test('writeToClipboard does nothing without a clipboard', () => {
+  const event = new Event('copy', { cancelable: true }) as ClipboardEvent;
+  writeToClipboard(event, { text: 'x', html: '<math></math>' });
+  expect(event.defaultPrevented).toBe(false);
 });
 
 describe('copying from a MathRenderer', () => {
@@ -289,16 +305,17 @@ describe('copying from a MathRenderer', () => {
     expect(copy().event.defaultPrevented).toBe(false);
   });
 
-  test('leaves copying a text selection made since to the browser', () => {
+  test('copies a text selection made since in place of the math’s', () => {
     const container = renderMath({});
     drag(container.querySelector('svg') as Element, 67, 257);
-    // E.g. selected with the keyboard, which doesn't clear the math's
-    // selection.
+    // E.g. selected with the keyboard.
     const range = document.createRange();
     range.selectNodeContents(container.querySelector('p') as Node);
     window.getSelection()?.addRange(range);
 
-    expect(copy().event.defaultPrevented).toBe(false);
+    // The text selection takes in all of the math (see
+    // native-selection.test.tsx).
+    expect(copy().data.get('text/plain')).toBe('Solve $$2x+5=10$$ for x.');
   });
 
   test('copies nothing when the math is not selectable', () => {
