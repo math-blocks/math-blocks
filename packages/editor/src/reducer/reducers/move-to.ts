@@ -24,7 +24,7 @@ const moveFocusTo = (
 
 /**
  * Moves the cursor to the start of the row it's in (`scope: 'row'`), or to the
- * start of the whole formula (`scope: 'formula'`).
+ * start of the top-level row (`scope: 'top'`).
  */
 export const moveToStart = (
   state: State,
@@ -37,7 +37,7 @@ export const moveToStart = (
 
 /**
  * Moves the cursor to the end of the row it's in (`scope: 'row'`), or to the
- * end of the whole formula (`scope: 'formula'`).
+ * end of the top-level row (`scope: 'top'`).
  */
 export const moveToEnd = (
   state: State,
@@ -73,7 +73,7 @@ export const moveByRow = (
   const selecting = extend || state.selecting;
   const stepped = step({ ...state, selecting });
   if (stepped.selection === state.selection) {
-    // Already at the start or end of the formula.
+    // Already at the start or end of the top-level row.
     return state;
   }
   return {
@@ -106,7 +106,7 @@ export const exitRow = (
   };
 };
 
-/** Selects the whole formula. */
+/** Selects everything in the top-level row. */
 export const selectAll = (state: State): State => {
   return {
     ...state,

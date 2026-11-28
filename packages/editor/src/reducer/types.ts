@@ -41,10 +41,10 @@ export type MatrixActions =
 
 /**
  * Which row `MoveToStart` and `MoveToEnd` move within: the row the cursor is
- * in (`'row'`), such as a numerator or an exponent, or the whole formula
- * (`'formula'`).
+ * in (`'row'`), such as a numerator or an exponent, or the top-level row
+ * (`'top'`), which holds everything in the editor.
  */
-export type MoveScope = 'row' | 'formula';
+export type MoveScope = 'row' | 'top';
 
 export type Action =
   // `extend: true` moves the selection's focus and keeps its anchor, as when
@@ -52,7 +52,7 @@ export type Action =
   // arrow key.
   | { readonly type: 'ArrowLeft'; readonly extend?: boolean }
   | { readonly type: 'ArrowRight'; readonly extend?: boolean }
-  // Move to the start or end of the current row or of the whole formula.
+  // Move to the start or end of the current row or of the top-level row.
   | {
       readonly type: 'MoveToStart';
       readonly scope: MoveScope;
@@ -77,7 +77,7 @@ export type Action =
       readonly direction: 'forward' | 'backward';
       readonly extend?: boolean;
     }
-  // Select the whole formula.
+  // Select everything in the top-level row.
   | { readonly type: 'SelectAll' }
   | { readonly type: 'ArrowUp' }
   | { readonly type: 'ArrowDown' }
