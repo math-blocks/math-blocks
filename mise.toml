@@ -1,0 +1,42 @@
+# Tool versions and tasks for working on math-blocks with mise
+# (https://mise.jdx.dev). Run `mise install` once, then `mise run <task>`.
+#
+# Keep the versions in step with the rest of the repo:
+# - node: `.nvmrc` and `node-version` in .github/workflows/*.yml (^24.22.1)
+# - pnpm: `packageManager` in package.json (pnpm checks that they match)
+[tools]
+node = "24"
+pnpm = "10.34.9"
+
+[tasks.install]
+description = "Install dependencies from the lockfile"
+run = "pnpm install --frozen-lockfile"
+
+[tasks.start]
+description = "Run the demo app with hot reload (http://localhost:5173/)"
+run = "pnpm start"
+
+[tasks.test]
+description = "Run the unit tests"
+run = "pnpm test"
+
+[tasks.e2e]
+description = "Run the Playwright end-to-end tests against a production build of the demo"
+run = "pnpm e2e"
+
+[tasks.fix]
+description = "Format the repo with oxfmt"
+run = "pnpm format"
+
+# The checks to run before pushing (the same ones CI runs, apart from e2e).
+[tasks.check]
+description = "Run every check that must pass before a push"
+run = [
+  "pnpm test",
+  "pnpm lint",
+  "pnpm format:check",
+  "pnpm typecheck",
+  "pnpm type-coverage",
+  "pnpm build",
+  "pnpm check-dist-types",
+]
