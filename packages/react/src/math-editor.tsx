@@ -63,9 +63,14 @@ const operators = Object.keys(macros).filter((key) => key === macros[key]);
 
 const keydownToAction = (e: KeyboardEvent): Editor.Action | null => {
   const { key } = e;
-  // Don't type the letter of a shortcut such as Ctrl+C or Cmd+R. AltGr, which
-  // types characters such as '{' on some layouts, sets both ctrlKey and altKey
-  // on Windows, so those keys still type.
+  // Don't type the letter of a shortcut such as Ctrl+C or Cmd+R. Alt is left
+  // out of this check because it's used to type characters:
+  // - On macOS, Option (Alt) types special characters, such as Option+P for
+  //   π and Option+= for ≠. The event's `key` is that character.
+  // - On Windows, Alt codes compose characters, such as Alt+0177 for ±.
+  // - AltGr, which types characters such as '{' on some layouts, sets both
+  //   ctrlKey and altKey on Windows. So Ctrl only blocks a key when Alt isn't
+  //   also held.
   if (key.length === 1 && (e.metaKey || (e.ctrlKey && !e.altKey))) {
     return null;
   }
