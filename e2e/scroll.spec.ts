@@ -178,16 +178,37 @@ test('a horizontal wheel or trackpad scroll moves the math, not the cursor', asy
   const scroller = scrollerOf(editor);
   await editor.click();
   await moveToStart(page);
-  const caretBefore = await box(caretOf(editor));
+
+  // The caret's position in the scroller's content: where it is on screen
+  // plus how far the math is scrolled, read at the same moment. It only
+  // changes if the cursor moves.
+  const caretInContent = (): Promise<number> =>
+    editor.evaluate((element) => {
+      const caret = element.querySelector('rect.blink');
+      const scroller = element.querySelector('svg')?.parentElement;
+      if (!caret || !scroller) {
+        throw new Error('No caret or scroller');
+      }
+      return caret.getBoundingClientRect().left + scroller.scrollLeft;
+    });
+  const before = await caretInContent();
 
   await editor.hover();
   await page.mouse.wheel(150, 0);
   await expect.poll(() => scrollLeft(scroller)).toBeGreaterThan(0);
-  const scrolled = await scrollLeft(scroller);
+  // Some browsers, such as WebKit, animate the scroll. Wait for it to stop.
+  let last = -1;
+  await expect
+    .poll(async () => {
+      const current = await scrollLeft(scroller);
+      const settled = current === last;
+      last = current;
+      return settled;
+    })
+    .toBe(true);
 
   // The caret moved with the math: it's still at the start.
-  const caretAfter = await box(caretOf(editor));
-  expect(caretAfter.x).toBeCloseTo(caretBefore.x - scrolled, 0);
+  expect(await caretInContent()).toBeCloseTo(before, 0);
 
   // Moving the cursor brings it back into view.
   await page.keyboard.press('ArrowRight');
