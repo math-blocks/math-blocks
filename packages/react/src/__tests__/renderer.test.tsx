@@ -759,6 +759,61 @@ describe('renderer', () => {
       const Selection = await fixtureToComponent(fixtures.Selection);
       expect(<Selection />).toMatchSVGSnapshot();
     });
+
+    const renderSelection = async (
+      math: Editor.types.CharRow,
+      selection: Editor.Selection,
+    ): Promise<React.ReactElement> => {
+      const fontData = await stixFontLoader();
+      return (
+        <FontDataContext.Provider value={fontData}>
+          <MathRenderer
+            row={math}
+            selection={selection}
+            showCursor={true}
+            fontSize={60}
+            renderMode={Typesetter.RenderMode.Dynamic}
+          />
+        </FontDataContext.Provider>
+      );
+    };
+
+    // https://github.com/math-blocks/math-blocks/issues/399
+    test('selection across a subscript', async () => {
+      // x_1 + y, all selected
+      const math = Editor.builders.row([
+        glyph('x'),
+        Editor.util.sub('1'),
+        glyph('+'),
+        glyph('y'),
+      ]);
+      const selection = Editor.SelectionUtils.makeSelection2([], 0, [], 4);
+      expect(await renderSelection(math, selection)).toMatchSVGSnapshot();
+    });
+
+    test('selection across a superscript', async () => {
+      // a^2 + 1, all selected
+      const math = Editor.builders.row([
+        glyph('a'),
+        Editor.util.sup('2'),
+        glyph('+'),
+        glyph('1'),
+      ]);
+      const selection = Editor.SelectionUtils.makeSelection2([], 0, [], 4);
+      expect(await renderSelection(math, selection)).toMatchSVGSnapshot();
+    });
+
+    test('selection inside a subscript', async () => {
+      // x_{123}, with '23' selected
+      const math = Editor.builders.row([glyph('x'), Editor.util.sub('123')]);
+      const selection = Editor.SelectionUtils.makeSelection2(
+        [1, 0],
+        1,
+        [1, 0],
+        3,
+      );
+      expect(await renderSelection(math, selection)).toMatchSVGSnapshot();
+    });
   });
 
   describe('cancelling', () => {

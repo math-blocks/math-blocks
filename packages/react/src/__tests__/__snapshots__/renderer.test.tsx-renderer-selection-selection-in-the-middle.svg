@@ -11,10 +11,7 @@
     </defs>
     <g fill="currentColor" stroke="none" transform="translate(0,0)">
         <g transform="translate(0,46.2)" id="7">
-            <rect x="166.14" y="-46.2" width="73.2" height="60" fill="Highlight" stroke="none"></rect>
-            <rect x="136.44" y="-46.2" width="29.7" height="60" fill="Highlight" stroke="none"></rect>
-            <rect x="63.239999999999995" y="-46.2" width="73.2" height="60" fill="Highlight" stroke="none"></rect>
-            <rect x="29.7" y="-46.2" width="33.54" height="60" fill="Highlight" stroke="none"></rect>
+            <rect x="29.7" y="-46.2" width="209.64" height="60" fill="Highlight" stroke="none"></rect>
             <g transform="translate(63.24,0)" id="2"></g>
             <g transform="translate(166.14,0)" id="4"></g>
         </g>

@@ -129,10 +129,41 @@ export type LayoutCursor = {
 
 const CURSOR_WIDTH = 1;
 
+// Returns the selection highlight for a row whose `selected` nodes follow its
+// `left` nodes. It's one rectangle covering all of the selected nodes, in the
+// row's coordinates with its origin on the baseline. It's never shorter than
+// the cursor, which spans `ascent` above the baseline and `fontSize` in all, so
+// that short content, e.g. a '-', still gets a full-height highlight.
+const makeSelectionRect = (
+  left: readonly types.Node[],
+  selected: readonly types.Node[],
+  ascent: number,
+  fontSize: number,
+): Rect => {
+  // `getHeight` and `getDepth` include each node's shift, e.g. the
+  // axis-height shift of a fraction.
+  const top = Math.min(
+    -ascent,
+    ...selected.map((node) => -Layout.getHeight(node)),
+  );
+  const bottom = Math.max(
+    fontSize - ascent,
+    ...selected.map((node) => Layout.getDepth(node)),
+  );
+  return {
+    type: 'rect',
+    x: Layout.hlistWidth(left),
+    y: top,
+    width: Layout.hlistWidth(selected),
+    height: bottom - top,
+    fill: 'Highlight',
+    stroke: 'none',
+    style: {},
+  };
+};
+
 const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   const pen = { x: 0, y: 0 };
-
-  const selectionBoxes: Rect[] = [];
 
   const children: Node[] = [];
 
@@ -180,8 +211,6 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   }
 
   sections.forEach((section, index) => {
-    const isSelection = hasSelection && index === 1;
-
     // There should only be two sections max.  If there are two sections
     // then we should draw a cursor in between the two of them.
     if (
@@ -248,25 +277,6 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
           cancelRegion.yMin = Math.min(cancelRegion.yMin, yMin);
           cancelRegion.yMax = Math.max(cancelRegion.yMax, yMax);
         }
-      }
-
-      if (isSelection && layer === 'selection') {
-        const yMin = -Math.max(Layout.getHeight(node), ascent);
-
-        const height = Math.max(
-          Layout.getHeight(node) + Layout.getDepth(node),
-          fontSize,
-        );
-
-        // Draw the cursor.
-        selectionBoxes.push({
-          type: 'rect',
-          x: pen.x,
-          y: yMin,
-          width: Layout.getWidth(node),
-          height: height,
-          style: {},
-        });
       }
 
       const advance = Layout.getWidth(node);
@@ -429,15 +439,14 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
     cancelRegion = null;
   }
 
-  // Draw the selection.
-  if (layer === 'selection') {
-    for (const selectionBox of selectionBoxes) {
-      children.unshift({
-        ...selectionBox,
-        fill: 'Highlight',
-        stroke: 'none',
-      });
-    }
+  // Draw the selection behind the content of this row, as one rectangle.
+  if (
+    hasSelection &&
+    layer === 'selection' &&
+    box.content.type === 'selection'
+  ) {
+    const { left, selection } = box.content;
+    children.unshift(makeSelectionRect(left, selection, ascent, fontSize));
   }
 
   return {
