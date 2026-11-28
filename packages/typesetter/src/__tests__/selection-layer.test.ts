@@ -105,7 +105,7 @@ describe('selection layer', () => {
     for (const showCursor of [false, true]) {
       const scene = await typesetRow(
         row,
-        Editor.SelectionUtils.makeSelection2([], 0, [], 2),
+        Editor.SelectionUtils.makeRangeSelection([], 0, [], 2),
         showCursor,
       );
       expect(countNodes(scene.selection, 'rect')).toBeGreaterThan(0);
@@ -116,7 +116,7 @@ describe('selection layer', () => {
     // '2' in the superscript.
     const scene = await typesetRow(
       row,
-      Editor.SelectionUtils.makeSelection2([1, 1], 0, [1, 1], 1),
+      Editor.SelectionUtils.makeRangeSelection([1, 1], 0, [1, 1], 1),
       false,
     );
     expect(countNodes(scene.selection, 'rect')).toBeGreaterThan(0);
@@ -125,7 +125,7 @@ describe('selection layer', () => {
   test('never holds glyphs', async () => {
     const scene = await typesetRow(
       row,
-      Editor.SelectionUtils.makeSelection2([], 0, [], 4),
+      Editor.SelectionUtils.makeRangeSelection([], 0, [], 4),
       true,
     );
     expect(countNodes(scene.selection, 'char')).toBe(0);

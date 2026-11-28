@@ -99,12 +99,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
     const selection =
       props.selection ??
       (inTextSelection && props.row.children.length > 0
-        ? Editor.SelectionUtils.makeSelection2(
-            [],
-            0,
-            [],
-            props.row.children.length,
-          )
+        ? Editor.SelectionUtils.selectAll(props.row)
         : userSelection.selection);
 
     const context: Typesetter.Context = {

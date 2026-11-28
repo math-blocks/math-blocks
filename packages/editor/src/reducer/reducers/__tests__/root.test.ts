@@ -39,7 +39,7 @@ describe('root', () => {
       // Arrange
       const state: State = {
         row: b.row([b.char('1'), b.char('+'), b.char('x')]),
-        selection: SelectionUtils.makeSelection2([], 2, [], 3),
+        selection: SelectionUtils.makeRangeSelection([], 2, [], 3),
         selecting: false,
       };
       const action: Action = { type: 'Root' };

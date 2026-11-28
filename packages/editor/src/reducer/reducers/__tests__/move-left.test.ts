@@ -122,7 +122,7 @@ describe('moveLeft', () => {
       // Arrange
       const state: State = {
         row: b.row([b.char('x'), b.char('+'), b.char('y')]),
-        selection: SelectionUtils.makeSelection2([], 2, [], 1),
+        selection: SelectionUtils.makeRangeSelection([], 2, [], 1),
         selecting: true,
       };
       const action: Action = { type: 'ArrowLeft' };
@@ -132,7 +132,7 @@ describe('moveLeft', () => {
 
       // Assert
       expect(newState.selection).toEqual(
-        SelectionUtils.makeSelection2([], 2, [], 0),
+        SelectionUtils.makeRangeSelection([], 2, [], 0),
       );
     });
 
@@ -140,7 +140,7 @@ describe('moveLeft', () => {
       // Arrange
       const state: State = {
         row: b.row([b.char('x'), b.char('+'), b.char('y')]),
-        selection: SelectionUtils.makeSelection2([], 1, [], 3),
+        selection: SelectionUtils.makeRangeSelection([], 1, [], 3),
         selecting: true,
       };
       const action: Action = { type: 'ArrowLeft' };
@@ -150,7 +150,7 @@ describe('moveLeft', () => {
 
       // Assert
       expect(newState.selection).toEqual(
-        SelectionUtils.makeSelection2([], 1, [], 2),
+        SelectionUtils.makeRangeSelection([], 1, [], 2),
       );
     });
 
@@ -163,7 +163,7 @@ describe('moveLeft', () => {
           b.char('+'),
           b.char('y'),
         ]),
-        selection: SelectionUtils.makeSelection2([1, 1], 1, [1, 1], 0),
+        selection: SelectionUtils.makeRangeSelection([1, 1], 1, [1, 1], 0),
         selecting: true,
       };
       const action: Action = { type: 'ArrowLeft' };
@@ -173,7 +173,7 @@ describe('moveLeft', () => {
 
       // Assert
       expect(newState.selection).toEqual(
-        SelectionUtils.makeSelection2([1, 1], 1, [], 1),
+        SelectionUtils.makeRangeSelection([1, 1], 1, [], 1),
       );
     });
 
@@ -186,7 +186,7 @@ describe('moveLeft', () => {
           b.char('+'),
           b.char('y'),
         ]),
-        selection: SelectionUtils.makeSelection2([1, 1], 0, [], 2),
+        selection: SelectionUtils.makeRangeSelection([1, 1], 0, [], 2),
         selecting: true,
       };
       const action: Action = { type: 'ArrowLeft' };
@@ -196,7 +196,7 @@ describe('moveLeft', () => {
 
       // Assert
       expect(newState.selection).toEqual(
-        SelectionUtils.makeSelection2([1, 1], 0, [1, 1], 1),
+        SelectionUtils.makeRangeSelection([1, 1], 0, [1, 1], 1),
       );
     });
 
@@ -208,7 +208,7 @@ describe('moveLeft', () => {
           b.char('+'),
           b.char('c'),
         ]),
-        selection: SelectionUtils.makeSelection2([], 2, [], 1),
+        selection: SelectionUtils.makeRangeSelection([], 2, [], 1),
         selecting: true,
       };
       const action: Action = { type: 'ArrowLeft' };
@@ -218,7 +218,7 @@ describe('moveLeft', () => {
 
       // Assert
       expect(newState.selection).toEqual(
-        SelectionUtils.makeSelection2([], 2, [], 0),
+        SelectionUtils.makeRangeSelection([], 2, [], 0),
       );
     });
 
@@ -230,7 +230,7 @@ describe('moveLeft', () => {
           b.char('+'),
           b.char('c'),
         ]),
-        selection: SelectionUtils.makeSelection2([0, 1], 1, [0, 1], 0),
+        selection: SelectionUtils.makeRangeSelection([0, 1], 1, [0, 1], 0),
         selecting: true,
       };
       const action: Action = { type: 'ArrowLeft' };
@@ -240,7 +240,7 @@ describe('moveLeft', () => {
 
       // Assert
       expect(newState.selection).toEqual(
-        SelectionUtils.makeSelection2([0, 1], 1, [], 0),
+        SelectionUtils.makeRangeSelection([0, 1], 1, [], 0),
       );
     });
 
@@ -252,7 +252,7 @@ describe('moveLeft', () => {
           b.char('+'),
           b.char('c'),
         ]),
-        selection: SelectionUtils.makeSelection2([0, 0], 1, [0, 0], 0),
+        selection: SelectionUtils.makeRangeSelection([0, 0], 1, [0, 0], 0),
         selecting: true,
       };
       const action: Action = { type: 'ArrowLeft' };
@@ -262,7 +262,7 @@ describe('moveLeft', () => {
 
       // Assert
       expect(newState.selection).toEqual(
-        SelectionUtils.makeSelection2([0, 0], 1, [], 0),
+        SelectionUtils.makeRangeSelection([0, 0], 1, [], 0),
       );
     });
 
@@ -274,7 +274,7 @@ describe('moveLeft', () => {
           b.char('+'),
           b.char('c'),
         ]),
-        selection: SelectionUtils.makeSelection2([0, 0], 0, [], 1),
+        selection: SelectionUtils.makeRangeSelection([0, 0], 0, [], 1),
         selecting: true,
       };
       const action: Action = { type: 'ArrowLeft' };
@@ -284,7 +284,7 @@ describe('moveLeft', () => {
 
       // Assert
       expect(newState.selection).toEqual(
-        SelectionUtils.makeSelection2([0, 0], 0, [0, 0], 1),
+        SelectionUtils.makeRangeSelection([0, 0], 0, [0, 0], 1),
       );
     });
   });
@@ -294,7 +294,7 @@ describe('moveLeft', () => {
       // Arrange
       const state: State = {
         row: b.row([b.char('x'), b.char('+'), b.char('y')]),
-        selection: SelectionUtils.makeSelection2([], 0, [], 3),
+        selection: SelectionUtils.makeRangeSelection([], 0, [], 3),
         selecting: false,
       };
       const action: Action = { type: 'ArrowLeft' };
@@ -310,7 +310,7 @@ describe('moveLeft', () => {
       // Arrange
       const state: State = {
         row: b.row([b.char('x'), b.char('+'), b.char('y')]),
-        selection: SelectionUtils.makeSelection2([], 3, [], 0),
+        selection: SelectionUtils.makeRangeSelection([], 3, [], 0),
         selecting: false,
       };
       const action: Action = { type: 'ArrowLeft' };
@@ -331,7 +331,7 @@ describe('moveLeft', () => {
           b.char('+'),
           b.char('y'),
         ]),
-        selection: SelectionUtils.makeSelection2([1, 1], 0, [], 3),
+        selection: SelectionUtils.makeRangeSelection([1, 1], 0, [], 3),
         selecting: false,
       };
       const action: Action = { type: 'ArrowLeft' };
@@ -352,7 +352,7 @@ describe('moveLeft', () => {
           b.char('+'),
           b.char('y'),
         ]),
-        selection: SelectionUtils.makeSelection2([1, 1], 0, [], 0),
+        selection: SelectionUtils.makeRangeSelection([1, 1], 0, [], 0),
         selecting: false,
       };
       const action: Action = { type: 'ArrowLeft' };

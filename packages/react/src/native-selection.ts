@@ -9,11 +9,15 @@ import { rowToClipboard } from './clipboard';
 // editor-mathml.tsx). So that a text selection across the math behaves as if
 // the math were text, this module
 //
-// - tells each renderer when a text selection covers any of it, so that it
-//   can highlight all of its math (`selectionchange`), and
+// - tells each renderer when a text selection covers any of its SVG, so that
+//   it can highlight all of its math (`selectionchange`), and
 // - puts each covered expression's TeX, in order, in place of the math when
 //   the selection is copied (`copy`), the way KaTeX's copy-tex does. The HTML
 //   gets each expression's MathML.
+//
+// Only the SVG counts. The hidden MathML isn't drawn and can't be selected
+// with the mouse, so a selection that reaches it but not the SVG wasn't made
+// on purpose. It leaves the math out of both the highlight and the copy.
 //
 // One pair of listeners on the document serves every renderer.
 
@@ -25,12 +29,14 @@ type Entry = {
   // Whether the renderer takes part in text selections. One that doesn't is
   // left out of what's copied, as the browser would leave it out.
   readonly isEnabled: () => boolean;
+  // The renderer's SVG, whose selection selects the math.
+  readonly getSvg: () => Element | null;
   // The renderer's elements: its SVG and its hidden MathML.
   readonly getElements: () => readonly Element[];
   readonly getRow: () => Editor.types.CharRow;
   readonly getDisplay: () => 'block' | 'inline';
   // Called when the text selection changes. `covered` is whether it covers
-  // any of the renderer's elements.
+  // any of the renderer's SVG.
   readonly onChange: (covered: boolean) => void;
 };
 
@@ -43,15 +49,14 @@ export const hasTextSelection = (): boolean => {
   return !!selection && selection.rangeCount > 0 && !selection.isCollapsed;
 };
 
-/** Whether the text selection covers any part of any of the elements. */
-const covers = (elements: readonly Element[]): boolean => {
+/** Whether the text selection covers any part of the element. */
+const covers = (element: Element | null): boolean => {
   const selection = document.getSelection();
-  if (!selection || !hasTextSelection()) {
+  if (!element || !selection || !hasTextSelection()) {
     return false;
   }
   for (let i = 0; i < selection.rangeCount; i++) {
-    const range = selection.getRangeAt(i);
-    if (elements.some((element) => range.intersectsNode(element))) {
+    if (selection.getRangeAt(i).intersectsNode(element)) {
       return true;
     }
   }
@@ -60,7 +65,7 @@ const covers = (elements: readonly Element[]): boolean => {
 
 const onSelectionChange = (): void => {
   for (const entry of entries.values()) {
-    entry.onChange(entry.isEnabled() && covers(entry.getElements()));
+    entry.onChange(entry.isEnabled() && covers(entry.getSvg()));
   }
 };
 
@@ -70,29 +75,25 @@ const delimit = (tex: string, display: 'block' | 'inline'): string =>
   display === 'block' ? `$$${tex}$$` : `$${tex}$`;
 
 /**
- * Replaces each renderer in a copy of part of the page with its TeX (for
- * text/plain) or its MathML (for text/html). A renderer's SVG and hidden
- * MathML are replaced once, by whichever comes first; the other is removed.
- * Renderers that aren't selectable are removed. Returns whether there were
- * any renderers.
+ * Replaces each renderer's SVG in a copy of part of the page with its TeX (for
+ * text/plain) or its MathML (for text/html). The hidden MathML is removed, and
+ * so are renderers that aren't selectable. Returns whether there were any
+ * renderers.
  */
 const replaceMath = (
   fragment: DocumentFragment,
   kind: 'text' | 'html',
 ): boolean => {
-  const seen = new Set<string>();
   let found = false;
   for (const element of Array.from(
     fragment.querySelectorAll(`[${MATH_ATTRIBUTE}]`),
   )) {
-    const id = element.getAttribute(MATH_ATTRIBUTE) ?? '';
-    const entry = entries.get(id);
+    const entry = entries.get(element.getAttribute(MATH_ATTRIBUTE) ?? '');
     found = true;
-    if (!entry || !entry.isEnabled() || seen.has(id)) {
+    if (!entry || !entry.isEnabled() || element.localName !== 'svg') {
       element.remove();
       continue;
     }
-    seen.add(id);
     const display = entry.getDisplay();
     const content = rowToClipboard(entry.getRow(), display);
     if (kind === 'text') {
@@ -323,6 +324,7 @@ export const useNativeSelection = ({
       );
     const id = register({
       isEnabled: () => latest.current.enabled,
+      getSvg: () => svgRef.current,
       getElements,
       getRow: () => latest.current.row,
       getDisplay: () => latest.current.display,

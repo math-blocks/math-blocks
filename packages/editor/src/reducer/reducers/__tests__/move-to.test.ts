@@ -46,7 +46,7 @@ describe('MoveToStart', () => {
       extend: true,
     });
     expect(newState.selection).toEqual(
-      SelectionUtils.makeSelection2([2, 1], 2, [2, 1], 0),
+      SelectionUtils.makeRangeSelection([2, 1], 2, [2, 1], 0),
     );
     expect(newState.selecting).toBe(false);
   });
@@ -58,7 +58,7 @@ describe('MoveToStart', () => {
       extend: true,
     });
     expect(newState.selection).toEqual(
-      SelectionUtils.makeSelection2([2, 1], 2, [], 0),
+      SelectionUtils.makeRangeSelection([2, 1], 2, [], 0),
     );
     // The whole fraction and everything before it are selected.
     expect(SelectionUtils.getPathAndRange(newState.selection)).toEqual({
@@ -74,14 +74,14 @@ describe('MoveToStart', () => {
       { type: 'MoveToStart', scope: 'row' },
     );
     expect(newState.selection).toEqual(
-      SelectionUtils.makeSelection2([], 3, [], 0),
+      SelectionUtils.makeRangeSelection([], 3, [], 0),
     );
   });
 
   it('collapses an existing selection when not extending', () => {
     const state: State = {
       ...stateAt([], 0),
-      selection: SelectionUtils.makeSelection2([], 1, [], 3),
+      selection: SelectionUtils.makeRangeSelection([], 1, [], 3),
     };
     const newState = reducer(state, { type: 'MoveToStart', scope: 'row' });
     expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 0));
@@ -112,7 +112,7 @@ describe('MoveToEnd', () => {
       extend: true,
     });
     expect(newState.selection).toEqual(
-      SelectionUtils.makeSelection2([2, 1], 1, [2, 1], 3),
+      SelectionUtils.makeRangeSelection([2, 1], 1, [2, 1], 3),
     );
   });
 
@@ -123,7 +123,7 @@ describe('MoveToEnd', () => {
       extend: true,
     });
     expect(newState.selection).toEqual(
-      SelectionUtils.makeSelection2([], 1, [], 4),
+      SelectionUtils.makeRangeSelection([], 1, [], 4),
     );
   });
 });
@@ -164,7 +164,7 @@ describe('ExitRow', () => {
   it('collapses a selection inside the nested row', () => {
     const state: State = {
       ...stateAt([], 0),
-      selection: SelectionUtils.makeSelection2([2, 1], 0, [2, 1], 2),
+      selection: SelectionUtils.makeRangeSelection([2, 1], 0, [2, 1], 2),
     };
     const newState = reducer(state, {
       type: 'ExitRow',
@@ -188,7 +188,7 @@ describe('SelectAll', () => {
   it('selects everything from inside a nested row', () => {
     const newState = reducer(stateAt([2, 1], 1), { type: 'SelectAll' });
     expect(newState.selection).toEqual(
-      SelectionUtils.makeSelection2([], 0, [], 4),
+      SelectionUtils.makeRangeSelection([], 0, [], 4),
     );
     expect(newState.row).toBe(math);
   });
@@ -211,7 +211,7 @@ describe('ArrowLeft and ArrowRight with extend', () => {
       extend: true,
     });
     expect(newState.selection).toEqual(
-      SelectionUtils.makeSelection2([], 1, [], 2),
+      SelectionUtils.makeRangeSelection([], 1, [], 2),
     );
     expect(newState.selecting).toBe(false);
   });
@@ -222,7 +222,7 @@ describe('ArrowLeft and ArrowRight with extend', () => {
       extend: true,
     });
     expect(newState.selection).toEqual(
-      SelectionUtils.makeSelection2([], 2, [], 3),
+      SelectionUtils.makeRangeSelection([], 2, [], 3),
     );
   });
 
@@ -232,7 +232,7 @@ describe('ArrowLeft and ArrowRight with extend', () => {
       extend: true,
     });
     expect(newState.selection).toEqual(
-      SelectionUtils.makeSelection2([], 2, [], 1),
+      SelectionUtils.makeRangeSelection([], 2, [], 1),
     );
     expect(newState.selecting).toBe(false);
   });
@@ -240,7 +240,7 @@ describe('ArrowLeft and ArrowRight with extend', () => {
   it('collapses the selection without extend', () => {
     const state: State = {
       ...stateAt([], 0),
-      selection: SelectionUtils.makeSelection2([], 1, [], 3),
+      selection: SelectionUtils.makeRangeSelection([], 1, [], 3),
     };
     expect(reducer(state, { type: 'ArrowLeft' }).selection).toEqual(
       SelectionUtils.makeSelection([], 1),
@@ -289,12 +289,12 @@ describe('MoveByRow', () => {
   it('extends the selection, out to the parent row', () => {
     let state = reducer(stateAt([2, 1], 2), { ...backward, extend: true });
     expect(state.selection).toEqual(
-      SelectionUtils.makeSelection2([2, 1], 2, [2, 1], 0),
+      SelectionUtils.makeRangeSelection([2, 1], 2, [2, 1], 0),
     );
 
     state = reducer(state, { ...backward, extend: true });
     expect(state.selection).toEqual(
-      SelectionUtils.makeSelection2([2, 1], 2, [], 0),
+      SelectionUtils.makeRangeSelection([2, 1], 2, [], 0),
     );
     expect(state.selecting).toBe(false);
   });

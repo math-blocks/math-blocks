@@ -74,7 +74,11 @@ export const makeSelection = (path: Path, offset: number): Selection => {
   };
 };
 
-export const makeSelection2 = (
+/**
+ * A selection from the anchor, where it starts, to the focus, where it ends.
+ * The focus can come before the anchor, for a selection made backwards.
+ */
+export const makeRangeSelection = (
   anchorPath: Path,
   anchorOffset: number,
   focusPath: Path,
@@ -85,6 +89,10 @@ export const makeSelection2 = (
     focus: { path: focusPath, offset: focusOffset },
   };
 };
+
+/** A selection of everything in `row`, the top-level row. */
+export const selectAll = (row: CharRow): Selection =>
+  makeRangeSelection([], 0, [], row.children.length);
 
 /**
  * Replaces the selection, or inserts at the cursor when the selection is

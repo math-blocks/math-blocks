@@ -787,7 +787,7 @@ describe('renderer', () => {
         glyph('+'),
         glyph('y'),
       ]);
-      const selection = Editor.SelectionUtils.makeSelection2([], 0, [], 4);
+      const selection = Editor.SelectionUtils.makeRangeSelection([], 0, [], 4);
       expect(await renderSelection(math, selection)).toMatchSVGSnapshot();
     });
 
@@ -799,14 +799,14 @@ describe('renderer', () => {
         glyph('+'),
         glyph('1'),
       ]);
-      const selection = Editor.SelectionUtils.makeSelection2([], 0, [], 4);
+      const selection = Editor.SelectionUtils.makeRangeSelection([], 0, [], 4);
       expect(await renderSelection(math, selection)).toMatchSVGSnapshot();
     });
 
     test('selection inside a subscript', async () => {
       // x_{123}, with '23' selected
       const math = Editor.builders.row([glyph('x'), Editor.util.sub('123')]);
-      const selection = Editor.SelectionUtils.makeSelection2(
+      const selection = Editor.SelectionUtils.makeRangeSelection(
         [1, 0],
         1,
         [1, 0],
