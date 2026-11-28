@@ -233,6 +233,44 @@ test.describe('a max-width the app sets', () => {
     });
   }
 
+  test('lets the editor grow while typing, then scroll once it reaches it', async ({
+    page,
+  }) => {
+    const editor = editorIn(section(page, 'scroll'));
+    const scroller = scrollerOf(editor);
+    await editor.evaluate((element) => {
+      (element as HTMLElement).style.maxWidth = '300px';
+    });
+    await editor.click();
+    // Select everything and delete it, so that typing starts from empty math.
+    await page.keyboard.press((await isMac(page)) ? 'Meta+a' : 'Control+a');
+    await page.keyboard.press('Backspace');
+
+    let width = (await box(editor)).width;
+    let grew = false;
+    let scrolled = false;
+    for (const key of '2x+5=10+3y+7z') {
+      await page.keyboard.press(key);
+      await expectCaretInside(editor);
+      const newWidth = (await box(editor)).width;
+      const newScrollLeft = await scrollLeft(scroller);
+      expect(newWidth).toBeGreaterThanOrEqual(width);
+      expect(newWidth).toBeLessThanOrEqual(300.5);
+      if (newWidth < 300) {
+        // Still growing: the math fits, so nothing scrolls.
+        expect(newScrollLeft).toBe(0);
+        grew ||= newWidth > width;
+      } else {
+        scrolled ||= newScrollLeft > 0;
+      }
+      width = newWidth;
+    }
+    // It grew at first, and scrolled once it reached its max-width.
+    expect(grew).toBe(true);
+    expect(width).toBeCloseTo(300, 0);
+    expect(scrolled).toBe(true);
+  });
+
   test('in style keeps the cursor in view when typing', async ({ page }) => {
     const editor = editorIn(section(page, 'scroll'));
     // React doesn't manage the demo editor's style, so this stays put.
