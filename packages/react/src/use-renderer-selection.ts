@@ -286,14 +286,24 @@ export const useRendererSelection = ({
         clampToScene(svg, latestGetScene.current(), e),
       );
     };
-    const onUp = (): void => latestMouse.current.onMouseUp();
+    const onUp = (): void => {
+      latestMouse.current.onMouseUp();
+      // A drag that ended in the text around the math left a text selection,
+      // which takes in all of the math. The selection inside the math is only
+      // kept during the drag, in case the mouse comes back over the math, so
+      // clear it now. Otherwise it would come back once the text selection
+      // goes, e.g. when it's collapsed with an arrow key.
+      if (hasTextSelection()) {
+        clear();
+      }
+    };
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
     return () => {
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
     };
-  }, [mouse.mouseDown, svgRef, mathmlRef]);
+  }, [mouse.mouseDown, svgRef, mathmlRef, clear]);
 
   const hasSelection =
     selectable && !Editor.SelectionUtils.isCollapsed(current.selection);

@@ -132,6 +132,27 @@ test('dragging to the right into text selects from before the math', () => {
   expect(copyText()).toBe('$$2x+5=10$$ for');
 });
 
+test('once the text selection goes, nothing in the math is left selected', () => {
+  const container = renderPage();
+  const svg = container.querySelector('svg') as SVGSVGElement;
+  caretAt(textIn(container, 'for x.'), 3);
+  // Select part of the math first, then carry on into the text.
+  fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
+  fireEvent.mouseMove(window, { clientX: 257, clientY: 30 });
+  fireEvent.mouseMove(window, { clientX: 5000, clientY: 30 });
+  selectionChanged();
+  fireEvent.mouseUp(window);
+
+  // E.g. collapsed with an arrow key.
+  act(() => {
+    document.getSelection()?.collapseToEnd();
+  });
+  selectionChanged();
+
+  expect(highlighted(container)).toBe(false);
+  expect(copyText()).toBe(undefined);
+});
+
 test('dragging below the math counts as after it', () => {
   const container = renderPage();
   const svg = container.querySelector('svg') as SVGSVGElement;
