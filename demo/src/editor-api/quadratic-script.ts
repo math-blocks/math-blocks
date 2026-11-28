@@ -2,20 +2,29 @@
 //
 //   x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
 //
-// one MathEditorHandle call at a time. Along the way it inserts and deletes
-// symbols, moves the cursor, selects things, and adds a fraction and a square
-// root. The editor-api page plays it, and the e2e test checks where it ends
-// up.
+// one MathEditorHandle call at a time, typing one character per call. Along
+// the way it deletes a symbol, types a command (\pm), moves the cursor,
+// selects things, and adds a fraction and a square root. The editor-api page
+// plays it, and the e2e test checks where it ends up.
 import * as Editor from '@math-blocks/editor';
 import type { MathEditorHandle } from '@math-blocks/react';
 
 export type Step = {
-  // The call, as the page's log shows it.
+  // The call, as the page shows it.
   readonly code: string;
   // What the step does, in English.
   readonly note: string;
   readonly run: (editor: MathEditorHandle) => void;
 };
+
+// One step per character of `text`, each inserting that character. `note`
+// describes them all.
+const type = (text: string, note: string): Step[] =>
+  [...text].map((char) => ({
+    code: `editor.insert('${char}')`,
+    note,
+    run: (editor) => editor.insert(char),
+  }));
 
 // The radicand, b² − 4ac, once the formula is built: the fraction is the
 // third node of the top-level row ([2]), its numerator is part 0, the root is
@@ -25,21 +34,9 @@ const RADICAND_PATH = [2, 0, 3, 1];
 const RADICAND_LENGTH = 6;
 
 export const QUADRATIC_STEPS: readonly Step[] = [
-  {
-    code: "editor.insert('x=')",
-    note: 'Type x and an equals sign.',
-    run: (editor) => editor.insert('x='),
-  },
-  {
-    code: "editor.insert('-b')",
-    note: 'Text goes in at the cursor. A hyphen becomes a minus sign.',
-    run: (editor) => editor.insert('-b'),
-  },
-  {
-    code: "editor.insert('+')",
-    note: 'Oops: that should be ±.',
-    run: (editor) => editor.insert('+'),
-  },
+  ...type('x=', 'Type x and an equals sign.'),
+  ...type('-b', 'Type −b. A hyphen becomes a minus sign.'),
+  ...type('+', 'Oops: that should be ±.'),
   {
     code: 'editor.deleteBackward()',
     note: 'Delete the + before the cursor, like Backspace.',
@@ -50,11 +47,7 @@ export const QUADRATIC_STEPS: readonly Step[] = [
     note: 'Start a command, like typing \\. apply() runs any editor action.',
     run: (editor) => editor.apply({ type: 'Backslash' }),
   },
-  {
-    code: "editor.insert('pm')",
-    note: 'Type the command’s name.',
-    run: (editor) => editor.insert('pm'),
-  },
+  ...type('pm', 'Type the command’s name.'),
   {
     code: "editor.apply({ type: 'Space' })",
     note: 'Space finishes the command: \\pm becomes ±.',
@@ -65,31 +58,19 @@ export const QUADRATIC_STEPS: readonly Step[] = [
     note: 'Add a square root. The cursor goes inside it.',
     run: (editor) => editor.insertSqrt(),
   },
-  {
-    code: "editor.insert('b')",
-    note: 'Type the start of the radicand.',
-    run: (editor) => editor.insert('b'),
-  },
+  ...type('b', 'Type the start of the radicand.'),
   {
     code: 'editor.insertSuperscript()',
     note: 'Add an exponent to b. The cursor goes into it.',
     run: (editor) => editor.insertSuperscript(),
   },
-  {
-    code: "editor.insert('2')",
-    note: 'Square it.',
-    run: (editor) => editor.insert('2'),
-  },
+  ...type('2', 'Square it.'),
   {
     code: 'editor.moveRight()',
     note: 'Move right, out of the exponent.',
     run: (editor) => editor.moveRight(),
   },
-  {
-    code: "editor.insert('-4ac')",
-    note: 'Finish the radicand.',
-    run: (editor) => editor.insert('-4ac'),
-  },
+  ...type('-4ac', 'Finish the radicand.'),
   {
     code: 'editor.moveRight()',
     note: 'Move right, out of the square root.',
@@ -120,11 +101,7 @@ export const QUADRATIC_STEPS: readonly Step[] = [
     note: 'The selection becomes the numerator. The cursor goes in the denominator.',
     run: (editor) => editor.insertFraction(),
   },
-  {
-    code: "editor.insert('2a')",
-    note: 'Type the denominator.',
-    run: (editor) => editor.insert('2a'),
-  },
+  ...type('2a', 'Type the denominator.'),
   {
     code: 'editor.moveUp()',
     note: 'Move up into the numerator.',

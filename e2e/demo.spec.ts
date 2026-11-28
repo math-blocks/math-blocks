@@ -989,28 +989,45 @@ test.describe('editor-api', () => {
     return Number(status?.split(' of ')[1]);
   };
 
+  // The status after `n` steps, e.g. "Step 3 of 40".
+  const status = (page: Page, n: number, count: number): Locator =>
+    page.getByText(
+      n === count ? `Done: ${count} steps` : `Step ${n} of ${count}`,
+    );
+
+  // How many steps have run, from the status.
+  const stepsRun = async (page: Page, count: number): Promise<number> => {
+    const text = await page
+      .getByText(/^(Step \d+ of \d+|Done: \d+ steps)$/)
+      .textContent();
+    return text?.startsWith('Done') ? count : Number(text?.split(' ')[1]);
+  };
+
   test('stepping through the script builds the quadratic formula', async ({
     page,
   }) => {
     const errors = watchErrors(page);
     await page.goto('#/editor-api');
     const step = page.getByRole('button', { name: 'Step' });
-    const log = page.getByTestId('log').getByRole('listitem');
+    const lastCall = page.getByTestId('last-call');
     const count = await stepCount(page);
     expect(count).toBeGreaterThan(10);
 
     for (let i = 1; i <= count; i++) {
       await step.click();
-      await expect(log).toHaveCount(i);
+      await expect(status(page, i, count)).toBeVisible();
+      if (i === 1) {
+        // The page shows the call that just ran. The script types one
+        // character per call.
+        await expect(lastCall).toContainText("editor.insert('x')");
+      }
     }
 
     await expect(page.getByTestId('tex')).toHaveText(QUADRATIC_TEX);
-    await expect(page.getByText(`Done: ${count} steps`)).toBeVisible();
     await expect(step).toBeDisabled();
-    // The editor draws the formula, and the log shows the calls in order.
+    await expect(lastCall).toContainText("editor.moveToEnd('top')");
+    // The editor draws the formula.
     await expect(page.locator('svg use').first()).toBeAttached();
-    await expect(log.first()).toContainText("editor.insert('x=')");
-    await expect(log.last()).toContainText("editor.moveToEnd('top')");
     expect(errors).toEqual([]);
   });
 
@@ -1019,27 +1036,28 @@ test.describe('editor-api', () => {
   }) => {
     const errors = watchErrors(page);
     await page.goto('#/editor-api');
-    const log = page.getByTestId('log').getByRole('listitem');
     const tex = page.getByTestId('tex');
     const count = await stepCount(page);
 
     await page.getByRole('button', { name: 'Play' }).click();
-    await expect(log).toHaveCount(2, { timeout: 5000 });
+    await expect
+      .poll(() => stepsRun(page, count), { timeout: 5000 })
+      .toBeGreaterThanOrEqual(2);
     await page.getByRole('button', { name: 'Pause' }).click();
-    const played = await log.count();
+    const played = await stepsRun(page, count);
     // Nothing more runs while paused.
     await page.waitForTimeout(1500);
-    await expect(log).toHaveCount(played);
+    expect(await stepsRun(page, count)).toBe(played);
     await expect(tex).not.toHaveText('');
 
     await page.getByRole('button', { name: 'Reset' }).click();
-    await expect(log).toHaveCount(0);
     await expect(tex).toHaveText('');
-    await expect(page.getByText(`Step 0 of ${count}`)).toBeVisible();
+    await expect(status(page, 0, count)).toBeVisible();
+    await expect(page.getByTestId('last-call')).toContainText('nothing yet');
 
     // After a reset, the script runs from the start again.
     await page.getByRole('button', { name: 'Step' }).click();
-    await expect(tex).toHaveText('x=');
+    await expect(tex).toHaveText('x');
     expect(errors).toEqual([]);
   });
 });

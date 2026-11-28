@@ -1,6 +1,6 @@
 // Drives a MathEditor from code, through the handle its ref gives, to build
-// the quadratic formula step by step. The log of calls doubles as
-// documentation for MathEditorHandle. See
+// the quadratic formula step by step. It shows each call as it runs, so it
+// doubles as documentation for MathEditorHandle. See
 // https://github.com/math-blocks/math-blocks/issues/950.
 import * as React from 'react';
 
@@ -15,13 +15,7 @@ import { QUADRATIC_STEPS } from './quadratic-script';
 import type { Step } from './quadratic-script';
 
 // How long each step shows while playing.
-const STEP_MS = 900;
-
-type LogEntry = {
-  readonly step: Step;
-  // Tex.print of the math after the step.
-  readonly tex: string;
-};
+const STEP_MS = 600;
 
 const styles = {
   page: {
@@ -41,11 +35,6 @@ const styles = {
     fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
     fontSize: 14,
   },
-  log: {
-    fontSize: 14,
-    paddingLeft: 32,
-    lineHeight: 1.4,
-  },
   current: {
     background: '#fff6d6',
   },
@@ -64,14 +53,17 @@ const EditorApiPage: React.FunctionComponent = () => {
   const editorRef = React.useRef<MathEditorHandle>(null);
   // A new row resets the editor, including its undo history.
   const [row, setRow] = React.useState(() => Editor.builders.row([]));
-  const [log, setLog] = React.useState<readonly LogEntry[]>([]);
+  // How many steps have run, and Tex.print of the math after the last one.
+  const [count, setCount] = React.useState(0);
+  const [tex, setTex] = React.useState('');
   const [playing, setPlaying] = React.useState(false);
   // The index of the next step. A ref, so that runNextStep always sees the
   // latest one.
   const nextIndexRef = React.useRef(0);
 
-  const done = log.length === QUADRATIC_STEPS.length;
-  const nextStep: Step | undefined = QUADRATIC_STEPS[log.length];
+  const done = count === QUADRATIC_STEPS.length;
+  const lastStep: Step | undefined = QUADRATIC_STEPS[count - 1];
+  const nextStep: Step | undefined = QUADRATIC_STEPS[count];
 
   const runNextStep = React.useCallback((): void => {
     const editor = editorRef.current;
@@ -81,8 +73,8 @@ const EditorApiPage: React.FunctionComponent = () => {
     }
     nextIndexRef.current += 1;
     step.run(editor);
-    const entry = { step, tex: print(editor.getState().row) };
-    setLog((log) => [...log, entry]);
+    setCount(nextIndexRef.current);
+    setTex(print(editor.getState().row));
   }, []);
 
   // While playing, run a step every STEP_MS until the script is done.
@@ -96,7 +88,7 @@ const EditorApiPage: React.FunctionComponent = () => {
     }
     const timer = window.setTimeout(runNextStep, STEP_MS);
     return () => window.clearTimeout(timer);
-  }, [playing, done, log, runNextStep]);
+  }, [playing, done, count, runNextStep]);
 
   // A click with the mouse (detail > 0) focuses the editor so its cursor
   // shows. Pressing a button from the keyboard leaves focus on the button.
@@ -108,7 +100,8 @@ const EditorApiPage: React.FunctionComponent = () => {
 
   const reset = (): void => {
     setPlaying(false);
-    setLog([]);
+    setCount(0);
+    setTex('');
     nextIndexRef.current = 0;
     setRow(Editor.builders.row([]));
   };
@@ -116,8 +109,6 @@ const EditorApiPage: React.FunctionComponent = () => {
   if (!fontData) {
     return null;
   }
-
-  const tex = log.length > 0 ? log[log.length - 1].tex : '';
 
   return (
     <FontDataContext.Provider value={fontData}>
@@ -134,7 +125,7 @@ const EditorApiPage: React.FunctionComponent = () => {
         <pre style={styles.code}>
           {`const editor = useRef<MathEditorHandle>(null);
 <MathEditor ref={editor} row={row} readonly />;
-editor.current.insert('x=');`}
+editor.current.insert('x');`}
         </pre>
 
         <MathEditor ref={editorRef} row={row} readonly fontSize={64} />
@@ -170,17 +161,28 @@ editor.current.insert('x=');`}
               focusEditorOnClick(e);
               reset();
             }}
-            disabled={log.length === 0}
+            disabled={count === 0}
           >
             Reset
           </button>
           <span aria-live="polite">
             {done
               ? `Done: ${QUADRATIC_STEPS.length} steps`
-              : `Step ${log.length} of ${QUADRATIC_STEPS.length}`}
+              : `Step ${count} of ${QUADRATIC_STEPS.length}`}
           </span>
         </div>
 
+        <p data-testid="last-call" style={styles.current}>
+          Ran:{' '}
+          {lastStep ? (
+            <>
+              <code style={styles.code}>{lastStep.code}</code>{' '}
+              <span style={styles.note}>{lastStep.note}</span>
+            </>
+          ) : (
+            'nothing yet.'
+          )}
+        </p>
         <p>
           Next:{' '}
           {nextStep ? (
@@ -198,19 +200,6 @@ editor.current.insert('x=');`}
             {tex}
           </output>
         </p>
-
-        <h2>Calls</h2>
-        <ol style={styles.log} data-testid="log">
-          {log.map((entry, index) => (
-            <li
-              key={index}
-              style={index === log.length - 1 ? styles.current : undefined}
-            >
-              <code style={styles.code}>{entry.step.code}</code>{' '}
-              <span style={styles.note}>{entry.step.note}</span>
-            </li>
-          ))}
-        </ol>
       </div>
     </FontDataContext.Provider>
   );
