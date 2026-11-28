@@ -34,10 +34,22 @@ Copying a selection puts it on the clipboard twice:
   for calculators, documents and messages;
 - as MathML in `text/html`, for apps that paste real math, such as Word.
 
+The page's own text selection takes in math too. A selection across text and
+math highlights all of each expression it covers, and copying it gives the
+text with each expression's TeX in its place, in order, set off by `$…$`
+(or `$$…$$` for display-style math): `Solve $x^{2}+1=0$ for x`. The HTML gets
+each expression's MathML. A drag that starts in the math and leaves it for
+the text around it becomes such a selection.
+
+The MathML for screen readers can't be selected, so a text selection never
+copies its text (e.g. `x2+1` for x² + 1), even before the page is hydrated.
+Until then, the math is left out of what's copied.
+
 Math inside a link, button, label or draggable element isn't selected by a
 mouse down there, which is left to the element. Pass `selectable={false}` to
-turn selecting off anywhere else, e.g. for decorative math. Pass `selection`
-to draw a selection of your own; the user then can't select anything.
+turn selecting off anywhere else, e.g. for decorative math; it's then left
+out of what's copied. Pass `selection` to draw a selection of your own; the
+user then can't select anything.
 
 ### Accessibility
 
