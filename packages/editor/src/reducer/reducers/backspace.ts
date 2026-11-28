@@ -4,7 +4,7 @@ import * as SelectionUtils from '../selection-utils';
 import { moveLeft } from './move-left';
 
 import type { State } from '../types';
-import type { CharDelimited } from '../../char/types';
+import type { CharDelimited, CharNode } from '../../char/types';
 
 // TODO:
 // - add special casing to handle deleting delimiters so that it basically
@@ -21,17 +21,12 @@ export const backspace = (state: State): State => {
       // Deletes the whole range.
       const { start, end } = SelectionUtils.getPathAndRange(selection);
 
-      const newRow = PathUtils.updateRowAtPath(
+      const newRow = PathUtils.spliceRowAtPath(
         row,
         selection.focus.path,
-        (node) => {
-          const beforeSelection = node.children.slice(0, start);
-          const afterSelection = node.children.slice(end);
-          return {
-            ...node,
-            children: [...beforeSelection, ...afterSelection],
-          };
-        },
+        start,
+        end,
+        () => [],
       );
 
       if (newRow !== row) {
@@ -52,24 +47,14 @@ export const backspace = (state: State): State => {
       const prevNode = focusParent.children[prevOffset];
 
       if (prevNode.type === 'char') {
-        // Deletes the char node to the left.
-        const newRow = PathUtils.updateRowAtPath(
+        // Deletes the char node to the left. A composed char, such as '≤',
+        // goes back to the chars it was composed from, minus the last one.
+        const newRow = PathUtils.spliceRowAtPath(
           row,
           selection.focus.path,
-          (node) => {
-            const beforeSelection = node.children.slice(0, focus.offset - 1);
-            const afterSelection = node.children.slice(focus.offset);
-            return {
-              ...node,
-              children: prevNode.composition
-                ? [
-                    ...beforeSelection,
-                    ...prevNode.composition.slice(0, -1),
-                    ...afterSelection,
-                  ]
-                : [...beforeSelection, ...afterSelection],
-            };
-          },
+          prevOffset,
+          focus.offset,
+          () => prevNode.composition?.slice(0, -1) ?? [],
         );
 
         if (newRow !== row) {
@@ -101,20 +86,13 @@ export const backspace = (state: State): State => {
             },
           ],
         };
-        const newParent = {
-          ...focusParent,
-          children: [
-            ...focusParent.children.slice(0, prevOffset),
-            newDelimited,
-          ],
-        };
-
-        const newRow = PathUtils.updateRowAtPath(
+        // The delimited takes in everything after it.
+        const newRow = PathUtils.spliceRowAtPath(
           row,
           selection.focus.path,
-          (node) => {
-            return newParent;
-          },
+          prevOffset,
+          focusParent.children.length,
+          () => [newDelimited],
         );
 
         if (newRow !== row) {
@@ -142,42 +120,40 @@ export const backspace = (state: State): State => {
       const grandparentIndex = focus.path[focus.path.length - 2];
       const grandparentPath = focus.path.slice(0, -2);
 
-      let offsetAdjustment = 0;
+      if (
+        parentNode &&
+        parentNode.type !== 'row' &&
+        parentNode.type !== 'char'
+      ) {
+        const contents = (
+          parts: typeof parentNode.children,
+        ): readonly CharNode[] =>
+          parts.flatMap((part) => (part != null ? part.children : []));
 
-      const newRow = PathUtils.updateRowAtPath(row, grandparentPath, (node) => {
-        if (
-          parentNode &&
-          parentNode.type !== 'row' &&
-          parentNode.type !== 'char'
-        ) {
-          const before = node.children.slice(0, grandparentIndex);
-          const after = node.children.slice(grandparentIndex + 1);
-          const middle = parentNode.children.flatMap((child, index) => {
-            if (index < parentIndex && child != null) {
-              offsetAdjustment += child.children.length;
-            }
-            return child != null ? child.children : [];
-          });
+        const newRow = PathUtils.spliceRowAtPath(
+          row,
+          grandparentPath,
+          grandparentIndex,
+          grandparentIndex + 1,
+          () => contents(parentNode.children),
+        );
+
+        if (newRow !== row) {
+          const newFocus = {
+            path: grandparentPath,
+            // The adjustment is so that the cursor appears to the left of
+            // the node that it was to the left of before collapsing things.
+            offset:
+              grandparentIndex +
+              contents(parentNode.children.slice(0, parentIndex)).length,
+          };
+
           return {
-            ...node,
-            children: [...before, ...middle, ...after],
+            ...state,
+            row: newRow,
+            selection: { anchor: newFocus, focus: newFocus },
           };
         }
-      });
-
-      if (newRow !== row) {
-        const newFocus = {
-          path: grandparentPath,
-          // The adjustment is so that the cursor appears to the left of
-          // the node that it was to the left of before collapsing things.
-          offset: grandparentIndex + offsetAdjustment,
-        };
-
-        return {
-          ...state,
-          row: newRow,
-          selection: { anchor: newFocus, focus: newFocus },
-        };
       }
     }
   }

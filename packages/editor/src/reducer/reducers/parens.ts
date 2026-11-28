@@ -37,19 +37,19 @@ export const parens = (
     // Replaces the selection with a parens node.
     const { start, end } = SelectionUtils.getPathAndRange(selection);
 
-    const newRow = PathUtils.updateRowAtPath(row, focus.path, (node) => {
-      const beforeSelection = node.children.slice(0, start);
-      const afterSelection = node.children.slice(end);
-      const parens = b.delimited(
-        node.children.slice(start, end),
-        b.char(leftGlyphMap[char]),
-        b.char(rightGlyphMap[char]),
-      );
-      return {
-        ...node,
-        children: [...beforeSelection, parens, ...afterSelection],
-      };
-    });
+    const newRow = PathUtils.spliceRowAtPath(
+      row,
+      focus.path,
+      start,
+      end,
+      (selected) => [
+        b.delimited(
+          selected,
+          b.char(leftGlyphMap[char]),
+          b.char(rightGlyphMap[char]),
+        ),
+      ],
+    );
 
     if (newRow !== row) {
       const newFocus =
@@ -160,22 +160,26 @@ export const parens = (
       }
     }
 
-    const newRow = PathUtils.updateRowAtPath(row, focus.path, (node) => {
-      const beforeSelection = node.children.slice(0, focus.offset);
-      const afterSelection = node.children.slice(focus.offset);
-      const parens = b.delimited(
-        rightGlyphMap[char] === char ? beforeSelection : afterSelection,
-        b.char(leftGlyphMap[char], rightGlyphMap[char] === char),
-        b.char(rightGlyphMap[char], leftGlyphMap[char] === char),
-      );
-      return {
-        ...node,
-        children:
-          rightGlyphMap[char] === char
-            ? [parens, ...afterSelection]
-            : [...beforeSelection, parens],
-      };
-    });
+    // A closing paren wraps everything before the cursor, with a pending
+    // opening paren. An opening paren wraps everything after it, with a
+    // pending closing paren.
+    const isRight = rightGlyphMap[char] === char;
+    const [start, end] = isRight
+      ? [0, focus.offset]
+      : [focus.offset, focusRow.children.length];
+    const newRow = PathUtils.spliceRowAtPath(
+      row,
+      focus.path,
+      start,
+      end,
+      (wrapped) => [
+        b.delimited(
+          wrapped,
+          b.char(leftGlyphMap[char], isRight),
+          b.char(rightGlyphMap[char], leftGlyphMap[char] === char),
+        ),
+      ],
+    );
 
     if (newRow !== row) {
       const newFocus =
