@@ -21,6 +21,18 @@ it a `className` or `style` prop.
 
 ## MathRenderer
 
+### Selecting
+
+Users can select math by dragging across it. The selection follows the math's
+structure, the way it does in `MathEditor`: part of a row, a whole fraction,
+and so on. It's highlighted the way the editor highlights a selection, and a
+mouse down anywhere else clears it.
+
+Math inside a link, button, label or draggable element isn't selected by a
+mouse down there, which is left to the element. Pass `selectable={false}` to
+turn selecting off anywhere else, e.g. for decorative math. Pass `selection`
+to draw a selection of your own; the user then can't select anything.
+
 ### Accessibility
 
 `MathRenderer` draws math as an SVG of glyph outlines, which screen readers
