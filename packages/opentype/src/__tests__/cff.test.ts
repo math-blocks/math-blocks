@@ -265,6 +265,43 @@ describe('parseCFF', () => {
       ]);
     });
 
+    test('operands below the subroutine number stay on the stack for the subroutine', async () => {
+      // Each subroutine draws a line from operands that the charstring pushed
+      // before the subroutine number.
+      const cff = await parseCFF(
+        fromArrayBuffer(
+          buildCFF({
+            globalSubrs: [[RLINETO, RETURN]],
+            localSubrs: [[RLINETO, RETURN]],
+            charStrings: [
+              NOTDEF,
+              [
+                op(0),
+                op(0),
+                RMOVETO,
+                op(30),
+                op(40),
+                op(0 - SUBR_BIAS),
+                CALLGSUBR,
+                op(5),
+                op(6),
+                op(0 - SUBR_BIAS),
+                CALLSUBR,
+                ENDCHAR,
+              ],
+            ],
+          }),
+        ),
+      );
+
+      expect(cff.getGlyph(1).path).toEqual([
+        { type: 'M', x: 0, y: 0 },
+        { type: 'L', x: 30, y: 40 },
+        { type: 'L', x: 35, y: 46 },
+        { type: 'Z' },
+      ]);
+    });
+
     test('throws for a global subroutine past the end of the INDEX', async () => {
       const cff = await parseCFF(
         fromArrayBuffer(

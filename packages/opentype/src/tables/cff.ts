@@ -372,6 +372,17 @@ const parseCharstring = (
     return value;
   };
 
+  // Takes the operand on top of the stack. The subroutine operators use it
+  // for the subroutine number and leave the operands below it on the stack
+  // for the subroutine.
+  const pop = (): number => {
+    const value = stack.pop();
+    if (typeof value === 'undefined') {
+      throw new Error('Not enough operands');
+    }
+    return value;
+  };
+
   // TODO: actually parse the stem data, right now we just grab the number
   // of stems and clear the stack.
   const parseStems = (): void => {
@@ -916,7 +927,7 @@ const parseCharstring = (
 
         // callsubr: subr# callsubr (10) -
         case 10: {
-          const subr = shift();
+          const subr = pop();
           const data = getSubrs(subr);
 
           if (!data) {
@@ -929,7 +940,7 @@ const parseCharstring = (
 
         // callgsubr: globalsubr# callgsubr (29) -
         case 29: {
-          const subr = shift();
+          const subr = pop();
           const data = getGlobalSubrs(subr);
 
           if (!data) {
