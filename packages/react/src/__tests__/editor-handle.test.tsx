@@ -6,7 +6,7 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 // In the jsdom environment, Vitest resolves 'buffer' to the npm polyfill, which
 // has no Blob, so ask for Node's module.
 import { Blob } from 'node:buffer';
@@ -137,16 +137,24 @@ describe('MathEditorHandle', () => {
       expect(onChange).not.toHaveBeenCalled();
     });
 
-    test('calls in a row each see the state the last one left', () => {
-      const { handle, onChange } = setup();
+    test('calls in a row each see the state the last one left', async () => {
+      const { handle, onChange, container } = setup();
+      const glyphs = (): number => container.querySelectorAll('use').length;
+      const before = glyphs();
 
-      // Without act(), React doesn't re-render between the calls.
+      // Outside act(), React doesn't re-render between the calls, so nothing
+      // new is drawn. If each call read the state from the last render, they
+      // would all start from the empty row and the last would give 'c'.
       handle.insert('a');
       handle.insert('b');
       const state = handle.insert('c');
 
+      expect(glyphs()).toBe(before);
       expect(tex(state)).toBe('abc');
       expect(onChange).toHaveBeenCalledTimes(3);
+
+      // Once React re-renders, the editor draws all three.
+      await waitFor(() => expect(glyphs()).toBe(before + 3));
     });
 
     test('draws the new state', () => {
