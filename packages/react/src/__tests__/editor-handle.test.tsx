@@ -84,6 +84,11 @@ const setup = (
 
 const tex = (state: Editor.State): string => print(state.row);
 
+const select = (
+  handle: MathEditorHandle,
+  selection: Editor.Selection,
+): Editor.State => handle.apply({ type: 'SetSelection', selection });
+
 describe('MathEditorHandle', () => {
   describe('apply', () => {
     test('applies a batch of actions as one update and one undo step', () => {
@@ -105,7 +110,7 @@ describe('MathEditorHandle', () => {
       expect(handle.getState()).toBe(state);
 
       // One undo step takes the whole batch back.
-      const undone = run((handle) => handle.undo());
+      const undone = run((handle) => handle.run('undo'));
       expect(undone.row.children).toEqual([]);
       expect(handle.canUndo()).toBe(false);
     });
@@ -123,7 +128,7 @@ describe('MathEditorHandle', () => {
     test("doesn't call onChange when nothing changes", () => {
       const { run, onChange } = setup();
 
-      run((handle) => handle.deleteBackward());
+      run((handle) => handle.run('deleteBackward'));
 
       expect(onChange).not.toHaveBeenCalled();
     });
@@ -154,7 +159,7 @@ describe('MathEditorHandle', () => {
   test('insert inserts text at the cursor, replacing the selection', () => {
     const { run } = setup(row([char('a'), char('b'), char('c')]));
 
-    run((handle) => handle.select(makeRangeSelection([], 1, [], 2)));
+    run((handle) => select(handle, makeRangeSelection([], 1, [], 2)));
     const state = run((handle) => handle.insert('2-x'));
 
     // Like typing, '-' becomes a minus sign. Tex.print writes it as '-'.
@@ -166,140 +171,140 @@ describe('MathEditorHandle', () => {
     expect(state.selection).toEqual(makeSelection([], 4));
   });
 
-  test('deleteBackward deletes before the cursor', () => {
+  test("run('deleteBackward') deletes before the cursor", () => {
     const { run } = setup(row([char('a'), char('b')]));
 
-    run((handle) => handle.moveToEnd());
-    const state = run((handle) => handle.deleteBackward());
+    run((handle) => handle.run('moveToRowEnd'));
+    const state = run((handle) => handle.run('deleteBackward'));
 
     expect(tex(state)).toBe('a');
   });
 
-  test('deleteForward deletes after the cursor', () => {
+  test("run('deleteForward') deletes after the cursor", () => {
     const { run } = setup(row([char('a'), char('b')]));
 
-    const state = run((handle) => handle.deleteForward());
+    const state = run((handle) => handle.run('deleteForward'));
 
     expect(tex(state)).toBe('b');
     expect(state.selection).toEqual(makeSelection([], 0));
   });
 
-  describe('moving', () => {
+  describe('run: moving', () => {
     // a 1/2 b: the fraction is at index 1.
     const math = row([char('a'), frac([char('1')], [char('2')]), char('b')]);
 
     test('moveRight and moveLeft move into and out of nodes', () => {
       const { run } = setup(math);
 
-      run((handle) => handle.moveRight());
-      expect(run((handle) => handle.moveRight()).selection).toEqual(
+      run((handle) => handle.run('moveRight'));
+      expect(run((handle) => handle.run('moveRight')).selection).toEqual(
         makeSelection([1, 0], 0),
       );
-      expect(run((handle) => handle.moveLeft()).selection).toEqual(
+      expect(run((handle) => handle.run('moveLeft')).selection).toEqual(
         makeSelection([], 1),
       );
     });
 
-    test('moveRight and moveLeft extend the selection', () => {
+    test('extendRight and extendLeft extend the selection', () => {
       const { run } = setup(math);
 
-      run((handle) => handle.moveRight({ extend: true }));
-      run((handle) => handle.moveRight({ extend: true }));
+      run((handle) => handle.run('extendRight'));
+      run((handle) => handle.run('extendRight'));
       expect(run((handle) => handle.getState()).selection).toEqual(
         makeRangeSelection([], 0, [], 2),
       );
-      expect(
-        run((handle) => handle.moveLeft({ extend: true })).selection,
-      ).toEqual(makeRangeSelection([], 0, [], 1));
+      expect(run((handle) => handle.run('extendLeft')).selection).toEqual(
+        makeRangeSelection([], 0, [], 1),
+      );
     });
 
     test('moveDown and moveUp move between the parts of a fraction', () => {
       const { run } = setup(math);
 
-      run((handle) => handle.select(makeSelection([1, 0], 1)));
-      expect(run((handle) => handle.moveDown()).selection.focus.path).toEqual([
-        1, 1,
-      ]);
-      expect(run((handle) => handle.moveUp()).selection.focus.path).toEqual([
-        1, 0,
-      ]);
+      run((handle) => select(handle, makeSelection([1, 0], 1)));
+      expect(
+        run((handle) => handle.run('moveDown')).selection.focus.path,
+      ).toEqual([1, 1]);
+      expect(
+        run((handle) => handle.run('moveUp')).selection.focus.path,
+      ).toEqual([1, 0]);
     });
 
-    test('moveToStart and moveToEnd move within the row by default', () => {
+    test('moveToRowStart and moveToRowEnd move within the row', () => {
       const numerator = row([
         frac([char('1'), char('2'), char('3')], [char('4')]),
       ]);
       const { run } = setup(numerator);
 
-      run((handle) => handle.select(makeSelection([0, 0], 1)));
-      expect(run((handle) => handle.moveToEnd()).selection).toEqual(
+      run((handle) => select(handle, makeSelection([0, 0], 1)));
+      expect(run((handle) => handle.run('moveToRowEnd')).selection).toEqual(
         makeSelection([0, 0], 3),
       );
-      expect(run((handle) => handle.moveToStart()).selection).toEqual(
+      expect(run((handle) => handle.run('moveToRowStart')).selection).toEqual(
         makeSelection([0, 0], 0),
       );
     });
 
-    test("moveToStart and moveToEnd move to the ends of everything with 'top'", () => {
+    test('moveToStart and moveToEnd move to the ends of everything', () => {
       const { run } = setup(math);
 
-      run((handle) => handle.select(makeSelection([1, 0], 0)));
-      expect(run((handle) => handle.moveToEnd('top')).selection).toEqual(
+      run((handle) => select(handle, makeSelection([1, 0], 0)));
+      expect(run((handle) => handle.run('moveToEnd')).selection).toEqual(
         makeSelection([], 3),
       );
-      expect(run((handle) => handle.moveToStart('top')).selection).toEqual(
+      expect(run((handle) => handle.run('moveToStart')).selection).toEqual(
         makeSelection([], 0),
       );
     });
 
-    test('moveToEnd extends the selection', () => {
+    test('extendToEnd extends the selection to the end of everything', () => {
       const { run } = setup(math);
 
-      run((handle) => handle.moveRight());
-      expect(
-        run((handle) => handle.moveToEnd('top', { extend: true })).selection,
-      ).toEqual(makeRangeSelection([], 1, [], 3));
+      run((handle) => handle.run('moveRight'));
+      expect(run((handle) => handle.run('extendToEnd')).selection).toEqual(
+        makeRangeSelection([], 1, [], 3),
+      );
     });
 
-    test('exitRow moves out of the row the cursor is in', () => {
+    test('exitRowForward and exitRowBackward move out of the row the cursor is in', () => {
       const { run } = setup(math);
 
-      run((handle) => handle.select(makeSelection([1, 1], 0)));
-      expect(run((handle) => handle.exitRow()).selection).toEqual(
+      run((handle) => select(handle, makeSelection([1, 1], 0)));
+      expect(run((handle) => handle.run('exitRowForward')).selection).toEqual(
         makeSelection([], 2),
       );
-      run((handle) => handle.select(makeSelection([1, 1], 0)));
-      expect(run((handle) => handle.exitRow('backward')).selection).toEqual(
+      run((handle) => select(handle, makeSelection([1, 1], 0)));
+      expect(run((handle) => handle.run('exitRowBackward')).selection).toEqual(
         makeSelection([], 1),
       );
     });
   });
 
   describe('selecting', () => {
-    test('select sets the selection', () => {
+    test('a SetSelection action sets the selection', () => {
       const { run, onChange } = setup(row([char('a'), char('b')]));
 
       const state = run((handle) =>
-        handle.select(makeRangeSelection([], 0, [], 2)),
+        select(handle, makeRangeSelection([], 0, [], 2)),
       );
 
       expect(state.selection).toEqual(makeRangeSelection([], 0, [], 2));
       expect(onChange).toHaveBeenCalledTimes(1);
     });
 
-    test('select ignores a selection outside the math', () => {
+    test('a SetSelection action ignores a selection outside the math', () => {
       const { run, onChange } = setup(row([char('a')]));
 
-      const state = run((handle) => handle.select(makeSelection([], 5)));
+      const state = run((handle) => select(handle, makeSelection([], 5)));
 
       expect(state.selection).toEqual(makeSelection([], 0));
       expect(onChange).not.toHaveBeenCalled();
     });
 
-    test('selectAll selects everything', () => {
+    test("run('selectAll') selects everything", () => {
       const { run } = setup(row([char('a'), char('b')]));
 
-      expect(run((handle) => handle.selectAll()).selection).toEqual(
+      expect(run((handle) => handle.run('selectAll')).selection).toEqual(
         makeRangeSelection([], 0, [], 2),
       );
     });
@@ -307,18 +312,18 @@ describe('MathEditorHandle', () => {
     test("changing the selection isn't an undo step", () => {
       const { run, handle } = setup(row([char('a')]));
 
-      run((handle) => handle.selectAll());
+      run((handle) => handle.run('selectAll'));
 
       expect(handle.canUndo()).toBe(false);
     });
   });
 
-  describe('structures', () => {
+  describe('run: structures', () => {
     test('insertFraction takes the term before the cursor as the numerator', () => {
       const { run } = setup();
 
       run((handle) => handle.insert('x=2'));
-      const state = run((handle) => handle.insertFraction());
+      const state = run((handle) => handle.run('insertFraction'));
 
       expect(tex(state)).toBe('x=\\frac{2}{}');
       expect(state.selection).toEqual(makeSelection([2, 1], 0));
@@ -328,7 +333,7 @@ describe('MathEditorHandle', () => {
       const { run } = setup();
 
       run((handle) => handle.insert('x='));
-      const state = run((handle) => handle.insertFraction());
+      const state = run((handle) => handle.run('insertFraction'));
 
       expect(tex(state)).toBe('x=\\frac{}{}');
       expect(state.selection).toEqual(makeSelection([2, 0], 0));
@@ -337,8 +342,8 @@ describe('MathEditorHandle', () => {
     test('insertFraction makes the selection the numerator', () => {
       const { run } = setup(row([char('a'), char('+'), char('b')]));
 
-      run((handle) => handle.selectAll());
-      const state = run((handle) => handle.insertFraction());
+      run((handle) => handle.run('selectAll'));
+      const state = run((handle) => handle.run('insertFraction'));
 
       expect(tex(state)).toBe('\\frac{a+b}{}');
       expect(state.selection).toEqual(makeSelection([0, 1], 0));
@@ -347,7 +352,7 @@ describe('MathEditorHandle', () => {
     test('insertSqrt puts the cursor in the radicand', () => {
       const { run } = setup();
 
-      const state = run((handle) => handle.insertSqrt());
+      const state = run((handle) => handle.run('insertSqrt'));
 
       expect(tex(state)).toBe('\\sqrt{}');
       expect(state.selection).toEqual(makeSelection([0, 1], 0));
@@ -356,8 +361,8 @@ describe('MathEditorHandle', () => {
     test('insertSqrt makes the selection the radicand', () => {
       const { run } = setup(row([char('a'), char('b')]));
 
-      run((handle) => handle.selectAll());
-      const state = run((handle) => handle.insertSqrt());
+      run((handle) => handle.run('selectAll'));
+      const state = run((handle) => handle.run('insertSqrt'));
 
       expect(tex(state)).toBe('\\sqrt{ab}');
     });
@@ -365,13 +370,13 @@ describe('MathEditorHandle', () => {
     test('insertSuperscript and insertSubscript move into the new script', () => {
       const { run } = setup(row([char('x')]));
 
-      run((handle) => handle.moveToEnd());
-      const sup = run((handle) => handle.insertSuperscript());
+      run((handle) => handle.run('moveToRowEnd'));
+      const sup = run((handle) => handle.run('insertSuperscript'));
       expect(sup.selection).toEqual(makeSelection([1, 1], 0));
 
       run((handle) => handle.insert('2'));
-      run((handle) => handle.exitRow('backward'));
-      const sub = run((handle) => handle.insertSubscript());
+      run((handle) => handle.run('exitRowBackward'));
+      const sub = run((handle) => handle.run('insertSubscript'));
       expect(sub.selection).toEqual(makeSelection([1, 0], 0));
 
       const state = run((handle) => handle.insert('i'));
@@ -379,7 +384,7 @@ describe('MathEditorHandle', () => {
     });
   });
 
-  describe('undo and redo', () => {
+  describe('run: undo and redo', () => {
     test('undo and redo step through changes to the content', () => {
       const { run, handle, onChange } = setup();
 
@@ -388,16 +393,16 @@ describe('MathEditorHandle', () => {
       expect(handle.canUndo()).toBe(true);
       expect(handle.canRedo()).toBe(false);
 
-      expect(tex(run((handle) => handle.undo()))).toBe('a');
+      expect(tex(run((handle) => handle.run('undo')))).toBe('a');
       expect(handle.canRedo()).toBe(true);
-      expect(tex(run((handle) => handle.redo()))).toBe('ab');
+      expect(tex(run((handle) => handle.run('redo')))).toBe('ab');
       expect(onChange).toHaveBeenCalledTimes(4);
     });
 
     test('undo with nothing to undo returns the state and does nothing', () => {
       const { run, handle, onChange } = setup(row([char('a')]));
 
-      const state = run((handle) => handle.undo());
+      const state = run((handle) => handle.run('undo'));
 
       expect(state).toBe(handle.getState());
       expect(onChange).not.toHaveBeenCalled();

@@ -15,4 +15,5 @@ export type {
   ShortcutPlatform,
   ShortcutsConfig,
 } from './shortcuts';
-export type { MathEditorHandle, MoveOptions } from './editor-handle';
+export type { MathEditorHandle } from './editor-handle';
+export type { EditorCommand } from './commands';
