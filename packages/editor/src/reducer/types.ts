@@ -109,6 +109,10 @@ export type Action =
     }
   | { readonly type: 'StartSelecting' }
   | { readonly type: 'StopSelecting' }
+  // Sets the selection, or the cursor when its anchor and focus are the same.
+  // Each end's `path` must lead to a row and its `offset` must be within that
+  // row, or the state stays the same. Doesn't change `selecting`.
+  | { readonly type: 'SetSelection'; readonly selection: Selection }
   | {
       readonly type: 'UpdateSelection';
       readonly intersections: readonly Intersection[];
