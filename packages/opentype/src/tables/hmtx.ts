@@ -1,6 +1,6 @@
 // The horizontal metrics table: each glyph's advance width and left side
 // bearing. TrueType outlines don't carry advance widths, so fonts with them
-// (#783) take their advances from here. See
+// take their advances from here. See
 // https://learn.microsoft.com/en-us/typography/opentype/spec/hmtx.
 import type { ByteSource } from '../byte-source';
 
