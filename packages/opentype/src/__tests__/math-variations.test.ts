@@ -259,6 +259,34 @@ describe('parseMATH with device tables', () => {
     });
     expect(varied.glyphInfo.getKernInfo(7)?.topLeft).toBeNull();
     expect(varied.glyphInfo.getKernInfo(8)).toBeUndefined();
+    // The varied kern info is kept too.
+    expect(varied.glyphInfo.getKernInfo(7)).toBe(
+      varied.glyphInfo.getKernInfo(7),
+    );
+  });
+
+  test('rejects truncated MathKern tables when they are read', async () => {
+    // MathGlyphInfo with only a MathKernInfo, at 8, for glyph 7, whose one
+    // record has a MathKern at `kernOffset` in the given corner.
+    const write = (corner: number, kernOffset: number, kern: Writer) => {
+      const glyphInfo = new Writer().u16(0).u16(0).u16(0).u16(8);
+      glyphInfo.u16(12).u16(1);
+      for (let i = 0; i < 4; i++) {
+        glyphInfo.u16(i === corner ? kernOffset : 0);
+      }
+      glyphInfo.u16(1).u16(1).u16(7).bytesFrom(kern);
+      return parseMATH(writeMath([], new Writer(), glyphInfo), 1000);
+    };
+    // A top-right MathKern that claims 100 correction heights but has none.
+    const short = await write(0, 18, new Writer().u16(100));
+    expect(() => short.glyphInfo.getKernInfo(7)).toThrow(
+      'Invalid MATH: MathKern for glyph 7 is truncated',
+    );
+    // A bottom-left MathKern that starts past the end of the table.
+    const outside = await write(3, 22, new Writer());
+    expect(() => outside.glyphInfo.getKernInfo(7)).toThrow(
+      'Invalid MATH: MathKern for glyph 7 is truncated',
+    );
   });
 });
 

@@ -339,8 +339,22 @@ const parseGlyphValueTable = async (
   };
 };
 
-const parseMathKern = (view: DataView, offset: number): MathKern => {
-  const heightCount = view.getUint16(offset);
+const parseMathKern = (
+  view: DataView,
+  offset: number,
+  glyphID: number,
+): MathKern => {
+  // A count, then heightCount correction heights and heightCount + 1 kern
+  // values, each a 4-byte MathValueRecord. This is read when layout first
+  // asks for the glyph, so check it fits rather than throw a RangeError.
+  const heightCount =
+    offset + 2 <= view.byteLength ? view.getUint16(offset) : -1;
+  if (
+    heightCount === -1 ||
+    offset + 2 + (2 * heightCount + 1) * 4 > view.byteLength
+  ) {
+    throw new Error(`Invalid MATH: MathKern for glyph ${glyphID} is truncated`);
+  }
   const record = (i: number): MathValueRecord =>
     readMathValueRecord(view, offset + 2 + i * 4, offset);
   return {
@@ -379,7 +393,7 @@ const parseKernInfoTable = async (
         const kernOffset = view.getUint16(record + i * 2);
         return kernOffset === NULL_OFFSET
           ? null
-          : parseMathKern(view, tableOffset + kernOffset);
+          : parseMathKern(view, tableOffset + kernOffset, glyphID);
       };
       info = {
         topRight: corner(0),

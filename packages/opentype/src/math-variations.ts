@@ -76,13 +76,24 @@ export const varyMathTable = (
       bottomLeft: varyKern(info.bottomLeft),
     };
 
+  const kernCache = new Map<number, MathKernInfo | undefined>();
   const glyphInfo: MathGlyphInfo = {
     isExtendedShape: math.glyphInfo.isExtendedShape,
     getItalicCorrection: (glyphID) =>
       varyOptional(math.glyphInfo.getItalicCorrection(glyphID)),
     getTopAccentAttachment: (glyphID) =>
       varyOptional(math.glyphInfo.getTopAccentAttachment(glyphID)),
-    getKernInfo: (glyphID) => varyKernInfo(math.glyphInfo.getKernInfo(glyphID)),
+    getKernInfo: (glyphID) => {
+      // Kerns are asked for per glyph while typesetting scripts, so keep
+      // each glyph's varied kerns.
+      if (!kernCache.has(glyphID)) {
+        kernCache.set(
+          glyphID,
+          varyKernInfo(math.glyphInfo.getKernInfo(glyphID)),
+        );
+      }
+      return kernCache.get(glyphID);
+    },
   };
 
   // Only an assembly's italics correction can vary.
