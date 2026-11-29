@@ -166,6 +166,45 @@ describe('parseGvar', () => {
     ]);
   });
 
+  // A gvar with two axes, one shared tuple and one glyph, whose data is
+  // `glyphData`.
+  const oneGlyphGvar = (glyphData: Writer): ArrayBuffer => {
+    const w = new Writer();
+    w.u16(1).u16(0).u16(2).u16(1).u32(24).u16(1).u16(0).u32(28);
+    w.u16(0).u16(Math.ceil(glyphData.length / 2));
+    w.f2dot14(1).f2dot14(0);
+    w.bytesFrom(glyphData);
+    return w.buffer();
+  };
+
+  test('applies a tuple without point numbers to every point', async () => {
+    // One tuple with shared tuple 0, and no shared or private points.
+    const deltas = new Writer().u8(0x01).u8(5).u8(6).u8(0x01).u8(7).u8(8);
+    const data = new Writer().u16(1).u16(8);
+    data.u16(deltas.length).u16(0x0000);
+    data.bytesFrom(deltas);
+    const gvar = await parseGvar(fromArrayBuffer(oneGlyphGvar(data)));
+    expect(gvar.getTupleVariations(0, 2)).toEqual([
+      {
+        region: [
+          { start: 0, peak: 1, end: 1 },
+          { start: 0, peak: 0, end: 0 },
+        ],
+        deltasX: [5, 6],
+        deltasY: [7, 8],
+      },
+    ]);
+  });
+
+  test("rejects a shared tuple index that doesn't exist", async () => {
+    const data = new Writer().u16(1).u16(8);
+    data.u16(0).u16(0x0001); // shared tuple 1, but there's only tuple 0
+    const gvar = await parseGvar(fromArrayBuffer(oneGlyphGvar(data)));
+    expect(() => gvar.getTupleVariations(0, 2)).toThrow(
+      "Glyph 0 uses shared tuple 1, which doesn't exist",
+    );
+  });
+
   test('has no tuples for glyphs without variation data', async () => {
     const gvar = await parseGvar(fromArrayBuffer(writeGvar()));
     expect(gvar.getTupleVariations(1, 10)).toEqual([]);
@@ -296,7 +335,8 @@ describe('createVariableGlyphs', () => {
 
   describe('with hand-built glyphs', () => {
     // Glyph 1: a square. Glyph 0: two copies of glyph 1. Glyph 2: uses
-    // itself.
+    // itself. Glyph 3: empty. Glyph 4: two copies of glyph 1, the second
+    // placed by matching its point 0 to the first's point 1.
     const square: GlyphData = {
       kind: 'simple',
       xMin: 0,
@@ -320,7 +360,30 @@ describe('createVariableGlyphs', () => {
         scaledOffset: false,
       })),
     });
-    const data = [uses(1, 2), square, uses(2, 1)];
+    const matched: GlyphData = {
+      kind: 'composite',
+      xMin: 0,
+      yMin: 0,
+      xMax: 20,
+      yMax: 10,
+      components: [
+        {
+          glyphIndex: 1,
+          flags: 0,
+          transform: [1, 0, 0, 1],
+          offset: { kind: 'xy', dx: 0, dy: 0 },
+          scaledOffset: false,
+        },
+        {
+          glyphIndex: 1,
+          flags: 0,
+          transform: [1, 0, 0, 1],
+          offset: { kind: 'points', parentPoint: 1, childPoint: 0 },
+          scaledOffset: false,
+        },
+      ],
+    };
+    const data = [uses(1, 2), square, uses(2, 1), { kind: 'empty' }, matched];
     const metrics = {
       getMetrics: () => ({ advanceWidth: 10, leftSideBearing: 0 }),
     };
@@ -348,6 +411,41 @@ describe('createVariableGlyphs', () => {
       expect(read).toEqual([0, 1, 0, 1]);
       // And its tuples are parsed once in all.
       expect(parsed).toEqual([0, 1]);
+    });
+
+    test('varies empty glyphs and point-matched components', () => {
+      // A tuple that moves every point of the square right by 4, and each
+      // composite's component offsets and phantom points not at all.
+      const variable = createVariableGlyphs(
+        (glyphID) => data[glyphID],
+        metrics,
+        {
+          axisCount: 1,
+          getTupleVariations: (glyphID) =>
+            glyphID === 1
+              ? [
+                  {
+                    region: [{ start: 0, peak: 1, end: 1 }],
+                    points: [0, 1, 2, 3],
+                    deltasX: [4, 4, 4, 4],
+                    deltasY: [0, 0, 0, 0],
+                  },
+                ]
+              : [],
+        },
+      );
+      const empty = variable.getGlyph(3, [1]);
+      expect(empty.path).toEqual([]);
+      expect(empty.metrics.advance).toEqual(10);
+      // Both squares move right by 4, and the second still starts at the
+      // first's point 1, now at (14, 0).
+      const moves = variable
+        .getGlyph(4, [1])
+        .path.filter((command) => command.type === 'M');
+      expect(moves).toEqual([
+        { type: 'M', x: 4, y: 0 },
+        { type: 'M', x: 14, y: 0 },
+      ]);
     });
 
     test('rejects a glyph that uses itself', () => {
