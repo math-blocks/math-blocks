@@ -871,13 +871,35 @@ test.describe('renderer', () => {
     if (!line || !math) {
       throw new Error('the paragraph has no bounding box');
     }
-    // Drag from the start of the paragraph to past the end of "world!".
     const y = Math.round(math.y + math.height / 2);
+    // The space after the math, before it's selected.
+    const afterMath = { x: math.x + math.width + 2, y, width: 1, height: 1 };
+    const [unselected] = await pixels(
+      page,
+      await page.screenshot({ clip: afterMath }),
+    );
+
+    // Drag from the start of the paragraph to past the end of "world!".
     await page.mouse.move(line.x + 1, y);
     await page.mouse.down();
     await page.mouse.move(math.x + math.width + 200, y, { steps: 10 });
     await page.mouse.up();
     await expect(svg.locator('rect').first()).toBeAttached();
+
+    // By now the selection and the math's highlight are final, but WebKit can
+    // paint the text's highlight a frame or so later, so a screenshot taken
+    // straight away can still show the space after the math unselected.
+    // Polling waits for the page as it's drawn to catch up.
+    let inText: number[] = unselected;
+    await expect
+      .poll(async () => {
+        [inText] = await pixels(
+          page,
+          await page.screenshot({ clip: afterMath }),
+        );
+        return inText;
+      })
+      .not.toEqual(unselected);
 
     // The math's highlight, at its top left, where there's no glyph, is the
     // color of the text's, over the space after the math.
@@ -885,12 +907,6 @@ test.describe('renderer', () => {
       page,
       await page.screenshot({
         clip: { x: math.x + 3, y: math.y + 3, width: 1, height: 1 },
-      }),
-    );
-    const [inText] = await pixels(
-      page,
-      await page.screenshot({
-        clip: { x: math.x + math.width + 2, y, width: 1, height: 1 },
       }),
     );
     expect(inMath).toEqual(inText);
