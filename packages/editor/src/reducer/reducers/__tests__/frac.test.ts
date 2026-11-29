@@ -110,6 +110,8 @@ describe('frac', () => {
 
     it('should insert an empty fraction at the start of a nested row', () => {
       // Arrange
+      // A square root with no index (null) gives a nested row: its radicand,
+      // at path [0, 1], with the cursor at its start.
       const state: State = {
         row: b.row([b.root(null, [b.char('x')])]),
         selection: SelectionUtils.makeSelection([0, 1], 0),
