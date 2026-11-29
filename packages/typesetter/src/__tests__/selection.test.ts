@@ -8,6 +8,7 @@ import { getFontData, parse } from '@math-blocks/opentype';
 import * as Layout from '../layout';
 import { MathStyle, RenderMode } from '../enums';
 import { typeset } from '../typeset';
+import type { Options } from '../typeset';
 
 import type { FontData } from '@math-blocks/opentype';
 import type { Context } from '../types';
@@ -42,6 +43,7 @@ const FONT_SIZE = 64;
 const typesetWithSelection = async (
   row: Editor.types.CharRow,
   selection: Editor.Selection,
+  options: Options = {},
 ): Promise<Scene> => {
   const context: Context = {
     fontData: await loadFontData(),
@@ -52,7 +54,7 @@ const typesetWithSelection = async (
     operators: [],
     selection,
   };
-  return typeset(row, context);
+  return typeset(row, context, options);
 };
 
 // Walks the scene graph and calls `visit` on each node with its position
@@ -299,5 +301,32 @@ describe('selection highlight', () => {
     expect(highlight.left).toBeCloseTo(getGlyph(scene, '5').left);
     // It doesn't reach the numerator.
     expect(highlight.top).toBeGreaterThan(getGlyph(scene, '1').bottom);
+  });
+});
+
+describe('selection highlight color', () => {
+  // The fills of the rects on the selection layer.
+  const fills = (scene: Scene): (string | undefined)[] => {
+    const result: (string | undefined)[] = [];
+    walk(scene.selection, { x: 0, y: 0 }, (node) => {
+      if (node.type === 'rect') {
+        result.push(node.fill);
+      }
+    });
+    return result;
+  };
+
+  const selection = Editor.SelectionUtils.makeRangeSelection([], 0, [], 2);
+
+  test('is the system’s Highlight color by default', async () => {
+    const scene = await typesetWithSelection(b.row(chars('x+y')), selection);
+    expect(fills(scene)).toEqual(['Highlight']);
+  });
+
+  test('is the selectionColor option where it’s given', async () => {
+    const scene = await typesetWithSelection(b.row(chars('x+y')), selection, {
+      selectionColor: 'rgba(255, 170, 0, 0.45)',
+    });
+    expect(fills(scene)).toEqual(['rgba(255, 170, 0, 0.45)']);
   });
 });

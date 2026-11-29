@@ -19,6 +19,7 @@ import {
   selectionToClipboard,
   writeToClipboard,
 } from './clipboard';
+import { useSelectionColor } from './native-selection';
 
 import type { EditingEvent } from './math-keypad';
 
@@ -62,6 +63,11 @@ type Props = {
   // Style
   readonly style?: React.CSSProperties;
   readonly className?: string;
+  // The color to highlight a selection with. By default, it's the page's
+  // ::selection background, where the page sets one (e.g. with
+  // `.my-editor ::selection`), so that it matches selected text and text in
+  // inputs, and the system's Highlight color otherwise.
+  readonly selectionColor?: string;
 
   // Renders bounding boxes around each group and glyph.
   readonly showHitboxes?: boolean;
@@ -438,10 +444,17 @@ export const MathEditor = (props: Props): React.ReactNode => {
     recordMissingGlyph,
   };
 
-  // TODO: properly type this
-  const options = {
+  // A selection is highlighted in the selectionColor prop if it's given, or
+  // else the page's ::selection color, read when the selection starts.
+  const pageSelectionColor = useSelectionColor(
+    svgRef,
+    props.selectionColor === undefined &&
+      !Editor.SelectionUtils.isCollapsed(state.selection),
+  );
+
+  const options: Typesetter.Options = {
     showCursor: active,
-    debug: true, // this is no longer on the typeset.ts::Options
+    selectionColor: props.selectionColor ?? pageSelectionColor,
   };
 
   const scene = Typesetter.typeset(state.row, context, options);

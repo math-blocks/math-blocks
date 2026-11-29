@@ -66,6 +66,12 @@ turn selecting off anywhere else, e.g. for decorative math; it's then left
 out of what's copied. Pass `selection` to draw a selection of your own; the
 user then can't select anything.
 
+Selected math is highlighted in the page's `::selection` background color,
+where the page sets one, so that it matches selected text, and in the
+system's `Highlight` color otherwise. That's the color of the element around
+the math, read when the highlight starts. Pass `selectionColor` to highlight
+it in a color of your own instead.
+
 ### Accessibility
 
 `MathRenderer` draws math as an SVG of glyph outlines, which screen readers
@@ -120,6 +126,29 @@ selection, in one undo step. Delimiters around the whole text, such as
 `MathRenderer`, from another editor or from a document pastes as math. Text
 that isn't TeX the parser understands changes nothing, and a read-only editor
 can't be pasted into.
+
+### Selection color
+
+A selection is highlighted in the page's `::selection` background color,
+where the page sets one, the way selected text in an input is, and in the
+system's `Highlight` color otherwise. The color is read when the selection
+starts. Pass `selectionColor` to use a color of your own instead.
+
+The color comes from an element inside the editor, around its SVG, not from
+the element `className` goes on. So to set a color for the editor alone,
+write the rule for the editor's descendants, with a space before
+`::selection`:
+
+```css
+/* Works in every browser. */
+.my-editor ::selection { background: … }
+
+/* Only works in Chrome and Safari, which pass ::selection styles down
+   to descendants. Firefox doesn't, so there the editor keeps Highlight. */
+.my-editor::selection { background: … }
+```
+
+A page-wide `::selection` rule works everywhere.
 
 ### Keyboard shortcuts
 
