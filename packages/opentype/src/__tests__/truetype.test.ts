@@ -302,23 +302,59 @@ describe('resolveOutline', () => {
     );
   });
 
-  test('rejects components nested too deeply, such as a glyph using itself', () => {
-    glyphs.set(14, {
-      kind: 'composite',
-      ...bounds,
-      components: [
-        {
-          glyphIndex: 14,
-          flags: 0,
-          transform: [1, 0, 0, 1],
-          offset: { kind: 'xy', dx: 0, dy: 0 },
-          scaledOffset: false,
-        },
-      ],
-    });
+  // A composite glyph whose components are `uses` copies of `child`.
+  const composite = (child: number, uses = 1): GlyphData => ({
+    kind: 'composite',
+    ...bounds,
+    components: Array.from({ length: uses }, () => ({
+      glyphIndex: child,
+      flags: 0,
+      transform: [1, 0, 0, 1] as const,
+      offset: { kind: 'xy' as const, dx: 0, dy: 0 },
+      scaledOffset: false,
+    })),
+  });
+
+  test('rejects a glyph that uses itself, directly or not', () => {
+    glyphs.set(14, composite(14));
     expect(() => resolveOutline(get, 14)).toThrow(
-      'Glyph 14 nests components more than 16 deep',
+      'Glyph 14 uses itself as a component',
     );
+    glyphs.set(15, composite(16));
+    glyphs.set(16, composite(15));
+    expect(() => resolveOutline(get, 15)).toThrow(
+      'Glyph 15 uses itself as a component',
+    );
+  });
+
+  test('rejects components nested more than 16 deep', () => {
+    // Glyphs 100 to 117 each use the next; 118 is the square's ID, 1.
+    for (let glyphID = 100; glyphID < 117; glyphID++) {
+      glyphs.set(glyphID, composite(glyphID + 1));
+    }
+    glyphs.set(117, composite(1));
+    expect(() => resolveOutline(get, 100)).toThrow(
+      'Glyph 117 nests components more than 16 deep',
+    );
+    // From glyph 102, the square is 16 levels deep, which is allowed.
+    expect(resolveOutline(get, 102).points).toHaveLength(4);
+  });
+
+  test('resolves each glyph once, however often it is used', () => {
+    // Glyphs 200 to 212 each use the next glyph twice, and 212 uses the
+    // square twice: 2^13 = 8,192 squares. Without the cache that's 16,383
+    // resolutions; with it, each of the 14 glyphs is read once.
+    for (let glyphID = 200; glyphID < 212; glyphID++) {
+      glyphs.set(glyphID, composite(glyphID + 1, 2));
+    }
+    glyphs.set(212, composite(1, 2));
+    let calls = 0;
+    const counting = (glyphID: number): GlyphData => {
+      calls++;
+      return get(glyphID);
+    };
+    expect(resolveOutline(counting, 200).points).toHaveLength(4 * 2 ** 13);
+    expect(calls).toEqual(14);
   });
 });
 
@@ -450,6 +486,16 @@ describe('parseName', () => {
     expect(name.getName(2)).toEqual('Gras');
     expect(name.getName(4)).toEqual('Only Mac');
     expect(name.getName(16)).toBeUndefined();
+  });
+  test('treats a record that runs past the end of the table as missing', async () => {
+    // Make the US English family name 200 bytes long, past the end.
+    const bytes = new Uint8Array(writeName());
+    const record = 6 + 2 * 12; // the third record
+    bytes[record + 8] = 0;
+    bytes[record + 9] = 200;
+    const name = await parseName(fromArrayBuffer(bytes.buffer));
+    // The next choice, any Windows Unicode record, is the German one.
+    expect(name.getName(1)).toEqual('Familie');
   });
 });
 

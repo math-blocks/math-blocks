@@ -90,8 +90,8 @@ const WE_HAVE_A_TWO_BY_TWO = 0x0080;
 const SCALED_COMPONENT_OFFSET = 0x0800;
 const UNSCALED_COMPONENT_OFFSET = 0x1000;
 
-// Composites can nest; this stops a font whose components refer back to
-// themselves from recursing forever.
+// How deeply composites may nest. Fonts nest a few levels at most; this
+// stops a malformed font from recursing without end.
 const MAX_COMPONENT_DEPTH = 16;
 
 const parseSimpleGlyph = (
@@ -260,29 +260,47 @@ const applyTransform = (
 /**
  * Returns a glyph's outline with its components, and theirs, resolved into
  * plain contours. `getGlyphData` returns a glyph's data by glyph ID.
+ *
+ * `cache` keeps each glyph's resolved outline, so a glyph used by several
+ * components, or several glyphs, is only resolved once. Without it, a deep
+ * chain of glyphs that each use the next one twice would take exponential
+ * time. Pass the same map to later calls to share the work. `path` is the
+ * glyphs being resolved, outermost first, for catching a glyph that uses
+ * itself.
  */
 export const resolveOutline = (
   getGlyphData: (glyphID: number) => GlyphData,
   glyphID: number,
-  depth = 0,
+  cache: Map<number, Outline> = new Map(),
+  path: readonly number[] = [],
 ): Outline => {
-  if (depth > MAX_COMPONENT_DEPTH) {
+  const cached = cache.get(glyphID);
+  if (cached) {
+    return cached;
+  }
+  if (path.includes(glyphID)) {
+    throw new Error(`Glyph ${glyphID} uses itself as a component`);
+  }
+  if (path.length > MAX_COMPONENT_DEPTH) {
     throw new Error(
       `Glyph ${glyphID} nests components more than ${MAX_COMPONENT_DEPTH} deep`,
     );
   }
   const data = getGlyphData(glyphID);
-  if (data.kind === 'empty') {
-    return { points: [], endPtsOfContours: [] };
-  }
-  if (data.kind === 'simple') {
-    return data;
+  if (data.kind !== 'composite') {
+    const outline =
+      data.kind === 'simple' ? data : { points: [], endPtsOfContours: [] };
+    cache.set(glyphID, outline);
+    return outline;
   }
 
   const points: GlyphPoint[] = [];
   const endPtsOfContours: number[] = [];
   for (const component of data.components) {
-    const child = resolveOutline(getGlyphData, component.glyphIndex, depth + 1);
+    const child = resolveOutline(getGlyphData, component.glyphIndex, cache, [
+      ...path,
+      glyphID,
+    ]);
     const transformed = child.points.map((point) => {
       const [x, y] = applyTransform(component.transform, point.x, point.y);
       return { x, y, onCurve: point.onCurve };
@@ -315,7 +333,9 @@ export const resolveOutline = (
       endPtsOfContours.push(base + end);
     }
   }
-  return { points, endPtsOfContours };
+  const outline = { points, endPtsOfContours };
+  cache.set(glyphID, outline);
+  return outline;
 };
 
 const midpoint = (p: GlyphPoint, q: GlyphPoint): GlyphPoint => ({

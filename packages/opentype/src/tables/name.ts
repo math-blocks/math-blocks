@@ -69,7 +69,13 @@ export const parseName = async (blob: ByteSource): Promise<NameTable> => {
 
   return {
     getName: (nameID: number): string | undefined => {
-      const candidates = records.filter((record) => record.nameID === nameID);
+      // A record whose string runs past the end of the table is treated as
+      // missing, so a damaged name doesn't stop the font from loading.
+      const candidates = records.filter(
+        (record) =>
+          record.nameID === nameID &&
+          storageOffset + record.offset + record.length <= view.byteLength,
+      );
       const record =
         candidates.find(
           (r) => isWindowsUnicode(r) && r.languageID === WINDOWS_ENGLISH_US,
