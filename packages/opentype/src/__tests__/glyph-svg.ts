@@ -1,0 +1,103 @@
+// Draws rows of glyphs as an SVG, for snapshot tests. GitHub shows .svg
+// files as images, so a change to how glyphs are drawn can be seen in a
+// pull request's diff.
+import type { Command, Glyph, Path } from '../tables/cff-types';
+
+export type GlyphRow = {
+  /** Shown to the left of the row, e.g. "wght 700" or "glyphs 0–9". */
+  readonly label: string;
+  readonly glyphs: readonly Glyph[];
+};
+
+// Space around and between rows and glyphs, in font units.
+const GAP = 100;
+
+// Rounding to hundredths keeps the files readable without changing what's
+// drawn; varied glyphs have long fractional coordinates.
+const format = (value: number): string => {
+  const rounded = Math.round(value * 100) / 100;
+  return String(rounded === 0 ? 0 : rounded);
+};
+
+// Writes a path as SVG path data, moved right by dx and down to a baseline
+// at baselineY, with y flipped (font units go up, SVG units go down).
+const pathData = (glyphPath: Path, dx: number, baselineY: number): string => {
+  const x = (value: number): string => format(value + dx);
+  const y = (value: number): string => format(baselineY - value);
+  return glyphPath
+    .map((command: Command) => {
+      switch (command.type) {
+        case 'M':
+        case 'L':
+          return `${command.type}${x(command.x)} ${y(command.y)}`;
+        case 'Q':
+          return `Q${x(command.x1)} ${y(command.y1)} ${x(command.x)} ${y(command.y)}`;
+        case 'C':
+          return `C${x(command.x1)} ${y(command.y1)} ${x(command.x2)} ${y(command.y2)} ${x(command.x)} ${y(command.y)}`;
+        case 'Z':
+          return 'Z';
+      }
+    })
+    .join('');
+};
+
+// The lowest and highest y of a path's points and control points, which
+// contain the curves.
+const verticalExtent = (glyphPath: Path): [number, number] => {
+  let min = 0;
+  let max = 0;
+  for (const command of glyphPath) {
+    const ys =
+      command.type === 'Z'
+        ? []
+        : command.type === 'C'
+          ? [command.y1, command.y2, command.y]
+          : command.type === 'Q'
+            ? [command.y1, command.y]
+            : [command.y];
+    for (const value of ys) {
+      min = Math.min(min, value);
+      max = Math.max(max, value);
+    }
+  }
+  return [min, max];
+};
+
+/**
+ * Returns an SVG with one row per entry in `rows`: its label, then its
+ * glyphs side by side, each placed at the previous one's advance. Each row
+ * is as tall as its tallest glyph. `labelWidth` and `fontSize`, for the
+ * labels, are in font units, like everything else.
+ */
+export const glyphRowsToSvg = (
+  rows: readonly GlyphRow[],
+  { labelWidth, fontSize }: { labelWidth: number; fontSize: number },
+): string => {
+  const parts: string[] = [];
+  let top = GAP;
+  let width = 0;
+  for (const { label, glyphs } of rows) {
+    const extents = glyphs.map((glyph) => verticalExtent(glyph.path));
+    const ascent = Math.max(fontSize, ...extents.map(([, max]) => max));
+    const descent = Math.min(0, ...extents.map(([min]) => min));
+    const baseline = top + ascent;
+    parts.push(
+      `  <text x="${format(GAP)}" y="${format(baseline)}" font-size="${format(fontSize)}">${label}</text>`,
+    );
+    let x = GAP + labelWidth;
+    for (const glyph of glyphs) {
+      parts.push(`  <path d="${pathData(glyph.path, x, baseline)}"/>`);
+      x += glyph.metrics.advance + GAP;
+    }
+    width = Math.max(width, x);
+    top = baseline - descent + GAP;
+  }
+  const viewBox = `0 0 ${format(width)} ${format(top)}`;
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" style="background:white">`,
+    `  <style>text { font-family: sans-serif; fill: #666; }</style>`,
+    ...parts,
+    '</svg>',
+    '',
+  ].join('\n');
+};
