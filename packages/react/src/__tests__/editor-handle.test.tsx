@@ -288,12 +288,17 @@ describe('MathEditorHandle', () => {
       );
     });
 
-    test('extendToEnd extends the selection to the end of everything', () => {
+    test('extendToStart and extendToEnd extend the selection to the ends of everything', () => {
       const { run } = setup(math);
 
       run((handle) => handle.run('moveRight'));
       expect(run((handle) => handle.run('extendToEnd')).selection).toEqual(
         makeRangeSelection([], 1, [], 3),
+      );
+
+      run((handle) => select(handle, makeSelection([], 2)));
+      expect(run((handle) => handle.run('extendToStart')).selection).toEqual(
+        makeRangeSelection([], 2, [], 0),
       );
     });
 
