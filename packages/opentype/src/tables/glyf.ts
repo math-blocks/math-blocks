@@ -1,11 +1,10 @@
 // TrueType outlines: the glyph data table. Each glyph is either simple, a
 // list of contours made of on-curve and off-curve (quadratic control)
 // points, or composite, made of other glyphs moved and transformed. See
-// https://learn.microsoft.com/en-us/typography/opentype/spec/glyf and
-// https://github.com/math-blocks/math-blocks/issues/783.
+// https://learn.microsoft.com/en-us/typography/opentype/spec/glyf.
 //
 // The decoded points are kept separate from the Path they become, so that
-// `gvar` variations (#814) can move them before they're drawn.
+// `gvar` variations can move them before they're drawn.
 import type { Command, Path } from './cff-types';
 
 /** A point of a TrueType contour, in font units. */
