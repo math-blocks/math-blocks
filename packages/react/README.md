@@ -131,10 +131,24 @@ can't be pasted into.
 
 A selection is highlighted in the page's `::selection` background color,
 where the page sets one, the way selected text in an input is, and in the
-system's `Highlight` color otherwise. A rule for the editor alone, e.g.
-`.my-editor ::selection { background: … }` with `className="my-editor"`,
-works too. The color is read when the selection starts. Pass
-`selectionColor` to use a color of your own instead.
+system's `Highlight` color otherwise. The color is read when the selection
+starts. Pass `selectionColor` to use a color of your own instead.
+
+The color comes from an element inside the editor, around its SVG, not from
+the element `className` goes on. So to set a color for the editor alone,
+write the rule for the editor's descendants, with a space before
+`::selection`:
+
+```css
+/* Works in every browser. */
+.my-editor ::selection { background: … }
+
+/* Only works in Chrome and Safari, which pass ::selection styles down
+   to descendants. Firefox doesn't, so there the editor keeps Highlight. */
+.my-editor::selection { background: … }
+```
+
+A page-wide `::selection` rule works everywhere.
 
 ### Keyboard shortcuts
 
