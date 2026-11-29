@@ -165,7 +165,8 @@ const glyphOutline = (glyph: Glyph | InterpolatedGlyph): Point[][] | null => {
 };
 
 // A glyph's outline in layout units, with its origin at (x, y). y is measured
-// up from the baseline.
+// up from the baseline. A stroked outline is drawn half the stroke to the
+// right, as the renderer draws it.
 const placeOutline = (
   glyph: Glyph | InterpolatedGlyph,
   x: number,
@@ -173,9 +174,28 @@ const placeOutline = (
 ): Point[][] => {
   const contours = glyphOutline(glyph) ?? [];
   const scale = glyph.size / glyph.fontData.font.head.unitsPerEm;
+  const x0 = x + Layout.getGlyphStroke(glyph) / 2;
   return contours.map((contour) =>
-    contour.map((p) => ({ x: x + p.x * scale, y: y + p.y * scale })),
+    contour.map((p) => ({ x: x0 + p.x * scale, y: y + p.y * scale })),
   );
+};
+
+// Half the width of the stroke around the surd in `surdBox`, which is how far
+// its ink reaches beyond its outline in every direction. A glyph assembly's
+// parts all have the same stroke.
+const surdHalfStroke = (surdBox: HBox): number => {
+  const [surd] = contentNodes(surdBox);
+  if (!surd) {
+    return 0;
+  }
+  if (surd.type === 'Glyph' || surd.type === 'InterpolatedGlyph') {
+    return Layout.getGlyphStroke(surd) / 2;
+  }
+  if (surd.type === 'VBox') {
+    const part = surd.content.find((node) => node.type === 'Glyph');
+    return part?.type === 'Glyph' ? Layout.getGlyphStroke(part) / 2 : 0;
+  }
+  return 0;
 };
 
 // The outline of the surd in `surdBox`, in layout units with the origin at
@@ -259,13 +279,20 @@ export const degreeClearance = (
   gap: number,
 ): number => {
   const contours = surdOutline(surdBox);
+  // A stroke spreads the surd's ink half its width beyond the outline, so look
+  // that much further to either side and count the ink as that much higher.
+  const halfStroke = surdHalfStroke(surdBox);
   let raise = 0;
   for (const span of collectInk(degree, degreeX, -degreeShift)) {
-    const top = topWithin(contours, span.left - surdX, span.right - surdX);
+    const top = topWithin(
+      contours,
+      span.left - surdX - halfStroke,
+      span.right - surdX + halfStroke,
+    );
     if (top === null) {
       continue;
     }
-    const surdTop = top - surdShift;
+    const surdTop = top + halfStroke - surdShift;
     raise = Math.max(raise, surdTop + gap - span.bottom);
   }
   return raise;

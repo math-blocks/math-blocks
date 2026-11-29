@@ -79,7 +79,54 @@ const glyphTransform = (x: number, y: number, scale: number): string =>
 
 // Only pending glyphs are dimmed. Every other glyph gets no style at all,
 // rather than an inline `opacity: 1`.
+//
+// The opacity goes on the element that draws both the glyph's fill and its
+// stroke (see glyphStrokeProps), or on a group around them, never on the fill
+// and stroke separately. `opacity` composites the element as a whole, so where
+// the stroke overlaps the fill the glyph isn't any darker. Don't use
+// `fill-opacity`, `stroke-opacity` or a translucent colour for this: those
+// would draw the overlap twice.
 const PENDING_STYLE: React.CSSProperties = { opacity: 0.5 };
+
+type GlyphStrokeProps = {
+  readonly stroke?: string;
+  readonly strokeWidth?: number;
+  readonly strokeLinejoin?: 'round';
+};
+
+const NO_STROKE: GlyphStrokeProps = {};
+
+// The width of the stroke around a glyph's outline in the scene's units
+// (pixels). The typesetter has already made room for it; see its
+// glyphStrokeWidth option.
+const getStroke = (glyph: {
+  readonly strokeWidth?: number;
+  readonly size: number;
+}): number => (glyph.strokeWidth ?? 0) * glyph.size;
+
+// The width of the stroke around a glyph's outline in font units, the units
+// the outline is drawn in before it's scaled to the glyph's size. It's worked
+// out from the em fraction rather than by dividing the stroke in pixels by the
+// scale, which would give widths like 14.999999999999998.
+const getStrokeInFontUnits = (
+  glyph: { readonly strokeWidth?: number },
+  font: OpenType.Font,
+): number => (glyph.strokeWidth ?? 0) * font.head.unitsPerEm;
+
+// The attributes that stroke a glyph's outline in its own colour. `width` is in
+// the outline's own units, since the stroke is scaled with the outline. Glyphs
+// without a stroke get no attributes at all, so they render exactly as before.
+const glyphStrokeProps = (
+  width: number,
+  fill: string | undefined,
+): GlyphStrokeProps =>
+  width > 0
+    ? {
+        stroke: fill ?? 'currentColor',
+        strokeWidth: width,
+        strokeLinejoin: 'round',
+      }
+    : NO_STROKE;
 
 const getGlyphKey = (
   glyph: SceneGraph.Glyph['glyph'],
@@ -157,17 +204,26 @@ const drawPlaceholderGlyph = (
   const { x, y, glyph, style } = node;
   const { font } = glyph.fontData;
   const scale = glyph.size / font.head.unitsPerEm;
-  const strokeWidth = glyph.size * font.math.constants.fractionRuleThickness;
+  // The box's outline, which a glyph stroke thickens. The "?" gets the glyph
+  // stroke too.
+  const ruleWidth = glyph.size * font.math.constants.fractionRuleThickness;
+  const glyphStroke = getStroke(glyph);
+  const strokeWidth = ruleWidth + glyphStroke;
 
-  // The box, inset by half the stroke so its outside edge matches the metrics.
-  const left = x + placeholder.bearingX * scale + strokeWidth / 2;
-  const top = y - placeholder.bearingY * scale + strokeWidth / 2;
-  const width = placeholder.width * scale - strokeWidth;
-  const height = placeholder.height * scale - strokeWidth;
+  // The box, inset by half its outline so that the outside edge matches the
+  // metrics. A glyph stroke grows the metrics by half the stroke on each side
+  // and the box is drawn half the stroke to the right, as other glyphs are, so
+  // the box inside the outline is the same size either way.
+  const left =
+    x + glyphStroke / 2 + placeholder.bearingX * scale + ruleWidth / 2;
+  const top = y - placeholder.bearingY * scale + ruleWidth / 2;
+  const width = placeholder.width * scale - ruleWidth;
+  const height = placeholder.height * scale - ruleWidth;
 
   // The "?", scaled down and centred in the box.
   const mark = font.getGlyphMetrics(glyph.glyphID);
-  const markScale = scale * 0.7;
+  const MARK_SIZE = 0.7;
+  const markScale = scale * MARK_SIZE;
   const markX = left + width / 2 - (mark.bearingX + mark.width / 2) * markScale;
   const markY =
     top + height / 2 + (mark.bearingY - mark.height / 2) * markScale;
@@ -191,6 +247,10 @@ const drawPlaceholderGlyph = (
       />
       <path
         fill={style.fill}
+        {...glyphStrokeProps(
+          getStrokeInFontUnits(glyph, font) / MARK_SIZE,
+          style.fill,
+        )}
         d={getPath(font, glyph.glyphID)}
         transform={glyphTransform(markX, markY, markScale)}
       />
@@ -210,19 +270,24 @@ const drawGlyph = (
 
   const { font } = glyph.fontData;
   const scale = glyph.size / font.head.unitsPerEm;
+  const stroke = getStroke(glyph);
 
   // Always uses paths since browsers do weird things to glyphs when rendering
   // them in <text> elements. The outline itself lives in the SVG's <defs>;
-  // fill and opacity set here apply to the referenced path.
+  // fill and stroke set here are inherited by the referenced path. Opacity on
+  // a <use> applies to what it draws as a whole, like a group's. A stroked
+  // outline is drawn half the stroke to the right, where the typesetter made
+  // room for it.
   return (
     <use
       key={key}
       fill={style.fill}
+      {...glyphStrokeProps(getStrokeInFontUnits(glyph, font), style.fill)}
       id={elementId(glyph.id)}
       style={glyph.pending ? PENDING_STYLE : undefined}
       aria-hidden="true"
       href={`#${getGlyphDefId(ids.prefix, getGlyphKey(glyph, ids.fontNames))}`}
-      transform={glyphTransform(x, y, scale)}
+      transform={glyphTransform(x + stroke / 2, y, scale)}
     />
   );
 };
@@ -239,18 +304,24 @@ const drawInterpolatedGlyph = (
   const { path: path2 } = font.getGlyph(interpolatedGlyph.glyphID2);
 
   const path = lerpPath(path1, path2, amount);
+  const stroke = getStroke(interpolatedGlyph);
 
   // Always uses paths since browsers do weird things to glyphs when rendering
-  // them in <text> elements.
+  // them in <text> elements. As in drawGlyph, a stroked outline is drawn half
+  // the stroke to the right.
   return (
     <path
       key={key}
       fill={style.fill}
+      {...glyphStrokeProps(
+        getStrokeInFontUnits(interpolatedGlyph, font),
+        style.fill,
+      )}
       id={elementId(interpolatedGlyph.id)}
       style={interpolatedGlyph.pending ? PENDING_STYLE : undefined}
       aria-hidden="true"
       d={svgPathFromFontPath(path)}
-      transform={glyphTransform(x, y, scale)}
+      transform={glyphTransform(x + stroke / 2, y, scale)}
     />
   );
 };

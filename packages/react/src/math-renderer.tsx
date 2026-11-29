@@ -18,6 +18,11 @@ type Props = {
   readonly fontSize?: number;
   readonly showCursor?: boolean;
   readonly radicalDegreeAlgorithm?: Typesetter.RadicalDegreeAlgorithm;
+  // The width of a stroke drawn around each glyph's outline in its own colour,
+  // as a fraction of the em, to make thin fonts such as Latin Modern Math look
+  // bolder. The layout makes room for the stroke and thickens rules to match.
+  // Defaults to 0, no stroke.
+  readonly glyphStrokeWidth?: number;
   readonly mathStyle?: Typesetter.MathStyle;
   readonly renderMode?: Typesetter.RenderMode;
   // Draws this selection, in place of any the user makes.
@@ -112,6 +117,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       cramped: false,
       renderMode: renderMode,
       radicalDegreeAlgorithm: props.radicalDegreeAlgorithm,
+      glyphStrokeWidth: props.glyphStrokeWidth,
       selection: selection,
       operators: operators,
       recordMissingGlyph,

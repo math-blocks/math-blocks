@@ -49,6 +49,11 @@ type Props = {
   readonly readonly: boolean;
   readonly fontSize?: number;
   readonly radicalDegreeAlgorithm?: Typesetter.RadicalDegreeAlgorithm;
+  // The width of a stroke drawn around each glyph's outline in its own colour,
+  // as a fraction of the em, to make thin fonts such as Latin Modern Math look
+  // bolder. The layout makes room for the stroke and thickens rules to match.
+  // Defaults to 0, no stroke.
+  readonly glyphStrokeWidth?: number;
   readonly inline?: boolean;
 
   readonly onSubmit?: (state: Editor.State) => unknown;
@@ -427,6 +432,7 @@ export const MathEditor = (props: Props): React.ReactNode => {
     cramped: false,
     renderMode: Typesetter.RenderMode.Dynamic,
     radicalDegreeAlgorithm: props.radicalDegreeAlgorithm,
+    glyphStrokeWidth: props.glyphStrokeWidth,
     selection: state.selection,
     operators: operators,
     recordMissingGlyph,

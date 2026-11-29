@@ -55,12 +55,14 @@ const EditorPage: React.FunctionComponent = () => {
 
   const [showHitboxes, setShowHitboxes] = React.useState<boolean>(false);
   const [inline, setInline] = React.useState<boolean>(false);
+  // The width of the stroke around each glyph's outline, as a fraction of the
+  // em. 0 turns it off.
+  const [glyphStrokeWidth, setGlyphStrokeWidth] = React.useState<number>(0);
+  const [fontSize, setFontSize] = React.useState<number>(64);
 
   if (!fontData) {
     return null;
   }
-
-  const fontSize = 64;
 
   // TODO:
   // - render glyphs using <path> and <text> side by side to compare their size
@@ -83,6 +85,7 @@ const EditorPage: React.FunctionComponent = () => {
             radicalDegreeAlgorithm={radicalDegreeAlgorithm}
             showHitboxes={showHitboxes}
             inline={inline}
+            glyphStrokeWidth={glyphStrokeWidth}
             style={{ marginTop: 8 }}
           />
           <br />
@@ -153,6 +156,48 @@ const EditorPage: React.FunctionComponent = () => {
                 <option value={RadicalDegreeAlgorithm.MathML}>
                   MathML/Word
                 </option>
+              </select>
+            </HStack>
+            <HStack>
+              <span
+                style={{
+                  fontFamily: 'sans-serif',
+                  paddingRight: 8,
+                }}
+              >
+                Font Size:{' '}
+              </span>
+              <select
+                onChange={(e) => setFontSize(parseInt(e.target.value))}
+                value={fontSize}
+              >
+                {[16, 21, 24, 32, 48, 64].map((size) => (
+                  <option key={size} value={size}>
+                    {size}px
+                  </option>
+                ))}
+              </select>
+            </HStack>
+            <HStack>
+              <span
+                style={{
+                  fontFamily: 'sans-serif',
+                  paddingRight: 8,
+                }}
+              >
+                Glyph Stroke:{' '}
+              </span>
+              <select
+                onChange={(e) =>
+                  setGlyphStrokeWidth(parseFloat(e.target.value))
+                }
+                value={glyphStrokeWidth}
+              >
+                <option value={0}>Off</option>
+                <option value={0.01}>0.01 em</option>
+                <option value={0.015}>0.015 em</option>
+                <option value={0.02}>0.02 em</option>
+                <option value={0.03}>0.03 em</option>
               </select>
             </HStack>
             <HStack>

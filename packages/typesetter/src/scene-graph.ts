@@ -150,13 +150,13 @@ const CURSOR_WIDTH = 1;
 // Returns the selection highlight for a row whose `selected` nodes follow its
 // `left` nodes. It's one rectangle covering all of the selected nodes, in the
 // row's coordinates with its origin on the baseline. It's never shorter than
-// the cursor, which spans `ascent` above the baseline and `fontSize` in all, so
-// that short content, e.g. a '-', still gets a full-height highlight.
+// the cursor, which spans `ascent` above the baseline and `cursorHeight` in
+// all, so that short content, e.g. a '-', still gets a full-height highlight.
 const makeSelectionRect = (
   left: readonly types.Node[],
   selected: readonly types.Node[],
   ascent: number,
-  fontSize: number,
+  cursorHeight: number,
 ): Rect => {
   // `getHeight` and `getDepth` include each node's shift, e.g. the
   // axis-height shift of a fraction.
@@ -165,7 +165,7 @@ const makeSelectionRect = (
     ...selected.map((node) => -Layout.getHeight(node)),
   );
   const bottom = Math.max(
-    fontSize - ascent,
+    cursorHeight - ascent,
     ...selected.map((node) => Layout.getDepth(node)),
   );
   return {
@@ -196,8 +196,19 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   // This assumes that parenMetrics.height < font.head.unitsPerEm
   const overshoot = (font.head.unitsPerEm - parenMetrics.height) / 2;
 
+  // The cursor spans `ascent` above the baseline and `cursorHeight` in all. A
+  // glyph stroke makes glyphs taller by half the stroke at the top and at the
+  // bottom, so the cursor grows by the same amount.
+  const stroke = context.glyphStrokeWidth * fontSize;
   const ascent =
-    ((parenMetrics.bearingY + overshoot) * fontSize) / font.head.unitsPerEm;
+    ((parenMetrics.bearingY + overshoot) * fontSize) / font.head.unitsPerEm +
+    stroke / 2;
+  const cursorHeight = fontSize + stroke;
+  // Cancel lines are rules, as thick as a fraction bar: the font's rule
+  // thickness, plus the glyph stroke to match the stroked glyphs they cross.
+  // See Layout.ruleThickness.
+  const cancelThickness =
+    fontSize * font.math.constants.fractionRuleThickness + stroke;
 
   const debugStyle = {
     fill: 'none',
@@ -236,7 +247,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
       x: context.origin.x + x - CURSOR_WIDTH / 2,
       y: context.origin.y + pen.y - ascent,
       width: CURSOR_WIDTH,
-      height: fontSize,
+      height: cursorHeight,
     });
   };
 
@@ -268,7 +279,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
         x: pen.x - CURSOR_WIDTH / 2,
         y: pen.y - ascent,
         width: CURSOR_WIDTH,
-        height: fontSize,
+        height: cursorHeight,
         style: {},
         className: 'blink',
         // We give the cursor rect a unique key whenever we re-render
@@ -292,7 +303,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
           y1: cancelRegion.yMax,
           x2: cancelRegion.xMax,
           y2: cancelRegion.yMin,
-          thickness: 5,
+          thickness: cancelThickness,
           style: {},
         });
         cancelRegion = null;
@@ -303,7 +314,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
         const yMin = -Math.max(Layout.getHeight(node), ascent);
         const height = Math.max(
           Layout.getHeight(node) + Layout.getDepth(node),
-          fontSize,
+          cursorHeight,
         );
         const yMax = yMin + height;
 
@@ -468,14 +479,13 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   // it narrows `cancelRegion` to `null` here. Widen it again.
   const lastCancelRegion = cancelRegion as CancelRegion | null;
   if (lastCancelRegion !== null && layer === 'content') {
-    const thickness = fontSize * font.math.constants.fractionRuleThickness;
     children.push({
       type: 'line',
       x1: lastCancelRegion.xMin,
       y1: lastCancelRegion.yMax,
       x2: lastCancelRegion.xMax,
       y2: lastCancelRegion.yMin,
-      thickness: thickness,
+      thickness: cancelThickness,
       style: {},
     });
     cancelRegion = null;
@@ -488,7 +498,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
     box.content.type === 'selection'
   ) {
     const { left, selection } = box.content;
-    children.unshift(makeSelectionRect(left, selection, ascent, fontSize));
+    children.unshift(makeSelectionRect(left, selection, ascent, cursorHeight));
   }
 
   return {
@@ -692,10 +702,16 @@ type Options = {
   // Which end of a selection that spans some nodes is its focus. Defaults to
   // 'end'.
   readonly selectionFocus?: 'start' | 'end';
+  // The width of the stroke around each glyph's outline, as a fraction of the
+  // em, which makes the cursor taller. See the typesetter Context's
+  // glyphStrokeWidth. Defaults to 0.
+  readonly glyphStrokeWidth?: number;
 };
 
 type Context = {
   readonly fontData: FontData;
+  // See Options.
+  readonly glyphStrokeWidth: number;
   readonly showCursor: boolean;
   readonly inSelection: boolean;
   readonly selectionFocus: 'start' | 'end';
@@ -797,6 +813,7 @@ export const processBox = (
     showCursor: !!options.showCursor,
     inSelection: false,
     selectionFocus: options.selectionFocus ?? 'end',
+    glyphStrokeWidth: options.glyphStrokeWidth ?? 0,
     origin: { x: 0, y: 0 },
     fontData: fontData,
     layer: 'content',

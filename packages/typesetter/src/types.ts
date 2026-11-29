@@ -17,6 +17,12 @@ export type Context = {
   // How to place a root's degree: like plain TeX's \root macro (OpenType, the
   // default) or like MathML Core (MathML). See typesetters/root.ts.
   readonly radicalDegreeAlgorithm?: RadicalDegreeAlgorithm;
+  // The width of the stroke drawn around each glyph's outline, in the glyph's
+  // colour, as a fraction of the em. It makes thin fonts, such as Latin Modern
+  // Math, look bolder. Glyphs take up this much more room in each direction
+  // (half on each side), and rules thicken by the same amount so that they
+  // match. Defaults to 0, which draws glyphs with no stroke.
+  readonly glyphStrokeWidth?: number;
   readonly selection?: Selection;
   // Called for each character the font can't draw, which is drawn as a
   // placeholder instead. `group` is set when the character's glyph group
@@ -94,6 +100,9 @@ export type Glyph = {
   // isn't loaded. The glyph is then drawn as a placeholder box of this size
   // (in font units), and `glyphID` is the "?" drawn inside it.
   readonly placeholder?: GlyphMetrics;
+  // The width of the stroke around the glyph's outline, as a fraction of the
+  // em; see Context's glyphStrokeWidth. Only set when it isn't 0.
+  readonly strokeWidth?: number;
 } & Common;
 
 export type InterpolatedGlyph = {
@@ -106,6 +115,8 @@ export type InterpolatedGlyph = {
   readonly fontData: FontData;
   readonly pending?: boolean;
   readonly isDelimiter: boolean;
+  // See Glyph's strokeWidth.
+  readonly strokeWidth?: number;
 } & Common;
 
 export type Kern = {

@@ -46,7 +46,10 @@ export const typesetFrac = (
   const { constants } = context.fontData.font.math;
 
   const fontSize = Layout.fontSizeForContext(context);
-  const thickness = fontSize * constants.fractionRuleThickness;
+  const thickness = Layout.ruleThickness(
+    constants.fractionRuleThickness,
+    context,
+  );
   const shift = fontSize * constants.axisHeight;
 
   // If useDisplayStyle is false then we need to reduce the font size of
@@ -62,7 +65,8 @@ export const typesetFrac = (
     : fontSize * constants.fractionNumeratorGapMin;
 
   const multiplier = Layout.multiplierForContext(context);
-  const endPadding = thickness; // add extra space around the numerator and denominator
+  // add extra space around the numerator and denominator
+  const endPadding = fontSize * constants.fractionRuleThickness;
   const width =
     Math.max(
       Math.max(Layout.getWidth(numBox), Layout.getWidth(denBox)),

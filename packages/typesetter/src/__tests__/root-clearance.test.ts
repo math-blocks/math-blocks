@@ -165,3 +165,34 @@ describe('degreeClearance', () => {
     expect(clearance(degree, 0, 0, Layout.makeStaticHBox([], context))).toBe(0);
   });
 });
+
+// With a glyph stroke, each glyph's ink reaches half the stroke beyond its
+// outline, and the outline is drawn half the stroke to the right. See
+// https://github.com/math-blocks/math-blocks/issues/1009.
+describe('degreeClearance with a glyph stroke', () => {
+  // 0.02em at 1000 units per em is a 20-unit stroke: 10 units of ink beyond
+  // each outline.
+  const stroked: Context = { ...context, glyphStrokeWidth: 0.02 };
+  const strokedSurd = (): HBox =>
+    Layout.makeStaticHBox([Layout.makeGlyph('s', SURD, stroked)], stroked);
+  const strokedDegree = (): HBox =>
+    Layout.makeStaticHBox([Layout.makeGlyph('d', DEGREE, stroked)], stroked);
+  const plainDegree = (): HBox =>
+    Layout.makeStaticHBox([degreeGlyph()], context);
+
+  test("keeps the degree's ink clear of the surd's ink", () => {
+    // Without a stroke, a degree 100 above the baseline sits on the square's
+    // top. With one, the square's ink reaches 110 and the degree's ink
+    // reaches 10 below its baseline, so it has to go up another 20.
+    expect(clearance(plainDegree(), 0, 100)).toBe(0);
+    expect(clearance(strokedDegree(), 0, 100, strokedSurd())).toBeCloseTo(20);
+  });
+
+  test("counts surd ink beyond the side of the surd's outline", () => {
+    // The square's outline is drawn from x = 10 to 110, and its ink reaches
+    // x = 120, under a degree at x = 115. Without a stroke the square ends at
+    // x = 100, clear of the degree.
+    expect(clearance(plainDegree(), 115, 90)).toBe(0);
+    expect(clearance(strokedDegree(), 115, 90, strokedSurd())).toBeCloseTo(30);
+  });
+});
