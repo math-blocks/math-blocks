@@ -258,31 +258,25 @@ const applyTransform = (
 ): [number, number] => [a * x + c * y, b * x + d * y];
 
 /**
- * Returns a glyph's outline with its components, and theirs, resolved into
- * plain contours. `getGlyphData` returns a glyph's data by glyph ID.
+ * Builds a composite glyph's outline from its components' outlines. For
+ * each component, `getChildOutline` returns the outline of the glyph it
+ * uses, and `getOffset` returns its x and y offset (for components placed by
+ * an offset rather than by matching points). The variable-font code passes
+ * varied outlines and offsets; `resolveOutline` passes the font's own.
  */
-export const resolveOutline = (
-  getGlyphData: (glyphID: number) => GlyphData,
+export const combineComponents = (
   glyphID: number,
-  depth = 0,
+  data: CompositeGlyphData,
+  getChildOutline: (component: ComponentData) => Outline,
+  getOffset: (
+    component: ComponentData,
+    index: number,
+  ) => readonly [number, number],
 ): Outline => {
-  if (depth > MAX_COMPONENT_DEPTH) {
-    throw new Error(
-      `Glyph ${glyphID} nests components more than ${MAX_COMPONENT_DEPTH} deep`,
-    );
-  }
-  const data = getGlyphData(glyphID);
-  if (data.kind === 'empty') {
-    return { points: [], endPtsOfContours: [] };
-  }
-  if (data.kind === 'simple') {
-    return data;
-  }
-
   const points: GlyphPoint[] = [];
   const endPtsOfContours: number[] = [];
-  for (const component of data.components) {
-    const child = resolveOutline(getGlyphData, component.glyphIndex, depth + 1);
+  data.components.forEach((component, index) => {
+    const child = getChildOutline(component);
     const transformed = child.points.map((point) => {
       const [x, y] = applyTransform(component.transform, point.x, point.y);
       return { x, y, onCurve: point.onCurve };
@@ -292,9 +286,10 @@ export const resolveOutline = (
     let dy: number;
     const { offset } = component;
     if (offset.kind === 'xy') {
+      const [x, y] = getOffset(component, index);
       [dx, dy] = component.scaledOffset
-        ? applyTransform(component.transform, offset.dx, offset.dy)
-        : [offset.dx, offset.dy];
+        ? applyTransform(component.transform, x, y)
+        : [x, y];
     } else {
       const parent = points[offset.parentPoint];
       const childPoint = transformed[offset.childPoint];
@@ -314,8 +309,43 @@ export const resolveOutline = (
     for (const end of child.endPtsOfContours) {
       endPtsOfContours.push(base + end);
     }
-  }
+  });
   return { points, endPtsOfContours };
+};
+
+/** Throws if components nest deeper than a font could reasonably need. */
+export const checkComponentDepth = (glyphID: number, depth: number): void => {
+  if (depth > MAX_COMPONENT_DEPTH) {
+    throw new Error(
+      `Glyph ${glyphID} nests components more than ${MAX_COMPONENT_DEPTH} deep`,
+    );
+  }
+};
+
+/**
+ * Returns a glyph's outline with its components, and theirs, resolved into
+ * plain contours. `getGlyphData` returns a glyph's data by glyph ID.
+ */
+export const resolveOutline = (
+  getGlyphData: (glyphID: number) => GlyphData,
+  glyphID: number,
+  depth = 0,
+): Outline => {
+  checkComponentDepth(glyphID, depth);
+  const data = getGlyphData(glyphID);
+  if (data.kind === 'empty') {
+    return { points: [], endPtsOfContours: [] };
+  }
+  if (data.kind === 'simple') {
+    return data;
+  }
+  return combineComponents(
+    glyphID,
+    data,
+    (component) =>
+      resolveOutline(getGlyphData, component.glyphIndex, depth + 1),
+    ({ offset }) => (offset.kind === 'xy' ? [offset.dx, offset.dy] : [0, 0]),
+  );
 };
 
 const midpoint = (p: GlyphPoint, q: GlyphPoint): GlyphPoint => ({
