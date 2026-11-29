@@ -330,61 +330,63 @@ test('a horizontal wheel or trackpad scroll moves the math, not the cursor', asy
   await expectCaretInside(editor);
 });
 
-// The demo's second editor has no max-width.
+// The demo's second editor has no max-width, and sits in a 600px container.
 test.describe('with no max-width', () => {
-  // The editor's box is its math's width plus its border and padding.
-  const fitsItsMath = async (editor: Locator): Promise<void> => {
-    const editorWidth = (await box(editor)).width;
-    const svgWidth = (await box(editor.locator('svg'))).width;
-    expect(editorWidth).toBeGreaterThan(svgWidth);
-    expect(editorWidth).toBeLessThan(svgWidth + 12);
-    expect(
-      await scrollerOf(editor).evaluate(
-        (el) => el.scrollWidth > el.clientWidth,
-      ),
-    ).toBe(false);
-  };
+  const CONTAINER_WIDTH = 600;
 
-  test('the editor grows to fit its math as you type, without scrolling', async ({
+  test("the editor grows to fit its math, then stops at its container's width and scrolls", async ({
     page,
   }) => {
     const editor = editorIn(section(page, 'grow'));
     const scroller = scrollerOf(editor);
-    await fitsItsMath(editor);
+    const container = page.getByTestId('grow-container');
+    const containerBox = await box(container);
+    expect(containerBox.width).toBeCloseTo(CONTAINER_WIDTH, 0);
+    // The app sets no max-width on the editor.
+    expect(
+      await editor.evaluate(
+        (element) => (element as HTMLElement).style.maxWidth,
+      ),
+    ).toBe('');
 
     await editor.click();
     await moveToEnd(page);
+
     let width = (await box(editor)).width;
-    for (const key of ['+', '2', 'y']) {
+    let grew = false;
+    let scrolled = false;
+    // Starts as 2x+5=10, which fits, and ends wider than the container.
+    for (const key of '+3y+7z+8w+4v+6u') {
       await page.keyboard.press(key);
       await expectCaretInside(editor);
-      const newWidth = (await box(editor)).width;
-      expect(newWidth).toBeGreaterThan(width);
-      width = newWidth;
-      await fitsItsMath(editor);
-      expect(await scrollLeft(scroller)).toBe(0);
+      const editorBox = await box(editor);
+      // Never wider than its container, and never past its right edge.
+      expect(editorBox.width).toBeLessThanOrEqual(CONTAINER_WIDTH + 0.5);
+      expect(editorBox.x + editorBox.width).toBeLessThanOrEqual(
+        containerBox.x + containerBox.width + 0.5,
+      );
+      expect(editorBox.width).toBeGreaterThanOrEqual(width);
+      const svgWidth = (await box(editor.locator('svg'))).width;
+      const overflows = await scroller.evaluate(
+        (el) => el.scrollWidth > el.clientWidth,
+      );
+      if (editorBox.width < CONTAINER_WIDTH - 0.5) {
+        // Still growing: the editor fits its math (plus its border and
+        // padding), and nothing scrolls.
+        expect(overflows).toBe(false);
+        expect(editorBox.width).toBeGreaterThan(svgWidth);
+        expect(editorBox.width).toBeLessThan(svgWidth + 12);
+        expect(await scrollLeft(scroller)).toBe(0);
+        grew ||= editorBox.width > width;
+      } else {
+        // Full: the math is wider than the editor and scrolls inside it.
+        expect(overflows).toBe(true);
+        scrolled ||= (await scrollLeft(scroller)) > 0;
+      }
+      width = editorBox.width;
     }
-  });
-
-  test("the editor stops at its container's width, then scrolls", async ({
-    page,
-  }) => {
-    const container = section(page, 'grow');
-    const editor = editorIn(container);
-    const scroller = scrollerOf(editor);
-    // Make the editor's container narrower than its math.
-    await container.locator('> div').evaluate((element) => {
-      (element as HTMLElement).style.width = '300px';
-    });
-    // The editor doesn't draw past its container: it scrolls instead.
-    expect((await box(editor)).width).toBeCloseTo(300, 0);
-    expect(
-      await scroller.evaluate((el) => el.scrollWidth > el.clientWidth),
-    ).toBe(true);
-
-    await editor.click();
-    await moveToEnd(page);
-    await expectCaretInside(editor);
-    expect(await scrollLeft(scroller)).toBeGreaterThan(0);
+    expect(grew).toBe(true);
+    expect(width).toBeCloseTo(CONTAINER_WIDTH, 0);
+    expect(scrolled).toBe(true);
   });
 });
