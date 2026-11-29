@@ -7,6 +7,7 @@ import { parseCFF } from './tables/cff';
 import { parseCmap } from './tables/cmap';
 import { parseMATH } from './tables/math';
 import { parseHead } from './tables/head';
+import { parseHhea } from './tables/hhea';
 
 import { getGlyphMetrics } from './util';
 import { isWoff, woffToSfnt } from './woff';
@@ -113,6 +114,17 @@ export const parse = async (data: ByteSource | ArrayBuffer): Promise<Font> => {
   );
   const head = await parseHead(headBlob);
 
+  const hheaTableRecord = dir.tableRecords['hhea'];
+  if (!hheaTableRecord) {
+    throw new Error("No TableRecord for 'hhea' table");
+  }
+  const hhea = await parseHhea(
+    blob.slice(
+      hheaTableRecord.offset,
+      hheaTableRecord.offset + hheaTableRecord.length,
+    ),
+  );
+
   // TODO: move the blob for each table record into the parseDirector result
   const cmapTableRecord = dir.tableRecords['cmap'];
   if (!cmapTableRecord) {
@@ -155,6 +167,7 @@ export const parse = async (data: ByteSource | ArrayBuffer): Promise<Font> => {
       topDict: cff.topDict,
     },
     head,
+    hhea,
     math,
     getGlyph: cff.getGlyph,
     getGlyphID: (char: string): number => {

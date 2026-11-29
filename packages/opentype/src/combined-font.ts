@@ -106,10 +106,11 @@ const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
     .map((group) => group.name);
 
   return {
-    // The name, units per em and MATH constants are the same in every subset
-    // of a font, so they come from the base subset.
+    // The name, units per em, horizontal header and MATH constants are the
+    // same in every subset of a font, so they come from the base subset.
     cff: base.cff,
     head: base.head,
+    hhea: base.hhea,
     math: {
       constants: base.math.constants,
       variants: {
