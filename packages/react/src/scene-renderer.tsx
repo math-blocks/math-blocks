@@ -323,6 +323,23 @@ const drawNode = (
 
 const CURSOR_WIDTH = 2;
 
+/**
+ * Where the scene's origin is in the SVG that SceneRenderer draws it in, in
+ * pixels from the SVG's top-left corner. Add it to a position in the scene,
+ * such as `scene.cursor`, to get its position in the SVG.
+ */
+export const getSceneOffset = (
+  scene: SceneGraph.Scene,
+): { readonly x: number; readonly y: number } => {
+  const { bounds } = scene.content;
+  return {
+    // The viewBox starts half a cursor's width to the left of the scene, so
+    // that a cursor at its start isn't cut off.
+    x: CURSOR_WIDTH / 2,
+    y: scene.height - (bounds.depth + bounds.height),
+  };
+};
+
 type Props = {
   readonly scene: SceneGraph.Scene;
   readonly style?: React.CSSProperties;
@@ -345,10 +362,8 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
     onDoubleClick,
   } = props;
   const { width, height } = scene;
-  const padding = CURSOR_WIDTH / 2;
+  const { x: padding, y: yAdjust } = getSceneOffset(scene);
   const viewBox = `-${padding} 0 ${width + CURSOR_WIDTH} ${height}`;
-  const { bounds } = scene.content;
-  const yAdjust = height - (bounds.depth + bounds.height);
 
   // useId() returns IDs like ':r0:'. Colons are valid in XML IDs but awkward
   // in URL fragments and CSS selectors, so they're dropped.

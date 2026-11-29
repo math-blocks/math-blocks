@@ -16,7 +16,7 @@ describe('frac', () => {
       // Arrange
       const state: State = {
         row: b.row([b.char('x'), b.char('+'), b.char('y')]),
-        selection: SelectionUtils.makeSelection2([], 0, [], 3),
+        selection: SelectionUtils.makeRangeSelection([], 0, [], 3),
         selecting: false,
       };
       const action: Action = { type: 'Parens', char: '(' };
@@ -43,7 +43,7 @@ describe('frac', () => {
       // Arrange
       const state: State = {
         row: b.row([b.char('x'), b.char('+'), b.char('y')]),
-        selection: SelectionUtils.makeSelection2([], 0, [], 3),
+        selection: SelectionUtils.makeRangeSelection([], 0, [], 3),
         selecting: false,
       };
       const action: Action = { type: 'Parens', char: ')' };

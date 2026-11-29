@@ -14,35 +14,25 @@ export const backspace = (state: State): State => {
   const { selection, row } = state;
   const { focus } = selection;
 
+  if (!SelectionUtils.isCollapsed(selection)) {
+    // Deletes the selected nodes. A selection whose ends are in different
+    // rows, e.g. from inside a fraction to outside it, takes in whole nodes of
+    // the row that holds both ends, so delete from that row, not the focus's.
+    const { path, start, end } = SelectionUtils.getPathAndRange(selection);
+    const newRow = PathUtils.spliceRowAtPath(row, path, start, end, () => []);
+
+    // Moves the cursor to where the start of the selection was.
+    return {
+      ...state,
+      row: newRow,
+      selection: SelectionUtils.makeSelection(path, start),
+    };
+  }
+
   const focusParent = PathUtils.getNodeAtPath(row, selection.focus.path);
 
   if (focusParent?.type === 'row') {
-    if (!SelectionUtils.isCollapsed(selection)) {
-      // Deletes the whole range.
-      const { start, end } = SelectionUtils.getPathAndRange(selection);
-
-      const newRow = PathUtils.spliceRowAtPath(
-        row,
-        selection.focus.path,
-        start,
-        end,
-        () => [],
-      );
-
-      if (newRow !== row) {
-        // Moves the cursor to where the start of the selection was.
-        const newFocus = {
-          path: focus.path,
-          offset: start,
-        };
-
-        return {
-          ...state,
-          row: newRow,
-          selection: { anchor: newFocus, focus: newFocus },
-        };
-      }
-    } else if (focus.offset > 0) {
+    if (focus.offset > 0) {
       const prevOffset = focus.offset - 1;
       const prevNode = focusParent.children[prevOffset];
 

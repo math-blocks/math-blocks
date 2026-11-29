@@ -100,7 +100,7 @@ describe('frac', () => {
           b.char('+'),
           b.char('x'),
         ]),
-        selection: SelectionUtils.makeSelection2([], 0, [], 3),
+        selection: SelectionUtils.makeRangeSelection([], 0, [], 3),
         selecting: false,
       };
       const action: Action = { type: 'Fraction' };
@@ -128,7 +128,7 @@ describe('frac', () => {
           b.char('+'),
           b.char('x'),
         ]),
-        selection: SelectionUtils.makeSelection2([], 0, [], 3),
+        selection: SelectionUtils.makeRangeSelection([], 0, [], 3),
         selecting: false,
       };
       const action: Action = { type: 'Fraction' };

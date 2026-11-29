@@ -152,7 +152,7 @@ describe('highlighting', () => {
         <MathRenderer
           row={row}
           mathStyle={Typesetter.MathStyle.Text}
-          selection={Editor.SelectionUtils.makeSelection2(
+          selection={Editor.SelectionUtils.makeRangeSelection(
             [],
             0,
             [],
@@ -167,16 +167,22 @@ describe('highlighting', () => {
     );
   });
 
-  test('a selection that only touches the hidden MathML highlights the math', () => {
+  test('a selection that only touches the hidden MathML leaves the math out', () => {
     const container = renderPage();
     const [first] = Array.from(container.querySelectorAll('svg'));
     const mathText = textNodes(container).find((n) =>
       n.parentElement?.closest('math'),
     ) as Text;
 
+    // The hidden MathML isn't drawn and can't be selected with the mouse, so
+    // only a script or a stray keyboard selection could start a selection
+    // inside it, after the SVG. That's not a selection of the math, so the
+    // math is neither highlighted nor copied, and the MathML's text, which
+    // isn't TeX, is left out too.
     select(mathText, 0, textNode(container, 'for x'), 3);
 
-    expect(highlighted(first)).toBe(true);
+    expect(highlighted(first)).toBe(false);
+    expect(copy()?.get('text/plain')).toBe('for');
   });
 
   test('a selection of text alone highlights nothing', () => {

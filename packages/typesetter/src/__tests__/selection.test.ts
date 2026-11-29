@@ -140,7 +140,7 @@ describe('selection highlight', () => {
   test('a selection in a row of short content is one rectangle', async () => {
     const scene = await typesetWithSelection(
       b.row(chars('2x+5')),
-      Editor.SelectionUtils.makeSelection2([], 0, [], 4),
+      Editor.SelectionUtils.makeRangeSelection([], 0, [], 4),
     );
     const highlight = getSingleHighlight(scene);
 
@@ -160,7 +160,7 @@ describe('selection highlight', () => {
     ]);
     const scene = await typesetWithSelection(
       row,
-      Editor.SelectionUtils.makeSelection2([], 0, [], 5),
+      Editor.SelectionUtils.makeRangeSelection([], 0, [], 5),
     );
     const highlight = getSingleHighlight(scene);
 
@@ -176,7 +176,7 @@ describe('selection highlight', () => {
     const row = b.row([b.frac(chars('1'), chars('2')), ...chars('+z')]);
     const scene = await typesetWithSelection(
       row,
-      Editor.SelectionUtils.makeSelection2([], 1, [], 3),
+      Editor.SelectionUtils.makeRangeSelection([], 1, [], 3),
     );
     const highlight = getSingleHighlight(scene);
 
@@ -194,7 +194,7 @@ describe('selection highlight', () => {
     const row = b.row([b.char('x'), b.subsup(chars('1')), ...chars('+y')]);
     const scene = await typesetWithSelection(
       row,
-      Editor.SelectionUtils.makeSelection2([], 0, [], 4),
+      Editor.SelectionUtils.makeRangeSelection([], 0, [], 4),
     );
     const highlight = getSingleHighlight(scene);
 
@@ -212,7 +212,7 @@ describe('selection highlight', () => {
     ]);
     const scene = await typesetWithSelection(
       row,
-      Editor.SelectionUtils.makeSelection2([], 0, [], 4),
+      Editor.SelectionUtils.makeRangeSelection([], 0, [], 4),
     );
     const highlight = getSingleHighlight(scene);
 
@@ -226,7 +226,7 @@ describe('selection highlight', () => {
     const row = b.row([b.char('x'), b.subsup(chars('1'))]);
     const scene = await typesetWithSelection(
       row,
-      Editor.SelectionUtils.makeSelection2([], 1, [], 2),
+      Editor.SelectionUtils.makeRangeSelection([], 1, [], 2),
     );
     const highlight = getSingleHighlight(scene);
 
@@ -245,7 +245,7 @@ describe('selection highlight', () => {
     const row = b.row([b.char('x'), b.subsup(chars('123'))]);
     const scene = await typesetWithSelection(
       row,
-      Editor.SelectionUtils.makeSelection2([1, 0], 1, [1, 0], 3),
+      Editor.SelectionUtils.makeRangeSelection([1, 0], 1, [1, 0], 3),
     );
     const highlight = getSingleHighlight(scene);
 
@@ -258,7 +258,7 @@ describe('selection highlight', () => {
     const outer = getSingleHighlight(
       await typesetWithSelection(
         row,
-        Editor.SelectionUtils.makeSelection2([], 0, [], 1),
+        Editor.SelectionUtils.makeRangeSelection([], 0, [], 1),
       ),
     );
     expect(highlight.bottom - highlight.top).toBeLessThan(
@@ -273,7 +273,7 @@ describe('selection highlight', () => {
     const row = b.row([b.frac(chars('123'), chars('4'))]);
     const scene = await typesetWithSelection(
       row,
-      Editor.SelectionUtils.makeSelection2([0, 0], 1, [0, 0], 3),
+      Editor.SelectionUtils.makeRangeSelection([0, 0], 1, [0, 0], 3),
     );
     const highlight = getSingleHighlight(scene);
 
@@ -290,7 +290,7 @@ describe('selection highlight', () => {
     const row = b.row([b.frac(chars('1'), chars('456'))]);
     const scene = await typesetWithSelection(
       row,
-      Editor.SelectionUtils.makeSelection2([0, 1], 1, [0, 1], 3),
+      Editor.SelectionUtils.makeRangeSelection([0, 1], 1, [0, 1], 3),
     );
     const highlight = getSingleHighlight(scene);
 

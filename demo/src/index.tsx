@@ -11,6 +11,7 @@ import SolverPage from './solver/solver-page';
 import OpenTypeDemo from './opentype/opentype-demo';
 import SvgPage from './svg/svg-page';
 import WorksheetPage from './worksheet/worksheet-page';
+import NarrowEditorPage from './narrow-editor/narrow-editor-page';
 
 const container = document.createElement('div');
 
@@ -49,6 +50,9 @@ const Homepage = () => {
         </li>
         <li>
           <Link to="/worksheet">Worksheet (shared glyph definitions)</Link>
+        </li>
+        <li>
+          <Link to="/narrow-editor">Narrow editors (scrolling)</Link>
         </li>
       </ul>
     </div>
@@ -103,6 +107,10 @@ const router = createHashRouter([
   {
     path: '/worksheet',
     Component: WorksheetPage,
+  },
+  {
+    path: '/narrow-editor',
+    Component: NarrowEditorPage,
   },
   {
     path: '/*',
