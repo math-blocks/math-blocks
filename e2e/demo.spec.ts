@@ -788,11 +788,22 @@ test.describe('renderer', () => {
     // A strip across each side of the SVG, from the selected space beside it
     // to the math, takes in the 1px padding beside the math. None of it shows
     // the background.
+    //
+    // By now the selection and the math's highlight are final, but WebKit can
+    // paint the text's highlight a frame or so later, so a screenshot taken
+    // straight away can still show the space beside the math unselected.
+    // Polling waits for the page as it's drawn to catch up.
     for (const edge of [math.x, math.x + math.width]) {
-      const strip = await page.screenshot({
-        clip: { x: edge - 2, y, width: 4, height: 1 },
-      });
-      expect(await pixels(page, strip)).not.toContainEqual(background);
+      await expect
+        .poll(async () =>
+          pixels(
+            page,
+            await page.screenshot({
+              clip: { x: edge - 2, y, width: 4, height: 1 },
+            }),
+          ),
+        )
+        .not.toContainEqual(background);
     }
     expect(errors).toEqual([]);
   });
