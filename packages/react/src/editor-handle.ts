@@ -40,6 +40,14 @@ export type MathEditorHandle = {
   readonly apply: (
     actions: Editor.Action | readonly Editor.Action[],
   ) => Editor.State;
+  // Why one `run(command)` instead of a method per command (`moveRight()`,
+  // `insertFraction()`, ...): keyboard shortcuts already name their commands,
+  // so the handle takes the same names rather than keeping a second list that
+  // could drift. A new command is one entry in `commands.ts`, and shortcuts and
+  // the handle both get it. Commands are strings, so they can live in config,
+  // toolbars and scripts. `EditorCommand` is a union, so typos are still type
+  // errors. The cost: commands take no arguments, so anything that needs a
+  // value, such as a selection, goes through `apply`.
   /**
    * Runs a named command, the same commands keyboard shortcuts run, e.g.
    * `'moveRight'`, `'extendToEnd'`, `'insertFraction'` or `'undo'`.
