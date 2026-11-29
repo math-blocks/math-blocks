@@ -27,8 +27,14 @@ export type HheaTable = {
   readonly numberOfHMetrics: number;
 };
 
+// hhea's size, which every version so far shares.
+const HHEA_SIZE = 36;
+
 export const parseHhea = async (blob: ByteSource): Promise<HheaTable> => {
   const view = new DataView(await blob.arrayBuffer());
+  if (view.byteLength < HHEA_SIZE) {
+    throw new Error('Invalid hhea: table is truncated');
+  }
   const majorVersion = view.getUint16(0);
   const minorVersion = view.getUint16(2);
   if (majorVersion !== 1) {

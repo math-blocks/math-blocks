@@ -51,6 +51,13 @@ describe('parseMaxp', () => {
     );
   });
 
+  test('rejects a truncated table', async () => {
+    const w = new Writer().u32(0x00005000).u8(0);
+    await expect(parseMaxp(fromArrayBuffer(w.buffer()))).rejects.toThrow(
+      'Invalid maxp: table is truncated',
+    );
+  });
+
   test("reads STIX Two Math's glyph count", async () => {
     // fontTools: TTFont('STIX2Math.otf')['maxp'].numGlyphs
     const maxp = await parseMaxp(await readTable('STIX2Math.otf', 'maxp'));
@@ -91,6 +98,18 @@ describe('parseHhea', () => {
     }
     await expect(parseHhea(fromArrayBuffer(w.buffer()))).rejects.toThrow(
       'Unsupported hhea version 2.0',
+    );
+  });
+
+  test('rejects a truncated table', async () => {
+    // 35 of hhea's 36 bytes.
+    const w = new Writer().u16(1).u16(0);
+    for (let i = 0; i < 15; i++) {
+      w.u16(0);
+    }
+    w.u8(0);
+    await expect(parseHhea(fromArrayBuffer(w.buffer()))).rejects.toThrow(
+      'Invalid hhea: table is truncated',
     );
   });
 
@@ -175,6 +194,14 @@ describe('parseHmtx', () => {
     );
     await expect(parseHmtx(fromArrayBuffer(writeHmtx()), 6, 5)).rejects.toThrow(
       'Invalid hmtx: numberOfHMetrics is 6 for 5 glyphs',
+    );
+  });
+
+  test('rejects a truncated table', async () => {
+    // 3 pairs and 2 bearings need 16 bytes; the table has 16, so asking for
+    // a sixth glyph needs 2 more.
+    await expect(parseHmtx(fromArrayBuffer(writeHmtx()), 3, 6)).rejects.toThrow(
+      'Invalid hmtx: table is truncated (16 bytes, needs 18)',
     );
   });
 
