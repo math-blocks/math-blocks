@@ -3,9 +3,9 @@ import * as SelectionUtils from '../selection-utils';
 
 import { backspace } from './backspace';
 import { moveRight } from './move-right';
+import { unwrapNode } from './unwrap-node';
 
 import type { State } from '../types';
-import type { CharNode } from '../../char/types';
 
 /**
  * Deletes forward, like the Delete key in a text field:
@@ -52,45 +52,6 @@ export const deleteForward = (state: State): State => {
       : { ...state, row: newRow, selection: { anchor: focus, focus } };
   }
 
-  if (focus.path.length === 0) {
-    return state;
-  }
-
-  // Removes the node the cursor is in and keeps its contents.
-  const parentPath = focus.path.slice(0, -1);
-  const parentNode = PathUtils.getNodeAtPath(row, parentPath);
-  const partIndex = focus.path[focus.path.length - 1];
-  const nodeIndex = focus.path[focus.path.length - 2];
-  const rowPath = focus.path.slice(0, -2);
-
-  if (!parentNode || parentNode.type === 'row' || parentNode.type === 'char') {
-    return state;
-  }
-
-  const contents = (parts: typeof parentNode.children): readonly CharNode[] =>
-    parts.flatMap((part) => (part != null ? part.children : []));
-
-  const newRow = PathUtils.spliceRowAtPath(
-    row,
-    rowPath,
-    nodeIndex,
-    nodeIndex + 1,
-    () => contents(parentNode.children),
-  );
-
-  if (newRow === row) {
-    return state;
-  }
-
-  const newFocus = {
-    path: rowPath,
-    offset:
-      nodeIndex + contents(parentNode.children.slice(0, partIndex + 1)).length,
-  };
-
-  return {
-    ...state,
-    row: newRow,
-    selection: { anchor: newFocus, focus: newFocus },
-  };
+  // At the end of a part: removes the node and keeps its contents.
+  return unwrapNode(state, 'end');
 };

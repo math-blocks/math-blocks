@@ -2,9 +2,10 @@ import * as PathUtils from '../path-utils';
 import * as SelectionUtils from '../selection-utils';
 
 import { moveLeft } from './move-left';
+import { unwrapNode } from './unwrap-node';
 
 import type { State } from '../types';
-import type { CharDelimited, CharNode } from '../../char/types';
+import type { CharDelimited } from '../../char/types';
 
 // TODO:
 // - add special casing to handle deleting delimiters so that it basically
@@ -102,49 +103,8 @@ export const backspace = (state: State): State => {
         return moveLeft(state);
       }
     } else if (focus.path.length > 0) {
-      // Moves out and flatten children of parent node.
-      const parentPath = focus.path.slice(0, -1);
-      const parentNode = PathUtils.getNodeAtPath(row, parentPath);
-      const parentIndex = focus.path[focus.path.length - 1];
-
-      const grandparentIndex = focus.path[focus.path.length - 2];
-      const grandparentPath = focus.path.slice(0, -2);
-
-      if (
-        parentNode &&
-        parentNode.type !== 'row' &&
-        parentNode.type !== 'char'
-      ) {
-        const contents = (
-          parts: typeof parentNode.children,
-        ): readonly CharNode[] =>
-          parts.flatMap((part) => (part != null ? part.children : []));
-
-        const newRow = PathUtils.spliceRowAtPath(
-          row,
-          grandparentPath,
-          grandparentIndex,
-          grandparentIndex + 1,
-          () => contents(parentNode.children),
-        );
-
-        if (newRow !== row) {
-          const newFocus = {
-            path: grandparentPath,
-            // The adjustment is so that the cursor appears to the left of
-            // the node that it was to the left of before collapsing things.
-            offset:
-              grandparentIndex +
-              contents(parentNode.children.slice(0, parentIndex)).length,
-          };
-
-          return {
-            ...state,
-            row: newRow,
-            selection: { anchor: newFocus, focus: newFocus },
-          };
-        }
-      }
+      // Moves out of the node and keeps the contents of its parts.
+      return unwrapNode(state, 'start');
     }
   }
 

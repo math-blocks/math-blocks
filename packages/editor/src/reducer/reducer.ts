@@ -16,7 +16,8 @@ import { root } from './reducers/root';
 import { insertChar } from './reducers/insert-char';
 import { insertRow } from './reducers/insert-row';
 import { color } from './reducers/color';
-import { setSelection, selectRange } from './reducers/set-selection';
+import { setSelection } from './reducers/set-selection';
+import { updateSelection } from './reducers/update-selection';
 import {
   moveToStart,
   moveToEnd,
@@ -130,9 +131,9 @@ export const getReducer =
             }
           : state;
       case 'UpdateSelection':
-        return setSelection(state, action.intersections, action.selecting);
+        return updateSelection(state, action.intersections, action.selecting);
       case 'SetSelection':
-        return selectRange(state, action.selection);
+        return setSelection(state, action.selection);
       case 'InsertMatrix':
       case 'AddRow':
       case 'AddColumn':
