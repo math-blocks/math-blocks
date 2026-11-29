@@ -3,6 +3,8 @@ import type { ByteSource } from '../byte-source';
 import type {
   MathValueRecord,
   MathConstants,
+  MathKern,
+  MathKernInfo,
   MathVariants,
   GlyphPartRecord,
   GlyphAssembly,
@@ -10,95 +12,173 @@ import type {
   GlyphVariantRecord,
 } from './math-types';
 
-const parseConstants = async (
-  blob: ByteSource,
-  start: number,
-  end: number,
-  unitsPerEm: number,
-): Promise<MathConstants> => {
-  const constantsBuffer = await blob.slice(start, end).arrayBuffer();
-  const constantsView = new DataView(constantsBuffer);
-
-  const getMathValueRecord = (offset: number): MathValueRecord => {
-    return {
-      value: constantsView.getInt16(offset + 0), // FWORD
-      deviceOffset: constantsView.getUint16(offset + 2), // Offset16
-    };
-  };
-
-  const mathConstants: MathConstants = {
-    scriptPercentScaleDown: constantsView.getInt16(0), // int16
-    scriptScriptPercentScaleDown: constantsView.getInt16(2), // int16
-    delimitedSubFormulaMinHeight: constantsView.getUint16(4) / unitsPerEm,
-    displayOperatorMinHeight: constantsView.getUint16(6) / unitsPerEm,
-    mathLeading: getMathValueRecord(8).value / unitsPerEm,
-    axisHeight: getMathValueRecord(12).value / unitsPerEm,
-    accentBaseHeight: getMathValueRecord(16).value / unitsPerEm,
-    flattenedAccentBaseHeight: getMathValueRecord(20).value / unitsPerEm,
-    subscriptShiftDown: getMathValueRecord(24).value / unitsPerEm,
-    subscriptTopMax: getMathValueRecord(28).value / unitsPerEm,
-    subscriptBaselineDropMin: getMathValueRecord(32).value / unitsPerEm,
-    superscriptShiftUp: getMathValueRecord(36).value / unitsPerEm,
-    superscriptShiftUpCramped: getMathValueRecord(40).value / unitsPerEm,
-    superscriptBottomMin: getMathValueRecord(44).value / unitsPerEm,
-    superscriptBaselineDropMax: getMathValueRecord(48).value / unitsPerEm,
-    subSuperscriptGapMin: getMathValueRecord(52).value / unitsPerEm,
-    superscriptBottomMaxWithSubscript:
-      getMathValueRecord(56).value / unitsPerEm,
-    spaceAfterScript: getMathValueRecord(60).value / unitsPerEm,
-    upperLimitGapMin: getMathValueRecord(64).value / unitsPerEm,
-    upperLimitBaselineRiseMin: getMathValueRecord(68).value / unitsPerEm,
-    lowerLimitGapMin: getMathValueRecord(72).value / unitsPerEm,
-    lowerLimitBaselineDropMin: getMathValueRecord(76).value / unitsPerEm,
-    stackTopShiftUp: getMathValueRecord(80).value / unitsPerEm,
-    stackTopDisplayStyleShiftUp: getMathValueRecord(84).value / unitsPerEm,
-    stackBottomShiftDown: getMathValueRecord(88).value / unitsPerEm,
-    stackBottomDisplayStyleShiftDown: getMathValueRecord(92).value / unitsPerEm,
-    stackGapMin: getMathValueRecord(96).value / unitsPerEm,
-    stackDisplayStyleGapMin: getMathValueRecord(100).value / unitsPerEm,
-    stretchStackTopShiftUp: getMathValueRecord(104).value / unitsPerEm,
-    stretchStackBottomShiftDown: getMathValueRecord(108).value / unitsPerEm,
-    stretchStackGapAboveMin: getMathValueRecord(112).value / unitsPerEm,
-    stretchStackGapBelowMin: getMathValueRecord(116).value / unitsPerEm,
-    fractionNumeratorShiftUp: getMathValueRecord(120).value / unitsPerEm,
-    fractionNumeratorDisplayStyleShiftUp:
-      getMathValueRecord(124).value / unitsPerEm,
-    fractionDenominatorShiftDown: getMathValueRecord(128).value / unitsPerEm,
-    fractionDenominatorDisplayStyleShiftDown:
-      getMathValueRecord(132).value / unitsPerEm,
-    fractionNumeratorGapMin: getMathValueRecord(136).value / unitsPerEm,
-    fractionNumDisplayStyleGapMin: getMathValueRecord(140).value / unitsPerEm,
-    fractionRuleThickness: getMathValueRecord(144).value / unitsPerEm,
-    fractionDenominatorGapMin: getMathValueRecord(148).value / unitsPerEm,
-    fractionDenomDisplayStyleGapMin: getMathValueRecord(152).value / unitsPerEm,
-    skewedFractionHorizontalGap: getMathValueRecord(156).value / unitsPerEm,
-    skewedFractionVerticalGap: getMathValueRecord(160).value / unitsPerEm,
-    overbarVerticalGap: getMathValueRecord(164).value / unitsPerEm,
-    overbarRuleThickness: getMathValueRecord(168).value / unitsPerEm,
-    overbarExtraAscender: getMathValueRecord(172).value / unitsPerEm,
-    underbarVerticalGap: getMathValueRecord(176).value / unitsPerEm,
-    underbarRuleThickness: getMathValueRecord(180).value / unitsPerEm,
-    underbarExtraDescender: getMathValueRecord(184).value / unitsPerEm,
-    radicalVerticalGap: getMathValueRecord(188).value / unitsPerEm,
-    radicalDisplayStyleVerticalGap: getMathValueRecord(192).value / unitsPerEm,
-    radicalRuleThickness: getMathValueRecord(196).value / unitsPerEm,
-    radicalExtraAscender: getMathValueRecord(200).value / unitsPerEm,
-    radicalKernBeforeDegree: getMathValueRecord(204).value / unitsPerEm,
-    radicalKernAfterDegree: getMathValueRecord(208).value / unitsPerEm,
-    radicalDegreeBottomRaisePercent: constantsView.getInt16(212),
-  };
-
-  return mathConstants;
-};
-
 // Offset16 fields for optional subtables are NULL (0) when the subtable is
 // missing. Offset 0 would be the start of the table that holds the offset, so
 // it must not be followed.
 const NULL_OFFSET = 0;
 
+// A Device table's deltaFormat when it's really a VariationIndex table.
+const VARIATION_INDEX_FORMAT = 0x8000;
+
+/**
+ * Reads the MathValueRecord at `offset` in `view`. `tableStart` is where the
+ * table that holds the record starts in `view`, since the record's
+ * deviceOffset is relative to it.
+ *
+ * If the device offset points to a VariationIndex table, the record keeps its
+ * indices into `GDEF`'s item variation store. A classic Device table, which
+ * adjusts values for particular pixel sizes, is ignored, as is one that runs
+ * past the end of `view` or has the index that means "no variation".
+ */
+const readMathValueRecord = (
+  view: DataView,
+  offset: number,
+  tableStart: number,
+): MathValueRecord => {
+  const value = view.getInt16(offset); // FWORD
+  const deviceOffset = view.getUint16(offset + 2); // Offset16
+  if (deviceOffset === NULL_OFFSET) {
+    return { value, deviceOffset };
+  }
+  const device = tableStart + deviceOffset;
+  if (
+    device + 6 > view.byteLength ||
+    view.getUint16(device + 4) !== VARIATION_INDEX_FORMAT
+  ) {
+    return { value, deviceOffset };
+  }
+  const outer = view.getUint16(device);
+  const inner = view.getUint16(device + 2);
+  if (outer === 0xffff && inner === 0xffff) {
+    return { value, deviceOffset };
+  }
+  return { value, deviceOffset, variationIndex: { outer, inner } };
+};
+
+/** The MathConstants fields that are MathValueRecords, in table order. */
+export const MATH_VALUE_CONSTANTS = [
+  'mathLeading',
+  'axisHeight',
+  'accentBaseHeight',
+  'flattenedAccentBaseHeight',
+  'subscriptShiftDown',
+  'subscriptTopMax',
+  'subscriptBaselineDropMin',
+  'superscriptShiftUp',
+  'superscriptShiftUpCramped',
+  'superscriptBottomMin',
+  'superscriptBaselineDropMax',
+  'subSuperscriptGapMin',
+  'superscriptBottomMaxWithSubscript',
+  'spaceAfterScript',
+  'upperLimitGapMin',
+  'upperLimitBaselineRiseMin',
+  'lowerLimitGapMin',
+  'lowerLimitBaselineDropMin',
+  'stackTopShiftUp',
+  'stackTopDisplayStyleShiftUp',
+  'stackBottomShiftDown',
+  'stackBottomDisplayStyleShiftDown',
+  'stackGapMin',
+  'stackDisplayStyleGapMin',
+  'stretchStackTopShiftUp',
+  'stretchStackBottomShiftDown',
+  'stretchStackGapAboveMin',
+  'stretchStackGapBelowMin',
+  'fractionNumeratorShiftUp',
+  'fractionNumeratorDisplayStyleShiftUp',
+  'fractionDenominatorShiftDown',
+  'fractionDenominatorDisplayStyleShiftDown',
+  'fractionNumeratorGapMin',
+  'fractionNumDisplayStyleGapMin',
+  'fractionRuleThickness',
+  'fractionDenominatorGapMin',
+  'fractionDenomDisplayStyleGapMin',
+  'skewedFractionHorizontalGap',
+  'skewedFractionVerticalGap',
+  'overbarVerticalGap',
+  'overbarRuleThickness',
+  'overbarExtraAscender',
+  'underbarVerticalGap',
+  'underbarRuleThickness',
+  'underbarExtraDescender',
+  'radicalVerticalGap',
+  'radicalDisplayStyleVerticalGap',
+  'radicalRuleThickness',
+  'radicalExtraAscender',
+  'radicalKernBeforeDegree',
+  'radicalKernAfterDegree',
+] as const;
+
+export type MathValueConstantName = (typeof MATH_VALUE_CONSTANTS)[number];
+
+export type MathConstantRecords = Readonly<
+  Record<MathValueConstantName, MathValueRecord>
+>;
+
+// The MathValueRecords start after 4 int16/uint16 values.
+const FIRST_MATH_VALUE_OFFSET = 8;
+
 // The size of the MathConstants table: 4 int16/uint16 values, 51
 // MathValueRecords and 1 int16.
-const MATH_CONSTANTS_SIZE = 4 * 2 + 51 * 4 + 2;
+const MATH_CONSTANTS_SIZE =
+  FIRST_MATH_VALUE_OFFSET + MATH_VALUE_CONSTANTS.length * 4 + 2;
+
+/**
+ * Builds MathConstants, in ems, from the table's plain fields and its
+ * MathValueRecords, whose values are in design units.
+ */
+export const toMathConstants = (
+  plain: Pick<
+    MathConstants,
+    | 'scriptPercentScaleDown'
+    | 'scriptScriptPercentScaleDown'
+    | 'delimitedSubFormulaMinHeight'
+    | 'displayOperatorMinHeight'
+    | 'radicalDegreeBottomRaisePercent'
+  >,
+  records: MathConstantRecords,
+  unitsPerEm: number,
+): MathConstants => {
+  const values = Object.fromEntries(
+    MATH_VALUE_CONSTANTS.map((name) => [
+      name,
+      records[name].value / unitsPerEm,
+    ]),
+  ) as Record<MathValueConstantName, number>;
+  return { ...plain, ...values };
+};
+
+const parseConstants = async (
+  blob: ByteSource,
+  start: number,
+  unitsPerEm: number,
+): Promise<{ constants: MathConstants; records: MathConstantRecords }> => {
+  // The view runs to the end of the MATH table, not just MathConstants'
+  // fixed size, because the device tables its records point to come after
+  // it.
+  const view = new DataView(await blob.slice(start, blob.size).arrayBuffer());
+  if (view.byteLength < MATH_CONSTANTS_SIZE) {
+    throw new Error('Invalid MATH: MathConstants is truncated');
+  }
+
+  const records = Object.fromEntries(
+    MATH_VALUE_CONSTANTS.map((name, i) => [
+      name,
+      readMathValueRecord(view, FIRST_MATH_VALUE_OFFSET + i * 4, 0),
+    ]),
+  ) as Record<MathValueConstantName, MathValueRecord>;
+
+  const plain = {
+    scriptPercentScaleDown: view.getInt16(0), // int16
+    scriptScriptPercentScaleDown: view.getInt16(2), // int16
+    delimitedSubFormulaMinHeight: view.getUint16(4) / unitsPerEm, // UFWORD
+    displayOperatorMinHeight: view.getUint16(6) / unitsPerEm, // UFWORD
+    radicalDegreeBottomRaisePercent: view.getInt16(MATH_CONSTANTS_SIZE - 2), // int16
+  };
+
+  return { constants: toMathConstants(plain, records, unitsPerEm), records };
+};
 
 // Parses the Coverage table at `base + offset` in `blob`, or returns an empty
 // coverage, which covers no glyphs, if `offset` is NULL. Fonts with no glyphs
@@ -164,14 +244,8 @@ const parseCovergeTable = async (
 };
 
 const parseGlyphAssembly = (view: DataView, offset: number): GlyphAssembly => {
-  const getMathValueRecord = (offset: number): MathValueRecord => {
-    return {
-      value: view.getInt16(offset + 0), // FWORD
-      deviceOffset: view.getUint16(offset + 2), // Offset16
-    };
-  };
-
-  const italicsCorrection = getMathValueRecord(offset + 0);
+  // The italics correction's device offset is relative to the GlyphAssembly.
+  const italicsCorrection = readMathValueRecord(view, offset, offset);
   const partCount = view.getUint16(offset + 4);
   const partSize = 5 * 2; // 5 * sizeof(uint16)
 
@@ -218,16 +292,105 @@ const parseGlyphConstruction = (
   };
 };
 
-type MathGlyphInfo = {
+export type MathGlyphInfo = {
   readonly isExtendedShape: (glyphID: number) => boolean;
   readonly getItalicCorrection: (
     glyphID: number,
   ) => MathValueRecord | undefined;
+  /**
+   * The horizontal position, in design units from the glyph's origin, that
+   * an accent over the glyph should be centred on.
+   */
+  readonly getTopAccentAttachment: (
+    glyphID: number,
+  ) => MathValueRecord | undefined;
+  readonly getKernInfo: (glyphID: number) => MathKernInfo | undefined;
 };
 
 const emptyMathGlyphInfo: MathGlyphInfo = {
   isExtendedShape: () => false,
   getItalicCorrection: () => undefined,
+  getTopAccentAttachment: () => undefined,
+  getKernInfo: () => undefined,
+};
+
+// Reads a table of a Coverage offset, a count, then one MathValueRecord per
+// covered glyph: MathItalicsCorrectionInfo and MathTopAccentAttachment.
+const parseGlyphValueTable = async (
+  blob: ByteSource,
+  view: DataView,
+  tableOffset: number,
+): Promise<(glyphID: number) => MathValueRecord | undefined> => {
+  // With no table, no glyph has a value.
+  if (tableOffset === NULL_OFFSET) {
+    return () => undefined;
+  }
+  const coverage = await parseOptionalCoverageTable(
+    blob,
+    tableOffset,
+    view.getUint16(tableOffset),
+  );
+  return (glyphID) => {
+    const index = coverage.indexOf(glyphID);
+    if (index === -1) {
+      return undefined;
+    }
+    return readMathValueRecord(view, tableOffset + 4 + index * 4, tableOffset);
+  };
+};
+
+const parseMathKern = (view: DataView, offset: number): MathKern => {
+  const heightCount = view.getUint16(offset);
+  const record = (i: number): MathValueRecord =>
+    readMathValueRecord(view, offset + 2 + i * 4, offset);
+  return {
+    correctionHeights: Array.from({ length: heightCount }, (_, i) => record(i)),
+    kernValues: Array.from({ length: heightCount + 1 }, (_, i) =>
+      record(heightCount + i),
+    ),
+  };
+};
+
+const parseKernInfoTable = async (
+  blob: ByteSource,
+  view: DataView,
+  tableOffset: number,
+): Promise<(glyphID: number) => MathKernInfo | undefined> => {
+  if (tableOffset === NULL_OFFSET) {
+    return () => undefined;
+  }
+  const coverage = await parseOptionalCoverageTable(
+    blob,
+    tableOffset,
+    view.getUint16(tableOffset),
+  );
+  const cache = new Map<number, MathKernInfo>();
+  return (glyphID) => {
+    const index = coverage.indexOf(glyphID);
+    if (index === -1) {
+      return undefined;
+    }
+    let info = cache.get(index);
+    if (!info) {
+      // Each MathKernInfoRecord has four Offset16s, relative to the
+      // MathKernInfo table, in this order.
+      const record = tableOffset + 4 + index * 8;
+      const corner = (i: number): MathKern | null => {
+        const kernOffset = view.getUint16(record + i * 2);
+        return kernOffset === NULL_OFFSET
+          ? null
+          : parseMathKern(view, tableOffset + kernOffset);
+      };
+      info = {
+        topRight: corner(0),
+        topLeft: corner(1),
+        bottomRight: corner(2),
+        bottomLeft: corner(3),
+      };
+      cache.set(index, info);
+    }
+    return info;
+  };
 };
 
 const parseMathGlyphInfo = async (
@@ -240,9 +403,9 @@ const parseMathGlyphInfo = async (
   const view = new DataView(buffer);
 
   const mathItalicsCorrectionInfoOffset = view.getUint16(0);
-  // const mathTopAccentAttachmentOffset = view.getUint16(2);
+  const mathTopAccentAttachmentOffset = view.getUint16(2);
   const extendedShapeCoverageOffset = view.getUint16(4);
-  // const mathKernInfoOffset = view.getUint16(6);
+  const mathKernInfoOffset = view.getUint16(6);
 
   const extendedShapeCoverage = await parseOptionalCoverageTable(
     mathGlyphInfoBlob,
@@ -250,35 +413,23 @@ const parseMathGlyphInfo = async (
     extendedShapeCoverageOffset,
   );
 
-  // With no MathItalicsCorrectionInfo table, no glyph has an italic
-  // correction.
-  const italicsCorrectionCoverage =
-    mathItalicsCorrectionInfoOffset === NULL_OFFSET
-      ? []
-      : await parseOptionalCoverageTable(
-          mathGlyphInfoBlob,
-          mathItalicsCorrectionInfoOffset,
-          view.getUint16(mathItalicsCorrectionInfoOffset),
-        );
-
-  const getMathValueRecord = (offset: number): MathValueRecord => {
-    return {
-      value: view.getInt16(offset + 0), // FWORD
-      deviceOffset: view.getUint16(offset + 2), // Offset16
-    };
-  };
-
   return {
     isExtendedShape: (glyphID) => extendedShapeCoverage.indexOf(glyphID) !== -1,
-    getItalicCorrection: (glyphID) => {
-      const index = italicsCorrectionCoverage.indexOf(glyphID);
-      if (index === -1) {
-        return undefined;
-      }
-
-      const offset = mathItalicsCorrectionInfoOffset + 4 + index * 4;
-      return getMathValueRecord(offset);
-    },
+    getItalicCorrection: await parseGlyphValueTable(
+      mathGlyphInfoBlob,
+      view,
+      mathItalicsCorrectionInfoOffset,
+    ),
+    getTopAccentAttachment: await parseGlyphValueTable(
+      mathGlyphInfoBlob,
+      view,
+      mathTopAccentAttachmentOffset,
+    ),
+    getKernInfo: await parseKernInfoTable(
+      mathGlyphInfoBlob,
+      view,
+      mathKernInfoOffset,
+    ),
   };
 };
 
@@ -368,7 +519,13 @@ const emptyMathVariants: MathVariants = {
 };
 
 export type MathTable = {
+  /** In ems, at the font's default location. */
   readonly constants: MathConstants;
+  /**
+   * The constants that are MathValueRecords, in design units, with their
+   * variation indices, for varying `constants` in a variable font.
+   */
+  readonly constantRecords: MathConstantRecords;
   readonly variants: MathVariants;
   readonly glyphInfo: MathGlyphInfo;
 };
@@ -400,12 +557,9 @@ export const parseMATH = async (
     mathVariantsOffset: headerView.getUint16(8),
   };
 
-  // MathConstants has a fixed size, so it doesn't need to end where
-  // MathGlyphInfo starts (which may be NULL, or come before it).
-  const constants = await parseConstants(
+  const { constants, records } = await parseConstants(
     blob,
     header.mathConstantsOffset,
-    header.mathConstantsOffset + MATH_CONSTANTS_SIZE,
     unitsPerEm,
   );
 
@@ -424,6 +578,7 @@ export const parseMATH = async (
 
   return {
     constants,
+    constantRecords: records,
     variants,
     glyphInfo,
   };
