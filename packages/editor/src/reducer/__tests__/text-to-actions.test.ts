@@ -33,24 +33,44 @@ describe('textToActions', () => {
     ]);
   });
 
-  it('inserts /, ^, _ and \\ as they are', () => {
-    expect(textToActions('/^_\\').map((action) => action.type)).toEqual([
-      'InsertChar',
-      'InsertChar',
-      'InsertChar',
-      'InsertChar',
+  it('inserts /, ^ and _ as they are', () => {
+    expect(textToActions('/^_')).toEqual([
+      { type: 'InsertChar', char: '/' },
+      { type: 'InsertChar', char: '^' },
+      { type: 'InsertChar', char: '_' },
     ]);
   });
 
-  it("types a command's name as plain chars, not a command", () => {
-    // Typing \pm and a space in MathEditor gives ±, because typing \ starts a
-    // command (a Backslash action) and the space finishes it. textToActions
-    // inserts \ as a char and skips spaces, so \pm stays as written. To enter
-    // a command, apply Backslash, insert its name and apply Space.
-    expect(textToActions('\\pm')).toEqual([
-      { type: 'InsertChar', char: '\\' },
+  it('enters a command like \\pm, as typing does', () => {
+    expect(textToActions('\\pm ')).toEqual([
+      { type: 'Backslash' },
       { type: 'InsertChar', char: 'p' },
       { type: 'InsertChar', char: 'm' },
+      { type: 'Space' },
+    ]);
+
+    const withCommands = getReducer({ pm: '\u00B1' });
+    const state: State = {
+      row: b.row([b.char('x')]),
+      selection: SelectionUtils.makeSelection([], 1),
+      selecting: false,
+    };
+    const newState = textToActions('\\pm ').reduce(withCommands, state);
+
+    expect(newState.row).toEqualEditorNode(
+      b.row([b.char('x'), b.char('\u00B1')]),
+    );
+    expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 2));
+  });
+
+  it("turns whitespace into Space actions, which don't insert anything", () => {
+    expect(textToActions(' a \tb\n').map((action) => action.type)).toEqual([
+      'Space',
+      'InsertChar',
+      'Space',
+      'Space',
+      'InsertChar',
+      'Space',
     ]);
 
     const state: State = {
@@ -58,18 +78,9 @@ describe('textToActions', () => {
       selection: SelectionUtils.makeSelection([], 0),
       selecting: false,
     };
-    const newState = textToActions('\\pm ').reduce(reducer, state);
+    const newState = textToActions(' a \tb\n').reduce(reducer, state);
 
-    expect(newState.row).toEqualEditorNode(
-      b.row([b.char('\\'), b.char('p'), b.char('m')]),
-    );
-  });
-
-  it('skips whitespace', () => {
-    expect(textToActions(' a \tb\n')).toEqual([
-      { type: 'InsertChar', char: 'a' },
-      { type: 'InsertChar', char: 'b' },
-    ]);
+    expect(newState.row).toEqualEditorNode(b.row([b.char('a'), b.char('b')]));
   });
 
   it('keeps chars outside the BMP in one piece', () => {
