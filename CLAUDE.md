@@ -25,7 +25,8 @@
 - Each PR's diff and description cover only its own changes, and it adds changesets only for its own changes.
 - When a lower branch changes (a review fix, or `main` merged in), merge it into each branch above it, in order, and run the checks on each before pushing. Merge instead of rebasing, so updating the stack never needs a force-push.
 
-## Screenshots
+## Screenshots and videos
 
-- Post screenshots in the chat, not on GitHub. The maintainer copies them into PRs and issues by hand.
-- Don't upload images to GitHub to link them from a PR or issue. That includes committing them to an orphan or scratch branch for a `raw.githubusercontent.com` URL, and committing them to a PR's branch.
+- Attach screenshots and videos to the PR or issue they're for with `gh`'s `--attach` option, which needs `gh` 2.99.0 or later. Attachments are stored by GitHub, not in the repo. Post them in the chat too.
+- If `gh` is older than 2.99.0 or attaching fails, post them in the chat instead, and say so. The maintainer copies them into the PR or issue by hand.
+- Never commit images or videos to the repo to show them on GitHub. That includes a PR's branch and an orphan or scratch branch used for a `raw.githubusercontent.com` URL.
