@@ -13,13 +13,14 @@ import { Blob } from 'node:buffer';
 import * as Editor from '@math-blocks/editor';
 import { getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
-import { parse as parseTex } from '@math-blocks/tex';
+import { parse as parseTex, print } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import MathRenderer from '../math-renderer';
 import { FontDataContext } from '../font-data-context';
 import {
   getSelectedRow,
+  rowFromClipboard,
   rowToClipboard,
   selectionToClipboard,
   toMarkup,
@@ -132,6 +133,52 @@ describe('rowToClipboard', () => {
     expect(rowToClipboard(parseTex('a<b'), 'inline').html).toBe(
       `<math ${MATH_NS} display="inline"><mi>a</mi><mo>&lt;</mo><mi>b</mi></math>`,
     );
+  });
+});
+
+describe('rowFromClipboard', () => {
+  const tex = (text: string): string | null => {
+    const row = rowFromClipboard(text);
+    return row && print(row);
+  };
+
+  test('reads TeX', () => {
+    expect(tex('x^{2}+\\frac{1}{2}')).toBe('x^{2}+\\frac{1}{2}');
+  });
+
+  test('reads what copying puts in text/plain', () => {
+    const copied = rowToClipboard(math, 'inline').text;
+
+    expect(tex(copied)).toBe(copied);
+  });
+
+  test.each([
+    ['$x+1$'],
+    ['$$x+1$$'],
+    ['\\(x+1\\)'],
+    ['\\[x+1\\]'],
+    ['  $x+1$\n'],
+  ])('drops the delimiters around %j', (text) => {
+    expect(tex(text)).toBe('x+1');
+  });
+
+  test('keeps dollar signs in text with more than one piece of math', () => {
+    expect(tex('$x$ and $y$')).toContain('$');
+  });
+
+  test('reads line breaks and tabs as spaces', () => {
+    expect(tex('\\frac{a}\n{b}\t+1')).toBe('\\frac{a}{b}+1');
+  });
+
+  test.each([['\\notacommand'], ['x^'], ['}']])(
+    'gives null for %j, which isn’t TeX it understands',
+    (text) => {
+      expect(rowFromClipboard(text)).toBe(null);
+    },
+  );
+
+  test('gives an empty row for empty text', () => {
+    expect(rowFromClipboard('  ')?.children).toEqual([]);
   });
 });
 

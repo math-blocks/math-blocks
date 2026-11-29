@@ -316,6 +316,46 @@ test.describe('editor', () => {
     expect(errors).toEqual([]);
   });
 
+  test('pasting TeX inserts its math at the cursor', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const editor = mathEditor(page);
+    await expect(editor.locator('use').first()).toBeAttached();
+    const field = await addPasteField(page);
+    const glyphCount = await editor.locator('use').count();
+
+    // Copy TeX, set off by dollar signs as in a document, from a text area.
+    await field.fill('$y+1$');
+    await field.selectText();
+    await page.keyboard.press('ControlOrMeta+c');
+
+    // Paste it at the end of the math: 'y', '+' and '1' are three new glyphs.
+    await editor.click();
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press('ArrowRight');
+    }
+    await page.keyboard.press('ControlOrMeta+v');
+
+    await expect.poll(() => editor.locator('use').count()).toBe(glyphCount + 3);
+    expect(errors).toEqual([]);
+  });
+
+  test('math cut from the editor pastes back in', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const editor = mathEditor(page);
+    await expect(editor.locator('use').first()).toBeAttached();
+    const glyphCount = await editor.locator('use').count();
+
+    await selectFirstTwo(editor, page);
+    await page.keyboard.press('ControlOrMeta+x');
+    await expect.poll(() => editor.locator('use').count()).toBe(glyphCount - 2);
+
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect.poll(() => editor.locator('use').count()).toBe(glyphCount);
+    expect(errors).toEqual([]);
+  });
+
   test('dragging across the math highlights a selection', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/editor');

@@ -105,13 +105,21 @@ TODO:
 - Selection
 - Click to position cursor
 
-### Copying and cutting
+### Copying, cutting and pasting
 
 Copying a selection in the editor (Ctrl+C, or Cmd+C on macOS) puts it on the
 clipboard the way `MathRenderer` does: as TeX in `text/plain` and as MathML in
 `text/html`. Cutting (Ctrl+X or Cmd+X) copies the selection and then deletes
 it, as Backspace would, in one undo step. A read-only editor can be copied
 from but not cut from.
+
+Pasting (Ctrl+V or Cmd+V) reads the clipboard's text as TeX, with `parse`
+from `@math-blocks/tex`, and puts its math at the cursor, or in place of the
+selection, in one undo step. Delimiters around the whole text, such as
+`$…$`, `$$…$$`, `\(…\)` and `\[…\]`, are dropped, so math copied from a
+`MathRenderer`, from another editor or from a document pastes as math. Text
+that isn't TeX the parser understands changes nothing, and a read-only editor
+can't be pasted into.
 
 ### Keyboard shortcuts
 
