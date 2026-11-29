@@ -1,7 +1,6 @@
 // Applies `gvar` variations to TrueType glyphs, so they can be drawn at any
 // location in a variable font's design space. See
-// https://learn.microsoft.com/en-us/typography/opentype/spec/gvar and
-// https://github.com/math-blocks/math-blocks/issues/814.
+// https://learn.microsoft.com/en-us/typography/opentype/spec/gvar.
 import type { Glyph } from './tables/cff-types';
 import {
   checkComponentPath,

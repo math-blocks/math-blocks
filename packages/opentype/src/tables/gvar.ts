@@ -1,9 +1,8 @@
 // The glyph variations table: for each glyph, tuples of x and y deltas that
 // move its points, scaled by how much each tuple's region applies at the
 // current location. See
-// https://learn.microsoft.com/en-us/typography/opentype/spec/gvar,
-// https://learn.microsoft.com/en-us/typography/opentype/spec/otvarcommonformats#tuple-variation-store
-// and https://github.com/math-blocks/math-blocks/issues/814.
+// https://learn.microsoft.com/en-us/typography/opentype/spec/gvar and
+// https://learn.microsoft.com/en-us/typography/opentype/spec/otvarcommonformats#tuple-variation-store.
 import type { ByteSource } from '../byte-source';
 import type { VariationRegion } from './item-variation-store';
 
