@@ -1,0 +1,6 @@
+/* Text, and math in a MathRenderer, selected in this paragraph is
+   highlighted in a color of the page's own rather than the browser's. */
+.customSelection::selection,
+.customSelection ::selection {
+  background: rgba(255, 170, 0, 0.45);
+}

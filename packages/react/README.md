@@ -66,6 +66,12 @@ turn selecting off anywhere else, e.g. for decorative math; it's then left
 out of what's copied. Pass `selection` to draw a selection of your own; the
 user then can't select anything.
 
+Selected math is highlighted in the page's `::selection` background color,
+where the page sets one, so that it matches selected text, and in the
+system's `Highlight` color otherwise. That's the color of the element around
+the math, read when the highlight starts. Pass `selectionColor` to highlight
+it in a color of your own instead.
+
 ### Accessibility
 
 `MathRenderer` draws math as an SVG of glyph outlines, which screen readers

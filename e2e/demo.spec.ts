@@ -808,6 +808,106 @@ test.describe('renderer', () => {
     expect(errors).toEqual([]);
   });
 
+  test('the math is highlighted in the page’s own ::selection color', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/baseline');
+    // The last paragraph sets a ::selection background of its own.
+    const paragraph = page.locator('p').last();
+    const svg = paragraph.locator('svg');
+    await expect(svg.locator('use').first()).toBeAttached();
+    // It's at the bottom of the page, partly out of view.
+    await paragraph.scrollIntoViewIfNeeded();
+
+    const line = await paragraph.boundingBox();
+    const math = await svg.boundingBox();
+    if (!line || !math) {
+      throw new Error('the paragraph has no bounding box');
+    }
+    // Drag from the start of the paragraph to past the end of "world!".
+    const y = Math.round(math.y + math.height / 2);
+    await page.mouse.move(line.x + 1, y);
+    await page.mouse.down();
+    await page.mouse.move(math.x + math.width + 200, y, { steps: 10 });
+    await page.mouse.up();
+    await expect(svg.locator('rect').first()).toBeAttached();
+
+    // The math's highlight, at its top left, where there's no glyph, is the
+    // color of the text's, over the space after the math.
+    const [inMath] = await pixels(
+      page,
+      await page.screenshot({
+        clip: { x: math.x + 3, y: math.y + 3, width: 1, height: 1 },
+      }),
+    );
+    const [inText] = await pixels(
+      page,
+      await page.screenshot({
+        clip: { x: math.x + math.width + 2, y, width: 1, height: 1 },
+      }),
+    );
+    expect(inMath).toEqual(inText);
+    expect(errors).toEqual([]);
+  });
+
+  test('a selection inside the math is highlighted in the page’s own ::selection color too', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/baseline');
+    // The last paragraph sets a ::selection background of its own.
+    const paragraph = page.locator('p').last();
+    const svg = paragraph.locator('svg');
+    await expect(svg.locator('use').first()).toBeAttached();
+    // It's at the bottom of the page, partly out of view.
+    await paragraph.scrollIntoViewIfNeeded();
+
+    const line = await paragraph.boundingBox();
+    const math = await svg.boundingBox();
+    if (!line || !math) {
+      throw new Error('the paragraph has no bounding box');
+    }
+    // A point in the math, at its left and above the "2x", where there's no
+    // glyph. The math's own highlight starts a little below the top of the
+    // SVG, so it's a fifth of the way down.
+    const spot = {
+      x: math.x + 3,
+      y: math.y + math.height / 5,
+      width: 1,
+      height: 1,
+    };
+
+    // The math's highlight in a text selection across it, which is in the
+    // page's color (see the test above).
+    const y = Math.round(math.y + math.height / 2);
+    await page.mouse.move(line.x + 1, y);
+    await page.mouse.down();
+    await page.mouse.move(math.x + math.width + 200, y, { steps: 10 });
+    await page.mouse.up();
+    await expect(svg.locator('rect').first()).toBeAttached();
+    const [inTextSelection] = await pixels(
+      page,
+      await page.screenshot({ clip: spot }),
+    );
+    // Clear it by clicking the empty end of the line, which doesn't scroll
+    // the page, unlike clicking the heading would.
+    await page.mouse.click(line.x + line.width - 2, y);
+    await expect(svg.locator('rect')).toHaveCount(0);
+
+    // Double-clicking selects all of the math, as its own selection.
+    await svg.dblclick({ position: { x: 10, y: 10 } });
+    await expect(svg.locator('rect').first()).toBeAttached();
+    expect(await page.evaluate(() => String(window.getSelection()))).toBe('');
+    const [inMathSelection] = await pixels(
+      page,
+      await page.screenshot({ clip: spot }),
+    );
+
+    expect(inMathSelection).toEqual(inTextSelection);
+    expect(errors).toEqual([]);
+  });
+
   test('double-clicking the math selects all of it for copying', async ({
     page,
   }) => {
