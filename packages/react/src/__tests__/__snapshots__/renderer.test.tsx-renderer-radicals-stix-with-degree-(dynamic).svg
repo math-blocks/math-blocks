@@ -7,13 +7,13 @@
     <g fill="currentColor" stroke="none" transform="translate(0,0.78)">
         <g transform="translate(0,56.28)" id="5">
             <g transform="translate(0,0)" id="2">
-                <g transform="translate(3.765,-24.231)" id="3">
+                <g transform="translate(3.9,-28.449)" id="3">
                     <use id="0" aria-hidden="true" href="#mbR1-STIX2-94" transform="translate(0,0) scale(0.033,-0.033)"></use>
                 </g>
-                <g transform="translate(0,-0.96)">
+                <g transform="translate(0.135,-0.96)">
                     <path aria-hidden="true" d="M 667,922 L 399,-93 L 395,-93 L 197,417 L 177,417 L 18,307 L 34,279 L 138,319 L 371,-265 L 413,-265 L 713,854 L 829,854 L 829,922 Z" transform="translate(0,0) scale(0.06,-0.06)"></path>
                 </g>
-                <g transform="translate(47.64,0)">
+                <g transform="translate(47.775,0)">
                     <line x1="0" y1="-54.24" x2="37.62" y2="-54.24" stroke="currentColor" stroke-width="4.08" stroke-linecap="butt"></line>
                     <g transform="translate(0,0)" id="4">
                         <use id="1" aria-hidden="true" href="#mbR1-STIX2-309" transform="translate(0,0) scale(0.06,-0.06)"></use>

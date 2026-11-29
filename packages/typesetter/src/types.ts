@@ -14,6 +14,8 @@ export type Context = {
   readonly macro?: boolean; // if true, glyphs are rendered upright
   readonly operators: readonly string[]; // named operators, e.g. sin, cos, etc.
   readonly renderMode: RenderMode;
+  // How to place a root's degree: like plain TeX's \root macro (OpenType, the
+  // default) or like MathML Core (MathML). See typesetters/root.ts.
   readonly radicalDegreeAlgorithm?: RadicalDegreeAlgorithm;
   readonly selection?: Selection;
   // Called for each character the font can't draw, which is drawn as a

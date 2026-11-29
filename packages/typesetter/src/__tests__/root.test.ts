@@ -1,0 +1,178 @@
+import fs from 'fs';
+import path from 'path';
+import { Blob } from 'buffer';
+
+import * as Editor from '@math-blocks/editor';
+import { getFontData, parse } from '@math-blocks/opentype';
+import type { Mutable } from 'utility-types';
+
+import * as Layout from '../layout';
+import { typesetRoot } from '../typesetters/root';
+import { degreeClearance } from '../typesetters/root-clearance';
+import { MathStyle, RadicalDegreeAlgorithm, RenderMode } from '../enums';
+
+import type { FontData } from '@math-blocks/opentype';
+import type { Context, HBox, Node } from '../types';
+
+const b = Editor.builders;
+
+let fontData: FontData;
+let lmFontData: FontData;
+
+const loadFont = async (file: string, name: string): Promise<FontData> => {
+  const fontPath = path.join(__dirname, '../../../../assets', file);
+  const font = await parse(new Blob([fs.readFileSync(fontPath)]));
+  return getFontData(font, name);
+};
+
+beforeAll(async () => {
+  fontData = await loadFont('STIX2Math.otf', 'STIX2');
+  lmFontData = await loadFont('latinmodern-math.otf', 'LatinModern');
+});
+
+const makeContext = (
+  radicalDegreeAlgorithm?: RadicalDegreeAlgorithm,
+  font: FontData = fontData,
+): Context =>
+  ({
+    fontData: font,
+    baseFontSize: 64,
+    mathStyle: MathStyle.Display,
+    cramped: false,
+    renderMode: RenderMode.Static,
+    operators: [],
+    radicalDegreeAlgorithm,
+  }) satisfies Context;
+
+// An empty box with the given dimensions.
+const makeBox = (
+  width: number,
+  height: number,
+  depth: number,
+  context: Context,
+): HBox => {
+  const box: Mutable<HBox> = Layout.makeStaticHBox([], context);
+  box.width = width;
+  box.height = height;
+  box.depth = depth;
+  return box;
+};
+
+const contentOf = (box: HBox): readonly Node[] => {
+  if (box.content.type !== 'static') {
+    throw new Error('Expected static content');
+  }
+  return box.content.nodes;
+};
+
+describe('typesetRoot', () => {
+  // A radicand that goes well below the baseline, like one with a fraction.
+  const typesetChild = (index: number, context: Context): HBox =>
+    index === 0 ? makeBox(30, 20, 0, context) : makeBox(100, 60, 40, context);
+
+  const node = b.root([b.char('3')], [b.char('x')]);
+
+  test.each([RadicalDegreeAlgorithm.MathML])(
+    'raises the bottom of the degree from the bottom of the surd by a percentage of its height plus depth (algorithm: %s)',
+    (algorithm) => {
+      const context = makeContext(algorithm);
+      const root = typesetRoot(typesetChild, node, context);
+
+      const [, degree, , surd] = contentOf(root) as HBox[];
+      const surdHeight = Layout.getHeight(surd);
+      const surdDepth = Layout.getDepth(surd);
+      // Positive is above the baseline.
+      const surdBottom = -surdDepth;
+      const degreeBottom = -Layout.getDepth(degree);
+
+      const percent =
+        fontData.font.math.constants.radicalDegreeBottomRaisePercent / 100;
+      expect(degreeBottom - surdBottom).toBeCloseTo(
+        percent * (surdHeight + surdDepth),
+      );
+    },
+  );
+
+  test.each([undefined, RadicalDegreeAlgorithm.OpenType])(
+    '%s raises the degree by a percentage of the radical box height minus depth, like plain TeX',
+    (algorithm) => {
+      const context = makeContext(algorithm);
+      const root = typesetRoot(typesetChild, node, context);
+
+      const [, degree, , surd, radicalWithRule] = contentOf(root) as HBox[];
+      const boxHeight = Math.max(
+        Layout.getHeight(surd),
+        Layout.getHeight(radicalWithRule),
+      );
+      const boxDepth = Math.max(
+        Layout.getDepth(surd),
+        Layout.getDepth(radicalWithRule),
+      );
+
+      const percent =
+        fontData.font.math.constants.radicalDegreeBottomRaisePercent / 100;
+      // Positive is above the baseline.
+      expect(-Layout.getDepth(degree)).toBeCloseTo(
+        percent * (boxHeight - boxDepth),
+      );
+    },
+  );
+
+  describe('when the degree would overlap the surd', () => {
+    // Typesets the degree and the radicand as real glyphs.
+    const typesetGlyphs =
+      (degree: string, radicand: string) =>
+      (index: number, context: Context): HBox =>
+        Layout.makeStaticHBox(
+          [Layout.makeGlyphForChar(index === 0 ? degree : radicand, context)],
+          context,
+        );
+
+    // Where the TeX layout puts the degree's baseline, measured up from the
+    // baseline, before any raise to clear the surd.
+    const texRaise = (root: HBox, font: FontData): number => {
+      const [, , , surd, radicalWithRule] = contentOf(root) as HBox[];
+      const percent =
+        font.font.math.constants.radicalDegreeBottomRaisePercent / 100;
+      return (
+        percent *
+        (Math.max(Layout.getHeight(surd), Layout.getHeight(radicalWithRule)) -
+          Math.max(Layout.getDepth(surd), Layout.getDepth(radicalWithRule)))
+      );
+    };
+
+    test('raises the degree until it clears the surd', () => {
+      // The "n" lands on the tick on the left of STIX Two Math's surd.
+      const context = makeContext();
+      const root = typesetRoot(typesetGlyphs('n', 'x'), node, context);
+      const [before, degree, after, surd] = contentOf(root) as HBox[];
+
+      expect(-degree.shift).toBeGreaterThan(texRaise(root, fontData) + 1);
+
+      // Nothing is left to clear.
+      const thickness =
+        Layout.fontSizeForContext(context) *
+        fontData.font.math.constants.radicalRuleThickness;
+      expect(
+        degreeClearance(
+          degree,
+          Layout.getWidth(before),
+          degree.shift,
+          surd,
+          Layout.getWidth(before) + degree.width + Layout.getWidth(after),
+          surd.shift,
+          thickness / 2,
+        ),
+      ).toBeCloseTo(0);
+    });
+
+    test("doesn't move a degree that already clears the surd", () => {
+      // The "n" sits clear of Latin Modern Math's surd.
+      const context = makeContext(undefined, lmFontData);
+      const root = typesetRoot(typesetGlyphs('n', 'x'), node, context);
+      const [, degree] = contentOf(root) as HBox[];
+
+      expect(-degree.shift).toBeCloseTo(texRaise(root, lmFontData));
+    });
+  });
+});

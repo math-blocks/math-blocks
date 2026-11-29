@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 116 149" width="116" height="149" style="background:white;vertical-align:-66px" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 132 149" width="132" height="149" style="background:white;vertical-align:-66px" aria-hidden="true">
     <defs>
         <path id="mbR1-LM-Math-17" d="M 419,0 L 419,31 L 387,31 C 297,31 294,42 294,79L 294,640 C 294,664 294,666 271,666C 209,602 121,602 89,602L 89,571 C 109,571 168,571 220,597L 220,79 C 220,43 217,31 127,31L 95,31 L 95,0 C 130,3 217,3 257,3C 297,3 384,3 419,0Z"></path>
         <path id="mbR1-LM-Math-18" d="M 449,174 L 424,174 C 419,144 412,100 402,85C 395,77 329,77 307,77L 127,77 L 233,180 C 389,318 449,372 449,472C 449,586 359,666 237,666C 124,666 50,574 50,485C 50,429 100,429 103,429C 120,429 155,441 155,482C 155,508 137,534 102,534C 94,534 92,534 89,533C 112,598 166,635 224,635C 315,635 358,554 358,472C 358,392 308,313 253,251L 61,37 C 50,26 50,24 50,0L 421,0 Z"></path>
@@ -11,22 +11,22 @@
         <g transform="translate(0,83.4)" id="11">
             <g transform="translate(0,-15)" id="8">
                 <g transform="translate(0,-23.4)" id="9">
-                    <use id="0" aria-hidden="true" href="#mbR1-LM-Math-17" transform="translate(41.58,0) scale(0.06,-0.06)"></use>
+                    <use id="0" aria-hidden="true" href="#mbR1-LM-Math-17" transform="translate(49.92,0) scale(0.06,-0.06)"></use>
                 </g>
                 <g transform="translate(0,0)">
-                    <line x1="0" y1="0" x2="113.16000000000001" y2="0" stroke="currentColor" stroke-width="2.4" stroke-linecap="butt"></line>
+                    <line x1="0" y1="0" x2="129.84" y2="0" stroke="currentColor" stroke-width="2.4" stroke-linecap="butt"></line>
                 </g>
                 <g transform="translate(0,61.8)" id="10">
                     <g transform="translate(2.4,0)" id="5">
-                        <g transform="translate(0,-24.6)" id="6">
+                        <g transform="translate(16.68,-20.88)" id="6">
                             <use id="1" aria-hidden="true" href="#mbR1-LM-Math-17" transform="translate(0,0) scale(0.03,-0.03)"></use>
                             <use id="2" aria-hidden="true" href="#mbR1-LM-Math-18" transform="translate(15,0) scale(0.03,-0.03)"></use>
                             <use id="3" aria-hidden="true" href="#mbR1-LM-Math-19" transform="translate(30,0) scale(0.03,-0.03)"></use>
                         </g>
-                        <g transform="translate(11.64,-2.4)">
+                        <g transform="translate(28.32,-2.4)">
                             <use aria-hidden="true" href="#mbR1-LM-Math-363" transform="translate(0,0) scale(0.06,-0.06)"></use>
                         </g>
-                        <g transform="translate(71.64,0)">
+                        <g transform="translate(88.32,0)">
                             <line x1="0" y1="-52.199999999999996" x2="36.72" y2="-52.199999999999996" stroke="currentColor" stroke-width="2.4" stroke-linecap="butt"></line>
                             <g transform="translate(0,0)" id="7">
                                 <use id="4" aria-hidden="true" href="#mbR1-LM-Math-147" transform="translate(0,0) scale(0.06,-0.06)"></use>
