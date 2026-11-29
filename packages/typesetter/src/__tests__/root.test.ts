@@ -166,6 +166,34 @@ describe('typesetRoot', () => {
       ).toBeCloseTo(0);
     });
 
+    test('clears a surd built from a glyph assembly', () => {
+      const context = makeContext();
+      // A radicand much taller than STIX Two Math's largest surd.
+      const typesetChild = (index: number, ctx: Context): HBox =>
+        index === 0
+          ? Layout.makeStaticHBox([Layout.makeGlyphForChar('n', ctx)], ctx)
+          : makeBox(100, 200, 150, ctx);
+      const root = typesetRoot(typesetChild, node, context);
+      const [before, degree, after, surd] = contentOf(root) as HBox[];
+
+      expect(contentOf(surd)[0].type).toBe('VBox');
+
+      const thickness =
+        Layout.fontSizeForContext(context) *
+        fontData.font.math.constants.radicalRuleThickness;
+      expect(
+        degreeClearance(
+          degree,
+          Layout.getWidth(before),
+          degree.shift,
+          surd,
+          Layout.getWidth(before) + degree.width + Layout.getWidth(after),
+          surd.shift,
+          thickness / 2,
+        ),
+      ).toBeCloseTo(0);
+    });
+
     test("doesn't move a degree that already clears the surd", () => {
       // The "n" sits clear of Latin Modern Math's surd.
       const context = makeContext(undefined, lmFontData);
