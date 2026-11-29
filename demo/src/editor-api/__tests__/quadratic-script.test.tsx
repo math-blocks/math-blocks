@@ -71,32 +71,32 @@ test('the script builds the quadratic formula', () => {
       "editor.insert('-')  →  x=-  []:3",
       "editor.insert('b')  →  x=-b  []:4",
       "editor.insert('+')  →  x=-b+  []:5",
-      "editor.deleteBackward()  →  x=-b  []:4",
+      "editor.run('deleteBackward')  →  x=-b  []:4",
       "editor.apply({ type: 'Backslash' })  →  x=-b  [4,0]:0",
       "editor.insert('p')  →  x=-bp  [4,0]:1",
       "editor.insert('m')  →  x=-bpm  [4,0]:2",
       "editor.apply({ type: 'Space' })  →  x=-b\\pm  []:5",
-      "editor.insertSqrt()  →  x=-b\\pm\\sqrt{}  [5,1]:0",
+      "editor.run('insertSqrt')  →  x=-b\\pm\\sqrt{}  [5,1]:0",
       "editor.insert('b')  →  x=-b\\pm\\sqrt{b}  [5,1]:1",
-      "editor.insertSuperscript()  →  x=-b\\pm\\sqrt{b^{}}  [5,1,1,1]:0",
+      "editor.run('insertSuperscript')  →  x=-b\\pm\\sqrt{b^{}}  [5,1,1,1]:0",
       "editor.insert('2')  →  x=-b\\pm\\sqrt{b^{2}}  [5,1,1,1]:1",
-      "editor.moveRight()  →  x=-b\\pm\\sqrt{b^{2}}  [5,1]:2",
+      "editor.run('moveRight')  →  x=-b\\pm\\sqrt{b^{2}}  [5,1]:2",
       "editor.insert('-')  →  x=-b\\pm\\sqrt{b^{2}-}  [5,1]:3",
       "editor.insert('4')  →  x=-b\\pm\\sqrt{b^{2}-4}  [5,1]:4",
       "editor.insert('a')  →  x=-b\\pm\\sqrt{b^{2}-4a}  [5,1]:5",
       "editor.insert('c')  →  x=-b\\pm\\sqrt{b^{2}-4ac}  [5,1]:6",
-      "editor.moveRight()  →  x=-b\\pm\\sqrt{b^{2}-4ac}  []:6",
-      "editor.moveToStart('top')  →  x=-b\\pm\\sqrt{b^{2}-4ac}  []:0",
-      "editor.moveRight()  →  x=-b\\pm\\sqrt{b^{2}-4ac}  []:1",
-      "editor.moveRight()  →  x=-b\\pm\\sqrt{b^{2}-4ac}  []:2",
-      "editor.moveToEnd('top', { extend: true })  →  x=-b\\pm\\sqrt{b^{2}-4ac}  []:2..[]:6",
-      "editor.insertFraction()  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{}  [2,1]:0",
+      "editor.run('moveRight')  →  x=-b\\pm\\sqrt{b^{2}-4ac}  []:6",
+      "editor.run('moveToStart')  →  x=-b\\pm\\sqrt{b^{2}-4ac}  []:0",
+      "editor.run('moveRight')  →  x=-b\\pm\\sqrt{b^{2}-4ac}  []:1",
+      "editor.run('moveRight')  →  x=-b\\pm\\sqrt{b^{2}-4ac}  []:2",
+      "editor.run('extendToEnd')  →  x=-b\\pm\\sqrt{b^{2}-4ac}  []:2..[]:6",
+      "editor.run('insertFraction')  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{}  [2,1]:0",
       "editor.insert('2')  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2}  [2,1]:1",
       "editor.insert('a')  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  [2,1]:2",
-      "editor.moveUp()  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  [2,0]:2",
-      "editor.moveDown()  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  [2,1]:2",
-      "editor.select(makeRangeSelection([2,0,3,1], 0, [2,0,3,1], 6))  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  [2,0,3,1]:0..[2,0,3,1]:6",
-      "editor.moveToEnd('top')  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  []:3",
+      "editor.run('moveUp')  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  [2,0]:2",
+      "editor.run('moveDown')  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  [2,1]:2",
+      "editor.apply({ type: 'SetSelection', selection: makeRangeSelection([2,0,3,1], 0, [2,0,3,1], 6) })  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  [2,0,3,1]:0..[2,0,3,1]:6",
+      "editor.run('moveToEnd')  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  []:3",
     ]
   `);
 });
@@ -104,7 +104,7 @@ test('the script builds the quadratic formula', () => {
 test('the script selects the discriminant before it finishes', () => {
   const editor = renderEditor();
   const selectStep = QUADRATIC_STEPS.findIndex((step) =>
-    step.code.startsWith('editor.select('),
+    step.code.includes("'SetSelection'"),
   );
 
   for (const step of QUADRATIC_STEPS.slice(0, selectStep + 1)) {

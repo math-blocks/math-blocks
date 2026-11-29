@@ -1025,7 +1025,7 @@ test.describe('editor-api', () => {
 
     await expect(page.getByTestId('tex')).toHaveText(QUADRATIC_TEX);
     await expect(step).toBeDisabled();
-    await expect(lastCall).toContainText("editor.moveToEnd('top')");
+    await expect(lastCall).toContainText("editor.run('moveToEnd')");
     // The editor draws the formula.
     await expect(page.locator('svg use').first()).toBeAttached();
     expect(errors).toEqual([]);

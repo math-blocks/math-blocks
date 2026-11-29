@@ -38,9 +38,9 @@ export const QUADRATIC_STEPS: readonly Step[] = [
   ...type('-b', 'Type −b. A hyphen becomes a minus sign.'),
   ...type('+', 'Oops: that should be ±.'),
   {
-    code: 'editor.deleteBackward()',
+    code: "editor.run('deleteBackward')",
     note: 'Delete the + before the cursor, like Backspace.',
-    run: (editor) => editor.deleteBackward(),
+    run: (editor) => editor.run('deleteBackward'),
   },
   {
     code: "editor.apply({ type: 'Backslash' })",
@@ -54,81 +54,82 @@ export const QUADRATIC_STEPS: readonly Step[] = [
     run: (editor) => editor.apply({ type: 'Space' }),
   },
   {
-    code: 'editor.insertSqrt()',
+    code: "editor.run('insertSqrt')",
     note: 'Add a square root. The cursor goes inside it.',
-    run: (editor) => editor.insertSqrt(),
+    run: (editor) => editor.run('insertSqrt'),
   },
   ...type('b', 'Type the start of the radicand.'),
   {
-    code: 'editor.insertSuperscript()',
+    code: "editor.run('insertSuperscript')",
     note: 'Add an exponent to b. The cursor goes into it.',
-    run: (editor) => editor.insertSuperscript(),
+    run: (editor) => editor.run('insertSuperscript'),
   },
   ...type('2', 'Square it.'),
   {
-    code: 'editor.moveRight()',
+    code: "editor.run('moveRight')",
     note: 'Move right, out of the exponent.',
-    run: (editor) => editor.moveRight(),
+    run: (editor) => editor.run('moveRight'),
   },
   ...type('-4ac', 'Finish the radicand.'),
   {
-    code: 'editor.moveRight()',
+    code: "editor.run('moveRight')",
     note: 'Move right, out of the square root.',
-    run: (editor) => editor.moveRight(),
+    run: (editor) => editor.run('moveRight'),
   },
   {
-    code: "editor.moveToStart('top')",
+    code: "editor.run('moveToStart')",
     note: 'Jump to the start of everything.',
-    run: (editor) => editor.moveToStart('top'),
+    run: (editor) => editor.run('moveToStart'),
   },
   {
-    code: 'editor.moveRight()',
+    code: "editor.run('moveRight')",
     note: 'Step right, past the x…',
-    run: (editor) => editor.moveRight(),
+    run: (editor) => editor.run('moveRight'),
   },
   {
-    code: 'editor.moveRight()',
+    code: "editor.run('moveRight')",
     note: '…and past the equals sign.',
-    run: (editor) => editor.moveRight(),
+    run: (editor) => editor.run('moveRight'),
   },
   {
-    code: "editor.moveToEnd('top', { extend: true })",
+    code: "editor.run('extendToEnd')",
     note: 'Select from here to the end: this will be the numerator.',
-    run: (editor) => editor.moveToEnd('top', { extend: true }),
+    run: (editor) => editor.run('extendToEnd'),
   },
   {
-    code: 'editor.insertFraction()',
+    code: "editor.run('insertFraction')",
     note: 'The selection becomes the numerator. The cursor goes in the denominator.',
-    run: (editor) => editor.insertFraction(),
+    run: (editor) => editor.run('insertFraction'),
   },
   ...type('2a', 'Type the denominator.'),
   {
-    code: 'editor.moveUp()',
+    code: "editor.run('moveUp')",
     note: 'Move up into the numerator.',
-    run: (editor) => editor.moveUp(),
+    run: (editor) => editor.run('moveUp'),
   },
   {
-    code: 'editor.moveDown()',
+    code: "editor.run('moveDown')",
     note: 'And back down into the denominator.',
-    run: (editor) => editor.moveDown(),
+    run: (editor) => editor.run('moveDown'),
   },
   {
-    code: `editor.select(makeRangeSelection([${RADICAND_PATH.join(',')}], 0, [${RADICAND_PATH.join(',')}], ${RADICAND_LENGTH}))`,
+    code: `editor.apply({ type: 'SetSelection', selection: makeRangeSelection([${RADICAND_PATH.join(',')}], 0, [${RADICAND_PATH.join(',')}], ${RADICAND_LENGTH}) })`,
     note: 'Select the discriminant, b² − 4ac, by its path in the formula.',
     run: (editor) =>
-      editor.select(
-        Editor.SelectionUtils.makeRangeSelection(
+      editor.apply({
+        type: 'SetSelection',
+        selection: Editor.SelectionUtils.makeRangeSelection(
           RADICAND_PATH,
           0,
           RADICAND_PATH,
           RADICAND_LENGTH,
         ),
-      ),
+      }),
   },
   {
-    code: "editor.moveToEnd('top')",
+    code: "editor.run('moveToEnd')",
     note: 'Done. Move the cursor to the end.',
-    run: (editor) => editor.moveToEnd('top'),
+    run: (editor) => editor.run('moveToEnd'),
   },
 ];
 
