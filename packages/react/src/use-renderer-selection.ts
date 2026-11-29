@@ -160,9 +160,10 @@ const indexInParent = (node: Node): number =>
 /**
  * Selects the page's text from the math to a mouse position outside it, for a
  * drag that starts in the math and ends in the text around it. The selection
- * covers all of the math, from before its first element when the mouse is
- * after it, or from after its last element when the mouse is before it.
- * Returns false when there's no text under the mouse.
+ * covers all of the math: when the mouse is after the math, it starts inside
+ * the first element (not just before it; see below), and when the mouse is
+ * before the math, it starts just after the last element. Returns false when
+ * there's no text under the mouse.
  */
 const selectTextFromMath = (
   elements: readonly Element[],
@@ -180,11 +181,22 @@ const selectTextFromMath = (
   ) {
     return false;
   }
-  const after = isAfter(first, e);
-  const anchorOffset = after ? indexInParent(first) : indexInParent(last) + 1;
-  document
-    .getSelection()
-    ?.setBaseAndExtent(parent, anchorOffset, caret.node, caret.offset);
+  const selection = document.getSelection();
+  if (isAfter(first, e)) {
+    // Start inside the SVG rather than just before it, in the parent. Both
+    // take in all of the math, but WebKit paints a selection that starts just
+    // before an inline SVG as if it started at the beginning of the line: it
+    // highlights the text before the math, and tints the SVG under the
+    // math's own highlight.
+    selection?.setBaseAndExtent(first, 0, caret.node, caret.offset);
+  } else {
+    selection?.setBaseAndExtent(
+      parent,
+      indexInParent(last) + 1,
+      caret.node,
+      caret.offset,
+    );
+  }
   return true;
 };
 
