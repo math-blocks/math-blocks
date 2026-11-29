@@ -35,6 +35,14 @@ export const parseHmtx = async (
     );
   }
   const view = new DataView(await blob.arrayBuffer());
+  // 4 bytes per advance width and left side bearing, then 2 per remaining
+  // left side bearing.
+  const size = numberOfHMetrics * 4 + (numGlyphs - numberOfHMetrics) * 2;
+  if (view.byteLength < size) {
+    throw new Error(
+      `Invalid hmtx: table is truncated (${view.byteLength} bytes, needs ${size})`,
+    );
+  }
   const lastAdvance = view.getUint16((numberOfHMetrics - 1) * 4);
 
   return {
