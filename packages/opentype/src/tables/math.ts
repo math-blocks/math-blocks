@@ -91,6 +91,29 @@ const parseConstants = async (
   return mathConstants;
 };
 
+// Offset16 fields for optional subtables are NULL (0) when the subtable is
+// missing. Offset 0 would be the start of the table that holds the offset, so
+// it must not be followed.
+const NULL_OFFSET = 0;
+
+// The size of the MathConstants table: 4 int16/uint16 values, 51
+// MathValueRecords and 1 int16.
+const MATH_CONSTANTS_SIZE = 4 * 2 + 51 * 4 + 2;
+
+// Parses the Coverage table at `base + offset` in `blob`, or returns an empty
+// coverage, which covers no glyphs, if `offset` is NULL. Fonts with no glyphs
+// for a Coverage table may write a NULL offset instead of an empty table.
+const parseOptionalCoverageTable = async (
+  blob: ByteSource,
+  base: number,
+  offset: number,
+): Promise<number[]> => {
+  if (offset === NULL_OFFSET) {
+    return [];
+  }
+  return parseCovergeTable(blob, base + offset);
+};
+
 const parseCovergeTable = async (
   blob: ByteSource,
   offset: number,
@@ -202,6 +225,11 @@ type MathGlyphInfo = {
   ) => MathValueRecord | undefined;
 };
 
+const emptyMathGlyphInfo: MathGlyphInfo = {
+  isExtendedShape: () => false,
+  getItalicCorrection: () => undefined,
+};
+
 const parseMathGlyphInfo = async (
   blob: ByteSource,
   start: number,
@@ -216,18 +244,22 @@ const parseMathGlyphInfo = async (
   const extendedShapeCoverageOffset = view.getUint16(4);
   // const mathKernInfoOffset = view.getUint16(6);
 
-  const italicsCorrectionCoverageOffset = view.getUint16(
-    mathItalicsCorrectionInfoOffset,
-  );
-  const extendedShapeCoverage = await parseCovergeTable(
+  const extendedShapeCoverage = await parseOptionalCoverageTable(
     mathGlyphInfoBlob,
+    0,
     extendedShapeCoverageOffset,
   );
 
-  const italicsCorrectionCoverage = await parseCovergeTable(
-    mathGlyphInfoBlob,
-    mathItalicsCorrectionInfoOffset + italicsCorrectionCoverageOffset,
-  );
+  // With no MathItalicsCorrectionInfo table, no glyph has an italic
+  // correction.
+  const italicsCorrectionCoverage =
+    mathItalicsCorrectionInfoOffset === NULL_OFFSET
+      ? []
+      : await parseOptionalCoverageTable(
+          mathGlyphInfoBlob,
+          mathItalicsCorrectionInfoOffset,
+          view.getUint16(mathItalicsCorrectionInfoOffset),
+        );
 
   const getMathValueRecord = (offset: number): MathValueRecord => {
     return {
@@ -266,12 +298,16 @@ const parseVariants = async (
   const vertGlyphCount = view.getUint16(6);
   const horizGlyphCount = view.getUint16(8);
 
-  const vertGlyphCoverageTable = await parseCovergeTable(
+  // A font with no vertical (or horizontal) constructions may write a NULL
+  // Coverage offset along with a count of 0.
+  const vertGlyphCoverageTable = await parseOptionalCoverageTable(
     variantsBlob,
+    0,
     vertGlyphCoverageOffset,
   );
-  const horizGlyphCoverageTable = await parseCovergeTable(
+  const horizGlyphCoverageTable = await parseOptionalCoverageTable(
     variantsBlob,
+    0,
     horizGlyphCoverageOffset,
   );
 
@@ -321,6 +357,16 @@ const parseVariants = async (
   return variants;
 };
 
+const emptyMathVariants: MathVariants = {
+  minConnectorOverlap: 0,
+  vertGlyphCoverageOffset: NULL_OFFSET,
+  horizGlyphCoverageOffset: NULL_OFFSET,
+  vertGlyphCount: 0,
+  horizGlyphCount: 0,
+  getVertGlyphConstruction: () => null,
+  getHorizGlyphConstruction: () => null,
+};
+
 export type MathTable = {
   readonly constants: MathConstants;
   readonly variants: MathVariants;
@@ -354,27 +400,27 @@ export const parseMATH = async (
     mathVariantsOffset: headerView.getUint16(8),
   };
 
+  // MathConstants has a fixed size, so it doesn't need to end where
+  // MathGlyphInfo starts (which may be NULL, or come before it).
   const constants = await parseConstants(
     blob,
     header.mathConstantsOffset,
-    header.mathGlyphInfoOffset,
+    header.mathConstantsOffset + MATH_CONSTANTS_SIZE,
     unitsPerEm,
   );
 
   // The MathGlyphInfo subtables can be stored anywhere in the MATH table, not
   // only between the MathGlyphInfo and MathVariants offsets. For example,
   // fontTools may place them after MathVariants when it subsets a font.
-  const glyphInfo = await parseMathGlyphInfo(
-    blob,
-    header.mathGlyphInfoOffset,
-    blob.size,
-  );
+  const glyphInfo =
+    header.mathGlyphInfoOffset === NULL_OFFSET
+      ? emptyMathGlyphInfo
+      : await parseMathGlyphInfo(blob, header.mathGlyphInfoOffset, blob.size);
 
-  const variants = await parseVariants(
-    blob,
-    header.mathVariantsOffset,
-    blob.size,
-  );
+  const variants =
+    header.mathVariantsOffset === NULL_OFFSET
+      ? emptyMathVariants
+      : await parseVariants(blob, header.mathVariantsOffset, blob.size);
 
   return {
     constants,
