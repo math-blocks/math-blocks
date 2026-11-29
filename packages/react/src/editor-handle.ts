@@ -1,6 +1,6 @@
 // The imperative handle that MathEditor gives its `ref`, so apps can drive the
 // editor without faking key events: an on-screen keypad, a tutorial, a test or
-// autofill. See https://github.com/math-blocks/math-blocks/issues/950.
+// autofill.
 //
 // Every method runs editor actions or commands (the same ones typing and the
 // keyboard shortcuts run) against the latest state and records the result in
