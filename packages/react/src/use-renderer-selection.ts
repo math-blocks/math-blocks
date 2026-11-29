@@ -160,9 +160,10 @@ const indexInParent = (node: Node): number =>
 /**
  * Selects the page's text from the math to a mouse position outside it, for a
  * drag that starts in the math and ends in the text around it. The selection
- * covers all of the math, from before its first element when the mouse is
- * after it, or from after its last element when the mouse is before it.
- * Returns false when there's no text under the mouse.
+ * covers all of the math: when the mouse is after the math, it starts inside
+ * the first element (not just before it; see below), and when the mouse is
+ * before the math, it starts just after the last element. Returns false when
+ * there's no text under the mouse.
  */
 const selectTextFromMath = (
   elements: readonly Element[],
