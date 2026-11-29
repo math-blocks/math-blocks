@@ -325,5 +325,40 @@ describe('glyphStrokeWidth', () => {
       expect(dimmed[0].getAttribute('stroke')).toEqual('currentColor');
       expectNoSeparateOpacity(svg);
     });
+
+    test('a pending glyph assembly is dimmed as a whole', () => {
+      // Fractions nested deeply enough that the parentheses are built from
+      // Latin Modern's glyph assembly, a group of overlapping parts.
+      let content: Editor.types.CharNode[] = [b.char('1')];
+      for (let i = 0; i < 6; i++) {
+        content = [
+          b.frac([b.char('1')], [b.char('1'), b.char('+'), ...content]),
+        ];
+      }
+      const row = b.row([b.delimited(content, b.char('('), b.char(')', true))]);
+      const svg = renderSvg(
+        <MathRenderer
+          row={row}
+          fontSize={FONT_SIZE}
+          glyphStrokeWidth={STROKE_WIDTH}
+        />,
+        lm,
+      );
+      const dimmed = [...svg.querySelectorAll('*')].filter(
+        (element) => inlineOpacity(element) !== null,
+      );
+      expect(dimmed).toHaveLength(1);
+      const [group] = dimmed;
+      expect(group.tagName).toEqual('g');
+      // The parts are stroked, inside the dimmed group, and have no opacity
+      // of their own, so their overlaps aren't drawn darker.
+      const parts = [...group.querySelectorAll('use')];
+      expect(parts.length).toBeGreaterThan(1);
+      for (const part of parts) {
+        expect(part.getAttribute('stroke')).toEqual('currentColor');
+        expect(inlineOpacity(part)).toBeNull();
+      }
+      expectNoSeparateOpacity(svg);
+    });
   });
 });

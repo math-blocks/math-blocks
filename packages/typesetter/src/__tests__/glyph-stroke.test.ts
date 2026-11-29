@@ -13,7 +13,7 @@ import { typeset } from '../typeset';
 import { MathStyle, RenderMode } from '../enums';
 
 import type { FontData } from '@math-blocks/opentype';
-import type { Context } from '../types';
+import type { Context, HBox, VBox } from '../types';
 import type * as SceneGraph from '../scene-graph';
 
 const b = Editor.builders;
@@ -321,6 +321,80 @@ describe('glyphStrokeWidth', () => {
       expect(gap(typesetWith(row, STROKE_WIDTH))).toBeCloseTo(
         gap(typesetWith(row)),
       );
+    });
+  });
+
+  describe('glyph assemblies', () => {
+    // A box taller than Latin Modern's largest parenthesis, so the parenthesis
+    // is built from its glyph assembly.
+    const tallBox = (context: Context): HBox => ({
+      ...Layout.makeStaticHBox([Layout.makeKern(0)], context),
+      height: 4 * FONT_SIZE,
+      depth: 4 * FONT_SIZE,
+    });
+    const options = { value: 'sum', strict: true } as const;
+
+    const assemblyOf = (glyphStrokeWidth?: number): VBox => {
+      const context = makeContext(glyphStrokeWidth);
+      const delimiter = Layout.makeDelimiter(
+        '(',
+        tallBox(context),
+        options,
+        context,
+      );
+      if (delimiter.type !== 'VBox') {
+        throw new Error('Expected a glyph assembly');
+      }
+      return delimiter;
+    };
+
+    test('the parts are stroked', () => {
+      const parts = assemblyOf(STROKE_WIDTH).content.filter(
+        (node) => node.type === 'Glyph',
+      );
+      expect(parts.length).toBeGreaterThan(1);
+      for (const part of parts) {
+        expect(part.type === 'Glyph' && part.strokeWidth).toEqual(STROKE_WIDTH);
+      }
+    });
+
+    test('the ink is as tall as without the stroke', () => {
+      // The parts' outlines cover the target less the stroke, and the stroke
+      // adds half its width at the top and at the bottom.
+      expect(Layout.vsize(assemblyOf(STROKE_WIDTH))).toBeCloseTo(
+        Layout.vsize(assemblyOf()),
+      );
+    });
+
+    test("each part's baseline is where the font puts it", () => {
+      // The distance between neighbouring parts' baselines, from the top
+      // down: a part's depth, the kern below it and the next part's height.
+      const steps = (box: VBox): number[] => {
+        const result: number[] = [];
+        let pen = 0;
+        let last: number | null = null;
+        for (const node of box.content) {
+          if (node.type === 'Glyph') {
+            pen += Layout.getHeight(node);
+            if (last !== null) {
+              result.push(pen - last);
+            }
+            last = pen;
+            pen += Layout.getDepth(node);
+          } else {
+            pen += Layout.vsize(node);
+          }
+        }
+        return result;
+      };
+      const plain = steps(assemblyOf());
+      const stroked = steps(assemblyOf(STROKE_WIDTH));
+      // The stroked outlines aim slightly shorter, so the joints overlap a
+      // little more, by the stroke spread over the joints.
+      expect(stroked).toHaveLength(plain.length);
+      const shortfall =
+        plain.reduce((a, b) => a + b, 0) - stroked.reduce((a, b) => a + b, 0);
+      expect(shortfall).toBeCloseTo(STROKE);
     });
   });
 
