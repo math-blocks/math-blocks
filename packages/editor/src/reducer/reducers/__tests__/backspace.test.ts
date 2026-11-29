@@ -283,7 +283,7 @@ describe('backspace', () => {
       (_, [anchorPath, anchorOffset, focusPath, focusOffset]) => {
         const state: State = {
           row: withFraction(),
-          selection: SelectionUtils.makeSelection2(
+          selection: SelectionUtils.makeRangeSelection(
             anchorPath,
             anchorOffset,
             focusPath,
@@ -302,7 +302,7 @@ describe('backspace', () => {
     test('a selection from the numerator to the denominator deletes the fraction', () => {
       const state: State = {
         row: withFraction(),
-        selection: SelectionUtils.makeSelection2([3, 0], 1, [3, 1], 1),
+        selection: SelectionUtils.makeRangeSelection([3, 0], 1, [3, 1], 1),
         selecting: false,
       };
 
@@ -317,7 +317,7 @@ describe('backspace', () => {
     test('a selection inside a numerator deletes only from it', () => {
       const state: State = {
         row: withFraction(),
-        selection: SelectionUtils.makeSelection2([3, 0], 3, [3, 0], 1),
+        selection: SelectionUtils.makeRangeSelection([3, 0], 3, [3, 0], 1),
         selecting: false,
       };
 
