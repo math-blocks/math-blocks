@@ -113,11 +113,11 @@ export const QUADRATIC_STEPS: readonly Step[] = [
     run: (editor) => editor.moveDown(),
   },
   {
-    code: `editor.select(makeSelection2([${RADICAND_PATH.join(',')}], 0, [${RADICAND_PATH.join(',')}], ${RADICAND_LENGTH}))`,
+    code: `editor.select(makeRangeSelection([${RADICAND_PATH.join(',')}], 0, [${RADICAND_PATH.join(',')}], ${RADICAND_LENGTH}))`,
     note: 'Select the discriminant, b² − 4ac, by its path in the formula.',
     run: (editor) =>
       editor.select(
-        Editor.SelectionUtils.makeSelection2(
+        Editor.SelectionUtils.makeRangeSelection(
           RADICAND_PATH,
           0,
           RADICAND_PATH,

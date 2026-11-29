@@ -95,7 +95,7 @@ test('the script builds the quadratic formula', () => {
       "editor.insert('a')  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  [2,1]:2",
       "editor.moveUp()  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  [2,0]:2",
       "editor.moveDown()  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  [2,1]:2",
-      "editor.select(makeSelection2([2,0,3,1], 0, [2,0,3,1], 6))  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  [2,0,3,1]:0..[2,0,3,1]:6",
+      "editor.select(makeRangeSelection([2,0,3,1], 0, [2,0,3,1], 6))  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  [2,0,3,1]:0..[2,0,3,1]:6",
       "editor.moveToEnd('top')  →  x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}  []:3",
     ]
   `);
