@@ -41,6 +41,13 @@
       "source": "texgyretermes-math.otf",
       "letter": "F",
       "license": "GUST-Font-License"
+    },
+    {
+      "name": "Pennstander Math",
+      "folder": "pennstander-math",
+      "source": "PennstanderMath-Regular.otf",
+      "letter": "G",
+      "license": "OFL-1.1"
     }
   ]
 }
