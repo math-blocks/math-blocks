@@ -5,9 +5,8 @@
 // view. See https://github.com/math-blocks/math-blocks/issues/904.
 //
 // The "scroller" is the <div> inside the editor that wraps the math's <svg>.
-// With overflow: 'scroll' it has `overflow-x: auto`, so it's the element that
-// scrolls; its scrollLeft is how far the math is scrolled. With
-// overflow: 'visible' it's a plain <div> that never scrolls.
+// It has `overflow-x: auto`, so it's the element that scrolls; its scrollLeft
+// is how far the math is scrolled.
 //
 // jsdom doesn't lay anything out, so these tests give the editor's scroller a
 // width and a working scrollLeft. Every bounding box is at (0, 0), so
@@ -214,8 +213,8 @@ describe('getCursorMargin', () => {
   });
 });
 
-describe('MathEditor overflow', () => {
-  test("scrolls inside the editor's box by default", () => {
+describe('MathEditor markup', () => {
+  test("scrolls inside the editor's box", () => {
     const { editor, scroller } = setup();
     expect(scroller).not.toBe(editor);
     // CSS module class names look like _scroll_5ca723.
@@ -223,11 +222,22 @@ describe('MathEditor overflow', () => {
     expect(scroller.className).toMatch(/_scroller_/);
   });
 
-  test("grows with overflow: 'visible'", () => {
-    const { editor, scroller } = setup({ overflow: 'visible' });
-    expect(editor.className).not.toMatch(/_scroll_/);
-    expect(scroller.className).toBe('');
-    expect(scroller.hasAttribute('tabindex')).toBe(false);
+  test("adds `className` to the editor's box", () => {
+    // e.g. a class that sets the editor's max-width.
+    const { editor } = setup({ className: 'app-narrow' });
+    expect(editor.classList.contains('app-narrow')).toBe(true);
+    expect(editor.className).toMatch(/_scroll_/);
+  });
+
+  test('clicking the editor focuses its hidden input', () => {
+    const { editor } = setup();
+    const input = found(editor.querySelector('input'));
+    act(() => input.blur());
+    expect(document.activeElement).not.toBe(input);
+    act(() => {
+      fireEvent.click(editor);
+    });
+    expect(document.activeElement).toBe(input);
   });
 
   test("keeps an editable editor's scrolling <div> out of the tab order", () => {
@@ -410,18 +420,11 @@ describe('MathEditor scroll to cursor', () => {
     expect(scroller.scrollLeft).toBeGreaterThan(at64);
     expectCursorInView();
   });
-
-  test("doesn't scroll with overflow: 'visible', but reports the cursor", () => {
-    const { scroller, press, cursor } = setup({ overflow: 'visible' });
-    press('End', { ctrlKey: true });
-    expect(scroller.scrollLeft).toBe(0);
-    expect(cursor().left).toBeGreaterThan(WIDTH);
-  });
 });
 
 describe('onCursorMove', () => {
   test("reports the cursor's box in the viewport", () => {
-    const { press, cursor, svg } = setup({ overflow: 'visible' });
+    const { press, cursor, svg } = setup();
     const bounds = { x: 1000, y: 500, width: 0, height: 0 };
     vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
       ...bounds,

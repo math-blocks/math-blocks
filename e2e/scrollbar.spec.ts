@@ -17,7 +17,7 @@ test.skip(
   'Only Chromium can be made to show classic scrollbars',
 );
 
-// The editor in the demo's overflow: 'scroll' section, and the <div> inside
+// The editor in the demo's first section, and the <div> inside
 // it that scrolls the math (the SVG's parent).
 const scrollingEditor = (page: Page): Locator =>
   page
