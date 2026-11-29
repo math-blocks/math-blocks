@@ -879,7 +879,8 @@ const parseCharset = async (
 
   // Charset is a mapping between GID and SID.  The SID can then be used to
   // get the name of a glyph.
-  const charset: Record<number, number> = {};
+  // GID 0 is always '.notdef' (SID 0) and isn't stored in the charset.
+  const charset: Record<number, number> = { 0: 0 };
 
   if (format === 0) {
     let gid = 1;
