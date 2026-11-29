@@ -324,6 +324,45 @@ describe('glyphStrokeWidth', () => {
     });
   });
 
+  describe('table rules', () => {
+    // A 1x2 table whose second row has a border above it.
+    const tableRow = (): Editor.types.CharRow =>
+      b.row([
+        {
+          ...b.table([b.row(chars('x')), b.row(chars('y'))], 1, 2),
+          rowStyles: [null, { border: 'top' }],
+        },
+      ]);
+
+    test('a row border thickens by the stroke', () => {
+      const [plain] = linesOf(typesetWith(tableRow()));
+      const [stroked] = linesOf(typesetWith(tableRow(), STROKE_WIDTH));
+      expect(plain).toBeDefined();
+      expect(stroked.thickness).toBeCloseTo(plain.thickness + STROKE);
+    });
+  });
+
+  describe('cancel lines', () => {
+    const cancelled = (text: string, id: number): Editor.types.CharAtom[] =>
+      chars(text).map((atom) => ({ ...atom, style: { cancel: id } }));
+
+    test('a cancel line at the end of a row thickens by the stroke', () => {
+      const row = b.row([...chars('a+'), ...cancelled('x', 1)]);
+      const [plain] = linesOf(typesetWith(row));
+      const [stroked] = linesOf(typesetWith(row, STROKE_WIDTH));
+      expect(plain).toBeDefined();
+      expect(stroked.thickness).toBeCloseTo(plain.thickness + STROKE);
+    });
+
+    test('a cancel line followed by more of the row thickens by the stroke', () => {
+      const row = b.row([...cancelled('x', 1), ...chars('+a')]);
+      const [plain] = linesOf(typesetWith(row));
+      const [stroked] = linesOf(typesetWith(row, STROKE_WIDTH));
+      expect(plain).toBeDefined();
+      expect(stroked.thickness).toBeCloseTo(plain.thickness + STROKE);
+    });
+  });
+
   describe('the cursor', () => {
     const { makeSelection } = Editor.SelectionUtils;
 

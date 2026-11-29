@@ -1077,3 +1077,73 @@ describe("placeholders for characters the font can't draw", () => {
     ).toMatchSVGSnapshot();
   });
 });
+
+// The glyphStrokeWidth prop strokes each glyph's outline to make thin fonts
+// look bolder. See https://github.com/math-blocks/math-blocks/issues/1009.
+describe('glyph stroke', () => {
+  beforeEach(() => {
+    // Mock getId() so that we can have stable ids between tests.
+    let i = 0;
+    vi.spyOn(Core, 'getId').mockImplementation(() => {
+      return i++;
+    });
+  });
+
+  const GLYPH_STROKE_WIDTH = 0.015;
+
+  test('latin modern equation with a fraction and a root', async () => {
+    const fontData = await lmFontLoader();
+    expect(
+      <FontDataContext.Provider value={fontData}>
+        <MathRenderer
+          row={Tex.parse('x^2+2xy+y^2=\\frac{a+b}{\\sqrt{c}}')}
+          fontSize={60}
+          glyphStrokeWidth={GLYPH_STROKE_WIDTH}
+        />
+      </FontDataContext.Provider>,
+    ).toMatchSVGSnapshot();
+  });
+
+  // Pending glyphs are dimmed as a whole, with their opacity on the element
+  // that draws both the fill and the stroke.
+  test('latin modern pending glyph and pending tall delimiter', async () => {
+    const fontData = await lmFontLoader();
+    const node = row([
+      glyph('x'),
+      glyph('+'),
+      glyph('2', true),
+      glyph('+'),
+      Editor.builders.delimited(
+        [Editor.builders.frac([glyph('1')], [glyph('y')])],
+        glyph('('),
+        glyph(')', true),
+      ),
+    ]);
+    expect(
+      <FontDataContext.Provider value={fontData}>
+        <MathRenderer
+          row={node}
+          fontSize={60}
+          renderMode={Typesetter.RenderMode.Dynamic}
+          glyphStrokeWidth={GLYPH_STROKE_WIDTH}
+        />
+      </FontDataContext.Provider>,
+    ).toMatchSVGSnapshot();
+  });
+
+  test('latin modern pending placeholder', async () => {
+    // Only the base subset, so θ renders as a placeholder.
+    const font = await loadFontSubsets([], readSubset('latin-modern-math'));
+    const fontData = getFontData(font, 'LM-Math');
+    const node = row([glyph('x'), glyph('+'), glyph('θ', true)]);
+    expect(
+      <FontDataContext.Provider value={fontData}>
+        <MathRenderer
+          row={node}
+          fontSize={60}
+          glyphStrokeWidth={GLYPH_STROKE_WIDTH}
+        />
+      </FontDataContext.Provider>,
+    ).toMatchSVGSnapshot();
+  });
+});

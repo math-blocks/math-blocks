@@ -298,7 +298,9 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
           y1: cancelRegion.yMax,
           x2: cancelRegion.xMax,
           y2: cancelRegion.yMin,
-          thickness: 5,
+          // Like the cancel line at the end of the row, this thickens by the
+          // glyph stroke to match the stroked glyphs it crosses.
+          thickness: 5 + stroke,
           style: {},
         });
         cancelRegion = null;
@@ -474,7 +476,10 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   // it narrows `cancelRegion` to `null` here. Widen it again.
   const lastCancelRegion = cancelRegion as CancelRegion | null;
   if (lastCancelRegion !== null && layer === 'content') {
-    const thickness = fontSize * font.math.constants.fractionRuleThickness;
+    // A rule, so it thickens by the glyph stroke, as fraction bars do; see
+    // Layout.ruleThickness.
+    const thickness =
+      fontSize * font.math.constants.fractionRuleThickness + stroke;
     children.push({
       type: 'line',
       x1: lastCancelRegion.xMin,

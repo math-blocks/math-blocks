@@ -104,19 +104,26 @@ const getStroke = (glyph: {
   readonly size: number;
 }): number => (glyph.strokeWidth ?? 0) * glyph.size;
 
-// The attributes that stroke a glyph's outline in its own colour. `scale` is
-// the scale the outline is drawn at, since the stroke is scaled with it: the
-// stroke is `stroke / scale` wide in the outline's own units. Glyphs without a
-// stroke get no attributes at all, so they render exactly as before.
+// The width of the stroke around a glyph's outline in font units, the units
+// the outline is drawn in before it's scaled to the glyph's size. It's worked
+// out from the em fraction rather than by dividing the stroke in pixels by the
+// scale, which would give widths like 14.999999999999998.
+const getStrokeInFontUnits = (
+  glyph: { readonly strokeWidth?: number },
+  font: OpenType.Font,
+): number => (glyph.strokeWidth ?? 0) * font.head.unitsPerEm;
+
+// The attributes that stroke a glyph's outline in its own colour. `width` is in
+// the outline's own units, since the stroke is scaled with the outline. Glyphs
+// without a stroke get no attributes at all, so they render exactly as before.
 const glyphStrokeProps = (
-  stroke: number,
-  scale: number,
+  width: number,
   fill: string | undefined,
 ): GlyphStrokeProps =>
-  stroke > 0
+  width > 0
     ? {
         stroke: fill ?? 'currentColor',
-        strokeWidth: stroke / scale,
+        strokeWidth: width,
         strokeLinejoin: 'round',
       }
     : NO_STROKE;
@@ -215,7 +222,8 @@ const drawPlaceholderGlyph = (
 
   // The "?", scaled down and centred in the box.
   const mark = font.getGlyphMetrics(glyph.glyphID);
-  const markScale = scale * 0.7;
+  const MARK_SIZE = 0.7;
+  const markScale = scale * MARK_SIZE;
   const markX = left + width / 2 - (mark.bearingX + mark.width / 2) * markScale;
   const markY =
     top + height / 2 + (mark.bearingY - mark.height / 2) * markScale;
@@ -239,7 +247,10 @@ const drawPlaceholderGlyph = (
       />
       <path
         fill={style.fill}
-        {...glyphStrokeProps(glyphStroke, markScale, style.fill)}
+        {...glyphStrokeProps(
+          getStrokeInFontUnits(glyph, font) / MARK_SIZE,
+          style.fill,
+        )}
         d={getPath(font, glyph.glyphID)}
         transform={glyphTransform(markX, markY, markScale)}
       />
@@ -271,7 +282,7 @@ const drawGlyph = (
     <use
       key={key}
       fill={style.fill}
-      {...glyphStrokeProps(stroke, scale, style.fill)}
+      {...glyphStrokeProps(getStrokeInFontUnits(glyph, font), style.fill)}
       id={elementId(glyph.id)}
       style={glyph.pending ? PENDING_STYLE : undefined}
       aria-hidden="true"
@@ -302,7 +313,10 @@ const drawInterpolatedGlyph = (
     <path
       key={key}
       fill={style.fill}
-      {...glyphStrokeProps(stroke, scale, style.fill)}
+      {...glyphStrokeProps(
+        getStrokeInFontUnits(interpolatedGlyph, font),
+        style.fill,
+      )}
       id={elementId(interpolatedGlyph.id)}
       style={interpolatedGlyph.pending ? PENDING_STYLE : undefined}
       aria-hidden="true"
