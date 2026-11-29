@@ -2,12 +2,13 @@
 
 Small subsets of two variable math fonts with TrueType (`glyf`) outlines, for
 the tests in `truetype.test.ts` and the `gvar` tests that build on them.
+`↔` is there because its variations use intermediate regions.
 fontTools' values for them are written in the tests themselves.
 
 | File | Made from | Glyphs |
 | --- | --- | --- |
 | `pennstander-math-vf-subset.ttf` | `PennstanderMathVF.ttf` from [juliusross1/Pennstander](https://github.com/juliusross1/Pennstander) at `994a1cd` | `x`, `(`, `)`, `∫`, and their size variants and assembly parts (39) |
-| `somerville-math-vf-subset.ttf` | `SomervilleMathVF.ttf` from [juliusross1/Somerville](https://github.com/juliusross1/Somerville) at `06518c0` | `x`, `π`, `9`, `:` and the glyphs they're built from (10), including three composite glyphs |
+| `somerville-math-vf-subset.ttf` | `SomervilleMathVF.ttf` from [juliusross1/Somerville](https://github.com/juliusross1/Somerville) at `06518c0` | `x`, `π`, `9`, `:`, `↔` and the glyphs they're built from (12), including three composite glyphs |
 
 Both keep `fvar`, `avar`, `gvar` and `MATH`. They drop hinting, `GSUB`, `GPOS`,
 `GDEF` and the vertical metrics, `fvar`'s named instances, and every `name`
@@ -55,5 +56,5 @@ def make(source, text, out):
     font.save(out)
 
 make('PennstanderMathVF.ttf', 'x(∫', 'pennstander-math-vf-subset.ttf')
-make('SomervilleMathVF.ttf', 'π9:x', 'somerville-math-vf-subset.ttf')
+make('SomervilleMathVF.ttf', 'π9:x↔', 'somerville-math-vf-subset.ttf')
 ```

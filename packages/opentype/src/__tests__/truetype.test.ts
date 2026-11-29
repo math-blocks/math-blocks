@@ -521,9 +521,11 @@ const SOMERVILLE_GLYPHS: GlyphRow[] = [
   [4, 'nine', 606, 39, '58b13ca262df4df7'], // composite: six, rotated 180°
   [5, 'period', 314, 10, 'b12874ec8238b535'],
   [6, 'colon', 336, 20, '3107a433d72f412d'], // composite: period twice
-  [7, 'GL_piitalic_leftstem', 665, 21, '33156179631eeaab'],
-  [8, 'GL_piitalic_rightstem', 665, 20, '7965ce938d4c51b0'],
-  [9, 'GL_piitalic_top', 665, 18, 'f7c8164bf7b9caa5'],
+  [7, 'arrowboth', 1200, 49, '97bdd3f89a505441'],
+  [8, 'arrowright.rgt', 340, 23, '476e4b87347ec9e8'],
+  [9, 'GL_piitalic_leftstem', 665, 21, '33156179631eeaab'],
+  [10, 'GL_piitalic_rightstem', 665, 20, '7965ce938d4c51b0'],
+  [11, 'GL_piitalic_top', 665, 18, 'f7c8164bf7b9caa5'],
 ];
 
 const formatNumber = (value: number): string =>
@@ -690,6 +692,6 @@ describe('createTrueTypeGlyphs', () => {
 
   test('rejects glyph IDs out of range', async () => {
     const glyphs = await load(SOMERVILLE);
-    expect(() => glyphs.getGlyph(10)).toThrow('Glyph 10 is out of range');
+    expect(() => glyphs.getGlyph(12)).toThrow('Glyph 12 is out of range');
   });
 });
