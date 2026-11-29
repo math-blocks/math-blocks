@@ -1,0 +1,13 @@
+{
+  // Typechecks the TypeScript half of scripts/check-font.py and its test.
+  "extends": "../../packages/tsconfig-base.json",
+  "include": ["*.ts", "__tests__/**/*"],
+  "compilerOptions": {
+    "outDir": "out",
+    "rootDir": ".",
+    "tsBuildInfoFile": "../../.buildcache/check-font.tsbuildinfo",
+  },
+  "references": [
+    {"path": "../../packages/opentype"}
+  ]
+}

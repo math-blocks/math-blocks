@@ -42,6 +42,7 @@
     "prepublishOnly": "pnpm build",
     "build": "tsdown",
     "check-dist-types": "node scripts/check-dist-types/check.mjs",
+    "check-font": "python3 scripts/check-font.py",
     "build-demo": "vite build",
     "build-demo-ci": "vite build --base=/math-blocks/",
     "typecheck": "tsc -b -v --emitDeclarationOnly tsconfig.json",

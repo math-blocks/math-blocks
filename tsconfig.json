@@ -12,6 +12,7 @@
     {"path": "./packages/semantic"},
     {"path": "./packages/solver"},
     {"path": "./packages/tex"},
-    {"path": "./packages/typesetter"}
+    {"path": "./packages/typesetter"},
+    {"path": "./scripts/check-font"}
   ]
 }
