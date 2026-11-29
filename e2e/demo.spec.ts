@@ -172,6 +172,36 @@ test.describe('editor', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a selection is highlighted in the page’s own ::selection color', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const editor = mathEditor(page);
+    await expect(editor.locator('use').first()).toBeAttached();
+    // A color for selected text inside the editor, as a page would set one
+    // for an input.
+    await page.addStyleTag({
+      content:
+        '[role="textbox"] ::selection { background: rgba(255, 170, 0, 0.45); }',
+    });
+
+    await editor.click();
+    // The editor's Mod is Cmd when the browser says it's on a Mac; see the
+    // Mod+Z test above.
+    const mod = (await page.evaluate(() =>
+      /mac/i.test(navigator.platform + navigator.userAgent),
+    ))
+      ? 'Meta'
+      : 'Control';
+    await page.keyboard.press(`${mod}+a`);
+
+    // The selection's highlight, which unlike the cursor has no class.
+    const highlight = editor.locator('svg rect:not([class])').first();
+    await expect(highlight).toHaveAttribute('fill', 'rgba(255, 170, 0, 0.45)');
+    expect(errors).toEqual([]);
+  });
+
   test('Mod+Z undoes typing and Mod+Shift+Z redoes it', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/editor');

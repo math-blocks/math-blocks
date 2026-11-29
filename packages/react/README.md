@@ -127,6 +127,15 @@ selection, in one undo step. Delimiters around the whole text, such as
 that isn't TeX the parser understands changes nothing, and a read-only editor
 can't be pasted into.
 
+### Selection color
+
+A selection is highlighted in the page's `::selection` background color,
+where the page sets one, the way selected text in an input is, and in the
+system's `Highlight` color otherwise. A rule for the editor alone, e.g.
+`.my-editor ::selection { background: … }` with `className="my-editor"`,
+works too. The color is read when the selection starts. Pass
+`selectionColor` to use a color of your own instead.
+
 ### Keyboard shortcuts
 
 `MathEditor` has keyboard shortcuts that follow the platform's own text
