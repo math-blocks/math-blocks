@@ -10,7 +10,8 @@ import {
   readSingleSubstitution,
 } from '../tables/gsub';
 import type { GsubTable } from '../tables/gsub';
-import { ASSETS } from '../test-util';
+import { ASSETS, loadVariableGlyphs } from '../test-util';
+import { glyphRowsToSvg } from './glyph-svg';
 import { Writer } from './binary-writer';
 
 const readGsub = async (file: string): Promise<GsubTable> => {
@@ -739,5 +740,87 @@ describe('dtls, for dotless i and j', () => {
     // fontTools: every font's ssty lookups are LookupType 3.
     const gsub = await readGsub('STIX2Math.otf');
     expect(gsub.getSingleSubstitutions('ssty').size).toEqual(0);
+  });
+});
+
+// The glyphs that rvrn swaps in each font, drawn at locations on both sides
+// of its feature variations' boundaries, as an SVG file that GitHub shows as
+// an image. Each row substitutes the glyphs through rvrn at its location,
+// then varies them there with gvar, so a swapped design shows up as a
+// change of shape from the row before. The comparisons with fontTools above
+// are what check the substitutions; these show what they look like.
+describe('SVG snapshots of rvrn', () => {
+  test.each([
+    {
+      file: 'PennstanderMathVF.ttf',
+      name: 'pennstander-math',
+      unitsPerEm: 2000,
+      axes: ['wght', 'MWGT', 'MLNT'],
+      // dollar.ss06, ⨋, ⊎ and ℚ, which swap from wght 0.5, 0.625 and 0.75.
+      glyphIDs: [6274, 888, 603, 2226],
+      rows: [
+        { coords: [0.49, 0, 0] },
+        { coords: [0.5, 0, 0] },
+        { coords: [0.625, 0, 0] },
+        { coords: [0.75, 0, 0] },
+        { coords: [1, 0, 0] },
+      ],
+    },
+    {
+      file: 'SomervilleMathVF.ttf',
+      name: 'somerville-math',
+      unitsPerEm: 1240,
+      axes: [
+        'wdth',
+        'wght',
+        'MGHT',
+        'opsz',
+        'STYA',
+        'STYB',
+        'ARLN',
+        'ARHD',
+        'INSL',
+      ],
+      // K, g, m, w, 𝑔, 𝑤 and 𝑧.
+      glyphIDs: [14, 36, 44, 54, 190, 205, 208],
+      rows: [
+        // The default glyphs as stored, before rvrn swaps any of them.
+        { coords: [0, 0, 0, 0, 0, 0, 0, 0, 0], withoutRvrn: true },
+        { coords: [0, 0, 0, 0, 0, 0, 0, 0, 0] },
+        { coords: [0, 0, 0, 0.2, 0, 0, 0, 0, 0] },
+        { coords: [0.05, 0.7, 0, 0.2, 0, 0, 0, 0, 0] },
+        { coords: [0, 0.5, 0, 0.5, 0, 0, 0, 0, 0] },
+        { coords: [0, 0, 0, 0.5, 0, 0, 0, 0, 0] },
+      ],
+    },
+  ])('$file', async ({ file, name, unitsPerEm, axes, glyphIDs, rows }) => {
+    const gsub = await readGsub(file);
+    const { variable } = await loadVariableGlyphs(file);
+    const fontSize = unitsPerEm * 0.06;
+    const svgRows = rows.map(({ coords, withoutRvrn = false }) => {
+      const location =
+        coords
+          .flatMap((coord, i) => (coord === 0 ? [] : [`${axes[i]} ${coord}`]))
+          .join(', ') || 'default';
+      const record = gsub.findFeatureVariation(coords);
+      const label = withoutRvrn
+        ? `${location}, without rvrn`
+        : `${location}: ${record === -1 ? 'no record' : `record ${record}`}`;
+      return {
+        label,
+        glyphs: glyphIDs.map((glyphID) =>
+          variable.getGlyph(
+            withoutRvrn ? glyphID : gsub.substitute('rvrn', glyphID, coords),
+            coords,
+          ),
+        ),
+      };
+    });
+    // Wide enough for the longest label.
+    const labelWidth =
+      Math.max(...svgRows.map((row) => row.label.length)) * fontSize * 0.55;
+    await expect(
+      glyphRowsToSvg(svgRows, { labelWidth, fontSize }),
+    ).toMatchFileSnapshot(`__snapshots__/gsub-rvrn-${name}.svg`);
   });
 });
