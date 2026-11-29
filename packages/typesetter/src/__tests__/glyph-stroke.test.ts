@@ -323,4 +323,63 @@ describe('glyphStrokeWidth', () => {
       );
     });
   });
+
+  describe('the cursor', () => {
+    const { makeSelection } = Editor.SelectionUtils;
+
+    const cursorScene = (
+      row: Editor.types.CharRow,
+      glyphStrokeWidth?: number,
+    ): SceneGraph.Scene =>
+      typeset(
+        row,
+        {
+          ...makeContext(glyphStrokeWidth),
+          renderMode: RenderMode.Dynamic,
+          selection: makeSelection([], 0),
+        },
+        { showCursor: true },
+      );
+
+    // The cursor's top and bottom relative to the row's baseline, which is
+    // where the row's group is.
+    const cursorExtent = (
+      scene: SceneGraph.Scene,
+    ): { readonly top: number; readonly bottom: number } => {
+      const { cursor } = scene;
+      if (!cursor) {
+        throw new Error('No cursor');
+      }
+      return {
+        top: cursor.y - scene.content.y,
+        bottom: cursor.y + cursor.height - scene.content.y,
+      };
+    };
+
+    test('grows by half the stroke at the top and at the bottom', () => {
+      const row = b.row(chars('x+1'));
+      const plain = cursorExtent(cursorScene(row));
+      const stroked = cursorExtent(cursorScene(row, STROKE_WIDTH));
+      expect(stroked.top).toBeCloseTo(plain.top - STROKE / 2);
+      expect(stroked.bottom).toBeCloseTo(plain.bottom + STROKE / 2);
+    });
+
+    test('is the same height as the drawn cursor', () => {
+      const scene = cursorScene(b.row(chars('x+1')), STROKE_WIDTH);
+      const drawn = flatten(scene.selection).find(
+        (node) => node.type === 'rect' && node.className === 'blink',
+      );
+      expect(drawn?.type === 'rect' && drawn.height).toBeCloseTo(
+        scene.cursor?.height ?? NaN,
+      );
+    });
+
+    test('stays inside the bounds of an empty row', () => {
+      const scene = cursorScene(b.row([]), STROKE_WIDTH);
+      const { bounds } = scene.content;
+      const cursor = cursorExtent(scene);
+      expect(cursor.top).toBeGreaterThanOrEqual(-bounds.height - 1e-9);
+      expect(cursor.bottom).toBeLessThanOrEqual(bounds.depth + 1e-9);
+    });
+  });
 });

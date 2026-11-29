@@ -119,14 +119,19 @@ const ensureMinDepthAndHeight = (dim: Mutable<Dim>, context: Context): void => {
 
   // This assumes that parenMetrics.height < font.head.unitsPerEm
   const overshoot = (font.head.unitsPerEm - parenMetrics.height) / 2;
+  // The cursor grows by half the glyph stroke at the top and at the bottom;
+  // see processHBox.
+  const stroke = Layout.glyphStrokeForContext(context);
 
   const depth =
     ((parenMetrics.height - parenMetrics.bearingY + overshoot) * fontSize) /
-    font.head.unitsPerEm;
+      font.head.unitsPerEm +
+    stroke / 2;
   dim.depth = Math.max(dim.depth, depth);
 
   const height =
-    ((parenMetrics.bearingY + overshoot) * fontSize) / font.head.unitsPerEm;
+    ((parenMetrics.bearingY + overshoot) * fontSize) / font.head.unitsPerEm +
+    stroke / 2;
   dim.height = Math.max(dim.height, height);
 };
 
@@ -400,6 +405,7 @@ export const typeset = (
   const { selection } = context;
   return processBox(box, context.fontData, {
     ...options,
+    glyphStrokeWidth: context.glyphStrokeWidth,
     selectionFocus:
       selection && isFocusBeforeAnchor(selection) ? 'start' : 'end',
   });
