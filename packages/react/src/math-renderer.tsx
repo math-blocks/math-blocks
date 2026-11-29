@@ -9,7 +9,7 @@ import { useMissingGlyphs } from './use-missing-glyphs';
 import SceneRenderer from './scene-renderer';
 import { HiddenMathml } from './editor-mathml';
 import { useRendererSelection } from './use-renderer-selection';
-import { useNativeSelection } from './native-selection';
+import { useNativeSelection, useSelectionColor } from './native-selection';
 
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
 
@@ -27,6 +27,10 @@ type Props = {
   readonly renderMode?: Typesetter.RenderMode;
   // Draws this selection, in place of any the user makes.
   readonly selection?: Editor.Selection;
+  // The color to highlight selected math with. By default, it's the page's
+  // ::selection background, where the page sets one, so that the math looks
+  // like selected text, and the system's Highlight color otherwise.
+  readonly selectionColor?: string;
 
   // Whether the user can select the math by dragging across it. Defaults to
   // true. Turn it off for math that's decorative or part of a control.
@@ -109,6 +113,15 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       props.row.children.length > 0;
     const selection =
       props.selection ?? (highlighted ? undefined : userSelection.selection);
+    // Any highlight, of the math in a text selection or of a selection inside
+    // the math, is in the selectionColor prop if it's given, or else the
+    // page's ::selection color, so that it looks like selected text.
+    const pageColor = useSelectionColor(
+      svgRef,
+      props.selectionColor === undefined &&
+        (highlighted || selection !== undefined),
+    );
+    const highlightColor = props.selectionColor ?? pageColor;
 
     const context: Typesetter.Context = {
       fontData: fontData,
@@ -123,7 +136,10 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       recordMissingGlyph,
     };
 
-    const options = { showCursor: props.showCursor, debug: true };
+    const options: Typesetter.Options = {
+      showCursor: props.showCursor,
+      selectionColor: highlightColor,
+    };
 
     const scene = Typesetter.typeset(props.row, context, options);
 
@@ -144,7 +160,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
           scene={scene}
           showHitboxes={showHitboxes}
           accessibilityHidden={true}
-          highlighted={highlighted}
+          highlight={highlighted ? highlightColor : undefined}
           onMouseDown={userSelection.onMouseDown}
           onDoubleClick={userSelection.onDoubleClick}
           style={{

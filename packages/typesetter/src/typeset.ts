@@ -373,6 +373,9 @@ const canBeUnary = (char: string): boolean => {
 
 export type Options = {
   readonly showCursor?: boolean;
+  // The color a selection is highlighted with. Defaults to the system's
+  // Highlight color.
+  readonly selectionColor?: string;
 };
 
 // Whether a selection's focus comes before its anchor, i.e. whether the user

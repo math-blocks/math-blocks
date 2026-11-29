@@ -428,10 +428,10 @@ type Props = {
   // Hides the whole SVG from assistive technology, for when the page provides
   // its own accessible alternative, such as MathRenderer's hidden MathML.
   readonly accessibilityHidden?: boolean;
-  // Highlights the whole SVG, as selected text is highlighted. It covers the
-  // padding at either side of the math too, so that the highlight meets the
-  // highlight of selected text next to it.
-  readonly highlighted?: boolean;
+  // A color to highlight the whole SVG with, as selected text is highlighted.
+  // It covers the padding at either side of the math too, so that the
+  // highlight meets the highlight of selected text next to it.
+  readonly highlight?: string;
 
   readonly onMouseDown?: React.MouseEventHandler<SVGSVGElement>;
   readonly onDoubleClick?: React.MouseEventHandler<SVGSVGElement>;
@@ -443,7 +443,7 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
     style,
     showHitboxes,
     accessibilityHidden,
-    highlighted,
+    highlight,
     onMouseDown,
     onDoubleClick,
   } = props;
@@ -511,13 +511,13 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
             selection as it is, as browsers do, but jsdom moves the end of
             the selection into the SVG, so nothing is selected any more. In
             the group, the highlight doesn't touch the SVG's children. */}
-        {highlighted && (
+        {highlight !== undefined && (
           <rect
             x={-padding}
             y={-round(yAdjust)}
             width={width + CURSOR_WIDTH}
             height={height}
-            fill="Highlight"
+            fill={highlight}
           />
         )}
         {/* The selection layer is empty when nothing is selected and there's
