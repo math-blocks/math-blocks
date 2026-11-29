@@ -2,7 +2,7 @@ import * as Editor from '@math-blocks/editor';
 import type { Mutable } from 'utility-types';
 
 import * as Layout from '../layout';
-import { MathStyle, RadicalDegreeAlgorithm } from '../enums';
+import { MathStyle } from '../enums';
 
 import type { Context, HBox } from '../types';
 
@@ -71,38 +71,28 @@ export const typesetRoot = (
       Math.max(0, -afterDegreeKern.size - degree.width),
     );
 
-    // This follows the instructions from 3.3.3.3 describing the alphabetic
-    // baseline of the index.
-    // https://mathml-refresh.github.io/mathml-core/#root-with-index
+    // Raise the bottom of the degree above the bottom of the surd by
+    // `radicalDegreeBottomRaisePercent` of the surd's height plus depth. The
+    // OpenType spec defines the constant "in proportion to the height
+    // (ascender + descender) of the radical sign", and MathML Core and TeX
+    // measure it from the bottom of the radical in the same way.
+    // https://w3c.github.io/mathml-core/#root-with-index
     //
-    // NOTE: This doesn't account for an index with a large descender, but
-    // neither does TeX's layout algorithm.  Most of the the time the index
-    // is a single number or `n`, neither of whcih have a descender.
+    // NOTE: This places the degree's baseline, not its bottom, so it doesn't
+    // account for an index with a large descender, but neither does TeX's
+    // layout algorithm. Most of the time the index is a single number or `n`,
+    // neither of which have a descender.
+    //
+    // `context.radicalDegreeAlgorithm` used to pick between this and measuring
+    // from the surd's baseline by a percentage of its height, which put the
+    // degree too high. Both of its values now use this layout.
     const degreeBottomRaisePercent =
       constants.radicalDegreeBottomRaisePercent / 100;
 
-    // We default to MathML/Word beahavior since that's what most fonts
-    // seem to use.
-    const algorithm =
-      context.radicalDegreeAlgorithm ?? RadicalDegreeAlgorithm.MathML;
-
-    switch (algorithm) {
-      case RadicalDegreeAlgorithm.OpenType:
-        degree.shift =
-          shift - // match shift of surdHBox
-          // The OpenType spec says `radicalDegreeBottomRaisePercent` is
-          // with respect to the ascender of the radical glyph.
-          degreeBottomRaisePercent * surd.height;
-        break;
-      case RadicalDegreeAlgorithm.MathML:
-        degree.shift =
-          shift + // match shift of surdHBox
-          surd.depth - // align the index to the bottom of surdHBox
-          // The MathML Core spec says `radicalDegreeBottomRaisePercent`
-          // is with respect to the height of the radical glyph.
-          degreeBottomRaisePercent * Layout.vsize(surd);
-        break;
-    }
+    degree.shift =
+      shift + // match shift of surdHBox
+      surd.depth - // align the index to the bottom of surdHBox
+      degreeBottomRaisePercent * Layout.vsize(surd);
 
     root = Layout.makeStaticHBox(
       [beforeDegreeKern, degree, afterDegreeKern, surd, radicalWithRule],
