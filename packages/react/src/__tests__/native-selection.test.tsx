@@ -21,7 +21,7 @@ import * as Typesetter from '@math-blocks/typesetter';
 
 import MathRenderer from '../math-renderer';
 import { FontDataContext } from '../font-data-context';
-import { toText } from '../native-selection';
+import { selectionColor, toText } from '../native-selection';
 
 let fontData: FontData;
 
@@ -240,6 +240,78 @@ describe('highlighting', () => {
       expect(highlighted(svg)).toBe(true);
       expect(svg.getAttribute('aria-hidden')).toBe('true');
     }
+  });
+});
+
+describe('the highlight’s color', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // The color of the highlight over the first renderer's math.
+  const fill = (container: HTMLElement): string | null =>
+    container.querySelector('svg rect')?.getAttribute('fill') ?? null;
+
+  test('is the system’s Highlight color by default', () => {
+    const container = renderPage();
+
+    select(textNode(container, 'Solve'), 0, textNode(container, 'for x'), 3);
+
+    expect(fill(container)).toBe('Highlight');
+  });
+
+  test('is the page’s own ::selection color, where it sets one', () => {
+    const container = renderPage();
+    const paragraph = container.querySelector('p') as HTMLElement;
+    const getComputedStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      (element, pseudoElement) => {
+        if (element === paragraph && pseudoElement === '::selection') {
+          const style = document.createElement('div').style;
+          style.backgroundColor = 'rgba(255, 170, 0, 0.45)';
+          return style;
+        }
+        return getComputedStyle(element, pseudoElement);
+      },
+    );
+
+    select(textNode(container, 'Solve'), 0, textNode(container, 'for x'), 3);
+
+    expect(fill(container)).toBe('rgba(255, 170, 0, 0.45)');
+  });
+});
+
+describe('selectionColor', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const withSelectionBackground = (backgroundColor: string): string => {
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      backgroundColor,
+    } as CSSStyleDeclaration);
+    return selectionColor(document.body);
+  };
+
+  test.each([
+    '',
+    'transparent',
+    'rgba(0, 0, 0, 0)',
+    'rgb(0 0 0 / 0)',
+    'rgba(255, 170, 0, 0.0)',
+  ])('a transparent background, %j, means the page sets none', (color) => {
+    expect(withSelectionBackground(color)).toBe('Highlight');
+  });
+
+  test.each([
+    'rgb(255, 170, 0)',
+    'rgb(0, 0, 0)',
+    'rgb(255 170 0)',
+    'rgba(255, 170, 0, 0.45)',
+    'rgb(255 170 0 / 0.5)',
+    'rgba(0, 0, 0, 0.05)',
+  ])('any other background, %j, is the page’s', (color) => {
+    expect(withSelectionBackground(color)).toBe(color);
   });
 });
 

@@ -10,6 +10,8 @@ import {
 
 import { useFont } from '../shared/fonts';
 
+import styles from './baseline-page.module.css';
+
 const simpleRow = b.row([
   b.char('2'),
   b.char('x'),
@@ -76,6 +78,18 @@ const BaselinePage: React.FunctionComponent = () => {
           voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur
           sint occaecat cupidatat non proident, sunt in culpa qui officia
           deserunt mollit anim id est laborum.
+        </p>
+        <p className={styles.customSelection}>
+          With the page’s own selection color: Hello,{' '}
+          <MathRenderer
+            fontSize={fontSize}
+            row={simpleRow}
+            radicalDegreeAlgorithm={RadicalDegreeAlgorithm.OpenType}
+            showHitboxes={false}
+            mathStyle={MathStyle.Display}
+            renderMode={RenderMode.Static}
+          />{' '}
+          world!
         </p>
       </div>
     </FontDataContext.Provider>

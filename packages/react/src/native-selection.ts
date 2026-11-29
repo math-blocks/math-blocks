@@ -289,6 +289,47 @@ const unregister = (id: string): void => {
   }
 };
 
+// Whether a computed color is fully transparent, e.g. the `rgba(0, 0, 0, 0)`
+// that browsers give for a `::selection` background that the page doesn't
+// set.
+// Only the alpha counts: the fourth of four comma-separated values, or the
+// value after a slash.
+const isTransparent = (color: string): boolean =>
+  color === '' ||
+  color === 'transparent' ||
+  /^\w+\(([^,]*,){3}\s*0(\.0*)?\s*\)$/.test(color) ||
+  /\/\s*0(\.0*)?\s*\)$/.test(color);
+
+/**
+ * The color that text in `element` is highlighted with when it's selected:
+ * the page's own `::selection` background, if it sets one. Otherwise it's the
+ * system's Highlight color, which is what browsers highlight selected text
+ * with by default. (Browsers don't report their default, only the page's.)
+ */
+export const selectionColor = (element: Element): string => {
+  const { backgroundColor } = getComputedStyle(element, '::selection');
+  return isTransparent(backgroundColor) ? 'Highlight' : backgroundColor;
+};
+
+/**
+ * The color to highlight a renderer's math with while a text selection
+ * covers it, so that it matches the text selected around it. It's read when
+ * the highlight starts, before it's drawn.
+ */
+export const useSelectionColor = (
+  svgRef: React.RefObject<Element | null>,
+  highlighted: boolean,
+): string => {
+  const [color, setColor] = React.useState<string>('Highlight');
+  React.useLayoutEffect(() => {
+    const parent = svgRef.current?.parentElement;
+    if (highlighted && parent) {
+      setColor(selectionColor(parent));
+    }
+  }, [highlighted, svgRef]);
+  return color;
+};
+
 type Options = {
   // Whether the renderer takes part in text selections: highlighted when one
   // covers it, and copied as TeX.

@@ -9,7 +9,7 @@ import { useMissingGlyphs } from './use-missing-glyphs';
 import SceneRenderer from './scene-renderer';
 import { HiddenMathml } from './editor-mathml';
 import { useRendererSelection } from './use-renderer-selection';
-import { useNativeSelection } from './native-selection';
+import { useNativeSelection, useSelectionColor } from './native-selection';
 
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
 
@@ -109,6 +109,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       props.row.children.length > 0;
     const selection =
       props.selection ?? (highlighted ? undefined : userSelection.selection);
+    const highlightColor = useSelectionColor(svgRef, highlighted);
 
     const context: Typesetter.Context = {
       fontData: fontData,
@@ -144,7 +145,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
           scene={scene}
           showHitboxes={showHitboxes}
           accessibilityHidden={true}
-          highlighted={highlighted}
+          highlight={highlighted ? highlightColor : undefined}
           onMouseDown={userSelection.onMouseDown}
           onDoubleClick={userSelection.onDoubleClick}
           style={{

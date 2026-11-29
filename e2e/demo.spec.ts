@@ -808,6 +808,49 @@ test.describe('renderer', () => {
     expect(errors).toEqual([]);
   });
 
+  test('the math is highlighted in the page’s own ::selection color', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/baseline');
+    // The last paragraph sets a ::selection background of its own.
+    const paragraph = page.locator('p').last();
+    const svg = paragraph.locator('svg');
+    await expect(svg.locator('use').first()).toBeAttached();
+    // It's at the bottom of the page, partly out of view.
+    await paragraph.scrollIntoViewIfNeeded();
+
+    const line = await paragraph.boundingBox();
+    const math = await svg.boundingBox();
+    if (!line || !math) {
+      throw new Error('the paragraph has no bounding box');
+    }
+    // Drag from the start of the paragraph to past the end of "world!".
+    const y = Math.round(math.y + math.height / 2);
+    await page.mouse.move(line.x + 1, y);
+    await page.mouse.down();
+    await page.mouse.move(math.x + math.width + 200, y, { steps: 10 });
+    await page.mouse.up();
+    await expect(svg.locator('rect').first()).toBeAttached();
+
+    // The math's highlight, at its top left, where there's no glyph, is the
+    // color of the text's, over the space after the math.
+    const [inMath] = await pixels(
+      page,
+      await page.screenshot({
+        clip: { x: math.x + 3, y: math.y + 3, width: 1, height: 1 },
+      }),
+    );
+    const [inText] = await pixels(
+      page,
+      await page.screenshot({
+        clip: { x: math.x + math.width + 2, y, width: 1, height: 1 },
+      }),
+    );
+    expect(inMath).toEqual(inText);
+    expect(errors).toEqual([]);
+  });
+
   test('double-clicking the math selects all of it for copying', async ({
     page,
   }) => {
