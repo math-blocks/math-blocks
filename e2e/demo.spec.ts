@@ -785,6 +785,33 @@ test.describe('renderer', () => {
       return result;
     }, png.toString('base64'));
 
+  // The text the page has selected.
+  const selectedText = (page: Page): Promise<string> =>
+    page.evaluate(() => String(window.getSelection()));
+
+  // The box of the space between the math in `svg` and the text after it, from
+  // a Range over that space's text node, in the same coordinates as
+  // `boundingBox()`.
+  const spaceAfter = (
+    svg: Locator,
+  ): Promise<{ x: number; y: number; width: number; height: number }> =>
+    svg.evaluate((element) => {
+      // The math's hidden MathML comes between the SVG and the space, so take
+      // the first text node after the SVG among its siblings.
+      let node = element.nextSibling;
+      while (node && node.nodeType !== Node.TEXT_NODE) {
+        node = node.nextSibling;
+      }
+      if (!node?.textContent?.startsWith(' ')) {
+        throw new Error('no space after the math');
+      }
+      const range = document.createRange();
+      range.setStart(node, 0);
+      range.setEnd(node, 1);
+      const { x, y, width, height } = range.getBoundingClientRect();
+      return { x, y, width, height };
+    });
+
   test('the highlight of the math meets the highlight of the text on either side', async ({
     page,
   }) => {
@@ -814,6 +841,8 @@ test.describe('renderer', () => {
     await page.mouse.move(math.x + math.width + 200, y, { steps: 10 });
     await page.mouse.up();
     await expect(svg.locator('rect').first()).toBeAttached();
+    // The drag reached "world!", so the space after the math is selected.
+    await expect.poll(() => selectedText(page)).toContain('world');
 
     // A strip across each side of the SVG, from the selected space beside it
     // to the math, takes in the 1px padding beside the math. None of it shows
@@ -856,8 +885,15 @@ test.describe('renderer', () => {
       throw new Error('the paragraph has no bounding box');
     }
     const y = Math.round(math.y + math.height / 2);
-    // The space after the math, before it's selected.
-    const afterMath = { x: math.x + math.width + 2, y, width: 1, height: 1 };
+    // The middle of the space between the math and "world!", where there's
+    // no glyph, before it's selected.
+    const space = await spaceAfter(svg);
+    const afterMath = {
+      x: Math.round(space.x + space.width / 2),
+      y,
+      width: 1,
+      height: 1,
+    };
     const [unselected] = await pixels(
       page,
       await page.screenshot({ clip: afterMath }),
@@ -869,6 +905,8 @@ test.describe('renderer', () => {
     await page.mouse.move(math.x + math.width + 200, y, { steps: 10 });
     await page.mouse.up();
     await expect(svg.locator('rect').first()).toBeAttached();
+    // The drag reached "world!", so the space before it is selected.
+    await expect.poll(() => selectedText(page)).toContain('world');
 
     // By now the selection and the math's highlight are final, but WebKit can
     // paint the text's highlight a frame or so later, so a screenshot taken
