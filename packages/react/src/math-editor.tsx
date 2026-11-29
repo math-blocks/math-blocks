@@ -452,10 +452,8 @@ export const MathEditor = (props: Props): React.ReactNode => {
       !Editor.SelectionUtils.isCollapsed(state.selection),
   );
 
-  // TODO: properly type this
-  const options = {
+  const options: Typesetter.Options = {
     showCursor: active,
-    debug: true, // this is no longer on the typeset.ts::Options
     selectionColor: props.selectionColor ?? pageSelectionColor,
   };
 
