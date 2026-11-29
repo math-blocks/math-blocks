@@ -302,6 +302,10 @@ describe('resolveOutline', () => {
       points: square.points,
       endPtsOfContours: [3],
     });
+    expect(resolveOutline(get, 30)).toEqual({
+      points: [],
+      endPtsOfContours: [],
+    });
   });
 
   test('scales the offset when SCALED_COMPONENT_OFFSET is set', () => {
