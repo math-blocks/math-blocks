@@ -16,9 +16,9 @@ import type { UseHotkeyDefinition } from '@tanstack/react-hotkeys';
 import { useCallback, useMemo } from 'react';
 import type { RefObject } from 'react';
 
-import { HistoryUtils, getReducer } from '@math-blocks/editor';
-import type { Action, History, State } from '@math-blocks/editor';
-import { macros } from '@math-blocks/tex';
+import type { History, State } from '@math-blocks/editor';
+
+import { runCommand } from './commands';
 
 /** The commands that MathEditor's keyboard shortcuts run. */
 export type ShortcutCommand =
@@ -176,36 +176,6 @@ const DESCRIPTIONS: { readonly [Command in ShortcutCommand]: string } = {
   redo: 'Redo',
 };
 
-/**
- * The editor action each command runs. Undo and redo aren't reducer actions:
- * MathEditor handles them with its undo history.
- */
-const SHORTCUT_ACTIONS: {
-  readonly [Command in Exclude<ShortcutCommand, 'undo' | 'redo'>]: Action;
-} = {
-  moveToRowStart: { type: 'MoveToStart', scope: 'row' },
-  moveToRowEnd: { type: 'MoveToEnd', scope: 'row' },
-  moveByRowBackward: { type: 'MoveByRow', direction: 'backward' },
-  moveByRowForward: { type: 'MoveByRow', direction: 'forward' },
-  moveToStart: { type: 'MoveToStart', scope: 'top' },
-  moveToEnd: { type: 'MoveToEnd', scope: 'top' },
-  exitRowForward: { type: 'ExitRow', direction: 'forward' },
-  exitRowBackward: { type: 'ExitRow', direction: 'backward' },
-  extendLeft: { type: 'ArrowLeft', extend: true },
-  extendRight: { type: 'ArrowRight', extend: true },
-  extendToRowStart: { type: 'MoveToStart', scope: 'row', extend: true },
-  extendToRowEnd: { type: 'MoveToEnd', scope: 'row', extend: true },
-  extendByRowBackward: {
-    type: 'MoveByRow',
-    direction: 'backward',
-    extend: true,
-  },
-  extendByRowForward: { type: 'MoveByRow', direction: 'forward', extend: true },
-  extendToStart: { type: 'MoveToStart', scope: 'top', extend: true },
-  extendToEnd: { type: 'MoveToEnd', scope: 'top', extend: true },
-  selectAll: { type: 'SelectAll' },
-};
-
 // The commands in the order the defaults list them.
 const COMMANDS = Object.keys(
   WINDOWS_AND_LINUX_SHORTCUTS,
@@ -340,27 +310,6 @@ const useShortcuts = (
   });
 };
 
-const reducer = getReducer(macros);
-
-/**
- * Runs a shortcut's command against an undo history: undo, redo, or the
- * command's editor action, recorded with HistoryUtils.push. Returns `history`
- * itself when nothing changes, such as undo with nothing to undo or Tab at the
- * top level.
- */
-const applyShortcut = (history: History, command: ShortcutCommand): History => {
-  if (command === 'undo') {
-    return HistoryUtils.undo(history);
-  }
-  if (command === 'redo') {
-    return HistoryUtils.redo(history);
-  }
-  return HistoryUtils.push(
-    history,
-    reducer(history.present, SHORTCUT_ACTIONS[command]),
-  );
-};
-
 /**
  * Sets up MathEditor's keyboard shortcuts: detects the platform, applies the
  * `shortcuts` prop (`config`) to the platform's defaults and registers the
@@ -404,7 +353,7 @@ export const useEditorShortcuts = ({
     [canExitRow],
   );
   const run = (command: ShortcutCommand): void => {
-    const newHistory = applyShortcut(history, command);
+    const newHistory = runCommand(history, command);
     if (newHistory === history) {
       return;
     }
