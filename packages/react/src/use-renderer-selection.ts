@@ -380,12 +380,7 @@ export const useRendererSelection = ({
     setState((prev) => ({
       ...withRow(prev, row),
       selecting: false,
-      selection: Editor.SelectionUtils.makeSelection2(
-        [],
-        0,
-        [],
-        row.children.length,
-      ),
+      selection: Editor.SelectionUtils.selectAll(row),
     }));
   };
 

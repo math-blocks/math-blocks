@@ -197,7 +197,7 @@ describe('set-selection', () => {
       const newState = reducer(state, action);
 
       expect(newState.selection).toEqual(
-        SelectionUtils.makeSelection2([], 0, [], 2),
+        SelectionUtils.makeRangeSelection([], 0, [], 2),
       );
     });
 
@@ -231,7 +231,7 @@ describe('set-selection', () => {
       const newState = reducer(state, action);
 
       expect(newState.selection).toEqual(
-        SelectionUtils.makeSelection2([], 0, [], 3),
+        SelectionUtils.makeRangeSelection([], 0, [], 3),
       );
     });
 
@@ -277,7 +277,7 @@ describe('set-selection', () => {
       const newState = reducer(state, action);
 
       expect(newState.selection).toEqual(
-        SelectionUtils.makeSelection2([2, 0], 0, [2, 0], 1),
+        SelectionUtils.makeRangeSelection([2, 0], 0, [2, 0], 1),
       );
     });
   });

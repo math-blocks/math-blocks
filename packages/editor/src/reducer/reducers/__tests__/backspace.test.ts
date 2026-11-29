@@ -230,7 +230,7 @@ describe('backspace', () => {
           b.char('+'),
           b.char('z'),
         ]),
-        selection: SelectionUtils.makeSelection2([], 4, [], 2),
+        selection: SelectionUtils.makeRangeSelection([], 4, [], 2),
         selecting: false,
       };
       const action: Action = { type: 'Backspace' };
@@ -254,7 +254,7 @@ describe('backspace', () => {
           b.char('+'),
           b.char('z'),
         ]),
-        selection: SelectionUtils.makeSelection2([], 4, [], 2),
+        selection: SelectionUtils.makeRangeSelection([], 4, [], 2),
         selecting: false,
       };
       const action: Action = { type: 'Backspace' };
