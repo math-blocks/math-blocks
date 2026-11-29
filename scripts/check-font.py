@@ -29,6 +29,8 @@ Usage:
 It exits with status 1 if parse() fails for any font or any glyph, and 0
 otherwise. The other findings are information: whether they rule a font out
 depends on what the parser supports at the time.
+
+The tests are in scripts/test_check_font.py: python3 -m unittest discover scripts
 """
 
 import argparse
@@ -93,8 +95,16 @@ class SubrScanner:
     def __init__(self):
         self._cache = {}
 
-    def operators(self, charstring):
-        key = id(charstring)
+    def operators(self, charstring, private=None):
+        """`private` is the Private dict whose local subroutines `callsubr`
+        refers to. It's the glyph's, even inside a global subroutine, which
+        has no Private dict of its own, so it's passed down from the glyph."""
+        if private is None:
+            private = charstring.private
+        # A subroutine can run different local subroutines depending on the
+        # glyph that calls it (in a CID-keyed font), so the cache is keyed on
+        # both.
+        key = (id(charstring), id(private))
         if key in self._cache:
             return self._cache[key]
         # Guards against a subroutine that (wrongly) calls itself.
@@ -109,14 +119,14 @@ class SubrScanner:
             if token in ('callsubr', 'callgsubr') and i > 0 \
                     and isinstance(program[i - 1], int):
                 if token == 'callsubr':
-                    subrs = getattr(charstring.private, 'Subrs', None)
+                    subrs = getattr(private, 'Subrs', None)
                 else:
                     subrs = charstring.globalSubrs
                 if subrs is None:
                     continue
                 index = program[i - 1] + calcSubrBias(subrs)
                 if 0 <= index < len(subrs):
-                    ops |= self.operators(subrs[index])
+                    ops |= self.operators(subrs[index], private)
         result = frozenset(ops)
         self._cache[key] = result
         return result
