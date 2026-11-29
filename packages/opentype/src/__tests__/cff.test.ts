@@ -2,7 +2,10 @@ import type { Mutable } from 'utility-types';
 
 import { fromArrayBuffer } from '../byte-source';
 import { parseCFF, parseTopDictData } from '../tables/cff';
-import type { TopDict } from '../tables/cff-types';
+import type { Command, TopDict } from '../tables/cff-types';
+import { loadFont } from '../test-util';
+
+import u1D670RecordingPen from './__fixtures__/STIX2Math-u1D670.json';
 
 const emptyStringIndex = {
   count: 0,
@@ -99,6 +102,11 @@ const ENDCHAR = 14;
 const RLINETO = 5;
 const RMOVETO = 21;
 const CALLGSUBR = 29;
+const ESCAPE = 12;
+const HFLEX = [ESCAPE, 34];
+const FLEX = [ESCAPE, 35];
+const HFLEX1 = [ESCAPE, 36];
+const FLEX1 = [ESCAPE, 37];
 
 // Builds a CFF table with one font whose glyphs have the given charstrings.
 const buildCFF = ({
@@ -298,5 +306,242 @@ describe('parseCFF', () => {
 
       expect(() => cff.getGlyph(1)).toThrow('no data for subr = -105');
     });
+  });
+});
+
+type RecordingPenValue = readonly (readonly [
+  string,
+  readonly (readonly number[])[],
+])[];
+
+// Converts the output of fontTools' RecordingPen to our path commands.
+const fromRecordingPen = (value: RecordingPenValue): Command[] =>
+  value.map(([operator, points]): Command => {
+    switch (operator) {
+      case 'moveTo':
+        return { type: 'M', x: points[0][0], y: points[0][1] };
+      case 'lineTo':
+        return { type: 'L', x: points[0][0], y: points[0][1] };
+      case 'curveTo': {
+        const [[x1, y1], [x2, y2], [x, y]] = points;
+        return { type: 'C', x1, y1, x2, y2, x, y };
+      }
+      case 'closePath':
+        return { type: 'Z' };
+      default:
+        throw new Error(`Unexpected RecordingPen operator ${operator}`);
+    }
+  });
+
+describe('flex operators', () => {
+  // Parses one glyph that moves to (10, 20) and then runs `operands` and
+  // `operator`.
+  const parseFlex = async (
+    operands: readonly number[],
+    operator: readonly number[],
+  ): Promise<readonly Command[]> => {
+    const cff = await parseCFF(
+      fromArrayBuffer(
+        buildCFF({
+          charStrings: [
+            NOTDEF,
+            [
+              op(10),
+              op(20),
+              RMOVETO,
+              ...operands.map(op),
+              ...operator,
+              ENDCHAR,
+            ],
+          ],
+        }),
+      ),
+    );
+    return cff.getGlyph(1).path;
+  };
+
+  // The expected paths are from drawing the same charstrings with fontTools'
+  // T2CharString and RecordingPen.
+
+  test('flex', async () => {
+    const path = await parseFlex(
+      [10, 5, 10, 5, 10, 0, 10, 0, 10, -5, 10, -5, 50],
+      FLEX,
+    );
+    expect(path).toEqual(
+      fromRecordingPen([
+        ['moveTo', [[10, 20]]],
+        [
+          'curveTo',
+          [
+            [20, 25],
+            [30, 30],
+            [40, 30],
+          ],
+        ],
+        [
+          'curveTo',
+          [
+            [50, 30],
+            [60, 25],
+            [70, 20],
+          ],
+        ],
+        ['closePath', []],
+      ]),
+    );
+  });
+
+  test('hflex', async () => {
+    const path = await parseFlex([10, 10, 6, 10, 10, 10, 10], HFLEX);
+    expect(path).toEqual(
+      fromRecordingPen([
+        ['moveTo', [[10, 20]]],
+        [
+          'curveTo',
+          [
+            [20, 20],
+            [30, 26],
+            [40, 26],
+          ],
+        ],
+        [
+          'curveTo',
+          [
+            [50, 26],
+            [60, 20],
+            [70, 20],
+          ],
+        ],
+        ['closePath', []],
+      ]),
+    );
+  });
+
+  test('hflex1', async () => {
+    const path = await parseFlex([10, 3, 10, 4, 10, 10, 10, -5, 10], HFLEX1);
+    expect(path).toEqual(
+      fromRecordingPen([
+        ['moveTo', [[10, 20]]],
+        [
+          'curveTo',
+          [
+            [20, 23],
+            [30, 27],
+            [40, 27],
+          ],
+        ],
+        [
+          'curveTo',
+          [
+            [50, 27],
+            [60, 22],
+            [70, 20],
+          ],
+        ],
+        ['closePath', []],
+      ]),
+    );
+  });
+
+  test('flex1 that moves further horizontally ends at the starting y', async () => {
+    const path = await parseFlex(
+      [10, 3, 10, 4, 10, 1, 10, -1, 10, -3, 10],
+      FLEX1,
+    );
+    expect(path).toEqual(
+      fromRecordingPen([
+        ['moveTo', [[10, 20]]],
+        [
+          'curveTo',
+          [
+            [20, 23],
+            [30, 27],
+            [40, 28],
+          ],
+        ],
+        [
+          'curveTo',
+          [
+            [50, 27],
+            [60, 24],
+            [70, 20],
+          ],
+        ],
+        ['closePath', []],
+      ]),
+    );
+  });
+
+  test('flex1 that moves further vertically ends at the starting x', async () => {
+    const path = await parseFlex(
+      [3, 10, 4, 10, 1, 10, -1, 10, -3, 10, 10],
+      FLEX1,
+    );
+    expect(path).toEqual(
+      fromRecordingPen([
+        ['moveTo', [[10, 20]]],
+        [
+          'curveTo',
+          [
+            [13, 30],
+            [17, 40],
+            [18, 50],
+          ],
+        ],
+        [
+          'curveTo',
+          [
+            [17, 60],
+            [14, 70],
+            [10, 80],
+          ],
+        ],
+        ['closePath', []],
+      ]),
+    );
+  });
+
+  test('flex1 that moves equally far both ways ends at the starting x', async () => {
+    const path = await parseFlex([5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 7], FLEX1);
+    expect(path).toEqual(
+      fromRecordingPen([
+        ['moveTo', [[10, 20]]],
+        [
+          'curveTo',
+          [
+            [15, 25],
+            [20, 30],
+            [25, 35],
+          ],
+        ],
+        [
+          'curveTo',
+          [
+            [30, 40],
+            [35, 45],
+            [10, 52],
+          ],
+        ],
+        ['closePath', []],
+      ]),
+    );
+  });
+
+  test('STIX Two Math u1D670 (uses hflex) matches fontTools', async () => {
+    // __fixtures__/STIX2Math-u1D670.json is the value of a fontTools
+    // RecordingPen after drawing the glyph:
+    //
+    //   font = TTFont('assets/STIX2Math.otf')
+    //   pen = RecordingPen()
+    //   font.getGlyphSet()['u1D670'].draw(pen)
+    //   pen.value
+    const font = await loadFont('STIX2Math.otf');
+    const glyph = font.getGlyph(font.getGlyphID('\u{1D670}'));
+
+    expect(glyph.name).toEqual('u1D670');
+    expect(glyph.path).toEqual(
+      fromRecordingPen(u1D670RecordingPen as unknown as RecordingPenValue),
+    );
   });
 });

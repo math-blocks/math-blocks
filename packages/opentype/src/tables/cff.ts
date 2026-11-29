@@ -720,31 +720,130 @@ const parseCharstring = (
           const b1 = data[i++];
 
           switch (b1) {
-            // // flex: dx1 dy1 dx2 dy2 dx3 dy3 dx4 dy4 dx5 dy5 dx6 dy6 fd flex (12 35)
-            // case 35: {
-            //     break;
-            // }
+            // The flex operators each draw two curves. The flex depth (fd)
+            // is a hint for rasterizers that may draw the curves as a
+            // straight line when they're shallow enough. We always draw the
+            // curves, so it's ignored.
 
-            // // hflex: dx1 dx2 dy2 dx3 dx4 dx5 dx6 hflex (12 34)
-            // case 34: {
-            //     break;
-            // }
+            // flex: |- dx1 dy1 dx2 dy2 dx3 dy3 dx4 dy4 dx5 dy5 dx6 dy6 fd flex (12 35) |-
+            case 35: {
+              for (let curve = 0; curve < 2; curve++) {
+                const x1 = x + shift();
+                const y1 = y + shift();
+                const x2 = x1 + shift();
+                const y2 = y1 + shift();
+                x = x2 + shift();
+                y = y2 + shift();
 
-            // // hflex1: dx1 dy1 dx2 dy2 dx3 dx4 dx5 dy5 dx6 hflex1 (12 36)
-            // case 36: {
-            //     break;
-            // }
+                path.push({ type: 'C', x1, y1, x2, y2, x, y });
+              }
 
-            // // flex1: dx1 dy1 dx2 dy2 dy3 dx4 dy4 dx5 dy5 d6 flex1 (12 37)
-            // case 37: {
-            //     break;
-            // }
+              shift(); // fd
+              break;
+            }
+
+            // hflex: |- dx1 dx2 dy2 dx3 dx4 dx5 dx6 hflex (12 34) |-
+            // The first curve starts and the second one ends at the
+            // starting y. The curves meet at the starting y + dy2.
+            case 34: {
+              const startY = y;
+
+              const dx1 = shift();
+              const dx2 = shift();
+              const dy2 = shift();
+              const dx3 = shift();
+              const dx4 = shift();
+              const dx5 = shift();
+              const dx6 = shift();
+
+              const x1 = x + dx1;
+              const x2 = x1 + dx2;
+              const y2 = startY + dy2;
+              const x3 = x2 + dx3;
+              path.push({ type: 'C', x1, y1: startY, x2, y2, x: x3, y: y2 });
+
+              const x4 = x3 + dx4;
+              const x5 = x4 + dx5;
+              x = x5 + dx6;
+              y = startY;
+              path.push({ type: 'C', x1: x4, y1: y2, x2: x5, y2: y, x, y });
+              break;
+            }
+
+            // hflex1: |- dx1 dy1 dx2 dy2 dx3 dx4 dx5 dy5 dx6 hflex1 (12 36) |-
+            // The curves meet with a horizontal tangent, and the second one
+            // ends at the starting y.
+            case 36: {
+              const startY = y;
+
+              const dx1 = shift();
+              const dy1 = shift();
+              const dx2 = shift();
+              const dy2 = shift();
+              const dx3 = shift();
+              const dx4 = shift();
+              const dx5 = shift();
+              const dy5 = shift();
+              const dx6 = shift();
+
+              const x1 = x + dx1;
+              const y1 = startY + dy1;
+              const x2 = x1 + dx2;
+              const y2 = y1 + dy2;
+              const x3 = x2 + dx3;
+              path.push({ type: 'C', x1, y1, x2, y2, x: x3, y: y2 });
+
+              const x4 = x3 + dx4;
+              const x5 = x4 + dx5;
+              const y5 = y2 + dy5;
+              x = x5 + dx6;
+              y = startY;
+              path.push({ type: 'C', x1: x4, y1: y2, x2: x5, y2: y5, x, y });
+              break;
+            }
+
+            // flex1: |- dx1 dy1 dx2 dy2 dx3 dy3 dx4 dy4 dx5 dy5 d6 flex1 (12 37) |-
+            // If the curves move further horizontally than vertically, d6 is
+            // dx6 and the end y is the starting y. Otherwise d6 is dy6 and
+            // the end x is the starting x.
+            case 37: {
+              const startX = x;
+              const startY = y;
+
+              const x1 = startX + shift();
+              const y1 = startY + shift();
+              const x2 = x1 + shift();
+              const y2 = y1 + shift();
+              const x3 = x2 + shift();
+              const y3 = y2 + shift();
+              path.push({ type: 'C', x1, y1, x2, y2, x: x3, y: y3 });
+
+              const x4 = x3 + shift();
+              const y4 = y3 + shift();
+              const x5 = x4 + shift();
+              const y5 = y4 + shift();
+              const d6 = shift();
+
+              const dx = x5 - startX;
+              const dy = y5 - startY;
+              if (Math.abs(dx) > Math.abs(dy)) {
+                x = x5 + d6;
+                y = startY;
+              } else {
+                x = startX;
+                y = y5 + d6;
+              }
+              path.push({ type: 'C', x1: x4, y1: y4, x2: x5, y2: y5, x, y });
+              break;
+            }
 
             default: {
               throw new Error(`Unrecognized operator: 12 ${b1}`);
             }
           }
 
+          // All of the flex operators clear the stack.
+          stack.length = 0;
           break;
         }
 
