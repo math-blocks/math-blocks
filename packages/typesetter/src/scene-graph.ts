@@ -204,6 +204,11 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
     ((parenMetrics.bearingY + overshoot) * fontSize) / font.head.unitsPerEm +
     stroke / 2;
   const cursorHeight = fontSize + stroke;
+  // Cancel lines are rules, as thick as a fraction bar: the font's rule
+  // thickness, plus the glyph stroke to match the stroked glyphs they cross.
+  // See Layout.ruleThickness.
+  const cancelThickness =
+    fontSize * font.math.constants.fractionRuleThickness + stroke;
 
   const debugStyle = {
     fill: 'none',
@@ -298,9 +303,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
           y1: cancelRegion.yMax,
           x2: cancelRegion.xMax,
           y2: cancelRegion.yMin,
-          // Like the cancel line at the end of the row, this thickens by the
-          // glyph stroke to match the stroked glyphs it crosses.
-          thickness: 5 + stroke,
+          thickness: cancelThickness,
           style: {},
         });
         cancelRegion = null;
@@ -476,17 +479,13 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   // it narrows `cancelRegion` to `null` here. Widen it again.
   const lastCancelRegion = cancelRegion as CancelRegion | null;
   if (lastCancelRegion !== null && layer === 'content') {
-    // A rule, so it thickens by the glyph stroke, as fraction bars do; see
-    // Layout.ruleThickness.
-    const thickness =
-      fontSize * font.math.constants.fractionRuleThickness + stroke;
     children.push({
       type: 'line',
       x1: lastCancelRegion.xMin,
       y1: lastCancelRegion.yMax,
       x2: lastCancelRegion.xMax,
       y2: lastCancelRegion.yMin,
-      thickness: thickness,
+      thickness: cancelThickness,
       style: {},
     });
     cancelRegion = null;

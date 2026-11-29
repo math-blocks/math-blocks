@@ -420,6 +420,24 @@ describe('glyphStrokeWidth', () => {
     const cancelled = (text: string, id: number): Editor.types.CharAtom[] =>
       chars(text).map((atom) => ({ ...atom, style: { cancel: id } }));
 
+    test.each([undefined, STROKE_WIDTH])(
+      'both cancel lines are as thick as a fraction bar (stroke: %s)',
+      (glyphStrokeWidth) => {
+        const [fracBar] = linesOf(
+          typesetWith(
+            b.row([b.frac(chars('x'), chars('y'))]),
+            glyphStrokeWidth,
+          ),
+        );
+        const midRow = b.row([...cancelled('x', 1), ...chars('+a')]);
+        const endOfRow = b.row([...chars('a+'), ...cancelled('x', 1)]);
+        for (const row of [midRow, endOfRow]) {
+          const [line] = linesOf(typesetWith(row, glyphStrokeWidth));
+          expect(line.thickness).toBeCloseTo(fracBar.thickness);
+        }
+      },
+    );
+
     test('a cancel line at the end of a row thickens by the stroke', () => {
       const row = b.row([...chars('a+'), ...cancelled('x', 1)]);
       const [plain] = linesOf(typesetWith(row));
