@@ -34,7 +34,10 @@ const readFont = (file: string): ArrayBuffer => {
 
 // Renames a table in a font's table directory to 'xxxx', so the parser
 // doesn't find it.
-const withoutTable = (buffer: ArrayBuffer, tag: string): Uint8Array => {
+const withoutTable = (
+  buffer: ArrayBuffer,
+  tag: string,
+): Uint8Array<ArrayBuffer> => {
   const bytes = new Uint8Array(buffer);
   const numTables = (bytes[4] << 8) | bytes[5];
   for (let i = 0; i < numTables; i++) {
