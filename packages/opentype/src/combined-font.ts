@@ -31,10 +31,10 @@ const slotByName = new Map(glyphGroups.map((group, i) => [group.name, i]));
 
 const checkCompatible = (name: string, font: Font, base: Font): void => {
   // Mixing subsets of different fonts would mix their metrics and MATH data.
-  if (font.cff.topDict.FamilyName !== base.cff.topDict.FamilyName) {
+  if (font.familyName !== base.familyName) {
     throw new Error(
-      `Can't add "${name}" from "${font.cff.topDict.FamilyName}" to a ` +
-        `combined font made from "${base.cff.topDict.FamilyName}"`,
+      `Can't add "${name}" from "${font.familyName}" to a ` +
+        `combined font made from "${base.familyName}"`,
     );
   }
   if (font.head.unitsPerEm !== base.head.unitsPerEm) {
@@ -106,9 +106,10 @@ const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
     .map((group) => group.name);
 
   return {
-    // The name, units per em, horizontal header and MATH constants are the
+    // The names, units per em, horizontal header and MATH constants are the
     // same in every subset of a font, so they come from the base subset.
-    cff: base.cff,
+    ...(base.cff && { cff: base.cff }),
+    familyName: base.familyName,
     head: base.head,
     hhea: base.hhea,
     math: {
