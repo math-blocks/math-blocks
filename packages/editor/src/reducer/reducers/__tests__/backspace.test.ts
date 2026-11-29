@@ -230,7 +230,7 @@ describe('backspace', () => {
           b.char('+'),
           b.char('z'),
         ]),
-        selection: SelectionUtils.makeSelection2([], 4, [], 2),
+        selection: SelectionUtils.makeRangeSelection([], 4, [], 2),
         selecting: false,
       };
       const action: Action = { type: 'Backspace' };
@@ -254,7 +254,7 @@ describe('backspace', () => {
           b.char('+'),
           b.char('z'),
         ]),
-        selection: SelectionUtils.makeSelection2([], 4, [], 2),
+        selection: SelectionUtils.makeRangeSelection([], 4, [], 2),
         selecting: false,
       };
       const action: Action = { type: 'Backspace' };
@@ -264,6 +264,76 @@ describe('backspace', () => {
 
       // Assert
       expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 2));
+    });
+
+    // 2x+(a+b)/c
+    const withFraction = (): State['row'] =>
+      b.row([
+        b.char('2'),
+        b.char('x'),
+        b.char('+'),
+        b.frac([b.char('a'), b.char('+'), b.char('b')], [b.char('c')]),
+      ]);
+
+    test.each([
+      ['from outside a fraction into it', [[], 1, [3, 0], 1]],
+      ['from inside a fraction out of it', [[3, 0], 1, [], 1]],
+    ] as const)(
+      'a selection %s deletes the whole fraction',
+      (_, [anchorPath, anchorOffset, focusPath, focusOffset]) => {
+        const state: State = {
+          row: withFraction(),
+          selection: SelectionUtils.makeRangeSelection(
+            anchorPath,
+            anchorOffset,
+            focusPath,
+            focusOffset,
+          ),
+          selecting: false,
+        };
+
+        const newState = reducer(state, { type: 'Backspace' });
+
+        expect(newState.row).toEqualEditorNode(b.row([b.char('2')]));
+        expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 1));
+      },
+    );
+
+    test('a selection from the numerator to the denominator deletes the fraction', () => {
+      const state: State = {
+        row: withFraction(),
+        selection: SelectionUtils.makeRangeSelection([3, 0], 1, [3, 1], 1),
+        selecting: false,
+      };
+
+      const newState = reducer(state, { type: 'Backspace' });
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([b.char('2'), b.char('x'), b.char('+')]),
+      );
+      expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 3));
+    });
+
+    test('a selection inside a numerator deletes only from it', () => {
+      const state: State = {
+        row: withFraction(),
+        selection: SelectionUtils.makeRangeSelection([3, 0], 3, [3, 0], 1),
+        selecting: false,
+      };
+
+      const newState = reducer(state, { type: 'Backspace' });
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([
+          b.char('2'),
+          b.char('x'),
+          b.char('+'),
+          b.frac([b.char('a')], [b.char('c')]),
+        ]),
+      );
+      expect(newState.selection).toEqual(
+        SelectionUtils.makeSelection([3, 0], 1),
+      );
     });
   });
 

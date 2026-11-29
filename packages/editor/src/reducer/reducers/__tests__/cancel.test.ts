@@ -15,7 +15,7 @@ describe('cancel', () => {
     // Arrange
     const state: State = {
       row: b.row([b.char('x'), b.char('+'), b.char('y')]),
-      selection: SelectionUtils.makeSelection2([], 1, [], 3),
+      selection: SelectionUtils.makeRangeSelection([], 1, [], 3),
       selecting: false,
     };
     const action: Action = { type: 'Cancel' };
@@ -33,13 +33,13 @@ describe('cancel', () => {
     // Arrange
     let state: State = {
       row: b.row([b.char('x'), b.char('+'), b.char('y')]),
-      selection: SelectionUtils.makeSelection2([], 0, [], 3),
+      selection: SelectionUtils.makeRangeSelection([], 0, [], 3),
       selecting: false,
     };
     state = reducer(state, { type: 'Cancel' });
     state = {
       ...state,
-      selection: SelectionUtils.makeSelection2([], 1, [], 2),
+      selection: SelectionUtils.makeRangeSelection([], 1, [], 2),
     };
 
     // Act
@@ -61,13 +61,13 @@ describe('cancel', () => {
     // Arrange
     let state: State = {
       row: b.row([b.char('x'), b.char('+'), b.char('y')]),
-      selection: SelectionUtils.makeSelection2([], 0, [], 3),
+      selection: SelectionUtils.makeRangeSelection([], 0, [], 3),
       selecting: false,
     };
     state = reducer(state, { type: 'Cancel' });
     state = {
       ...state,
-      selection: SelectionUtils.makeSelection2([], 1, [], 2),
+      selection: SelectionUtils.makeRangeSelection([], 1, [], 2),
     };
 
     // Act
@@ -83,7 +83,7 @@ describe('cancel', () => {
     // Arrange
     const state: State = {
       row: b.row([b.frac([b.char('x')], [b.char('y')])]),
-      selection: SelectionUtils.makeSelection2([], 0, [], 1),
+      selection: SelectionUtils.makeRangeSelection([], 0, [], 1),
       selecting: false,
     };
     const action: Action = { type: 'Cancel' };

@@ -35,12 +35,26 @@ Copying a selection puts it on the clipboard twice:
   for calculators, documents and messages;
 - as MathML in `text/html`, for apps that paste real math, such as Word.
 
-The page's own text selection takes in math too. A selection across text and
-math highlights all of each expression it covers, and copying it gives the
-text with each expression's TeX in its place, in order, set off by `$…$`
-(or `$$…$$` for display-style math): `Solve $x^{2}+1=0$ for x`. The HTML gets
-each expression's MathML. A drag that starts in the math and leaves it for
-the text around it becomes such a selection.
+There are two kinds of selection, and only one is active at a time:
+
+- **The math's own selection** is what you get by dragging inside one
+  expression. It can stop partway through the math, as described above,
+  which the browser's selection can't, since an SVG has no text to select.
+- **The page's text selection** is used for everything that involves text
+  around the math: a drag that starts in the text, a selection made with the
+  keyboard, or one made by a script. The browser is best at selecting text,
+  so this is left to it. Math in it is all or nothing.
+
+A drag that starts in the math and leaves it for the text around it turns
+into a text selection. Making a text selection clears the math's own
+selection, and starting one in the math clears the text selection.
+
+A text selection across text and math highlights all of each expression it
+covers, and copying it gives the text with each expression's TeX in its
+place, in order, set off by `$…$` (or `$$…$$` for display-style math):
+`Solve $x^{2}+1=0$ for x`. The HTML gets each expression's MathML. A
+selection has to reach the drawn math to take it in: one that only reaches
+the hidden MathML for screen readers (see below) leaves the math out.
 
 The MathML for screen readers can't be selected, so a text selection never
 copies its text (e.g. `x2+1` for x² + 1), even before the page is hydrated.

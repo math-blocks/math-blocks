@@ -65,6 +65,7 @@ const PAGES = [
   { path: '/auto-solver', heading: 'Math Blocks: Solver', drawsMath: true },
   { path: '/opentype-demo', heading: null, drawsMath: true },
   { path: '/svg', heading: 'Hello, world (SVG)', drawsMath: false },
+  { path: '/narrow-editor', heading: 'Narrow editors', drawsMath: true },
 ];
 
 for (const { path, heading, drawsMath } of PAGES) {

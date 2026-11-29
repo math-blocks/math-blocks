@@ -4,6 +4,7 @@ import MathmlRenderer from './mathml-renderer';
 import MathEditor from './math-editor';
 
 export { MathKeypad, MathRenderer, MathmlRenderer, MathEditor };
+export type { CursorRect } from './math-editor';
 export { FontDataContext } from './font-data-context';
 export { GlyphDefsProvider, getStandaloneSvg } from './glyph-defs';
 export { getDefaultShortcuts, getShortcuts } from './shortcuts';

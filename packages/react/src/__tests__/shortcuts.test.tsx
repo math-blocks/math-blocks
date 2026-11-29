@@ -21,7 +21,7 @@ import { getDefaultShortcuts, getShortcuts } from '../shortcuts';
 import type { Shortcut, ShortcutsConfig } from '../shortcuts';
 
 const { row, char, frac } = Editor.builders;
-const { makeSelection, makeSelection2 } = Editor.SelectionUtils;
+const { makeSelection, makeRangeSelection } = Editor.SelectionUtils;
 
 const ASSETS = path.join(__dirname, '../../../../assets');
 
@@ -179,12 +179,12 @@ describe('MathEditor shortcuts', () => {
     test('Shift+ArrowRight and Shift+ArrowLeft extend the selection', () => {
       const { press, latest } = setup();
       expect(press('ArrowRight', { shiftKey: true })).toBe(false);
-      expect(latest().selection).toEqual(makeSelection2([], 0, [], 1));
+      expect(latest().selection).toEqual(makeRangeSelection([], 0, [], 1));
       // Over the fraction, not into it.
       press('ArrowRight', { shiftKey: true });
-      expect(latest().selection).toEqual(makeSelection2([], 0, [], 2));
+      expect(latest().selection).toEqual(makeRangeSelection([], 0, [], 2));
       press('ArrowLeft', { shiftKey: true });
-      expect(latest().selection).toEqual(makeSelection2([], 0, [], 1));
+      expect(latest().selection).toEqual(makeRangeSelection([], 0, [], 1));
     });
 
     test('Shift+Home and Shift+End select to the start and end of the current part', () => {
@@ -192,10 +192,14 @@ describe('MathEditor shortcuts', () => {
       moveIntoNumerator(press);
 
       expect(press('End', { shiftKey: true })).toBe(false);
-      expect(latest().selection).toEqual(makeSelection2([1, 0], 1, [1, 0], 2));
+      expect(latest().selection).toEqual(
+        makeRangeSelection([1, 0], 1, [1, 0], 2),
+      );
 
       expect(press('Home', { shiftKey: true })).toBe(false);
-      expect(latest().selection).toEqual(makeSelection2([1, 0], 1, [1, 0], 0));
+      expect(latest().selection).toEqual(
+        makeRangeSelection([1, 0], 1, [1, 0], 0),
+      );
     });
 
     test('Mod+Shift+End selects to the end of everything', () => {
@@ -203,7 +207,7 @@ describe('MathEditor shortcuts', () => {
       moveIntoNumerator(press);
 
       expect(press('End', { ctrlKey: true, shiftKey: true })).toBe(false);
-      expect(latest().selection).toEqual(makeSelection2([1, 0], 1, [], 3));
+      expect(latest().selection).toEqual(makeRangeSelection([1, 0], 1, [], 3));
     });
 
     test('Mod+A selects everything', () => {
@@ -211,7 +215,7 @@ describe('MathEditor shortcuts', () => {
       moveIntoNumerator(press);
 
       expect(press('a', { ctrlKey: true })).toBe(false);
-      expect(latest().selection).toEqual(makeSelection2([], 0, [], 3));
+      expect(latest().selection).toEqual(makeRangeSelection([], 0, [], 3));
       expect(latest().row).toBe(math);
     });
   });
@@ -341,7 +345,9 @@ describe('MathEditor shortcuts', () => {
       expect(latest().selection).toEqual(makeSelection([1, 0], 0));
 
       press('ArrowRight', { ctrlKey: true, shiftKey: true });
-      expect(latest().selection).toEqual(makeSelection2([1, 0], 0, [1, 0], 2));
+      expect(latest().selection).toEqual(
+        makeRangeSelection([1, 0], 0, [1, 0], 2),
+      );
     });
 
     test('Alt+Left and Alt+Right do nothing, so the browser can use them', () => {
@@ -432,7 +438,7 @@ describe('MathEditor shortcuts', () => {
     test('Cmd+A selects everything', () => {
       const { press, latest } = setup();
       expect(press('a', { metaKey: true })).toBe(false);
-      expect(latest().selection).toEqual(makeSelection2([], 0, [], 3));
+      expect(latest().selection).toEqual(makeRangeSelection([], 0, [], 3));
     });
 
     test('Option+Left and Option+Right move to the start and end of the current part', () => {
@@ -480,16 +486,20 @@ describe('MathEditor shortcuts', () => {
       moveIntoNumerator(press);
 
       press('ArrowRight', { altKey: true, shiftKey: true });
-      expect(latest().selection).toEqual(makeSelection2([1, 0], 1, [1, 0], 2));
+      expect(latest().selection).toEqual(
+        makeRangeSelection([1, 0], 1, [1, 0], 2),
+      );
 
       press('ArrowLeft', { altKey: true, shiftKey: true });
-      expect(latest().selection).toEqual(makeSelection2([1, 0], 1, [1, 0], 0));
+      expect(latest().selection).toEqual(
+        makeRangeSelection([1, 0], 1, [1, 0], 0),
+      );
 
       press('ArrowRight', { metaKey: true, shiftKey: true });
-      expect(latest().selection).toEqual(makeSelection2([1, 0], 1, [], 3));
+      expect(latest().selection).toEqual(makeRangeSelection([1, 0], 1, [], 3));
 
       press('ArrowUp', { metaKey: true, shiftKey: true });
-      expect(latest().selection).toEqual(makeSelection2([1, 0], 1, [], 0));
+      expect(latest().selection).toEqual(makeRangeSelection([1, 0], 1, [], 0));
     });
 
     test('Home, End and Ctrl+Home/End do nothing, as in a macOS text field', () => {
@@ -538,7 +548,7 @@ describe('MathEditor shortcuts', () => {
       expect(latest().selection).toEqual(makeSelection([], 3));
 
       press('l', { ctrlKey: true });
-      expect(latest().selection).toEqual(makeSelection2([], 0, [], 3));
+      expect(latest().selection).toEqual(makeRangeSelection([], 0, [], 3));
     });
 
     test('a rebound key is free for typing', () => {

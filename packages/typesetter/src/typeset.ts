@@ -370,6 +370,26 @@ export type Options = {
   readonly showCursor?: boolean;
 };
 
+// Whether a selection's focus comes before its anchor, i.e. whether the user
+// is selecting backwards.
+const isFocusBeforeAnchor = (selection: Editor.Selection): boolean => {
+  const { anchor, focus } = selection;
+  const prefix = PathUtils.getCommonPrefix(anchor.path, focus.path);
+  const depth = prefix.length;
+  // Where each one leaves the common prefix: the index of the node (or of the
+  // row, within a node) it's in, or its offset if it's in that row itself.
+  const anchorIndex =
+    depth < anchor.path.length ? anchor.path[depth] : anchor.offset;
+  const focusIndex =
+    depth < focus.path.length ? focus.path[depth] : focus.offset;
+  if (focusIndex !== anchorIndex) {
+    return focusIndex < anchorIndex;
+  }
+  // One of them is at offset n of the row and the other is inside node n,
+  // which comes after offset n.
+  return anchor.path.length > focus.path.length;
+};
+
 export const typeset = (
   node: Editor.types.CharNode,
   context: Context,
@@ -377,5 +397,10 @@ export const typeset = (
 ): Scene => {
   const path: Path = [];
   const box = typesetNode(node, path, context) as HBox;
-  return processBox(box, context.fontData, options);
+  const { selection } = context;
+  return processBox(box, context.fontData, {
+    ...options,
+    selectionFocus:
+      selection && isFocusBeforeAnchor(selection) ? 'start' : 'end',
+  });
 };

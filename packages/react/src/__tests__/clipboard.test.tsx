@@ -26,7 +26,7 @@ import {
   writeToClipboard,
 } from '../clipboard';
 
-const { makeSelection, makeSelection2 } = Editor.SelectionUtils;
+const { makeSelection, makeRangeSelection } = Editor.SelectionUtils;
 const { row, char, frac } = Editor.builders;
 
 // 2x+\frac{a+b}{c}
@@ -42,7 +42,7 @@ const MATH_NS = 'xmlns="http://www.w3.org/1998/Math/MathML"';
 describe('selectionToClipboard', () => {
   test('part of a row', () => {
     expect(
-      selectionToClipboard(math, makeSelection2([], 0, [], 2), 'inline'),
+      selectionToClipboard(math, makeRangeSelection([], 0, [], 2), 'inline'),
     ).toEqual({
       text: '2x',
       html: `<math ${MATH_NS} display="inline"><mn>2</mn><mi>x</mi></math>`,
@@ -51,13 +51,14 @@ describe('selectionToClipboard', () => {
 
   test('backwards, from focus to anchor', () => {
     expect(
-      selectionToClipboard(math, makeSelection2([], 2, [], 0), 'inline')?.text,
+      selectionToClipboard(math, makeRangeSelection([], 2, [], 0), 'inline')
+        ?.text,
     ).toBe('2x');
   });
 
   test('a whole fraction', () => {
     expect(
-      selectionToClipboard(math, makeSelection2([], 2, [], 4), 'block'),
+      selectionToClipboard(math, makeRangeSelection([], 2, [], 4), 'block'),
     ).toEqual({
       text: '+\\frac{a+b}{c}',
       html:
@@ -69,22 +70,28 @@ describe('selectionToClipboard', () => {
 
   test('from the numerator to the denominator takes the whole fraction', () => {
     expect(
-      selectionToClipboard(math, makeSelection2([3, 0], 1, [3, 1], 1), 'inline')
-        ?.text,
+      selectionToClipboard(
+        math,
+        makeRangeSelection([3, 0], 1, [3, 1], 1),
+        'inline',
+      )?.text,
     ).toBe('\\frac{a+b}{c}');
   });
 
   test('from inside a fraction to outside it takes the whole fraction', () => {
     expect(
-      selectionToClipboard(math, makeSelection2([], 1, [3, 0], 1), 'inline')
+      selectionToClipboard(math, makeRangeSelection([], 1, [3, 0], 1), 'inline')
         ?.text,
     ).toBe('x+\\frac{a+b}{c}');
   });
 
   test('part of a numerator', () => {
     expect(
-      selectionToClipboard(math, makeSelection2([3, 0], 1, [3, 0], 3), 'inline')
-        ?.text,
+      selectionToClipboard(
+        math,
+        makeRangeSelection([3, 0], 1, [3, 0], 3),
+        'inline',
+      )?.text,
     ).toBe('+b');
   });
 
@@ -93,7 +100,7 @@ describe('selectionToClipboard', () => {
     expect(
       selectionToClipboard(
         trig,
-        makeSelection2([], 0, [], trig.children.length),
+        makeRangeSelection([], 0, [], trig.children.length),
         'inline',
       )?.text,
     ).toBe('\\sin\\theta\\leq\\pi');
@@ -107,7 +114,7 @@ describe('selectionToClipboard', () => {
   });
 
   test('nothing for a selection that is not in the row', () => {
-    expect(getSelectedRow(math, makeSelection2([9, 0], 0, [9, 0], 1))).toBe(
+    expect(getSelectedRow(math, makeRangeSelection([9, 0], 0, [9, 0], 1))).toBe(
       null,
     );
   });
@@ -318,7 +325,9 @@ describe('copying from a MathRenderer', () => {
   test('copies a text selection made since in place of the math’s', () => {
     const container = renderMath({});
     drag(container.querySelector('svg') as Element, 67, 257);
-    // E.g. selected with the keyboard.
+    // E.g. selected with the keyboard. A text selection clears the math's own
+    // selection, the way a mouse down elsewhere does (see
+    // use-renderer-selection.ts), so there's only ever one selection to copy.
     const range = document.createRange();
     range.selectNodeContents(container.querySelector('p') as Node);
     window.getSelection()?.addRange(range);

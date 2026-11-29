@@ -110,11 +110,6 @@ export const exitRow = (
 export const selectAll = (state: State): State => {
   return {
     ...state,
-    selection: SelectionUtils.makeSelection2(
-      [],
-      0,
-      [],
-      state.row.children.length,
-    ),
+    selection: SelectionUtils.selectAll(state.row),
   };
 };
