@@ -383,7 +383,13 @@ describe('createVariableGlyphs', () => {
         },
       ],
     };
-    const data = [uses(1, 2), square, uses(2, 1), { kind: 'empty' }, matched];
+    const data: GlyphData[] = [
+      uses(1, 2),
+      square,
+      uses(2, 1),
+      { kind: 'empty' },
+      matched,
+    ];
     const metrics = {
       getMetrics: () => ({ advanceWidth: 10, leftSideBearing: 0 }),
     };

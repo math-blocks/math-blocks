@@ -269,7 +269,7 @@ export const combineComponents = (
   data: CompositeGlyphData,
   getChildOutline: (component: ComponentData) => Outline,
   getOffset: (
-    component: ComponentData,
+    offset: Extract<ComponentOffset, { kind: 'xy' }>,
     index: number,
   ) => readonly [number, number],
 ): Outline => {
@@ -286,7 +286,7 @@ export const combineComponents = (
     let dy: number;
     const { offset } = component;
     if (offset.kind === 'xy') {
-      const [x, y] = getOffset(component, index);
+      const [x, y] = getOffset(offset, index);
       [dx, dy] = component.scaledOffset
         ? applyTransform(component.transform, x, y)
         : [x, y];
@@ -365,8 +365,7 @@ export const resolveOutline = (
               ...path,
               glyphID,
             ]),
-          ({ offset }) =>
-            offset.kind === 'xy' ? [offset.dx, offset.dy] : [0, 0],
+          ({ dx, dy }) => [dx, dy],
         )
       : data.kind === 'simple'
         ? data
