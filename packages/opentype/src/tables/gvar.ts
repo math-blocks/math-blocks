@@ -57,6 +57,8 @@ const POINT_RUN_COUNT_MASK = 0x7f;
 // Packed deltas.
 const DELTAS_ARE_ZERO = 0x80;
 const DELTAS_ARE_WORDS = 0x40;
+// Both flags together mean 32-bit deltas, added to the spec in 2024.
+const DELTAS_ARE_LONGS = DELTAS_ARE_ZERO | DELTAS_ARE_WORDS;
 const DELTA_RUN_COUNT_MASK = 0x3f;
 
 type Cursor = { pos: number };
@@ -105,19 +107,22 @@ export const readPackedDeltas = (
   while (deltas.length < count) {
     const control = view.getUint8(cursor.pos++);
     const runCount = (control & DELTA_RUN_COUNT_MASK) + 1;
-    const size = control & (DELTAS_ARE_ZERO | DELTAS_ARE_WORDS);
+    const size = control & DELTAS_ARE_LONGS;
     for (let i = 0; i < runCount && deltas.length < count; i++) {
-      if (size === DELTAS_ARE_ZERO) {
-        deltas.push(0);
-      } else if (size === DELTAS_ARE_WORDS) {
-        deltas.push(view.getInt16(cursor.pos));
-        cursor.pos += 2;
-      } else if (size === (DELTAS_ARE_ZERO | DELTAS_ARE_WORDS)) {
-        // DELTAS_ARE_LONGS, added to the spec in 2024.
-        deltas.push(view.getInt32(cursor.pos));
-        cursor.pos += 4;
-      } else {
-        deltas.push(view.getInt8(cursor.pos++));
+      switch (size) {
+        case DELTAS_ARE_ZERO:
+          deltas.push(0);
+          break;
+        case DELTAS_ARE_WORDS:
+          deltas.push(view.getInt16(cursor.pos));
+          cursor.pos += 2;
+          break;
+        case DELTAS_ARE_LONGS:
+          deltas.push(view.getInt32(cursor.pos));
+          cursor.pos += 4;
+          break;
+        default:
+          deltas.push(view.getInt8(cursor.pos++));
       }
     }
   }
