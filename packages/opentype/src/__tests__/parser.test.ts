@@ -45,11 +45,11 @@ describe('parse', () => {
 
   describe('CFF ', () => {
     test('name', () => {
-      expect(font.cff.name).toEqual('STIXTwoMath');
+      expect(font.cff?.name).toEqual('STIXTwoMath');
     });
 
     test('topDict', () => {
-      expect(font.cff.topDict).toMatchSnapshot();
+      expect(font.cff?.topDict).toMatchSnapshot();
     });
   });
 
@@ -207,7 +207,7 @@ describe('parse latinmodern-math.otf', () => {
 
   test('FontBBox with a negative int16 operand', () => {
     // Latin Modern encodes the FontBBox yMin, -3060, as an int16 (operand 28).
-    expect(font.cff.topDict.FontBBox).toEqual([-1042, -3060, 4082, 3560]);
+    expect(font.cff?.topDict.FontBBox).toEqual([-1042, -3060, 4082, 3560]);
   });
 });
 
