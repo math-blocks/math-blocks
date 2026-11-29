@@ -136,9 +136,8 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       recordMissingGlyph,
     };
 
-    const options = {
+    const options: Typesetter.Options = {
       showCursor: props.showCursor,
-      debug: true,
       selectionColor: highlightColor,
     };
 
