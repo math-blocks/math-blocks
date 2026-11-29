@@ -1,6 +1,5 @@
 // Glyphs from TrueType outlines (`glyf`, `loca` and `hmtx`), in the same
-// shape the CFF parser gives. See
-// https://github.com/math-blocks/math-blocks/issues/783.
+// shape the CFF parser gives.
 import type { Glyph } from './tables/cff-types';
 import { outlineToPath, parseGlyphData, resolveOutline } from './tables/glyf';
 import type { GlyphData, Outline } from './tables/glyf';
