@@ -421,10 +421,15 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
         </defs>
       )}
       <g fill="currentColor" stroke="none" transform={translate(0, yAdjust)}>
-        {/* The highlight covers the whole SVG. It's in the group rather than
-            straight in the SVG because jsdom, unlike browsers, moves the end
-            of a text selection that starts in the SVG when a child is added
-            to the SVG itself. */}
+        {/* The highlight covers the whole SVG, but it's drawn in this group
+            rather than as a child of the SVG itself. That's for jsdom, which
+            the unit tests run in. A drag from the math into the text after
+            it selects from the start of the SVG, offset 0 in the SVG (see
+            selectTextFromMath), and that selection is what turns this
+            highlight on. Adding a child to the SVG then should leave the
+            selection as it is, as browsers do, but jsdom moves the end of
+            the selection into the SVG, so nothing is selected any more. In
+            the group, the highlight doesn't touch the SVG's children. */}
         {highlighted && (
           <rect
             x={-padding}
