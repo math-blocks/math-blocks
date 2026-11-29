@@ -14,19 +14,18 @@ import { parseHmtx } from '../tables/hmtx';
 import { parseLoca } from '../tables/loca';
 import { parseMaxp } from '../tables/maxp';
 import { parseName } from '../tables/name';
+import { ASSETS } from '../test-util';
 import { createTrueTypeGlyphs } from '../truetype-glyphs';
 import type { TrueTypeGlyphs } from '../truetype-glyphs';
 import { Writer } from './binary-writer';
 import { glyphRowsToSvg } from './glyph-svg';
 
-// Small subsets of two variable math fonts with TrueType outlines. See
-// fixtures/README.md.
-const FIXTURES = path.join(__dirname, 'fixtures');
-const PENNSTANDER = 'pennstander-math-vf-subset.ttf';
-const SOMERVILLE = 'somerville-math-vf-subset.ttf';
+// Two variable math fonts with TrueType outlines. See assets/README.md.
+const PENNSTANDER = 'PennstanderMathVF.ttf';
+const SOMERVILLE = 'SomervilleMathVF.ttf';
 
-const readFixture = (file: string): ArrayBuffer => {
-  const buffer = fs.readFileSync(path.join(FIXTURES, file));
+const readFont = (file: string): ArrayBuffer => {
+  const buffer = fs.readFileSync(path.join(ASSETS, file));
   return buffer.buffer.slice(
     buffer.byteOffset,
     buffer.byteOffset + buffer.length,
@@ -500,19 +499,22 @@ describe('parseName', () => {
   });
 });
 
-// The outline of each glyph in the fixtures, as the commands fontTools draws
+// The outlines of some of each font's glyphs, as the commands fontTools draws
 // for it (M, L, Q and Z, with implied on-curve points, after shifting it so
 // its left side bearing matches hmtx). Each row is [glyph ID, name, advance
 // width, number of commands, the first 16 hex digits of the SHA-256 of the
 // commands joined with '\n']. A command is written like 'Q 10 20 30.5 40',
 // with integers written without a decimal point.
 //
-// To regenerate, run this on each fixture with fontTools:
+// The glyphs are x, (, ) and ∫ with their size variants and assembly parts
+// in Pennstander, and x, π, 9, :, ↔ and the glyphs they're built from in
+// Somerville, including three composite glyphs. To regenerate, run this on
+// each font with fontTools:
 //
 //   from fontTools.ttLib import TTFont
 //   from fontTools.pens.recordingPen import DecomposingRecordingPen
 //   font = TTFont(path); glyphs = font.getGlyphSet()
-//   for name in font.getGlyphOrder():
+//   for name in names:
 //       pen = DecomposingRecordingPen(glyphs); glyphs[name].draw(pen)
 //       # expand pen.value's qCurveTo segments into Q commands, with the
 //       # on-curve points implied between consecutive off-curve points
@@ -520,59 +522,59 @@ type GlyphRow = [number, string, number, number, string];
 
 const PENNSTANDER_GLYPHS: GlyphRow[] = [
   [0, '.notdef', 662, 49, '3b0ce2a6a755b080'],
-  [1, 'parenleft', 856, 21, '46f879f65e4f56a2'],
-  [2, 'parenleft.bot', 1635, 16, 'd7d7816594ac645a'],
-  [3, 'parenleft.ext', 1635, 5, '8191053aafbf9f8e'],
-  [4, 'parenleft.s01', 942, 22, 'ca21b9cccc626af5'],
-  [5, 'parenleft.s02', 1027, 26, 'f0e10a1d0e446e49'],
-  [6, 'parenleft.s03', 1113, 25, 'a37d9d766aa073a3'],
-  [7, 'parenleft.s04', 1199, 24, '7353a4eaf2b0d498'],
-  [8, 'parenleft.s05', 1284, 26, '7c61e7796c553803'],
-  [9, 'parenleft.s06', 1370, 26, '459f90201c1a8eca'],
-  [10, 'parenleft.s07', 1456, 26, '74fef432ca21f7c6'],
-  [11, 'parenleft.s08', 1541, 28, '2e50d90ba21fb1be'],
-  [12, 'parenleft.s09', 1627, 26, '7bc1edbcef9e80a8'],
-  [13, 'parenleft.s10', 1713, 26, '6bfbe7dc80d6a879'],
-  [14, 'parenleft.s11', 1798, 27, '4da531186c57613e'],
-  [15, 'parenleft.s12', 1884, 27, '14be5539f52212a7'],
-  [16, 'parenleft.top', 1635, 18, '1671795d01f84db7'],
-  [17, 'parenright', 856, 21, '39ac008fc3b4fd8f'],
-  [18, 'parenright.bot', 1635, 16, '1830a0c1099fddd1'],
-  [19, 'parenright.ext', 1635, 5, '201741444ea4b208'],
-  [20, 'parenright.s01', 942, 24, 'df90582b54291a9c'],
-  [21, 'parenright.s02', 1027, 25, '94bc9a52dd0c47f3'],
-  [22, 'parenright.s03', 1113, 25, '96e80e242035da4a'],
-  [23, 'parenright.s04', 1199, 24, '547b86e7d993211f'],
-  [24, 'parenright.s05', 1284, 26, 'a0dc20cf8a8b7bee'],
-  [25, 'parenright.s06', 1370, 26, '2b550d2d240cbe8b'],
-  [26, 'parenright.s07', 1456, 26, 'c350ceec0de08ba9'],
-  [27, 'parenright.s08', 1541, 26, '38969be36f7f4b4c'],
-  [28, 'parenright.s09', 1627, 26, 'deceda61e876975c'],
-  [29, 'parenright.s10', 1713, 25, 'da4b37abaaa56f26'],
-  [30, 'parenright.s11', 1798, 27, '360825306e89b374'],
-  [31, 'parenright.s12', 1884, 27, '536f649e1d5c3531'],
-  [32, 'parenright.top', 1690, 18, 'f1fad970cba03b2f'],
-  [33, 'singleintegral', 1239, 32, 'a6e9f48046662010'],
-  [34, 'singleintegral.disp.001', 1594, 41, '7a4129200d856f09'],
-  [35, 'singleintegral.bot', 847, 16, '2b0819a0cb74ef92'],
-  [36, 'singleintegral.ext', 847, 5, 'eb9e42ac0772c6c6'],
-  [37, 'singleintegral.top', 1310, 20, 'f8a7214d6a1ddee9'],
-  [38, 'x', 1079, 29, '74faf41389fdb248'],
+  [1163, 'parenleft', 856, 21, '46f879f65e4f56a2'],
+  [1164, 'parenleft.bot', 1635, 16, 'd7d7816594ac645a'],
+  [1165, 'parenleft.ext', 1635, 5, '8191053aafbf9f8e'],
+  [1166, 'parenleft.s01', 942, 22, 'ca21b9cccc626af5'],
+  [1167, 'parenleft.s02', 1027, 26, 'f0e10a1d0e446e49'],
+  [1168, 'parenleft.s03', 1113, 25, 'a37d9d766aa073a3'],
+  [1169, 'parenleft.s04', 1199, 24, '7353a4eaf2b0d498'],
+  [1170, 'parenleft.s05', 1284, 26, '7c61e7796c553803'],
+  [1171, 'parenleft.s06', 1370, 26, '459f90201c1a8eca'],
+  [1172, 'parenleft.s07', 1456, 26, '74fef432ca21f7c6'],
+  [1173, 'parenleft.s08', 1541, 28, '2e50d90ba21fb1be'],
+  [1174, 'parenleft.s09', 1627, 26, '7bc1edbcef9e80a8'],
+  [1175, 'parenleft.s10', 1713, 26, '6bfbe7dc80d6a879'],
+  [1176, 'parenleft.s11', 1798, 27, '4da531186c57613e'],
+  [1177, 'parenleft.s12', 1884, 27, '14be5539f52212a7'],
+  [1178, 'parenleft.top', 1635, 18, '1671795d01f84db7'],
+  [1180, 'parenright', 856, 21, '39ac008fc3b4fd8f'],
+  [1181, 'parenright.bot', 1635, 16, '1830a0c1099fddd1'],
+  [1182, 'parenright.ext', 1635, 5, '201741444ea4b208'],
+  [1183, 'parenright.s01', 942, 24, 'df90582b54291a9c'],
+  [1184, 'parenright.s02', 1027, 25, '94bc9a52dd0c47f3'],
+  [1185, 'parenright.s03', 1113, 25, '96e80e242035da4a'],
+  [1186, 'parenright.s04', 1199, 24, '547b86e7d993211f'],
+  [1187, 'parenright.s05', 1284, 26, 'a0dc20cf8a8b7bee'],
+  [1188, 'parenright.s06', 1370, 26, '2b550d2d240cbe8b'],
+  [1189, 'parenright.s07', 1456, 26, 'c350ceec0de08ba9'],
+  [1190, 'parenright.s08', 1541, 26, '38969be36f7f4b4c'],
+  [1191, 'parenright.s09', 1627, 26, 'deceda61e876975c'],
+  [1192, 'parenright.s10', 1713, 25, 'da4b37abaaa56f26'],
+  [1193, 'parenright.s11', 1798, 27, '360825306e89b374'],
+  [1194, 'parenright.s12', 1884, 27, '536f649e1d5c3531'],
+  [1195, 'parenright.top', 1690, 18, 'f1fad970cba03b2f'],
+  [1547, 'singleintegral', 1239, 32, 'a6e9f48046662010'],
+  [1548, 'singleintegral.disp.001', 1594, 41, '7a4129200d856f09'],
+  [1549, 'singleintegral.bot', 847, 16, '2b0819a0cb74ef92'],
+  [1550, 'singleintegral.ext', 847, 5, 'eb9e42ac0772c6c6'],
+  [1551, 'singleintegral.top', 1310, 20, 'f8a7214d6a1ddee9'],
+  [2076, 'x', 1079, 29, '74faf41389fdb248'],
 ];
 
 const SOMERVILLE_GLYPHS: GlyphRow[] = [
   [0, '.notdef', 562, 10, '253bbde7a72df098'],
-  [1, 'x', 707, 54, '0402a132f7ee5539'],
-  [2, 'pi', 665, 59, '9e0767803283bb1e'], // composite
-  [3, 'six', 606, 39, 'e534c188ba3ddb0e'],
-  [4, 'nine', 606, 39, '58b13ca262df4df7'], // composite: six, rotated 180°
-  [5, 'period', 314, 10, 'b12874ec8238b535'],
-  [6, 'colon', 336, 20, '3107a433d72f412d'], // composite: period twice
-  [7, 'arrowboth', 1200, 49, '97bdd3f89a505441'],
-  [8, 'arrowright.rgt', 340, 23, '476e4b87347ec9e8'],
-  [9, 'GL_piitalic_leftstem', 665, 21, '33156179631eeaab'],
-  [10, 'GL_piitalic_rightstem', 665, 20, '7965ce938d4c51b0'],
-  [11, 'GL_piitalic_top', 665, 18, 'f7c8164bf7b9caa5'],
+  [55, 'x', 707, 54, '0402a132f7ee5539'],
+  [63, 'pi', 665, 59, '9e0767803283bb1e'], // composite
+  [277, 'six', 606, 39, 'e534c188ba3ddb0e'],
+  [280, 'nine', 606, 39, '58b13ca262df4df7'], // composite: six, rotated 180°
+  [294, 'period', 314, 10, 'b12874ec8238b535'],
+  [296, 'colon', 336, 20, '3107a433d72f412d'], // composite: period twice
+  [805, 'arrowboth', 1200, 49, '97bdd3f89a505441'],
+  [855, 'arrowright.rgt', 340, 23, '476e4b87347ec9e8'],
+  [885, 'GL_piitalic_leftstem', 665, 21, '33156179631eeaab'],
+  [886, 'GL_piitalic_rightstem', 665, 20, '7965ce938d4c51b0'],
+  [887, 'GL_piitalic_top', 665, 18, 'f7c8164bf7b9caa5'],
 ];
 
 const formatNumber = (value: number): string =>
@@ -606,7 +608,7 @@ describe.each([
   [SOMERVILLE, SOMERVILLE_GLYPHS],
 ])('%s', (file, rows) => {
   test('draws every glyph as fontTools does, with its advance from hmtx', async () => {
-    const font = await parse(readFixture(file));
+    const font = await parse(readFont(file));
     for (const [glyphID, name, advance, commandCount, hash] of rows) {
       const glyph = font.getGlyph(glyphID);
       expect([
@@ -621,34 +623,34 @@ describe.each([
 
 describe('parse with TrueType outlines', () => {
   test('reads the other tables as it does for CFF fonts', async () => {
-    const font = await parse(readFixture(PENNSTANDER));
+    const font = await parse(readFont(PENNSTANDER));
     expect(font.cff).toBeUndefined();
-    expect(font.familyName).toEqual('Pennstander Math Variable');
+    expect(font.familyName).toEqual('Pennstander Math');
     expect(font.head.unitsPerEm).toEqual(2000);
     // fontTools: font.getBestCmap() and the MATH table's AxisHeight.
-    expect(font.getGlyphID('x')).toEqual(38);
-    expect(font.getGlyphID('∫')).toEqual(33);
+    expect(font.getGlyphID('x')).toEqual(2076);
+    expect(font.getGlyphID('∫')).toEqual(1547);
     expect(font.math.constants.axisHeight).toEqual(600 / 2000);
     expect(
-      font.math.variants.getVertGlyphConstruction(1)?.mathGlyphVariantRecords
+      font.math.variants.getVertGlyphConstruction(1163)?.mathGlyphVariantRecords
         .length,
     ).toBeGreaterThan(0);
   });
 
   test("measures glyphs from their outlines, which glyf's bounds agree with", async () => {
-    const pennstander = await parse(readFixture(PENNSTANDER));
-    const somerville = await parse(readFixture(SOMERVILLE));
+    const pennstander = await parse(readFont(PENNSTANDER));
+    const somerville = await parse(readFont(SOMERVILLE));
     // fontTools: font['glyf'][name].xMin, yMin, xMax and yMax.
     const cases: [
       typeof pennstander,
       number,
       [number, number, number, number],
     ][] = [
-      [pennstander, 38, [88, -35, 991, 1052]], // x
-      [pennstander, 33, [130, -514, 1109, 1454]], // singleintegral
-      [somerville, 2, [53, -10, 632, 520]], // pi
-      [somerville, 4, [76, -14, 530, 722]], // nine
-      [somerville, 6, [83, -14, 253, 528]], // colon
+      [pennstander, 2076, [88, -35, 991, 1052]], // x
+      [pennstander, 1547, [130, -514, 1109, 1454]], // singleintegral
+      [somerville, 63, [53, -10, 632, 520]], // pi
+      [somerville, 280, [76, -14, 530, 722]], // nine
+      [somerville, 296, [83, -14, 253, 528]], // colon
     ];
     for (const [font, glyphID, [xMin, yMin, xMax, yMax]] of cases) {
       expect(font.getGlyphMetrics(glyphID)).toMatchObject({
@@ -661,19 +663,19 @@ describe('parse with TrueType outlines', () => {
   });
 
   test('combines subsets of the same font, and not of different ones', async () => {
-    const pennstander = await parse(readFixture(PENNSTANDER));
-    const somerville = await parse(readFixture(SOMERVILLE));
+    const pennstander = await parse(readFont(PENNSTANDER));
+    const somerville = await parse(readFont(SOMERVILLE));
     const font = combineFonts({ base: pennstander, calculus: pennstander });
-    expect(font.familyName).toEqual('Pennstander Math Variable');
+    expect(font.familyName).toEqual('Pennstander Math');
     expect(font.cff).toBeUndefined();
     expect(() => font.withGroup('calculus', somerville)).toThrow(
-      `Can't add "calculus" from "SomervilleMath SomervilleMath Variable" to a combined font made from "Pennstander Math Variable"`,
+      `Can't add "calculus" from "SomervilleMath" to a combined font made from "Pennstander Math"`,
     );
   });
 
   test('rejects a font with neither CFF nor TrueType outlines', async () => {
     // Rename the 'glyf' table in the table directory.
-    const bytes = new Uint8Array(readFixture(PENNSTANDER));
+    const bytes = new Uint8Array(readFont(PENNSTANDER));
     const numTables = (bytes[4] << 8) | bytes[5];
     for (let i = 0; i < numTables; i++) {
       const at = 12 + i * 16;
@@ -689,7 +691,7 @@ describe('parse with TrueType outlines', () => {
 
 describe('createTrueTypeGlyphs', () => {
   const load = async (file: string): Promise<TrueTypeGlyphs> => {
-    const blob = fromArrayBuffer(readFixture(file));
+    const blob = fromArrayBuffer(readFont(file));
     const dir = await parseDirectory(blob);
     const table = (tag: string): ByteSource => {
       const record = dir.tableRecords[tag];
@@ -711,7 +713,7 @@ describe('createTrueTypeGlyphs', () => {
     const glyphs = await load(SOMERVILLE);
     // fontTools: font['glyf'][name].components; the flags are the raw ones,
     // before fontTools turns some of them into attributes.
-    const nine = glyphs.getGlyphData(4);
+    const nine = glyphs.getGlyphData(280);
     expect(nine).toMatchObject({
       kind: 'composite',
       xMin: 76,
@@ -720,50 +722,47 @@ describe('createTrueTypeGlyphs', () => {
       yMax: 722,
       components: [
         {
-          glyphIndex: 3,
+          glyphIndex: 277,
           flags: 0x040f,
           transform: [-1, 0, 0, -1],
           offset: { kind: 'xy', dx: 606, dy: 708 },
         },
       ],
     });
-    const colon = glyphs.getGlyphData(6);
+    const colon = glyphs.getGlyphData(296);
     expect(
       colon.kind === 'composite' &&
         colon.components.map(({ glyphIndex, offset }) => [glyphIndex, offset]),
     ).toEqual([
-      [5, { kind: 'xy', dx: 11, dy: 0 }],
-      [5, { kind: 'xy', dx: 11, dy: 372 }],
+      [294, { kind: 'xy', dx: 11, dy: 0 }],
+      [294, { kind: 'xy', dx: 11, dy: 372 }],
     ]);
   });
 
   test('rejects glyph IDs out of range', async () => {
     const glyphs = await load(SOMERVILLE);
-    expect(() => glyphs.getGlyph(12)).toThrow('Glyph 12 is out of range');
+    expect(() => glyphs.getGlyph(910)).toThrow('Glyph 910 is out of range');
   });
 });
 
-// Every glyph in each fixture, in glyph ID order, as an SVG file that
-// GitHub shows as an image. The comparisons with fontTools above are what
-// check the outlines; these show what they look like, and show any change to
-// them in a diff.
+// The glyphs compared with fontTools above, in glyph ID order, as an SVG
+// file that GitHub shows as an image. The comparisons are what check the
+// outlines; these show what they look like, and show any change to them in
+// a diff.
 describe('SVG snapshots', () => {
   test.each([
-    [PENNSTANDER, PENNSTANDER_GLYPHS.length, 10, 'pennstander-math'],
-    [SOMERVILLE, SOMERVILLE_GLYPHS.length, 6, 'somerville-math'],
-  ])('%s', async (file, glyphCount, perRow, name) => {
-    const font = await parse(readFixture(file));
+    [PENNSTANDER, PENNSTANDER_GLYPHS, 10, 'pennstander-math'],
+    [SOMERVILLE, SOMERVILLE_GLYPHS, 6, 'somerville-math'],
+  ])('%s', async (file, glyphRows, perRow, name) => {
+    const font = await parse(readFont(file));
     const fontSize = font.head.unitsPerEm * 0.1;
+    const glyphIDs = glyphRows.map(([glyphID]) => glyphID);
     const rows = [];
-    for (let first = 0; first < glyphCount; first += perRow) {
-      const last = Math.min(first + perRow, glyphCount) - 1;
-      const glyphIDs = Array.from(
-        { length: last - first + 1 },
-        (_, i) => first + i,
-      );
+    for (let first = 0; first < glyphIDs.length; first += perRow) {
+      const ids = glyphIDs.slice(first, first + perRow);
       rows.push({
-        label: `${first}–${last}`,
-        glyphs: glyphIDs.map((glyphID) => font.getGlyph(glyphID)),
+        label: `${ids[0]}–${ids[ids.length - 1]}`,
+        glyphs: ids.map((glyphID) => font.getGlyph(glyphID)),
       });
     }
     await expect(
