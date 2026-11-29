@@ -629,3 +629,38 @@ export const InProgressMacro = ({
     </FontDataContext.Provider>
   );
 };
+
+// A continued fraction, `depth` levels deep: 1/(1 + 1/(1 + … x)).
+const continuedFraction = (depth: number): Editor.types.CharNode[] =>
+  depth === 0
+    ? [glyph('x')]
+    : [
+        frac(
+          [glyph('1')],
+          [glyph('1'), glyph('+'), ...continuedFraction(depth - 1)],
+        ),
+      ];
+
+// A root and parentheses around content taller than the fonts' largest size
+// variants, so that they're built from glyph assemblies.
+export const GlyphAssemblies = ({
+  fontData,
+}: FixtureProps): React.ReactElement => {
+  const editNode = Editor.builders.row([
+    root([glyph('n')], continuedFraction(4)),
+    glyph('+'),
+    Editor.builders.delimited(continuedFraction(4), glyph('('), glyph(')')),
+  ]);
+
+  return (
+    <FontDataContext.Provider value={fontData}>
+      <MathRenderer
+        row={editNode}
+        style={style}
+        fontSize={40}
+        mathStyle={Typesetter.MathStyle.Display}
+        renderMode={Typesetter.RenderMode.Static}
+      />
+    </FontDataContext.Provider>
+  );
+};

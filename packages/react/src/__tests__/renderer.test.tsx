@@ -223,6 +223,21 @@ describe('renderer', () => {
     });
   });
 
+  describe('glyph assemblies', () => {
+    describe.each([
+      ['stix', stixFontLoader],
+      ['latin modern', lmFontLoader],
+    ])('%s', (_fontname, fontloader) => {
+      test('tall root and parentheses', async () => {
+        const GlyphAssemblies = await fixtureToComponent(
+          fixtures.GlyphAssemblies,
+          fontloader,
+        );
+        expect(<GlyphAssemblies />).toMatchSVGSnapshot();
+      });
+    });
+  });
+
   describe('subscript and superscripts', () => {
     // Vitest quotes strings interpolated with $name, so use %s to keep the
     // names (and the snapshot file names) the same as with Jest.

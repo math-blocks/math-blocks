@@ -1,0 +1,5 @@
+---
+'@math-blocks/typesetter': patch
+---
+
+Build delimiters and radical signs from the font's glyph assembly when content is taller than their largest size variant, following the OpenType MATH spec. Before, they stopped at the largest variant, so a tall radicand stuck out below its radical sign (most noticeably in Pennstander Math) and tall content stuck out of its parentheses, brackets and matrix delimiters. A root's degree is also kept clear of an assembled radical sign.

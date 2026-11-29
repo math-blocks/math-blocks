@@ -3,7 +3,23 @@ import type { Mutable } from 'utility-types';
 
 import * as Layout from '../layout';
 
-import type { Context, HBox, Glyph } from '../types';
+import type { Context, HBox, Glyph, InterpolatedGlyph, VBox } from '../types';
+
+// Marks a delimiter as pending, including every part of a glyph assembly.
+const withPending = (
+  delimiter: Glyph | InterpolatedGlyph | VBox,
+  pending: boolean | undefined,
+): Glyph | InterpolatedGlyph | VBox => {
+  if (delimiter.type !== 'VBox') {
+    return { ...delimiter, pending };
+  }
+  return {
+    ...delimiter,
+    content: delimiter.content.map((part) =>
+      part.type === 'Glyph' ? { ...part, pending } : part,
+    ),
+  };
+};
 
 export const typesetDelimited = (
   typesetChild: (index: number, context: Context) => HBox | null,
@@ -20,22 +36,15 @@ export const typesetDelimited = (
     throw new Error("Delimited's content should be defined");
   }
 
-  const open = Layout.makeDelimiter(
-    node.leftDelim.value,
-    row,
-    thresholdOptions,
-    context,
-  ) as Mutable<Glyph>;
+  const open = withPending(
+    Layout.makeDelimiter(node.leftDelim.value, row, thresholdOptions, context),
+    node.leftDelim.pending,
+  );
 
-  const close = Layout.makeDelimiter(
-    node.rightDelim.value,
-    row,
-    thresholdOptions,
-    context,
-  ) as Mutable<Glyph>;
-
-  open.pending = node.leftDelim.pending;
-  close.pending = node.rightDelim.pending;
+  const close = withPending(
+    Layout.makeDelimiter(node.rightDelim.value, row, thresholdOptions, context),
+    node.rightDelim.pending,
+  );
 
   const delimited = Layout.makeStaticHBox(
     [open, row, close],
