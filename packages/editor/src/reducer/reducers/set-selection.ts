@@ -2,17 +2,17 @@ import * as PathUtils from '../path-utils';
 
 import type { State, Selection } from '../types';
 
-// Whether `point` is a place the cursor can be: an offset within a row.
-const isValidPoint = (
+// Whether `caret` is a place the cursor can be: an offset within a row.
+const isValidCaret = (
   state: State,
-  point: Selection['anchor'] | Selection['focus'],
+  caret: Selection['anchor'] | Selection['focus'],
 ): boolean => {
-  const node = PathUtils.getNodeAtPath(state.row, point.path);
+  const node = PathUtils.getNodeAtPath(state.row, caret.path);
   return (
     node?.type === 'row' &&
-    Number.isInteger(point.offset) &&
-    point.offset >= 0 &&
-    point.offset <= node.children.length
+    Number.isInteger(caret.offset) &&
+    caret.offset >= 0 &&
+    caret.offset <= node.children.length
   );
 };
 
@@ -22,10 +22,10 @@ const isValidPoint = (
  * isn't a valid cursor position.
  */
 export const setSelection = (state: State, selection: Selection): State => {
-  if (!isValidPoint(state, selection.anchor)) {
+  if (!isValidCaret(state, selection.anchor)) {
     return state;
   }
-  if (!isValidPoint(state, selection.focus)) {
+  if (!isValidCaret(state, selection.focus)) {
     return state;
   }
   return { ...state, selection };
