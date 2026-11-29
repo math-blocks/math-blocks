@@ -24,6 +24,18 @@ const parseIndex = async (
   let view = new DataView(buffer);
 
   const count = view.getUint16(0);
+
+  // An empty INDEX is only its count: it has no offSize, offsets or data.
+  if (count === 0) {
+    const emptyIndex: Index = {
+      count: 0,
+      offSize: 0,
+      offsets: [],
+      data: new Uint8Array(),
+    };
+    return [emptyIndex, 2];
+  }
+
   const offSize = view.getUint8(2);
 
   buffer = await blob
@@ -329,6 +341,7 @@ const parseCharstring = (
   data: Uint8Array,
   topDict: TopDict,
   getSubrs: (index: number) => Uint8Array | null,
+  getGlobalSubrs: (index: number) => Uint8Array | null,
 ): GlyphData => {
   const stack: number[] = [];
 
@@ -815,6 +828,19 @@ const parseCharstring = (
           break;
         }
 
+        // callgsubr: globalsubr# callgsubr (29) -
+        case 29: {
+          const subr = shift();
+          const data = getGlobalSubrs(subr);
+
+          if (!data) {
+            throw new Error(`no data for global subr = ${subr}`);
+          }
+
+          parse(data);
+          break;
+        }
+
         // return: - return (11) -
         case 11: {
           return;
@@ -931,6 +957,26 @@ const getBias = (subrsIndex: Index): number => {
   return 32768;
 };
 
+// Returns a lookup for the subroutines in a Subrs INDEX (local or global).
+// Charstrings call a subroutine by its index minus the INDEX's bias.
+const getSubrLookup = (
+  subrsIndex: Index,
+): ((subr: number) => Uint8Array | null) => {
+  const bias = getBias(subrsIndex);
+
+  return (subr) => {
+    const i = bias + subr;
+    // Valid indices are 0 to count - 1. offsets has count + 1 entries, so
+    // index count would read past the end of the INDEX.
+    if (i < 0 || i >= subrsIndex.count) {
+      return null;
+    }
+    const start = subrsIndex.offsets[i] - 1;
+    const end = subrsIndex.offsets[i + 1] - 1;
+    return subrsIndex.data.slice(start, end);
+  };
+};
+
 export const parseCFF = async (blob: ByteSource): Promise<CFFResult> => {
   let offset = 0;
 
@@ -955,6 +1001,10 @@ export const parseCFF = async (blob: ByteSource): Promise<CFFResult> => {
   const [stringIndex, stringIndexSize] = await parseIndex(blob, offset);
   offset += stringIndexSize;
 
+  // The Global Subr INDEX directly follows the String INDEX.
+  const [globalSubrsIndex] = await parseIndex(blob, offset);
+  const getGlobalSubrs = getSubrLookup(globalSubrsIndex);
+
   let getSubrs: (subr: number) => Uint8Array | null = (subr) => null;
 
   const topDict: TopDict = { ...topDictDefaults };
@@ -968,18 +1018,7 @@ export const parseCFF = async (blob: ByteSource): Promise<CFFResult> => {
 
     if (topDict.Subrs) {
       const [subrsIndex] = await parseIndex(blob, offset + topDict.Subrs);
-      const bias = getBias(subrsIndex);
-
-      getSubrs = (subr) => {
-        const i = bias + subr;
-        if (i < 0 || i > subrsIndex.count) {
-          return null;
-        }
-        const start = subrsIndex.offsets[i] - 1;
-        const end = subrsIndex.offsets[i + 1] - 1;
-        const data = subrsIndex.data.slice(start, end);
-        return data;
-      };
+      getSubrs = getSubrLookup(subrsIndex);
     }
   }
 
@@ -1015,6 +1054,7 @@ export const parseCFF = async (blob: ByteSource): Promise<CFFResult> => {
       glyphData,
       topDict,
       getSubrs,
+      getGlobalSubrs,
     );
 
     const sid = charset[gid];

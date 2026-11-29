@@ -1,6 +1,7 @@
 import type { Mutable } from 'utility-types';
 
-import { parseTopDictData } from '../tables/cff';
+import { fromArrayBuffer } from '../byte-source';
+import { parseCFF, parseTopDictData } from '../tables/cff';
 import type { TopDict } from '../tables/cff-types';
 
 const emptyStringIndex = {
@@ -45,6 +46,257 @@ describe('parseTopDictData', () => {
 
       expect(dict.defaultWidthX).toEqual(-32768);
       expect(dict.nominalWidthX).toEqual(32767);
+    });
+  });
+});
+
+// Charstring and DICT encoding helpers, for building small CFF tables.
+
+// A small integer operand (-107 to 107), which is one byte.
+const op = (n: number): number => {
+  if (n < -107 || n > 107) {
+    throw new Error(`${n} doesn't fit in one byte`);
+  }
+  return n + 139;
+};
+
+// A DICT integer operand as 5 bytes, so its size doesn't depend on its value.
+const dictInt = (n: number): number[] => [
+  29,
+  (n >> 24) & 0xff,
+  (n >> 16) & 0xff,
+  (n >> 8) & 0xff,
+  n & 0xff,
+];
+
+// An INDEX with 1-byte offsets, or just its count if it's empty.
+const index = (items: readonly (readonly number[])[]): number[] => {
+  if (items.length === 0) {
+    return [0, 0];
+  }
+  const offsets = [1];
+  for (const item of items) {
+    offsets.push(offsets[offsets.length - 1] + item.length);
+  }
+  if (offsets[offsets.length - 1] > 0xff) {
+    throw new Error('INDEX too large for 1-byte offsets');
+  }
+  return [
+    items.length >> 8,
+    items.length & 0xff,
+    1,
+    ...offsets,
+    ...items.flat(),
+  ];
+};
+
+// Charstrings call a subroutine by its index minus the bias, which is 107 for
+// an INDEX with fewer than 1240 subroutines.
+const SUBR_BIAS = 107;
+const CALLSUBR = 10;
+const RETURN = 11;
+const ENDCHAR = 14;
+const RLINETO = 5;
+const RMOVETO = 21;
+const CALLGSUBR = 29;
+
+// Builds a CFF table with one font whose glyphs have the given charstrings.
+const buildCFF = ({
+  charStrings,
+  globalSubrs = [],
+  localSubrs = [],
+}: {
+  readonly charStrings: readonly (readonly number[])[];
+  readonly globalSubrs?: readonly (readonly number[])[];
+  readonly localSubrs?: readonly (readonly number[])[];
+}): ArrayBuffer => {
+  const header = [1, 0, 4, 4];
+  const nameIndex = index([[...new TextEncoder().encode('Test')]]);
+  const stringIndex = index([]);
+  const globalSubrIndex = index(globalSubrs);
+  // Format 0: one SID per glyph after .notdef. SID 1 is "space".
+  const charset = [0, ...charStrings.slice(1).flatMap(() => [0, 1])];
+  const charStringsIndex = index(charStrings);
+  const localSubrIndex = index(localSubrs);
+
+  // Private DICT: Subrs, as an offset from the start of the Private DICT.
+  const privateDictSize = localSubrs.length > 0 ? 6 : 0;
+  const privateDict =
+    localSubrs.length > 0 ? [...dictInt(privateDictSize), 19] : [];
+
+  // Top DICT: charset, CharStrings and Private, with fixed-size operands.
+  const topDictSize = 5 + 1 + 5 + 1 + 5 + 5 + 1;
+  const topDictIndexSize = index([
+    new Array<number>(topDictSize).fill(0),
+  ]).length;
+
+  const charsetOffset =
+    header.length +
+    nameIndex.length +
+    topDictIndexSize +
+    stringIndex.length +
+    globalSubrIndex.length;
+  const charStringsOffset = charsetOffset + charset.length;
+  const privateOffset = charStringsOffset + charStringsIndex.length;
+
+  const topDict = [
+    ...dictInt(charsetOffset),
+    15,
+    ...dictInt(charStringsOffset),
+    17,
+    ...dictInt(privateDictSize),
+    ...dictInt(privateOffset),
+    18,
+  ];
+  const topDictIndex = index([topDict]);
+  expect(topDictIndex.length).toEqual(topDictIndexSize);
+
+  return new Uint8Array([
+    ...header,
+    ...nameIndex,
+    ...topDictIndex,
+    ...stringIndex,
+    ...globalSubrIndex,
+    ...charset,
+    ...charStringsIndex,
+    ...privateDict,
+    ...localSubrIndex,
+  ]).buffer;
+};
+
+const NOTDEF = [ENDCHAR];
+
+describe('parseCFF', () => {
+  test('parses a glyph without subroutines', async () => {
+    const cff = await parseCFF(
+      fromArrayBuffer(
+        buildCFF({
+          charStrings: [
+            NOTDEF,
+            [op(100), op(50), RMOVETO, op(10), op(0), RLINETO, ENDCHAR],
+          ],
+        }),
+      ),
+    );
+
+    expect(cff.getGlyph(1).path).toEqual([
+      { type: 'M', x: 100, y: 50 },
+      { type: 'L', x: 110, y: 50 },
+      { type: 'Z' },
+    ]);
+  });
+
+  describe('callgsubr', () => {
+    test('calls a global subroutine', async () => {
+      const cff = await parseCFF(
+        fromArrayBuffer(
+          buildCFF({
+            globalSubrs: [
+              // Global subr 0: two lines.
+              [op(100), op(0), RLINETO, op(0), op(100), RLINETO, RETURN],
+              // Global subr 1: a move.
+              [op(10), op(20), RMOVETO, RETURN],
+            ],
+            charStrings: [
+              NOTDEF,
+              [
+                op(1 - SUBR_BIAS),
+                CALLGSUBR,
+                op(0 - SUBR_BIAS),
+                CALLGSUBR,
+                ENDCHAR,
+              ],
+            ],
+          }),
+        ),
+      );
+
+      expect(cff.getGlyph(1).path).toEqual([
+        { type: 'M', x: 10, y: 20 },
+        { type: 'L', x: 110, y: 20 },
+        { type: 'L', x: 110, y: 120 },
+        { type: 'Z' },
+      ]);
+    });
+
+    test('global and local subroutines use their own INDEX and bias', async () => {
+      const cff = await parseCFF(
+        fromArrayBuffer(
+          buildCFF({
+            globalSubrs: [[op(0), op(7), RLINETO, RETURN]],
+            localSubrs: [
+              [op(5), op(0), RLINETO, RETURN],
+              // Local subr 1 calls global subr 0.
+              [op(0 - SUBR_BIAS), CALLGSUBR, RETURN],
+            ],
+            charStrings: [
+              NOTDEF,
+              [
+                op(0),
+                op(0),
+                RMOVETO,
+                op(0 - SUBR_BIAS),
+                CALLSUBR,
+                op(1 - SUBR_BIAS),
+                CALLSUBR,
+                op(0 - SUBR_BIAS),
+                CALLGSUBR,
+                ENDCHAR,
+              ],
+            ],
+          }),
+        ),
+      );
+
+      expect(cff.getGlyph(1).path).toEqual([
+        { type: 'M', x: 0, y: 0 },
+        { type: 'L', x: 5, y: 0 },
+        { type: 'L', x: 5, y: 7 },
+        { type: 'L', x: 5, y: 14 },
+        { type: 'Z' },
+      ]);
+    });
+
+    test('throws for a global subroutine past the end of the INDEX', async () => {
+      const cff = await parseCFF(
+        fromArrayBuffer(
+          buildCFF({
+            globalSubrs: [[RETURN]],
+            charStrings: [NOTDEF, [op(1 - SUBR_BIAS), CALLGSUBR, ENDCHAR]],
+          }),
+        ),
+      );
+
+      expect(() => cff.getGlyph(1)).toThrow('no data for global subr = -106');
+    });
+
+    test('throws when the font has no global subroutines', async () => {
+      const cff = await parseCFF(
+        fromArrayBuffer(
+          buildCFF({
+            charStrings: [NOTDEF, [op(0 - SUBR_BIAS), CALLGSUBR, ENDCHAR]],
+          }),
+        ),
+      );
+
+      expect(() => cff.getGlyph(1)).toThrow('no data for global subr = -107');
+    });
+  });
+
+  describe('callsubr', () => {
+    test('throws for a local subroutine one past the end of the INDEX', async () => {
+      // Index count is one past the last subroutine. It used to read past the
+      // end of the INDEX instead of throwing.
+      const cff = await parseCFF(
+        fromArrayBuffer(
+          buildCFF({
+            localSubrs: [[RETURN], [RETURN]],
+            charStrings: [NOTDEF, [op(2 - SUBR_BIAS), CALLSUBR, ENDCHAR]],
+          }),
+        ),
+      );
+
+      expect(() => cff.getGlyph(1)).toThrow('no data for subr = -105');
     });
   });
 });
