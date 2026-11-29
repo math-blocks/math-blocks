@@ -6,11 +6,7 @@ import glyphNames from './glyph-names.json';
 
 // glyph-names.json holds, for each font in assets/, the number of glyphs and
 // the SHA-256 of its glyph names (in GID order, joined with '\n') as fontTools
-// reports them. `flex` lists the glyphs whose charstrings use the flex
-// operators, by GID, with fontTools' names for them. getGlyph throws on those
-// until the parser supports flex
-// (https://github.com/math-blocks/math-blocks/issues/781), so the test uses
-// the names listed here for them instead.
+// reports them.
 //
 // To regenerate it, run this from the repo root:
 //
@@ -19,20 +15,9 @@ import glyphNames from './glyph-names.json';
 // from fontTools.ttLib import TTFont
 // out = {}
 // for p in sorted(glob.glob('assets/*.otf')):
-//     f = TTFont(p)
-//     order = f.getGlyphOrder()
-//     charStrings = f['CFF '].cff.topDictIndex[0].CharStrings
-//     flex = {}
-//     for gid, name in enumerate(order):
-//         cs = charStrings[name]
-//         cs.decompile()
-//         if any(isinstance(op, str) and 'flex' in op for op in cs.program):
-//             flex[str(gid)] = name
-//     entry = {'count': len(order),
+//     order = TTFont(p).getGlyphOrder()
+//     out[os.path.basename(p)] = {'count': len(order),
 //         'sha256': hashlib.sha256('\n'.join(order).encode()).hexdigest()}
-//     if flex:
-//         entry['flex'] = flex
-//     out[os.path.basename(p)] = entry
 // print(json.dumps(out, indent=2))
 // " > packages/opentype/src/__tests__/glyph-names.json
 
@@ -75,33 +60,11 @@ describe('glyph names', () => {
 
     test('every glyph name matches fontTools', async () => {
       const font = await loadFont(file);
-      const entry: {
-        readonly count: number;
-        readonly sha256: string;
-        readonly flex?: Readonly<Record<string, string>>;
-      } = glyphNames[file];
-      const { count, sha256, flex = {} } = entry;
-
-      const getName = (gid: number): string => {
-        try {
-          return font.getGlyph(gid).name;
-        } catch (e) {
-          // TODO: remove this once the parser supports the flex operators.
-          // See https://github.com/math-blocks/math-blocks/issues/781.
-          if (
-            e instanceof Error &&
-            /^Unrecognized operator: 12 3[4-7]$/.test(e.message) &&
-            gid in flex
-          ) {
-            return flex[gid];
-          }
-          throw e;
-        }
-      };
+      const { count, sha256 } = glyphNames[file];
 
       const names: string[] = [];
       for (let gid = 0; gid < count; gid++) {
-        const name = getName(gid);
+        const name = font.getGlyph(gid).name;
         expect(typeof name).toBe('string');
         expect(name).not.toEqual('');
         names.push(name);
