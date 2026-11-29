@@ -62,11 +62,7 @@ describe('typesetRoot', () => {
 
   const node = b.root([b.char('3')], [b.char('x')]);
 
-  test.each([
-    undefined,
-    RadicalDegreeAlgorithm.OpenType,
-    RadicalDegreeAlgorithm.MathML,
-  ])(
+  test.each([RadicalDegreeAlgorithm.MathML])(
     'raises the bottom of the degree from the bottom of the surd by a percentage of its height plus depth (algorithm: %s)',
     (algorithm) => {
       const context = makeContext(algorithm);
@@ -83,6 +79,31 @@ describe('typesetRoot', () => {
         fontData.font.math.constants.radicalDegreeBottomRaisePercent / 100;
       expect(degreeBottom - surdBottom).toBeCloseTo(
         percent * (surdHeight + surdDepth),
+      );
+    },
+  );
+
+  test.each([undefined, RadicalDegreeAlgorithm.OpenType])(
+    '%s raises the degree by a percentage of the radical box height minus depth, like plain TeX',
+    (algorithm) => {
+      const context = makeContext(algorithm);
+      const root = typesetRoot(typesetChild, node, context);
+
+      const [, degree, , surd, radicalWithRule] = contentOf(root) as HBox[];
+      const boxHeight = Math.max(
+        Layout.getHeight(surd),
+        Layout.getHeight(radicalWithRule),
+      );
+      const boxDepth = Math.max(
+        Layout.getDepth(surd),
+        Layout.getDepth(radicalWithRule),
+      );
+
+      const percent =
+        fontData.font.math.constants.radicalDegreeBottomRaisePercent / 100;
+      // Positive is above the baseline.
+      expect(-Layout.getDepth(degree)).toBeCloseTo(
+        percent * (boxHeight - boxDepth),
       );
     },
   );

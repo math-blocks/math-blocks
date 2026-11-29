@@ -2,4 +2,4 @@
 '@math-blocks/typesetter': patch
 ---
 
-Place a root's degree by measuring `RadicalDegreeBottomRaisePercent` from the bottom of the surd, as a percentage of the surd's height plus depth, as the OpenType spec, MathML Core and TeX do. `RadicalDegreeAlgorithm.OpenType` measured it from the surd's baseline as a percentage of its height alone, which put the degree too high. `radicalDegreeAlgorithm` no longer changes the layout.
+Fix the placement of a root's degree, which was too high. `RadicalDegreeAlgorithm.OpenType`, now the default, follows plain TeX's `\root` macro: it raises the degree's baseline by `RadicalDegreeBottomRaisePercent` of the whole radical's height minus its depth, and adds `RadicalKernBeforeDegree` before the degree. Before, it measured from the surd's baseline by a percentage of the surd's height alone. `RadicalDegreeAlgorithm.MathML` raises the degree from the bottom of the surd by that percentage of the surd's height plus depth, as MathML Core does.

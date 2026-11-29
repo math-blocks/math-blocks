@@ -2,7 +2,7 @@ import * as Editor from '@math-blocks/editor';
 import type { Mutable } from 'utility-types';
 
 import * as Layout from '../layout';
-import { MathStyle } from '../enums';
+import { MathStyle, RadicalDegreeAlgorithm } from '../enums';
 
 import type { Context, HBox } from '../types';
 
@@ -66,33 +66,53 @@ export const typesetRoot = (
       fontSize * constants.radicalKernAfterDegree,
     );
 
-    // TODO: take into account constants.radicalKernBeforeDegree
-    const beforeDegreeKern = Layout.makeKern(
-      Math.max(0, -afterDegreeKern.size - degree.width),
-    );
-
-    // Raise the bottom of the degree above the bottom of the surd by
-    // `radicalDegreeBottomRaisePercent` of the surd's height plus depth. The
-    // OpenType spec defines the constant "in proportion to the height
-    // (ascender + descender) of the radical sign", and MathML Core and TeX
-    // measure it from the bottom of the radical in the same way.
-    // https://w3c.github.io/mathml-core/#root-with-index
-    //
-    // NOTE: This places the degree's baseline, not its bottom, so it doesn't
-    // account for an index with a large descender, but neither does TeX's
-    // layout algorithm. Most of the time the index is a single number or `n`,
-    // neither of which have a descender.
-    //
-    // `context.radicalDegreeAlgorithm` used to pick between this and measuring
-    // from the surd's baseline by a percentage of its height, which put the
-    // degree too high. Both of its values now use this layout.
     const degreeBottomRaisePercent =
       constants.radicalDegreeBottomRaisePercent / 100;
 
-    degree.shift =
-      shift + // match shift of surdHBox
-      surd.depth - // align the index to the bottom of surdHBox
-      degreeBottomRaisePercent * Layout.vsize(surd);
+    // OpenType follows TeX and is the default. MathML follows MathML Core.
+    const algorithm =
+      context.radicalDegreeAlgorithm ?? RadicalDegreeAlgorithm.OpenType;
+
+    let beforeDegreeKern;
+    if (algorithm === RadicalDegreeAlgorithm.OpenType) {
+      // Plain TeX's \root macro, as quoted in Ulrik Vieth's "OpenType Math
+      // Illuminated", which maps its hard-coded values to the OpenType
+      // constants:
+      //
+      //   \dimen@=\ht\z@ \advance\dimen@-\dp\z@
+      //   \mkern5mu\raise.6\dimen@\copy\rootbox \mkern-10mu\box\z@
+      //
+      // \z@ is the whole radical box (surd, rule and radicand). The degree's
+      // baseline is raised from the baseline by RadicalDegreeBottomRaisePercent
+      // of the box's height minus its depth, so the deeper the radicand, the
+      // lower the degree sits on the surd.
+      //
+      // NOTE: This places the degree's baseline, not its bottom, so it doesn't
+      // account for an index with a descender, but neither does TeX.
+      const boxHeight = Math.max(
+        Layout.getHeight(surd),
+        radicalWithRule.height,
+      );
+      const boxDepth = Math.max(Layout.getDepth(surd), radicalWithRule.depth);
+      degree.shift = -degreeBottomRaisePercent * (boxHeight - boxDepth);
+      // \mkern5mu before the degree, i.e. RadicalKernBeforeDegree, but don't
+      // let the degree stick out past the start of the root.
+      beforeDegreeKern = Layout.makeKern(
+        Math.max(
+          fontSize * constants.radicalKernBeforeDegree,
+          -afterDegreeKern.size - degree.width,
+        ),
+      );
+    } else {
+      // MathML Core: raise the degree's baseline from the surd's bottom by
+      // RadicalDegreeBottomRaisePercent of the surd's height plus depth.
+      // https://w3c.github.io/mathml-core/#root-with-index
+      degree.shift =
+        shift + surd.depth - degreeBottomRaisePercent * Layout.vsize(surd);
+      beforeDegreeKern = Layout.makeKern(
+        Math.max(0, -afterDegreeKern.size - degree.width),
+      );
+    }
 
     root = Layout.makeStaticHBox(
       [beforeDegreeKern, degree, afterDegreeKern, surd, radicalWithRule],
