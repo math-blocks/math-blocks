@@ -109,6 +109,7 @@ const EditorPage: React.FunctionComponent = () => {
                 <option value={7}>Superscripts & Subscripts</option>
                 <option value={8}>Integral</option>
                 <option value={9}>Accents</option>
+                <option value={10}>Glyph Assemblies</option>
               </select>
             </HStack>
             <HStack>
