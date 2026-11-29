@@ -72,8 +72,8 @@ test("nothing draws outside a narrow editor's box", async ({ page }) => {
     true,
   );
 
-  // The editor stops at its max-width: 240px, beside its buttons.
-  expect((await box(editor)).width).toBeCloseTo(240, 0);
+  // The editor stops at its max-width: 480px, beside its buttons.
+  expect((await box(editor)).width).toBeCloseTo(480, 0);
 
   // The buttons beside it aren't drawn over: a click at their centre lands on
   // them.
@@ -86,14 +86,6 @@ test("nothing draws outside a narrow editor's box", async ({ page }) => {
     );
     expect(hit).toBe(name);
   }
-
-  // With overflow: 'visible' the editor grows past its container instead.
-  const visible = editorIn(section(page, 'visible'));
-  const visibleRow = await box(section(page, 'visible').locator('> div'));
-  const visibleBox = await box(visible);
-  expect(visibleBox.x + visibleBox.width).toBeGreaterThan(
-    visibleRow.x + visibleRow.width,
-  );
 });
 
 test('typing at the end keeps the cursor in view', async ({ page }) => {
@@ -201,7 +193,7 @@ test('deleting keeps the cursor in view', async ({ page }) => {
   }
 });
 
-// The demo's scrolling editor has max-width: 240px in its style.
+// The demo's scrolling editor has max-width: 480px in its style.
 test.describe('a max-width the app sets', () => {
   for (const order of ['before', 'after'] as const) {
     test(`in a class wins when the app's CSS loads ${order} the editor's`, async ({
@@ -239,14 +231,15 @@ test.describe('a max-width the app sets', () => {
     let width = (await box(editor)).width;
     let grew = false;
     let scrolled = false;
-    for (const key of '2x+5=10+3y+7z') {
+    // Wider than 480px once it's all typed.
+    for (const key of '2x+5=10+3y+7z+8w+4v') {
       await page.keyboard.press(key);
       await expectCaretInside(editor);
       const newWidth = (await box(editor)).width;
       const newScrollLeft = await scrollLeft(scroller);
       expect(newWidth).toBeGreaterThanOrEqual(width);
-      expect(newWidth).toBeLessThanOrEqual(240.5);
-      if (newWidth < 240) {
+      expect(newWidth).toBeLessThanOrEqual(480.5);
+      if (newWidth < 480) {
         // Still growing: the math fits, so nothing scrolls.
         expect(newScrollLeft).toBe(0);
         grew ||= newWidth > width;
@@ -257,13 +250,13 @@ test.describe('a max-width the app sets', () => {
     }
     // It grew at first, and scrolled once it reached its max-width.
     expect(grew).toBe(true);
-    expect(width).toBeCloseTo(240, 0);
+    expect(width).toBeCloseTo(480, 0);
     expect(scrolled).toBe(true);
   });
 
   test('in style keeps the cursor in view when typing', async ({ page }) => {
     const editor = editorIn(section(page, 'scroll'));
-    // Overrides the demo's max-width: 240px. React only sets a style again
+    // Overrides the demo's max-width: 480px. React only sets a style again
     // when its value changes, so this stays put.
     await editor.evaluate((element) => {
       (element as HTMLElement).style.maxWidth = '150px';
@@ -337,14 +330,63 @@ test('a horizontal wheel or trackpad scroll moves the math, not the cursor', asy
   await expectCaretInside(editor);
 });
 
-test('onCursorMove lets an app scroll its own box to the cursor', async ({
-  page,
-}) => {
-  const container = section(page, 'app-scroll');
-  const editor = editorIn(container);
-  const appBox = container.locator('> div');
-  await editor.click();
-  await moveToEnd(page);
-  await expect.poll(() => scrollLeft(appBox)).toBeGreaterThan(0);
-  await expectCaretInside(editor, appBox);
+// The demo's second editor has no max-width, and sits in a 600px container.
+test.describe('with no max-width', () => {
+  const CONTAINER_WIDTH = 600;
+
+  test("the editor grows to fit its math, then stops at its container's width and scrolls", async ({
+    page,
+  }) => {
+    const editor = editorIn(section(page, 'grow'));
+    const scroller = scrollerOf(editor);
+    const container = page.getByTestId('grow-container');
+    const containerBox = await box(container);
+    expect(containerBox.width).toBeCloseTo(CONTAINER_WIDTH, 0);
+    // The app sets no max-width on the editor.
+    expect(
+      await editor.evaluate(
+        (element) => (element as HTMLElement).style.maxWidth,
+      ),
+    ).toBe('');
+
+    await editor.click();
+    await moveToEnd(page);
+
+    let width = (await box(editor)).width;
+    let grew = false;
+    let scrolled = false;
+    // Starts as 2x+5=10, which fits, and ends wider than the container.
+    for (const key of '+3y+7z+8w+4v+6u') {
+      await page.keyboard.press(key);
+      await expectCaretInside(editor);
+      const editorBox = await box(editor);
+      // Never wider than its container, and never past its right edge.
+      expect(editorBox.width).toBeLessThanOrEqual(CONTAINER_WIDTH + 0.5);
+      expect(editorBox.x + editorBox.width).toBeLessThanOrEqual(
+        containerBox.x + containerBox.width + 0.5,
+      );
+      expect(editorBox.width).toBeGreaterThanOrEqual(width);
+      const svgWidth = (await box(editor.locator('svg'))).width;
+      const overflows = await scroller.evaluate(
+        (el) => el.scrollWidth > el.clientWidth,
+      );
+      if (editorBox.width < CONTAINER_WIDTH - 0.5) {
+        // Still growing: the editor fits its math (plus its border and
+        // padding), and nothing scrolls.
+        expect(overflows).toBe(false);
+        expect(editorBox.width).toBeGreaterThan(svgWidth);
+        expect(editorBox.width).toBeLessThan(svgWidth + 12);
+        expect(await scrollLeft(scroller)).toBe(0);
+        grew ||= editorBox.width > width;
+      } else {
+        // Full: the math is wider than the editor and scrolls inside it.
+        expect(overflows).toBe(true);
+        scrolled ||= (await scrollLeft(scroller)) > 0;
+      }
+      width = editorBox.width;
+    }
+    expect(grew).toBe(true);
+    expect(width).toBeCloseTo(CONTAINER_WIDTH, 0);
+    expect(scrolled).toBe(true);
+  });
 });

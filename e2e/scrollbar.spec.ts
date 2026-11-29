@@ -49,7 +49,7 @@ const measure = (editor: Locator): Promise<Heights> =>
     };
   });
 
-// Sets the editor's max-width, replacing the demo's 240px. React only sets a
+// Sets the editor's max-width, replacing the demo's 480px. React only sets a
 // style again when its value changes, so this stays put.
 const setMaxWidth = (editor: Locator, maxWidth: string): Promise<void> =>
   editor.evaluate((element, maxWidth) => {
