@@ -1,5 +1,2 @@
 # Built by scripts/subset-fonts.py; collapsed in pull request diffs.
 assets/subsets/** linguist-generated=true
-
-# Built by scripts/variation-fixtures.py.
-packages/opentype/src/__tests__/fixtures/variations/** linguist-generated=true
