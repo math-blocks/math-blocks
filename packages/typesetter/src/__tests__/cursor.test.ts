@@ -41,7 +41,7 @@ const typesetWith = (
   return typeset(row, context, { showCursor });
 };
 
-const { makeSelection, makeSelection2 } = Editor.SelectionUtils;
+const { makeSelection, makeRangeSelection } = Editor.SelectionUtils;
 
 // The scene's cursor, which is set whenever there's a selection.
 const cursorOf = (
@@ -101,7 +101,7 @@ describe('scene.cursor', () => {
 
   test("is at a selection's focus when selecting forwards", () => {
     const caretAt5 = cursorOf(row, makeSelection([], 5));
-    const selection = makeSelection2([], 1, [], 5);
+    const selection = makeRangeSelection([], 1, [], 5);
     const cursor = cursorOf(row, selection);
     expect(cursor.x).toBeCloseTo(caretAt5.x);
     expect(cursor.y).toBeCloseTo(caretAt5.y);
@@ -109,7 +109,7 @@ describe('scene.cursor', () => {
 
   test("is at a selection's focus when selecting backwards", () => {
     const caretAt1 = cursorOf(row, makeSelection([], 1));
-    const selection = makeSelection2([], 5, [], 1);
+    const selection = makeRangeSelection([], 5, [], 1);
     const cursor = cursorOf(row, selection);
     expect(cursor.x).toBeCloseTo(caretAt1.x);
   });
@@ -124,16 +124,16 @@ describe('scene.cursor', () => {
     const beforeFrac = cursorOf(frac, makeSelection([], 2));
 
     // From before the 'x' into the numerator selects the whole fraction.
-    const forwards = makeSelection2([], 0, [2, 0], 1);
+    const forwards = makeRangeSelection([], 0, [2, 0], 1);
     expect(cursorOf(frac, forwards).x).toBeCloseTo(afterFrac.x);
 
     // From after the '+' back into the numerator does too, with the focus at
     // the fraction's start.
-    const backwards = makeSelection2([], 4, [2, 0], 1);
+    const backwards = makeRangeSelection([], 4, [2, 0], 1);
     expect(cursorOf(frac, backwards).x).toBeCloseTo(beforeFrac.x);
 
     // From inside the numerator back to the start: the focus is at the start.
-    const fromInside = makeSelection2([2, 0], 1, [], 0);
+    const fromInside = makeRangeSelection([2, 0], 1, [], 0);
     expect(cursorOf(frac, fromInside).x).toBeCloseTo(
       cursorOf(frac, makeSelection([], 0)).x,
     );
