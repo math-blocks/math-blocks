@@ -119,7 +119,8 @@ export const lookupGlyphID = (
 /**
  * Returns a glyph that's drawn as a placeholder box with a "?" in it, for a
  * character the font can't draw. The box is about the size of a capital
- * letter. The "?" comes from the base glyph group, which is always loaded.
+ * letter, centred on the math axis. The "?" comes from the base glyph group,
+ * which is always loaded.
  */
 // The placeholder's size and "?" depend only on the font, so they're worked
 // out once per font.
@@ -137,11 +138,14 @@ const getPlaceholder = (
     const capHeight = font.getGlyphMetrics(font.getGlyphID('H')).bearingY;
     const gap = Math.round(0.05 * unitsPerEm);
     const width = Math.round(0.75 * capHeight);
+    // The box is centred on the math axis, as operators and delimiters are,
+    // rather than sitting on the baseline like a letter.
+    const axis = font.math.constants.axisHeight * unitsPerEm;
     placeholder = {
       metrics: {
         advance: width + 2 * gap,
         bearingX: gap,
-        bearingY: capHeight,
+        bearingY: Math.round(axis + capHeight / 2),
         width,
         height: capHeight,
       },
