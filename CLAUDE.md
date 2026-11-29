@@ -16,7 +16,17 @@
   - `major` — don't use it. It's reserved for a package's 1.0 release, which is the maintainer's call.
 - When a PR changes the exports of several packages, give each package its own changeset with its own bump level.
 
-## Screenshots
+## Stacked PRs
 
-- Post screenshots in the chat, not on GitHub. The maintainer copies them into PRs and issues by hand.
-- Don't upload images to GitHub to link them from a PR or issue. That includes committing them to an orphan or scratch branch for a `raw.githubusercontent.com` URL, and committing them to a PR's branch.
+- Stack PRs whenever a later PR builds on an earlier one that hasn't merged yet. Builds on means it uses the earlier PR's code, edits the same files, or needs the earlier PR's behavior to work or to be tested. Don't open both against `main` and leave the overlap for the reviewer to untangle. PRs that don't depend on each other go off `main` separately.
+- Plan the stack before opening the first PR. If you find out later that an open PR depends on another one, restack: merge the lower branch into the higher one and change the higher PR's base.
+- Stack them in a single chain, `main` ← A ← B ← C, so the maintainer can make one GitHub stack from it. Each PR's base is the branch of the PR below it, and its branch contains that branch. Never base two open PRs on the same branch. If two PRs each depend only on A, still chain them: put the one more likely to merge first lower.
+- Start each PR's description with the whole chain, marking the PR, e.g. `` **Stack:** `main` ← #1 (`a`) ← **#2 (`b`)** ← #3 (`c`) ``, and say that the PRs merge from the bottom up.
+- Each PR's diff and description cover only its own changes, and it adds changesets only for its own changes.
+- When a lower branch changes (a review fix, or `main` merged in), merge it into each branch above it, in order, and run the checks on each before pushing. Merge instead of rebasing, so updating the stack never needs a force-push.
+
+## Screenshots and videos
+
+- Attach screenshots and videos to the PR or issue they're for with `gh`'s `--attach` option, which needs `gh` 2.99.0 or later. Attachments are stored by GitHub, not in the repo. Post them in the chat too.
+- If `gh` is older than 2.99.0 or attaching fails, post them in the chat instead, and say so. The maintainer copies them into the PR or issue by hand.
+- Never commit images or videos to the repo to show them on GitHub. That includes a PR's branch and an orphan or scratch branch used for a `raw.githubusercontent.com` URL.

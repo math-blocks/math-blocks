@@ -8,7 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 import ReactDOMServer from 'react-dom/server';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 // In the jsdom environment, Vitest resolves 'buffer' to the npm polyfill, which
 // has no Blob, so ask for Node's module.
 import { Blob } from 'node:buffer';
@@ -21,7 +21,7 @@ import * as Typesetter from '@math-blocks/typesetter';
 
 import MathRenderer from '../math-renderer';
 import { FontDataContext } from '../font-data-context';
-import { toText } from '../native-selection';
+import { selectionColor, toText } from '../native-selection';
 
 let fontData: FontData;
 
@@ -240,6 +240,154 @@ describe('highlighting', () => {
       expect(highlighted(svg)).toBe(true);
       expect(svg.getAttribute('aria-hidden')).toBe('true');
     }
+  });
+});
+
+describe('the highlight’s color', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // The color of the highlight over the first renderer's math.
+  const fill = (container: HTMLElement): string | null =>
+    container.querySelector('svg rect')?.getAttribute('fill') ?? null;
+
+  test('is the system’s Highlight color by default', () => {
+    const container = renderPage();
+
+    select(textNode(container, 'Solve'), 0, textNode(container, 'for x'), 3);
+
+    expect(fill(container)).toBe('Highlight');
+  });
+
+  // Stubs the page's ::selection background for the paragraph around the
+  // math.
+  const stubSelectionColor = (container: HTMLElement, color: string): void => {
+    const paragraph = container.querySelector('p') as HTMLElement;
+    const getComputedStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      (element, pseudoElement) => {
+        if (element === paragraph && pseudoElement === '::selection') {
+          const style = document.createElement('div').style;
+          style.backgroundColor = color;
+          return style;
+        }
+        return getComputedStyle(element, pseudoElement);
+      },
+    );
+  };
+
+  test('is the page’s own ::selection color, where it sets one', () => {
+    const container = renderPage();
+    stubSelectionColor(container, 'rgba(255, 170, 0, 0.45)');
+
+    select(textNode(container, 'Solve'), 0, textNode(container, 'for x'), 3);
+
+    expect(fill(container)).toBe('rgba(255, 170, 0, 0.45)');
+  });
+
+  test('is the page’s own ::selection color for a selection inside the math too', () => {
+    const container = renderPage();
+    stubSelectionColor(container, 'rgba(255, 170, 0, 0.45)');
+    const svg = container.querySelector('svg') as SVGSVGElement;
+
+    // Double-clicking the math selects all of it, as the math's own selection
+    // rather than the page's.
+    fireEvent.doubleClick(svg);
+
+    expect(document.getSelection()?.isCollapsed ?? true).toBe(true);
+    expect(fill(container)).toBe('rgba(255, 170, 0, 0.45)');
+  });
+
+  // Stubs the page's ::selection background for every element, from the
+  // start.
+  const stubPageSelectionColor = (color: string): void => {
+    const getComputedStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      (element, pseudoElement) => {
+        if (pseudoElement === '::selection') {
+          const style = document.createElement('div').style;
+          style.backgroundColor = color;
+          return style;
+        }
+        return getComputedStyle(element, pseudoElement);
+      },
+    );
+  };
+
+  const renderWithSelection = (props: MathProps = {}): HTMLElement =>
+    render(
+      <FontDataContext.Provider value={fontData}>
+        <p>
+          <MathRenderer
+            row={quadratic}
+            selection={Editor.SelectionUtils.selectAll(quadratic)}
+            {...props}
+          />
+        </p>
+      </FontDataContext.Provider>,
+    ).container;
+
+  test('is the page’s for a selection passed as a prop too', () => {
+    stubPageSelectionColor('rgba(255, 170, 0, 0.45)');
+
+    const container = renderWithSelection();
+
+    expect(fill(container)).toBe('rgba(255, 170, 0, 0.45)');
+  });
+
+  test('is the selectionColor prop, where it’s given, for a selection passed as a prop', () => {
+    stubPageSelectionColor('rgba(255, 170, 0, 0.45)');
+
+    const container = renderWithSelection({ selectionColor: 'rebeccapurple' });
+
+    expect(fill(container)).toBe('rebeccapurple');
+  });
+
+  test('is the selectionColor prop, where it’s given, for a text selection', () => {
+    const container = renderPage({ selectionColor: 'rebeccapurple' });
+    stubSelectionColor(container, 'rgba(255, 170, 0, 0.45)');
+
+    select(textNode(container, 'Solve'), 0, textNode(container, 'for x'), 3);
+
+    expect(fill(container)).toBe('rebeccapurple');
+  });
+});
+
+describe('selectionColor', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const withSelectionBackground = (backgroundColor: string): string => {
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      backgroundColor,
+    } as CSSStyleDeclaration);
+    return selectionColor(document.body);
+  };
+
+  test.each([
+    '',
+    'transparent',
+    'rgba(0, 0, 0, 0)',
+    'rgb(0 0 0 / 0)',
+    'rgba(255, 170, 0, 0.0)',
+    'rgb(0 0 0 / 0%)',
+    'rgba(0, 0, 0, 0%)',
+  ])('a transparent background, %j, means the page sets none', (color) => {
+    expect(withSelectionBackground(color)).toBe('Highlight');
+  });
+
+  test.each([
+    'rgb(255, 170, 0)',
+    'rgb(0, 0, 0)',
+    'rgb(255 170 0)',
+    'rgba(255, 170, 0, 0.45)',
+    'rgb(255 170 0 / 0.5)',
+    'rgba(0, 0, 0, 0.05)',
+    'rgb(0 0 0 / 50%)',
+  ])('any other background, %j, is the page’s', (color) => {
+    expect(withSelectionBackground(color)).toBe(color);
   });
 });
 
