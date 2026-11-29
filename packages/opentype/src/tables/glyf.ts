@@ -90,8 +90,10 @@ const SCALED_COMPONENT_OFFSET = 0x0800;
 const UNSCALED_COMPONENT_OFFSET = 0x1000;
 
 // How deeply composites may nest. Fonts nest a few levels at most; this
-// stops a malformed font from recursing without end.
-const MAX_COMPONENT_DEPTH = 16;
+// stops a malformed font from recursing without end. The OpenType spec sets
+// no limit, so this matches HarfBuzz's HB_MAX_NESTING_LEVEL, from
+// https://github.com/harfbuzz/harfbuzz/blob/main/src/hb-limits.hh.
+const MAX_COMPONENT_DEPTH = 64;
 
 const parseSimpleGlyph = (
   view: DataView,

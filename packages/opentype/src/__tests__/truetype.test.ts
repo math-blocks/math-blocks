@@ -403,16 +403,16 @@ describe('resolveOutline', () => {
     );
   });
 
-  test('rejects components nested more than 16 deep', () => {
-    // Glyphs 100 to 117 each use the next; 118 is the square's ID, 1.
-    for (let glyphID = 100; glyphID < 117; glyphID++) {
+  test('rejects components nested more than 64 deep', () => {
+    // Glyphs 100 to 164 each use the next, and 165 uses the square, 1.
+    for (let glyphID = 100; glyphID < 165; glyphID++) {
       glyphs.set(glyphID, composite(glyphID + 1));
     }
-    glyphs.set(117, composite(1));
+    glyphs.set(165, composite(1));
     expect(() => resolveOutline(get, 100)).toThrow(
-      'Glyph 117 nests components more than 16 deep',
+      'Glyph 165 nests components more than 64 deep',
     );
-    // From glyph 102, the square is 16 levels deep, which is allowed.
+    // From glyph 102, the square is 64 levels deep, which is allowed.
     expect(resolveOutline(get, 102).points).toHaveLength(4);
   });
 
