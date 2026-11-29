@@ -181,7 +181,7 @@ describe('makeDelimiter', () => {
     );
   });
 
-  test('marks every part of a pending delimiter as pending', () => {
+  test('marks a pending assembly as pending as a whole', () => {
     const context = makeContext();
     const node = Editor.builders.delimited(
       [Editor.builders.char('x')],
@@ -197,12 +197,13 @@ describe('makeDelimiter', () => {
       throw new Error('Expected static content');
     }
     const [open, , close] = delimited.content.nodes as VBox[];
-    const pending = (box: VBox): boolean[] =>
-      box.content
-        .filter((part: Node) => part.type === 'Glyph')
-        .map((part) => (part.type === 'Glyph' ? !!part.pending : false));
 
-    expect(pending(open).every((value) => !value)).toBe(true);
-    expect(pending(close).every((value) => value)).toBe(true);
+    expect(open.pending).toBeFalsy();
+    expect(close.pending).toBe(true);
+    // The parts aren't dimmed one by one, so their overlaps don't look
+    // darker.
+    expect(
+      close.content.some((part: Node) => part.type === 'Glyph' && part.pending),
+    ).toBe(false);
   });
 });

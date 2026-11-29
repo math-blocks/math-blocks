@@ -5,21 +5,12 @@ import * as Layout from '../layout';
 
 import type { Context, HBox, Glyph, InterpolatedGlyph, VBox } from '../types';
 
-// Marks a delimiter as pending, including every part of a glyph assembly.
+// Marks a delimiter as pending. For a glyph assembly this marks the box
+// rather than its parts, so that the renderer dims the parts together.
 const withPending = (
   delimiter: Glyph | InterpolatedGlyph | VBox,
   pending: boolean | undefined,
-): Glyph | InterpolatedGlyph | VBox => {
-  if (delimiter.type !== 'VBox') {
-    return { ...delimiter, pending };
-  }
-  return {
-    ...delimiter,
-    content: delimiter.content.map((part) =>
-      part.type === 'Glyph' ? { ...part, pending } : part,
-    ),
-  };
-};
+): Glyph | InterpolatedGlyph | VBox => ({ ...delimiter, pending });
 
 export const typesetDelimited = (
   typesetChild: (index: number, context: Context) => HBox | null,

@@ -75,6 +75,10 @@ export type VBox = {
   readonly shift: Dist;
   readonly content: readonly Node[];
   readonly fontSize: number;
+  // Set on a pending delimiter built from a glyph assembly. The whole box is
+  // dimmed at once, so the overlapping parts don't look darker where they
+  // overlap.
+  readonly pending?: boolean;
 } & Common &
   Dim;
 

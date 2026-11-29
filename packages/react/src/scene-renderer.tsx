@@ -285,6 +285,16 @@ const drawRect = (node: SceneGraph.Rect, key: string): React.ReactElement => (
   />
 );
 
+// A group's style: its color, and the pending style for a pending delimiter
+// built from a glyph assembly. Dimming the group rather than each part keeps
+// the parts' overlaps from looking darker.
+const groupStyle = (
+  node: SceneGraph.Group,
+): React.CSSProperties | undefined => {
+  const color = node.style.stroke ? { color: node.style.stroke } : undefined;
+  return node.pending ? { ...color, ...PENDING_STYLE } : color;
+};
+
 const drawGroup = (
   node: SceneGraph.Group,
   key: string | undefined,
@@ -293,7 +303,7 @@ const drawGroup = (
   <g
     key={key}
     transform={translate(node.x, node.y)}
-    style={node.style.stroke ? { color: node.style.stroke } : undefined}
+    style={groupStyle(node)}
     id={elementId(node.id)}
   >
     {node.children.map((child, i) => drawNode(child, child.key || `${i}`, ids))}
