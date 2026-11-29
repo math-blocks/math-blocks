@@ -20,6 +20,7 @@ import { parseMaxp } from '../tables/maxp';
 import { createTrueTypeGlyphs } from '../truetype-glyphs';
 import type { TrueTypeGlyphs } from '../truetype-glyphs';
 import { Writer } from './binary-writer';
+import { glyphRowsToSvg } from './glyph-svg';
 
 // Small subsets of two variable math fonts. See fixtures/README.md.
 const PENNSTANDER = 'pennstander-math-vf-subset.ttf';
@@ -542,5 +543,72 @@ describe.each(VARIED_GLYPHS)('%s at %j', (file, coords, rows) => {
         expect.closeTo(0, 3),
       ]);
     }
+  });
+});
+
+// A few glyphs from each fixture at the default location and at each
+// location tested above, as an SVG file that GitHub shows as an image. The
+// comparisons with fontTools above are what check the varied outlines;
+// these show what the variations look like, and show any change to them in
+// a diff. Each row is labelled with its non-zero normalized coordinates.
+describe('SVG snapshots', () => {
+  test.each([
+    {
+      file: PENNSTANDER,
+      name: 'pennstander-math',
+      unitsPerEm: 2000,
+      axes: ['wght', 'MWGT', 'MLNT'],
+      // x ( ) ∫, and the display-size ∫
+      glyphIDs: [38, 1, 17, 33, 34],
+      locations: [
+        [0, 0, 0],
+        [0.4, 0.3, 0],
+        [0.75, 0, -0.5],
+        [1, 1, -1],
+      ],
+    },
+    {
+      file: SOMERVILLE,
+      name: 'somerville-math',
+      unitsPerEm: 1240,
+      axes: [
+        'wdth',
+        'wght',
+        'MGHT',
+        'opsz',
+        'STYA',
+        'STYB',
+        'ARLN',
+        'ARHD',
+        'INSL',
+      ],
+      // x π 9 : ↔
+      glyphIDs: [1, 2, 4, 6, 7],
+      locations: [
+        [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0.6, 0, 0.3, 0, 0, 0, 0, 0],
+        [1, 1, 0.5, 1, 0, 0, -0.5, 0.7, 0.4],
+        [0.5, 0.25, 0, 0.8, 0.2, 0.1, -0.875, 0, 1],
+      ],
+    },
+  ])('$file', async ({ file, name, unitsPerEm, axes, glyphIDs, locations }) => {
+    const { variable } = await load(file);
+    const fontSize = unitsPerEm * 0.06;
+    const rows = locations.map((coords) => {
+      const label =
+        coords
+          .flatMap((coord, i) => (coord === 0 ? [] : [`${axes[i]} ${coord}`]))
+          .join(', ') || 'default';
+      return {
+        label,
+        glyphs: glyphIDs.map((glyphID) => variable.getGlyph(glyphID, coords)),
+      };
+    });
+    // Wide enough for the longest label.
+    const labelWidth =
+      Math.max(...rows.map((row) => row.label.length)) * fontSize * 0.55;
+    await expect(
+      glyphRowsToSvg(rows, { labelWidth, fontSize }),
+    ).toMatchFileSnapshot(`__snapshots__/gvar-${name}.svg`);
   });
 });
