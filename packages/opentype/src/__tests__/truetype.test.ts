@@ -17,6 +17,7 @@ import { parseName } from '../tables/name';
 import { createTrueTypeGlyphs } from '../truetype-glyphs';
 import type { TrueTypeGlyphs } from '../truetype-glyphs';
 import { Writer } from './binary-writer';
+import { glyphRowsToSvg } from './glyph-svg';
 
 // Small subsets of two variable math fonts with TrueType outlines. See
 // fixtures/README.md.
@@ -739,5 +740,34 @@ describe('createTrueTypeGlyphs', () => {
   test('rejects glyph IDs out of range', async () => {
     const glyphs = await load(SOMERVILLE);
     expect(() => glyphs.getGlyph(12)).toThrow('Glyph 12 is out of range');
+  });
+});
+
+// Every glyph in each fixture, in glyph ID order, as an SVG file that
+// GitHub shows as an image. The comparisons with fontTools above are what
+// check the outlines; these show what they look like, and show any change to
+// them in a diff.
+describe('SVG snapshots', () => {
+  test.each([
+    [PENNSTANDER, PENNSTANDER_GLYPHS.length, 10, 'pennstander-math'],
+    [SOMERVILLE, SOMERVILLE_GLYPHS.length, 6, 'somerville-math'],
+  ])('%s', async (file, glyphCount, perRow, name) => {
+    const font = await parse(readFixture(file));
+    const fontSize = font.head.unitsPerEm * 0.1;
+    const rows = [];
+    for (let first = 0; first < glyphCount; first += perRow) {
+      const last = Math.min(first + perRow, glyphCount) - 1;
+      const glyphIDs = Array.from(
+        { length: last - first + 1 },
+        (_, i) => first + i,
+      );
+      rows.push({
+        label: `${first}–${last}`,
+        glyphs: glyphIDs.map((glyphID) => font.getGlyph(glyphID)),
+      });
+    }
+    await expect(
+      glyphRowsToSvg(rows, { labelWidth: fontSize * 4, fontSize }),
+    ).toMatchFileSnapshot(`__snapshots__/truetype-${name}.svg`);
   });
 });
