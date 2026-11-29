@@ -222,6 +222,24 @@ describe('MathEditor markup', () => {
     expect(scroller.className).toMatch(/_scroller_/);
   });
 
+  test("adds `className` to the editor's box", () => {
+    // e.g. a class that sets the editor's max-width.
+    const { editor } = setup({ className: 'app-narrow' });
+    expect(editor.classList.contains('app-narrow')).toBe(true);
+    expect(editor.className).toMatch(/_scroll_/);
+  });
+
+  test('clicking the editor focuses its hidden input', () => {
+    const { editor } = setup();
+    const input = found(editor.querySelector('input'));
+    act(() => input.blur());
+    expect(document.activeElement).not.toBe(input);
+    act(() => {
+      fireEvent.click(editor);
+    });
+    expect(document.activeElement).toBe(input);
+  });
+
   test("keeps an editable editor's scrolling <div> out of the tab order", () => {
     expect(setup().scroller.getAttribute('tabindex')).toBe('-1');
   });
