@@ -35,6 +35,7 @@ export const typesetRoot = (
   const thresholdOptions = {
     value: 'sum' as const,
     strict: true,
+    radical: true,
   };
 
   const surd = Layout.makeStaticHBox(

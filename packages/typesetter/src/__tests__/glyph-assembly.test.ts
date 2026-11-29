@@ -126,6 +126,7 @@ describe('makeDelimiter', () => {
   };
 
   const sum = { value: 'sum', strict: true } as const;
+  const radical = { value: 'sum', strict: true, radical: true } as const;
   const both = { value: 'both', strict: true } as const;
 
   test('uses a size variant when the largest one is big enough', () => {
@@ -133,7 +134,7 @@ describe('makeDelimiter', () => {
     const surd = Layout.makeDelimiter(
       '√',
       makeBox(30, 10, context),
-      sum,
+      radical,
       context,
     );
     expect(surd.type).not.toBe('VBox');
@@ -149,7 +150,7 @@ describe('makeDelimiter', () => {
   test('builds a surd taller than its largest variant from its assembly', () => {
     const context = makeContext();
     const box = makeBox(200, 150, context);
-    const surd = Layout.makeDelimiter('√', box, sum, context) as VBox;
+    const surd = Layout.makeDelimiter('√', box, radical, context) as VBox;
 
     expect(surd.type).toBe('VBox');
     // The parts alternate with the kerns between them.
@@ -163,6 +164,21 @@ describe('makeDelimiter', () => {
     expect(surd.height + surd.depth).toBeGreaterThanOrEqual(target - 0.01);
     // It's centered on the box.
     expect(Layout.getHeight(surd) - Layout.getDepth(surd)).toBeCloseTo(
+      200 - 150,
+    );
+  });
+
+  test("doesn't add the radical gap and rule to other 'sum' delimiters", () => {
+    // Matrix delimiters use 'sum' sizing too, but have no rule to cover.
+    const context = makeContext();
+    const box = makeBox(200, 150, context);
+    const bracket = Layout.makeDelimiter('[', box, sum, context) as VBox;
+
+    expect(bracket.type).toBe('VBox');
+    // Without the radical allowance it's as tall as the box, give or take
+    // the difference between the parts' ink and their advances.
+    expect(bracket.height + bracket.depth).toBeCloseTo(350, 0);
+    expect(Layout.getHeight(bracket) - Layout.getDepth(bracket)).toBeCloseTo(
       200 - 150,
     );
   });

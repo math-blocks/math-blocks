@@ -511,6 +511,28 @@ export const fontSizeForContext = (context: Context): number => {
 type ThresholdOptions = {
   readonly value: 'both' | 'sum';
   readonly strict: boolean;
+  // Set for a radical sign, which also has to cover the gap above the
+  // radicand and the rule (`RadicalVerticalGap` and `RadicalRuleThickness`).
+  // Only used with 'sum'.
+  readonly radical?: boolean;
+};
+
+// How tall a 'sum' delimiter has to be to cover `height + depth`: a radical
+// sign also covers the gap above the radicand and the rule.
+const sumTarget = (
+  height: number,
+  depth: number,
+  thresholdOptions: ThresholdOptions,
+  context: Context,
+): number => {
+  if (!thresholdOptions.radical) {
+    return height + depth;
+  }
+  const { constants } = context.fontData.font.math;
+  const fontSize = fontSizeForContext(context);
+  const gap = fontSize * constants.radicalVerticalGap;
+  const thickness = fontSize * constants.radicalRuleThickness;
+  return height + depth + gap + thickness;
 };
 
 // TODO: special case how we compute the delimiters for rows including "y" or
@@ -568,9 +590,7 @@ const getAssemblyTarget = (
 
   if (thresholdOptions.value === 'sum') {
     // The same size `computeAmount` aims for.
-    const thickness = fontSize * font.math.constants.radicalRuleThickness;
-    const gap = fontSize * font.math.constants.radicalVerticalGap;
-    const size = boxHeight + boxDepth + gap + thickness;
+    const size = sumTarget(boxHeight, boxDepth, thresholdOptions, context);
     if (height + depth >= size) {
       return null;
     }
@@ -815,9 +835,7 @@ const computeAmount = (
       getGlyphHeight(lastGlyphMetrics, font, fontSize) +
       getGlyphDepth(lastGlyphMetrics, font, fontSize);
 
-    const thickness = fontSize * font.math.constants.radicalRuleThickness;
-    const gap = fontSize * font.math.constants.radicalVerticalGap;
-    const sum = box.height + box.depth + gap + thickness;
+    const sum = sumTarget(box.height, box.depth, thresholdOptions, context);
 
     if (sum > maxSum) {
       amount = 1;
