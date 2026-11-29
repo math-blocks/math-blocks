@@ -259,6 +259,81 @@ const applyTransform = (
 ): [number, number] => [a * x + c * y, b * x + d * y];
 
 /**
+ * Builds a composite glyph's outline from its components' outlines. For
+ * each component, `getChildOutline` returns the outline of the glyph it
+ * uses, and `getOffset` returns its x and y offset (for components placed by
+ * an offset rather than by matching points). The variable-font code passes
+ * varied outlines and offsets; `resolveOutline` passes the font's own.
+ */
+export const combineComponents = (
+  glyphID: number,
+  data: CompositeGlyphData,
+  getChildOutline: (component: ComponentData) => Outline,
+  getOffset: (
+    offset: Extract<ComponentOffset, { kind: 'xy' }>,
+    index: number,
+  ) => readonly [number, number],
+): Outline => {
+  const points: GlyphPoint[] = [];
+  const endPtsOfContours: number[] = [];
+  data.components.forEach((component, index) => {
+    const child = getChildOutline(component);
+    const transformed = child.points.map((point) => {
+      const [x, y] = applyTransform(component.transform, point.x, point.y);
+      return { x, y, onCurve: point.onCurve };
+    });
+
+    let dx: number;
+    let dy: number;
+    const { offset } = component;
+    if (offset.kind === 'xy') {
+      const [x, y] = getOffset(offset, index);
+      [dx, dy] = component.scaledOffset
+        ? applyTransform(component.transform, x, y)
+        : [x, y];
+    } else {
+      const parent = points[offset.parentPoint];
+      const childPoint = transformed[offset.childPoint];
+      if (!parent || !childPoint) {
+        throw new Error(
+          `Glyph ${glyphID} matches a point that doesn't exist in component ${component.glyphIndex}`,
+        );
+      }
+      dx = parent.x - childPoint.x;
+      dy = parent.y - childPoint.y;
+    }
+
+    const base = points.length;
+    for (const point of transformed) {
+      points.push({ x: point.x + dx, y: point.y + dy, onCurve: point.onCurve });
+    }
+    for (const end of child.endPtsOfContours) {
+      endPtsOfContours.push(base + end);
+    }
+  });
+  return { points, endPtsOfContours };
+};
+
+/**
+ * Throws if resolving `glyphID` would loop, because it's already among the
+ * glyphs being resolved (`path`, outermost first), or would nest components
+ * deeper than a font could reasonably need.
+ */
+export const checkComponentPath = (
+  glyphID: number,
+  path: readonly number[],
+): void => {
+  if (path.includes(glyphID)) {
+    throw new Error(`Glyph ${glyphID} uses itself as a component`);
+  }
+  if (path.length > MAX_COMPONENT_DEPTH) {
+    throw new Error(
+      `Glyph ${glyphID} nests components more than ${MAX_COMPONENT_DEPTH} deep`,
+    );
+  }
+};
+
+/**
  * Returns a glyph's outline with its components, and theirs, resolved into
  * plain contours. `getGlyphData` returns a glyph's data by glyph ID.
  *
@@ -279,62 +354,23 @@ export const resolveOutline = (
   if (cached) {
     return cached;
   }
-  if (path.includes(glyphID)) {
-    throw new Error(`Glyph ${glyphID} uses itself as a component`);
-  }
-  if (path.length > MAX_COMPONENT_DEPTH) {
-    throw new Error(
-      `Glyph ${glyphID} nests components more than ${MAX_COMPONENT_DEPTH} deep`,
-    );
-  }
+  checkComponentPath(glyphID, path);
   const data = getGlyphData(glyphID);
-  if (data.kind !== 'composite') {
-    const outline =
-      data.kind === 'simple' ? data : { points: [], endPtsOfContours: [] };
-    cache.set(glyphID, outline);
-    return outline;
-  }
-
-  const points: GlyphPoint[] = [];
-  const endPtsOfContours: number[] = [];
-  for (const component of data.components) {
-    const child = resolveOutline(getGlyphData, component.glyphIndex, cache, [
-      ...path,
-      glyphID,
-    ]);
-    const transformed = child.points.map((point) => {
-      const [x, y] = applyTransform(component.transform, point.x, point.y);
-      return { x, y, onCurve: point.onCurve };
-    });
-
-    let dx: number;
-    let dy: number;
-    const { offset } = component;
-    if (offset.kind === 'xy') {
-      [dx, dy] = component.scaledOffset
-        ? applyTransform(component.transform, offset.dx, offset.dy)
-        : [offset.dx, offset.dy];
-    } else {
-      const parent = points[offset.parentPoint];
-      const childPoint = transformed[offset.childPoint];
-      if (!parent || !childPoint) {
-        throw new Error(
-          `Glyph ${glyphID} matches a point that doesn't exist in component ${component.glyphIndex}`,
-        );
-      }
-      dx = parent.x - childPoint.x;
-      dy = parent.y - childPoint.y;
-    }
-
-    const base = points.length;
-    for (const point of transformed) {
-      points.push({ x: point.x + dx, y: point.y + dy, onCurve: point.onCurve });
-    }
-    for (const end of child.endPtsOfContours) {
-      endPtsOfContours.push(base + end);
-    }
-  }
-  const outline = { points, endPtsOfContours };
+  const outline =
+    data.kind === 'composite'
+      ? combineComponents(
+          glyphID,
+          data,
+          (component) =>
+            resolveOutline(getGlyphData, component.glyphIndex, cache, [
+              ...path,
+              glyphID,
+            ]),
+          ({ dx, dy }) => [dx, dy],
+        )
+      : data.kind === 'simple'
+        ? data
+        : { points: [], endPtsOfContours: [] };
   cache.set(glyphID, outline);
   return outline;
 };
