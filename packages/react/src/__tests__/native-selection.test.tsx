@@ -124,14 +124,7 @@ const copy = (): Map<string, string> | null => {
   return event.defaultPrevented ? data : null;
 };
 
-// What's drawn: the SVG's <g>, with the glyph definitions' IDs, which depend
-// on React's useId(), left out.
-const drawing = (svg: Element): string =>
-  (svg.querySelector('svg > g')?.outerHTML ?? '').replace(
-    /href="#[^"]*?-/g,
-    'href="#',
-  );
-
+// Whether any of the math in the SVG is highlighted.
 const highlighted = (svg: Element): boolean =>
   svg.querySelectorAll('rect').length > 0;
 
@@ -145,26 +138,26 @@ describe('highlighting', () => {
     expect(highlighted(first)).toBe(true);
     expect(highlighted(second)).toBe(false);
 
-    // The same as MathRenderer draws all of the math selected.
-    const row = quadratic;
-    const expected = render(
-      <FontDataContext.Provider value={fontData}>
-        <MathRenderer
-          row={row}
-          mathStyle={Typesetter.MathStyle.Text}
-          selection={Editor.SelectionUtils.makeRangeSelection(
-            [],
-            0,
-            [],
-            row.children.length,
-          )}
-          selectable={false}
-        />
-      </FontDataContext.Provider>,
-    ).container;
-    expect(drawing(first)).toEqual(
-      drawing(expected.querySelector('svg') as Element),
+    // One highlight, over the whole SVG, padding and all, so that it meets
+    // the highlight of the selected text on either side.
+    const rects = first.querySelectorAll('rect');
+    expect(rects).toHaveLength(1);
+    const [rect] = Array.from(rects);
+    const [x, , width, height] = (first.getAttribute('viewBox') ?? '')
+      .split(' ')
+      .map(Number);
+    const yAdjust = Number(
+      /translate\([^,]*,([^)]*)\)/.exec(
+        first.querySelector('svg > g')?.getAttribute('transform') ?? '',
+      )?.[1],
     );
+    expect({
+      x: Number(rect.getAttribute('x')),
+      y: Number(rect.getAttribute('y')) + yAdjust,
+      width: Number(rect.getAttribute('width')),
+      height: Number(rect.getAttribute('height')),
+      fill: rect.getAttribute('fill'),
+    }).toEqual({ x, y: 0, width, height, fill: 'Highlight' });
   });
 
   test('a selection that only touches the hidden MathML leaves the math out', () => {

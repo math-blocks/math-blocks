@@ -569,7 +569,8 @@ test.describe('renderer', () => {
 
   // WebKit used to paint the text selection that a drag from the math to the
   // right makes as if it started at the beginning of the line: over the text
-  // before the math, and over the math under its own highlight.
+  // before the math, and over the math under its own highlight. The math
+  // should look as it does in any other text selection.
   test('dragging from the math into the text highlights only the math and the text after it', async ({
     page,
   }) => {
@@ -600,14 +601,18 @@ test.describe('renderer', () => {
       height: math.height,
     };
     const unselected = await page.screenshot({ clip: before });
-    // All of the math, highlighted by the renderer alone.
-    await svg.dblclick({ position: { x: 10, y: 10 } });
+    // All of the math, as a text selection that starts in "Hello," shows it.
+    // The browser paints that one as usual.
+    const y = math.y + math.height / 2;
+    await page.mouse.move(line.x + 1, y);
+    await page.mouse.down();
+    await page.mouse.move(math.x + math.width + 40, y, { steps: 10 });
+    await page.mouse.up();
     await expect(svg.locator('rect').first()).toBeAttached();
     const allSelected = await page.screenshot({ clip: inside });
     await page.getByRole('heading').click();
     await expect(svg.locator('rect')).toHaveCount(0);
 
-    const y = math.y + math.height / 2;
     await page.mouse.move(math.x + math.width * 0.6, y);
     await page.mouse.down();
     await page.mouse.move(math.x + math.width + 40, y, { steps: 10 });
@@ -620,6 +625,71 @@ test.describe('renderer', () => {
     expect((await page.screenshot({ clip: inside })).equals(allSelected)).toBe(
       true,
     );
+    expect(errors).toEqual([]);
+  });
+
+  // The colors of the pixels in a screenshot, as [r, g, b, a] each. The page
+  // decodes it, so that the tests don't need a PNG decoder of their own.
+  const pixels = (page: Page, png: Buffer): Promise<number[][]> =>
+    page.evaluate(async (base64) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${base64}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        throw new Error('no 2D canvas');
+      }
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      const result: number[][] = [];
+      for (let i = 0; i < data.length; i += 4) {
+        result.push(Array.from(data.slice(i, i + 4)));
+      }
+      return result;
+    }, png.toString('base64'));
+
+  test('the highlight of the math meets the highlight of the text on either side', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/baseline');
+    const paragraph = page.locator('p').nth(1);
+    const svg = paragraph.locator('svg');
+    await expect(svg.locator('use').first()).toBeAttached();
+
+    const line = await paragraph.boundingBox();
+    const math = await svg.boundingBox();
+    if (!line || !math) {
+      throw new Error('the paragraph has no bounding box');
+    }
+    const y = Math.round(math.y + math.height / 2);
+    // The page's background, from the end of the line, past "world!".
+    const [background] = await pixels(
+      page,
+      await page.screenshot({
+        clip: { x: line.x + line.width - 2, y, width: 1, height: 1 },
+      }),
+    );
+
+    // Drag from the start of "Hello," to past the end of "world!".
+    await page.mouse.move(line.x + 1, y);
+    await page.mouse.down();
+    await page.mouse.move(math.x + math.width + 200, y, { steps: 10 });
+    await page.mouse.up();
+    await expect(svg.locator('rect').first()).toBeAttached();
+
+    // A strip across each side of the SVG, from the selected space beside it
+    // to the math, takes in the 1px padding beside the math. None of it shows
+    // the background.
+    for (const edge of [math.x, math.x + math.width]) {
+      const strip = await page.screenshot({
+        clip: { x: edge - 2, y, width: 4, height: 1 },
+      });
+      expect(await pixels(page, strip)).not.toContainEqual(background);
+    }
     expect(errors).toEqual([]);
   });
 
