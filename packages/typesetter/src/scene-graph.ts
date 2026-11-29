@@ -152,11 +152,13 @@ const CURSOR_WIDTH = 1;
 // row's coordinates with its origin on the baseline. It's never shorter than
 // the cursor, which spans `ascent` above the baseline and `cursorHeight` in
 // all, so that short content, e.g. a '-', still gets a full-height highlight.
+// It's filled with `color`.
 const makeSelectionRect = (
   left: readonly types.Node[],
   selected: readonly types.Node[],
   ascent: number,
   cursorHeight: number,
+  color: string,
 ): Rect => {
   // `getHeight` and `getDepth` include each node's shift, e.g. the
   // axis-height shift of a fraction.
@@ -174,7 +176,7 @@ const makeSelectionRect = (
     y: top,
     width: Layout.hlistWidth(selected),
     height: bottom - top,
-    fill: 'Highlight',
+    fill: color,
     stroke: 'none',
     style: {},
   };
@@ -498,7 +500,15 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
     box.content.type === 'selection'
   ) {
     const { left, selection } = box.content;
-    children.unshift(makeSelectionRect(left, selection, ascent, cursorHeight));
+    children.unshift(
+      makeSelectionRect(
+        left,
+        selection,
+        ascent,
+        cursorHeight,
+        context.selectionColor,
+      ),
+    );
   }
 
   return {
@@ -698,6 +708,9 @@ const processVBox = (box: types.VBox, loc: Point, context: Context): Group => {
 
 type Options = {
   readonly showCursor?: boolean;
+  // The color a selection is highlighted with. Defaults to the system's
+  // Highlight color.
+  readonly selectionColor?: string;
   readonly debug?: boolean;
   // Which end of a selection that spans some nodes is its focus. Defaults to
   // 'end'.
@@ -713,6 +726,7 @@ type Context = {
   // See Options.
   readonly glyphStrokeWidth: number;
   readonly showCursor: boolean;
+  readonly selectionColor: string;
   readonly inSelection: boolean;
   readonly selectionFocus: 'start' | 'end';
   // The position of the current box's origin in the scene. Groups are
@@ -811,6 +825,7 @@ export const processBox = (
   const loc = { x: 0, y: Layout.getHeight(box) };
   const context: Context = {
     showCursor: !!options.showCursor,
+    selectionColor: options.selectionColor ?? 'Highlight',
     inSelection: false,
     selectionFocus: options.selectionFocus ?? 'end',
     glyphStrokeWidth: options.glyphStrokeWidth ?? 0,

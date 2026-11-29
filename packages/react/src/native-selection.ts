@@ -312,9 +312,9 @@ export const selectionColor = (element: Element): string => {
 };
 
 /**
- * The color to highlight a renderer's math with while a text selection
- * covers it, so that it matches the text selected around it. It's read when
- * the highlight starts, before it's drawn.
+ * The color to highlight a renderer's math with, so that it matches selected
+ * text around it. It's read when `highlighted` becomes true, i.e. when the
+ * renderer starts drawing a highlight, before that's drawn.
  */
 export const useSelectionColor = (
   svgRef: React.RefObject<Element | null>,

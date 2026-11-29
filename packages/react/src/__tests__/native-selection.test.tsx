@@ -8,7 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 import ReactDOMServer from 'react-dom/server';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 // In the jsdom environment, Vitest resolves 'buffer' to the npm polyfill, which
 // has no Blob, so ask for Node's module.
 import { Blob } from 'node:buffer';
@@ -260,23 +260,42 @@ describe('the highlight’s color', () => {
     expect(fill(container)).toBe('Highlight');
   });
 
-  test('is the page’s own ::selection color, where it sets one', () => {
-    const container = renderPage();
+  // Stubs the page's ::selection background for the paragraph around the
+  // math.
+  const stubSelectionColor = (container: HTMLElement, color: string): void => {
     const paragraph = container.querySelector('p') as HTMLElement;
     const getComputedStyle = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation(
       (element, pseudoElement) => {
         if (element === paragraph && pseudoElement === '::selection') {
           const style = document.createElement('div').style;
-          style.backgroundColor = 'rgba(255, 170, 0, 0.45)';
+          style.backgroundColor = color;
           return style;
         }
         return getComputedStyle(element, pseudoElement);
       },
     );
+  };
+
+  test('is the page’s own ::selection color, where it sets one', () => {
+    const container = renderPage();
+    stubSelectionColor(container, 'rgba(255, 170, 0, 0.45)');
 
     select(textNode(container, 'Solve'), 0, textNode(container, 'for x'), 3);
 
+    expect(fill(container)).toBe('rgba(255, 170, 0, 0.45)');
+  });
+
+  test('is the page’s own ::selection color for a selection inside the math too', () => {
+    const container = renderPage();
+    stubSelectionColor(container, 'rgba(255, 170, 0, 0.45)');
+    const svg = container.querySelector('svg') as SVGSVGElement;
+
+    // Double-clicking the math selects all of it, as the math's own selection
+    // rather than the page's.
+    fireEvent.doubleClick(svg);
+
+    expect(document.getSelection()?.isCollapsed ?? true).toBe(true);
     expect(fill(container)).toBe('rgba(255, 170, 0, 0.45)');
   });
 });

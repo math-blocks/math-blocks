@@ -109,7 +109,13 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       props.row.children.length > 0;
     const selection =
       props.selection ?? (highlighted ? undefined : userSelection.selection);
-    const highlightColor = useSelectionColor(svgRef, highlighted);
+    // Whatever's highlighted, the math in a text selection or a selection
+    // inside the math, is highlighted in the page's ::selection color, so that
+    // it looks like selected text.
+    const highlightColor = useSelectionColor(
+      svgRef,
+      highlighted || selection !== undefined,
+    );
 
     const context: Typesetter.Context = {
       fontData: fontData,
@@ -124,7 +130,11 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       recordMissingGlyph,
     };
 
-    const options = { showCursor: props.showCursor, debug: true };
+    const options = {
+      showCursor: props.showCursor,
+      debug: true,
+      selectionColor: highlightColor,
+    };
 
     const scene = Typesetter.typeset(props.row, context, options);
 
