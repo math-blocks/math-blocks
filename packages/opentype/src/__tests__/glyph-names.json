@@ -1,0 +1,73 @@
+{
+  "PennstanderMath-Regular.otf": {
+    "count": 7860,
+    "sha256": "a5330abe5512304b8ec2b2134b6d639a99c49aa8a66feb4def7e1b8c0ac0228b"
+  },
+  "STIX2Math.otf": {
+    "count": 5543,
+    "sha256": "22003907d88c0faae336d88c0fe7894910a833a57b25ce3e7aaeff1a2398b6ea",
+    "flex": {
+      "3875": "u1D670",
+      "3876": "u1D671",
+      "3878": "u1D673",
+      "3880": "u1D675",
+      "3882": "u1D677",
+      "3883": "u1D678",
+      "3884": "u1D679",
+      "3885": "u1D67A",
+      "3886": "u1D67B",
+      "3887": "u1D67C",
+      "3888": "u1D67D",
+      "3890": "u1D67F",
+      "3892": "u1D681",
+      "3894": "u1D683",
+      "3895": "u1D684",
+      "3896": "u1D685",
+      "3897": "u1D686",
+      "3898": "u1D687",
+      "3899": "u1D688",
+      "3900": "u1D689",
+      "3902": "u1D68B",
+      "3904": "u1D68D",
+      "3908": "u1D691",
+      "3909": "u1D692",
+      "3910": "u1D692.dotless",
+      "3913": "u1D694",
+      "3914": "u1D695",
+      "3915": "u1D696",
+      "3916": "u1D697",
+      "3918": "u1D699",
+      "3919": "u1D69A",
+      "3920": "u1D69B",
+      "3923": "u1D69E",
+      "3924": "u1D69F",
+      "3925": "u1D6A0",
+      "3926": "u1D6A1",
+      "3927": "u1D6A2",
+      "4264": "u1D7F7",
+      "4265": "u1D7F8",
+      "4267": "u1D7FA",
+      "4270": "u1D7FD"
+    }
+  },
+  "latinmodern-math.otf": {
+    "count": 4802,
+    "sha256": "2818907067bff085042236e99d40d5ee9cba9b7a089c7ec33c75b3bbd437925e"
+  },
+  "texgyrebonum-math.otf": {
+    "count": 4246,
+    "sha256": "2f5327676bf2773b017dde568b8c64bd35a221c4dd4fe83037ad4a15bbc46ef0"
+  },
+  "texgyrepagella-math.otf": {
+    "count": 4246,
+    "sha256": "e49e6fa71af247a66293e67d7aa0b849ed797d26f28a1e986ade9bdc8fd046c4"
+  },
+  "texgyreschola-math.otf": {
+    "count": 4246,
+    "sha256": "c0863caa3716182d93984768f61468f6cff49e8b72c7b02bc46fe30ea8b5d748"
+  },
+  "texgyretermes-math.otf": {
+    "count": 4246,
+    "sha256": "51d9d5bffea073fc71f8cb8cbd4b4d1b64ee3008c362ce9d3828befba1cf9456"
+  }
+}
