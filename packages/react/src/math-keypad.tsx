@@ -1,73 +1,80 @@
 import * as React from 'react';
 
+import type * as Editor from '@math-blocks/editor';
+
 import styles from './keypad.module.css';
 
+import type { MathEditorHandle } from './editor-handle';
+
 type CharButton = {
-  readonly type: 'InsertChar';
   readonly char: string;
   readonly name: string;
 };
 
-export type EditingEvent =
-  | {
-      readonly type: 'InsertMatrix';
-      readonly delimiters: 'brackets' | 'parens';
-    }
-  | {
-      readonly type: 'AddColumn';
-      readonly side: 'left' | 'right';
-    }
-  | {
-      readonly type: 'AddRow';
-      readonly side: 'above' | 'below';
-    }
-  | {
-      readonly type: 'DeleteColumn';
-    }
-  | {
-      readonly type: 'DeleteRow';
-    };
+// The matrix buttons' editor actions.
+type MatrixAction = Extract<
+  Editor.Action,
+  {
+    readonly type:
+      | 'InsertMatrix'
+      | 'AddRow'
+      | 'AddColumn'
+      | 'DeleteRow'
+      | 'DeleteColumn';
+  }
+>;
+
+const SQRT = '\u221A';
 
 const buttons: readonly CharButton[] = [
-  { type: 'InsertChar', name: 'pm', char: '\u00B1' },
-  { type: 'InsertChar', name: 'infinity', char: '\u221E' },
-  { type: 'InsertChar', name: 'sqrt', char: '\u221A' },
-  { type: 'InsertChar', name: 'neq', char: '\u2260' },
-  { type: 'InsertChar', name: 'le', char: '<' },
-  { type: 'InsertChar', name: 'lte', char: '\u2264' },
-  { type: 'InsertChar', name: 'ge', char: '>' },
-  { type: 'InsertChar', name: 'gte', char: '\u2265' },
-  { type: 'InsertChar', name: 'theta', char: '\u03B8' },
-  { type: 'InsertChar', name: 'pi', char: '\u03C0' },
-  { type: 'InsertChar', name: 'prod', char: '\u220F' },
-  { type: 'InsertChar', name: 'sum', char: '\u2211' },
-  { type: 'InsertChar', name: 'Delta', char: '\u0394' },
-  { type: 'InsertChar', name: 'int', char: '\u222B' },
-  { type: 'InsertChar', name: 'prime', char: '\u2032' },
-  { type: 'InsertChar', name: 'partial', char: '\u2202' },
+  { name: 'pm', char: '\u00B1' },
+  { name: 'infinity', char: '\u221E' },
+  { name: 'sqrt', char: SQRT },
+  { name: 'neq', char: '\u2260' },
+  { name: 'le', char: '<' },
+  { name: 'lte', char: '\u2264' },
+  { name: 'ge', char: '>' },
+  { name: 'gte', char: '\u2265' },
+  { name: 'theta', char: '\u03B8' },
+  { name: 'pi', char: '\u03C0' },
+  { name: 'prod', char: '\u220F' },
+  { name: 'sum', char: '\u2211' },
+  { name: 'Delta', char: '\u0394' },
+  { name: 'int', char: '\u222B' },
+  { name: 'prime', char: '\u2032' },
+  { name: 'partial', char: '\u2202' },
 ];
 
-const MathKeypad = (): React.ReactNode => {
+type Props = {
+  /**
+   * The editor the keys type into: the ref passed to its `MathEditor`. The
+   * keypad calls the editor's handle directly, so it only changes that editor,
+   * and the editor doesn't need focus.
+   */
+  readonly editor: React.RefObject<MathEditorHandle | null>;
+};
+
+/**
+ * Buttons for symbols that aren't on a keyboard, and for building matrices.
+ * Pass it the same ref as a `MathEditor`:
+ *
+ * ```tsx
+ * const editorRef = useRef<MathEditorHandle>(null);
+ * <MathEditor ref={editorRef} row={row} readonly={false} />
+ * <MathKeypad editor={editorRef} />
+ * ```
+ */
+const MathKeypad = ({ editor }: Props): React.ReactNode => {
   const handleClick = (button: CharButton): void => {
-    if (document.activeElement) {
-      const event = new KeyboardEvent('keydown', {
-        bubbles: true,
-        cancelable: true,
-        key: button.char,
-      });
-      document.activeElement.dispatchEvent(event);
+    if (button.char === SQRT) {
+      editor.current?.run('insertSqrt');
+    } else {
+      editor.current?.insert(button.char);
     }
   };
 
-  const handleMatrixClick = (detail: EditingEvent): void => {
-    if (document.activeElement) {
-      const event = new CustomEvent('editing', {
-        detail: detail,
-        bubbles: true,
-        cancelable: true,
-      });
-      document.activeElement.dispatchEvent(event);
-    }
+  const handleMatrixClick = (action: MatrixAction): void => {
+    editor.current?.apply(action);
   };
 
   return (

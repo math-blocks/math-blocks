@@ -236,6 +236,22 @@ test.describe('editor', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a keypad key types into the editor without focusing it', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const svg = mathEditor(page).locator('svg');
+    await expect(svg.locator('use').first()).toBeAttached();
+    const before = await svg.locator('use').count();
+
+    // The keypad calls the editor's handle, so the editor doesn't need focus.
+    await page.getByText('\u03C0', { exact: true }).click();
+
+    await expect(svg.locator('use')).toHaveCount(before + 1);
+    expect(errors).toEqual([]);
+  });
+
   test('a selection is highlighted by one rectangle covering it', async ({
     page,
   }) => {

@@ -16,9 +16,7 @@ import type { UseHotkeyDefinition } from '@tanstack/react-hotkeys';
 import { useCallback, useMemo } from 'react';
 import type { RefObject } from 'react';
 
-import type { History, State } from '@math-blocks/editor';
-
-import { runCommand } from './commands';
+import type { State } from '@math-blocks/editor';
 
 /**
  * The commands that MathEditor's keyboard shortcuts run. They're a subset of
@@ -318,13 +316,13 @@ const useShortcuts = (
  * `shortcuts` prop (`config`) to the platform's defaults and registers the
  * hotkeys on `target`, the editor's hidden input.
  *
- * Each shortcut updates the editor's undo history with `setHistory`: undo,
- * redo, or its command's action as a new step. Like typing, every shortcut that
- * changes the history calls `onChange`, even when only the cursor moves.
+ * Each shortcut calls `run` with its command. MathEditor passes its handle's
+ * `run`, which updates the undo history and calls `onChange` the same way for
+ * a shortcut, a keypad button or an app.
  *
  * Tab and Shift+Tab only move out of a part, such as a numerator, when the
- * cursor is inside one. Otherwise they're left alone, so they move focus out of
- * the editor.
+ * cursor is inside one (in `state`). Otherwise they're left alone, so they
+ * move focus out of the editor.
  *
  * Returns a function that says whether a keydown event is one of the active
  * shortcuts. MathEditor's own key handler uses it to leave those keys to the
@@ -333,36 +331,26 @@ const useShortcuts = (
 export const useEditorShortcuts = ({
   target,
   config,
-  history,
-  setHistory,
-  onChange,
+  state,
+  run,
 }: {
   readonly target: RefObject<HTMLElement | null>;
   readonly config: ShortcutsConfig | undefined;
-  readonly history: History;
-  readonly setHistory: (history: History) => void;
-  readonly onChange: ((state: State) => unknown) | undefined;
+  readonly state: State;
+  readonly run: (command: ShortcutCommand) => unknown;
 }): ((event: KeyboardEvent) => boolean) => {
   const platform = useMemo(detectShortcutPlatform, []);
   const bindings = useMemo(
     () => resolveShortcuts(config, platform),
     [config, platform],
   );
-  const canExitRow = history.present.selection.focus.path.length > 0;
+  const canExitRow = state.selection.focus.path.length > 0;
   const isEnabled = useCallback(
     (command: ShortcutCommand): boolean =>
       (command !== 'exitRowForward' && command !== 'exitRowBackward') ||
       canExitRow,
     [canExitRow],
   );
-  const run = (command: ShortcutCommand): void => {
-    const newHistory = runCommand(history, command);
-    if (newHistory === history) {
-      return;
-    }
-    setHistory(newHistory);
-    onChange?.(newHistory.present);
-  };
 
   useShortcuts(target, bindings, isEnabled, run, platform);
 

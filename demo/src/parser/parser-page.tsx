@@ -3,6 +3,7 @@ import ReactJson from '@microlink/react-json-view';
 import cx from 'classnames';
 
 import { MathEditor, MathKeypad, FontDataContext } from '@math-blocks/react';
+import type { MathEditorHandle } from '@math-blocks/react';
 import { builders, parse } from '@math-blocks/editor';
 import type { State } from '@math-blocks/editor';
 import type { types } from '@math-blocks/semantic';
@@ -24,6 +25,7 @@ const simpleRow = builders.row([
 ]);
 
 const EditorPage: React.FunctionComponent = () => {
+  const editorRef = React.useRef<MathEditorHandle>(null);
   const [tab, setTab] = React.useState<'parse' | 'edit'>('parse');
   const stixFontData = useFont('stix-two-math');
   const [editTree, setEditTree] = React.useState<State['row']>(simpleRow);
@@ -65,11 +67,12 @@ const EditorPage: React.FunctionComponent = () => {
     <FontDataContext.Provider value={fontData}>
       <HStack style={{ height: '100vh' }}>
         <VStack>
-          <FormattingPalette />
-          <MathKeypad />
+          <FormattingPalette editor={editorRef} />
+          <MathKeypad editor={editorRef} />
         </VStack>
         <VStack style={{ flex: 1 }}>
           <MathEditor
+            ref={editorRef}
             fontSize={fontSize}
             readonly={false}
             row={simpleRow}

@@ -6,7 +6,7 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 // In the jsdom environment, Vitest resolves 'buffer' to the npm polyfill, which
 // has no Blob, so ask for Node's module.
 import { Blob } from 'node:buffer';
@@ -443,5 +443,82 @@ describe('MathEditorHandle', () => {
 
     expect(tex(handle.getState())).toBe('z');
     expect(handle.canUndo()).toBe(false);
+  });
+});
+
+// Typing, the mouse, shortcuts and the handle all change the editor the same
+// way: against the latest state, through the undo history, with onChange.
+describe('one path for every input', () => {
+  test('typing right after a handle call builds on what the call did', () => {
+    const { handle, input } = setup();
+    act(() => input.focus());
+
+    // Neither change waits for a render in between.
+    handle.insert('a');
+    fireEvent.keyDown(input, { key: 'b' });
+
+    expect(tex(handle.getState())).toBe('ab');
+  });
+
+  test('typing calls onChange with the new state', () => {
+    const { handle, input, onChange } = setup();
+    act(() => input.focus());
+
+    fireEvent.keyDown(input, { key: 'x' });
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(handle.getState());
+  });
+
+  test('typing maps characters the way insert does', () => {
+    const { handle, input } = setup();
+    act(() => input.focus());
+
+    for (const key of ['(', '-', '*', ')']) {
+      fireEvent.keyDown(input, { key });
+    }
+
+    // The brackets pair up into one delimited node holding − and ·.
+    const [node] = handle.getState().row.children;
+    expect(node.type).toBe('delimited');
+    expect(
+      node.type === 'delimited'
+        ? node.children[0].children.map((child) =>
+            child.type === 'char' ? child.value : child.type,
+          )
+        : [],
+    ).toEqual(['\u2212', '\u00B7']);
+  });
+
+  test('a shortcut and a handle call share the undo history', () => {
+    const { handle, input } = setup();
+    act(() => input.focus());
+
+    handle.insert('a');
+    fireEvent.keyDown(input, { key: 'b' });
+    // Undo through the handle takes back the typed b, then the inserted a.
+    expect(tex(run((h) => h.run('undo')))).toBe('a');
+    expect(tex(run((h) => h.run('undo')))).toBe('');
+
+    function run(fn: (h: MathEditorHandle) => Editor.State): Editor.State {
+      let result = handle.getState();
+      act(() => {
+        result = fn(handle);
+      });
+      return result;
+    }
+  });
+
+  test('selecting with the mouse calls onChange', () => {
+    const { container, onChange } = setup(
+      row([char('a'), char('b'), char('c')]),
+    );
+    const textbox = container.querySelector('[role="textbox"]') as Element;
+
+    // jsdom puts every element at (0, 0), so these are points in the SVG.
+    fireEvent.mouseDown(textbox, { clientX: 1, clientY: 30 });
+    fireEvent.mouseUp(textbox, { clientX: 1, clientY: 30 });
+
+    expect(onChange).toHaveBeenCalled();
   });
 });
