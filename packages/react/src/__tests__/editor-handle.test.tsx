@@ -1,8 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
-// Driving MathEditor through its ref. See
-// https://github.com/math-blocks/math-blocks/issues/950.
+// Driving MathEditor through its ref: MathEditorHandle's methods, and how they
+// interact with focus, `readonly`, undo and a new `row`.
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
