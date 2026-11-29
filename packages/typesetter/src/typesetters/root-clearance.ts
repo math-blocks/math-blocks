@@ -142,30 +142,70 @@ const flatten = (path: Path): Point[][] => {
   return contours;
 };
 
-// The surd's outline in font units, or null if it has none (a placeholder).
-const surdOutline = (
-  surd: Glyph | InterpolatedGlyph,
-): { contours: Point[][]; scale: number } | null => {
-  const { font } = surd.fontData;
-  const scale = surd.size / font.head.unitsPerEm;
-  if (surd.type === 'Glyph') {
-    if (surd.placeholder) {
+// A glyph's outline in font units, or null if it has none (a placeholder).
+const glyphOutline = (glyph: Glyph | InterpolatedGlyph): Point[][] | null => {
+  const { font } = glyph.fontData;
+  if (glyph.type === 'Glyph') {
+    if (glyph.placeholder) {
       return null;
     }
-    return { contours: flatten(font.getGlyph(surd.glyphID).path), scale };
+    return flatten(font.getGlyph(glyph.glyphID).path);
   }
   // Interpolated glyphs have outlines with the same structure, so their
   // flattened points line up one to one.
-  const contours1 = flatten(font.getGlyph(surd.glyphID1).path);
-  const contours2 = flatten(font.getGlyph(surd.glyphID2).path);
-  const t = surd.amount;
-  const contours = contours1.map((contour, i) =>
+  const contours1 = flatten(font.getGlyph(glyph.glyphID1).path);
+  const contours2 = flatten(font.getGlyph(glyph.glyphID2).path);
+  const t = glyph.amount;
+  return contours1.map((contour, i) =>
     contour.map((p, j) => {
       const q = contours2[i]?.[j] ?? p;
       return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
     }),
   );
-  return { contours, scale };
+};
+
+// A glyph's outline in layout units, with its origin at (x, y). y is measured
+// up from the baseline.
+const placeOutline = (
+  glyph: Glyph | InterpolatedGlyph,
+  x: number,
+  y: number,
+): Point[][] => {
+  const contours = glyphOutline(glyph) ?? [];
+  const scale = glyph.size / glyph.fontData.font.head.unitsPerEm;
+  return contours.map((contour) =>
+    contour.map((p) => ({ x: x + p.x * scale, y: y + p.y * scale })),
+  );
+};
+
+// The outline of the surd in `surdBox`, in layout units with the origin at
+// the box's left edge and baseline. The surd is a single glyph, or a glyph
+// assembly: a vertical box of parts.
+const surdOutline = (surdBox: HBox): Point[][] => {
+  const [surd] = contentNodes(surdBox);
+  if (!surd) {
+    return [];
+  }
+  if (surd.type === 'Glyph' || surd.type === 'InterpolatedGlyph') {
+    return placeOutline(surd, 0, 0);
+  }
+  if (surd.type !== 'VBox') {
+    return [];
+  }
+  // Walk the parts from the top down, as the scene graph does. `pen` is
+  // measured down from the box's baseline.
+  const contours: Point[][] = [];
+  let pen = -surd.height;
+  for (const part of surd.content) {
+    if (part.type === 'Glyph') {
+      pen += Layout.getHeight(part);
+      contours.push(...placeOutline(part, 0, -pen - surd.shift));
+      pen += Layout.getDepth(part);
+    } else {
+      pen += Layout.vsize(part);
+    }
+  }
+  return contours;
 };
 
 // The highest point of the outline between x = left and x = right, or null
@@ -218,28 +258,14 @@ export const degreeClearance = (
   surdShift: number,
   gap: number,
 ): number => {
-  const [surd] = contentNodes(surdBox);
-  if (!surd || (surd.type !== 'Glyph' && surd.type !== 'InterpolatedGlyph')) {
-    return 0;
-  }
-  const outline = surdOutline(surd);
-  if (!outline) {
-    return 0;
-  }
-  const { contours, scale } = outline;
-
+  const contours = surdOutline(surdBox);
   let raise = 0;
   for (const span of collectInk(degree, degreeX, -degreeShift)) {
-    // Convert the span to the surd's font units.
-    const top = topWithin(
-      contours,
-      (span.left - surdX) / scale,
-      (span.right - surdX) / scale,
-    );
+    const top = topWithin(contours, span.left - surdX, span.right - surdX);
     if (top === null) {
       continue;
     }
-    const surdTop = top * scale - surdShift;
+    const surdTop = top - surdShift;
     raise = Math.max(raise, surdTop + gap - span.bottom);
   }
   return raise;

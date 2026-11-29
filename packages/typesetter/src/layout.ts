@@ -6,6 +6,8 @@ import {
 import type { Font, GlyphMetrics } from '@math-blocks/opentype';
 
 import { MathStyle } from './enums';
+import { layoutAssembly } from './glyph-assembly';
+import type { GlyphAssembly } from './glyph-assembly';
 import type {
   Context,
   Dim,
@@ -509,14 +511,43 @@ export const fontSizeForContext = (context: Context): number => {
 type ThresholdOptions = {
   readonly value: 'both' | 'sum';
   readonly strict: boolean;
+  // Set for a radical sign, which also has to cover the gap above the
+  // radicand and the rule (`RadicalVerticalGap` and `RadicalRuleThickness`).
+  // Only used with 'sum'.
+  readonly radical?: boolean;
+};
+
+// How tall a 'sum' delimiter has to be to cover `height + depth`: a radical
+// sign also covers the gap above the radicand and the rule.
+const sumTarget = (
+  height: number,
+  depth: number,
+  thresholdOptions: ThresholdOptions,
+  context: Context,
+): number => {
+  if (!thresholdOptions.radical) {
+    return height + depth;
+  }
+  const { constants } = context.fontData.font.math;
+  const fontSize = fontSizeForContext(context);
+  const gap = fontSize * constants.radicalVerticalGap;
+  const thickness = fontSize * constants.radicalRuleThickness;
+  return height + depth + gap + thickness;
 };
 
 // TODO: special case how we compute the delimiters for rows including "y" or
 // other deep descenders so that we get the same font size as the rest of the
 // glyphs on that row.
-// Returns the glyph IDs of the delimiter's size variants, smallest first, or
-// null if the font can't draw the delimiter.
-const getDelimiters = (char: string, context: Context): number[] | null => {
+// Returns the glyph IDs of the delimiter's size variants, smallest first, and
+// its glyph assembly if it has one, or null if the font can't draw the
+// delimiter.
+const getDelimiters = (
+  char: string,
+  context: Context,
+): {
+  readonly glyphIDs: readonly number[];
+  readonly assembly: GlyphAssembly | null;
+} | null => {
   const { font } = context.fontData;
 
   const glyphID = lookupGlyphID(char, context);
@@ -524,16 +555,113 @@ const getDelimiters = (char: string, context: Context): number[] | null => {
     return null;
   }
   const construction = font.math.variants.getVertGlyphConstruction(glyphID);
+  const assembly = construction?.glyphAssembly ?? null;
 
   // A construction can have an assembly and no size variants, in which case
-  // the delimiter is drawn with its base glyph.
+  // the delimiter is drawn with its base glyph until it needs the assembly.
   if (!construction || construction.mathGlyphVariantRecords.length === 0) {
-    return [glyphID];
+    return { glyphIDs: [glyphID], assembly };
   }
 
-  return construction.mathGlyphVariantRecords.map(
-    (record) => record.variantGlyph,
+  return {
+    glyphIDs: construction.mathGlyphVariantRecords.map(
+      (record) => record.variantGlyph,
+    ),
+    assembly,
+  };
+};
+
+// How tall a delimiter has to be to cover `box`, and where its middle has to
+// be (measured up from the baseline), when the delimiter's largest size
+// variant isn't big enough. Returns null when that variant is big enough.
+const getAssemblyTarget = (
+  largestID: number,
+  box: HBox | VBox,
+  thresholdOptions: ThresholdOptions,
+  context: Context,
+): { readonly size: number; readonly middle: number } | null => {
+  const { font } = context.fontData;
+  const fontSize = fontSizeForContext(context);
+  const metrics = font.getGlyphMetrics(largestID);
+  const height = getGlyphHeight(metrics, font, fontSize);
+  const depth = getGlyphDepth(metrics, font, fontSize);
+  const boxHeight = getHeight(box);
+  const boxDepth = getDepth(box);
+
+  if (thresholdOptions.value === 'sum') {
+    // The same size `computeAmount` aims for.
+    const size = sumTarget(boxHeight, boxDepth, thresholdOptions, context);
+    if (height + depth >= size) {
+      return null;
+    }
+    return { size, middle: (boxHeight - boxDepth) / 2 };
+  }
+
+  const compare = thresholdOptions.strict
+    ? (a: number, b: number) => a > b
+    : (a: number, b: number) => a >= b;
+  if (compare(height, boxHeight) && compare(depth, boxDepth)) {
+    return null;
+  }
+  // Delimiters are centered on the math axis, so cover whichever of the
+  // box's height and depth reaches furthest from it.
+  const axis = fontSize * font.math.constants.axisHeight;
+  return {
+    size: 2 * Math.max(boxHeight - axis, boxDepth + axis),
+    middle: axis,
+  };
+};
+
+// Builds `assembly` at least `size` tall as a vertical box of its parts,
+// shifted so that its middle is `middle` above the baseline.
+const makeAssembly = (
+  char: string,
+  assembly: GlyphAssembly,
+  size: number,
+  middle: number,
+  context: Context,
+): VBox => {
+  const { font } = context.fontData;
+  const fontSize = fontSizeForContext(context);
+  const scale = fontSize / font.head.unitsPerEm;
+
+  const layout = layoutAssembly(
+    assembly,
+    font.math.variants.minConnectorOverlap,
+    size / scale,
   );
+  const glyphs = layout.glyphIDs.map((glyphID) =>
+    makeGlyph(char, glyphID, context, true),
+  );
+
+  // List the parts from the top down, with kerns that put each part's
+  // baseline at its offset above the bottom part's baseline.
+  const content: Node[] = [];
+  for (let i = glyphs.length - 1; i >= 0; i--) {
+    content.push(glyphs[i]);
+    if (i > 0) {
+      const step = (layout.offsets[i] - layout.offsets[i - 1]) * scale;
+      content.push(
+        makeKern(step - getCharDepth(glyphs[i]) - getCharHeight(glyphs[i - 1])),
+      );
+    }
+  }
+
+  const top = glyphs.length - 1;
+  const height = layout.offsets[top] * scale + getCharHeight(glyphs[top]);
+  const depth = getCharDepth(glyphs[0]);
+
+  return {
+    type: 'VBox',
+    width: Math.max(...glyphs.map(getCharAdvance)),
+    height,
+    depth,
+    // Positive shifts move the box down.
+    shift: (height - depth) / 2 - middle,
+    content,
+    fontSize,
+    style: {},
+  };
 };
 
 /**
@@ -551,12 +679,28 @@ export const makeDelimiter = (
   box: HBox | VBox,
   thresholdOptions: ThresholdOptions,
   context: Context,
-): Glyph | InterpolatedGlyph => {
-  const glyphIDs = getDelimiters(char, context);
+): Glyph | InterpolatedGlyph | VBox => {
+  const delimiters = getDelimiters(char, context);
 
-  if (glyphIDs === null) {
+  if (delimiters === null) {
     // The font can't draw this delimiter. A placeholder doesn't stretch.
     return makePlaceholderGlyph(char, context, true);
+  }
+
+  const { glyphIDs, assembly } = delimiters;
+
+  // When the largest size variant is too small, build the delimiter from its
+  // glyph assembly instead.
+  if (assembly) {
+    const target = getAssemblyTarget(
+      glyphIDs[glyphIDs.length - 1],
+      box,
+      thresholdOptions,
+      context,
+    );
+    if (target) {
+      return makeAssembly(char, assembly, target.size, target.middle, context);
+    }
   }
 
   if (glyphIDs.length === 1) {
@@ -625,7 +769,7 @@ export const makeDelimiter = (
     }
   }
 
-  // TODO: return a glyph assembly layout instead of the tallest delim
+  // The font has no assembly, so this is as big as the delimiter gets.
   return makeGlyph(char, glyphIDs[glyphIDs.length - 1], context, true);
 };
 
@@ -691,9 +835,7 @@ const computeAmount = (
       getGlyphHeight(lastGlyphMetrics, font, fontSize) +
       getGlyphDepth(lastGlyphMetrics, font, fontSize);
 
-    const thickness = fontSize * font.math.constants.radicalRuleThickness;
-    const gap = fontSize * font.math.constants.radicalVerticalGap;
-    const sum = box.height + box.depth + gap + thickness;
+    const sum = sumTarget(box.height, box.depth, thresholdOptions, context);
 
     if (sum > maxSum) {
       amount = 1;

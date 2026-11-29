@@ -162,5 +162,6 @@ describe('degreeClearance', () => {
     };
     expect(clearance(degree, 0, 0, surdBox(placeholderSurd))).toBe(0);
     expect(clearance(degree, 0, 0, surdBox(Layout.makeKern(10)))).toBe(0);
+    expect(clearance(degree, 0, 0, Layout.makeStaticHBox([], context))).toBe(0);
   });
 });

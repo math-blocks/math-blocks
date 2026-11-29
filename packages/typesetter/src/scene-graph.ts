@@ -26,6 +26,9 @@ export type Group = {
   // the bounding box of the group in `findIntersections`.
   readonly bounds: types.Dim;
   readonly children: readonly Node[];
+  // Dims the whole group, as for a pending delimiter built from a glyph
+  // assembly.
+  readonly pending?: boolean;
 } & Common;
 
 export type Glyph = {
@@ -679,6 +682,7 @@ const processVBox = (box: types.VBox, loc: Point, context: Context): Group => {
           }
         : {},
     id: box.id,
+    pending: box.pending,
   };
 };
 

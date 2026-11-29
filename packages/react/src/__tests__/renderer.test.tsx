@@ -223,6 +223,61 @@ describe('renderer', () => {
     });
   });
 
+  describe('glyph assemblies', () => {
+    describe.each([
+      ['stix', stixFontLoader],
+      ['latin modern', lmFontLoader],
+    ])('%s', (_fontname, fontloader) => {
+      test('tall root and parentheses', async () => {
+        const GlyphAssemblies = await fixtureToComponent(
+          fixtures.GlyphAssemblies,
+          fontloader,
+        );
+        expect(<GlyphAssemblies />).toMatchSVGSnapshot();
+      });
+    });
+
+    test('dims a pending assembly as a whole, not part by part', async () => {
+      const fontData = await stixFontLoader();
+      const continuedFraction = (depth: number): Editor.types.CharNode[] =>
+        depth === 0
+          ? [Editor.builders.char('x')]
+          : [
+              Editor.builders.frac(
+                [Editor.builders.char('1')],
+                [
+                  Editor.builders.char('1'),
+                  Editor.builders.char('+'),
+                  ...continuedFraction(depth - 1),
+                ],
+              ),
+            ];
+      const row = Editor.builders.row([
+        Editor.builders.delimited(
+          continuedFraction(5),
+          Editor.builders.char('('),
+          Editor.builders.char(')', true),
+        ),
+      ]);
+
+      const markup = ReactDOMServer.renderToStaticMarkup(
+        <FontDataContext.Provider value={fontData}>
+          <MathRenderer
+            row={row}
+            fontSize={60}
+            mathStyle={Typesetter.MathStyle.Display}
+            renderMode={Typesetter.RenderMode.Static}
+          />
+        </FontDataContext.Provider>,
+      );
+
+      // Only the pending parenthesis's group is dimmed: overlapping parts
+      // dimmed one by one would look darker where they overlap.
+      expect(markup.match(/opacity:0\.5/g)).toHaveLength(1);
+      expect(markup).toMatch(/<g [^>]*style="opacity:0\.5"/);
+    });
+  });
+
   describe('subscript and superscripts', () => {
     // Vitest quotes strings interpolated with $name, so use %s to keep the
     // names (and the snapshot file names) the same as with Jest.

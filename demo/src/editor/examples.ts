@@ -223,6 +223,41 @@ const accents = builders.row([
   builders.accent([builders.char('k')], AccentType.Vec),
 ]);
 
+// A continued fraction, `depth` levels deep: 1/(1 + 1/(1 + … x)).
+const continuedFraction = (depth: number): ReturnType<typeof builders.frac>[] =>
+  depth === 0
+    ? []
+    : [
+        builders.frac(
+          [builders.char('1')],
+          [
+            builders.char('1'),
+            builders.char('+'),
+            ...(depth === 1
+              ? [builders.char('x')]
+              : continuedFraction(depth - 1)),
+          ],
+        ),
+      ];
+
+// A root, parentheses and brackets around content taller than most fonts'
+// largest size variants, so they're built from glyph assemblies.
+const glyphAssemblies = builders.row([
+  builders.root([builders.char('n')], continuedFraction(4)),
+  builders.char('+'),
+  builders.delimited(
+    continuedFraction(4),
+    builders.char('('),
+    builders.char(')'),
+  ),
+  builders.char('+'),
+  builders.delimited(
+    continuedFraction(5),
+    builders.char('['),
+    builders.char(']'),
+  ),
+]);
+
 export const examples = [
   simpleRow,
   quadraticEquation,
@@ -234,4 +269,5 @@ export const examples = [
   subsups,
   integral,
   accents,
+  glyphAssemblies,
 ];
