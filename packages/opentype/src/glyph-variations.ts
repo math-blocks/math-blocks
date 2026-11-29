@@ -87,13 +87,13 @@ const getTupleDeltas = (
     readonly ends: readonly number[];
   } | null,
 ): Delta[] => {
-  if (!tuple.points) {
+  if (!tuple.outlinePointIndices) {
     return tuple.deltasX.map((x, i) => ({ x, y: tuple.deltasY[i] }));
   }
   const sparse = Array.from({ length: pointCount }, (): Delta | null => null);
-  tuple.points.forEach((point, i) => {
-    if (point < pointCount) {
-      sparse[point] = { x: tuple.deltasX[i], y: tuple.deltasY[i] };
+  tuple.outlinePointIndices.forEach((index, i) => {
+    if (index < pointCount) {
+      sparse[index] = { x: tuple.deltasX[i], y: tuple.deltasY[i] };
     }
   });
   const result: Delta[] = sparse.map((delta) => delta ?? { x: 0, y: 0 });

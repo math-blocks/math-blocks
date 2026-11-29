@@ -14,11 +14,12 @@ export type TupleVariation = {
    */
   readonly region: VariationRegion;
   /**
-   * The points the deltas are for, or undefined if they're for every point,
-   * the four phantom points included. Points left out get deltas inferred
-   * from their neighbours (see `interpolateUntouched`).
+   * The indices of the outline points the deltas are for, in the glyph's
+   * list of points with the four phantom points after it. Undefined means
+   * every point. Points left out get deltas inferred from their neighbours
+   * (see `interpolateUntouched`).
    */
-  readonly points?: readonly number[];
+  readonly outlinePointIndices?: readonly number[];
   readonly deltasX: readonly number[];
   readonly deltasY: readonly number[];
 };
@@ -61,10 +62,10 @@ const DELTA_RUN_COUNT_MASK = 0x3f;
 type Cursor = { pos: number };
 
 /**
- * Reads packed point numbers. Returns undefined for "every point", which a
- * count of 0 means.
+ * Reads outline point indices, which the spec calls packed point numbers.
+ * Returns undefined for "every point", which a count of 0 means.
  */
-export const readPackedPoints = (
+export const readPackedOutlinePointIndices = (
   view: DataView,
   cursor: Cursor,
 ): number[] | undefined => {
@@ -75,23 +76,23 @@ export const readPackedPoints = (
   if (count === 0) {
     return undefined;
   }
-  const points: number[] = [];
-  let point = 0;
-  while (points.length < count) {
+  const indices: number[] = [];
+  let index = 0;
+  while (indices.length < count) {
     const control = view.getUint8(cursor.pos++);
     const runCount = (control & POINT_RUN_COUNT_MASK) + 1;
-    for (let i = 0; i < runCount && points.length < count; i++) {
+    for (let i = 0; i < runCount && indices.length < count; i++) {
       // Each number is the difference from the one before.
       if (control & POINTS_ARE_WORDS) {
-        point += view.getUint16(cursor.pos);
+        index += view.getUint16(cursor.pos);
         cursor.pos += 2;
       } else {
-        point += view.getUint8(cursor.pos++);
+        index += view.getUint8(cursor.pos++);
       }
-      points.push(point);
+      indices.push(index);
     }
   }
-  return points;
+  return indices;
 };
 
 /** Reads `count` packed deltas. */
@@ -184,9 +185,9 @@ export const parseGvar = async (blob: ByteSource): Promise<GvarTable> => {
     const base = dataArrayOffset + start;
     const tupleVariationCount = view.getUint16(base);
     const serializedData: Cursor = { pos: base + view.getUint16(base + 2) };
-    const sharedPoints =
+    const sharedIndices =
       tupleVariationCount & SHARED_POINT_NUMBERS
-        ? readPackedPoints(view, serializedData)
+        ? readPackedOutlinePointIndices(view, serializedData)
         : undefined;
 
     const tuples: TupleVariation[] = [];
@@ -228,18 +229,20 @@ export const parseGvar = async (blob: ByteSource): Promise<GvarTable> => {
       }
 
       const cursor: Cursor = { pos: serializedData.pos };
-      const points =
+      const outlinePointIndices =
         tupleIndex & PRIVATE_POINT_NUMBERS
-          ? readPackedPoints(view, cursor)
-          : sharedPoints;
-      const count = points ? points.length : pointCount;
+          ? readPackedOutlinePointIndices(view, cursor)
+          : sharedIndices;
+      const count = outlinePointIndices
+        ? outlinePointIndices.length
+        : pointCount;
       const deltasX = readPackedDeltas(view, cursor, count);
       const deltasY = readPackedDeltas(view, cursor, count);
       serializedData.pos += variationDataSize;
 
       tuples.push({
         region,
-        ...(points && { points }),
+        ...(outlinePointIndices && { outlinePointIndices }),
         deltasX,
         deltasY,
       });

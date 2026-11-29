@@ -12,7 +12,11 @@ import type { VariableGlyphs } from '../glyph-variations';
 import { parseDirectory } from '../parser';
 import type { Path } from '../tables/cff-types';
 import type { GlyphData, GlyphPoint } from '../tables/glyf';
-import { parseGvar, readPackedDeltas, readPackedPoints } from '../tables/gvar';
+import {
+  parseGvar,
+  readPackedDeltas,
+  readPackedOutlinePointIndices,
+} from '../tables/gvar';
 import { parseHhea } from '../tables/hhea';
 import { parseHmtx } from '../tables/hmtx';
 import { parseLoca } from '../tables/loca';
@@ -62,10 +66,10 @@ const load = async (
 
 const point = (x: number, y: number): GlyphPoint => ({ x, y, onCurve: true });
 
-describe('readPackedPoints', () => {
+describe('readPackedOutlinePointIndices', () => {
   test('reads 0 as every point', () => {
     const w = new Writer().u8(0);
-    expect(readPackedPoints(w.view(), { pos: 0 })).toBeUndefined();
+    expect(readPackedOutlinePointIndices(w.view(), { pos: 0 })).toBeUndefined();
   });
 
   test('reads byte and word runs, each number relative to the last', () => {
@@ -76,7 +80,9 @@ describe('readPackedPoints', () => {
       .u16(300)
       .u16(1);
     const cursor = { pos: 0 };
-    expect(readPackedPoints(w.view(), cursor)).toEqual([2, 3, 7, 307, 308]);
+    expect(readPackedOutlinePointIndices(w.view(), cursor)).toEqual([
+      2, 3, 7, 307, 308,
+    ]);
     expect(cursor.pos).toEqual(w.length);
   });
 
@@ -89,9 +95,9 @@ describe('readPackedPoints', () => {
         w.u8(1);
       }
     }
-    const points = readPackedPoints(w.view(), { pos: 0 });
-    expect(points).toHaveLength(257);
-    expect(points?.[256]).toEqual(257);
+    const indices = readPackedOutlinePointIndices(w.view(), { pos: 0 });
+    expect(indices).toHaveLength(257);
+    expect(indices?.[256]).toEqual(257);
   });
 });
 
@@ -150,7 +156,7 @@ describe('parseGvar', () => {
           { start: 0, peak: 1, end: 1 },
           { start: 0, peak: 0, end: 0 },
         ],
-        points: [1, 2],
+        outlinePointIndices: [1, 2],
         deltasX: [10, 20],
         deltasY: [-1, -2],
       },
@@ -159,7 +165,7 @@ describe('parseGvar', () => {
           { start: 0.25, peak: 0.5, end: 1 },
           { start: -1, peak: -1, end: 0 },
         ],
-        points: [3],
+        outlinePointIndices: [3],
         deltasX: [7],
         deltasY: [8],
       },
@@ -318,7 +324,7 @@ describe('createVariableGlyphs', () => {
         getTupleVariations: () => [
           {
             region: [{ start: 0, peak: 1, end: 1 }],
-            points: [4, 5],
+            outlinePointIndices: [4, 5],
             deltasX: [-50, 100],
             deltasY: [0, 0],
           },
@@ -432,7 +438,7 @@ describe('createVariableGlyphs', () => {
               ? [
                   {
                     region: [{ start: 0, peak: 1, end: 1 }],
-                    points: [0, 1, 2, 3],
+                    outlinePointIndices: [0, 1, 2, 3],
                     deltasX: [4, 4, 4, 4],
                     deltasY: [0, 0, 0, 0],
                   },
