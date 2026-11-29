@@ -289,6 +289,77 @@ describe('createVariableGlyphs', () => {
     expect(glyph.path[0]).toEqual({ type: 'M', x: 25, y: 0 });
   });
 
+  describe('with hand-built glyphs', () => {
+    // Glyph 1: a square. Glyph 0: two copies of glyph 1. Glyph 2: uses
+    // itself.
+    const square: GlyphData = {
+      kind: 'simple',
+      xMin: 0,
+      yMin: 0,
+      xMax: 10,
+      yMax: 10,
+      endPtsOfContours: [3],
+      points: [point(0, 0), point(10, 0), point(10, 10), point(0, 10)],
+    };
+    const uses = (glyphIndex: number, count: number): GlyphData => ({
+      kind: 'composite',
+      xMin: 0,
+      yMin: 0,
+      xMax: 10,
+      yMax: 10,
+      components: Array.from({ length: count }, () => ({
+        glyphIndex,
+        flags: 0,
+        transform: [1, 0, 0, 1] as const,
+        offset: { kind: 'xy' as const, dx: 0, dy: 0 },
+        scaledOffset: false,
+      })),
+    });
+    const data = [uses(1, 2), square, uses(2, 1)];
+    const metrics = {
+      getMetrics: () => ({ advanceWidth: 10, leftSideBearing: 0 }),
+    };
+
+    test("parses each glyph's tuples once, and varies a shared component once", () => {
+      const parsed: number[] = [];
+      const read: number[] = [];
+      const variable = createVariableGlyphs(
+        (glyphID) => {
+          read.push(glyphID);
+          return data[glyphID];
+        },
+        metrics,
+        {
+          axisCount: 1,
+          getTupleVariations: (glyphID) => {
+            parsed.push(glyphID);
+            return [];
+          },
+        },
+      );
+      variable.getGlyph(0, [0.5]);
+      variable.getGlyph(0, [1]);
+      // Glyph 1 is used twice by glyph 0, but varied once per call.
+      expect(read).toEqual([0, 1, 0, 1]);
+      // And its tuples are parsed once in all.
+      expect(parsed).toEqual([0, 1]);
+    });
+
+    test('rejects a glyph that uses itself', () => {
+      const variable = createVariableGlyphs(
+        (glyphID) => data[glyphID],
+        metrics,
+        {
+          axisCount: 1,
+          getTupleVariations: () => [],
+        },
+      );
+      expect(() => variable.getGlyph(2, [0.5])).toThrow(
+        'Glyph 2 uses itself as a component',
+      );
+    });
+  });
+
   test('moves glyphs away from the default elsewhere', async () => {
     const { glyphs, variable } = await load(PENNSTANDER);
     const bold = variable.getGlyph(38, [1, 0, 0]); // x

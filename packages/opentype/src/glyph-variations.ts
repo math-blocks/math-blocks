@@ -4,7 +4,7 @@
 // https://github.com/math-blocks/math-blocks/issues/814.
 import type { Glyph } from './tables/cff-types';
 import {
-  checkComponentDepth,
+  checkComponentPath,
   combineComponents,
   outlineToPath,
 } from './tables/glyf';
@@ -142,12 +142,35 @@ export const createVariableGlyphs = (
   hmtx: HmtxTable,
   gvar: GvarTable,
 ): VariableGlyphs => {
+  // Each glyph's tuples, parsed once. A glyph's point count never changes,
+  // so its tuples don't either.
+  const tupleCache = new Map<number, readonly TupleVariation[]>();
+  const getTuples = (
+    glyphID: number,
+    pointCount: number,
+  ): readonly TupleVariation[] => {
+    let tuples = tupleCache.get(glyphID);
+    if (!tuples) {
+      tuples = gvar.getTupleVariations(glyphID, pointCount);
+      tupleCache.set(glyphID, tuples);
+    }
+    return tuples;
+  };
+
+  // `varied` holds the glyphs already varied at `coords` during one
+  // getGlyph call, so a component used more than once is varied once.
+  // `path` is the glyphs being varied, outermost first.
   const vary = (
     glyphID: number,
     coords: readonly number[],
-    depth: number,
+    varied: Map<number, VariedGlyph>,
+    path: readonly number[],
   ): VariedGlyph => {
-    checkComponentDepth(glyphID, depth);
+    const cached = varied.get(glyphID);
+    if (cached) {
+      return cached;
+    }
+    checkComponentPath(glyphID, path);
     const data = getGlyphData(glyphID);
     const { advanceWidth, leftSideBearing } = hmtx.getMetrics(glyphID);
 
@@ -180,7 +203,7 @@ export const createVariableGlyphs = (
         data.kind === 'simple'
           ? { points: data.points, ends: data.endPtsOfContours }
           : null;
-      for (const tuple of gvar.getTupleVariations(glyphID, points.length)) {
+      for (const tuple of getTuples(glyphID, points.length)) {
         const scalar = getRegionScalar(tuple.region, coords);
         if (scalar === 0) {
           continue;
@@ -208,18 +231,22 @@ export const createVariableGlyphs = (
       outline = combineComponents(
         glyphID,
         data,
-        (component) => vary(component.glyphIndex, coords, depth + 1).outline,
+        (component) =>
+          vary(component.glyphIndex, coords, varied, [...path, glyphID])
+            .outline,
         (_, index) => [points[index].x, points[index].y],
       );
     } else {
       outline = { points: [], endPtsOfContours: [] };
     }
-    return { outline, left: pp1.x, advance: pp2.x - pp1.x };
+    const result = { outline, left: pp1.x, advance: pp2.x - pp1.x };
+    varied.set(glyphID, result);
+    return result;
   };
 
   return {
     getGlyph: (glyphID: number, coords: readonly number[]): Glyph => {
-      const { outline, left, advance } = vary(glyphID, coords, 0);
+      const { outline, left, advance } = vary(glyphID, coords, new Map(), []);
       // Put the left phantom point at x = 0, as for default glyphs.
       const shifted =
         left === 0

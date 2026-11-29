@@ -90,8 +90,8 @@ const WE_HAVE_A_TWO_BY_TWO = 0x0080;
 const SCALED_COMPONENT_OFFSET = 0x0800;
 const UNSCALED_COMPONENT_OFFSET = 0x1000;
 
-// Composites can nest; this stops a font whose components refer back to
-// themselves from recursing forever.
+// How deeply composites may nest. Fonts nest a few levels at most; this
+// stops a malformed font from recursing without end.
 const MAX_COMPONENT_DEPTH = 16;
 
 const parseSimpleGlyph = (
@@ -313,9 +313,19 @@ export const combineComponents = (
   return { points, endPtsOfContours };
 };
 
-/** Throws if components nest deeper than a font could reasonably need. */
-export const checkComponentDepth = (glyphID: number, depth: number): void => {
-  if (depth > MAX_COMPONENT_DEPTH) {
+/**
+ * Throws if resolving `glyphID` would loop, because it's already among the
+ * glyphs being resolved (`path`, outermost first), or would nest components
+ * deeper than a font could reasonably need.
+ */
+export const checkComponentPath = (
+  glyphID: number,
+  path: readonly number[],
+): void => {
+  if (path.includes(glyphID)) {
+    throw new Error(`Glyph ${glyphID} uses itself as a component`);
+  }
+  if (path.length > MAX_COMPONENT_DEPTH) {
     throw new Error(
       `Glyph ${glyphID} nests components more than ${MAX_COMPONENT_DEPTH} deep`,
     );
@@ -325,27 +335,44 @@ export const checkComponentDepth = (glyphID: number, depth: number): void => {
 /**
  * Returns a glyph's outline with its components, and theirs, resolved into
  * plain contours. `getGlyphData` returns a glyph's data by glyph ID.
+ *
+ * `cache` keeps each glyph's resolved outline, so a glyph used by several
+ * components, or several glyphs, is only resolved once. Without it, a deep
+ * chain of glyphs that each use the next one twice would take exponential
+ * time. Pass the same map to later calls to share the work. `path` is the
+ * glyphs being resolved, outermost first, for catching a glyph that uses
+ * itself.
  */
 export const resolveOutline = (
   getGlyphData: (glyphID: number) => GlyphData,
   glyphID: number,
-  depth = 0,
+  cache: Map<number, Outline> = new Map(),
+  path: readonly number[] = [],
 ): Outline => {
-  checkComponentDepth(glyphID, depth);
+  const cached = cache.get(glyphID);
+  if (cached) {
+    return cached;
+  }
+  checkComponentPath(glyphID, path);
   const data = getGlyphData(glyphID);
-  if (data.kind === 'empty') {
-    return { points: [], endPtsOfContours: [] };
-  }
-  if (data.kind === 'simple') {
-    return data;
-  }
-  return combineComponents(
-    glyphID,
-    data,
-    (component) =>
-      resolveOutline(getGlyphData, component.glyphIndex, depth + 1),
-    ({ offset }) => (offset.kind === 'xy' ? [offset.dx, offset.dy] : [0, 0]),
-  );
+  const outline =
+    data.kind === 'composite'
+      ? combineComponents(
+          glyphID,
+          data,
+          (component) =>
+            resolveOutline(getGlyphData, component.glyphIndex, cache, [
+              ...path,
+              glyphID,
+            ]),
+          ({ offset }) =>
+            offset.kind === 'xy' ? [offset.dx, offset.dy] : [0, 0],
+        )
+      : data.kind === 'simple'
+        ? data
+        : { points: [], endPtsOfContours: [] };
+  cache.set(glyphID, outline);
+  return outline;
 };
 
 const midpoint = (p: GlyphPoint, q: GlyphPoint): GlyphPoint => ({

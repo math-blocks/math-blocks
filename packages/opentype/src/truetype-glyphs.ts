@@ -43,6 +43,8 @@ export const createTrueTypeGlyphs = (
   const numGlyphs = loca.length - 1;
   const dataCache = new Map<number, GlyphData>();
   const glyphCache = new Map<number, Glyph>();
+  // Resolved outlines, shared between glyphs that use the same components.
+  const outlineCache = new Map<number, Outline>();
 
   const getGlyphData = (glyphID: number): GlyphData => {
     if (!Number.isInteger(glyphID) || glyphID < 0 || glyphID >= numGlyphs) {
@@ -67,7 +69,7 @@ export const createTrueTypeGlyphs = (
       const data = getGlyphData(glyphID);
       const { advanceWidth, leftSideBearing } = hmtx.getMetrics(glyphID);
       const outline = shiftOutline(
-        resolveOutline(getGlyphData, glyphID),
+        resolveOutline(getGlyphData, glyphID, outlineCache),
         getShift(data, leftSideBearing),
       );
       glyph = {
