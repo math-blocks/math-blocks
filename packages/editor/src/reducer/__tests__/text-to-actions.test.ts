@@ -42,6 +42,29 @@ describe('textToActions', () => {
     ]);
   });
 
+  it("types a command's name as plain chars, not a command", () => {
+    // Typing \pm and a space in MathEditor gives ±, because typing \ starts a
+    // command (a Backslash action) and the space finishes it. textToActions
+    // inserts \ as a char and skips spaces, so \pm stays as written. To enter
+    // a command, apply Backslash, insert its name and apply Space.
+    expect(textToActions('\\pm')).toEqual([
+      { type: 'InsertChar', char: '\\' },
+      { type: 'InsertChar', char: 'p' },
+      { type: 'InsertChar', char: 'm' },
+    ]);
+
+    const state: State = {
+      row: b.row([]),
+      selection: SelectionUtils.makeSelection([], 0),
+      selecting: false,
+    };
+    const newState = textToActions('\\pm ').reduce(reducer, state);
+
+    expect(newState.row).toEqualEditorNode(
+      b.row([b.char('\\'), b.char('p'), b.char('m')]),
+    );
+  });
+
   it('skips whitespace', () => {
     expect(textToActions(' a \tb\n')).toEqual([
       { type: 'InsertChar', char: 'a' },
