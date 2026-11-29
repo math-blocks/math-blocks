@@ -244,6 +244,15 @@ describe('normalizeAxisValue', () => {
     expect(normalizeAxisValue(minDefault, 100)).toEqual(0);
     expect(normalizeAxisValue(minDefault, 900)).toEqual(1);
   });
+
+  test('handles an axis whose default is its maximum', () => {
+    const maxDefault = { ...axis, maxValue: 400 };
+    expect(normalizeAxisValue(maxDefault, 100)).toEqual(-1);
+    expect(normalizeAxisValue(maxDefault, 250)).toEqual(-0.5);
+    expect(normalizeAxisValue(maxDefault, 400)).toEqual(0);
+    // Above the maximum, it's clamped to the default.
+    expect(normalizeAxisValue(maxDefault, 900)).toEqual(0);
+  });
 });
 
 describe('applySegmentMap', () => {
@@ -751,7 +760,17 @@ describe('Pennstander Math', () => {
     ]);
   });
 
-  // fontTools' normalizeLocation and avar.renormalizeLocation give these.
+  // The expected values come from fontTools 4.68.0, as an independent
+  // implementation, run on PennstanderMathVF.ttf:
+  //
+  //   from fontTools.ttLib import TTFont
+  //   from fontTools.varLib.models import normalizeLocation
+  //   font = TTFont('PennstanderMathVF.ttf')
+  //   axes = {a.axisTag: (a.minValue, a.defaultValue, a.maxValue)
+  //           for a in font['fvar'].axes}
+  //   font['avar'].renormalizeLocation(
+  //       normalizeLocation(location, axes), font, dropZeroes=False)
+  //
   // fontTools doesn't round between the steps, so allow one F2DOT14 unit.
   // Without avar 2, MWGT would be 0, 0, 0, 0.5, 0, 0.3 and 0.8.
   test.each([
