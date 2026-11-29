@@ -148,7 +148,10 @@ export const typesetTable = (
     const result = Layout.makeStaticHBox(row.children, context);
     const style = node.rowStyles?.[index];
     if (style?.border === 'top') {
-      const thickness = fontSize * constants.fractionRuleThickness;
+      const thickness = Layout.ruleThickness(
+        constants.fractionRuleThickness,
+        context,
+      );
       const stroke = Layout.makeStaticHBox(
         [Layout.makeHRule(thickness, width)],
         context,

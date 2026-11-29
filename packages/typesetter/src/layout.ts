@@ -70,6 +70,11 @@ export const makeHRule = (thickness: number, width: number): HRule => ({
   style: {},
 });
 
+// The glyph's `strokeWidth`, which is only set when there's a stroke, so that
+// glyphs without one stay exactly as they were.
+const strokeWidthProp = (context: Context): { readonly strokeWidth?: number } =>
+  context.glyphStrokeWidth ? { strokeWidth: context.glyphStrokeWidth } : {};
+
 export const makeGlyph = (
   char: string,
   glyphID: number,
@@ -84,6 +89,7 @@ export const makeGlyph = (
     fontData: context.fontData,
     style: {},
     isDelimiter,
+    ...strokeWidthProp(context),
   };
 };
 
@@ -191,8 +197,21 @@ export const makeInterpolatedGlyph = (
     fontData: context.fontData,
     style: {},
     isDelimiter,
+    ...strokeWidthProp(context),
   };
 };
+
+/**
+ * The width of the stroke around a glyph's outline, in the same units as its
+ * size. The stroke adds half of this to every side of the glyph's ink, so the
+ * glyph's advance and ink width grow by all of it and its height and depth
+ * grow by half of it each. The renderer draws the outline half the stroke to
+ * the right of the glyph's position, so the ink starts as far from the
+ * glyph's position as it would without the stroke, and its bearing doesn't
+ * change.
+ */
+export const getGlyphStroke = (glyph: Glyph | InterpolatedGlyph): number =>
+  (glyph.strokeWidth ?? 0) * glyph.size;
 
 // A placeholder glyph has its own metrics; every other glyph uses the font's.
 const getMetrics = (glyph: Glyph): GlyphMetrics =>
@@ -205,7 +224,7 @@ export const getCharAdvance = (glyph: Glyph): number => {
   if (!metrics) {
     throw new Error(`metrics do not exist for "${glyph.char}"`);
   }
-  return (metrics.advance * glyph.size) / unitsPerEm;
+  return (metrics.advance * glyph.size) / unitsPerEm + getGlyphStroke(glyph);
 };
 
 const lerp = (a: number, b: number, amount: number): number => {
@@ -227,7 +246,9 @@ export const getInterpolatedCharAdvance = (
     metrics2.advance,
     glyph.amount,
   );
-  return (interpolatedAdvance * glyph.size) / unitsPerEm;
+  return (
+    (interpolatedAdvance * glyph.size) / unitsPerEm + getGlyphStroke(glyph)
+  );
 };
 
 export const getCharBearingX = (glyph: Glyph): number => {
@@ -247,7 +268,7 @@ export const getCharWidth = (glyph: Glyph): number => {
   if (!metrics) {
     throw new Error(`metrics do not exist for "${glyph.char}"`);
   }
-  return (metrics.width * glyph.size) / unitsPerEm;
+  return (metrics.width * glyph.size) / unitsPerEm + getGlyphStroke(glyph);
 };
 
 export const getCharHeight = (glyph: Glyph): number => {
@@ -257,7 +278,9 @@ export const getCharHeight = (glyph: Glyph): number => {
   if (!metrics) {
     throw new Error(`metrics do not exist for "${glyph.char}"`);
   }
-  return (metrics.bearingY * glyph.size) / unitsPerEm;
+  return (
+    (metrics.bearingY * glyph.size) / unitsPerEm + getGlyphStroke(glyph) / 2
+  );
 };
 
 export const getInterpolatedCharHeight = (glyph: InterpolatedGlyph): number => {
@@ -273,7 +296,9 @@ export const getInterpolatedCharHeight = (glyph: InterpolatedGlyph): number => {
     metrics2.bearingY,
     glyph.amount,
   );
-  return (interpolatedHeight * glyph.size) / unitsPerEm;
+  return (
+    (interpolatedHeight * glyph.size) / unitsPerEm + getGlyphStroke(glyph) / 2
+  );
 };
 
 export const getCharDepth = (glyph: Glyph): number => {
@@ -283,7 +308,10 @@ export const getCharDepth = (glyph: Glyph): number => {
   if (!metrics) {
     throw new Error(`metrics do not exist for "${glyph.char}"`);
   }
-  return ((metrics.height - metrics.bearingY) * glyph.size) / unitsPerEm;
+  return (
+    ((metrics.height - metrics.bearingY) * glyph.size) / unitsPerEm +
+    getGlyphStroke(glyph) / 2
+  );
 };
 
 export const getInterpolatedCharDepth = (glyph: InterpolatedGlyph): number => {
@@ -299,7 +327,9 @@ export const getInterpolatedCharDepth = (glyph: InterpolatedGlyph): number => {
     metrics2.height - metrics2.bearingY,
     glyph.amount,
   );
-  return (interpolatedDepth * glyph.size) / unitsPerEm;
+  return (
+    (interpolatedDepth * glyph.size) / unitsPerEm + getGlyphStroke(glyph) / 2
+  );
 };
 
 export const getWidth = (node: Node): number => {
@@ -508,6 +538,22 @@ export const fontSizeForContext = (context: Context): number => {
   return fontSize;
 };
 
+/**
+ * The width of the stroke around each glyph's outline in this context, in the
+ * same units as the font size. See Context's glyphStrokeWidth.
+ */
+export const glyphStrokeForContext = (context: Context): number =>
+  (context.glyphStrokeWidth ?? 0) * fontSizeForContext(context);
+
+/**
+ * The thickness of a rule, such as a fraction bar, whose thickness in the
+ * font is `constant` (a fraction of the em). With a glyph stroke, the rule
+ * thickens by the stroke's width so that it matches the stroked glyphs, whose
+ * stems thicken by the same amount.
+ */
+export const ruleThickness = (constant: number, context: Context): number =>
+  constant * fontSizeForContext(context) + glyphStrokeForContext(context);
+
 type ThresholdOptions = {
   readonly value: 'both' | 'sum';
   readonly strict: boolean;
@@ -531,7 +577,7 @@ const sumTarget = (
   const { constants } = context.fontData.font.math;
   const fontSize = fontSizeForContext(context);
   const gap = fontSize * constants.radicalVerticalGap;
-  const thickness = fontSize * constants.radicalRuleThickness;
+  const thickness = ruleThickness(constants.radicalRuleThickness, context);
   return height + depth + gap + thickness;
 };
 
@@ -583,8 +629,8 @@ const getAssemblyTarget = (
   const { font } = context.fontData;
   const fontSize = fontSizeForContext(context);
   const metrics = font.getGlyphMetrics(largestID);
-  const height = getGlyphHeight(metrics, font, fontSize);
-  const depth = getGlyphDepth(metrics, font, fontSize);
+  const height = getGlyphHeight(metrics, font, fontSize, context);
+  const depth = getGlyphDepth(metrics, font, fontSize, context);
   const boxHeight = getHeight(box);
   const boxDepth = getDepth(box);
 
@@ -625,10 +671,13 @@ const makeAssembly = (
   const fontSize = fontSizeForContext(context);
   const scale = fontSize / font.head.unitsPerEm;
 
+  // A glyph stroke adds half its width above the top part and below the
+  // bottom one, so the parts' outlines only have to cover the rest.
+  const stroke = glyphStrokeForContext(context);
   const layout = layoutAssembly(
     assembly,
     font.math.variants.minConnectorOverlap,
-    size / scale,
+    (size - stroke) / scale,
   );
   const glyphs = layout.glyphIDs.map((glyphID) =>
     makeGlyph(char, glyphID, context, true),
@@ -732,10 +781,8 @@ export const makeDelimiter = (
   for (let i = 0; i < glyphIDs.length; i++) {
     const glyphID = glyphIDs[i];
     const glyphMetrics = font.getGlyphMetrics(glyphID);
-    const height = (glyphMetrics.bearingY * fontSize) / font.head.unitsPerEm;
-    const depth =
-      ((glyphMetrics.height - glyphMetrics.bearingY) * fontSize) /
-      font.head.unitsPerEm;
+    const height = getGlyphHeight(glyphMetrics, font, fontSize, context);
+    const depth = getGlyphDepth(glyphMetrics, font, fontSize, context);
 
     const compare = thresholdOptions.strict
       ? (a: number, b: number) => a > b
@@ -773,22 +820,30 @@ export const makeDelimiter = (
   return makeGlyph(char, glyphIDs[glyphIDs.length - 1], context, true);
 };
 
+// These include the glyph stroke, as getCharHeight and getCharDepth do, so
+// that a delimiter is compared with a box the same way it's measured in one.
 const getGlyphHeight = (
   glyphMetrics: GlyphMetrics,
   font: Font,
   fontSize: number,
+  context: Context,
 ): number => {
-  return (glyphMetrics.bearingY * fontSize) / font.head.unitsPerEm;
+  return (
+    (glyphMetrics.bearingY * fontSize) / font.head.unitsPerEm +
+    glyphStrokeForContext(context) / 2
+  );
 };
 
 const getGlyphDepth = (
   glyphMetrics: GlyphMetrics,
   font: Font,
   fontSize: number,
+  context: Context,
 ): number => {
   return (
     ((glyphMetrics.height - glyphMetrics.bearingY) * fontSize) /
-    font.head.unitsPerEm
+      font.head.unitsPerEm +
+    glyphStrokeForContext(context) / 2
   );
 };
 
@@ -829,11 +884,11 @@ const computeAmount = (
 
   if (thresholdOptions.value === 'sum') {
     const minSum =
-      getGlyphHeight(firstGlyphMetrics, font, fontSize) +
-      getGlyphDepth(firstGlyphMetrics, font, fontSize);
+      getGlyphHeight(firstGlyphMetrics, font, fontSize, context) +
+      getGlyphDepth(firstGlyphMetrics, font, fontSize, context);
     const maxSum =
-      getGlyphHeight(lastGlyphMetrics, font, fontSize) +
-      getGlyphDepth(lastGlyphMetrics, font, fontSize);
+      getGlyphHeight(lastGlyphMetrics, font, fontSize, context) +
+      getGlyphDepth(lastGlyphMetrics, font, fontSize, context);
 
     const sum = sumTarget(box.height, box.depth, thresholdOptions, context);
 
@@ -845,10 +900,15 @@ const computeAmount = (
       amount = (sum - minSum) / (maxSum - minSum);
     }
   } else {
-    const minDepth = getGlyphDepth(firstGlyphMetrics, font, fontSize);
-    const minHeight = getGlyphHeight(firstGlyphMetrics, font, fontSize);
-    const maxDepth = getGlyphDepth(lastGlyphMetrics, font, fontSize);
-    const maxHeight = getGlyphHeight(lastGlyphMetrics, font, fontSize);
+    const minDepth = getGlyphDepth(firstGlyphMetrics, font, fontSize, context);
+    const minHeight = getGlyphHeight(
+      firstGlyphMetrics,
+      font,
+      fontSize,
+      context,
+    );
+    const maxDepth = getGlyphDepth(lastGlyphMetrics, font, fontSize, context);
+    const maxHeight = getGlyphHeight(lastGlyphMetrics, font, fontSize, context);
 
     if (box.height < minHeight && box.depth < minDepth) {
       amount = 0;

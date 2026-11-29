@@ -46,8 +46,12 @@ export const typesetRoot = (
 
   const fontSize = Layout.fontSizeForContext(context);
   const { constants } = context.fontData.font.math;
-  const thickness = fontSize * constants.radicalRuleThickness;
-  const endPadding = thickness; // Add extra space at the end of the radicand
+  const thickness = Layout.ruleThickness(
+    constants.radicalRuleThickness,
+    context,
+  );
+  // Add extra space at the end of the radicand
+  const endPadding = fontSize * constants.radicalRuleThickness;
   const stroke = Layout.makeHRule(thickness, radicand.width + endPadding);
 
   const radicalWithRule = Layout.makeVBox(
