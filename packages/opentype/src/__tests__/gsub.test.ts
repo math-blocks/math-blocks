@@ -56,9 +56,11 @@ const extension = (type: number, subTable: Writer): Writer =>
 type LookupSpec = { type: number; subTables: Writer[] };
 
 type FeatureVariationSpec = {
-  // [axisIndex, min, max], or 'other' for a condition of format 2.
-  conditions: ([number, number, number] | 'other')[];
-  substitutions: [number, number[]][];
+  // [axisIndex, min, max], or 'other' for a condition of format 2. Null
+  // writes a condition set offset of 0.
+  conditions: ([number, number, number] | 'other')[] | null;
+  // Null writes a feature table substitution offset of 0.
+  substitutions: [number, number[]][] | null;
 };
 
 type GsubSpec = {
@@ -153,7 +155,7 @@ const buildLookupList = (spec: GsubSpec): Writer => {
 };
 
 const buildConditionSet = (
-  conditions: FeatureVariationSpec['conditions'],
+  conditions: NonNullable<FeatureVariationSpec['conditions']>,
 ): Writer => {
   const tables = conditions.map((condition) =>
     condition === 'other'
@@ -171,7 +173,7 @@ const buildConditionSet = (
 };
 
 const buildSubstitutions = (
-  substitutions: FeatureVariationSpec['substitutions'],
+  substitutions: NonNullable<FeatureVariationSpec['substitutions']>,
 ): Writer => {
   const { offsets, body } = layout(
     6 + substitutions.length * 6,
@@ -187,13 +189,21 @@ const buildSubstitutions = (
 const buildFeatureVariations = (
   records: readonly FeatureVariationSpec[],
 ): Writer => {
-  const tables = records.flatMap((record) => [
-    buildConditionSet(record.conditions),
-    buildSubstitutions(record.substitutions),
+  // Each record's two tables, as indices into `tables`, or null for none.
+  const tables: Writer[] = [];
+  const add = (table: Writer | null): number | null =>
+    table ? tables.push(table) - 1 : null;
+  const indices = records.map((record) => [
+    add(record.conditions && buildConditionSet(record.conditions)),
+    add(record.substitutions && buildSubstitutions(record.substitutions)),
   ]);
   const { offsets, body } = layout(8 + records.length * 8, tables);
   const w = new Writer().u16(1).u16(0).u32(records.length);
-  records.forEach((_, i) => w.u32(offsets[i * 2]).u32(offsets[i * 2 + 1]));
+  for (const pair of indices) {
+    for (const index of pair) {
+      w.u32(index === null ? 0 : offsets[index]);
+    }
+  }
   return w.bytesFrom(body);
 };
 
@@ -442,6 +452,29 @@ describe('parseGsub', () => {
     expect(gsub.findFeatureVariation([0.1])).toEqual(3);
     expect(gsub.getSingleSubstitutions('rvrn', [0.1]).size).toEqual(0);
     expect(gsub.getSingleSubstitutions('othr').size).toEqual(0);
+  });
+
+  test('reads offsets of 0 as no conditions and no substitutions', async () => {
+    const gsub = await parseGsub(
+      buildGsub({
+        features: [['rvrn', []]],
+        lookups: [{ type: 1, subTables: [singleFormat1([1], 1)] }],
+        featureVariations: [
+          // Substitutes nothing, from 0.5 to 1 on axis 0.
+          { conditions: [[0, 0.5, 1]], substitutions: null },
+          // No condition set, so it always applies.
+          { conditions: null, substitutions: [[0, [0]]] },
+        ],
+      }),
+    );
+    expect(gsub.featureVariations[0].substitutions.size).toEqual(0);
+    expect(gsub.featureVariations[1].conditions).toEqual([]);
+    // Record 0 holds, and leaves rvrn's own empty lookup list.
+    expect(gsub.findFeatureVariation([0.6])).toEqual(0);
+    expect(gsub.getSingleSubstitutions('rvrn', [0.6]).size).toEqual(0);
+    // Elsewhere record 1 applies.
+    expect(gsub.findFeatureVariation([0])).toEqual(1);
+    expect(entries(gsub.getSingleSubstitutions('rvrn', [0]))).toEqual([[1, 2]]);
   });
 
   test('applies no feature variation when none holds', async () => {

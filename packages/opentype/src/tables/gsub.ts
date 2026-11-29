@@ -210,11 +210,16 @@ const readFeatureVariations = (
   const records: FeatureVariation[] = [];
   for (let i = 0; i < count; i++) {
     const record = offset + 8 + i * 8;
-    const conditionSet = offset + view.getUint32(record);
-    const substitution = offset + view.getUint32(record + 4);
+    // Either offset may be 0: no condition set means the record always
+    // applies, and no substitution table means it substitutes nothing.
+    const conditionSetOffset = view.getUint32(record);
+    const substitutionOffset = view.getUint32(record + 4);
+    const conditionSet = offset + conditionSetOffset;
+    const substitution = offset + substitutionOffset;
 
     let conditions: Condition[] | null = [];
-    const conditionCount = view.getUint16(conditionSet);
+    const conditionCount =
+      conditionSetOffset === 0 ? 0 : view.getUint16(conditionSet);
     for (let c = 0; c < conditionCount; c++) {
       const condition = conditionSet + view.getUint32(conditionSet + 2 + c * 4);
       if (view.getUint16(condition) !== 1) {
@@ -229,7 +234,8 @@ const readFeatureVariations = (
     }
 
     const substitutions = new Map<number, readonly number[]>();
-    const substitutionCount = view.getUint16(substitution + 4);
+    const substitutionCount =
+      substitutionOffset === 0 ? 0 : view.getUint16(substitution + 4);
     for (let s = 0; s < substitutionCount; s++) {
       const entry = substitution + 6 + s * 6;
       substitutions.set(
