@@ -22,7 +22,7 @@ const editorIn = (container: Locator): Locator =>
     .getByRole('textbox')
     .filter({ has: container.page().locator('svg') });
 
-// The SVG's parent is the scroll container in overflow: 'scroll' mode.
+// The SVG's parent is the editor's scroll container.
 const scrollerOf = (editor: Locator): Locator =>
   editor.locator('svg >> xpath=..');
 

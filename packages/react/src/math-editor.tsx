@@ -67,20 +67,11 @@ type Props = {
   // loaded. It's called again only when the set of missing characters changes.
   readonly onMissingGlyph?: (char: string, group: string | undefined) => void;
 
-  // What the editor does when its math is wider than the editor:
-  // - 'scroll' (the default): the editor is no wider than its container and
-  //   the math scrolls sideways inside it. After each change, and when its
-  //   width changes, the editor scrolls just enough to keep the cursor, or the moving end of a
-  //   selection, in view. The math can also be scrolled with a trackpad,
-  //   Shift + mouse wheel, a scrollbar or a swipe, without moving the cursor.
-  // - 'visible': the editor grows to fit its math, even past its container,
-  //   and never scrolls. Use `onCursorMove` to scroll a container of your own.
-  readonly overflow?: 'scroll' | 'visible';
-
   // Called after rendering when the cursor has moved, or when the state has
-  // changed, with the cursor's box in the viewport (see CursorRect). It isn't
-  // called when the page scrolls, which moves the box too. In 'scroll' mode
-  // it's called after the editor has scrolled to the cursor.
+  // changed, with the cursor's box in the viewport (see CursorRect), e.g. to
+  // show something beside the cursor. It's called after the editor has
+  // scrolled to the cursor. It isn't called when the page scrolls, which
+  // moves the box too.
   readonly onCursorMove?: (rect: CursorRect) => void;
 
   // Keyboard shortcuts, such as Mod+Z to undo. They only fire while the editor
@@ -167,6 +158,14 @@ const keyupToAction = (key: string): Editor.Action | null => {
   }
 };
 
+// The editor is never wider than its container (counting its border and
+// padding). Up to that width, or a max-width set in `style` or `className`,
+// it grows to fit its math. Past it, the math scrolls sideways inside the
+// editor, and after each change, and when the editor's width changes, the
+// editor scrolls just enough to keep the cursor, or the moving end of a
+// selection, in view. The math can also be scrolled with a trackpad, Shift +
+// mouse wheel, a scrollbar or a swipe, without moving the cursor.
+//
 // TODO: expose other settings such as display style as props
 // TODO: add an onBlur prop
 export const MathEditor = (props: Props): React.ReactNode => {
@@ -195,8 +194,7 @@ export const MathEditor = (props: Props): React.ReactNode => {
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  // The <div> around the SVG. With overflow: 'scroll' it's the element that
-  // scrolls the math sideways.
+  // The <div> around the SVG, which scrolls the math sideways.
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   // Keyboard shortcuts. shortcuts.ts holds the bindings and what each one does.
@@ -441,7 +439,6 @@ export const MathEditor = (props: Props): React.ReactNode => {
   };
 
   const scene = Typesetter.typeset(state.row, context, options);
-  const overflow = props.overflow ?? 'scroll';
 
   // The latest onCursorMove, so that passing a new function each render
   // doesn't count as a change that scrolls to the cursor.
@@ -457,11 +454,11 @@ export const MathEditor = (props: Props): React.ReactNode => {
   const { cursor } = scene;
   const offset = getSceneOffset(scene);
 
-  // Scrolls just enough to show the cursor, with a margin, in 'scroll' mode.
-  // It's rebuilt each render so that it sees the latest cursor.
+  // Scrolls just enough to show the cursor, with a margin. It's rebuilt each
+  // render so that it sees the latest cursor.
   const scrollToCursor = (): void => {
     const scroller = scrollerRef.current;
-    if (overflow !== 'scroll' || !cursor || !scroller) {
+    if (!cursor || !scroller) {
       return;
     }
     // The SVG is the scroller's only content, so the cursor's position in the
@@ -506,15 +503,7 @@ export const MathEditor = (props: Props): React.ReactNode => {
     // scene, offset and scrollToCursor are left out: they're new on every
     // render. The cursor's position stands in for them.
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [
-    state,
-    overflow,
-    fontSize,
-    cursor?.x,
-    cursor?.y,
-    cursor?.width,
-    cursor?.height,
-  ]);
+  }, [state, fontSize, cursor?.x, cursor?.y, cursor?.width, cursor?.height]);
 
   // When the editor gets narrower or wider, e.g. because the window was
   // resized, scroll to the cursor again so that it doesn't end up past an
@@ -522,11 +511,7 @@ export const MathEditor = (props: Props): React.ReactNode => {
   // taller, leave the scroll position alone.
   useEffect(() => {
     const scroller = scrollerRef.current;
-    if (
-      overflow !== 'scroll' ||
-      !scroller ||
-      typeof ResizeObserver === 'undefined'
-    ) {
+    if (!scroller || typeof ResizeObserver === 'undefined') {
       return;
     }
     let width = scroller.clientWidth;
@@ -538,12 +523,12 @@ export const MathEditor = (props: Props): React.ReactNode => {
     });
     observer.observe(scroller);
     return () => observer.disconnect();
-  }, [overflow]);
+  }, []);
 
   const classNames: Record<string, boolean> = {
     [styles.container]: true,
     [styles.focus]: active,
-    [styles.scroll]: overflow === 'scroll',
+    [styles.scroll]: true,
   };
 
   if (className) {
@@ -596,12 +581,12 @@ export const MathEditor = (props: Props): React.ReactNode => {
       />
       <div
         ref={scrollerRef}
-        className={overflow === 'scroll' ? styles.scroller : undefined}
+        className={styles.scroller}
         // Browsers make a scroll container with nothing focusable inside it
         // focusable, so that it can be scrolled with the keyboard. An editable
         // editor is focusable itself and scrolls to the cursor, so keep this
         // out of the tab order. A read-only editor isn't, so it keeps it.
-        tabIndex={overflow === 'scroll' && !props.readonly ? -1 : undefined}
+        tabIndex={props.readonly ? undefined : -1}
       >
         <SceneRenderer scene={scene} ref={svgRef} showHitboxes={showHitboxes} />
       </div>

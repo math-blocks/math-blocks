@@ -12,9 +12,9 @@
 }
 
 /*
- * overflow: 'scroll'. The editor is no wider than its container (counting its
- * border and padding), and can shrink below its math's width in a flex or grid
- * layout. The math scrolls inside .scroller.
+ * The editor is no wider than its container (counting its border and
+ * padding), and can shrink below its math's width in a flex or grid layout.
+ * The math scrolls inside .scroller.
  *
  * :where() gives these rules no specificity, so that a class passed in
  * `className`, e.g. one that sets `max-width: 300px`, overrides them whether
