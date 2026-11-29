@@ -1,4 +1,5 @@
 import type { HeaderTable } from './tables/head';
+import type { HheaTable } from './tables/hhea';
 import type { MathTable } from './tables/math';
 import type { Glyph, TopDict } from './tables/cff-types';
 
@@ -32,6 +33,11 @@ export type Font = {
     readonly topDict: TopDict;
   };
   readonly head: HeaderTable;
+  /**
+   * Font-wide horizontal metrics, such as the ascender and descender, in
+   * font units.
+   */
+  readonly hhea: HheaTable;
   readonly math: MathTable;
   readonly getGlyphID: (char: string) => number;
   readonly getGlyph: (glyphID: number) => Glyph;
