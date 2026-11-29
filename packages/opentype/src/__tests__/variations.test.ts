@@ -120,13 +120,11 @@ describe('parseFvar', () => {
         subfamilyNameID: 258,
         flags: 0,
         coordinates: [700, -0.75],
-        postScriptNameID: null,
       },
       {
         subfamilyNameID: 259,
         flags: 0,
         coordinates: [250.5, 2],
-        postScriptNameID: null,
       },
     ]);
   });
@@ -168,8 +166,8 @@ describe('parseAvar', () => {
       { fromCoordinate: 1, toCoordinate: 1 },
     ]);
     expect(avar.segmentMaps[1]).toEqual([]);
-    expect(avar.axisIndexMap).toBeNull();
-    expect(avar.varStore).toBeNull();
+    expect(avar.axisIndexMap).toBeUndefined();
+    expect(avar.varStore).toBeUndefined();
   });
 
   test('reads the version 2 index map and ItemVariationStore', async () => {
@@ -203,8 +201,8 @@ describe('parseAvar', () => {
   test('allows null offsets in version 2', async () => {
     const w = new Writer().u16(2).u16(0).u16(0).u16(1).u16(0).u32(0).u32(0);
     const avar = await parseAvar(fromArrayBuffer(w.buffer()));
-    expect(avar.axisIndexMap).toBeNull();
-    expect(avar.varStore).toBeNull();
+    expect(avar.axisIndexMap).toBeUndefined();
+    expect(avar.varStore).toBeUndefined();
   });
 
   test('rejects an unknown version', async () => {
@@ -582,7 +580,6 @@ describe('normalizeCoordinates', () => {
       majorVersion: 2,
       minorVersion: 0,
       segmentMaps: [[]],
-      axisIndexMap: null,
       varStore: parseItemVariationStore(w.view(), 0),
     };
   };
@@ -610,8 +607,6 @@ describe('normalizeCoordinates', () => {
           { fromCoordinate: 1, toCoordinate: 1 },
         ],
       ],
-      axisIndexMap: null,
-      varStore: null,
     };
     // 650 is 0.5 before the map, so 0.8 after it.
     expect(normalizeCoordinates(fvar, avar, { wght: 650 })).toEqual([

@@ -25,7 +25,7 @@ export type NamedInstance = {
   /** One user-space coordinate per axis, in axis order. */
   readonly coordinates: readonly number[];
   /** The `name` table entry with its PostScript name, if the font has one. */
-  readonly postScriptNameID: number | null;
+  readonly postScriptNameID?: number;
 };
 
 export type FvarTable = {
@@ -94,9 +94,9 @@ export const parseFvar = async (blob: ByteSource): Promise<FvarTable> => {
       subfamilyNameID: view.getUint16(offset),
       flags: view.getUint16(offset + 2),
       coordinates,
-      postScriptNameID: hasPostScriptNameID
-        ? view.getUint16(offset + 4 + axisCount * 4)
-        : null,
+      ...(hasPostScriptNameID && {
+        postScriptNameID: view.getUint16(offset + 4 + axisCount * 4),
+      }),
     });
   }
 

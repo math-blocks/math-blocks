@@ -32,9 +32,9 @@ export type AvarTable = {
    * Version 2 only: maps each axis index to a delta set in `varStore`. With
    * no map, axis i uses delta set (0, i).
    */
-  readonly axisIndexMap: DeltaSetIndexMap | null;
+  readonly axisIndexMap?: DeltaSetIndexMap;
   /** Version 2 only: the deltas that adjust each normalized coordinate. */
-  readonly varStore: ItemVariationStore | null;
+  readonly varStore?: ItemVariationStore;
 };
 
 export const parseAvar = async (blob: ByteSource): Promise<AvarTable> => {
@@ -65,27 +65,22 @@ export const parseAvar = async (blob: ByteSource): Promise<AvarTable> => {
   }
 
   if (majorVersion === 1) {
-    return {
-      majorVersion,
-      minorVersion,
-      segmentMaps,
-      axisIndexMap: null,
-      varStore: null,
-    };
+    return { majorVersion, minorVersion, segmentMaps };
   }
 
   // Version 2: two offsets, from the start of the table, follow the maps.
+  // Either can be null.
   const axisIndexMapOffset = view.getUint32(pos);
   const varStoreOffset = view.getUint32(pos + 4);
   return {
     majorVersion,
     minorVersion,
     segmentMaps,
-    axisIndexMap: axisIndexMapOffset
-      ? parseDeltaSetIndexMap(view, axisIndexMapOffset)
-      : null,
-    varStore: varStoreOffset
-      ? parseItemVariationStore(view, varStoreOffset)
-      : null,
+    ...(axisIndexMapOffset !== 0 && {
+      axisIndexMap: parseDeltaSetIndexMap(view, axisIndexMapOffset),
+    }),
+    ...(varStoreOffset !== 0 && {
+      varStore: parseItemVariationStore(view, varStoreOffset),
+    }),
   };
 };
