@@ -439,7 +439,16 @@ export const MathEditor = (props: Props): React.ReactNode => {
     renderMode: Typesetter.RenderMode.Dynamic,
     radicalDegreeAlgorithm: props.radicalDegreeAlgorithm,
     glyphStrokeWidth: props.glyphStrokeWidth,
-    selection: state.selection,
+    // While the editor isn't focused, its selection is kept but not shown,
+    // like a text field's, so that it's never highlighted beside a selection
+    // elsewhere on the page. It's drawn collapsed at its focus, which is
+    // where the cursor would be.
+    selection: active
+      ? state.selection
+      : Editor.SelectionUtils.makeSelection(
+          state.selection.focus.path,
+          state.selection.focus.offset,
+        ),
     operators: operators,
     recordMissingGlyph,
   };
@@ -563,6 +572,10 @@ export const MathEditor = (props: Props): React.ReactNode => {
       }}
       onMouseDown={(e) => {
         e.preventDefault(); // prevent blurring the input
+        // Clicking into a text field clears the page's text selection. The
+        // preventDefault above keeps the browser from doing that, so do it
+        // here.
+        window.getSelection()?.removeAllRanges();
         setActive(true);
         mouseSelection.onMouseDown(e, e.shiftKey);
       }}

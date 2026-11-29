@@ -379,6 +379,14 @@ export const useRendererSelection = ({
     // keeps it from clearing the one there is, so clear it here.
     e.preventDefault();
     window.getSelection()?.removeAllRanges();
+    // It also keeps the focus where it is, e.g. in a MathEditor, which would
+    // then keep showing its selection and copy it in place of this one.
+    // Clicking text moves the focus off whatever has it, so do the same,
+    // unless the math is inside the focused element.
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && !focused.contains(e.currentTarget)) {
+      focused.blur();
+    }
     mouse.onMouseDown(e, e.shiftKey);
   };
 

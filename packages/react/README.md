@@ -47,7 +47,9 @@ There are two kinds of selection, and only one is active at a time:
 
 A drag that starts in the math and leaves it for the text around it turns
 into a text selection. Making a text selection clears the math's own
-selection, and starting one in the math clears the text selection.
+selection, and starting one in the math clears the text selection. Like a
+click on text, a mouse down on the math also takes the focus from whatever
+has it, such as a `MathEditor`, which then stops showing its selection.
 
 A text selection across text and math highlights all of each expression it
 covers, and copying it gives the text with each expression's TeX in its
@@ -110,6 +112,14 @@ elements: the SVG (which a forwarded `ref` points at) and the visually hidden
 TODO:
 - Selection
 - Click to position cursor
+
+### Selection and focus
+
+The editor shows its selection only while it has the focus, the way a text
+field does. When the focus moves elsewhere, e.g. to page text or another
+field, the selection is kept but not drawn, and it shows again once the
+editor has the focus back. Clicking the editor clears the page's text
+selection. So the page only ever shows one selection at a time.
 
 ### Copying, cutting and pasting
 
