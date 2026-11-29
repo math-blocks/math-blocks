@@ -32,6 +32,20 @@ const readFont = (file: string): ArrayBuffer => {
   );
 };
 
+// Renames a table in a font's table directory to 'xxxx', so the parser
+// doesn't find it.
+const withoutTable = (buffer: ArrayBuffer, tag: string): Uint8Array => {
+  const bytes = new Uint8Array(buffer);
+  const numTables = (bytes[4] << 8) | bytes[5];
+  for (let i = 0; i < numTables; i++) {
+    const at = 12 + i * 16;
+    if (String.fromCharCode(...bytes.slice(at, at + 4)) === tag) {
+      bytes.set([0x78, 0x78, 0x78, 0x78], at);
+    }
+  }
+  return bytes;
+};
+
 const point = (x: number, y: number, onCurve = true): GlyphPoint => ({
   x,
   y,
@@ -107,6 +121,42 @@ describe('parseGlyphData', () => {
       point(-30, -20),
       point(-40, -40),
     ]);
+  });
+
+  test('reads a simple glyph with no contours', () => {
+    const w = new Writer();
+    w.i16(0).i16(0).i16(0).i16(0).i16(0);
+    w.u16(0); // no instructions
+    expect(parseGlyphData(w.view(), 0, w.length)).toMatchObject({
+      kind: 'simple',
+      endPtsOfContours: [],
+      points: [],
+    });
+  });
+
+  test('reads word point numbers in a composite glyph', () => {
+    // ARG_1_AND_2_ARE_WORDS without ARGS_ARE_XY_VALUES: unsigned point
+    // numbers, here above 32767.
+    const w = new Writer();
+    w.i16(-1).i16(0).i16(0).i16(0).i16(0);
+    w.u16(0x0001).u16(4).u16(40000).u16(2);
+    const data = parseGlyphData(w.view(), 0, w.length);
+    expect(data.kind === 'composite' && data.components[0].offset).toEqual({
+      kind: 'points',
+      parentPoint: 40000,
+      childPoint: 2,
+    });
+  });
+
+  test('rejects flags that repeat past the last point', () => {
+    // Two points, but the first flag is repeated twice more.
+    const w = new Writer();
+    w.i16(1).i16(0).i16(0).i16(0).i16(0);
+    w.u16(1).u16(0);
+    w.u8(0x01 | 0x08).u8(2);
+    expect(() => parseGlyphData(w.view(), 0, w.length)).toThrow(
+      'Invalid glyph: its flags repeat past its last point',
+    );
   });
 
   test('reads a glyph with no outline', () => {
@@ -232,6 +282,25 @@ describe('resolveOutline', () => {
         point(8, 0),
       ],
       endPtsOfContours: [3, 7],
+    });
+  });
+
+  test('adds nothing for an empty component', () => {
+    glyphs.set(30, { kind: 'empty' });
+    glyphs.set(31, {
+      kind: 'composite',
+      ...bounds,
+      components: [30, 1].map((glyphIndex) => ({
+        glyphIndex,
+        flags: 0,
+        transform: [1, 0, 0, 1],
+        offset: { kind: 'xy', dx: 0, dy: 0 },
+        scaledOffset: false,
+      })),
+    });
+    expect(resolveOutline(get, 31)).toEqual({
+      points: square.points,
+      endPtsOfContours: [3],
     });
   });
 
@@ -673,16 +742,25 @@ describe('parse with TrueType outlines', () => {
     );
   });
 
+  test('rejects a font without a required table', async () => {
+    const bytes = withoutTable(readFont(PENNSTANDER), 'MATH');
+    await expect(parse(bytes.buffer)).rejects.toThrow(
+      "No TableRecord for 'MATH' table",
+    );
+  });
+
+  test('gives a font without a name table an empty familyName', async () => {
+    const bytes = withoutTable(readFont(PENNSTANDER), 'name');
+    expect((await parse(bytes.buffer)).familyName).toEqual('');
+  });
+
+  test('rejects an empty string in getGlyphID', async () => {
+    const font = await parse(readFont(PENNSTANDER));
+    expect(() => font.getGlyphID('')).toThrow('Invalid char: ');
+  });
+
   test('rejects a font with neither CFF nor TrueType outlines', async () => {
-    // Rename the 'glyf' table in the table directory.
-    const bytes = new Uint8Array(readFont(PENNSTANDER));
-    const numTables = (bytes[4] << 8) | bytes[5];
-    for (let i = 0; i < numTables; i++) {
-      const at = 12 + i * 16;
-      if (String.fromCharCode(...bytes.slice(at, at + 4)) === 'glyf') {
-        bytes.set([0x78, 0x78, 0x78, 0x78], at); // 'xxxx'
-      }
-    }
+    const bytes = withoutTable(readFont(PENNSTANDER), 'glyf');
     await expect(parse(bytes.buffer)).rejects.toThrow(
       "No 'CFF ' or 'glyf' table, so the font has no outlines",
     );
@@ -737,6 +815,59 @@ describe('createTrueTypeGlyphs', () => {
       [294, { kind: 'xy', dx: 11, dy: 0 }],
       [294, { kind: 'xy', dx: 11, dy: 372 }],
     ]);
+  });
+
+  // A glyf table with one 100-unit square whose xMin is 10, written with
+  // long coordinates.
+  const writeSquareGlyf = (): DataView => {
+    const w = new Writer();
+    w.i16(1).i16(10).i16(0).i16(110).i16(100);
+    w.u16(3).u16(0); // endPtsOfContours, no instructions
+    w.u8(0x01).u8(0x01).u8(0x01).u8(0x01); // on-curve, long x and y
+    w.i16(10).i16(100).i16(0).i16(-100); // x deltas
+    w.i16(0).i16(0).i16(100).i16(0); // y deltas
+    return w.view();
+  };
+  const metrics = (advanceWidth: number, leftSideBearing: number) => ({
+    getMetrics: () => ({ advanceWidth, leftSideBearing }),
+  });
+
+  test("shifts an outline whose xMin isn't its left side bearing", () => {
+    // hmtx's left side bearing of 30 puts the left phantom point at
+    // 10 - 30 = -20, so the outline moves right by 20.
+    const glyf = writeSquareGlyf();
+    const glyphs = createTrueTypeGlyphs(
+      glyf,
+      [0, glyf.byteLength],
+      metrics(200, 30),
+    );
+    const glyph = glyphs.getGlyph(0);
+    expect(glyph.path[0]).toEqual({ type: 'M', x: 30, y: 0 });
+    expect(glyph.metrics.advance).toEqual(200);
+    expect(glyphs.getGlyphData(0)).toMatchObject({ xMin: 10 });
+  });
+
+  test('draws an empty glyph with no shift', () => {
+    const glyf = writeSquareGlyf();
+    const glyphs = createTrueTypeGlyphs(
+      glyf,
+      [0, glyf.byteLength, glyf.byteLength],
+      metrics(250, 40),
+    );
+    expect(glyphs.getGlyph(1).path).toEqual([]);
+    expect(glyphs.getGlyph(1).metrics.advance).toEqual(250);
+  });
+
+  test('rejects a glyph that loca puts past the end of glyf', () => {
+    const glyf = writeSquareGlyf();
+    const glyphs = createTrueTypeGlyphs(
+      glyf,
+      [0, glyf.byteLength, glyf.byteLength + 10],
+      metrics(200, 10),
+    );
+    expect(() => glyphs.getGlyph(1)).toThrow(
+      'Glyph 1 extends past the end of glyf',
+    );
   });
 
   test('rejects glyph IDs out of range', async () => {
