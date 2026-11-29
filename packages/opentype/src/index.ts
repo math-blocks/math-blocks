@@ -16,4 +16,5 @@ export type {
   LoadGroup,
 } from './loader';
 export type { Glyph, Path, Command } from './tables/cff-types';
+export type { HheaTable } from './tables/hhea';
 export type { MathConstants, MathValueRecord } from './tables/math-types';

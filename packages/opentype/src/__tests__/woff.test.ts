@@ -141,7 +141,7 @@ describe('parse', () => {
     const woff = await parse(readFile('stix-two-math', 'base.woff'));
 
     // The subset is renamed (see scripts/subset-fonts.py).
-    expect(woff.cff.name).toEqual('MathBlocksMathA-Base');
+    expect(woff.cff?.name).toEqual('MathBlocksMathA-Base');
     expect(woff.head.unitsPerEm).toEqual(otf.head.unitsPerEm);
     expect(woff.math.constants).toEqual(otf.math.constants);
     for (const char of ['x', '2', '+', '(', '=']) {
