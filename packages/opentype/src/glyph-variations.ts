@@ -8,15 +8,15 @@ import {
   outlineToPath,
 } from './tables/glyf';
 import type { GlyphData, GlyphPoint, Outline } from './tables/glyf';
-import type { GvarTable, TupleVariation } from './tables/gvar';
+import type { GvarTable, Variation } from './tables/gvar';
 import type { HmtxTable } from './tables/hmtx';
 import { getRegionScalar } from './tables/item-variation-store';
 
 type Delta = { x: number; y: number };
 
 /**
- * Infers deltas for the points of one contour that a tuple leaves out,
- * from the nearest points before and after it that the tuple moves (IUP,
+ * Infers deltas for the points of one contour that a variation leaves out,
+ * from the nearest points before and after it that the variation moves (IUP,
  * "interpolate untouched points"). Each coordinate is handled on its own:
  * between the two reference points' original coordinates, the delta is
  * interpolated; outside them, it's the nearer one's delta. `deltas` has
@@ -75,25 +75,25 @@ export const interpolateUntouched = (
 };
 
 /**
- * Returns one tuple's delta for each point, filling in the points it leaves
+ * Returns one variation's delta for each point, filling in the points it leaves
  * out. For a simple glyph, those get interpolated deltas within each
  * contour; phantom points, and a composite glyph's components, get none.
  */
-const getTupleDeltas = (
-  tuple: TupleVariation,
+const getVariationDeltas = (
+  variation: Variation,
   pointCount: number,
   contours: {
     readonly points: readonly GlyphPoint[];
     readonly ends: readonly number[];
   } | null,
 ): Delta[] => {
-  if (!tuple.outlinePointIndices) {
-    return tuple.deltasX.map((x, i) => ({ x, y: tuple.deltasY[i] }));
+  if (!variation.outlinePointIndices) {
+    return variation.deltasX.map((x, i) => ({ x, y: variation.deltasY[i] }));
   }
   const sparse = Array.from({ length: pointCount }, (): Delta | null => null);
-  tuple.outlinePointIndices.forEach((index, i) => {
+  variation.outlinePointIndices.forEach((index, i) => {
     if (index < pointCount) {
-      sparse[index] = { x: tuple.deltasX[i], y: tuple.deltasY[i] };
+      sparse[index] = { x: variation.deltasX[i], y: variation.deltasY[i] };
     }
   });
   const result: Delta[] = sparse.map((delta) => delta ?? { x: 0, y: 0 });
@@ -141,19 +141,19 @@ export const createVariableGlyphs = (
   hmtx: HmtxTable,
   gvar: GvarTable,
 ): VariableGlyphs => {
-  // Each glyph's tuples, parsed once. A glyph's point count never changes,
-  // so its tuples don't either.
-  const tupleCache = new Map<number, readonly TupleVariation[]>();
-  const getTuples = (
+  // Each glyph's variations, parsed once. A glyph's point count never
+  // changes, so its variations don't either.
+  const variationCache = new Map<number, readonly Variation[]>();
+  const getVariations = (
     glyphID: number,
     pointCount: number,
-  ): readonly TupleVariation[] => {
-    let tuples = tupleCache.get(glyphID);
-    if (!tuples) {
-      tuples = gvar.getTupleVariations(glyphID, pointCount);
-      tupleCache.set(glyphID, tuples);
+  ): readonly Variation[] => {
+    let variations = variationCache.get(glyphID);
+    if (!variations) {
+      variations = gvar.getVariations(glyphID, pointCount);
+      variationCache.set(glyphID, variations);
     }
-    return tuples;
+    return variations;
   };
 
   // `varied` holds the glyphs already varied at `coords` during one
@@ -202,20 +202,22 @@ export const createVariableGlyphs = (
         data.kind === 'simple'
           ? { points: data.points, ends: data.endPtsOfContours }
           : null;
-      for (const tuple of getTuples(glyphID, points.length)) {
-        const scalar = getRegionScalar(tuple.region, coords);
+      for (const variation of getVariations(glyphID, points.length)) {
+        const scalar = getRegionScalar(variation.region, coords);
         if (scalar === 0) {
           continue;
         }
-        getTupleDeltas(tuple, points.length, contours).forEach((delta, i) => {
-          if (i < points.length) {
-            points[i] = {
-              ...points[i],
-              x: points[i].x + delta.x * scalar,
-              y: points[i].y + delta.y * scalar,
-            };
-          }
-        });
+        getVariationDeltas(variation, points.length, contours).forEach(
+          (delta, i) => {
+            if (i < points.length) {
+              points[i] = {
+                ...points[i],
+                x: points[i].x + delta.x * scalar,
+                y: points[i].y + delta.y * scalar,
+              };
+            }
+          },
+        );
       }
     }
 

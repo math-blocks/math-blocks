@@ -118,24 +118,30 @@ describe('readPackedDeltas', () => {
 
 describe('parseGvar', () => {
   // Two axes, one shared tuple (1, 0), and one glyph whose data uses shared
-  // point numbers, a tuple with the shared peak, and a tuple with an
+  // point numbers, a variation with the shared peak, and a variation with an
   // embedded peak, an intermediate region and its own point numbers.
   const writeGvar = (): ArrayBuffer => {
     const data = new Writer();
-    // Serialized data: shared points [1, 2], then each tuple's data.
+    // Serialized data: shared points [1, 2], then each variation's data.
     const shared = new Writer().u8(2).u8(0x01).u8(1).u8(1);
-    const tuple1 = new Writer().u8(0x01).u8(10).u8(20).u8(0x01).u8(-1).u8(-2);
-    const tuple2 = new Writer().u8(1).u8(0x00).u8(3);
-    tuple2.u8(0x00).u8(7).u8(0x00).u8(8);
+    const variation1 = new Writer()
+      .u8(0x01)
+      .u8(10)
+      .u8(20)
+      .u8(0x01)
+      .u8(-1)
+      .u8(-2);
+    const variation2 = new Writer().u8(1).u8(0x00).u8(3);
+    variation2.u8(0x00).u8(7).u8(0x00).u8(8);
     // Headers.
     const headerSize = 4 + 4 + (4 + 2 * 2 + 4 * 2);
     data.u16(0x8000 | 2).u16(headerSize);
-    data.u16(tuple1.length).u16(0x0000); // shared tuple 0
-    data.u16(tuple2.length).u16(0x8000 | 0x4000 | 0x2000);
+    data.u16(variation1.length).u16(0x0000); // shared tuple 0
+    data.u16(variation2.length).u16(0x8000 | 0x4000 | 0x2000);
     data.f2dot14(0.5).f2dot14(-1); // peak
     data.f2dot14(0.25).f2dot14(-1); // start
     data.f2dot14(1).f2dot14(0); // end
-    data.bytesFrom(shared).bytesFrom(tuple1).bytesFrom(tuple2);
+    data.bytesFrom(shared).bytesFrom(variation1).bytesFrom(variation2);
 
     const w = new Writer();
     // Header: version 1.0, 2 axes, 1 shared tuple at 24, 1 glyph, short
@@ -147,10 +153,10 @@ describe('parseGvar', () => {
     return w.buffer();
   };
 
-  test('reads tuples with shared and embedded peaks', async () => {
+  test('reads variations with shared and embedded peaks', async () => {
     const gvar = await parseGvar(fromArrayBuffer(writeGvar()));
     expect(gvar.axisCount).toEqual(2);
-    expect(gvar.getTupleVariations(0, 10)).toEqual([
+    expect(gvar.getVariations(0, 10)).toEqual([
       {
         region: [
           { start: 0, peak: 1, end: 1 },
@@ -183,14 +189,14 @@ describe('parseGvar', () => {
     return w.buffer();
   };
 
-  test('applies a tuple without point numbers to every point', async () => {
-    // One tuple with shared tuple 0, and no shared or private points.
+  test('applies a variation without point numbers to every point', async () => {
+    // One variation with shared tuple 0, and no shared or private points.
     const deltas = new Writer().u8(0x01).u8(5).u8(6).u8(0x01).u8(7).u8(8);
     const data = new Writer().u16(1).u16(8);
     data.u16(deltas.length).u16(0x0000);
     data.bytesFrom(deltas);
     const gvar = await parseGvar(fromArrayBuffer(oneGlyphGvar(data)));
-    expect(gvar.getTupleVariations(0, 2)).toEqual([
+    expect(gvar.getVariations(0, 2)).toEqual([
       {
         region: [
           { start: 0, peak: 1, end: 1 },
@@ -206,14 +212,14 @@ describe('parseGvar', () => {
     const data = new Writer().u16(1).u16(8);
     data.u16(0).u16(0x0001); // shared tuple 1, but there's only tuple 0
     const gvar = await parseGvar(fromArrayBuffer(oneGlyphGvar(data)));
-    expect(() => gvar.getTupleVariations(0, 2)).toThrow(
+    expect(() => gvar.getVariations(0, 2)).toThrow(
       "Glyph 0 uses shared tuple 1, which doesn't exist",
     );
   });
 
-  test('has no tuples for glyphs without variation data', async () => {
+  test('has no variations for glyphs without variation data', async () => {
     const gvar = await parseGvar(fromArrayBuffer(writeGvar()));
-    expect(gvar.getTupleVariations(1, 10)).toEqual([]);
+    expect(gvar.getVariations(1, 10)).toEqual([]);
   });
 
   test('rejects an unknown version', async () => {
@@ -301,7 +307,7 @@ describe('createVariableGlyphs', () => {
   });
 
   test('moves the advance and origin with the phantom points', () => {
-    // A 100-unit square with an advance of 300 and a tuple, at wght's max,
+    // A 100-unit square with an advance of 300 and a variation, at wght's max,
     // that moves the left phantom point by -50 and the right one by +100.
     // Neither test font moves its left phantom point, so this is built by
     // hand.
@@ -321,7 +327,7 @@ describe('createVariableGlyphs', () => {
       },
       {
         axisCount: 1,
-        getTupleVariations: () => [
+        getVariations: () => [
           {
             region: [{ start: 0, peak: 1, end: 1 }],
             outlinePointIndices: [4, 5],
@@ -333,7 +339,7 @@ describe('createVariableGlyphs', () => {
     );
     // Halfway to the peak, the left point is at -25 and the right at 350.
     // The outline moves right by 25 so the left point is at 0 again, and
-    // the outline's own points, which the tuple leaves out, don't move.
+    // the outline's own points, which the variation leaves out, don't move.
     const glyph = variable.getGlyph(0, [0.5]);
     expect(glyph.metrics.advance).toEqual(375);
     expect(glyph.path[0]).toEqual({ type: 'M', x: 25, y: 0 });
@@ -400,7 +406,7 @@ describe('createVariableGlyphs', () => {
       getMetrics: () => ({ advanceWidth: 10, leftSideBearing: 0 }),
     };
 
-    test("parses each glyph's tuples once, and varies a shared component once", () => {
+    test("parses each glyph's variations once, and varies a shared component once", () => {
       const parsed: number[] = [];
       const read: number[] = [];
       const variable = createVariableGlyphs(
@@ -411,7 +417,7 @@ describe('createVariableGlyphs', () => {
         metrics,
         {
           axisCount: 1,
-          getTupleVariations: (glyphID) => {
+          getVariations: (glyphID) => {
             parsed.push(glyphID);
             return [];
           },
@@ -421,19 +427,19 @@ describe('createVariableGlyphs', () => {
       variable.getGlyph(0, [1]);
       // Glyph 1 is used twice by glyph 0, but varied once per call.
       expect(read).toEqual([0, 1, 0, 1]);
-      // And its tuples are parsed once in all.
+      // And its variations are parsed once in all.
       expect(parsed).toEqual([0, 1]);
     });
 
     test('varies empty glyphs and point-matched components', () => {
-      // A tuple that moves every point of the square right by 4, and each
+      // A variation that moves every point of the square right by 4, and each
       // composite's component offsets and phantom points not at all.
       const variable = createVariableGlyphs(
         (glyphID) => data[glyphID],
         metrics,
         {
           axisCount: 1,
-          getTupleVariations: (glyphID) =>
+          getVariations: (glyphID) =>
             glyphID === 1
               ? [
                   {
@@ -466,7 +472,7 @@ describe('createVariableGlyphs', () => {
         metrics,
         {
           axisCount: 1,
-          getTupleVariations: () => [],
+          getVariations: () => [],
         },
       );
       expect(() => variable.getGlyph(2, [0.5])).toThrow(

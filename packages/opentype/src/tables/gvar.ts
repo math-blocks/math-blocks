@@ -1,15 +1,18 @@
-// The glyph variations table: for each glyph, tuples of x and y deltas that
-// move its points, scaled by how much each tuple's region applies at the
+// The glyph variations table: for each glyph, variations of x and y deltas
+// that move its points, each scaled by how much its region applies at the
 // current location. See
 // https://learn.microsoft.com/en-us/typography/opentype/spec/gvar and
 // https://learn.microsoft.com/en-us/typography/opentype/spec/otvarcommonformats#tuple-variation-store.
 import type { ByteSource } from '../byte-source';
 import type { VariationRegion } from './item-variation-store';
 
-/** One tuple of a glyph's variation data. */
-export type TupleVariation = {
+/**
+ * One of a glyph's variations: deltas for some of its points, and the region
+ * of the design space they apply over. The spec calls it a tuple variation.
+ */
+export type Variation = {
   /**
-   * The region the tuple applies over, one tent per axis. Without an
+   * The region the variation applies over, one tent per axis. Without an
    * intermediate region, each axis runs from 0 to the peak.
    */
   readonly region: VariationRegion;
@@ -27,14 +30,14 @@ export type TupleVariation = {
 export type GvarTable = {
   readonly axisCount: number;
   /**
-   * Returns a glyph's tuples. `pointCount` is the number of points the
+   * Returns a glyph's variations. `pointCount` is the number of points the
    * deltas cover: a simple glyph's points, or one per component of a
    * composite glyph, plus the four phantom points.
    */
-  readonly getTupleVariations: (
+  readonly getVariations: (
     glyphID: number,
     pointCount: number,
-  ) => readonly TupleVariation[];
+  ) => readonly Variation[];
 };
 
 // gvar flags.
@@ -176,10 +179,7 @@ export const parseGvar = async (blob: ByteSource): Promise<GvarTable> => {
     ];
   };
 
-  const getTupleVariations = (
-    glyphID: number,
-    pointCount: number,
-  ): TupleVariation[] => {
+  const getVariations = (glyphID: number, pointCount: number): Variation[] => {
     if (glyphID >= glyphCount) {
       return [];
     }
@@ -195,7 +195,7 @@ export const parseGvar = async (blob: ByteSource): Promise<GvarTable> => {
         ? readPackedOutlinePointIndices(view, serializedData)
         : undefined;
 
-    const tuples: TupleVariation[] = [];
+    const variations: Variation[] = [];
     let header = base + 4;
     for (let t = 0; t < (tupleVariationCount & COUNT_MASK); t++) {
       const variationDataSize = view.getUint16(header);
@@ -245,15 +245,15 @@ export const parseGvar = async (blob: ByteSource): Promise<GvarTable> => {
       const deltasY = readPackedDeltas(view, cursor, count);
       serializedData.pos += variationDataSize;
 
-      tuples.push({
+      variations.push({
         region,
         ...(outlinePointIndices && { outlinePointIndices }),
         deltasX,
         deltasY,
       });
     }
-    return tuples;
+    return variations;
   };
 
-  return { axisCount, getTupleVariations };
+  return { axisCount, getVariations };
 };
