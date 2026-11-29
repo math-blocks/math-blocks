@@ -175,6 +175,25 @@ describe('MathEditorHandle', () => {
     expect(state.selection).toEqual(makeSelection([], 4));
   });
 
+  test('insert enters a command like \\pm, as typing does', () => {
+    const { run } = setup(row([]));
+
+    const state = run((handle) => handle.insert('\\pm '));
+
+    expect(tex(state)).toBe('\\pm');
+    expect(state.selection).toEqual(makeSelection([], 1));
+  });
+
+  test('insert enters a command one character at a time', () => {
+    const { run } = setup(row([]));
+
+    for (const char of '\\pm ') {
+      run((handle) => handle.insert(char));
+    }
+
+    expect(tex(run((handle) => handle.getState()))).toBe('\\pm');
+  });
+
   test("run('deleteBackward') deletes before the cursor", () => {
     const { run } = setup(row([char('a'), char('b')]));
 
