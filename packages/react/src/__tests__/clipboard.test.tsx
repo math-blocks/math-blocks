@@ -184,7 +184,9 @@ const copyEvent = (): {
 describe('writeToClipboard', () => {
   test('sets TeX and MathML in place of what the browser would copy', () => {
     const { event, data } = copyEvent();
-    writeToClipboard(event, { text: 'x', html: '<math></math>' });
+    expect(writeToClipboard(event, { text: 'x', html: '<math></math>' })).toBe(
+      true,
+    );
     expect(Object.fromEntries(data)).toEqual({
       'text/plain': 'x',
       'text/html': '<math></math>',
@@ -195,7 +197,9 @@ describe('writeToClipboard', () => {
 
 test('writeToClipboard does nothing without a clipboard', () => {
   const event = new Event('copy', { cancelable: true }) as ClipboardEvent;
-  writeToClipboard(event, { text: 'x', html: '<math></math>' });
+  expect(writeToClipboard(event, { text: 'x', html: '<math></math>' })).toBe(
+    false,
+  );
   expect(event.defaultPrevented).toBe(false);
 });
 

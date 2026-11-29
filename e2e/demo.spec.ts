@@ -252,6 +252,70 @@ test.describe('editor', () => {
     expect(errors).toEqual([]);
   });
 
+  // Adds a text area to paste into, which records the TeX a paste carries.
+  // The demo page has none of its own.
+  const addPasteField = async (page: Page): Promise<Locator> => {
+    await page.evaluate(() => {
+      const field = document.createElement('textarea');
+      field.setAttribute('aria-label', 'Paste here');
+      document.body.appendChild(field);
+    });
+    return page.getByRole('textbox', { name: 'Paste here' });
+  };
+
+  // Selects the first two nodes of the initial example, x = (-b ± …) / 2a:
+  // 'x' and '='.
+  const selectFirstTwo = async (editor: Locator, page: Page): Promise<void> => {
+    await editor.click();
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press('ArrowLeft');
+    }
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect(editor.locator('rect[fill="Highlight"]')).toHaveCount(1);
+  };
+
+  test('copying a selection puts its TeX on the clipboard', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const editor = mathEditor(page);
+    await expect(editor.locator('use').first()).toBeAttached();
+    const field = await addPasteField(page);
+    const glyphCount = await editor.locator('use').count();
+
+    await selectFirstTwo(editor, page);
+    await page.keyboard.press('ControlOrMeta+c');
+
+    // Paste it, through the system clipboard, into the text area.
+    await field.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect(field).toHaveValue('x=');
+    // Copying leaves the math as it was.
+    expect(await editor.locator('use').count()).toBe(glyphCount);
+    expect(errors).toEqual([]);
+  });
+
+  test('cutting a selection copies it and deletes it', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const editor = mathEditor(page);
+    await expect(editor.locator('use').first()).toBeAttached();
+    const field = await addPasteField(page);
+    const glyphCount = await editor.locator('use').count();
+
+    await selectFirstTwo(editor, page);
+    await page.keyboard.press('ControlOrMeta+x');
+
+    await expect.poll(() => editor.locator('use').count()).toBe(glyphCount - 2);
+    await expect(editor.locator('rect[fill="Highlight"]')).toHaveCount(0);
+    await field.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect(field).toHaveValue('x=');
+    expect(errors).toEqual([]);
+  });
+
   test('dragging across the math highlights a selection', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/editor');

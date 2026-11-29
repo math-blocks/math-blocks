@@ -14,6 +14,7 @@ import useEventListener from './use-event-listener';
 import { useEditorShortcuts } from './shortcuts';
 import type { ShortcutsConfig } from './shortcuts';
 import { useMouseSelection } from './use-mouse-selection';
+import { selectionToClipboard, writeToClipboard } from './clipboard';
 
 import type { EditingEvent } from './math-keypad';
 
@@ -352,6 +353,45 @@ export const MathEditor = (props: Props): React.ReactNode => {
 
   const { className, style = {}, fontSize = 64, showHitboxes, inline } = props;
 
+  // Copying puts the selection on the clipboard as TeX and as MathML, the way
+  // MathRenderer does. The browser fires copy and cut on the focused element,
+  // which is the hidden <input> while the editor is active. Returns whether
+  // there was anything to copy.
+  const copySelection = (
+    e: React.ClipboardEvent<HTMLInputElement>,
+  ): boolean => {
+    const content = selectionToClipboard(
+      state.row,
+      state.selection,
+      inline ? 'inline' : 'block',
+    );
+    if (!content || !writeToClipboard(e.nativeEvent, content)) {
+      return false;
+    }
+    // Keep the page's own copy handlers, such as MathRenderer's for a text
+    // selection elsewhere on the page, from replacing what's copied.
+    e.stopPropagation();
+    return true;
+  };
+
+  const handleCopy = (e: React.ClipboardEvent<HTMLInputElement>): void => {
+    copySelection(e);
+  };
+
+  // Cutting copies the selection and then deletes it, as Backspace does, in
+  // one undo step. A read-only editor can't be cut from, like a read-only
+  // text field.
+  const handleCut = (e: React.ClipboardEvent<HTMLInputElement>): void => {
+    if (props.readonly || !copySelection(e)) {
+      return;
+    }
+    const newState = reducer(state, { type: 'Backspace' });
+    setState(newState);
+    if (props.onChange) {
+      props.onChange(newState);
+    }
+  };
+
   const context: Typesetter.Context = {
     fontData: fontData,
     baseFontSize: fontSize,
@@ -518,6 +558,8 @@ export const MathEditor = (props: Props): React.ReactNode => {
         }}
         onBlur={() => setActive(false)}
         onFocus={() => setActive(true)}
+        onCopy={handleCopy}
+        onCut={handleCut}
         autoCapitalize="off"
         autoCorrect="off"
         autoComplete="off"
