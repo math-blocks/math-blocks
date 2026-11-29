@@ -8,6 +8,7 @@ import type { Mutable } from 'utility-types';
 
 import * as Layout from '../layout';
 import { typesetRoot } from '../typesetters/root';
+import { degreeClearance } from '../typesetters/root-clearance';
 import { MathStyle, RadicalDegreeAlgorithm, RenderMode } from '../enums';
 
 import type { FontData } from '@math-blocks/opentype';
@@ -16,16 +17,25 @@ import type { Context, HBox, Node } from '../types';
 const b = Editor.builders;
 
 let fontData: FontData;
+let lmFontData: FontData;
+
+const loadFont = async (file: string, name: string): Promise<FontData> => {
+  const fontPath = path.join(__dirname, '../../../../assets', file);
+  const font = await parse(new Blob([fs.readFileSync(fontPath)]));
+  return getFontData(font, name);
+};
 
 beforeAll(async () => {
-  const fontPath = path.join(__dirname, '../../../../assets/STIX2Math.otf');
-  const font = await parse(new Blob([fs.readFileSync(fontPath)]));
-  fontData = getFontData(font, 'STIX2');
+  fontData = await loadFont('STIX2Math.otf', 'STIX2');
+  lmFontData = await loadFont('latinmodern-math.otf', 'LatinModern');
 });
 
-const makeContext = (radicalDegreeAlgorithm?: RadicalDegreeAlgorithm) =>
+const makeContext = (
+  radicalDegreeAlgorithm?: RadicalDegreeAlgorithm,
+  font: FontData = fontData,
+): Context =>
   ({
-    fontData,
+    fontData: font,
     baseFontSize: 64,
     mathStyle: MathStyle.Display,
     cramped: false,
@@ -107,4 +117,62 @@ describe('typesetRoot', () => {
       );
     },
   );
+
+  describe('when the degree would overlap the surd', () => {
+    // Typesets the degree and the radicand as real glyphs.
+    const typesetGlyphs =
+      (degree: string, radicand: string) =>
+      (index: number, context: Context): HBox =>
+        Layout.makeStaticHBox(
+          [Layout.makeGlyphForChar(index === 0 ? degree : radicand, context)],
+          context,
+        );
+
+    // Where the TeX layout puts the degree's baseline, measured up from the
+    // baseline, before any raise to clear the surd.
+    const texRaise = (root: HBox, font: FontData): number => {
+      const [, , , surd, radicalWithRule] = contentOf(root) as HBox[];
+      const percent =
+        font.font.math.constants.radicalDegreeBottomRaisePercent / 100;
+      return (
+        percent *
+        (Math.max(Layout.getHeight(surd), Layout.getHeight(radicalWithRule)) -
+          Math.max(Layout.getDepth(surd), Layout.getDepth(radicalWithRule)))
+      );
+    };
+
+    test('raises the degree until it clears the surd', () => {
+      // The "n" lands on the tick on the left of STIX Two Math's surd.
+      const context = makeContext();
+      const root = typesetRoot(typesetGlyphs('n', 'x'), node, context);
+      const [before, degree, after, surd] = contentOf(root) as HBox[];
+
+      expect(-degree.shift).toBeGreaterThan(texRaise(root, fontData) + 1);
+
+      // Nothing is left to clear.
+      const thickness =
+        Layout.fontSizeForContext(context) *
+        fontData.font.math.constants.radicalRuleThickness;
+      expect(
+        degreeClearance(
+          degree,
+          Layout.getWidth(before),
+          degree.shift,
+          surd,
+          Layout.getWidth(before) + degree.width + Layout.getWidth(after),
+          surd.shift,
+          thickness / 2,
+        ),
+      ).toBeCloseTo(0);
+    });
+
+    test("doesn't move a degree that already clears the surd", () => {
+      // The "n" sits clear of Latin Modern Math's surd.
+      const context = makeContext(undefined, lmFontData);
+      const root = typesetRoot(typesetGlyphs('n', 'x'), node, context);
+      const [, degree] = contentOf(root) as HBox[];
+
+      expect(-degree.shift).toBeCloseTo(texRaise(root, lmFontData));
+    });
+  });
 });

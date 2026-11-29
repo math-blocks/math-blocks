@@ -3,6 +3,7 @@ import type { Mutable } from 'utility-types';
 
 import * as Layout from '../layout';
 import { MathStyle, RadicalDegreeAlgorithm } from '../enums';
+import { degreeClearance } from './root-clearance';
 
 import type { Context, HBox } from '../types';
 
@@ -113,6 +114,23 @@ export const typesetRoot = (
         Math.max(0, -afterDegreeKern.size - degree.width),
       );
     }
+
+    // The raise above can leave the degree's ink overlapping the surd's,
+    // mostly on small surds: for example the tick on STIX Two Math's surd, or
+    // the diagonal of Latin Modern Math's under a wide degree like "123".
+    // Raise the degree just enough to leave half a rule thickness between it
+    // and the surd's outline beneath it. Degrees that already clear the surd,
+    // as on most large surds, don't move, and nothing moves horizontally.
+    const clearance = degreeClearance(
+      degree,
+      beforeDegreeKern.size,
+      degree.shift,
+      surd,
+      beforeDegreeKern.size + degree.width + afterDegreeKern.size,
+      surd.shift,
+      thickness / 2,
+    );
+    degree.shift -= clearance;
 
     root = Layout.makeStaticHBox(
       [beforeDegreeKern, degree, afterDegreeKern, surd, radicalWithRule],
