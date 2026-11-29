@@ -46,7 +46,10 @@ type Setup = {
 
 const setup = (
   math: Editor.types.CharRow = row([]),
-  props: { readonly readonly?: boolean } = {},
+  props: {
+    readonly readonly?: boolean;
+    readonly onSubmit?: (state: Editor.State) => unknown;
+  } = {},
 ): Setup => {
   const onChange = vi.fn();
   const ref = React.createRef<MathEditorHandle>();
@@ -57,6 +60,7 @@ const setup = (
         row={math}
         readonly={props.readonly ?? false}
         onChange={onChange}
+        onSubmit={props.onSubmit}
       />
     </FontDataContext.Provider>
   );
@@ -507,6 +511,33 @@ describe('one path for every input', () => {
       });
       return result;
     }
+  });
+
+  test('Enter submits the latest state, including a handle call just before it', () => {
+    const onSubmit = vi.fn();
+    const { handle, input } = setup(row([]), { onSubmit });
+    act(() => input.focus());
+
+    handle.insert('x');
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(tex(onSubmit.mock.calls[0][0] as Editor.State)).toBe('x');
+  });
+
+  test('holding Shift selects with the arrow keys, and releasing it stops', () => {
+    const { handle, input } = setup(row([char('a'), char('b')]));
+    act(() => input.focus());
+
+    fireEvent.keyDown(input, { key: 'Shift' });
+    expect(handle.getState().selecting).toBe(true);
+    fireEvent.keyDown(input, { key: 'ArrowRight' });
+    fireEvent.keyUp(input, { key: 'Shift' });
+
+    expect(handle.getState().selecting).toBe(false);
+    expect(handle.getState().selection).toEqual(
+      makeRangeSelection([], 0, [], 1),
+    );
   });
 
   test('selecting with the mouse calls onChange', () => {
