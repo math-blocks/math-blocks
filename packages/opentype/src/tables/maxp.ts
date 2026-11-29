@@ -11,6 +11,10 @@ export type MaxpTable = {
 
 export const parseMaxp = async (blob: ByteSource): Promise<MaxpTable> => {
   const view = new DataView(await blob.arrayBuffer());
+  // Version 0.5 is 6 bytes: the version and the glyph count.
+  if (view.byteLength < 6) {
+    throw new Error('Invalid maxp: table is truncated');
+  }
   const version = view.getUint32(0);
   if (version !== 0x00005000 && version !== 0x00010000) {
     throw new Error(`Unsupported maxp version 0x${version.toString(16)}`);
