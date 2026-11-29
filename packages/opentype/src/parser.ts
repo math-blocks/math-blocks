@@ -7,10 +7,17 @@ import { parseCFF } from './tables/cff';
 import { parseCmap } from './tables/cmap';
 import { parseMATH } from './tables/math';
 import { parseHead } from './tables/head';
+import { parseHhea } from './tables/hhea';
+import { parseHmtx } from './tables/hmtx';
+import { parseLoca } from './tables/loca';
+import { parseMaxp } from './tables/maxp';
+import { parseName } from './tables/name';
+import { createTrueTypeGlyphs } from './truetype-glyphs';
 
 import { getGlyphMetrics } from './util';
 import { isWoff, woffToSfnt } from './woff';
 
+import type { Glyph } from './tables/cff-types';
 import type { Font, GlyphMetrics, TableRecord, TableDirectory } from './types';
 
 const parseTag = (view: DataView, offset = 0): string => {
@@ -85,9 +92,11 @@ const toSfnt = async (blob: ByteSource): Promise<ByteSource> => {
 };
 
 /**
- * Parses an OpenType font with a MATH table and CFF outlines. `data` is the
- * font file, as raw OpenType (.otf) or WOFF 1.0 (.woff): a Blob, or an
- * ArrayBuffer.
+ * Parses an OpenType font with a MATH table and either CFF or TrueType
+ * (`glyf`) outlines. `data` is the font file, as raw OpenType (.otf or .ttf)
+ * or WOFF 1.0 (.woff): a Blob, or an ArrayBuffer.
+ *
+ * A variable font is read at its default location.
  *
  * WOFF tables are decompressed with `DecompressionStream`, which browsers and
  * Node 18+ provide.
@@ -103,46 +112,55 @@ export const parse = async (data: ByteSource | ArrayBuffer): Promise<Font> => {
   );
   const dir = await parseDirectory(blob);
 
-  const headTableRecord = dir.tableRecords['head'];
-  if (!headTableRecord) {
-    throw new Error("No TableRecord for 'head' table");
-  }
-  const headBlob = blob.slice(
-    headTableRecord.offset,
-    headTableRecord.offset + headTableRecord.length,
-  );
-  const head = await parseHead(headBlob);
+  const findTable = (tag: string): ByteSource | undefined => {
+    const record = dir.tableRecords[tag];
+    return record && blob.slice(record.offset, record.offset + record.length);
+  };
+  const getTable = (tag: string): ByteSource => {
+    const table = findTable(tag);
+    if (!table) {
+      throw new Error(`No TableRecord for '${tag}' table`);
+    }
+    return table;
+  };
 
-  // TODO: move the blob for each table record into the parseDirector result
-  const cmapTableRecord = dir.tableRecords['cmap'];
-  if (!cmapTableRecord) {
-    throw new Error("No TableRecord for 'cmap' table");
-  }
-  const cmapBlob = blob.slice(
-    cmapTableRecord.offset,
-    cmapTableRecord.offset + cmapTableRecord.length,
-  );
-  const glyphIndexMap = await parseCmap(cmapBlob);
+  const head = await parseHead(getTable('head'));
+  const hhea = await parseHhea(getTable('hhea'));
+  const glyphIndexMap = await parseCmap(getTable('cmap'));
+  const math = await parseMATH(getTable('MATH'), head.unitsPerEm);
+  const nameBlob = findTable('name');
+  const name = nameBlob && (await parseName(nameBlob));
 
-  const mathTableRecord = dir.tableRecords['MATH'];
-  if (!mathTableRecord) {
-    throw new Error("No TableRecord for 'MATH' table");
+  let getGlyph: (glyphID: number) => Glyph;
+  let cff: Font['cff'];
+  const cffBlob = findTable('CFF ');
+  const glyfBlob = findTable('glyf');
+  if (cffBlob) {
+    const cffTable = await parseCFF(cffBlob);
+    getGlyph = cffTable.getGlyph;
+    cff = { name: cffTable.name, topDict: cffTable.topDict };
+  } else if (glyfBlob) {
+    const { numGlyphs } = await parseMaxp(getTable('maxp'));
+    const loca = await parseLoca(
+      getTable('loca'),
+      head.indexToLocFormat,
+      numGlyphs,
+    );
+    const hmtx = await parseHmtx(
+      getTable('hmtx'),
+      hhea.numberOfHMetrics,
+      numGlyphs,
+    );
+    const glyf = new DataView(await glyfBlob.arrayBuffer());
+    getGlyph = createTrueTypeGlyphs(glyf, loca, hmtx).getGlyph;
+  } else {
+    throw new Error("No 'CFF ' or 'glyf' table, so the font has no outlines");
   }
-  const mathBlob = blob.slice(
-    mathTableRecord.offset,
-    mathTableRecord.offset + mathTableRecord.length,
-  );
-  const math = await parseMATH(mathBlob, head.unitsPerEm);
 
-  const cffTableRecord = dir.tableRecords['CFF '];
-  if (!cffTableRecord) {
-    throw new Error("No TableRecord for 'CFF ' table");
-  }
-  const cffBlob = blob.slice(
-    cffTableRecord.offset,
-    cffTableRecord.offset + cffTableRecord.length,
-  );
-  const cff = await parseCFF(cffBlob);
+  // The typographic family name (16) if there is one, else the family name
+  // (1).
+  const familyName =
+    name?.getName(16) ?? name?.getName(1) ?? cff?.topDict.FamilyName ?? '';
 
   // The typesetter asks for the same glyphs' metrics many times per render,
   // and working them out means scanning the glyph's whole outline, so keep
@@ -150,13 +168,12 @@ export const parse = async (data: ByteSource | ArrayBuffer): Promise<Font> => {
   const metricsCache = new Map<number, GlyphMetrics>();
 
   const font: Font = {
-    cff: {
-      name: cff.name,
-      topDict: cff.topDict,
-    },
+    ...(cff && { cff }),
+    familyName,
     head,
+    hhea,
     math,
-    getGlyph: cff.getGlyph,
+    getGlyph,
     getGlyphID: (char: string): number => {
       const codePoint = char.codePointAt(0);
       if (!codePoint) {
@@ -171,7 +188,7 @@ export const parse = async (data: ByteSource | ArrayBuffer): Promise<Font> => {
     getGlyphMetrics: (gid: number): GlyphMetrics => {
       let metrics = metricsCache.get(gid);
       if (!metrics) {
-        metrics = getGlyphMetrics(cff.getGlyph(gid));
+        metrics = getGlyphMetrics(getGlyph(gid));
         metricsCache.set(gid, metrics);
       }
       return metrics;

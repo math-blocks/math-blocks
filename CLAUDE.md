@@ -6,6 +6,11 @@
   - `Feature` — new user-facing capability, such as a new editor interaction, a new kind of expression, or a new solver operation.
   - `Task` — internal engineering work with no change to behavior. Refactors, renames, cleanups, performance work, tests, docs, dependency bumps, and milestone plumbing.
 
+## Code comments
+
+- Only put an issue or PR number in a comment that's an explicit `TODO`, in the form `// TODO(#888): min, max, limsup and liminf.` Anywhere else, a ticket number makes readers think there's still work to do. Write the information itself in the comment instead, or put it in a `.md` file in the repo and point the comment at that file.
+- Links to external resources, such as the OpenType spec, are fine.
+
 ## Changesets
 
 - Add a changeset (a Markdown file in `.changeset/`) when a PR changes what a package exports. That includes adding, removing, or changing an export, and changing an existing export so that it uses new code.
