@@ -27,6 +27,10 @@ type Props = {
   readonly renderMode?: Typesetter.RenderMode;
   // Draws this selection, in place of any the user makes.
   readonly selection?: Editor.Selection;
+  // The color to highlight selected math with. By default, it's the page's
+  // ::selection background, where the page sets one, so that the math looks
+  // like selected text, and the system's Highlight color otherwise.
+  readonly selectionColor?: string;
 
   // Whether the user can select the math by dragging across it. Defaults to
   // true. Turn it off for math that's decorative or part of a control.
@@ -109,14 +113,15 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       props.row.children.length > 0;
     const selection =
       props.selection ?? (highlighted ? undefined : userSelection.selection);
-    // What the user selects, the math in a text selection or a selection
-    // inside the math, is highlighted in the page's ::selection color, so that
-    // it looks like selected text. A selection passed as a prop isn't the
-    // user's, e.g. one that marks a step, so it keeps the Highlight color.
-    const userHighlight =
-      props.selection === undefined &&
-      (highlighted || userSelection.selection !== undefined);
-    const highlightColor = useSelectionColor(svgRef, userHighlight);
+    // Any highlight, of the math in a text selection or of a selection inside
+    // the math, is in the selectionColor prop if it's given, or else the
+    // page's ::selection color, so that it looks like selected text.
+    const pageColor = useSelectionColor(
+      svgRef,
+      props.selectionColor === undefined &&
+        (highlighted || selection !== undefined),
+    );
+    const highlightColor = props.selectionColor ?? pageColor;
 
     const context: Typesetter.Context = {
       fontData: fontData,
@@ -134,8 +139,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
     const options = {
       showCursor: props.showCursor,
       debug: true,
-      selectionColor:
-        props.selection === undefined ? highlightColor : undefined,
+      selectionColor: highlightColor,
     };
 
     const scene = Typesetter.typeset(props.row, context, options);

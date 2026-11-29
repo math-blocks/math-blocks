@@ -299,32 +299,58 @@ describe('the highlight’s color', () => {
     expect(fill(container)).toBe('rgba(255, 170, 0, 0.45)');
   });
 
-  test('isn’t the page’s for a selection passed as a prop', () => {
-    // The page sets a color for all of its text, from the start.
+  // Stubs the page's ::selection background for every element, from the
+  // start.
+  const stubPageSelectionColor = (color: string): void => {
     const getComputedStyle = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation(
       (element, pseudoElement) => {
         if (pseudoElement === '::selection') {
           const style = document.createElement('div').style;
-          style.backgroundColor = 'rgba(255, 170, 0, 0.45)';
+          style.backgroundColor = color;
           return style;
         }
         return getComputedStyle(element, pseudoElement);
       },
     );
+  };
 
-    const container = render(
+  const renderWithSelection = (props: MathProps = {}): HTMLElement =>
+    render(
       <FontDataContext.Provider value={fontData}>
         <p>
           <MathRenderer
             row={quadratic}
             selection={Editor.SelectionUtils.selectAll(quadratic)}
+            {...props}
           />
         </p>
       </FontDataContext.Provider>,
     ).container;
 
-    expect(fill(container)).toBe('Highlight');
+  test('is the page’s for a selection passed as a prop too', () => {
+    stubPageSelectionColor('rgba(255, 170, 0, 0.45)');
+
+    const container = renderWithSelection();
+
+    expect(fill(container)).toBe('rgba(255, 170, 0, 0.45)');
+  });
+
+  test('is the selectionColor prop, where it’s given, for a selection passed as a prop', () => {
+    stubPageSelectionColor('rgba(255, 170, 0, 0.45)');
+
+    const container = renderWithSelection({ selectionColor: 'rebeccapurple' });
+
+    expect(fill(container)).toBe('rebeccapurple');
+  });
+
+  test('is the selectionColor prop, where it’s given, for a text selection', () => {
+    const container = renderPage({ selectionColor: 'rebeccapurple' });
+    stubSelectionColor(container, 'rgba(255, 170, 0, 0.45)');
+
+    select(textNode(container, 'Solve'), 0, textNode(container, 'for x'), 3);
+
+    expect(fill(container)).toBe('rebeccapurple');
   });
 });
 
