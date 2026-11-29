@@ -1,7 +1,6 @@
 // Drives a MathEditor from code, through the handle its ref gives, to build
 // the quadratic formula step by step. It shows each call as it runs, so it
-// doubles as documentation for MathEditorHandle. See
-// https://github.com/math-blocks/math-blocks/issues/950.
+// doubles as documentation for MathEditorHandle.
 import * as React from 'react';
 
 import * as Editor from '@math-blocks/editor';
@@ -45,7 +44,8 @@ const styles = {
 
 // Buttons that run steps keep focus where it is when clicked, so the editor
 // stays focused and keeps showing its cursor. MathEditor only draws its cursor
-// while it has focus (see #900).
+// while it has focus.
+// TODO(#900): drop this once MathEditor can show its cursor without focus.
 const keepFocus = (e: React.MouseEvent): void => e.preventDefault();
 
 const EditorApiPage: React.FunctionComponent = () => {
