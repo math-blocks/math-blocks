@@ -297,8 +297,8 @@ const unregister = (id: string): void => {
 const isTransparent = (color: string): boolean =>
   color === '' ||
   color === 'transparent' ||
-  /^\w+\(([^,]*,){3}\s*0(\.0*)?\s*\)$/.test(color) ||
-  /\/\s*0(\.0*)?\s*\)$/.test(color);
+  /^\w+\(([^,]*,){3}\s*0(\.0*)?%?\s*\)$/.test(color) ||
+  /\/\s*0(\.0*)?%?\s*\)$/.test(color);
 
 /**
  * The color that text in `element` is highlighted with when it's selected:

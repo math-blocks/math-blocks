@@ -109,13 +109,14 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       props.row.children.length > 0;
     const selection =
       props.selection ?? (highlighted ? undefined : userSelection.selection);
-    // Whatever's highlighted, the math in a text selection or a selection
+    // What the user selects, the math in a text selection or a selection
     // inside the math, is highlighted in the page's ::selection color, so that
-    // it looks like selected text.
-    const highlightColor = useSelectionColor(
-      svgRef,
-      highlighted || selection !== undefined,
-    );
+    // it looks like selected text. A selection passed as a prop isn't the
+    // user's, e.g. one that marks a step, so it keeps the Highlight color.
+    const userHighlight =
+      props.selection === undefined &&
+      (highlighted || userSelection.selection !== undefined);
+    const highlightColor = useSelectionColor(svgRef, userHighlight);
 
     const context: Typesetter.Context = {
       fontData: fontData,
@@ -133,7 +134,8 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
     const options = {
       showCursor: props.showCursor,
       debug: true,
-      selectionColor: highlightColor,
+      selectionColor:
+        props.selection === undefined ? highlightColor : undefined,
     };
 
     const scene = Typesetter.typeset(props.row, context, options);

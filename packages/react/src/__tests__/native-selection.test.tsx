@@ -298,6 +298,34 @@ describe('the highlight’s color', () => {
     expect(document.getSelection()?.isCollapsed ?? true).toBe(true);
     expect(fill(container)).toBe('rgba(255, 170, 0, 0.45)');
   });
+
+  test('isn’t the page’s for a selection passed as a prop', () => {
+    // The page sets a color for all of its text, from the start.
+    const getComputedStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      (element, pseudoElement) => {
+        if (pseudoElement === '::selection') {
+          const style = document.createElement('div').style;
+          style.backgroundColor = 'rgba(255, 170, 0, 0.45)';
+          return style;
+        }
+        return getComputedStyle(element, pseudoElement);
+      },
+    );
+
+    const container = render(
+      <FontDataContext.Provider value={fontData}>
+        <p>
+          <MathRenderer
+            row={quadratic}
+            selection={Editor.SelectionUtils.selectAll(quadratic)}
+          />
+        </p>
+      </FontDataContext.Provider>,
+    ).container;
+
+    expect(fill(container)).toBe('Highlight');
+  });
 });
 
 describe('selectionColor', () => {
@@ -318,6 +346,8 @@ describe('selectionColor', () => {
     'rgba(0, 0, 0, 0)',
     'rgb(0 0 0 / 0)',
     'rgba(255, 170, 0, 0.0)',
+    'rgb(0 0 0 / 0%)',
+    'rgba(0, 0, 0, 0%)',
   ])('a transparent background, %j, means the page sets none', (color) => {
     expect(withSelectionBackground(color)).toBe('Highlight');
   });
@@ -329,6 +359,7 @@ describe('selectionColor', () => {
     'rgba(255, 170, 0, 0.45)',
     'rgb(255 170 0 / 0.5)',
     'rgba(0, 0, 0, 0.05)',
+    'rgb(0 0 0 / 50%)',
   ])('any other background, %j, is the page’s', (color) => {
     expect(withSelectionBackground(color)).toBe(color);
   });
