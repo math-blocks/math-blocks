@@ -1,15 +1,9 @@
 import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
-
 import { fromArrayBuffer } from '../byte-source';
-import type { ByteSource } from '../byte-source';
 import {
   createVariableGlyphs,
   interpolateUntouched,
 } from '../glyph-variations';
-import type { VariableGlyphs } from '../glyph-variations';
-import { parseDirectory } from '../parser';
 import type { Path } from '../tables/cff-types';
 import type { GlyphData, GlyphPoint } from '../tables/glyf';
 import {
@@ -17,13 +11,7 @@ import {
   readPackedDeltas,
   readPackedOutlinePointIndices,
 } from '../tables/gvar';
-import { parseHhea } from '../tables/hhea';
-import { parseHmtx } from '../tables/hmtx';
-import { parseLoca } from '../tables/loca';
-import { parseMaxp } from '../tables/maxp';
-import { ASSETS } from '../test-util';
-import { createTrueTypeGlyphs } from '../truetype-glyphs';
-import type { TrueTypeGlyphs } from '../truetype-glyphs';
+import { loadVariableGlyphs } from '../test-util';
 import { Writer } from './binary-writer';
 import { glyphRowsToSvg } from './glyph-svg';
 
@@ -31,38 +19,7 @@ import { glyphRowsToSvg } from './glyph-svg';
 const PENNSTANDER = 'PennstanderMathVF.ttf';
 const SOMERVILLE = 'SomervilleMathVF.ttf';
 
-const load = async (
-  file: string,
-): Promise<{ glyphs: TrueTypeGlyphs; variable: VariableGlyphs }> => {
-  const buffer = fs.readFileSync(path.join(ASSETS, file));
-  const blob = fromArrayBuffer(
-    buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.length),
-  );
-  const dir = await parseDirectory(blob);
-  const table = (tag: string): ByteSource => {
-    const record = dir.tableRecords[tag];
-    return blob.slice(record.offset, record.offset + record.length);
-  };
-  const { numGlyphs } = await parseMaxp(table('maxp'));
-  const hhea = await parseHhea(table('hhea'));
-  const indexToLocFormat = new DataView(
-    await table('head').arrayBuffer(),
-  ).getInt16(50);
-  const hmtx = await parseHmtx(table('hmtx'), hhea.numberOfHMetrics, numGlyphs);
-  const glyphs = createTrueTypeGlyphs(
-    new DataView(await table('glyf').arrayBuffer()),
-    await parseLoca(table('loca'), indexToLocFormat, numGlyphs),
-    hmtx,
-  );
-  return {
-    glyphs,
-    variable: createVariableGlyphs(
-      glyphs.getGlyphData,
-      hmtx,
-      await parseGvar(table('gvar')),
-    ),
-  };
-};
+const load = loadVariableGlyphs;
 
 const point = (x: number, y: number): GlyphPoint => ({ x, y, onCurve: true });
 
