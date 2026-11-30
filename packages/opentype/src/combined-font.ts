@@ -2,6 +2,7 @@ import { GlyphGroupNotLoadedError, GlyphNotFoundError } from './errors';
 import { glyphGroups, getGlyphGroup } from './glyph-groups';
 
 import type { Font, GlyphMetrics } from './types';
+import { isSameLocation } from './util';
 import type { Glyph } from './tables/cff-types';
 import type { GlyphConstruction, MathVariants } from './tables/math-types';
 
@@ -108,7 +109,9 @@ const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
   // TODO(#1041): give a variable font's combined font at other locations,
   // built from every subset at the location.
   const atLocation = (location: Readonly<Record<string, number>>): Font => {
-    if (base.atLocation(location) !== base) {
+    // Compare locations, not fonts: base.atLocation can build a new font for
+    // base's own location once base has left its location cache.
+    if (!isSameLocation(base.atLocation(location).location, base.location)) {
       throw new Error("A combined font can't be moved to another location yet");
     }
     return font;
