@@ -17,6 +17,7 @@ import type { Font, FontVariationAxis } from '../types';
 import { isSameLocation, LOCATION_CACHE_SIZE } from '../util';
 import { substituteMathGlyphs } from '../variable-font';
 import { Writer } from './binary-writer';
+import { glyphRowsToSvg } from './glyph-svg';
 
 // Two variable math fonts. See assets/README.md.
 const PENNSTANDER = 'PennstanderMathVF.ttf';
@@ -1144,5 +1145,50 @@ describe('isSameLocation', () => {
     expect(isSameLocation({ wght: 400 }, { wght: 700 })).toBe(false);
     expect(isSameLocation({ wght: 400 }, { wght: 400, MLNT: 0 })).toBe(false);
     expect(isSameLocation({ wght: 400 }, { MLNT: 400 })).toBe(false);
+  });
+});
+
+// The named instances drawn through atLocation, as SVG files that GitHub
+// shows as images. Unlike gvar-*.svg, which uses normalized coordinates,
+// these go through user coordinates and avar, as an app's would. The
+// fontTools comparisons above are what check the outlines.
+describe('SVG snapshots of named instances', () => {
+  test.each([
+    {
+      file: PENNSTANDER,
+      name: 'pennstander-math',
+      chars: ['x', '𝑎', '(', '∫', '2'],
+      // All nine.
+      pick: () => true,
+    },
+    {
+      file: SOMERVILLE,
+      name: 'somerville-math',
+      chars: ['x', 'g', 'K', '6', '↔'],
+      // One per optical size, plus Regular's Bold and Black.
+      pick: (instanceName: string) =>
+        !instanceName.includes(' ') ||
+        instanceName === 'Regular Bold' ||
+        instanceName === 'Regular Black',
+    },
+  ])('$file', async ({ file, name, chars, pick }) => {
+    const font = await parseAsset(file);
+    const fontSize = font.head.unitsPerEm * 0.06;
+    const rows = font.namedInstances
+      .filter((instance) => instance.name !== null && pick(instance.name))
+      .map((instance) => {
+        const located = font.atLocation(instance.location);
+        return {
+          label: instance.name ?? '',
+          glyphs: chars.map((char) =>
+            located.getGlyph(located.getGlyphID(char)),
+          ),
+        };
+      });
+    const labelWidth =
+      Math.max(...rows.map((row) => row.label.length)) * fontSize * 0.55;
+    await expect(
+      glyphRowsToSvg(rows, { labelWidth, fontSize }),
+    ).toMatchFileSnapshot(`__snapshots__/named-instances-${name}.svg`);
   });
 });
