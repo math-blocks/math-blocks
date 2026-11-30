@@ -1154,6 +1154,28 @@ describe('combined fonts', () => {
     expect(font.atLocation({}).location).toEqual(pennstander.location);
   });
 
+  test('return the font they were moved from when moved back', async () => {
+    const font = combineFonts({ base: await parseAsset(PENNSTANDER) });
+    const bold = font.atLocation({ wght: 700 });
+    expect(bold.atLocation({})).toBe(font);
+    expect(bold.atLocation({ wght: 300 })).toBe(font.atLocation({ wght: 300 }));
+    expect(bold.atLocation({ wght: 700 })).toBe(bold);
+  });
+
+  test('keep the most recently used locations', async () => {
+    const font = combineFonts({ base: await parseAsset(PENNSTANDER) });
+    const first = font.atLocation({ wght: 200 });
+    const second = font.atLocation({ wght: 201 });
+    for (let i = 2; i < LOCATION_CACHE_SIZE; i++) {
+      font.atLocation({ wght: 200 + i });
+    }
+    // Using the first again makes the second the least recent.
+    expect(font.atLocation({ wght: 200 })).toBe(first);
+    font.atLocation({ wght: 300 });
+    expect(font.atLocation({ wght: 200 })).toBe(first);
+    expect(font.atLocation({ wght: 201 })).not.toBe(second);
+  });
+
   test('of static fonts return themselves', async () => {
     const font = combineFonts({ base: await loadFont('STIX2Math.otf') });
     expect(font.atLocation({ wght: 700 })).toBe(font);
