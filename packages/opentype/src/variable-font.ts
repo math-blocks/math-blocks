@@ -23,7 +23,7 @@ import type {
   FontVariationAxis,
   GlyphMetrics,
 } from './types';
-import { getGlyphMetrics, LOCATION_CACHE_SIZE } from './util';
+import { createLocationCache, getGlyphMetrics } from './util';
 import { normalizeAxisValue, normalizeCoordinates } from './variations';
 
 /** What parse() has read from a variable font, at its default location. */
@@ -253,7 +253,7 @@ export const createVariableFont = async (
     pickDefaultLocation(variationAxes, namedInstances, weightClass),
   );
   const defaultKey = keyOf(defaultLocation);
-  const cache = new Map<string, Font>();
+  const cache = createLocationCache<Font>();
 
   const create = (location: Location): Font => {
     const coords = normalizeCoordinates(fvar, avar, location);
@@ -314,17 +314,7 @@ export const createVariableFont = async (
     if (key === defaultKey) {
       return defaultFont;
     }
-    let font = cache.get(key);
-    if (font) {
-      cache.delete(key);
-    } else {
-      font = create(resolved);
-      if (cache.size === LOCATION_CACHE_SIZE) {
-        cache.delete(cache.keys().next().value as string);
-      }
-    }
-    cache.set(key, font);
-    return font;
+    return cache.get(key, () => create(resolved));
   }
   return defaultFont;
 };

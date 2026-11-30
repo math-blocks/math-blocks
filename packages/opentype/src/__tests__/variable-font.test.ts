@@ -8,13 +8,14 @@ import type { GlyphConstruction } from '../tables/math-types';
 import {
   atDefaultLocation,
   loadFont,
+  loadVariableGlyphs,
   readAsset,
   withoutTable,
   withTable,
   withTableLength,
 } from '../test-util';
 import type { Font, FontNamedInstance, FontVariationAxis } from '../types';
-import { LOCATION_CACHE_SIZE } from '../util';
+import { isSameLocation, LOCATION_CACHE_SIZE } from '../util';
 import { pickDefaultLocation, substituteMathGlyphs } from '../variable-font';
 import { Writer } from './binary-writer';
 
@@ -1004,14 +1005,24 @@ describe('atLocation', () => {
     expect(font.atLocation({})).toBe(font);
   });
 
-  test('varies glyphs and MATH values only away from the default location', async () => {
+  test('varies glyphs at the default location where avar moves it, and MATH values only away from it', async () => {
     const font = await parseAsset(PENNSTANDER);
     const defaults = atDefaultLocation(font);
     expect(defaults.location).toEqual({ wght: 100, MWGT: 0, MLNT: 0 });
-    // Pennstander's avar 2 moves MWGT at the default location, so its
-    // normalized coordinates aren't all 0 there.
+    // Pennstander's avar 2 maps the default location's MWGT to 0.25, so its
+    // normalized coordinates aren't all 0 there. With fontTools:
+    //   font['avar'].renormalizeLocation({'wght': 0, 'MWGT': 0, 'MLNT': 0},
+    //       font, dropZeroes=False)  # {'wght': 0, 'MWGT': 0.25, 'MLNT': 0}
+    // That changes the math bold sans digits, such as 𝟬 (glyph 2369), but
+    // not x (glyph 2076).
     expect(defaults.getGlyph(2076)).not.toBe(font.getGlyph(2076));
-    expect(defaults.getGlyph(2076)).toBe(defaults.getGlyph(2076));
+    const { glyphs } = await loadVariableGlyphs(PENNSTANDER);
+    expect(summarize(defaults.getGlyph(2369).path)).not.toEqual(
+      summarize(glyphs.getGlyph(2369).path),
+    );
+    expect(summarize(defaults.getGlyph(2076).path)).toEqual(
+      summarize(glyphs.getGlyph(2076).path),
+    );
 
     const somerville = atDefaultLocation(await parseAsset(SOMERVILLE));
     // At its default location, glyphs are the default ones, and so is MATH
@@ -1241,9 +1252,57 @@ describe('combined fonts', () => {
     expect(font.atLocation({ wght: 100 })).toBe(again);
   });
 
+  test("stay at their base subset's location after it leaves the location cache", async () => {
+    const pennstander = await parseAsset(PENNSTANDER);
+    const bold = pennstander.atLocation({ wght: 700 });
+    const font = combineFonts({ base: bold });
+    for (let i = 0; i <= LOCATION_CACHE_SIZE; i++) {
+      pennstander.atLocation({ wght: 200 + i });
+    }
+    expect(pennstander.atLocation({ wght: 700 })).not.toBe(bold);
+    expect(font.atLocation({ wght: 700 })).toBe(font);
+    // Axes left out take the font's default values, not this font's, as for
+    // any font, so this is another location.
+    expect(font.atLocation({}).location).toEqual(pennstander.location);
+  });
+
+  test('return the font they were moved from when moved back', async () => {
+    const font = combineFonts({ base: await parseAsset(PENNSTANDER) });
+    const bold = font.atLocation({ wght: 700 });
+    expect(bold.atLocation({})).toBe(font);
+    expect(bold.atLocation({ wght: 300 })).toBe(font.atLocation({ wght: 300 }));
+    expect(bold.atLocation({ wght: 700 })).toBe(bold);
+  });
+
+  test('keep the most recently used locations', async () => {
+    const font = combineFonts({ base: await parseAsset(PENNSTANDER) });
+    const first = font.atLocation({ wght: 200 });
+    const second = font.atLocation({ wght: 201 });
+    for (let i = 2; i < LOCATION_CACHE_SIZE; i++) {
+      font.atLocation({ wght: 200 + i });
+    }
+    // Using the first again makes the second the least recent.
+    expect(font.atLocation({ wght: 200 })).toBe(first);
+    font.atLocation({ wght: 300 });
+    expect(font.atLocation({ wght: 200 })).toBe(first);
+    expect(font.atLocation({ wght: 201 })).not.toBe(second);
+  });
+
   test('of static fonts return themselves', async () => {
     const font = combineFonts({ base: await loadFont('STIX2Math.otf') });
     expect(font.atLocation({ wght: 700 })).toBe(font);
     expect(font.location).toEqual({});
+  });
+});
+
+describe('isSameLocation', () => {
+  test('compares every axis, in any order', () => {
+    expect(isSameLocation({}, {})).toBe(true);
+    expect(isSameLocation({ wght: 400, MLNT: 0 }, { MLNT: 0, wght: 400 })).toBe(
+      true,
+    );
+    expect(isSameLocation({ wght: 400 }, { wght: 700 })).toBe(false);
+    expect(isSameLocation({ wght: 400 }, { wght: 400, MLNT: 0 })).toBe(false);
+    expect(isSameLocation({ wght: 400 }, { MLNT: 400 })).toBe(false);
   });
 });
