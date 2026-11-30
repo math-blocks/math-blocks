@@ -22,7 +22,7 @@ packages/opentype/src/__tests__/subsets.test.ts.
 
 Usage:
     pip install -r scripts/requirements.txt
-    python3 scripts/test_subset_fonts.py
+    python3 scripts/subset_fonts_test.py
 """
 
 import importlib.util

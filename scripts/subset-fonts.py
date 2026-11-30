@@ -26,7 +26,7 @@ Variable fonts (those with an fvar table) keep everything that varies their
 glyphs and MATH values: fvar, avar, gvar, HVAR and STAT, GDEF (whose item
 variation store holds the MATH value deltas), and GSUB with only the rvrn
 feature, whose feature variations swap glyph designs over parts of the axes.
-Static fonts drop GSUB and GDEF, as before. scripts/test_subset_fonts.py checks
+Static fonts drop GSUB and GDEF, as before. scripts/subset_fonts_test.py checks
 the variable fonts' subsets against the originals.
 
 The subsets are modified versions of the original fonts, so they're renamed
