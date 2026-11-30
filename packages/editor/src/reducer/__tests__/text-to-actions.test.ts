@@ -2,7 +2,7 @@ import * as b from '../../char/builders';
 import { toEqualEditorNode } from '../../test-util';
 import { getReducer } from '../reducer';
 import * as SelectionUtils from '../selection-utils';
-import { textToActions } from '../text-to-actions';
+import { charToAction, textToActions } from '../text-to-actions';
 
 import type { State } from '../types';
 
@@ -109,5 +109,20 @@ describe('textToActions', () => {
       ]),
     );
     expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 6));
+  });
+});
+
+describe('charToAction', () => {
+  it.each([
+    ['x', { type: 'InsertChar', char: 'x' }],
+    ['-', { type: 'InsertChar', char: '\u2212' }],
+    ['*', { type: 'InsertChar', char: '\u00B7' }],
+    ['(', { type: 'Parens', char: '(' }],
+    ['|', { type: 'Parens', char: '|' }],
+    ['\\', { type: 'Backslash' }],
+    [' ', { type: 'Space' }],
+    ['/', { type: 'InsertChar', char: '/' }],
+  ])('maps %j to the action typing it does', (char, action) => {
+    expect(charToAction(char)).toEqual(action);
   });
 });
