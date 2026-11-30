@@ -82,6 +82,10 @@ export type Action =
   | { readonly type: 'ArrowUp' }
   | { readonly type: 'ArrowDown' }
   | { readonly type: 'Backspace' }
+  // Delete forward, like the Delete key: the selection, the char after the
+  // cursor, or, at the end of a part such as a numerator, the node around it
+  // (keeping its contents). Before another node, it moves into it.
+  | { readonly type: 'Delete' }
   | { readonly type: 'Subscript' }
   | { readonly type: 'Superscript' }
   | {
