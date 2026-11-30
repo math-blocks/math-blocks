@@ -1,0 +1,4 @@
+*.wasm
+out/
+target-names/
+target/

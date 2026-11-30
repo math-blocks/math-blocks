@@ -1,0 +1,32 @@
+[package]
+name = "port-slice"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[features]
+default = []
+# Allocator variants (pick at most one; neither = dlmalloc, which is what
+# Rust's std uses on wasm32-unknown-unknown).
+talc = ["dep:talc"]
+bump = []
+# Use core's str::parse::<f64> for CFF real operands (to measure its cost).
+corefloat = []
+# Replace the raw C exports with a wasm-bindgen API (to compare JS glue).
+bindgen = ["dep:wasm-bindgen"]
+
+[dependencies]
+wasm-bindgen = { version = "=0.2.130", optional = true, default-features = false }
+dlmalloc = { version = "0.2", features = ["global"] }
+talc = { version = "4", optional = true, default-features = false, features = ["lock_api"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

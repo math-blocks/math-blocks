@@ -1,0 +1,30 @@
+== STIX2Math
+paths: 5543/5543 glyphs match JS; cmap mismatches: 0
+JS parse (incl. MATH, eager tables)          4.90 ms
+port parse (copy into wasm + parse)          0.62 ms
+ttf-parser parse (copy into wasm + parse)    0.75 ms
+JS outline all 5543 glyphs (fresh font, no cache) 62.24 ms
+port outline all glyphs -> Command[]         13.97 ms
+ttf-parser outline all glyphs -> Command[]   20.07 ms
+port outline all glyphs -> SVG string        14.91 ms
+wasm memory after tests (port / ttfp): 18560 KiB / 18560 KiB
+== latinmodern-math
+paths: 4802/4802 glyphs match JS; cmap mismatches: 0
+JS parse (incl. MATH, eager tables)          2.48 ms
+port parse (copy into wasm + parse)          0.59 ms
+ttf-parser parse (copy into wasm + parse)    0.64 ms
+JS outline all 4802 glyphs (fresh font, no cache) 37.61 ms
+port outline all glyphs -> Command[]         11.52 ms
+ttf-parser outline all glyphs -> Command[]   20.45 ms
+port outline all glyphs -> SVG string        17.71 ms
+wasm memory after tests (port / ttfp): 17216 KiB / 17216 KiB
+== texgyrepagella-math
+paths: 4246/4246 glyphs match JS; cmap mismatches: 0
+JS parse (incl. MATH, eager tables)          1.78 ms
+port parse (copy into wasm + parse)          0.57 ms
+ttf-parser parse (copy into wasm + parse)    0.45 ms
+JS outline all 4246 glyphs (fresh font, no cache) 39.32 ms
+port outline all glyphs -> Command[]         9.60 ms
+ttf-parser outline all glyphs -> Command[]   15.00 ms
+port outline all glyphs -> SVG string        13.73 ms
+wasm memory after tests (port / ttfp): 14528 KiB / 14528 KiB

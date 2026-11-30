@@ -1,0 +1,28 @@
+ Shallow Bytes │ Shallow % │ Item
+───────────────┼───────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────
+          3867 ┊    16.38% ┊ data segment ".rodata"
+          2917 ┊    12.36% ┊ <port_slice[9797039dcaeec9e0]::Interp>::run
+          2039 ┊     8.64% ┊ font_parse
+          1764 ┊     7.47% ┊ port_slice[9797039dcaeec9e0]::parse_dict
+          1549 ┊     6.56% ┊ <talc[1ad085dd392e6863]::talc::Talc<talc[1ad085dd392e6863]::oom_handler::WasmHandler>>::malloc
+           876 ┊     3.71% ┊ <alloc[46d95d5090e9754d]::raw_vec::RawVecInner>::grow_amortized
+           804 ┊     3.41% ┊ font_glyph_index
+           530 ┊     2.25% ┊ font_glyph_name
+           349 ┊     1.48% ┊ <port_slice[9797039dcaeec9e0]::Index>::parse
+           342 ┊     1.45% ┊ <port_slice[9797039dcaeec9e0]::Interp>::alt_curves
+           278 ┊     1.18% ┊ font_outline
+           253 ┊     1.07% ┊ port_slice[9797039dcaeec9e0]::find_table
+           218 ┊     0.92% ┊ <port_slice[9797039dcaeec9e0]::Index>::get
+           185 ┊     0.78% ┊ <port_slice[9797039dcaeec9e0]::Interp>::curve_to
+           156 ┊     0.66% ┊ <port_slice[9797039dcaeec9e0]::Interp>::take_width
+           152 ┊     0.64% ┊ <alloc[46d95d5090e9754d]::vec::Vec<f32>>::extend_from_slice
+           152 ┊     0.64% ┊ <talc[1ad085dd392e6863]::talc::Talc<talc[1ad085dd392e6863]::oom_handler::WasmHandler>>::register_gap
+           141 ┊     0.60% ┊ <port_slice[9797039dcaeec9e0]::Interp>::move_to
+           119 ┊     0.50% ┊ port_slice[9797039dcaeec9e0]::uoff
+           116 ┊     0.49% ┊ <port_slice[9797039dcaeec9e0]::Interp>::line_to
+           108 ┊     0.46% ┊ font_advance
+            86 ┊     0.36% ┊ port_slice[9797039dcaeec9e0]::u32_at
+            83 ┊     0.35% ┊ <talc[1ad085dd392e6863]::talc::Talc<talc[1ad085dd392e6863]::oom_handler::WasmHandler>>::deregister_gap
+            83 ┊     0.35% ┊ <alloc[46d95d5090e9754d]::raw_vec::RawVec<f32>>::grow_one
+          1425 ┊     6.04% ┊ ... and 68 more.
+         23601 ┊   100.00% ┊ Σ [98 Total Rows]

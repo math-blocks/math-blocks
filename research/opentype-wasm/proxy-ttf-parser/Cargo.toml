@@ -1,0 +1,32 @@
+[package]
+name = "proxy-ttf-parser"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[features]
+default = []
+# Allocator variants (pick at most one; neither = dlmalloc, which is what
+# Rust's std uses on wasm32-unknown-unknown).
+talc = ["dep:talc"]
+bump = []
+# Extra API surface beyond the base set.
+gsub = []
+vars = ["ttf-parser/variable-fonts"]
+
+[dependencies]
+# ttf-parser keeps MATH behind "opentype-layout" (with GDEF/GPOS/GSUB).
+ttf-parser = { version = "0.25", default-features = false, features = ["no-std-float", "opentype-layout"] }
+dlmalloc = { version = "0.2", features = ["global"] }
+talc = { version = "4", optional = true, default-features = false, features = ["lock_api"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

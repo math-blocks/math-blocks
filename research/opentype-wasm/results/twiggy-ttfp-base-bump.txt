@@ -1,0 +1,28 @@
+ Shallow Bytes │ Shallow % │ Item
+───────────────┼───────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+         13989 ┊    13.41% ┊ font_parse
+         12873 ┊    12.34% ┊ data segment ".rodata"
+          7069 ┊     6.78% ┊ ttf_parser[a18afce94fff496]::tables::cff::cff1::_parse_char_string
+          3861 ┊     3.70% ┊ <f64 as core[7d5f0a2ba6a62c33]::str::traits::FromStr>::from_str
+          3336 ┊     3.20% ┊ ttf_parser[a18afce94fff496]::tables::glyf::outline_impl
+          3042 ┊     2.92% ┊ font_glyph_index
+          1736 ┊     1.66% ┊ math_constants
+          1376 ┊     1.32% ┊ <ttf_parser[a18afce94fff496]::tables::cff::dict::DictionaryParser>::parse_operands
+          1326 ┊     1.27% ┊ math_variants
+           983 ┊     0.94% ┊ <ttf_parser[a18afce94fff496]::Face>::outline_glyph
+           925 ┊     0.89% ┊ math_kern
+           762 ┊     0.73% ┊ ttf_parser[a18afce94fff496]::tables::cff::cff1::seac_code_to_glyph_id
+           724 ┊     0.69% ┊ <core[7d5f0a2ba6a62c33]::option::Option<&[u8]>>::and_then::<ttf_parser[a18afce94fff496]::ggg::layout_table::LayoutTable, <ttf_parser[a18afce94fff496]::ggg::layout_table::LayoutTable>::parse>
+           563 ┊     0.54% ┊ <core[7d5f0a2ba6a62c33]::num::imp::dec2flt::decimal_seq::DecimalSeq>::left_shift
+           533 ┊     0.51% ┊ <core[7d5f0a2ba6a62c33]::num::imp::dec2flt::decimal_seq::DecimalSeq>::right_shift
+           470 ┊     0.45% ┊ core[7d5f0a2ba6a62c33]::num::imp::dec2flt::lemire::compute_float::<f64>
+           461 ┊     0.44% ┊ <ttf_parser[a18afce94fff496]::ggg::Coverage>::get
+           405 ┊     0.39% ┊ <ttf_parser[a18afce94fff496]::parser::Stream as ttf_parser[a18afce94fff496]::tables::math::StreamExt>::parse_at_offset16::<ttf_parser[a18afce94fff496]::ggg::Coverage>
+           404 ┊     0.39% ┊ <ttf_parser[a18afce94fff496]::tables::cff::dict::DictionaryParser>::parse_next
+           377 ┊     0.36% ┊ <ttf_parser[a18afce94fff496]::tables::math::MathValueRecord>::get
+           374 ┊     0.36% ┊ ttf_parser[a18afce94fff496]::tables::cff::cff1::parse_private_dict
+           362 ┊     0.35% ┊ math_glyph_info
+           359 ┊     0.34% ┊ <ttf_parser[a18afce94fff496]::ggg::ClassDefinition>::parse
+           351 ┊     0.34% ┊ <ttf_parser[a18afce94fff496]::tables::cff::index::VarOffsets>::get
+         12526 ┊    12.01% ┊ ... and 170 more.
+        104288 ┊   100.00% ┊ Σ [200 Total Rows]

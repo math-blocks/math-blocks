@@ -1,0 +1,38 @@
+ Shallow Bytes │ Shallow % │ Item
+───────────────┼───────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+         17678 ┊    12.02% ┊ <ttf_parser[415bfa1568825d5b]::Face>::parse_tables
+         12889 ┊     8.76% ┊ data segment ".rodata"
+          4465 ┊     3.04% ┊ gsub_single
+          3861 ┊     2.63% ┊ <f64 as core[7d5f0a2ba6a62c33]::str::traits::FromStr>::from_str
+          3241 ┊     2.20% ┊ font_parse
+          3188 ┊     2.17% ┊ ttf_parser[415bfa1568825d5b]::tables::glyf::outline_impl
+          3143 ┊     2.14% ┊ ttf_parser[415bfa1568825d5b]::tables::cff::cff1::_parse_char_string
+          3042 ┊     2.07% ┊ font_glyph_index
+          2886 ┊     1.96% ┊ ttf_parser[415bfa1568825d5b]::tables::gvar::outline_var_impl
+          2034 ┊     1.38% ┊ <ttf_parser[415bfa1568825d5b]::tables::gvar::Table>::parse_variation_data
+          1810 ┊     1.23% ┊ ttf_parser[415bfa1568825d5b]::tables::cff::cff2::_parse_char_string
+          1762 ┊     1.20% ┊ <ttf_parser[415bfa1568825d5b]::Face>::outline_glyph
+          1737 ┊     1.18% ┊ math_constants
+          1460 ┊     0.99% ┊ font_advance
+          1348 ┊     0.92% ┊ <ttf_parser[415bfa1568825d5b]::tables::cff::dict::DictionaryParser>::parse_operands
+          1337 ┊     0.91% ┊ <talc[1ad085dd392e6863]::talc::Talc<talc[1ad085dd392e6863]::oom_handler::WasmHandler>>::malloc
+          1335 ┊     0.91% ┊ font_set_variation
+          1293 ┊     0.88% ┊ math_variants
+          1034 ┊     0.70% ┊ <core[7d5f0a2ba6a62c33]::option::Option<&[u8]>>::and_then::<ttf_parser[415bfa1568825d5b]::ggg::layout_table::LayoutTable, <ttf_parser[415bfa1568825d5b]::ggg::layout_table::LayoutTable>::parse>
+          1010 ┊     0.69% ┊ ttf_parser[415bfa1568825d5b]::tables::gvar::infer_deltas
+           927 ┊     0.63% ┊ math_kern
+           876 ┊     0.60% ┊ <alloc[46d95d5090e9754d]::raw_vec::RawVecInner>::grow_amortized
+           762 ┊     0.52% ┊ ttf_parser[415bfa1568825d5b]::tables::cff::cff1::seac_code_to_glyph_id
+           759 ┊     0.52% ┊ <ttf_parser[415bfa1568825d5b]::tables::glyf::CompositeGlyphIter as core[7d5f0a2ba6a62c33]::iter::traits::iterator::Iterator>::next
+           734 ┊     0.50% ┊ <ttf_parser[415bfa1568825d5b]::var_store::ItemVariationStore>::parse_delta
+           689 ┊     0.47% ┊ ttf_parser[415bfa1568825d5b]::tables::glyf::parse_simple_outline
+           563 ┊     0.38% ┊ <core[7d5f0a2ba6a62c33]::num::imp::dec2flt::decimal_seq::DecimalSeq>::left_shift
+           533 ┊     0.36% ┊ <core[7d5f0a2ba6a62c33]::num::imp::dec2flt::decimal_seq::DecimalSeq>::right_shift
+           470 ┊     0.32% ┊ core[7d5f0a2ba6a62c33]::num::imp::dec2flt::lemire::compute_float::<f64>
+           461 ┊     0.31% ┊ <ttf_parser[415bfa1568825d5b]::ggg::Coverage>::get
+           448 ┊     0.30% ┊ <ttf_parser[415bfa1568825d5b]::tables::glyf::GlyphPointsIter as core[7d5f0a2ba6a62c33]::iter::traits::iterator::Iterator>::next
+           434 ┊     0.30% ┊ <ttf_parser[415bfa1568825d5b]::var_store::ItemVariationStore>::parse
+           431 ┊     0.29% ┊ <ttf_parser[415bfa1568825d5b]::var_store::VariationRegionList>::evaluate_region
+           412 ┊     0.28% ┊ <ttf_parser[415bfa1568825d5b]::tables::cff::charstring::CharStringParser>::parse_vh_curve_to
+         25874 ┊    17.59% ┊ ... and 244 more.
+        147070 ┊   100.00% ┊ Σ [284 Total Rows]
