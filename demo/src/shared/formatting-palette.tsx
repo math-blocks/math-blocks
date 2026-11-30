@@ -1,32 +1,28 @@
 import * as React from 'react';
 
-import type { MathEditorHandle } from '@math-blocks/react';
+import { getFocusedEditor } from '@math-blocks/react';
 
-type Props = {
-  // The editor to format: the ref passed to its MathEditor.
-  readonly editor: React.RefObject<MathEditorHandle | null>;
-};
-
-// Colors, cancels and uncancels the selection in `editor`, through its handle.
+// Colors, cancels and uncancels the selection in whichever editor has focus.
+// Each control keeps focus in the editor on mousedown.
 // TODO: determine the color based on the current selection
-const FormattingPalette: React.FC<Props> = ({ editor }) => {
+const FormattingPalette: React.FC = () => {
   return (
     <div>
       <input
         type="color"
         onChange={(e) =>
-          editor.current?.apply({ type: 'Color', color: e.target.value })
+          getFocusedEditor()?.apply({ type: 'Color', color: e.target.value })
         }
         onMouseDown={(e) => e.preventDefault()}
       />
       <button
-        onClick={() => editor.current?.apply({ type: 'Cancel' })}
+        onClick={() => getFocusedEditor()?.apply({ type: 'Cancel' })}
         onMouseDown={(e) => e.preventDefault()}
       >
         Cancel
       </button>
       <button
-        onClick={() => editor.current?.apply({ type: 'Uncancel' })}
+        onClick={() => getFocusedEditor()?.apply({ type: 'Uncancel' })}
         onMouseDown={(e) => e.preventDefault()}
       >
         Uncancel

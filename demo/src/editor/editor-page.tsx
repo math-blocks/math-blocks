@@ -6,7 +6,6 @@ import {
   FontDataContext,
   getShortcuts,
 } from '@math-blocks/react';
-import type { MathEditorHandle } from '@math-blocks/react';
 import * as Editor from '@math-blocks/editor';
 import { RadicalDegreeAlgorithm } from '@math-blocks/typesetter';
 
@@ -43,7 +42,6 @@ const ShortcutList: React.FunctionComponent = () => (
 );
 
 const EditorPage: React.FunctionComponent = () => {
-  const editorRef = React.useRef<MathEditorHandle>(null);
   const [fontIndex, setFontIndex] = React.useState<number>(0);
   // Only the selected font is loaded.
   const fontData = useFont(FONTS[fontIndex].folder);
@@ -74,14 +72,13 @@ const EditorPage: React.FunctionComponent = () => {
     <FontDataContext.Provider value={fontData}>
       <HStack>
         <VStack>
-          <FormattingPalette editor={editorRef} />
+          <FormattingPalette />
           {/* <EditingPanel /> */}
           <div style={{ height: 8 }} />
-          <MathKeypad editor={editorRef} />
+          <MathKeypad />
         </VStack>
         <VStack>
           <MathEditor
-            ref={editorRef}
             fontSize={fontSize}
             readonly={false}
             row={math}

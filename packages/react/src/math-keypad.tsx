@@ -5,6 +5,7 @@ import type * as Editor from '@math-blocks/editor';
 import styles from './keypad.module.css';
 
 import type { MathEditorHandle } from './editor-handle';
+import { getFocusedEditor } from './focused-editor';
 
 type CharButton = {
   readonly char: string;
@@ -47,16 +48,24 @@ const buttons: readonly CharButton[] = [
 
 type Props = {
   /**
-   * The editor the keys type into: the ref passed to its `MathEditor`. The
-   * keypad calls the editor's handle directly, so it only changes that editor,
-   * and the editor doesn't need focus.
+   * The editor the keys type into: the ref passed to its `MathEditor`. With
+   * it, the keypad only changes that editor, and the editor doesn't need
+   * focus. Leave it out to type into whichever editor has focus.
    */
-  readonly editor: React.RefObject<MathEditorHandle | null>;
+  readonly editor?: React.RefObject<MathEditorHandle | null>;
 };
 
 /**
  * Buttons for symbols that aren't on a keyboard, and for building matrices.
- * Pass it the same ref as a `MathEditor`:
+ * By default the keys type into whichever `MathEditor` has focus, so one
+ * keypad serves every editor on the page:
+ *
+ * ```tsx
+ * <MathKeypad />
+ * ```
+ *
+ * Clicking a key doesn't take focus from the editor. To tie the keypad to one
+ * editor instead, pass it the same ref as that `MathEditor`:
  *
  * ```tsx
  * const editorRef = useRef<MathEditorHandle>(null);
@@ -65,16 +74,20 @@ type Props = {
  * ```
  */
 const MathKeypad = ({ editor }: Props): React.ReactNode => {
+  // Looked up on each click, since focus moves between editors.
+  const target = (): MathEditorHandle | null =>
+    editor ? editor.current : getFocusedEditor();
+
   const handleClick = (button: CharButton): void => {
     if (button.char === SQRT) {
-      editor.current?.run('insertSqrt');
+      target()?.run('insertSqrt');
     } else {
-      editor.current?.insert(button.char);
+      target()?.insert(button.char);
     }
   };
 
   const handleMatrixClick = (action: MatrixAction): void => {
-    editor.current?.apply(action);
+    target()?.apply(action);
   };
 
   return (
