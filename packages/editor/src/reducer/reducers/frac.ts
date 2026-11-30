@@ -53,7 +53,13 @@ export const frac = (state: State): State => {
 
   index++; // correct index
 
-  if (index !== focus.offset) {
+  // With nothing before the cursor to take as the numerator, e.g. at the start
+  // of a row or right after '=', start === end: this inserts an empty fraction
+  // and puts the cursor in its numerator instead of its denominator.
+  if (
+    focusRow?.type === 'row' &&
+    (index !== focus.offset || SelectionUtils.isCollapsed(selection))
+  ) {
     const start = index;
     const end = focus.offset;
 
@@ -67,7 +73,8 @@ export const frac = (state: State): State => {
 
     if (newRow !== row) {
       const newFocus = {
-        path: [...focus.path, start, 1], // moves cursor into denominator
+        // The denominator, or the numerator when it's empty.
+        path: [...focus.path, start, start === end ? 0 : 1],
         offset: 0,
       };
 
