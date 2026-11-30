@@ -307,16 +307,18 @@ def main():
                         help='subset only this font file, into --out, for trying out a font '
                              'before adding it to fonts.json')
     parser.add_argument('--out', metavar='DIR', help='the folder for --font\'s subsets')
-    parser.add_argument('--letter', default='Z',
+    parser.add_argument('--letter',
                         help='the letter in --font\'s subsets\' names (default: Z)')
     args = parser.parse_args()
 
+    if not args.font and (args.out or args.letter):
+        parser.error('--out and --letter only work with --font')
     if args.font:
         if not args.out or args.check:
             parser.error('--font needs --out, and can\'t be used with --check')
         source_name = TTFont(args.font, lazy=True)['name'].getBestFamilyName()
         total = 0
-        for path in build_font(args.font, args.out, args.letter, source_name, load_groups()):
+        for path in build_font(args.font, args.out, args.letter or 'Z', source_name, load_groups()):
             size = os.path.getsize(path)
             total += size
             print(f'{path} ({size:,} bytes)')

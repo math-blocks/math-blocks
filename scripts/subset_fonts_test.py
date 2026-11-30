@@ -223,7 +223,6 @@ def make_tests(source, family_word, every):
 
         def test_keeps_the_axes_instances_and_their_names(self):
             original = self.original
-            o_name = original['name']
 
             def describe(font):
                 name = font['name']
@@ -244,7 +243,6 @@ def make_tests(source, family_word, every):
 
             expected = describe(original)
             self.assertIn('Regular', [n for n, _ in expected['instances']])
-            self.assertIsNotNone(o_name)
             for group, font in self.subsets.items():
                 with self.subTest(group=group):
                     self.assertEqual(describe(font), expected)
