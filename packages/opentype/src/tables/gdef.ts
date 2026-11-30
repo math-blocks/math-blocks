@@ -4,6 +4,21 @@
 // https://github.com/harfbuzz/boring-expansion-spec/blob/main/iso_docs/WG03-OFF-2026-corrections.md
 // (section 8), which says that MATH values' VariationIndex tables refer to
 // it.
+//
+// The other parts of the table serve shaping and text editing, not math
+// layout, and nothing here uses them yet:
+// - The glyph class definitions (base, ligature, mark, component) are what the
+//   IgnoreBaseGlyphs, IgnoreLigatures and IgnoreMarks lookup flags in GSUB and
+//   GPOS use to decide which glyphs a lookup skips.
+// - The mark attachment classes and mark glyph sets are what the
+//   MarkAttachmentType and UseMarkFilteringSet lookup flags use to skip all
+//   marks but one class or set.
+// - The attachment point list gives contour points for mark attachment, mostly
+//   for hinting. GPOS anchors already carry the positions.
+// - The ligature caret list says where to put the caret inside a ligature, and
+//   ligatures aren't formed.
+// GPOS pair kerning would be the first to need the glyph class definitions,
+// since kerning lookups usually skip marks between the two glyphs of a pair.
 import type { ByteSource } from '../byte-source';
 import { parseItemVariationStore } from './item-variation-store';
 import type { ItemVariationStore } from './item-variation-store';
