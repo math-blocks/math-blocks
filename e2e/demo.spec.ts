@@ -789,29 +789,6 @@ test.describe('renderer', () => {
   const selectedText = (page: Page): Promise<string> =>
     page.evaluate(() => String(window.getSelection()));
 
-  // The box of the space between the math in `svg` and the text after it, from
-  // a Range over that space's text node, in the same coordinates as
-  // `boundingBox()`.
-  const spaceAfter = (
-    svg: Locator,
-  ): Promise<{ x: number; y: number; width: number; height: number }> =>
-    svg.evaluate((element) => {
-      // The math's hidden MathML comes between the SVG and the space, so take
-      // the first text node after the SVG among its siblings.
-      let node = element.nextSibling;
-      while (node && node.nodeType !== Node.TEXT_NODE) {
-        node = node.nextSibling;
-      }
-      if (!node?.textContent?.startsWith(' ')) {
-        throw new Error('no space after the math');
-      }
-      const range = document.createRange();
-      range.setStart(node, 0);
-      range.setEnd(node, 1);
-      const { x, y, width, height } = range.getBoundingClientRect();
-      return { x, y, width, height };
-    });
-
   test('the highlight of the math meets the highlight of the text on either side', async ({
     page,
   }) => {
@@ -884,54 +861,59 @@ test.describe('renderer', () => {
     if (!line || !math) {
       throw new Error('the paragraph has no bounding box');
     }
-    const y = Math.round(math.y + math.height / 2);
-    // The middle of the space between the math and "world!", where there's
-    // no glyph, before it's selected.
-    const space = await spaceAfter(svg);
-    const afterMath = {
-      x: Math.round(space.x + space.width / 2),
-      y,
-      width: 1,
-      height: 1,
-    };
-    const [unselected] = await pixels(
+    // A point in the math, at its top left, where there's no glyph. Before
+    // anything's selected, it shows the page's background.
+    const spot = { x: math.x + 3, y: math.y + 3, width: 1, height: 1 };
+    const [background] = await pixels(
       page,
-      await page.screenshot({ clip: afterMath }),
+      await page.screenshot({ clip: spot }),
     );
 
     // Drag from the start of the paragraph to past the end of "world!".
+    const y = Math.round(math.y + math.height / 2);
     await page.mouse.move(line.x + 1, y);
     await page.mouse.down();
     await page.mouse.move(math.x + math.width + 200, y, { steps: 10 });
     await page.mouse.up();
-    await expect(svg.locator('rect').first()).toBeAttached();
-    // The drag reached "world!", so the space before it is selected.
-    await expect.poll(() => selectedText(page)).toContain('world');
 
-    // By now the selection and the math's highlight are final, but WebKit can
-    // paint the text's highlight a frame or so later, so a screenshot taken
-    // straight away can still show the space after the math unselected.
-    // Polling waits for the page as it's drawn to catch up.
-    let inText: number[] = unselected;
-    await expect
-      .poll(async () => {
-        [inText] = await pixels(
-          page,
-          await page.screenshot({ clip: afterMath }),
-        );
-        return inText;
-      })
-      .not.toEqual(unselected);
-
-    // The math's highlight, at its top left, where there's no glyph, is the
-    // color of the text's, over the space after the math.
-    const [inMath] = await pixels(
-      page,
-      await page.screenshot({
-        clip: { x: math.x + 3, y: math.y + 3, width: 1, height: 1 },
-      }),
+    // The math is highlighted in the paragraph's ::selection background, as
+    // this browser computes it from the page's CSS.
+    const pageColor = await paragraph.evaluate(
+      (element) => getComputedStyle(element, '::selection').backgroundColor,
     );
-    expect(inMath).toEqual(inText);
+    expect(pageColor).not.toMatch(/^rgba\(0, 0, 0, 0\)$/);
+    await expect(svg.locator('rect').first()).toHaveAttribute(
+      'fill',
+      pageColor,
+    );
+
+    // And it's painted in that color. This only looks at the math, whose
+    // highlight is drawn as soon as the DOM has it. The text's highlight
+    // isn't compared: WebKit can paint it a frame or so later, and how the
+    // browser paints selected text isn't this library's to test.
+    //
+    // The page's color is translucent, so what's painted is that color over
+    // the background. The browser draws the same on a canvas, which gives the
+    // pixel to expect without the test doing the blending itself.
+    const expected = await page.evaluate(
+      ([color, [r, g, b]]) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1;
+        canvas.height = 1;
+        const context = canvas.getContext('2d');
+        if (!context) {
+          throw new Error('no 2D canvas');
+        }
+        context.fillStyle = `rgb(${r}, ${g}, ${b})`;
+        context.fillRect(0, 0, 1, 1);
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        return Array.from(context.getImageData(0, 0, 1, 1).data);
+      },
+      [pageColor, background] as const,
+    );
+    const [inMath] = await pixels(page, await page.screenshot({ clip: spot }));
+    expect(inMath).toEqual(expected);
     expect(errors).toEqual([]);
   });
 
