@@ -89,8 +89,9 @@ export type Font = {
    * Returns this font at a location given in user coordinates by axis tag,
    * e.g. `{ wght: 700 }`. Axes it leaves out take the default location's
    * values (see `location`), values outside an axis's range are clamped to
-   * it, and unknown tags are ignored. The result draws and measures every
-   * glyph at the location.
+   * it, and unknown tags are ignored. Every method of the result reflects the
+   * location: glyph outlines and advances, `MATH` values, and the glyphs
+   * that the font's `rvrn` feature swaps in over part of an axis's range.
    *
    * The most recent locations are kept, so asking for the same location
    * again returns the same font. A static font returns itself.

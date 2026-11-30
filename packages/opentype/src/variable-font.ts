@@ -4,12 +4,16 @@
 import type { ByteSource } from './byte-source';
 import { createVariableGlyphs } from './glyph-variations';
 import type { VariableGlyphs } from './glyph-variations';
+import { varyMathTable } from './math-variations';
 import { parseAvar } from './tables/avar';
 import type { Glyph } from './tables/cff-types';
 import { parseFvar } from './tables/fvar';
+import { parseGdef } from './tables/gdef';
+import { parseGsub } from './tables/gsub';
 import { parseGvar } from './tables/gvar';
 import type { HmtxTable } from './tables/hmtx';
 import type { MathTable } from './tables/math';
+import type { GlyphConstruction, MathVariants } from './tables/math-types';
 import type { NameTable } from './tables/name';
 import type { TrueTypeGlyphs } from './truetype-glyphs';
 import type {
@@ -26,7 +30,7 @@ export type VariableFontSource = {
   /** The fields that are the same at every location. */
   readonly base: Pick<Font, 'cff' | 'familyName' | 'head' | 'hhea'>;
   readonly math: MathTable;
-  /** Maps a character to its glyph through `cmap`. */
+  /** Maps a character to its glyph through `cmap`, before `rvrn`. */
   readonly getGlyphID: (char: string) => number;
   /** Returns a glyph at the font's default location. */
   readonly getGlyph: (glyphID: number) => Glyph;
@@ -37,6 +41,88 @@ export type VariableFontSource = {
 };
 
 type Location = Readonly<Record<string, number>>;
+
+/**
+ * Returns `math` with the glyphs of its size variants and assembly parts
+ * replaced by their substitutes, if any. The font's glyph IDs already come
+ * from `cmap` through the same substitutions, so the MATH data the
+ * typesetter looks up for a glyph is the substitute's.
+ *
+ * A substitute without a top accent attachment of its own gets its original
+ * glyph's instead. At its default location, Somerville Math's `rvrn` swaps
+ * K, k and 𝐽 for designs that have none, though the originals do, so accents
+ * over them would otherwise get the default placement. (HarfBuzz uses only
+ * the substitute's.) If several glyphs are swapped for the same one, the
+ * lowest glyph ID's attachment is used.
+ */
+export const substituteMathGlyphs = (
+  math: MathTable,
+  substitutions: ReadonlyMap<number, number>,
+): MathTable => {
+  if (substitutions.size === 0) {
+    return math;
+  }
+  const substitute = (glyphID: number): number =>
+    substitutions.get(glyphID) ?? glyphID;
+  // The glyph each substitute replaces: the lowest, if there are several.
+  const originals = new Map<number, number>();
+  for (const [original, swapped] of substitutions) {
+    const current = originals.get(swapped);
+    if (current === undefined || original < current) {
+      originals.set(swapped, original);
+    }
+  }
+  const memoize = (
+    get: (glyphID: number) => GlyphConstruction | null,
+  ): ((glyphID: number) => GlyphConstruction | null) => {
+    const cache = new Map<number, GlyphConstruction | null>();
+    return (glyphID) => {
+      if (!cache.has(glyphID)) {
+        const construction = get(glyphID);
+        cache.set(
+          glyphID,
+          construction && {
+            mathGlyphVariantRecords: construction.mathGlyphVariantRecords.map(
+              (record) => ({
+                ...record,
+                variantGlyph: substitute(record.variantGlyph),
+              }),
+            ),
+            glyphAssembly: construction.glyphAssembly && {
+              ...construction.glyphAssembly,
+              partRecords: construction.glyphAssembly.partRecords.map(
+                (part) => ({ ...part, glyphID: substitute(part.glyphID) }),
+              ),
+            },
+          },
+        );
+      }
+      return cache.get(glyphID) as GlyphConstruction | null;
+    };
+  };
+  const variants: MathVariants = {
+    ...math.variants,
+    getVertGlyphConstruction: memoize(math.variants.getVertGlyphConstruction),
+    getHorizGlyphConstruction: memoize(math.variants.getHorizGlyphConstruction),
+  };
+  const { glyphInfo } = math;
+  return {
+    ...math,
+    glyphInfo: {
+      ...glyphInfo,
+      getTopAccentAttachment: (glyphID) => {
+        const original = originals.get(glyphID);
+        return (
+          glyphInfo.getTopAccentAttachment(glyphID) ??
+          (original === undefined
+            ? undefined
+            : glyphInfo.getTopAccentAttachment(original))
+        );
+      },
+    },
+    variants,
+  };
+};
 
 /**
  * Returns a variable font at its default location, from which `atLocation`
@@ -57,6 +143,8 @@ export const createVariableFont = async (
   const fvar = await parseFvar(findTable('fvar') as ByteSource);
   const avar = await optional('avar', parseAvar);
   const gvar = await optional('gvar', parseGvar);
+  const gdef = await optional('GDEF', parseGdef);
+  const gsub = await optional('GSUB', parseGsub);
 
   const variable: VariableGlyphs | null =
     gvar && source.trueType
@@ -66,6 +154,7 @@ export const createVariableFont = async (
           gvar,
         )
       : null;
+  const store = gdef?.itemVariationStore ?? null;
 
   const variationAxes: FontVariationAxis[] = fvar.axes.map((axis) => ({
     tag: axis.tag,
@@ -110,6 +199,10 @@ export const createVariableFont = async (
   const create = (location: Location): Font => {
     const coords = normalizeCoordinates(fvar, avar, location);
     const atDefault = coords.every((coord) => coord === 0);
+    // rvrn can swap glyphs even at the default location.
+    const substitutions = gsub
+      ? gsub.getSingleSubstitutions('rvrn', coords)
+      : new Map<number, number>();
 
     let getGlyph = source.getGlyph;
     if (variable && !atDefault) {
@@ -125,15 +218,22 @@ export const createVariableFont = async (
     }
     const metricsCache = new Map<number, GlyphMetrics>();
 
+    const varied = store
+      ? varyMathTable(source.math, store, coords, base.head.unitsPerEm)
+      : source.math;
+
     return {
       ...base,
-      math: source.math,
+      math: substituteMathGlyphs(varied, substitutions),
       variationAxes,
       namedInstances,
       location,
       atLocation,
       getGlyph,
-      getGlyphID: source.getGlyphID,
+      getGlyphID: (char) => {
+        const glyphID = source.getGlyphID(char);
+        return substitutions.get(glyphID) ?? glyphID;
+      },
       getGlyphMetrics: (glyphID) => {
         let metrics = metricsCache.get(glyphID);
         if (!metrics) {
