@@ -2,6 +2,7 @@ import { GlyphGroupNotLoadedError, GlyphNotFoundError } from './errors';
 import { glyphGroups, getGlyphGroup } from './glyph-groups';
 
 import type { Font, GlyphMetrics } from './types';
+import { LOCATION_CACHE_SIZE } from './util';
 import type { Glyph } from './tables/cff-types';
 import type { GlyphConstruction, MathVariants } from './tables/math-types';
 
@@ -105,13 +106,31 @@ const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
     .filter((_, slot) => parts.has(slot))
     .map((group) => group.name);
 
-  // TODO(#1041): give a variable font's combined font at other locations,
-  // built from every subset at the location.
+  // This font at other locations, built from each subset at that location.
+  // Keyed by the base subset's resolved location, so locations that resolve
+  // to the same one share a font.
+  const located = new Map<string, CombinedFont>();
   const atLocation = (location: Readonly<Record<string, number>>): Font => {
-    if (base.atLocation(location) !== base) {
-      throw new Error("A combined font can't be moved to another location yet");
+    const baseAtLocation = base.atLocation(location);
+    if (baseAtLocation === base) {
+      return font;
     }
-    return font;
+    const key = JSON.stringify(baseAtLocation.location);
+    let result = located.get(key);
+    if (result) {
+      located.delete(key);
+    } else {
+      result = build(
+        new Map(
+          [...parts].map(([slot, part]) => [slot, part.atLocation(location)]),
+        ),
+      );
+      if (located.size === LOCATION_CACHE_SIZE) {
+        located.delete(located.keys().next().value as string);
+      }
+    }
+    located.set(key, result);
+    return result;
   };
 
   const font: CombinedFont = {
@@ -186,7 +205,8 @@ const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
       }
       checkCompatible(name, part, base);
       const next = new Map(parts);
-      next.set(slot, part);
+      // At this font's location, so that every subset matches.
+      next.set(slot, part.atLocation(base.location));
       return build(next);
     },
   };

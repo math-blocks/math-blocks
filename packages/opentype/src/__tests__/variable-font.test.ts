@@ -1089,16 +1089,44 @@ describe('substituteMathGlyphs', () => {
 });
 
 describe('combined fonts', () => {
-  test("of variable fonts list the base subset's axes, but stay where they are", async () => {
+  test('put every subset at the same location', async () => {
     const pennstander = await parseAsset(PENNSTANDER);
     const font = combineFonts({ base: pennstander });
     expect(font.location).toEqual(pennstander.location);
     expect(font.variationAxes).toBe(pennstander.variationAxes);
     expect(font.namedInstances).toBe(pennstander.namedInstances);
-    expect(font.atLocation({})).toBe(font);
-    expect(() => font.atLocation({ wght: 700 })).toThrow(
-      "A combined font can't be moved to another location yet",
+
+    const bold = font.atLocation({ wght: 700 });
+    expect(bold.location).toEqual({ wght: 700, MWGT: 0, MLNT: 0 });
+    expect(bold.getGlyph(bold.getGlyphID('x'))).toBe(
+      pennstander.atLocation({ wght: 700 }).getGlyph(2076),
     );
+    expect(bold.math.constants.fractionRuleThickness).toEqual(284.5 / 2000);
+    expect(font.atLocation({ wght: 700 })).toBe(bold);
+    expect(font.atLocation({})).toBe(font);
+  });
+
+  test('add subsets at their own location', async () => {
+    const pennstander = await parseAsset(PENNSTANDER);
+    const bold = combineFonts({ base: pennstander }).atLocation({
+      wght: 700,
+    }) as ReturnType<typeof combineFonts>;
+    const withCalculus = bold.withGroup('calculus', pennstander);
+    expect(withCalculus.location).toEqual(bold.location);
+    expect(withCalculus.getGlyph(withCalculus.getGlyphID('∫'))).toBe(
+      pennstander.atLocation({ wght: 700 }).getGlyph(1547),
+    );
+  });
+
+  test(`keep the ${LOCATION_CACHE_SIZE} most recent locations`, async () => {
+    const font = combineFonts({ base: await parseAsset(PENNSTANDER) });
+    const first = font.atLocation({ wght: 200 });
+    for (let i = 1; i <= LOCATION_CACHE_SIZE; i++) {
+      font.atLocation({ wght: 200 + i });
+    }
+    expect(font.atLocation({ wght: 200 })).not.toBe(first);
+    const again = font.atLocation({ wght: 200 });
+    expect(font.atLocation({ wght: 200 })).toBe(again);
   });
 
   test('of static fonts return themselves', async () => {
