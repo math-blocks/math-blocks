@@ -15,6 +15,7 @@ Then run these from this folder:
 - `python3 variants.py STIX LM Penn`: each character that has size variants or assembly parts, the glyphs it pulls in, and the bytes they add. Writes `variants.json`.
 - `python3 blocks.py STIX LM Penn`: building blocks such as alphabets and arrow ranges, measured on their own.
 - `python3 run_proposals.py STIX LM Penn PennVF Somer`, then `python3 tables.py`: the proposals' group sizes and per-page downloads. The groups are in `proposals.py`, built from `charsets.py`.
+- `python3 moves.py STIX LM Penn`: the cost of adding small sets of characters, such as the number sets or ∑ ∏, to each D group.
 - `python3 variants_split.py STIX LM Penn PennVF Somer`: proposal D phase 2, `core` without the delimiters' size variants plus the `big-delimiters` companion.
 
 Font keys: STIX, LM (Latin Modern), Penn, PennVF and Somer (Somerville), from `assets/`.

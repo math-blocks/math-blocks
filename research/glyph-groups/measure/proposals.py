@@ -68,15 +68,56 @@ D = [  # Preferred
     ('calculus', CALC + SUMPROD + BIGOPS),
     ('linear-algebra', LINALG),
     ('bold', BOLD),
-    ('sets-logic', NUMSETS + SETS + LOGIC),
+    ('sets-logic', NUMSETS + [0x1D54E, 0x1D540] + SETS + LOGIC),
     ('arrows', ARROWS_MORE + OVER_UNDER),
     ('symbols', REL_MORE + OPS_MORE + PROP + ROOTS_MORE + FLOORCEIL + [c for c in ASCII_REST if c != 0x5C]),
-    ('alphabets', BOLD_GREEK + BOLD_IT + SCRIPT + FRAKTUR + DOUBLE_STRUCK),
+    ('alphabets', BOLD_GREEK + BOLD_IT + SCRIPT + FRAKTUR + [c for c in DOUBLE_STRUCK if c not in (0x1D54E, 0x1D540)]),
+    ('sans-mono', SANS + MONO),
+]
+
+NUMSETS_EXT = NUMSETS + [0x1D54E, 0x1D540]  # + 𝕎 whole numbers, 𝕀 irrationals
+COMMON_ACCENTS = R(0x300, 0x303) + [0x305, 0x307, 0x308, 0x20D7, 0x20E1]
+SCHOOL_SETS = C("∈∉∩∪⊂⊆∅")
+SCHOOL_LOGIC = C("¬∧∨∀∃")
+SHARED_REL = C("≡∴∵∼∘")
+ARCS = [0x23DC, 0x23DD]
+_minus = lambda a, *bs: [c for c in a if not any(c in b for b in bs)]
+D2 = [  # D revised: one school "algebra" layer on top of core
+    ('core', SPACE + DIGITS + ARITH_ASCII + DELIMS_ASCII + BRACES + ARITH_UNI + ROOT + INFTY + PRIMES
+     + ARROWS_BASIC),
+    ('algebra', MATH_IT_LO + MATH_IT_UP + LATIN_UP + LATIN_LO + C("\\") + NUMSETS_EXT + SCHOOL_SETS
+     + C("∑∏") + SHARED_REL + SCHOOL_LOGIC + COMMON_ACCENTS + DOTLESS),
+    ('greek-geometry', GREEK_UP + _minus(GEOM, SHARED_REL) + ARCS),
+    ('calculus', CALC + BIGOPS + C("∐")),
+    ('linear-algebra', _minus(LINALG, SHARED_REL)),
+    ('bold', BOLD),
+    ('sets-logic', _minus(SETS + LOGIC, SCHOOL_SETS, SCHOOL_LOGIC)),
+    ('arrows', ARROWS_MORE + _minus(OVER_UNDER, ARCS)),
+    ('symbols', REL_MORE + OPS_MORE + PROP + ROOTS_MORE + FLOORCEIL + [c for c in ASCII_REST if c != 0x5C]
+     + _minus(ACCENTS, COMMON_ACCENTS)),
+    ('alphabets', BOLD_GREEK + BOLD_IT + SCRIPT + FRAKTUR + _minus(DOUBLE_STRUCK, NUMSETS_EXT)),
+    ('sans-mono', SANS + MONO),
+]
+
+D3 = [  # D2, with the common accents in greek-geometry
+    ('core', SPACE + DIGITS + ARITH_ASCII + DELIMS_ASCII + BRACES + ARITH_UNI + ROOT + INFTY + PRIMES
+     + ARROWS_BASIC),
+    ('algebra', MATH_IT_LO + MATH_IT_UP + LATIN_UP + LATIN_LO + C("\\") + NUMSETS_EXT + SCHOOL_SETS
+     + C("∑∏") + SHARED_REL + SCHOOL_LOGIC),
+    ('greek-geometry', GREEK_UP + _minus(GEOM, SHARED_REL) + ARCS + COMMON_ACCENTS + DOTLESS),
+    ('calculus', CALC + BIGOPS + C("∐")),
+    ('linear-algebra', _minus(LINALG, SHARED_REL)),
+    ('bold', BOLD),
+    ('sets-logic', _minus(SETS + LOGIC, SCHOOL_SETS, SCHOOL_LOGIC)),
+    ('arrows', ARROWS_MORE + _minus(OVER_UNDER, ARCS)),
+    ('symbols', REL_MORE + OPS_MORE + PROP + ROOTS_MORE + FLOORCEIL + [c for c in ASCII_REST if c != 0x5C]
+     + _minus(ACCENTS, COMMON_ACCENTS)),
+    ('alphabets', BOLD_GREEK + BOLD_IT + SCRIPT + FRAKTUR + _minus(DOUBLE_STRUCK, NUMSETS_EXT)),
     ('sans-mono', SANS + MONO),
 ]
 
 PROPOSALS = {'current': CURRENT, 'A conservative': A, 'B fine-grained': B,
-             'C coarse': C_, 'D preferred': D}
+             'C coarse': C_, 'D preferred': D, 'D2 revised': D2, 'D3 revised': D3}
 
 # Typical pages: the characters the typesetter actually draws (after the
 # math-italic mapping, with named-operator letters upright).
@@ -91,4 +132,13 @@ PAGES = {
                  + C("limn")),
     'linear algebra': (C("0123456789 +−=()[],⋯⋮⋱‖⟨⟩⊤∈ℝ") + it("xyvuij") + C("ABI") + C("det")
                        + C("λ") + [0x1D42F, 0x1D42E, 0x1D431] + [0x302, 0x20D7, 0x1D6A4, 0x1D6A5]),
+    'geometry': (C("0123456789 +−=(),.°√≈∠△≅∼∥⊥∴π") + C("ABCDEFMPQ") + it("mxy")
+                 + [0x305, 0x20D7, 0x20E1, 0x23DC]),
+    'statistics': (C("0123456789 +−=()[]|,.!√±≈≤≥/") + C("σμ") + C("∑∩∪′∼") + C("PENXA")
+                   + it("xnpzi") + [0x305, 0x302]),
+    'logic: truth tables': C("() ,") + it("pqr") + C("¬∧∨→↔TF"),
+    'logic and proof': (C("0123456789 ()+=,.:") + it("pqnkx") + C("¬∧∨→↔⇒⇔∀∃∈≡∴⊕ℤ") + C("mod")),
+    'number systems': (C("0123456789 −./√{},…π") + C("ℕℤℚℝℂ") + [0x1D54E, 0x1D540] + C("⊂⊆∈∉")
+                       + it("iabx")),
+    'functions': (C("0123456789 +−=()[]{}|,≥≤∞→:/∈∘ℝ") + it("fxyg")),
 }

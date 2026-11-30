@@ -2,7 +2,7 @@
 
 Research for the glyph groups in `packages/opentype/src/glyph-groups.json`. It looks at what math-blocks can draw, what each character costs to ship, and four alternative ways to split it. Nothing here changes code.
 
-**Recommendation:** proposal D. It has a small always-loaded `core` with no letters, a `letters` group, topic groups, and the rare alphabets kept apart. Phase 2 moves the delimiters' size variants into their own subset.
+**Recommendation:** proposal D3 (§8), a revision of D made after adding geometry, statistics, logic, number-systems and functions pages. It has a small always-loaded `core` with no letters, and one `algebra` group with the letters, the number sets ℕ 𝕎 ℤ ℚ ℝ ℂ and the cheap symbols that high-school pages share. Topic groups and the rare alphabets come after that. Phase 2 moves the delimiters' size variants into their own subset.
 
 All sizes are WOFF, in KB (1 KB = 1024 bytes). Each was measured by building the subset with `subset_font()` from #1062's `scripts/subset-fonts.py`, so the options and renaming match the real build. The scripts are in `research/glyph-groups/measure/` (see its README). The measured sizes match the committed `packages/fonts/subsets/` to within ±0.1 KB.
 
@@ -363,7 +363,7 @@ None of this depends on the split, but D's group names give each feature an obvi
 
 The D phase 2 figures are estimates: D's numbers with phase 2's `core` swapped in, plus `big-delimiters` on every page except the elementary one. Pages with no tall content inside delimiters would skip `big-delimiters` and save 10–20 KB.
 
-**Recommendation: D.**
+**Recommendation in this section: D.** §8 revises it to D3, after testing more topics.
 
 - It halves the elementary page, cuts high-school algebra by about 20–25%, and keeps trigonometry and calculus within about 2.5 KB of today. It costs one or two more requests, which load in parallel.
 - It's the only data-only proposal under which every page in the inventory can render.
@@ -378,3 +378,136 @@ Typesetter questions that would change the groups:
 1. Should capitals be drawn in math italic? If so, upright A–Z can move out of `letters`.
 2. Should lowercase Greek be drawn in math italic? If so, the italic Greek block replaces upright Greek in `greek-geometry`.
 3. Should named-operator matching prefer the longest match, so `sinh` isn't drawn as "sin" + ℎ? (The inventory agent read this from the code and didn't run it.) This doesn't affect the split.
+
+## 8. Geometry, statistics, logic and number systems
+
+Six more pages, also in `PAGES` in `measure/proposals.py`:
+
+- **geometry (H):** ∠ABC, △, ≅, ∼, ∥, ⊥, °, π, √, ∴, segment A̅B̅ (overline), ray A⃗B (U+20D7), line A⃡B (U+20E1), arc ⏜ (U+23DC).
+- **statistics (H–U):** x̄ (U+0305), p̂ (U+0302), σ, μ, ∑, √, ±, ≈, n!, P(A | B), P(A ∩ B), A′, X ∼ N.
+- **logic, truth tables (H):** p ∧ q, ¬p, p → q, p ↔ q, T, F.
+- **logic and proof (U):** ∀n ∈ ℤ, ∃, ⇒, ⇔, ≡ (mod), ∴, ⊕ (xor).
+- **number systems (H):** ℕ ⊂ 𝕎 ⊂ ℤ ⊂ ℚ ⊂ ℝ ⊂ ℂ, 𝕀 (irrationals), √2 ∉ ℚ, π, a + bi, {…}.
+- **functions (H):** f : ℝ → ℝ, x ∈ ℝ, {x | x ≥ 0}, (−∞, ∞), f ∘ g.
+
+### It does change things
+
+Under D, these pages fall between groups:
+
+- **geometry** needs `accents` for the segment and ray, and `arrows` (15–22 KB) for the single arc ⏜: 5 requests, 63–70 KB.
+- **statistics** needs `accents` for x̄, `calculus` for ∑ and `sets-logic` for ∩ ∪: 6 requests.
+- **logic and proof** needs `greek-geometry` for ∴ ≡ and `linear-algebra` for ⊕.
+- **functions** needs `sets-logic` for ∈ ℝ and `linear-algebra` for ∘.
+
+All of these symbols are cheap. Added to an existing group, each set costs:
+
+| Characters | STIX | LM | Penn |
+|---|---:|---:|---:|
+| ℕ 𝕎 ℤ ℚ ℝ ℂ ℍ ℙ 𝕀 | 0.9 | 0.9 | 1.3 |
+| ∈ ∉ | 0.4 | 0.45 | 0.65 |
+| ∩ ∪ ⊂ ⊆ ∅ | 0.45 | 0.55 | 0.75 |
+| ∑ ∏ | 0.4 | 0.45 | 0.55 |
+| ≡ ∴ ∵ ∼ | 0.3 | 0.55 | 0.8 |
+| ¬ ∧ ∨ ∀ ∃ | 0.25 | 0.3 | 0.5 |
+| ̀ ́ ̂ ̃ ̅ ̇ ̈ ⃗ ⃡ and ı ȷ 𝚤 𝚥 | 1.65 | 2.8 | 2.8 |
+| ⏜ ⏝ | 0.9 | 1.5 | 1.3 |
+
+(KB, measured by `measure/moves.py`.) That's far less than the 1.6–3.3 KB fixed cost of loading one more file.
+
+### D3: one high-school `algebra` layer
+
+D3 differs from D in four ways:
+
+- **`algebra` replaces `letters`.** On top of the letters it has:
+  - the number sets ℕ 𝕎 ℤ ℚ ℝ ℂ ℍ ℙ 𝕀;
+  - ∈ ∉ ∩ ∪ ⊂ ⊆ ∅;
+  - ∑ ∏;
+  - ≡ ∴ ∵ ∼ ∘;
+  - ¬ ∧ ∨ ∀ ∃.
+- **`greek-geometry` also takes:**
+  - the common accents ̀ ́ ̂ ̃ ̅ ̇ ̈ ⃗ ⃡;
+  - the dotless letters;
+  - the arcs ⏜ ⏝.
+
+  Accents mostly appear on the same pages as Greek: geometry, statistics, linear algebra and physics.
+- **The `accents` group is gone.** The rarer accents move to `symbols`.
+- **`sets-logic` keeps only university material:** ∋ ∌ ∖ ⊃ ⊇ ⊄ ⊅ ⊊ ⊋ ∣ ∤ ∁ ∄ ⊢ ⊨ ⊻.
+
+`measure/proposals.py` also has D2, which puts the common accents in `algebra` instead. That makes high-school algebra 1.6–2.8 KB bigger and everything else about 0.3 KB smaller.
+
+| Group | Code points | STIX | LM | Penn | PennVF | Somer |
+|---|---:|---:|---:|---:|---:|---:|
+| `core` | 60 | 14.6 | 13.2 | 19.4 | 39.2 | 50.6 |
+| `algebra` | 134 | 18.3 | 18.8 | 18.1 | 36.1 | 121.6 |
+| `greek-geometry` | 82 | 13.9 | 15.6 | 14.8 | 29.2 | 13.3 |
+| `calculus` | 21 | 8.8 | 6.4 | 9.0 | 17.1 | 111.9 |
+| `linear-algebra` | 12 | 5.2 | 4.1 | 5.7 | 10.6 | 7.6 |
+| `bold` | 62 | 10.0 | 8.7 | 8.9 | 16.9 | 46.2 |
+| `sets-logic` | 16 | 4.8 | 3.7 | 4.5 | 7.5 | 6.8 |
+| `arrows` | 125 | 15.1 | 20.7 | 18.2 | 40.4 | 42.8 |
+| `symbols` | 61 | 11.6 | 10.3 | 13.4 | 24.8 | 9.0 |
+| `alphabets` | 452 | 60.6 | 64.5 | 46.7 | 94.4 | 52.1 |
+| `sans-mono` | 406 | 36.5 | 37.5 | 38.4 | 60.0 | 6.1 |
+
+### Every page under every proposal
+
+Each cell gives STIX KB / Penn KB, then the number of requests. \* marks a page that can't render, because some of its characters are in no group.
+
+| Page | current | A | B | C | D | D2 | D3 |
+|---|---|---|---|---|---|---|---|
+| elementary arithmetic | 30.6 / 37.4, 1 | 29.2 / 34.7, 1 | 10.2 / 13.6, 1 | 38.3 / 46.9, 1 | 14.6 / 19.4, 1 | 14.6 / 19.4, 1 | 14.6 / 19.4, 1 |
+| high-school algebra | 38.4 / 44.7, 2 | 38.5 / 44.4, 2 | 30.1 / 30.5, 3 | 38.3 / 46.9, 1 | 30.3 / 33.0, 2 | 34.6 / 40.3, 2 | 33.0 / 37.6, 2 |
+| trigonometry | 40.2 / 46.8, 2 | 40.3 / 45.9, 2 | 44.6 / 43.6, 5 | 38.3 / 46.9, 1 | 41.4 / 44.2, 3 | 46.5 / 52.1, 3 | 46.8 / 52.4, 3 |
+| calculus | 48.1 / 54.1, 3 | 49.6 / 55.5, 3 | 52.5 / 50.5, 6 | 85.7 / 105.5, 2 | 50.5 / 53.7, 4 | 55.3 / 61.1, 4 | 55.7 / 61.4, 4 |
+| linear algebra | 50.8 / 57.6, 4\* | 68.3 / 76.3, 5 | 72.0 / 70.8, 8 | 85.7 / 105.5, 2 | 69.1 / 71.8, 7 | 61.6 / 66.7, 5 | 62.0 / 67.0, 5 |
+| geometry | 40.2 / 46.8, 2\* | 48.4 / 54.7, 3 | 57.7 / 56.7, 7 | 85.7 / 105.5, 2 | 63.4 / 69.7, 5 | 46.5 / 52.1, 3 | 46.8 / 52.4, 3 |
+| statistics | 53.6 / 59.5, 4 | 57.4 / 65.8, 4 | 64.3 / 62.4, 8 | 85.7 / 105.5, 2 | 63.0 / 66.6, 6 | 46.5 / 52.1, 3 | 46.8 / 52.4, 3 |
+| logic: truth tables | 36.1 / 42.7, 2 | 36.9 / 45.0, 2 | 38.6 / 37.2, 5 | 85.7 / 105.5, 2 | 36.6 / 39.9, 3 | 34.6 / 40.3, 2 | 33.0 / 37.6, 2 |
+| logic and proof | 50.8 / 57.6, 4\* | 53.3 / 61.9, 4 | 54.0 / 52.6, 8 | 85.7 / 105.5, 2 | 52.9 / 56.8, 5 | 39.7 / 46.0, 3 | 38.1 / 43.2, 3 |
+| number systems | 45.7 / 52.1, 3\* | 136.2 / 120.7, 4 | 54.2 / 54.9, 6 | 85.7 / 105.5, 2 | 47.7 / 51.0, 4 | 46.5 / 52.1, 3 | 46.8 / 52.4, 3 |
+| functions | 49.0 / 55.6, 4 | 51.5 / 60.4, 4 | 45.3 / 49.0, 6 | 85.7 / 105.5, 2 | 41.8 / 45.6, 4 | 34.6 / 40.3, 2 | 33.0 / 37.6, 2 |
+
+The D figures here include a small fix: 𝕎 and 𝕀 moved from `alphabets` to `sets-logic`. That adds 0.3 KB to the D linear-algebra page compared with §4.
+
+**D3 against D:**
+
+- **Better:**
+  - geometry: −17 KB, 2 fewer requests;
+  - statistics: −14 to −16 KB, 3 fewer;
+  - logic and proof: −14 KB, 2 fewer;
+  - functions: −8 to −9 KB, 2 fewer;
+  - linear algebra: −5 to −7 KB, 2 fewer.
+- **Worse:**
+  - high-school algebra: +2.7 KB in STIX, +4.6 KB in Penn;
+  - trigonometry and calculus: +5 to +8 KB.
+- **Unchanged:** elementary arithmetic.
+- **No page needs more than 5 requests**, against 7 under D.
+
+The trig and calculus increase is the price of one shared high-school layer. Those pages now also download the set, logic and accent symbols other high-school pages use. Across a site the files are cached, so a student who has visited any high-school page has `algebra` already.
+
+**Somerville caveat:** its ∑ and ∏ cost 11–15 KB each, so in Somerville `algebra` is 122 KB. For that font, keep ∑ ∏ in `calculus`, or do phase 2 first, which moves their variants into the companion subset.
+
+### Where the number sets go
+
+**ℕ 𝕎 ℤ ℚ ℝ ℂ go in `algebra`, with ∈ ∉ ⊂ ⊆**, along with ℍ ℙ 𝕀.
+
+- **Level:**
+  - Classifying numbers into natural, whole, integer, rational, irrational and real is taught around grades 8–9.
+  - `x ∈ ℝ`, domains and set-builder notation are standard in high-school functions.
+  - ℂ arrives with complex roots in Algebra 2.
+
+  They're high-school material, not university.
+- **Pages:** they almost always appear next to variables, so `algebra` already has to be loaded. An elementary page never pays for them.
+- **Cost:** all nine together are 0.9–1.3 KB in the static fonts.
+
+They don't belong in `core`, because elementary pages would pay for them. In `sets-logic` they would cost high-school pages an extra request for about 1 KB of glyphs.
+
+**Whole numbers need 𝕎 U+1D54E**, which some curricula use. Like 𝕀 U+1D540, it sits in the Mathematical Alphanumeric Symbols block, not with ℕ ℤ ℚ ℝ ℂ in Letterlike Symbols. So:
+
+- today it's in no group;
+- under A it lands in the 65–93 KB `alphabets` group, which is why A's number-systems page is 121–141 KB;
+- D3 lists 𝕎 and 𝕀 explicitly with the other number sets.
+
+All static fonts and Pennstander VF have all nine. Somerville has only ℚ.
+
+**Code needed:** none beyond the data for the glyph groups. The TeX macros `\N \Z \Q \R \C` already exist. `\W` (𝕎) and `\I` (𝕀) would be new macros, and `\mathbb{…}` would map to the same code points.
