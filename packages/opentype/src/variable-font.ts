@@ -248,11 +248,11 @@ export const createVariableFont = async (
   const keyOf = (location: Location): string =>
     fvar.axes.map((axis) => location[axis.tag]).join(',');
 
-  const defaultLocation = resolve(
+  const regularLocation = resolve(
     {},
     pickDefaultLocation(variationAxes, namedInstances, weightClass),
   );
-  const defaultKey = keyOf(defaultLocation);
+  const regularKey = keyOf(regularLocation);
   const cache = createLocationCache<Font>();
 
   const create = (location: Location): Font => {
@@ -307,14 +307,14 @@ export const createVariableFont = async (
   // The Regular font is always kept; up to LOCATION_CACHE_SIZE others are
   // kept too, the least recently used going first. (create() only stores
   // atLocation, so it can run before the function below is reached.)
-  const defaultFont = create(defaultLocation);
+  const regularFont = create(regularLocation);
   function atLocation(location: Location): Font {
-    const resolved = resolve(location, defaultLocation);
+    const resolved = resolve(location, regularLocation);
     const key = keyOf(resolved);
-    if (key === defaultKey) {
-      return defaultFont;
+    if (key === regularKey) {
+      return regularFont;
     }
     return cache.get(key, () => create(resolved));
   }
-  return defaultFont;
+  return regularFont;
 };
