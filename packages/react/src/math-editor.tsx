@@ -134,16 +134,13 @@ const keydownToAction = (e: KeyboardEvent): Editor.Action | null => {
       return { type: 'Root' };
     case 'Shift':
       return { type: 'StartSelecting' };
-    case '\\':
-      return { type: 'Backslash' };
-    case ' ':
-      return { type: 'Space' };
     default: {
-      // Any other character is inserted the way MathEditorHandle.insert
-      // inserts it: brackets pair up, '-' becomes a minus sign and '*' a
-      // centered dot.
-      if (key.length === 1 && key.charCodeAt(0) > 32) {
-        return Editor.textToActions(key)[0] ?? null;
+      // Any other character, including \ and space, is typed the way
+      // MathEditorHandle.insert inserts it: brackets pair up, '-' becomes a
+      // minus sign, '*' a centered dot, and \ and space start and finish a
+      // command.
+      if (key.length === 1 && key.charCodeAt(0) >= 32) {
+        return Editor.charToAction(key);
       }
     }
   }
