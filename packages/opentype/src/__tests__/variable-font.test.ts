@@ -1431,3 +1431,44 @@ test("SVG snapshot of hats on Somerville Math's swapped letters", async () => {
     glyphRowsToSvg(rows, { labelWidth: fontSize * 6, fontSize }),
   ).toMatchFileSnapshot('__snapshots__/accent-fallback-somerville-math.svg');
 });
+
+// What parse() draws a variable font as by default, its Regular instance,
+// next to the font's default location, as SVG files that GitHub shows as
+// images. For Pennstander Math, the static Regular that @math-blocks/fonts
+// ships is drawn too, and parse()'s row should match it. The tests above
+// check the values.
+describe('SVG snapshots of the default instance', () => {
+  test.each([
+    {
+      file: PENNSTANDER,
+      name: 'pennstander-math',
+      chars: ['x', '𝑎', '(', '∫', '2'],
+      staticFile: 'PennstanderMath-Regular.otf',
+    },
+    {
+      file: SOMERVILLE,
+      name: 'somerville-math',
+      chars: ['x', '𝐱', '𝐀', '6', '↔'],
+      staticFile: null,
+    },
+  ])('$file', async ({ file, name, chars, staticFile }) => {
+    const font = await parseAsset(file);
+    const drawn = (label: string, at: Font) => ({
+      label,
+      glyphs: chars.map((char) => at.getGlyph(at.getGlyphID(char))),
+    });
+    const rows = [
+      drawn('parse()', font),
+      drawn('default location', atDefaultLocation(font)),
+      ...(staticFile
+        ? [drawn('static Regular', await loadFont(staticFile))]
+        : []),
+    ];
+    const fontSize = font.head.unitsPerEm * 0.06;
+    const labelWidth =
+      Math.max(...rows.map((row) => row.label.length)) * fontSize * 0.55;
+    await expect(
+      glyphRowsToSvg(rows, { labelWidth, fontSize }),
+    ).toMatchFileSnapshot(`__snapshots__/default-instance-${name}.svg`);
+  });
+});
