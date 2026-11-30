@@ -43,6 +43,44 @@ export const loadFont = async (
   return parse(new Blob([buffer]));
 };
 
+/** Reads a file in assets/ as an ArrayBuffer of its own. */
+export const readAsset = (file: string): ArrayBuffer => {
+  const buffer = fs.readFileSync(path.join(ASSETS, file));
+  return buffer.buffer.slice(
+    buffer.byteOffset,
+    buffer.byteOffset + buffer.length,
+  );
+};
+
+// Returns a copy of a font with its table directory record for `tag`
+// changed by `change`, which gets the record's offset in the copy.
+const withRecord = (
+  buffer: ArrayBuffer,
+  tag: string,
+  change: (bytes: Uint8Array, view: DataView, at: number) => void,
+): ArrayBuffer => {
+  const copy = buffer.slice(0);
+  const bytes = new Uint8Array(copy);
+  const view = new DataView(copy);
+  const numTables = view.getUint16(4);
+  for (let i = 0; i < numTables; i++) {
+    const at = 12 + i * 16;
+    if (String.fromCharCode(...bytes.slice(at, at + 4)) === tag) {
+      change(bytes, view, at);
+    }
+  }
+  return copy;
+};
+
+/**
+ * Returns a copy of a font with a table renamed to 'xxxx' in its table
+ * directory, so the parser doesn't find it.
+ */
+export const withoutTable = (buffer: ArrayBuffer, tag: string): ArrayBuffer =>
+  withRecord(buffer, tag, (bytes, _, at) => {
+    bytes.set([0x78, 0x78, 0x78, 0x78], at);
+  });
+
 /**
  * Reads a variable font with TrueType outlines in assets/, by file name, as
  * its default glyphs and its glyphs varied with `gvar`.

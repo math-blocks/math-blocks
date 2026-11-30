@@ -1,0 +1,907 @@
+import crypto from 'crypto';
+
+import { combineFonts } from '../combined-font';
+import { parse } from '../parser';
+import type { Path } from '../tables/cff-types';
+import { loadFont, readAsset, withoutTable } from '../test-util';
+import type { Font, FontVariationAxis } from '../types';
+import { LOCATION_CACHE_SIZE } from '../util';
+
+// Two variable math fonts. See assets/README.md.
+const PENNSTANDER = 'PennstanderMathVF.ttf';
+const SOMERVILLE = 'SomervilleMathVF.ttf';
+
+const parseAsset = (file: string): Promise<Font> => parse(readAsset(file));
+
+// [the number of commands, the first 8 hex digits of the SHA-256 of the
+// command letters, the sum of every number, and the sum of each number times
+// its 1-based position], as gvar.test.ts describes.
+const summarize = (glyphPath: Path): [number, string, number, number] => {
+  let letters = '';
+  const numbers: number[] = [];
+  for (const command of glyphPath) {
+    letters += command.type;
+    if (command.type === 'M' || command.type === 'L') {
+      numbers.push(command.x, command.y);
+    } else if (command.type === 'Q') {
+      numbers.push(command.x1, command.y1, command.x, command.y);
+    }
+  }
+  return [
+    glyphPath.length,
+    crypto.createHash('sha256').update(letters).digest('hex').slice(0, 8),
+    numbers.reduce((sum, value) => sum + value, 0),
+    numbers.reduce((sum, value, i) => sum + (i + 1) * value, 0),
+  ];
+};
+
+describe('variationAxes and namedInstances', () => {
+  // fontTools: [(a.axisTag, name.getDebugName(a.axisNameID), a.minValue,
+  // a.defaultValue, a.maxValue) for a in font['fvar'].axes]
+  test("list Pennstander Math's axes and instances", async () => {
+    const font = await parseAsset(PENNSTANDER);
+    expect(font.variationAxes).toEqual([
+      axis('wght', 'Weight', 100, 100, 900),
+      axis('MWGT', 'Math Weight', 0, 0, 100),
+      axis('MLNT', 'Math Slant', -15, 0, 0),
+    ]);
+    expect(font.namedInstances.map((instance) => instance.name)).toEqual([
+      'Thin',
+      'ExtraLight',
+      'Light',
+      'Regular',
+      'Medium',
+      'SemiBold',
+      'Bold',
+      'ExtraBold',
+      'Black',
+    ]);
+    expect(font.namedInstances[6]).toEqual({
+      name: 'Bold',
+      location: { wght: 700, MWGT: 0, MLNT: -7.5 },
+    });
+  });
+
+  test("list Somerville Math's axes and instances", async () => {
+    const font = await parseAsset(SOMERVILLE);
+    expect(font.variationAxes).toEqual([
+      axis('wdth', 'Width', 95, 95, 113),
+      axis('wght', 'Weight', 360, 360, 900),
+      axis('MGHT', 'Math Weight', 360, 360, 900),
+      axis('opsz', 'Optical size', 5, 5, 1200),
+      axis('STYA', 'ssty1', 5, 5, 1200),
+      axis('STYB', 'ssty2', 5, 5, 1200),
+      axis('ARLN', 'Arrow Length', 0, 200, 200),
+      axis('ARHD', 'Arrow Head', 100, 100, 200),
+      axis('INSL', 'Integral Slant', 0, 0, 100),
+    ]);
+    expect(font.namedInstances).toHaveLength(252);
+    expect(
+      font.namedInstances.filter((instance) =>
+        instance.name?.startsWith('Regular'),
+      ),
+    ).toHaveLength(21);
+  });
+
+  test('are the same at every location', async () => {
+    const font = await parseAsset(PENNSTANDER);
+    const bold = font.atLocation({ wght: 700 });
+    expect(bold.variationAxes).toBe(font.variationAxes);
+    expect(bold.namedInstances).toBe(font.namedInstances);
+  });
+
+  test('fall back to the tag, and to null, without a name table', async () => {
+    const font = await parse(withoutTable(readAsset(PENNSTANDER), 'name'));
+    expect(font.variationAxes.map((axis) => axis.name)).toEqual([
+      'wght',
+      'MWGT',
+      'MLNT',
+    ]);
+    expect(font.namedInstances[3].name).toBeNull();
+  });
+
+  test('are empty for a static font', async () => {
+    const font = await loadFont('STIX2Math.otf');
+    expect(font.variationAxes).toEqual([]);
+    expect(font.namedInstances).toEqual([]);
+    expect(font.location).toEqual({});
+  });
+});
+
+const axis = (
+  tag: string,
+  name: string,
+  minValue: number,
+  defaultValue: number,
+  maxValue: number,
+): FontVariationAxis => ({
+  tag,
+  name,
+  minValue,
+  defaultValue,
+  maxValue,
+  hidden: false,
+});
+
+// Glyphs at a few locations, as fontTools draws them, with the MATH values
+// that vary. Each glyph row is [character, glyph ID after rvrn, advance
+// (rounded), command count, letters hash, sum, positional sum, italic
+// correction, top accent attachment], and the constants are AxisHeight,
+// AccentBaseHeight, SubscriptShiftDown, SuperscriptShiftUp,
+// FractionRuleThickness and RadicalRuleThickness, in design units. The first
+// location of each font is its Regular instance, and Somerville's second is
+// its default location, where rvrn swaps K, g, m and three math italics.
+//
+// To regenerate, with fontTools 4.68.0:
+//
+//   axes = {a.axisTag: (a.minValue, a.defaultValue, a.maxValue)
+//           for a in font['fvar'].axes}
+//   # Rounded to F2DOT14 before and after avar, as the spec, HarfBuzz and
+//   # fontTools' instancer do.
+//   f2 = lambda loc: {k: floatToFixedToFloat(v, 14) for k, v in loc.items()}
+//   coords = f2(font['avar'].renormalizeLocation(
+//       f2(normalizeLocation({**regular, **location}, axes)), font,
+//       dropZeroes=False))
+//   # The glyph: cmap, then the rvrn lookups of the first
+//   # FeatureVariationRecord whose conditions hold at coords.
+//   glyphs = font.getGlyphSet(location=coords, normalized=True)
+//   pen = DecomposingRecordingPen(glyphs); glyphs[name].draw(pen)
+//   # Summarize the commands as gvar.test.ts does; the advance is
+//   # glyphs[name].width. MATH values are their Value plus, for a
+//   # VariationIndex device table, VarStoreInstancer(font['GDEF'].table
+//   # .VarStore, font['fvar'].axes, coords)[(StartSize << 16) + EndSize].
+type GlyphRow = [
+  string,
+  number,
+  number,
+  number,
+  string,
+  number,
+  number,
+  number | null,
+  number | null,
+];
+type LocationRow = {
+  readonly location: Readonly<Record<string, number>>;
+  readonly constants: readonly number[];
+  readonly glyphs: readonly GlyphRow[];
+};
+
+const AT_LOCATIONS: [string, LocationRow[]][] = [
+  [
+    PENNSTANDER,
+    [
+      {
+        location: { wght: 400, MWGT: 0, MLNT: -7.5 },
+        constants: [600, 980, 337.5, 800, 175.75, 175.75],
+        glyphs: [
+          [
+            'x',
+            2076,
+            1102,
+            29,
+            '7d3422f5',
+            60407.6875,
+            2985734.9375,
+            null,
+            null,
+          ], // x
+          ['(', 1163, 868, 21, '780e885d', 40185.375, 1547304.1875, null, null], // parenleft
+          ['∫', 1547, 1327, 32, '913d5fa9', 74403, 4286931.25, 412.5, null], // singleintegral
+          [
+            '𝑎',
+            2297,
+            1267,
+            38,
+            '75a0f7c1',
+            80450.0625,
+            5081820.4375,
+            null,
+            731.25,
+          ], // u1D44E
+          ['$', 131, 1027, 49, '24ab518b', 98883.625, 8765346.0625, null, null], // dollar
+          [
+            '⨋',
+            888,
+            1419,
+            71,
+            '8a935c5e',
+            197659.375,
+            25937061.5625,
+            439.25,
+            null,
+          ], // uni2A0B
+          [
+            '⊌',
+            603,
+            1169,
+            79,
+            'd829d970',
+            161060.0625,
+            24184001.9375,
+            null,
+            647.875,
+          ], // multiset
+          [
+            'ℚ',
+            2226,
+            1258,
+            50,
+            '2f3dcb98',
+            108718.6875,
+            10175543.75,
+            null,
+            598.5,
+          ], // QdoubleStruck
+        ],
+      },
+      {
+        location: { wght: 700, MWGT: 0, MLNT: -7.5 },
+        constants: [600, 980, 375, 800, 284.5, 284.5],
+        glyphs: [
+          ['x', 2076, 1125, 29, '7d3422f5', 61177.375, 3024255.875, null, null], // x
+          ['(', 1163, 880, 21, '780e885d', 41345.25, 1625080.875, null, null], // parenleft
+          ['∫', 1547, 1415, 32, '913d5fa9', 79845, 4615025.5, 375, null], // singleintegral
+          ['𝑎', 2297, 1273, 38, '75a0f7c1', 79097.625, 5045216.125, null, 729], // u1D44E
+          ['$', 131, 1027, 49, '24ab518b', 99228.25, 8786514.625, null, null], // dollar
+          [
+            '⨋',
+            7488,
+            1506,
+            72,
+            '0c55966b',
+            210979.875,
+            28057173.5,
+            522.5,
+            null,
+          ], // uni2A0B.heavy
+          [
+            '⊌',
+            604,
+            1228,
+            77,
+            '74c8e735',
+            215288.875,
+            34476578.125,
+            null,
+            707.25,
+          ], // multiset.heavy
+          ['ℚ', 2227, 1326, 40, '69233b05', 87433.375, 6348500.5, null, 666], // QdoubleStruck.heavy
+        ],
+      },
+      {
+        location: { wght: 900, MWGT: 100, MLNT: -15 },
+        constants: [600, 980, 400, 800, 357, 357],
+        glyphs: [
+          ['x', 2076, 1140, 29, '7d3422f5', 61690.5, 3049936.5, null, null], // x
+          ['(', 1163, 888, 21, '780e885d', 42118.5, 1676932, null, null], // parenleft
+          ['∫', 1547, 1473, 32, '913d5fa9', 83473, 4833755, 350, null], // singleintegral
+          ['𝑎', 2297, 1340, 38, '75a0f7c1', 79822, 5105759.5, null, 855], // u1D44E
+          ['$', 131, 1027, 49, '24ab518b', 99458, 8800627, null, null], // dollar
+          ['⨋', 7488, 1563, 72, '0c55966b', 221498.5, 28833602, 578, null], // uni2A0B.heavy
+          ['⊌', 604, 1268, 77, '74c8e735', 228647.5, 36649393, null, 732], // multiset.heavy
+          ['ℚ', 2227, 1371, 40, '69233b05', 89772, 6555276.5, null, 686], // QdoubleStruck.heavy
+        ],
+      },
+      {
+        location: { wght: 250, MWGT: 80, MLNT: -3 },
+        constants: [600, 980, 318.75, 800, 121.375, 121.375],
+        glyphs: [
+          [
+            'x',
+            2076,
+            1090,
+            29,
+            '7d3422f5',
+            60022.8438,
+            2966474.4688,
+            null,
+            null,
+          ], // x
+          [
+            '(',
+            1163,
+            862,
+            21,
+            '780e885d',
+            39605.4375,
+            1508415.8438,
+            null,
+            null,
+          ], // parenleft
+          ['∫', 1547, 1283, 32, '913d5fa9', 71682, 4122884.125, 431.25, null], // singleintegral
+          [
+            '𝑎',
+            2297,
+            1206,
+            38,
+            '75a0f7c1',
+            80237.4924,
+            5065785.1098,
+            null,
+            651.0033,
+          ], // u1D44E
+          [
+            '$',
+            131,
+            1027,
+            49,
+            '24ab518b',
+            98711.3125,
+            8754761.7812,
+            null,
+            null,
+          ], // dollar
+          [
+            '⨋',
+            888,
+            1376,
+            71,
+            '8a935c5e',
+            191095.1875,
+            24686212.7812,
+            397.625,
+            null,
+          ], // uni2A0B
+          [
+            '⊌',
+            603,
+            1139,
+            79,
+            'd829d970',
+            154150.0312,
+            23275236.2188,
+            null,
+            624.4375,
+          ], // multiset
+          [
+            'ℚ',
+            2226,
+            1224,
+            50,
+            '2f3dcb98',
+            106132.0938,
+            9885783.625,
+            null,
+            572.25,
+          ], // QdoubleStruck
+        ],
+      },
+    ],
+  ],
+  [
+    SOMERVILLE,
+    [
+      {
+        location: {
+          wdth: 100,
+          wght: 400,
+          MGHT: 700,
+          opsz: 550,
+          STYA: 5,
+          STYB: 5,
+          ARLN: 100,
+          ARHD: 100,
+          INSL: 0,
+        },
+        constants: [265, 550, 230, 440, 10.3957, 10.3957],
+        glyphs: [
+          [
+            'x',
+            55,
+            614,
+            54,
+            '02d6ca9a',
+            46792.049,
+            4026428.4058,
+            null,
+            321.9866,
+          ], // x
+          ['π', 63, 710, 59, 'd48a6512', 59244.2176, 7084891.8192, null, null], // pi
+          [
+            'K',
+            14,
+            762,
+            62,
+            'c7ba409b',
+            64662.8385,
+            6427862.2522,
+            null,
+            379.9239,
+          ], // K
+          [
+            'g',
+            36,
+            595,
+            72,
+            '99c111ce',
+            65816.2783,
+            10988333.4191,
+            null,
+            267.2339,
+          ], // g
+          [
+            'm',
+            44,
+            973,
+            103,
+            '0dc34406',
+            95176.7802,
+            16839979.1984,
+            null,
+            486.2011,
+          ], // m
+          [
+            'w',
+            54,
+            857,
+            41,
+            '626ea2b8',
+            43273.6835,
+            2593249.3061,
+            null,
+            453.9724,
+          ], // w
+          [
+            '𝑔',
+            190,
+            583,
+            78,
+            'd6f02127',
+            70619.3759,
+            13324007.9469,
+            null,
+            340.7105,
+          ], // u1D454
+          [
+            '𝑤',
+            205,
+            886,
+            85,
+            '168fbcbb',
+            114648.3664,
+            18439840.8622,
+            null,
+            562.4523,
+          ], // u1D464
+          [
+            '𝑧',
+            208,
+            553,
+            66,
+            'c709d60a',
+            65277.046,
+            6981605.8813,
+            null,
+            352.7782,
+          ], // u1D467
+          [
+            '∫',
+            508,
+            517,
+            62,
+            'aef75705',
+            48601.0387,
+            2727507.2804,
+            126.926,
+            null,
+          ], // integral
+          [
+            '↔',
+            805,
+            1014,
+            49,
+            '315656a4',
+            48287.5946,
+            3440392.2607,
+            null,
+            null,
+          ], // arrowboth
+        ],
+      },
+      {
+        location: {
+          wdth: 95,
+          wght: 360,
+          MGHT: 360,
+          opsz: 5,
+          STYA: 5,
+          STYB: 5,
+          ARLN: 200,
+          ARHD: 100,
+          INSL: 0,
+        },
+        constants: [265, 550, 230, 440, 80, 80],
+        glyphs: [
+          ['x', 55, 707, 54, '02d6ca9a', 50878, 4396762.5, null, 364], // x
+          ['π', 63, 665, 59, 'd48a6512', 57167, 6932752, null, null], // pi
+          ['K', 909, 842, 59, 'a244a8e1', 67557, 6469994, null, 422], // K.varAlt01, with K's attachment
+          ['g', 892, 605, 61, 'f03ee137', 42516, 5527717.5, null, 269], // g.varAlt01
+          ['m', 894, 1064, 83, '76b6593a', 81136.5, 11474743, null, 531], // m.varAlt01
+          ['w', 54, 915, 41, '626ea2b8', 42603.5, 2542182, null, 472], // w
+          ['𝑔', 901, 650, 64, 'd9bec1b4', 44777, 3576209, null, 363], // u1D454.varAlt01
+          ['𝑤', 903, 890, 62, 'a45ef3b7', 81929, 10154492.5, null, 579], // u1D464.varAlt01
+          ['𝑧', 905, 521, 39, 'de9d815f', 34254, 1850508, null, 311], // u1D467.varAlt01
+          ['∫', 508, 592, 62, 'aef75705', 50879, 3045936, 130, null], // integral
+          ['↔', 805, 1200, 49, '315656a4', 54263, 4008395, null, null], // arrowboth
+        ],
+      },
+      {
+        location: {
+          wdth: 100,
+          wght: 900,
+          MGHT: 700,
+          opsz: 1200,
+          STYA: 5,
+          STYB: 5,
+          ARLN: 0,
+          ARHD: 100,
+          INSL: 0,
+        },
+        constants: [265, 550, 230, 440, 20, 20],
+        glyphs: [
+          [
+            'x',
+            55,
+            625,
+            54,
+            '02d6ca9a',
+            47235.7409,
+            4055179.3442,
+            null,
+            328.8884,
+          ], // x
+          ['π', 63, 682, 59, 'd48a6512', 57996.0707, 6942644.457, null, null], // pi
+          [
+            'K',
+            14,
+            825,
+            62,
+            'c7ba409b',
+            69470.853,
+            7010906.9392,
+            null,
+            445.333,
+          ], // K
+          [
+            'g',
+            36,
+            621,
+            72,
+            '99c111ce',
+            66774.0322,
+            11297729.6026,
+            null,
+            270.7219,
+          ], // g
+          [
+            'm',
+            44,
+            1001,
+            103,
+            '0dc34406',
+            97817.0211,
+            17279519.1172,
+            null,
+            499.9438,
+          ], // m
+          [
+            'w',
+            54,
+            856,
+            41,
+            '626ea2b8',
+            45313.8923,
+            2666647.0698,
+            null,
+            465.9439,
+          ], // w
+          [
+            '𝑔',
+            190,
+            595,
+            78,
+            'd6f02127',
+            69808.9582,
+            13401785.832,
+            null,
+            341.9996,
+          ], // u1D454
+          [
+            '𝑤',
+            205,
+            903,
+            85,
+            '168fbcbb',
+            119828.657,
+            19117104.6832,
+            null,
+            570.2213,
+          ], // u1D464
+          [
+            '𝑧',
+            906,
+            584,
+            66,
+            'c709d60a',
+            67397.1714,
+            7870295.1165,
+            null,
+            353.8326,
+          ], // u1D467.varAlt02
+          [
+            '∫',
+            508,
+            682,
+            62,
+            'aef75705',
+            55137.9006,
+            3266697.1854,
+            140.5558,
+            null,
+          ], // integral
+          ['↔', 805, 880, 49, '315656a4', 43975.8386, 3048002.4554, null, null], // arrowboth
+        ],
+      },
+      {
+        location: {
+          wdth: 113,
+          wght: 400,
+          MGHT: 900,
+          opsz: 300,
+          STYA: 5,
+          STYB: 5,
+          ARLN: 100,
+          ARHD: 100,
+          INSL: 100,
+        },
+        constants: [265, 550, 230, 440, 13.1125, 13.1125],
+        glyphs: [
+          [
+            'x',
+            55,
+            726,
+            54,
+            '02d6ca9a',
+            51533.0038,
+            4461989.1187,
+            null,
+            379.565,
+          ], // x
+          ['π', 63, 766, 59, 'd48a6512', 62615.5304, 7455709.0288, null, null], // pi
+          [
+            'K',
+            14,
+            830,
+            62,
+            'c7ba409b',
+            68912.1162,
+            6907724.1024,
+            null,
+            423.4813,
+          ], // K
+          [
+            'g',
+            36,
+            675,
+            72,
+            '99c111ce',
+            70591.0863,
+            11672246.1864,
+            null,
+            297.3004,
+          ], // g
+          [
+            'm',
+            44,
+            1118,
+            103,
+            '0dc34406',
+            105026.6838,
+            18766068.6657,
+            null,
+            559.3528,
+          ], // m
+          [
+            'w',
+            54,
+            947,
+            41,
+            '626ea2b8',
+            45818.7721,
+            2773261.1297,
+            null,
+            509.1893,
+          ], // w
+          [
+            '𝑔',
+            190,
+            650,
+            78,
+            'd6f02127',
+            76299.4049,
+            14174272.7429,
+            null,
+            366.8327,
+          ], // u1D454
+          [
+            '𝑤',
+            205,
+            1025,
+            85,
+            '168fbcbb',
+            123755.932,
+            19630661.6214,
+            null,
+            628.012,
+          ], // u1D464
+          [
+            '𝑧',
+            208,
+            657,
+            66,
+            'c709d60a',
+            71252.5415,
+            7778242.3115,
+            null,
+            408.5741,
+          ], // u1D467
+          [
+            '∫',
+            508,
+            843,
+            62,
+            'aef75705',
+            63914.7082,
+            3710947.3243,
+            32.521,
+            null,
+          ], // integral
+          [
+            '↔',
+            805,
+            1200,
+            49,
+            '315656a4',
+            54156.2153,
+            3886245.5095,
+            null,
+            null,
+          ], // arrowboth
+        ],
+      },
+    ],
+  ],
+];
+
+describe.each(AT_LOCATIONS)('%s', (file, locations) => {
+  test.each(locations)(
+    'atLocation($location) draws as fontTools does',
+    async ({ location, glyphs }) => {
+      const font = (await parseAsset(file)).atLocation(location);
+      // Glyphs by the IDs fontTools gives after rvrn, which isn't applied
+      // yet. MATH values don't vary yet either, so those columns aren't
+      // checked.
+      for (const [
+        char,
+        id,
+        advance,
+        count,
+        letters,
+        sum,
+        weightedSum,
+      ] of glyphs) {
+        const glyph = font.getGlyph(id);
+        const [actualCount, actualLetters, actualSum, actualWeightedSum] =
+          summarize(glyph.path);
+        expect([
+          char,
+          Math.round(glyph.metrics.advance),
+          actualCount,
+          actualLetters,
+        ]).toEqual([char, advance, count, letters]);
+        expect([char, actualSum, actualWeightedSum]).toEqual([
+          char,
+          expect.closeTo(sum, 2),
+          expect.closeTo(weightedSum, 2),
+        ]);
+        expect(font.getGlyphMetrics(id).advance).toEqual(glyph.metrics.advance);
+      }
+    },
+  );
+});
+
+describe('atLocation', () => {
+  test('returns the same font for the same location', async () => {
+    const font = await parseAsset(PENNSTANDER);
+    const bold = font.atLocation({ wght: 700 });
+    expect(font.atLocation({ wght: 700 })).toBe(bold);
+    // Axes left out are the default location's, so these are the same.
+    expect(font.atLocation({ wght: 700, MWGT: 0, MLNT: 0 })).toBe(bold);
+    expect(bold.location).toEqual({ wght: 700, MWGT: 0, MLNT: 0 });
+    // Any font reaches the same locations.
+    expect(bold.atLocation({ wght: 700 })).toBe(bold);
+    expect(bold.atLocation({})).toBe(font);
+    expect(font.atLocation({})).toBe(font);
+    expect(font.atLocation(font.location)).toBe(font);
+  });
+
+  test('clamps values to the axis ranges, and ignores unknown axes and non-numbers', async () => {
+    const font = await parseAsset(PENNSTANDER);
+    const black = font.atLocation({ wght: 900 });
+    expect(font.atLocation({ wght: 5000 })).toBe(black);
+    expect(font.atLocation({ wght: 900, XXXX: 3 })).toBe(black);
+    expect(font.atLocation({ wght: NaN })).toBe(font);
+    expect(font.atLocation({ wght: Infinity })).toBe(font);
+    expect(font.atLocation({ MLNT: -20 }).location).toEqual({
+      wght: 100,
+      MWGT: 0,
+      MLNT: -15,
+    });
+  });
+
+  test(`keeps the ${LOCATION_CACHE_SIZE} most recent locations, besides the default one`, async () => {
+    const font = await parseAsset(PENNSTANDER);
+    const first = font.atLocation({ wght: 200 });
+    const second = font.atLocation({ wght: 201 });
+    for (let i = 2; i < LOCATION_CACHE_SIZE; i++) {
+      font.atLocation({ wght: 200 + i });
+    }
+    // Using the first again makes the second the least recent.
+    expect(font.atLocation({ wght: 200 })).toBe(first);
+    font.atLocation({ wght: 300 });
+    expect(font.atLocation({ wght: 200 })).toBe(first);
+    expect(font.atLocation({ wght: 201 })).not.toBe(second);
+    expect(font.atLocation({})).toBe(font);
+  });
+
+  test('varies glyphs only away from the default location', async () => {
+    const font = await parseAsset(PENNSTANDER);
+    expect(font.location).toEqual({ wght: 100, MWGT: 0, MLNT: 0 });
+    // Pennstander's avar 2 moves MWGT at the default location, so its
+    // normalized coordinates aren't all 0 there, and its glyphs vary.
+    expect(font.getGlyph(2076)).toBe(font.getGlyph(2076));
+
+    const somerville = await parseAsset(SOMERVILLE);
+    // At its default location, glyphs are the default ones.
+    const x = somerville.getGlyphID('x');
+    expect(somerville.getGlyph(x).metrics.advance).toEqual(707);
+  });
+
+  test('works without avar or gvar', async () => {
+    let bytes = readAsset(PENNSTANDER);
+    for (const tag of ['avar', 'gvar']) {
+      bytes = withoutTable(bytes, tag);
+    }
+    const font = await parse(bytes);
+    const bold = font.atLocation({ wght: 700 });
+    // Nothing varies.
+    expect(bold).not.toBe(font);
+    expect(bold.getGlyph(2076)).toBe(font.getGlyph(2076));
+  });
+
+  test('returns the font itself for a static font', async () => {
+    const font = await loadFont('STIX2Math.otf');
+    expect(font.atLocation({ wght: 700 })).toBe(font);
+  });
+});
+
+describe('combined fonts', () => {
+  test("of variable fonts list the base subset's axes, but stay where they are", async () => {
+    const pennstander = await parseAsset(PENNSTANDER);
+    const font = combineFonts({ base: pennstander });
+    expect(font.location).toEqual(pennstander.location);
+    expect(font.variationAxes).toBe(pennstander.variationAxes);
+    expect(font.namedInstances).toBe(pennstander.namedInstances);
+    expect(font.atLocation({})).toBe(font);
+    expect(() => font.atLocation({ wght: 700 })).toThrow(
+      "A combined font can't be moved to another location yet",
+    );
+  });
+
+  test('of static fonts return themselves', async () => {
+    const font = combineFonts({ base: await loadFont('STIX2Math.otf') });
+    expect(font.atLocation({ wght: 700 })).toBe(font);
+    expect(font.location).toEqual({});
+  });
+});

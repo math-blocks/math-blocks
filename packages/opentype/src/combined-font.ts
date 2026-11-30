@@ -105,7 +105,16 @@ const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
     .filter((_, slot) => parts.has(slot))
     .map((group) => group.name);
 
-  return {
+  // TODO(#1041): give a variable font's combined font at other locations,
+  // built from every subset at the location.
+  const atLocation = (location: Readonly<Record<string, number>>): Font => {
+    if (base.atLocation(location) !== base) {
+      throw new Error("A combined font can't be moved to another location yet");
+    }
+    return font;
+  };
+
+  const font: CombinedFont = {
     // The names, units per em, horizontal header and MATH constants are the
     // same in every subset of a font, so they come from the base subset.
     ...(base.cff && { cff: base.cff }),
@@ -165,18 +174,23 @@ const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
       const [part, , localID] = split(glyphID);
       return part.getGlyphMetrics(localID);
     },
+    variationAxes: base.variationAxes,
+    namedInstances: base.namedInstances,
+    location: base.location,
+    atLocation,
     loadedGroups,
-    withGroup: (name: string, font: Font): CombinedFont => {
+    withGroup: (name: string, part: Font): CombinedFont => {
       const slot = slotByName.get(name);
       if (slot === undefined) {
         throw new Error(`Unknown glyph group "${name}"`);
       }
-      checkCompatible(name, font, base);
+      checkCompatible(name, part, base);
       const next = new Map(parts);
-      next.set(slot, font);
+      next.set(slot, part);
       return build(next);
     },
   };
+  return font;
 };
 
 /**

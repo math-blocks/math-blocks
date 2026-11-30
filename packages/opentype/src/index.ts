@@ -6,7 +6,13 @@ export { combineFonts } from './combined-font';
 export { GlyphNotFoundError, GlyphGroupNotLoadedError } from './errors';
 export { loadFontSubsets, fromBaseUrl } from './loader';
 
-export type { GlyphMetrics, FontData, Font } from './types';
+export type {
+  GlyphMetrics,
+  FontData,
+  Font,
+  FontNamedInstance,
+  FontVariationAxis,
+} from './types';
 export type { GlyphGroup } from './glyph-groups';
 export type { CombinedFont } from './combined-font';
 export type {
