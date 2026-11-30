@@ -2,7 +2,7 @@
 
 Research for the glyph groups in `packages/opentype/src/glyph-groups.json`. It looks at what math-blocks can draw, what each character costs to ship, and four alternative ways to split it. Nothing here changes code.
 
-**Recommendation:** proposal D3 (§8), a revision of D made after adding geometry, statistics, logic, number-systems and functions pages. It has a small always-loaded `core` with no letters, and one `algebra` group with the letters, the number sets ℕ 𝕎 ℤ ℚ ℝ ℂ and the cheap symbols that high-school pages share. Topic groups and the rare alphabets come after that. Phase 2 moves the delimiters' size variants into their own subset.
+**Recommendation:** proposal D3 (§8), a revision of D made after adding geometry, statistics, logic, number-systems and functions pages. It has a small always-loaded `core` with no letters, and one `algebra` group with the letters, `{ }`, the number sets ℕ 𝕎 ℤ ℚ ℝ ℂ and the cheap symbols that high-school pages share. Topic groups and the rare alphabets come after that. Phase 2 moves the delimiters' size variants into their own subset.
 
 All sizes are WOFF, in KB (1 KB = 1024 bytes). Each was measured by building the subset with `subset_font()` from #1062's `scripts/subset-fonts.py`, so the options and renaming match the real build. The scripts are in `research/glyph-groups/measure/` (see its README). The measured sizes match the committed `packages/fonts/subsets/` to within ±0.1 KB.
 
@@ -416,9 +416,10 @@ All of these symbols are cheap. Added to an existing group, each set costs:
 
 ### D3: one high-school `algebra` layer
 
-D3 differs from D in four ways:
+D3 differs from D in five ways:
 
 - **`algebra` replaces `letters`.** On top of the letters it has:
+  - `{ }`;
   - the number sets ℕ 𝕎 ℤ ℚ ℝ ℂ ℍ ℙ 𝕀;
   - ∈ ∉ ∩ ∪ ⊂ ⊆ ∅;
   - ∑ ∏;
@@ -432,13 +433,14 @@ D3 differs from D in four ways:
   Accents mostly appear on the same pages as Greek: geometry, statistics, linear algebra and physics.
 - **The `accents` group is gone.** The rarer accents move to `symbols`.
 - **`sets-logic` keeps only university material:** ∋ ∌ ∖ ⊃ ⊇ ⊄ ⊅ ⊊ ⊋ ∣ ∤ ∁ ∄ ⊢ ⊨ ⊻.
+- **`{ }` move from `core` to `algebra`.** Their size variants make them the most expensive characters in `core`: 3.3 KB in STIX, 1.9 KB in LM, 3.9 KB in Penn, 9.0 KB in PennVF and 4.6 KB in Somerville. Elementary pages almost never use them, and the pages that do (set-builder notation, piecewise functions, listing sets) load `algebra` anyway. An elementary page that does type `{` makes one more request.
 
 `measure/proposals.py` also has D2, which puts the common accents in `algebra` instead. That makes high-school algebra 1.6–2.8 KB bigger and everything else about 0.3 KB smaller.
 
 | Group | Code points | STIX | LM | Penn | PennVF | Somer |
 |---|---:|---:|---:|---:|---:|---:|
-| `core` | 60 | 14.6 | 13.2 | 19.4 | 39.2 | 50.6 |
-| `algebra` | 134 | 18.3 | 18.8 | 18.1 | 36.1 | 121.6 |
+| `core` | 58 | 11.3 | 11.4 | 15.5 | 30.2 | 46.0 |
+| `algebra` | 136 | 21.8 | 20.8 | 22.1 | 45.1 | 126.2 |
 | `greek-geometry` | 82 | 13.9 | 15.6 | 14.8 | 29.2 | 13.3 |
 | `calculus` | 21 | 8.8 | 6.4 | 9.0 | 17.1 | 111.9 |
 | `linear-algebra` | 12 | 5.2 | 4.1 | 5.7 | 10.6 | 7.6 |
@@ -455,32 +457,32 @@ Each cell gives STIX KB / Penn KB, then the number of requests. \* marks a page 
 
 | Page | current | A | B | C | D | D2 | D3 |
 |---|---|---|---|---|---|---|---|
-| elementary arithmetic | 30.6 / 37.4, 1 | 29.2 / 34.7, 1 | 10.2 / 13.6, 1 | 38.3 / 46.9, 1 | 14.6 / 19.4, 1 | 14.6 / 19.4, 1 | 14.6 / 19.4, 1 |
-| high-school algebra | 38.4 / 44.7, 2 | 38.5 / 44.4, 2 | 30.1 / 30.5, 3 | 38.3 / 46.9, 1 | 30.3 / 33.0, 2 | 34.6 / 40.3, 2 | 33.0 / 37.6, 2 |
-| trigonometry | 40.2 / 46.8, 2 | 40.3 / 45.9, 2 | 44.6 / 43.6, 5 | 38.3 / 46.9, 1 | 41.4 / 44.2, 3 | 46.5 / 52.1, 3 | 46.8 / 52.4, 3 |
-| calculus | 48.1 / 54.1, 3 | 49.6 / 55.5, 3 | 52.5 / 50.5, 6 | 85.7 / 105.5, 2 | 50.5 / 53.7, 4 | 55.3 / 61.1, 4 | 55.7 / 61.4, 4 |
-| linear algebra | 50.8 / 57.6, 4\* | 68.3 / 76.3, 5 | 72.0 / 70.8, 8 | 85.7 / 105.5, 2 | 69.1 / 71.8, 7 | 61.6 / 66.7, 5 | 62.0 / 67.0, 5 |
-| geometry | 40.2 / 46.8, 2\* | 48.4 / 54.7, 3 | 57.7 / 56.7, 7 | 85.7 / 105.5, 2 | 63.4 / 69.7, 5 | 46.5 / 52.1, 3 | 46.8 / 52.4, 3 |
-| statistics | 53.6 / 59.5, 4 | 57.4 / 65.8, 4 | 64.3 / 62.4, 8 | 85.7 / 105.5, 2 | 63.0 / 66.6, 6 | 46.5 / 52.1, 3 | 46.8 / 52.4, 3 |
-| logic: truth tables | 36.1 / 42.7, 2 | 36.9 / 45.0, 2 | 38.6 / 37.2, 5 | 85.7 / 105.5, 2 | 36.6 / 39.9, 3 | 34.6 / 40.3, 2 | 33.0 / 37.6, 2 |
-| logic and proof | 50.8 / 57.6, 4\* | 53.3 / 61.9, 4 | 54.0 / 52.6, 8 | 85.7 / 105.5, 2 | 52.9 / 56.8, 5 | 39.7 / 46.0, 3 | 38.1 / 43.2, 3 |
-| number systems | 45.7 / 52.1, 3\* | 136.2 / 120.7, 4 | 54.2 / 54.9, 6 | 85.7 / 105.5, 2 | 47.7 / 51.0, 4 | 46.5 / 52.1, 3 | 46.8 / 52.4, 3 |
-| functions | 49.0 / 55.6, 4 | 51.5 / 60.4, 4 | 45.3 / 49.0, 6 | 85.7 / 105.5, 2 | 41.8 / 45.6, 4 | 34.6 / 40.3, 2 | 33.0 / 37.6, 2 |
+| elementary arithmetic | 30.6 / 37.4, 1 | 29.2 / 34.7, 1 | 10.2 / 13.6, 1 | 38.3 / 46.9, 1 | 14.6 / 19.4, 1 | 14.6 / 19.4, 1 | 11.3 / 15.5, 1 |
+| high-school algebra | 38.4 / 44.7, 2 | 38.5 / 44.4, 2 | 30.1 / 30.5, 3 | 38.3 / 46.9, 1 | 30.3 / 33.0, 2 | 34.6 / 40.3, 2 | 33.1 / 37.7, 2 |
+| trigonometry | 40.2 / 46.8, 2 | 40.3 / 45.9, 2 | 44.6 / 43.6, 5 | 38.3 / 46.9, 1 | 41.4 / 44.2, 3 | 46.5 / 52.1, 3 | 47.0 / 52.5, 3 |
+| calculus | 48.1 / 54.1, 3 | 49.6 / 55.5, 3 | 52.5 / 50.5, 6 | 85.7 / 105.5, 2 | 50.5 / 53.7, 4 | 55.3 / 61.1, 4 | 55.8 / 61.5, 4 |
+| linear algebra | 50.8 / 57.6, 4\* | 68.3 / 76.3, 5 | 72.0 / 70.8, 8 | 85.7 / 105.5, 2 | 69.1 / 71.8, 7 | 61.6 / 66.7, 5 | 62.2 / 67.1, 5 |
+| geometry | 40.2 / 46.8, 2\* | 48.4 / 54.7, 3 | 57.7 / 56.7, 7 | 85.7 / 105.5, 2 | 63.4 / 69.7, 5 | 46.5 / 52.1, 3 | 47.0 / 52.5, 3 |
+| statistics | 53.6 / 59.5, 4 | 57.4 / 65.8, 4 | 64.3 / 62.4, 8 | 85.7 / 105.5, 2 | 63.0 / 66.6, 6 | 46.5 / 52.1, 3 | 47.0 / 52.5, 3 |
+| logic: truth tables | 36.1 / 42.7, 2 | 36.9 / 45.0, 2 | 38.6 / 37.2, 5 | 85.7 / 105.5, 2 | 36.6 / 39.9, 3 | 34.6 / 40.3, 2 | 33.1 / 37.7, 2 |
+| logic and proof | 50.8 / 57.6, 4\* | 53.3 / 61.9, 4 | 54.0 / 52.6, 8 | 85.7 / 105.5, 2 | 52.9 / 56.8, 5 | 39.7 / 46.0, 3 | 38.3 / 43.3, 3 |
+| number systems | 45.7 / 52.1, 3\* | 136.2 / 120.7, 4 | 54.2 / 54.9, 6 | 85.7 / 105.5, 2 | 47.7 / 51.0, 4 | 46.5 / 52.1, 3 | 47.0 / 52.5, 3 |
+| functions | 49.0 / 55.6, 4 | 51.5 / 60.4, 4 | 45.3 / 49.0, 6 | 85.7 / 105.5, 2 | 41.8 / 45.6, 4 | 34.6 / 40.3, 2 | 33.1 / 37.7, 2 |
 
 The D figures here include a small fix: 𝕎 and 𝕀 moved from `alphabets` to `sets-logic`. That adds 0.3 KB to the D linear-algebra page compared with §4.
 
 **D3 against D:**
 
 - **Better:**
+  - elementary arithmetic: −3.3 KB in STIX, −3.9 KB in Penn, because `{ }` moved out of `core`;
   - geometry: −17 KB, 2 fewer requests;
   - statistics: −14 to −16 KB, 3 fewer;
   - logic and proof: −14 KB, 2 fewer;
   - functions: −8 to −9 KB, 2 fewer;
   - linear algebra: −5 to −7 KB, 2 fewer.
 - **Worse:**
-  - high-school algebra: +2.7 KB in STIX, +4.6 KB in Penn;
+  - high-school algebra: +2.8 KB in STIX, +4.7 KB in Penn;
   - trigonometry and calculus: +5 to +8 KB.
-- **Unchanged:** elementary arithmetic.
 - **No page needs more than 5 requests**, against 7 under D.
 
 The trig and calculus increase is the price of one shared high-school layer. Those pages now also download the set, logic and accent symbols other high-school pages use. Across a site the files are cached, so a student who has visited any high-school page has `algebra` already.

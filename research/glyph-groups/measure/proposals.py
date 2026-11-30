@@ -99,10 +99,10 @@ D2 = [  # D revised: one school "algebra" layer on top of core
     ('sans-mono', SANS + MONO),
 ]
 
-D3 = [  # D2, with the common accents in greek-geometry
-    ('core', SPACE + DIGITS + ARITH_ASCII + DELIMS_ASCII + BRACES + ARITH_UNI + ROOT + INFTY + PRIMES
+D3 = [  # D2, with the common accents in greek-geometry and { } in algebra
+    ('core', SPACE + DIGITS + ARITH_ASCII + DELIMS_ASCII + ARITH_UNI + ROOT + INFTY + PRIMES
      + ARROWS_BASIC),
-    ('algebra', MATH_IT_LO + MATH_IT_UP + LATIN_UP + LATIN_LO + C("\\") + NUMSETS_EXT + SCHOOL_SETS
+    ('algebra', BRACES + MATH_IT_LO + MATH_IT_UP + LATIN_UP + LATIN_LO + C("\\") + NUMSETS_EXT + SCHOOL_SETS
      + C("∑∏") + SHARED_REL + SCHOOL_LOGIC),
     ('greek-geometry', GREEK_UP + _minus(GEOM, SHARED_REL) + ARCS + COMMON_ACCENTS + DOTLESS),
     ('calculus', CALC + BIGOPS + C("∐")),
