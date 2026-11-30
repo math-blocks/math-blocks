@@ -2,7 +2,7 @@ import crypto from 'crypto';
 
 import { combineFonts } from '../combined-font';
 import { parse } from '../parser';
-import type { Path } from '../tables/cff-types';
+import type { Command, Glyph, Path } from '../tables/cff-types';
 import type { MathTable } from '../tables/math';
 import type { GlyphConstruction } from '../tables/math-types';
 import {
@@ -1191,4 +1191,83 @@ describe('SVG snapshots of named instances', () => {
       glyphRowsToSvg(rows, { labelWidth, fontSize }),
     ).toMatchFileSnapshot(`__snapshots__/named-instances-${name}.svg`);
   });
+});
+
+// Moves every point of a path by (dx, dy).
+const translatePath = (glyphPath: Path, dx: number, dy: number): Path =>
+  glyphPath.map((command): Command => {
+    switch (command.type) {
+      case 'M':
+      case 'L':
+        return { ...command, x: command.x + dx, y: command.y + dy };
+      case 'Q':
+        return {
+          ...command,
+          x1: command.x1 + dx,
+          y1: command.y1 + dy,
+          x: command.x + dx,
+          y: command.y + dy,
+        };
+      case 'C':
+        return {
+          ...command,
+          x1: command.x1 + dx,
+          y1: command.y1 + dy,
+          x2: command.x2 + dx,
+          y2: command.y2 + dy,
+          x: command.x + dx,
+          y: command.y + dy,
+        };
+      case 'Z':
+        return command;
+    }
+  });
+
+// Hats over the letters whose rvrn substitutes have no top accent
+// attachment of their own, as an SVG file that GitHub shows as an image.
+// The first row centres the hat on the advance, which is where it went
+// without the fallback; the second puts it on the top accent attachment,
+// the original letter's for K, k and 𝐽, and g's substitute's own. The hat
+// is raised as far as the letter rises above AccentBaseHeight. The test
+// above checks the values.
+test("SVG snapshot of hats on Somerville Math's swapped letters", async () => {
+  const font = atDefaultLocation(await parseAsset(SOMERVILLE));
+  const { unitsPerEm } = font.head;
+  const hatID = font.getGlyphID('̂');
+  const hat = font.getGlyph(hatID);
+  const hatCentre =
+    font.math.glyphInfo.getTopAccentAttachment(hatID)?.value ??
+    hat.metrics.advance / 2;
+  const accentBaseHeight = font.math.constants.accentBaseHeight * unitsPerEm;
+  const withHat = (char: string, centred: boolean): Glyph => {
+    const id = font.getGlyphID(char);
+    const base = font.getGlyph(id);
+    const x = centred
+      ? base.metrics.advance / 2
+      : (font.math.glyphInfo.getTopAccentAttachment(id)?.value ??
+        base.metrics.advance / 2);
+    const rise = Math.max(
+      0,
+      font.getGlyphMetrics(id).bearingY - accentBaseHeight,
+    );
+    return {
+      ...base,
+      path: [...base.path, ...translatePath(hat.path, x - hatCentre, rise)],
+    };
+  };
+  const chars = ['K', 'k', '𝐽', 'g'];
+  const rows = [
+    {
+      label: 'centred',
+      glyphs: chars.map((char) => withHat(char, true)),
+    },
+    {
+      label: 'attachment',
+      glyphs: chars.map((char) => withHat(char, false)),
+    },
+  ];
+  const fontSize = unitsPerEm * 0.06;
+  await expect(
+    glyphRowsToSvg(rows, { labelWidth: fontSize * 6, fontSize }),
+  ).toMatchFileSnapshot('__snapshots__/accent-fallback-somerville-math.svg');
 });
