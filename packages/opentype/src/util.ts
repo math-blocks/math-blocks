@@ -1,6 +1,13 @@
 import type { Glyph } from './tables/cff-types';
 import type { Font, GlyphMetrics, FontData } from './types';
 
+/**
+ * How many locations a variable font keeps besides its Regular one, so that
+ * asking for a recent location again is cheap, without keeping every
+ * location a slider passes through.
+ */
+export const LOCATION_CACHE_SIZE = 8;
+
 export const getGlyphMetrics = (glyph: Glyph): GlyphMetrics => {
   const commands = glyph.path;
   const xCoords = [];

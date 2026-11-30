@@ -2,6 +2,7 @@ import { GlyphGroupNotLoadedError, GlyphNotFoundError } from './errors';
 import { glyphGroups, getGlyphGroup } from './glyph-groups';
 
 import type { Font, GlyphMetrics } from './types';
+import { LOCATION_CACHE_SIZE } from './util';
 import type { Glyph } from './tables/cff-types';
 import type { GlyphConstruction, MathVariants } from './tables/math-types';
 
@@ -105,7 +106,34 @@ const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
     .filter((_, slot) => parts.has(slot))
     .map((group) => group.name);
 
-  return {
+  // This font at other locations, built from each subset at that location.
+  // Keyed by the base subset's resolved location, so locations that resolve
+  // to the same one share a font.
+  const located = new Map<string, CombinedFont>();
+  const atLocation = (location: Readonly<Record<string, number>>): Font => {
+    const baseAtLocation = base.atLocation(location);
+    if (baseAtLocation === base) {
+      return font;
+    }
+    const key = JSON.stringify(baseAtLocation.location);
+    let result = located.get(key);
+    if (result) {
+      located.delete(key);
+    } else {
+      result = build(
+        new Map(
+          [...parts].map(([slot, part]) => [slot, part.atLocation(location)]),
+        ),
+      );
+      if (located.size === LOCATION_CACHE_SIZE) {
+        located.delete(located.keys().next().value as string);
+      }
+    }
+    located.set(key, result);
+    return result;
+  };
+
+  const font: CombinedFont = {
     // The names, units per em, horizontal header and MATH constants are the
     // same in every subset of a font, so they come from the base subset.
     ...(base.cff && { cff: base.cff }),
@@ -165,18 +193,24 @@ const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
       const [part, , localID] = split(glyphID);
       return part.getGlyphMetrics(localID);
     },
+    variationAxes: base.variationAxes,
+    namedInstances: base.namedInstances,
+    location: base.location,
+    atLocation,
     loadedGroups,
-    withGroup: (name: string, font: Font): CombinedFont => {
+    withGroup: (name: string, part: Font): CombinedFont => {
       const slot = slotByName.get(name);
       if (slot === undefined) {
         throw new Error(`Unknown glyph group "${name}"`);
       }
-      checkCompatible(name, font, base);
+      checkCompatible(name, part, base);
       const next = new Map(parts);
-      next.set(slot, font);
+      // At this font's location, so that every subset matches.
+      next.set(slot, part.atLocation(base.location));
       return build(next);
     },
   };
+  return font;
 };
 
 /**

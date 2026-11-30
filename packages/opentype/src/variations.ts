@@ -16,7 +16,7 @@ import {
  * axis's range, then maps min…default…max to -1…0…1.
  */
 export const normalizeAxisValue = (
-  axis: VariationAxis,
+  axis: Pick<VariationAxis, 'minValue' | 'defaultValue' | 'maxValue'>,
   value: number,
 ): number => {
   const { minValue, defaultValue, maxValue } = axis;
