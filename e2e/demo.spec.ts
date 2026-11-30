@@ -241,19 +241,27 @@ test.describe('editor', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a keypad key types into the editor without focusing it', async ({
+  test('a keypad key types into the focused editor and leaves it focused', async ({
     page,
   }) => {
     const errors = watchErrors(page);
     await page.goto('#/editor');
-    const svg = mathEditor(page).locator('svg');
+    const editor = mathEditor(page);
+    const svg = editor.locator('svg');
     await expect(svg.locator('use').first()).toBeAttached();
     const before = await svg.locator('use').count();
+    const pi = page.getByText('\u03C0', { exact: true });
 
-    // The keypad calls the editor's handle, so the editor doesn't need focus.
-    await page.getByText('\u03C0', { exact: true }).click();
+    // The keypad isn't given an editor, so it types into the one with focus,
+    // and does nothing while no editor has focus.
+    await pi.click();
+    await expect(svg.locator('use')).toHaveCount(before);
+
+    await editor.click();
+    await pi.click();
 
     await expect(svg.locator('use')).toHaveCount(before + 1);
+    await expect(editor.locator('input')).toBeFocused();
     expect(errors).toEqual([]);
   });
 

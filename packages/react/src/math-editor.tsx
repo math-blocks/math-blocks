@@ -20,6 +20,7 @@ import {
   writeToClipboard,
 } from './clipboard';
 import { createEditorHandle } from './editor-handle';
+import { registerEditor } from './focused-editor';
 import type { MathEditorHandle } from './editor-handle';
 import { useSelectionColor } from './native-selection';
 
@@ -219,6 +220,18 @@ const MathEditorWithRef = (
     [],
   );
   React.useImperativeHandle(ref, () => handle, [handle]);
+
+  // Lets getFocusedEditor find this editor's handle while it has focus, so
+  // MathKeypad can type into it without a ref.
+  React.useEffect(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return undefined;
+    }
+    return registerEditor(container, () =>
+      propsRef.current.readonly ? null : handle,
+    );
+  }, [handle]);
 
   // Keyboard shortcuts. shortcuts.ts holds the bindings, and each one runs a
   // command through the handle.

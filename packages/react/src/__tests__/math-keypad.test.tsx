@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import * as React from 'react';
 import userEvent from '@testing-library/user-event';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 // In the jsdom environment, Vitest resolves 'buffer' to the npm polyfill, which
 // has no Blob, so ask for Node's module.
 import { Blob } from 'node:buffer';
@@ -153,5 +153,89 @@ describe('MathKeypad with MathEditor', () => {
     const [which, state] = onChange.mock.calls[0] as [string, Editor.State];
     expect(which).toBe('second');
     expect(print(state.row)).toBe('\\pi');
+  });
+});
+
+describe('MathKeypad without an editor', () => {
+  let fontData: FontData;
+
+  beforeAll(async () => {
+    const fontPath = path.join(__dirname, '../../../../assets/STIX2Math.otf');
+    const font = await parse(new Blob([fs.readFileSync(fontPath)]));
+    fontData = getFontData(font, 'STIX2');
+  });
+
+  // One keypad, and two editors it isn't told about.
+  const setup = (
+    options: { readonly secondReadonly?: boolean } = {},
+  ): {
+    readonly first: React.RefObject<MathEditorHandle | null>;
+    readonly second: React.RefObject<MathEditorHandle | null>;
+    readonly onChange: ReturnType<typeof vi.fn>;
+  } => {
+    const first = React.createRef<MathEditorHandle>();
+    const second = React.createRef<MathEditorHandle>();
+    const onChange = vi.fn();
+    render(
+      <FontDataContext.Provider value={fontData}>
+        <MathKeypad />
+        <MathEditor
+          ref={first}
+          row={Editor.builders.row([])}
+          readonly={false}
+          onChange={(state) => onChange('first', state)}
+        />
+        <MathEditor
+          ref={second}
+          row={Editor.builders.row([])}
+          readonly={options.secondReadonly ?? false}
+          onChange={(state) => onChange('second', state)}
+        />
+      </FontDataContext.Provider>,
+    );
+    return { first, second, onChange };
+  };
+
+  test('types into the editor that has focus', async () => {
+    const { first, second, onChange } = setup();
+
+    act(() => second.current?.focus());
+    await userEvent.click(screen.getByText('π'));
+    act(() => first.current?.focus());
+    await userEvent.click(screen.getByText('θ'));
+
+    expect(onChange.mock.calls.map(([which]) => which)).toEqual([
+      'second',
+      'first',
+    ]);
+    expect(print(second.current!.getState().row)).toBe('\\pi');
+    expect(print(first.current!.getState().row)).toBe('\\theta');
+  });
+
+  test('keeps focus in the editor', async () => {
+    const { second } = setup();
+
+    act(() => second.current?.focus());
+    await userEvent.click(screen.getByText('+ bmatrix'));
+    await userEvent.click(screen.getByText('π'));
+
+    expect(print(second.current!.getState().row)).toContain('\\pi');
+  });
+
+  test('does nothing when no editor has focus', async () => {
+    const { onChange } = setup();
+
+    await userEvent.click(screen.getByText('π'));
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  test("doesn't change a readonly editor, even with focus", async () => {
+    const { second, onChange } = setup({ secondReadonly: true });
+
+    act(() => second.current?.focus());
+    await userEvent.click(screen.getByText('π'));
+
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
