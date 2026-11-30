@@ -225,12 +225,9 @@ const MathEditorWithRef = (
   // MathKeypad can type into it without a ref.
   React.useEffect(() => {
     const container = containerRef.current;
-    if (!container) {
-      return undefined;
-    }
-    return registerEditor(container, () =>
-      propsRef.current.readonly ? null : handle,
-    );
+    const getHandle = (): MathEditorHandle | null =>
+      propsRef.current.readonly ? null : handle;
+    return container ? registerEditor(container, getHandle) : undefined;
   }, [handle]);
 
   // Keyboard shortcuts. shortcuts.ts holds the bindings, and each one runs a
