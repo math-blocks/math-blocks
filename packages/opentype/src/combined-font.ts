@@ -114,6 +114,7 @@ const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
     hhea: base.hhea,
     math: {
       constants: base.math.constants,
+      constantRecords: base.math.constantRecords,
       variants: {
         ...base.math.variants,
         getVertGlyphConstruction: memoizeConstruction((variants, id) =>
@@ -131,6 +132,14 @@ const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
         getItalicCorrection: (glyphID: number) => {
           const [part, , localID] = split(glyphID);
           return part.math.glyphInfo.getItalicCorrection(localID);
+        },
+        getTopAccentAttachment: (glyphID: number) => {
+          const [part, , localID] = split(glyphID);
+          return part.math.glyphInfo.getTopAccentAttachment(localID);
+        },
+        getKernInfo: (glyphID: number) => {
+          const [part, , localID] = split(glyphID);
+          return part.math.glyphInfo.getKernInfo(localID);
         },
       },
     },
