@@ -1,72 +1,28 @@
 import * as React from 'react';
 
-type EmptyProps = Record<string, never>;
+import { getFocusedEditor } from '@math-blocks/react';
 
-type FormattingEvent =
-  | {
-      readonly type: 'color';
-      readonly value: string;
-    }
-  | {
-      readonly type: 'cancel';
-    }
-  | {
-      readonly type: 'uncancel';
-    };
-
+// Colors, cancels and uncancels the selection in whichever editor has focus.
+// Each control keeps focus in the editor on mousedown.
 // TODO: determine the color based on the current selection
-const FormattingPalette: React.FC<EmptyProps> = (props) => {
+const FormattingPalette: React.FC = () => {
   return (
     <div>
       <input
         type="color"
-        onChange={(e) => {
-          const color = e.target.value;
-
-          if (document.activeElement) {
-            const event = new CustomEvent<FormattingEvent>('formatting', {
-              detail: {
-                type: 'color',
-                value: color,
-              },
-              bubbles: true,
-              cancelable: true,
-            });
-            document.activeElement.dispatchEvent(event);
-          }
-        }}
+        onChange={(e) =>
+          getFocusedEditor()?.apply({ type: 'Color', color: e.target.value })
+        }
         onMouseDown={(e) => e.preventDefault()}
       />
       <button
-        onClick={() => {
-          if (document.activeElement) {
-            const event = new CustomEvent<FormattingEvent>('formatting', {
-              detail: {
-                type: 'cancel',
-              },
-              bubbles: true,
-              cancelable: true,
-            });
-            document.activeElement.dispatchEvent(event);
-          }
-        }}
+        onClick={() => getFocusedEditor()?.apply({ type: 'Cancel' })}
         onMouseDown={(e) => e.preventDefault()}
       >
         Cancel
       </button>
       <button
-        onClick={() => {
-          if (document.activeElement) {
-            const event = new CustomEvent<FormattingEvent>('formatting', {
-              detail: {
-                type: 'uncancel',
-              },
-              bubbles: true,
-              cancelable: true,
-            });
-            document.activeElement.dispatchEvent(event);
-          }
-        }}
+        onClick={() => getFocusedEditor()?.apply({ type: 'Uncancel' })}
         onMouseDown={(e) => e.preventDefault()}
       >
         Uncancel
