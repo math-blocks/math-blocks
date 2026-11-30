@@ -19,6 +19,8 @@ import {
   selectionToClipboard,
   writeToClipboard,
 } from './clipboard';
+import { createEditorHandle } from './editor-handle';
+import type { MathEditorHandle } from './editor-handle';
 import { useSelectionColor } from './native-selection';
 
 import type { EditingEvent } from './math-keypad';
@@ -179,7 +181,10 @@ const keyupToAction = (key: string): Editor.Action | null => {
 //
 // TODO: expose other settings such as display style as props
 // TODO: add an onBlur prop
-export const MathEditor = (props: Props): React.ReactNode => {
+const MathEditorWithRef = (
+  props: Props,
+  ref: React.ForwardedRef<MathEditorHandle>,
+): React.ReactElement => {
   const memoizedState: Editor.State = useMemo(() => {
     return {
       selecting: false,
@@ -192,6 +197,10 @@ export const MathEditor = (props: Props): React.ReactNode => {
     Editor.HistoryUtils.create(memoizedState),
   );
   const state = history.present;
+  // The latest history for the ref's handle, which can change it several times
+  // before the next render.
+  const historyRef = useRef(history);
+  historyRef.current = history;
   // Records a new state. Content changes become undo steps, cursor and
   // selection changes don't (see HistoryUtils.push).
   const setState = useCallback((newState: Editor.State): void => {
@@ -207,6 +216,26 @@ export const MathEditor = (props: Props): React.ReactNode => {
   const svgRef = useRef<SVGSVGElement>(null);
   // The <div> around the SVG, which scrolls the math sideways.
   const scrollerRef = useRef<HTMLDivElement>(null);
+
+  // Lets apps drive the editor through its ref. editor-handle.ts has the
+  // methods. It reads the latest props through propsRef, so it never changes.
+  const propsRef = useRef(props);
+  propsRef.current = props;
+  React.useImperativeHandle(
+    ref,
+    () =>
+      createEditorHandle({
+        getHistory: () => historyRef.current,
+        setHistory: (newHistory) => {
+          historyRef.current = newHistory;
+          setHistory(newHistory);
+        },
+        onChange: (newState) => propsRef.current.onChange?.(newState),
+        focus: () => inputRef.current?.focus(),
+        blur: () => inputRef.current?.blur(),
+      }),
+    [],
+  );
 
   // Keyboard shortcuts. shortcuts.ts holds the bindings and what each one does.
   const isShortcut = useEditorShortcuts({
@@ -361,7 +390,8 @@ export const MathEditor = (props: Props): React.ReactNode => {
       selection: Editor.SelectionUtils.makeSelection([], 0),
       row: props.row,
     };
-    setHistory(Editor.HistoryUtils.create(newState));
+    historyRef.current = Editor.HistoryUtils.create(newState);
+    setHistory(historyRef.current);
   }, [props.row]);
 
   const { className, style = {}, fontSize = 64, showHitboxes, inline } = props;
@@ -612,5 +642,13 @@ export const MathEditor = (props: Props): React.ReactNode => {
     </div>
   );
 };
+
+/**
+ * An editor for math. Pass a `ref` to get a `MathEditorHandle`, which drives
+ * the editor from code: inserting, deleting, moving the cursor, selecting,
+ * undoing and reading the state.
+ */
+export const MathEditor = React.forwardRef(MathEditorWithRef);
+MathEditor.displayName = 'MathEditor';
 
 export default MathEditor;

@@ -1,15 +1,29 @@
-// The editor's commands: named operations that keyboard shortcuts run. Each
-// one is an editor action, or undo or redo, which use the undo history instead
-// of the reducer. Kept apart from shortcuts.ts so code other than the
-// shortcuts can run the same commands.
+// The editor's commands: named operations that keyboard shortcuts and
+// MathEditorHandle.run share. Each one is an editor action, or undo or redo,
+// which use the undo history instead of the reducer.
 import { HistoryUtils, getReducer } from '@math-blocks/editor';
 import type { Action, History } from '@math-blocks/editor';
 import { macros } from '@math-blocks/tex';
 
 import type { ShortcutCommand } from './shortcuts';
 
-/** A command that `runCommand` runs: for now, the shortcut commands. */
-export type EditorCommand = ShortcutCommand;
+/**
+ * A command that `MathEditorHandle.run` runs. It includes every command a
+ * keyboard shortcut can be bound to (`ShortcutCommand`), plus commands that
+ * plain keys already do, such as moving one step or inserting a fraction.
+ */
+export type EditorCommand =
+  | ShortcutCommand
+  | 'moveLeft'
+  | 'moveRight'
+  | 'moveUp'
+  | 'moveDown'
+  | 'deleteBackward'
+  | 'deleteForward'
+  | 'insertFraction'
+  | 'insertSqrt'
+  | 'insertSubscript'
+  | 'insertSuperscript';
 
 /**
  * The editor action each command runs. Undo and redo aren't reducer actions:
@@ -18,6 +32,10 @@ export type EditorCommand = ShortcutCommand;
 const COMMAND_ACTIONS: {
   readonly [Command in Exclude<EditorCommand, 'undo' | 'redo'>]: Action;
 } = {
+  moveLeft: { type: 'ArrowLeft' },
+  moveRight: { type: 'ArrowRight' },
+  moveUp: { type: 'ArrowUp' },
+  moveDown: { type: 'ArrowDown' },
   moveToRowStart: { type: 'MoveToStart', scope: 'row' },
   moveToRowEnd: { type: 'MoveToEnd', scope: 'row' },
   moveByRowBackward: { type: 'MoveByRow', direction: 'backward' },
@@ -39,6 +57,12 @@ const COMMAND_ACTIONS: {
   extendToStart: { type: 'MoveToStart', scope: 'top', extend: true },
   extendToEnd: { type: 'MoveToEnd', scope: 'top', extend: true },
   selectAll: { type: 'SelectAll' },
+  deleteBackward: { type: 'Backspace' },
+  deleteForward: { type: 'Delete' },
+  insertFraction: { type: 'Fraction' },
+  insertSqrt: { type: 'Root' },
+  insertSubscript: { type: 'Subscript' },
+  insertSuperscript: { type: 'Superscript' },
 };
 
 const reducer = getReducer(macros);

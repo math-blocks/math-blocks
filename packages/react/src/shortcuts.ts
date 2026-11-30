@@ -20,7 +20,10 @@ import type { History, State } from '@math-blocks/editor';
 
 import { runCommand } from './commands';
 
-/** The commands that MathEditor's keyboard shortcuts run. */
+/**
+ * The commands that MathEditor's keyboard shortcuts run. They're a subset of
+ * `EditorCommand` (see commands.ts), which `MathEditorHandle.run` takes.
+ */
 export type ShortcutCommand =
   | 'moveToRowStart'
   | 'moveToRowEnd'
