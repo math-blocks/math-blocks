@@ -527,7 +527,7 @@ describe('one path for every input', () => {
   });
 
   test('a shortcut and a handle call share the undo history', () => {
-    const { handle, input } = setup();
+    const { handle, input, run } = setup();
     act(() => input.focus());
 
     handle.insert('a');
@@ -535,14 +535,6 @@ describe('one path for every input', () => {
     // Undo through the handle takes back the typed b, then the inserted a.
     expect(tex(run((h) => h.run('undo')))).toBe('a');
     expect(tex(run((h) => h.run('undo')))).toBe('');
-
-    function run(fn: (h: MathEditorHandle) => Editor.State): Editor.State {
-      let result = handle.getState();
-      act(() => {
-        result = fn(handle);
-      });
-      return result;
-    }
   });
 
   test('Enter submits the latest state, including a handle call just before it', () => {
