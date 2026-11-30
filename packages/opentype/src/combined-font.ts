@@ -2,7 +2,7 @@ import { GlyphGroupNotLoadedError, GlyphNotFoundError } from './errors';
 import { glyphGroups, getGlyphGroup } from './glyph-groups';
 
 import type { Font, GlyphMetrics } from './types';
-import { LOCATION_CACHE_SIZE } from './util';
+import { isSameLocation, LOCATION_CACHE_SIZE } from './util';
 import type { Glyph } from './tables/cff-types';
 import type { GlyphConstruction, MathVariants } from './tables/math-types';
 
@@ -111,8 +111,10 @@ const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
   // to the same one share a font.
   const located = new Map<string, CombinedFont>();
   const atLocation = (location: Readonly<Record<string, number>>): Font => {
+    // Compare locations, not fonts: base.atLocation can build a new font for
+    // base's own location once base has left its location cache.
     const baseAtLocation = base.atLocation(location);
-    if (baseAtLocation === base) {
+    if (isSameLocation(baseAtLocation.location, base.location)) {
       return font;
     }
     const key = JSON.stringify(baseAtLocation.location);

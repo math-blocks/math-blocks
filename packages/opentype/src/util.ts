@@ -8,6 +8,18 @@ import type { Font, GlyphMetrics, FontData } from './types';
  */
 export const LOCATION_CACHE_SIZE = 8;
 
+/** Whether two locations give every axis the same value. */
+export const isSameLocation = (
+  a: Readonly<Record<string, number>>,
+  b: Readonly<Record<string, number>>,
+): boolean => {
+  const tags = Object.keys(a);
+  return (
+    tags.length === Object.keys(b).length &&
+    tags.every((tag) => a[tag] === b[tag])
+  );
+};
+
 export const getGlyphMetrics = (glyph: Glyph): GlyphMetrics => {
   const commands = glyph.path;
   const xCoords = [];
