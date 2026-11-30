@@ -202,6 +202,14 @@ describe('MathEditor shortcuts', () => {
       );
     });
 
+    test('Mod+Shift+Home selects to the start of everything', () => {
+      const { press, latest } = setup();
+      moveIntoNumerator(press);
+
+      expect(press('Home', { ctrlKey: true, shiftKey: true })).toBe(false);
+      expect(latest().selection).toEqual(makeRangeSelection([1, 0], 1, [], 0));
+    });
+
     test('Mod+Shift+End selects to the end of everything', () => {
       const { press, latest } = setup();
       moveIntoNumerator(press);
