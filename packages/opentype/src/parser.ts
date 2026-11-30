@@ -98,8 +98,8 @@ const toSfnt = async (blob: ByteSource): Promise<ByteSource> => {
  * (`glyf`) outlines. `data` is the font file, as raw OpenType (.otf or .ttf)
  * or WOFF 1.0 (.woff): a Blob, or an ArrayBuffer.
  *
- * A variable font is returned at its default location, and `atLocation`
- * gives it at any other location.
+ * A variable font is returned at its Regular instance (see `Font.location`),
+ * and `atLocation` gives it at any other location.
  *
  * WOFF tables are decompressed with `DecompressionStream`, which browsers and
  * Node 18+ provide.

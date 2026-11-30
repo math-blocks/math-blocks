@@ -1,6 +1,4 @@
 import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
 
 import { fromArrayBuffer } from '../byte-source';
 import type { ByteSource } from '../byte-source';
@@ -14,7 +12,7 @@ import { parseHmtx } from '../tables/hmtx';
 import { parseLoca } from '../tables/loca';
 import { parseMaxp } from '../tables/maxp';
 import { parseName } from '../tables/name';
-import { ASSETS } from '../test-util';
+import { atDefaultLocation, readAsset, withoutTable } from '../test-util';
 import { createTrueTypeGlyphs } from '../truetype-glyphs';
 import type { TrueTypeGlyphs } from '../truetype-glyphs';
 import { Writer } from './binary-writer';
@@ -24,30 +22,7 @@ import { glyphRowsToSvg } from './glyph-svg';
 const PENNSTANDER = 'PennstanderMathVF.ttf';
 const SOMERVILLE = 'SomervilleMathVF.ttf';
 
-const readFont = (file: string): ArrayBuffer => {
-  const buffer = fs.readFileSync(path.join(ASSETS, file));
-  return buffer.buffer.slice(
-    buffer.byteOffset,
-    buffer.byteOffset + buffer.length,
-  );
-};
-
-// Renames a table in a font's table directory to 'xxxx', so the parser
-// doesn't find it.
-const withoutTable = (
-  buffer: ArrayBuffer,
-  tag: string,
-): Uint8Array<ArrayBuffer> => {
-  const bytes = new Uint8Array(buffer);
-  const numTables = (bytes[4] << 8) | bytes[5];
-  for (let i = 0; i < numTables; i++) {
-    const at = 12 + i * 16;
-    if (String.fromCharCode(...bytes.slice(at, at + 4)) === tag) {
-      bytes.set([0x78, 0x78, 0x78, 0x78], at);
-    }
-  }
-  return bytes;
-};
+const readFont = readAsset;
 
 const point = (x: number, y: number, onCurve = true): GlyphPoint => ({
   x,
@@ -684,7 +659,7 @@ describe.each([
   [SOMERVILLE, SOMERVILLE_GLYPHS],
 ])('%s', (file, rows) => {
   test('draws every glyph as fontTools does, with its advance from hmtx', async () => {
-    const font = await parse(readFont(file));
+    const font = atDefaultLocation(await parse(readFont(file)));
     for (const [glyphID, name, advance, commandCount, hash] of rows) {
       const glyph = font.getGlyph(glyphID);
       expect([
@@ -714,8 +689,8 @@ describe('parse with TrueType outlines', () => {
   });
 
   test("measures glyphs from their outlines, which glyf's bounds agree with", async () => {
-    const pennstander = await parse(readFont(PENNSTANDER));
-    const somerville = await parse(readFont(SOMERVILLE));
+    const pennstander = atDefaultLocation(await parse(readFont(PENNSTANDER)));
+    const somerville = atDefaultLocation(await parse(readFont(SOMERVILLE)));
     // fontTools: font['glyf'][name].xMin, yMin, xMax and yMax.
     const cases: [
       typeof pennstander,
@@ -751,14 +726,14 @@ describe('parse with TrueType outlines', () => {
 
   test('rejects a font without a required table', async () => {
     const bytes = withoutTable(readFont(PENNSTANDER), 'MATH');
-    await expect(parse(bytes.buffer)).rejects.toThrow(
+    await expect(parse(bytes)).rejects.toThrow(
       "No TableRecord for 'MATH' table",
     );
   });
 
   test('gives a font without a name table an empty familyName', async () => {
     const bytes = withoutTable(readFont(PENNSTANDER), 'name');
-    expect((await parse(bytes.buffer)).familyName).toEqual('');
+    expect((await parse(bytes)).familyName).toEqual('');
   });
 
   test('rejects an empty string in getGlyphID', async () => {
@@ -768,7 +743,7 @@ describe('parse with TrueType outlines', () => {
 
   test('rejects a font with neither CFF nor TrueType outlines', async () => {
     const bytes = withoutTable(readFont(PENNSTANDER), 'glyf');
-    await expect(parse(bytes.buffer)).rejects.toThrow(
+    await expect(parse(bytes)).rejects.toThrow(
       "No 'CFF ' or 'glyf' table, so the font has no outlines",
     );
   });
@@ -892,7 +867,7 @@ describe('SVG snapshots', () => {
     [PENNSTANDER, PENNSTANDER_GLYPHS, 10, 'pennstander-math'],
     [SOMERVILLE, SOMERVILLE_GLYPHS, 6, 'somerville-math'],
   ])('%s', async (file, glyphRows, perRow, name) => {
-    const font = await parse(readFont(file));
+    const font = atDefaultLocation(await parse(readFont(file)));
     const fontSize = font.head.unitsPerEm * 0.1;
     const glyphIDs = glyphRows.map(([glyphID]) => glyphID);
     const rows = [];

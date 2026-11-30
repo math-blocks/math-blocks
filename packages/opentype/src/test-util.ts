@@ -99,9 +99,19 @@ export const withTable = (
   });
 };
 
+/** Returns a copy of a font whose table directory gives a table this length. */
+export const withTableLength = (
+  buffer: ArrayBuffer,
+  tag: string,
+  length: number,
+): ArrayBuffer =>
+  withRecord(buffer, tag, (_, view, at) => {
+    view.setUint32(at + 12, length);
+  });
+
 /**
  * Returns a variable font at its default location, where every axis is at
- * its `fvar` default.
+ * its `fvar` default, rather than at the Regular instance `parse()` gives.
  */
 export const atDefaultLocation = (font: Font): Font =>
   font.atLocation(

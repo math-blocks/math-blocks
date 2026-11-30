@@ -2,7 +2,7 @@ import type { Glyph } from './tables/cff-types';
 import type { Font, GlyphMetrics, FontData } from './types';
 
 /**
- * How many locations a variable font keeps besides its default one, so that
+ * How many locations a variable font keeps besides its Regular one, so that
  * asking for a recent location again is cheap, without keeping every
  * location a slider passes through.
  */

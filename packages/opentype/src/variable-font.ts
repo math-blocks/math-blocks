@@ -1,6 +1,7 @@
-// Variable fonts: their axes and named instances, and the font at any
-// location. parse() imports this module only for fonts with an `fvar` table,
-// so apps that only load static fonts don't download it.
+// Variable fonts: their axes and named instances, the location they're drawn
+// at when no location is given, and the font at any other location. parse()
+// imports this module only for fonts with an `fvar` table, so apps that only
+// load static fonts don't download it.
 import type { ByteSource } from './byte-source';
 import { createVariableGlyphs } from './glyph-variations';
 import type { VariableGlyphs } from './glyph-variations';
@@ -23,7 +24,7 @@ import type {
   GlyphMetrics,
 } from './types';
 import { getGlyphMetrics, LOCATION_CACHE_SIZE } from './util';
-import { normalizeCoordinates } from './variations';
+import { normalizeAxisValue, normalizeCoordinates } from './variations';
 
 /** What parse() has read from a variable font, at its default location. */
 export type VariableFontSource = {
@@ -41,6 +42,52 @@ export type VariableFontSource = {
 };
 
 type Location = Readonly<Record<string, number>>;
+
+/**
+ * Returns the location a variable font is drawn at when the caller gives
+ * none: its named instance called "Regular" (the whole subfamily name, so
+ * not "Regular Bold"); else, if it has a `wght` axis, the instance whose
+ * weight is `weightClass` and whose other axes are nearest their defaults;
+ * else the font's default location.
+ */
+export const pickDefaultLocation = (
+  axes: readonly FontVariationAxis[],
+  instances: readonly FontNamedInstance[],
+  weightClass: number | undefined,
+): Location => {
+  const regular = instances.find(
+    (instance) => instance.name?.trim().toLowerCase() === 'regular',
+  );
+  if (regular) {
+    return regular.location;
+  }
+  if (axes.some((axis) => axis.tag === 'wght') && weightClass !== undefined) {
+    // How far an instance's other axes are from their defaults, with each
+    // axis's range scaled to -1…1 so that no axis counts for more.
+    const distance = (instance: FontNamedInstance): number =>
+      axes.reduce(
+        (sum, axis) =>
+          axis.tag === 'wght'
+            ? sum
+            : sum +
+              Math.abs(normalizeAxisValue(axis, instance.location[axis.tag])),
+        0,
+      );
+    let best: FontNamedInstance | undefined;
+    for (const instance of instances) {
+      if (
+        instance.location.wght === weightClass &&
+        (!best || distance(instance) < distance(best))
+      ) {
+        best = instance;
+      }
+    }
+    if (best) {
+      return best.location;
+    }
+  }
+  return Object.fromEntries(axes.map((axis) => [axis.tag, axis.defaultValue]));
+};
 
 /**
  * Returns `math` with the glyphs of its size variants and assembly parts
@@ -124,9 +171,20 @@ export const substituteMathGlyphs = (
   };
 };
 
+// OS/2's usWeightClass, a uint16 at offset 4.
+const readWeightClass = async (
+  blob: ByteSource | undefined,
+): Promise<number | undefined> => {
+  if (!blob) {
+    return undefined;
+  }
+  const view = new DataView(await blob.arrayBuffer());
+  return view.byteLength >= 6 ? view.getUint16(4) : undefined;
+};
+
 /**
- * Returns a variable font at its default location, from which `atLocation`
- * reaches every other location.
+ * Returns a variable font at its Regular instance (see `pickDefaultLocation`),
+ * from which `atLocation` reaches every other location.
  */
 export const createVariableFont = async (
   source: VariableFontSource,
@@ -145,6 +203,7 @@ export const createVariableFont = async (
   const gvar = await optional('gvar', parseGvar);
   const gdef = await optional('GDEF', parseGdef);
   const gsub = await optional('GSUB', parseGsub);
+  const weightClass = await readWeightClass(findTable('OS/2'));
 
   const variable: VariableGlyphs | null =
     gvar && source.trueType
@@ -191,7 +250,7 @@ export const createVariableFont = async (
 
   const defaultLocation = resolve(
     {},
-    Object.fromEntries(fvar.axes.map((axis) => [axis.tag, axis.defaultValue])),
+    pickDefaultLocation(variationAxes, namedInstances, weightClass),
   );
   const defaultKey = keyOf(defaultLocation);
   const cache = new Map<string, Font>();
@@ -245,7 +304,7 @@ export const createVariableFont = async (
     };
   };
 
-  // The default font is always kept; up to LOCATION_CACHE_SIZE others are
+  // The Regular font is always kept; up to LOCATION_CACHE_SIZE others are
   // kept too, the least recently used going first. (create() only stores
   // atLocation, so it can run before the function below is reached.)
   const defaultFont = create(defaultLocation);
