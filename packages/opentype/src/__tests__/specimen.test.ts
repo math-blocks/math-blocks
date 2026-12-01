@@ -124,7 +124,7 @@ describe('SVG snapshots of glyph specimens', () => {
       glyphRowsToSvg(rows, {
         labelWidth,
         fontSize,
-        columns: 3,
+        columns: 5,
         // 64 pixels per em.
         pixelsPerUnit: 64 / font.head.unitsPerEm,
       }),
