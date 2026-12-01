@@ -1,6 +1,25 @@
 import type { Glyph } from './tables/cff-types';
 import type { Font, GlyphMetrics, FontData } from './types';
 
+/**
+ * How many locations a variable font keeps besides its default one, so that
+ * asking for a recent location again is cheap, without keeping every
+ * location a slider passes through.
+ */
+export const LOCATION_CACHE_SIZE = 8;
+
+/** Whether two locations give every axis the same value. */
+export const isSameLocation = (
+  a: Readonly<Record<string, number>>,
+  b: Readonly<Record<string, number>>,
+): boolean => {
+  const tags = Object.keys(a);
+  return (
+    tags.length === Object.keys(b).length &&
+    tags.every((tag) => a[tag] === b[tag])
+  );
+};
+
 export const getGlyphMetrics = (glyph: Glyph): GlyphMetrics => {
   const commands = glyph.path;
   const xCoords = [];

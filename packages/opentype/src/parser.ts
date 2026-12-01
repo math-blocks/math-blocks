@@ -12,7 +12,9 @@ import { parseHmtx } from './tables/hmtx';
 import { parseLoca } from './tables/loca';
 import { parseMaxp } from './tables/maxp';
 import { parseName } from './tables/name';
+import type { HmtxTable } from './tables/hmtx';
 import { createTrueTypeGlyphs } from './truetype-glyphs';
+import type { TrueTypeGlyphs } from './truetype-glyphs';
 
 import { getGlyphMetrics } from './util';
 import { isWoff, woffToSfnt } from './woff';
@@ -96,7 +98,8 @@ const toSfnt = async (blob: ByteSource): Promise<ByteSource> => {
  * (`glyf`) outlines. `data` is the font file, as raw OpenType (.otf or .ttf)
  * or WOFF 1.0 (.woff): a Blob, or an ArrayBuffer.
  *
- * A variable font is read at its default location.
+ * A variable font is returned at its default location, and `atLocation`
+ * gives it at any other location.
  *
  * WOFF tables are decompressed with `DecompressionStream`, which browsers and
  * Node 18+ provide.
@@ -133,6 +136,7 @@ export const parse = async (data: ByteSource | ArrayBuffer): Promise<Font> => {
 
   let getGlyph: (glyphID: number) => Glyph;
   let cff: Font['cff'];
+  let trueType: { glyphs: TrueTypeGlyphs; hmtx: HmtxTable } | null = null;
   const cffBlob = findTable('CFF ');
   const glyfBlob = findTable('glyf');
   if (cffBlob) {
@@ -152,7 +156,9 @@ export const parse = async (data: ByteSource | ArrayBuffer): Promise<Font> => {
       numGlyphs,
     );
     const glyf = new DataView(await glyfBlob.arrayBuffer());
-    getGlyph = createTrueTypeGlyphs(glyf, loca, hmtx).getGlyph;
+    const glyphs = createTrueTypeGlyphs(glyf, loca, hmtx);
+    getGlyph = glyphs.getGlyph;
+    trueType = { glyphs, hmtx };
   } else {
     throw new Error("No 'CFF ' or 'glyf' table, so the font has no outlines");
   }
@@ -162,29 +168,48 @@ export const parse = async (data: ByteSource | ArrayBuffer): Promise<Font> => {
   const familyName =
     name?.getName(16) ?? name?.getName(1) ?? cff?.topDict.FamilyName ?? '';
 
+  const base = { ...(cff && { cff }), familyName, head, hhea };
+  const getGlyphID = (char: string): number => {
+    const codePoint = char.codePointAt(0);
+    if (!codePoint) {
+      throw new Error(`Invalid char: ${char}`);
+    }
+    const glyphID = glyphIndexMap[codePoint];
+    if (!glyphID) {
+      throw new GlyphNotFoundError(codePoint);
+    }
+    return glyphID;
+  };
+
+  if (findTable('fvar')) {
+    // Loaded only for variable fonts, so a bundler can leave the variable
+    // font code out of apps that only use static ones.
+    const { createVariableFont } = await import('./variable-font');
+    return createVariableFont({
+      base,
+      math,
+      getGlyphID,
+      getGlyph,
+      trueType,
+      name,
+      findTable,
+    });
+  }
+
   // The typesetter asks for the same glyphs' metrics many times per render,
   // and working them out means scanning the glyph's whole outline, so keep
   // them. getGlyph already caches the glyphs themselves.
   const metricsCache = new Map<number, GlyphMetrics>();
 
   const font: Font = {
-    ...(cff && { cff }),
-    familyName,
-    head,
-    hhea,
+    ...base,
     math,
     getGlyph,
-    getGlyphID: (char: string): number => {
-      const codePoint = char.codePointAt(0);
-      if (!codePoint) {
-        throw new Error(`Invalid char: ${char}`);
-      }
-      const glyphID = glyphIndexMap[codePoint];
-      if (!glyphID) {
-        throw new GlyphNotFoundError(codePoint);
-      }
-      return glyphID;
-    },
+    getGlyphID,
+    variationAxes: [],
+    namedInstances: [],
+    location: {},
+    atLocation: () => font,
     getGlyphMetrics: (gid: number): GlyphMetrics => {
       let metrics = metricsCache.get(gid);
       if (!metrics) {
