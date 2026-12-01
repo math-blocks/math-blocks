@@ -1,0 +1,21 @@
+/* The line showing the step that just ran. */
+.current {
+  background: #fff6d6;
+}
+
+/* What each step does, beside its code. */
+.note {
+  color: #555;
+}
+
+/* The page's text turns light in dark mode (see index.html), so the
+   highlight turns dark and the notes turn light to stay readable. */
+@media screen and (prefers-color-scheme: dark) {
+  .current {
+    background: #4a3f16;
+  }
+
+  .note {
+    color: #b8b8b8;
+  }
+}
