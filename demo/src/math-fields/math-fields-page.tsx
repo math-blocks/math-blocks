@@ -85,8 +85,12 @@ const FormExample: React.FunctionComponent = () => {
           help="The field grows taller to fit fractions and roots."
           width="fill"
           onChange={(state) => {
-            formula.current = state.row;
-            setResults((r) => ({ ...r, formula: undefined }));
+            // onChange also fires when only the cursor moves, which leaves the
+            // row as it was. Only an edit clears the field's mark.
+            if (state.row !== formula.current) {
+              formula.current = state.row;
+              setResults((r) => ({ ...r, formula: undefined }));
+            }
           }}
         />
         <MathField
@@ -97,8 +101,10 @@ const FormExample: React.FunctionComponent = () => {
           help="Separate the two values with a comma."
           width="fill"
           onChange={(state) => {
-            answer.current = state.row;
-            setResults((r) => ({ ...r, roots: undefined }));
+            if (state.row !== answer.current) {
+              answer.current = state.row;
+              setResults((r) => ({ ...r, roots: undefined }));
+            }
           }}
         />
       </div>

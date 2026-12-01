@@ -1169,6 +1169,22 @@ test.describe('math fields', () => {
         .getByText('Correct'),
     ).toBeVisible();
     await expect(page.getByText('Not quite.')).toBeVisible();
+
+    // Moving the cursor in a checked field keeps its mark; only an edit
+    // clears it.
+    await roots.click();
+    await page.keyboard.press('ArrowLeft');
+    await expect(
+      page
+        .getByRole('group', { name: 'Roots', exact: true })
+        .getByText('Correct'),
+    ).toBeVisible();
+    await page.keyboard.type('4');
+    await expect(
+      page
+        .getByRole('group', { name: 'Roots', exact: true })
+        .getByText('Correct'),
+    ).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
