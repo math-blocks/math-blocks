@@ -65,8 +65,8 @@ const EditorPage: React.FunctionComponent = () => {
   // Where the selected variable font is drawn, once the axis sliders have
   // moved. It's kept with the font it's for, so that picking another font
   // starts that one at its Regular instance. Until then, and after Reset, the
-  // editor gets no fontVariations, so CSS font-variation-settings still
-  // apply.
+  // editor gets no fontVariations and draws the font where it's drawn by
+  // default.
   const [axes, setAxes] = React.useState<{
     readonly font: Font;
     readonly location: Location;
