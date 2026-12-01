@@ -104,6 +104,7 @@ const EditorPage: React.FunctionComponent = () => {
         links={[
           { to: '/math-fields', label: 'Math fields' },
           { to: '/math-renderer', label: 'Math renderer' },
+          { to: '/fonts', label: 'Fonts' },
         ]}
       >
         <div className={styles.body}>

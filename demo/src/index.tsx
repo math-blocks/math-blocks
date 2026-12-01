@@ -7,6 +7,7 @@ import EditorPage from './editor/editor-page';
 import EditorApiPage from './editor-api/editor-api-page';
 import MathFieldsPage from './math-fields/math-fields-page';
 import MathRendererPage from './math-renderer/math-renderer-page';
+import FontsPage from './fonts/fonts-page';
 import ParserPage from './parser/parser-page';
 import MathmlPage from './mathml/mathml-page';
 import HandwritingPage from './handwriting/handwriting-page';
@@ -38,6 +39,9 @@ const Homepage = () => {
         </li>
         <li>
           <Link to="/math-renderer">Math renderer</Link>
+        </li>
+        <li>
+          <Link to="/fonts">Fonts and typography</Link>
         </li>
         <li>
           <Link to="/editor-api">Driving the editor from code</Link>
@@ -99,6 +103,10 @@ const router = createHashRouter([
   {
     path: '/math-renderer',
     Component: MathRendererPage,
+  },
+  {
+    path: '/fonts',
+    Component: FontsPage,
   },
   {
     path: '/editor-api',

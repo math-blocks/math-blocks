@@ -282,6 +282,7 @@ const MathFieldsPage: React.FunctionComponent = () => {
         links={[
           { to: '/editor', label: 'Editor' },
           { to: '/math-renderer', label: 'Math renderer' },
+          { to: '/fonts', label: 'Fonts' },
         ]}
       >
         <div className={styles.body}>
