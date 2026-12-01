@@ -5,9 +5,15 @@ import { Blob } from 'buffer';
 import { getFontData, parse } from '@math-blocks/opentype';
 import type { Font } from '@math-blocks/opentype';
 
-import { canInterpolate } from '../layout';
+import {
+  canInterpolate,
+  fontSizeForContext,
+  makeDelimiter,
+  ruleThickness,
+  vsize,
+} from '../layout';
 import { MathStyle, RenderMode } from '../enums';
-import type { Context } from '../types';
+import type { Context, HBox } from '../types';
 
 const loadContext = async (file: string): Promise<Context> => {
   const buffer = fs.readFileSync(
@@ -79,5 +85,46 @@ describe('canInterpolate', () => {
     expect(
       canInterpolate(context, font.getGlyphID('('), font.getGlyphID('x')),
     ).toBe(false);
+  });
+});
+
+describe('makeDelimiter', () => {
+  // Pennstander Math's surd size variants have TrueType outlines that
+  // decompose into different numbers of segments, so they can't be blended
+  // and makeDelimiter has to pick one.
+  test('picks a surd that reaches the radical rule when it cannot blend', async () => {
+    const context = await loadContext('PennstanderMathVF.ttf');
+    const { font } = context.fontData;
+    const surds = sizeVariants(font, '\u221A');
+    expect(canInterpolate(context, surds[0], surds[surds.length - 1])).toBe(
+      false,
+    );
+
+    const { constants } = font.math;
+    const fontSize = fontSizeForContext(context);
+    const gap = fontSize * constants.radicalVerticalGap;
+    const thickness = ruleThickness(constants.radicalRuleThickness, context);
+
+    for (let height = 20; height <= 120; height += 10) {
+      const radicand: HBox = {
+        type: 'HBox',
+        width: 30,
+        height,
+        depth: 10,
+        shift: 0,
+        content: { type: 'static', nodes: [] },
+        fontSize,
+        style: {},
+      };
+      const surd = makeDelimiter(
+        '\u221A',
+        radicand,
+        { value: 'sum', strict: true, radical: true },
+        context,
+      );
+      // The surd's top lines up with the rule, so it has to be as tall as
+      // the radicand, the gap above it and the rule, or its foot floats.
+      expect(vsize(surd)).toBeGreaterThan(height + 10 + gap + thickness);
+    }
   });
 });
