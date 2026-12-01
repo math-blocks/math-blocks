@@ -165,9 +165,6 @@ const watch = (probe: Element, refresh: () => void): (() => void) => {
     if (!pending.delete(probe)) {
       observer?.unobserve(probe, WATCHED_PROPERTIES);
     }
-    if (watched.size === 0) {
-      observer = null;
-    }
   };
 };
 

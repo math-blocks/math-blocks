@@ -26,6 +26,8 @@ import type { MathEditorHandle } from '../editor-handle';
 
 // jsdom doesn't run CSS transitions, which style-observer relies on, so a fake
 // stands in for it. Tests call `observers[i].callback` to report a change.
+// The components keep one observer for the life of the page, so it carries
+// over from one test to the next.
 type FakeRecord = { readonly target: Element };
 type FakeObserver = {
   readonly callback: (records: readonly FakeRecord[]) => void;
@@ -72,7 +74,6 @@ let cssValue = 'normal';
 let reads = 0;
 
 beforeEach(() => {
-  observers.length = 0;
   events.length = 0;
   cssValue = 'normal';
   const original = window.getComputedStyle.bind(window);
@@ -205,7 +206,7 @@ describe('MathRenderer', () => {
 
   test("redraws when style-observer reports a change, reading CSS once per batch, and stops observing when it's unmounted", async () => {
     const { container, unmount } = render(renderer());
-    await waitFor(() => expect(observers).toHaveLength(1));
+    await waitFor(() => expect(observers[0]?.observed.size).toBe(1));
     const [observer] = observers;
     const [probe] = observer.observed;
     // It watches its own hidden element, not the app's.
@@ -260,7 +261,17 @@ describe('MathRenderer', () => {
     await import('style-observer');
     // Let the component's own import() settle too.
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(observers).toEqual([]);
+    expect(events).not.toContain('observe');
+  });
+
+  test('keeps one observer for the life of the page', async () => {
+    const first = render(renderer());
+    await waitFor(() => expect(observers[0]?.observed.size).toBe(1));
+    first.unmount();
+    expect(observers[0].observed.size).toBe(0);
+    render(renderer());
+    await waitFor(() => expect(observers[0].observed.size).toBe(1));
+    expect(observers).toHaveLength(1);
   });
 });
 
@@ -271,13 +282,13 @@ describe('cssFontSettings', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
 
-  test("is 'off' by default: CSS is never read, and style-observer isn't loaded", async () => {
+  test("is 'off' by default: CSS is never read or watched", async () => {
     cssValue = '"wght" 600';
     const { container } = render(renderer({ cssFontSettings: undefined }));
     await settle();
     expect(drawsAt(container)).toBe('Regular');
     expect(reads).toBe(0);
-    expect(observers).toEqual([]);
+    expect(events).not.toContain('observe');
     // There's no probe to copy or to read from.
     expect(container.querySelector('span[aria-hidden="true"]')).toBeNull();
     act(() => refreshFontSettings());
@@ -289,7 +300,7 @@ describe('cssFontSettings', () => {
     const { container } = render(renderer({ cssFontSettings: 'read' }));
     await settle();
     expect(drawsAt(container)).toBe('wght600');
-    expect(observers).toEqual([]);
+    expect(events).not.toContain('observe');
     cssValue = '"wght" 300';
     act(() => refreshFontSettings());
     expect(drawsAt(container)).toBe('wght300');
