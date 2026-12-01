@@ -22,6 +22,8 @@ type Section = {
   // Shown above the section's keys when a palette has more than one section.
   readonly label?: string;
   readonly keys: readonly Key[];
+  // Whether the section ends with a picker for any color.
+  readonly colorPicker?: boolean;
 };
 
 type Palette = {
@@ -94,6 +96,18 @@ const icon = (
   content: React.ReactNode,
   press: Key['press'],
 ): Key => ({ name, content, press });
+
+// A key that colors the selection, or removes its color for `null`.
+const swatch = (name: string, color: string | null): Key => ({
+  name,
+  content: (
+    <span
+      className={styles.swatch}
+      style={color === null ? undefined : { background: color }}
+    />
+  ),
+  press: (editor) => editor.apply({ type: 'Color', color }),
+});
 
 const insertMatrix = (
   size: 2 | 3,
@@ -278,8 +292,23 @@ const PALETTES: readonly Palette[] = [
     hint: 'Applies to the selection',
     icon: <Icons.StyleIcon />,
     sections: [
-      // The Color section's keys are swatches; see SWATCHES.
-      { label: 'Color', keys: [] },
+      {
+        label: 'Color',
+        keys: [
+          // Removes the selection's color, so that it's drawn in the editor's
+          // text color again.
+          swatch('Default color', null),
+          swatch('Red', '#D03B2F'),
+          swatch('Orange', '#D9730D'),
+          swatch('Green', '#2E8B3A'),
+          swatch('Teal', '#0F7C80'),
+          swatch('Blue', '#2B59C3'),
+          swatch('Purple', '#7A4FC4'),
+          swatch('Pink', '#C2417F'),
+          swatch('Gray', '#8A8A84'),
+        ],
+        colorPicker: true,
+      },
       {
         label: 'Cancel',
         keys: [
@@ -291,20 +320,6 @@ const PALETTES: readonly Palette[] = [
       },
     ],
   },
-];
-
-// The colors on the Style tab. `null` removes the selection's color, so that
-// it's drawn in the editor's text color again.
-const SWATCHES: readonly { readonly name: string; color: string | null }[] = [
-  { name: 'Default color', color: null },
-  { name: 'Red', color: '#D03B2F' },
-  { name: 'Orange', color: '#D9730D' },
-  { name: 'Green', color: '#2E8B3A' },
-  { name: 'Teal', color: '#0F7C80' },
-  { name: 'Blue', color: '#2B59C3' },
-  { name: 'Purple', color: '#7A4FC4' },
-  { name: 'Pink', color: '#C2417F' },
-  { name: 'Gray', color: '#8A8A84' },
 ];
 
 // Keeps focus in the editor when a key is clicked.
@@ -361,9 +376,25 @@ const MathKeypad = ({ editor }: Props): React.ReactNode => {
     }
   };
 
-  const color = (value: string | null): void => {
-    target()?.apply({ type: 'Color', color: value });
-  };
+  // The color picker colors the editor that was the target when the user
+  // opened it, since the picker can take focus from that editor. It applies
+  // the color once, when the user has picked it, rather than on each change
+  // while they drag in the picker, which would add an undo step for each.
+  const pickerTarget = React.useRef<MathEditorHandle | null>(null);
+  const latestTarget = React.useRef(target);
+  latestTarget.current = target;
+  const colorInputRef = React.useCallback(
+    (input: HTMLInputElement | null): void => {
+      // React's onChange fires on every input event, so listen for the
+      // native change event, which fires once the color is picked.
+      input?.addEventListener('change', () => {
+        const handle = pickerTarget.current ?? latestTarget.current();
+        pickerTarget.current = null;
+        handle?.apply({ type: 'Color', color: input.value });
+      });
+    },
+    [],
+  );
 
   // The arrow keys, Home and End move between tabs, as in other tab lists.
   const onTabKeyDown = (e: React.KeyboardEvent): void => {
@@ -448,39 +479,20 @@ const MathKeypad = ({ editor }: Props): React.ReactNode => {
                   {key.content}
                 </button>
               ))}
-              {palette.id === 'style' &&
-                section.label === 'Color' &&
-                SWATCHES.map((swatch) => (
-                  <button
-                    key={swatch.name}
-                    type="button"
-                    aria-label={swatch.name}
-                    title={swatch.name}
-                    className={styles.key}
-                    onMouseDown={keepFocus}
-                    onClick={() => color(swatch.color)}
-                  >
-                    <span
-                      className={styles.swatch}
-                      style={
-                        swatch.color === null
-                          ? undefined
-                          : { background: swatch.color }
-                      }
-                    />
-                  </button>
-                ))}
-              {palette.id === 'style' && section.label === 'Color' && (
+              {section.colorPicker && (
                 <label
                   className={`${styles.key} ${styles.customColor}`}
                   title="Custom color"
-                  onMouseDown={keepFocus}
+                  onMouseDown={(e) => {
+                    keepFocus(e);
+                    pickerTarget.current = target();
+                  }}
                 >
                   <Icons.PlusIcon />
                   <input
+                    ref={colorInputRef}
                     type="color"
                     aria-label="Custom color"
-                    onChange={(e) => color(e.target.value)}
                   />
                 </label>
               )}
