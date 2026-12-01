@@ -238,6 +238,35 @@ rendering on the server.
 The shortcuts are built on [TanStack Hotkeys](https://tanstack.com/hotkeys),
 but none of its types are part of this package's API.
 
+## Variable fonts
+
+`MathRenderer` and `MathEditor` draw a variable font at its Regular instance.
+To draw it somewhere else, set its axes, by tag, with the `fontVariations`
+prop or with CSS `font-variation-settings` on the component or any ancestor:
+
+```tsx
+<MathEditor row={row} readonly={false} fontVariations={{ wght: 600 }} />
+```
+
+```css
+.heavy-math {
+  font-variation-settings: 'wght' 800, 'MLNT' 0;
+}
+```
+
+The prop wins axis by axis, then CSS, then the font's Regular instance. Static
+fonts and axes the font doesn't have ignore both. Changing either redraws the
+math, without losing the editor's cursor, selection or undo history.
+
+Glyphs are drawn as SVG paths, which the browser doesn't apply
+`font-variation-settings` to, so the components read it themselves. They read
+it when they mount, when the font or font size changes, and, in browsers
+[`style-observer`](https://observe.style) supports, whenever it changes, for
+example when a class changes on an ancestor. They don't read `font-weight`.
+For anything they miss, such as a CSS animation, call
+`refreshFontSettings()` to re-read it everywhere, or `refresh()` on a
+`MathEditor`'s handle. For a slider, use the prop.
+
 ## GlyphDefsProvider
 
 Wrap a page with lots of math on it in a `GlyphDefsProvider`. Every

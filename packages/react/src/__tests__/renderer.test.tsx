@@ -115,13 +115,13 @@ expect.extend({
     // whereas jest-snapshots can be multi-test per file.
 
     // TODO: format the output
-    // MathRenderer renders hidden MathML for screen readers after its SVG.
-    // The snapshots are SVG images, so they only hold the SVG; the MathML is
-    // checked in editor-mathml.test.tsx and accessibility.test.tsx.
-    const output = ReactDOMServer.renderToStaticMarkup(element).replace(
-      /<span [^>]*><math [\s\S]*<\/math><\/span>$/,
-      '',
-    );
+    // MathRenderer renders hidden MathML for screen readers after its SVG,
+    // then an empty element it reads CSS font settings from. The snapshots
+    // are SVG images, so they only hold the SVG; the MathML is checked in
+    // editor-mathml.test.tsx and accessibility.test.tsx.
+    const output = ReactDOMServer.renderToStaticMarkup(element)
+      .replace(/<span aria-hidden="true" style="[^"]*"><\/span>$/, '')
+      .replace(/<span [^>]*><math [\s\S]*<\/math><\/span>$/, '');
     // Throws if a <use> references a missing glyph definition or if a
     // definition is never used.
     TestUtil.expandGlyphUses(output);

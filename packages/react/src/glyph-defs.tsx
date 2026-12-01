@@ -11,8 +11,25 @@ import * as OpenType from '@math-blocks/opentype';
 export const sanitizeFamily = (family: string): string =>
   family.replace(/[^A-Za-z0-9_-]/g, '_');
 
+// A variable font drawn away from its Regular instance (see
+// `Font.atLocation`) is named by its family and its location, e.g.
+// `Pennstander-wght900-MWGT0-MLNT-7_5`, so that its glyphs don't share
+// definitions with the font's other locations.
+const describeLocation = (font: OpenType.Font): string => {
+  if (font.variationAxes.length === 0) {
+    return '';
+  }
+  const regular = font.atLocation({}).location;
+  const tags = font.variationAxes.map((axis) => axis.tag);
+  if (tags.every((tag) => font.location[tag] === regular[tag])) {
+    return '';
+  }
+  return tags.map((tag) => `-${tag}${font.location[tag]}`).join('');
+};
+
 /**
- * Names fonts for use in glyph definition IDs. A font is named by its family,
+ * Names fonts for use in glyph definition IDs. A font is named by its family
+ * (and its location, for a variable font away from its Regular instance),
  * which keeps IDs readable and stable across renders, unless a different font
  * already has that name, either because both have the same family or because
  * their families sanitize to the same string. Then it gets the first free name
@@ -41,7 +58,9 @@ export class FontNamer {
     if (existing !== undefined) {
       return existing;
     }
-    const family = sanitizeFamily(fontData.fontFamily);
+    const family = sanitizeFamily(
+      fontData.fontFamily + describeLocation(fontData.font),
+    );
     let name = family;
     for (let i = 2; this.used.has(name); i++) {
       name = `${family}-${i}`;

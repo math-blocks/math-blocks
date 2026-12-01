@@ -66,6 +66,12 @@ export type MathEditorHandle = {
   readonly focus: () => void;
   /** Takes focus away from the editor. */
   readonly blur: () => void;
+  /**
+   * Reads CSS `font-variation-settings` where the editor is again, and
+   * re-typesets if it changed. The editor notices most changes on its own;
+   * see `refreshFontSettings`.
+   */
+  readonly refresh: () => void;
 };
 
 type HandleOptions = {
@@ -77,6 +83,7 @@ type HandleOptions = {
   readonly onChange: (state: Editor.State) => void;
   readonly focus: () => void;
   readonly blur: () => void;
+  readonly refresh: () => void;
 };
 
 /**
@@ -89,6 +96,7 @@ export const createEditorHandle = ({
   onChange,
   focus,
   blur,
+  refresh,
 }: HandleOptions): MathEditorHandle => {
   const update = (newHistory: Editor.History): Editor.State => {
     if (newHistory !== getHistory()) {
@@ -118,5 +126,6 @@ export const createEditorHandle = ({
     canRedo: () => Editor.HistoryUtils.canRedo(getHistory()),
     focus,
     blur,
+    refresh,
   };
 };

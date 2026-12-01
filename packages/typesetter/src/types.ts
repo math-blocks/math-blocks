@@ -5,6 +5,12 @@ import type { FontData, GlyphMetrics } from '@math-blocks/opentype';
 
 export type Context = {
   readonly fontData: FontData;
+  // Where to draw a variable font: a value for each axis to set, by axis tag,
+  // in the axis's own units, e.g. `{ wght: 600, MLNT: -7.5 }`. `typeset`
+  // draws the font at this location (see `Font.atLocation`): axes left out
+  // keep the font's own location, and unknown axes and static fonts ignore
+  // it.
+  readonly fontVariations?: Readonly<Record<string, number>>;
   readonly baseFontSize: number;
   readonly mathStyle: MathStyle;
   readonly cramped: boolean;

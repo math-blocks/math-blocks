@@ -6,6 +6,7 @@ import * as Typesetter from '@math-blocks/typesetter';
 import { macros } from '@math-blocks/tex';
 
 import { useFontData } from './font-data-context';
+import { useFontSettings } from './font-settings';
 import { useMissingGlyphs } from './use-missing-glyphs';
 import styles from './editor.module.css';
 import SceneRenderer, { getSceneOffset } from './scene-renderer';
@@ -56,6 +57,12 @@ type Props = {
   // bolder. The layout makes room for the stroke and thickens rules to match.
   // Defaults to 0, no stroke.
   readonly glyphStrokeWidth?: number;
+  // Where to draw a variable font, by axis tag, e.g. `{ wght: 600 }`. Axes it
+  // leaves out take their values from CSS `font-variation-settings` where
+  // the editor is, and then from the font (its Regular instance). Static
+  // fonts and unknown axes ignore it. Changing it keeps the cursor, the
+  // selection and the undo history.
+  readonly fontVariations?: Readonly<Record<string, number>>;
   readonly inline?: boolean;
 
   readonly onSubmit?: (state: Editor.State) => unknown;
@@ -191,6 +198,11 @@ const MathEditorWithRef = (
 
   const fontData = useFontData('MathEditor');
   const recordMissingGlyph = useMissingGlyphs(props.onMissingGlyph);
+  const fontSettings = useFontSettings(props.fontVariations, [
+    fontData,
+    props.fontSize,
+  ]);
+  const refreshFontSettings = fontSettings.refresh;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -216,8 +228,9 @@ const MathEditorWithRef = (
         onChange: (newState) => propsRef.current.onChange?.(newState),
         focus: () => inputRef.current?.focus(),
         blur: () => inputRef.current?.blur(),
+        refresh: refreshFontSettings,
       }),
-    [],
+    [refreshFontSettings],
   );
   React.useImperativeHandle(ref, () => handle, [handle]);
 
@@ -364,6 +377,7 @@ const MathEditorWithRef = (
 
   const context: Typesetter.Context = {
     fontData: fontData,
+    fontVariations: fontSettings.fontVariations,
     baseFontSize: fontSize,
     mathStyle: inline
       ? Typesetter.MathStyle.Text
@@ -542,6 +556,7 @@ const MathEditorWithRef = (
       >
         <SceneRenderer scene={scene} ref={svgRef} showHitboxes={showHitboxes} />
       </div>
+      {fontSettings.probe}
     </div>
   );
 };

@@ -398,11 +398,29 @@ const isFocusBeforeAnchor = (selection: Editor.Selection): boolean => {
   return anchor.path.length > focus.path.length;
 };
 
+// The context with its font at `fontVariations`' location. The font caches
+// its recent locations, so typesetting at the same location again reuses the
+// same font, and its glyphs keep the same definitions.
+const locateFont = (context: Context): Context => {
+  const { fontData, fontVariations } = context;
+  if (!fontVariations || fontData.font.variationAxes.length === 0) {
+    return context;
+  }
+  const font = fontData.font.atLocation({
+    ...fontData.font.location,
+    ...fontVariations,
+  });
+  return font === fontData.font
+    ? context
+    : { ...context, fontData: { ...fontData, font } };
+};
+
 export const typeset = (
   node: Editor.types.CharNode,
-  context: Context,
+  originalContext: Context,
   options: Options = {},
 ): Scene => {
+  const context = locateFont(originalContext);
   const path: Path = [];
   const box = typesetNode(node, path, context) as HBox;
   const { selection } = context;
