@@ -86,6 +86,9 @@ const EditorPage: React.FunctionComponent = () => {
             showHitboxes={showHitboxes}
             inline={inline}
             glyphStrokeWidth={glyphStrokeWidth}
+            // So that CSS font-variation-settings can be tried out here,
+            // e.g. from the browser's devtools.
+            cssFontSettings="observe"
             style={{ marginTop: 8 }}
           />
           <br />

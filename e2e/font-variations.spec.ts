@@ -1,7 +1,8 @@
 // End-to-end tests of CSS font-variation-settings, which MathEditor and
-// MathRenderer read to choose where to draw a variable font. In a real
-// browser, style-observer notices when it changes, so the math is redrawn
-// without anyone calling refresh().
+// MathRenderer read to choose where to draw a variable font when their
+// cssFontSettings prop asks them to. The demo's editor sets it to
+// 'observe', so in a real browser style-observer notices when the CSS
+// changes, and the math is redrawn without anyone calling refresh().
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 

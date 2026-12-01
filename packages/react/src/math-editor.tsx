@@ -7,6 +7,7 @@ import { macros } from '@math-blocks/tex';
 
 import { useFontData } from './font-data-context';
 import { useFontSettings } from './font-settings';
+import type { CssFontSettings } from './font-settings';
 import { useMissingGlyphs } from './use-missing-glyphs';
 import styles from './editor.module.css';
 import SceneRenderer, { getSceneOffset } from './scene-renderer';
@@ -59,10 +60,13 @@ type Props = {
   readonly glyphStrokeWidth?: number;
   // Where to draw a variable font, by axis tag, e.g. `{ wght: 600 }`. Axes it
   // leaves out take their values from CSS `font-variation-settings` where
-  // the editor is, and then from the font (its Regular instance). Static
-  // fonts and unknown axes ignore it. Changing it keeps the cursor, the
-  // selection and the undo history.
+  // the editor is, if `cssFontSettings` says to read it, and then from the
+  // font (its Regular instance). Static fonts and unknown axes ignore it.
+  // Changing it keeps the cursor, the selection and the undo history.
   readonly fontVariations?: Readonly<Record<string, number>>;
+  // Whether to also take font settings from CSS, and whether to watch it for
+  // changes (see `CssFontSettings`). Defaults to `'off'`: only the props.
+  readonly cssFontSettings?: CssFontSettings;
   readonly inline?: boolean;
 
   readonly onSubmit?: (state: Editor.State) => unknown;
@@ -198,10 +202,11 @@ const MathEditorWithRef = (
 
   const fontData = useFontData('MathEditor');
   const recordMissingGlyph = useMissingGlyphs(props.onMissingGlyph);
-  const fontSettings = useFontSettings(props.fontVariations, [
-    fontData,
-    props.fontSize,
-  ]);
+  const fontSettings = useFontSettings(
+    props.fontVariations,
+    props.cssFontSettings ?? 'off',
+    [fontData, props.fontSize],
+  );
   const refreshFontSettings = fontSettings.refresh;
 
   const containerRef = useRef<HTMLDivElement>(null);
