@@ -100,9 +100,8 @@ export const getReducer =
         return completeMacro(macros, state);
       case 'Fraction':
         return frac(state);
-      // TODO: use "Sqrt" and "NthRoot" to differentiate the two possibilities
       case 'Root':
-        return root(state, false);
+        return root(state, action.index ?? false);
       case 'Color':
         return color(state, action.color);
       // Split this into cancel and uncancel

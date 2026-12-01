@@ -1,3 +1,4 @@
+import { NodeType } from '../../../shared-types';
 import * as b from '../../../char/builders';
 
 import { toEqualEditorNode } from '../../../test-util';
@@ -42,6 +43,120 @@ describe('matrix', () => {
         ]),
       );
     });
+
+    test('rows and columns set the size of the identity matrix', () => {
+      const state: State = {
+        row: b.row([b.char('x'), b.char('+')]),
+        selection: SelectionUtils.makeSelection([], 2),
+        selecting: false,
+      };
+      const action: Action = {
+        type: 'InsertMatrix',
+        delimiters: 'brackets',
+        rows: 3,
+        columns: 3,
+      };
+
+      // Act
+      const newState = reducer(state, action);
+
+      // Assert
+      expect(newState.row).toEqualEditorNode(
+        b.row([
+          b.char('x'),
+          b.char('+'),
+          b.matrix(
+            [
+              b.row([b.char('1')]),
+              b.row([b.char('0')]),
+              b.row([b.char('0')]),
+              b.row([b.char('0')]),
+              b.row([b.char('1')]),
+              b.row([b.char('0')]),
+              b.row([b.char('0')]),
+              b.row([b.char('0')]),
+              b.row([b.char('1')]),
+            ],
+            3,
+            3,
+            { left: b.char('['), right: b.char(']') },
+          ),
+        ]),
+      );
+      expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 3));
+    });
+
+    test('a matrix that is wider than it is tall', () => {
+      const state: State = {
+        row: b.row([]),
+        selection: SelectionUtils.makeSelection([], 0),
+        selecting: false,
+      };
+      const action: Action = {
+        type: 'InsertMatrix',
+        delimiters: 'parens',
+        rows: 2,
+        columns: 3,
+      };
+
+      // Act
+      const newState = reducer(state, action);
+
+      // Assert
+      expect(newState.row).toEqualEditorNode(
+        b.row([
+          b.matrix(
+            [
+              b.row([b.char('1')]),
+              b.row([b.char('0')]),
+              b.row([b.char('0')]),
+              b.row([b.char('0')]),
+              b.row([b.char('1')]),
+              b.row([b.char('0')]),
+            ],
+            3,
+            2,
+            { left: b.char('('), right: b.char(')') },
+          ),
+        ]),
+      );
+    });
+
+    test.each([
+      [0, 3, 1, 3],
+      [-2, 2, 1, 2],
+      [2.7, 1.2, 2, 1],
+      [NaN, 3, 2, 3],
+      [Infinity, -Infinity, 2, 2],
+      [1000, 1, 100, 1],
+    ])(
+      'rows: %d, columns: %d inserts a %dx%d matrix',
+      (rows, columns, rowCount, colCount) => {
+        const state: State = {
+          row: b.row([]),
+          selection: SelectionUtils.makeSelection([], 0),
+          selecting: false,
+        };
+        const action: Action = {
+          type: 'InsertMatrix',
+          delimiters: 'brackets',
+          rows,
+          columns,
+        };
+
+        // Act
+        const newState = reducer(state, action);
+
+        // Assert
+        const matrix = newState.row.children[0];
+        if (matrix.type !== NodeType.Table) {
+          throw new Error('Expected a matrix');
+        }
+        expect(matrix.rowCount).toBe(rowCount);
+        expect(matrix.colCount).toBe(colCount);
+        expect(matrix.children).toHaveLength(rowCount * colCount);
+      },
+    );
 
     test("no selection, delimiters: 'parens'", () => {
       const state: State = {

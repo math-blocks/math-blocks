@@ -23,6 +23,11 @@ export type MatrixActions =
   | {
       readonly type: 'InsertMatrix';
       readonly delimiters: 'brackets' | 'parens';
+      // The size of the identity matrix to insert. Each defaults to 2, also
+      // when it isn't a finite number, and is otherwise rounded down to a
+      // whole number from 1 to 100.
+      readonly rows?: number;
+      readonly columns?: number;
     }
   | {
       readonly type: 'AddRow';
@@ -95,7 +100,10 @@ export type Action =
   | { readonly type: 'Backslash' }
   | { readonly type: 'Space' }
   | { readonly type: 'Fraction' }
-  | { readonly type: 'Root' } // TODO: add support for an index
+  // Inserts a square root, or with `index: true`, a root with an empty index
+  // (an nth root) and the cursor in the index. A selection becomes the
+  // radicand.
+  | { readonly type: 'Root'; readonly index?: boolean }
   | {
       readonly type: 'InsertChar';
       readonly char: string;
@@ -119,9 +127,10 @@ export type Action =
       readonly selecting: boolean;
     }
   // Formatting actions
+  // Colors the selection. `null` removes its color.
   | {
       readonly type: 'Color';
-      readonly color: string;
+      readonly color: string | null;
     }
   | { readonly type: 'Cancel' }
   | { readonly type: 'Uncancel' }
