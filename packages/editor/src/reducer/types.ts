@@ -23,8 +23,9 @@ export type MatrixActions =
   | {
       readonly type: 'InsertMatrix';
       readonly delimiters: 'brackets' | 'parens';
-      // The size of the identity matrix to insert. Both default to 2. Each is
-      // rounded down to a whole number, and is at least 1.
+      // The size of the identity matrix to insert. Each defaults to 2, also
+      // when it isn't a finite number, and is otherwise rounded down to a
+      // whole number from 1 to 100.
       readonly rows?: number;
       readonly columns?: number;
     }

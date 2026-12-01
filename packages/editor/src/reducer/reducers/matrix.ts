@@ -75,12 +75,22 @@ const getChildrenFromCells = (
   return children;
 };
 
+// The most rows or columns InsertMatrix inserts.
+const MAX_MATRIX_SIZE = 100;
+
+// The number of rows or columns for InsertMatrix: 2 when it's left out or
+// isn't a finite number, such as NaN, and otherwise a whole number from 1 to
+// MAX_MATRIX_SIZE. So a bad size can't build a matrix with no cells, the
+// wrong number of cells, or so many that building it hangs the editor.
+const matrixSize = (size: number | undefined): number =>
+  size === undefined || !Number.isFinite(size)
+    ? 2
+    : Math.min(MAX_MATRIX_SIZE, Math.max(1, Math.floor(size)));
+
 export const matrix = (state: State, action: Action): State => {
   if (action.type === 'InsertMatrix') {
-    // At least one row and one column, in whole numbers, so that a bad size
-    // such as 0 or 2.5 can't build a matrix with no cells or the wrong number.
-    const rowCount = Math.max(1, Math.floor(action.rows ?? 2));
-    const colCount = Math.max(1, Math.floor(action.columns ?? 2));
+    const rowCount = matrixSize(action.rows);
+    const colCount = matrixSize(action.columns);
     // An identity matrix: 1 on the diagonal and 0 everywhere else.
     const cells: t.CharRow[] = [];
     for (let row = 0; row < rowCount; row++) {
