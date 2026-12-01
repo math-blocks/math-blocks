@@ -8,9 +8,12 @@ import {
 } from '@math-blocks/react';
 import * as Editor from '@math-blocks/editor';
 import { RadicalDegreeAlgorithm } from '@math-blocks/typesetter';
+import type { Font } from '@math-blocks/opentype';
 
 import { HStack, VStack } from '../shared/layout';
 import { FONTS, useFont } from '../shared/fonts';
+import FontAxes from '../shared/font-axes';
+import type { Location } from '../shared/font-axes';
 
 import FormattingPalette from '../shared/formatting-palette';
 import { examples } from './examples';
@@ -59,10 +62,22 @@ const EditorPage: React.FunctionComponent = () => {
   // em. 0 turns it off.
   const [glyphStrokeWidth, setGlyphStrokeWidth] = React.useState<number>(0);
   const [fontSize, setFontSize] = React.useState<number>(64);
+  // Where the selected variable font is drawn, once the axis sliders have
+  // moved. It's kept with the font it's for, so that picking another font
+  // starts that one at its Regular instance. Until then, and after Reset, the
+  // editor gets no fontVariations and draws the font where it's drawn by
+  // default.
+  const [axes, setAxes] = React.useState<{
+    readonly font: Font;
+    readonly location: Location;
+  } | null>(null);
 
   if (!fontData) {
     return null;
   }
+
+  const fontVariations =
+    axes?.font === fontData.font ? axes.location : undefined;
 
   // TODO:
   // - render glyphs using <path> and <text> side by side to compare their size
@@ -86,8 +101,10 @@ const EditorPage: React.FunctionComponent = () => {
             showHitboxes={showHitboxes}
             inline={inline}
             glyphStrokeWidth={glyphStrokeWidth}
+            fontVariations={fontVariations}
             // So that CSS font-variation-settings can be tried out here,
-            // e.g. from the browser's devtools.
+            // e.g. from the browser's devtools, for axes the sliders haven't
+            // set.
             cssFontSettings="observe"
             style={{ marginTop: 8 }}
           />
@@ -138,6 +155,14 @@ const EditorPage: React.FunctionComponent = () => {
                 ))}
               </select>
             </HStack>
+            <FontAxes
+              font={fontData.font}
+              location={fontVariations ?? fontData.font.location}
+              onChange={(location) =>
+                setAxes({ font: fontData.font, location })
+              }
+              onReset={() => setAxes(null)}
+            />
             <HStack>
               <span
                 style={{
