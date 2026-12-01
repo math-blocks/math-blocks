@@ -3,6 +3,7 @@ import * as React from 'react';
 import type { Font } from '@math-blocks/opentype';
 
 import controls from '../components/controls.module.css';
+import pageStyles from '../components/demo-page.module.css';
 import styles from './editor-page.module.css';
 
 // Where a variable font is drawn: a value for each axis, by tag.
@@ -120,7 +121,7 @@ const VariationAxes: React.FunctionComponent<Props> = ({
               {name !== axis.tag && (
                 <code className={styles.tag}>{axis.tag}</code>
               )}
-              <span className={styles.spacer} />
+              <span className={pageStyles.spacer} />
               {value !== regular[axis.tag] && (
                 <span className={styles.moved} title="Changed from Regular" />
               )}
