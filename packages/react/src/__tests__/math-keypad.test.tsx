@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import * as React from 'react';
 import userEvent from '@testing-library/user-event';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 // In the jsdom environment, Vitest resolves 'buffer' to the npm polyfill, which
 // has no Blob, so ask for Node's module.
 import { Blob } from 'node:buffer';
@@ -44,45 +44,182 @@ const fakeEditor = (): {
   return { ref: { current: handle }, handle };
 };
 
+// The keypad's keys and tabs, by their accessible names.
+const key = (name: string): HTMLElement => screen.getByRole('button', { name });
+const tab = (name: string): HTMLElement => screen.getByRole('tab', { name });
+
 describe('MathKeypad', () => {
   test('a symbol key inserts its symbol', async () => {
     const { ref, handle } = fakeEditor();
     render(<MathKeypad editor={ref} />);
 
-    await userEvent.click(screen.getByText('π'));
+    await userEvent.click(key('Plus or minus'));
 
-    expect(handle.insert).toHaveBeenCalledWith('π');
+    expect(handle.insert).toHaveBeenCalledWith('\u00B1');
   });
 
-  test('the square root key inserts a square root', async () => {
+  test('a tab switches to its palette', async () => {
     const { ref, handle } = fakeEditor();
     render(<MathKeypad editor={ref} />);
 
-    await userEvent.click(screen.getByText('√'));
+    expect(tab('Operators')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('button', { name: 'pi' })).toBeNull();
 
-    expect(handle.run).toHaveBeenCalledWith('insertSqrt');
-    expect(handle.insert).not.toHaveBeenCalled();
+    await userEvent.click(tab('Greek letters'));
+    await userEvent.click(key('pi'));
+
+    expect(tab('Greek letters')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Operators')).toHaveAttribute('aria-selected', 'false');
+    expect(handle.insert).toHaveBeenCalledWith('\u03C0');
+  });
+
+  test('the arrow keys, Home and End move between tabs', async () => {
+    const { ref } = fakeEditor();
+    render(<MathKeypad editor={ref} />);
+
+    act(() => tab('Operators').focus());
+    await userEvent.keyboard('{ArrowRight}');
+    expect(tab('Structures')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Structures')).toHaveFocus();
+
+    await userEvent.keyboard('{End}');
+    expect(tab('Style')).toHaveAttribute('aria-selected', 'true');
+
+    // It wraps around.
+    await userEvent.keyboard('{ArrowRight}');
+    expect(tab('Operators')).toHaveAttribute('aria-selected', 'true');
+
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(tab('Style')).toHaveAttribute('aria-selected', 'true');
+
+    await userEvent.keyboard('{Home}');
+    expect(tab('Operators')).toHaveAttribute('aria-selected', 'true');
   });
 
   test.each([
-    ['+ bmatrix', { type: 'InsertMatrix', delimiters: 'brackets' }],
-    ['+ pmatrix', { type: 'InsertMatrix', delimiters: 'parens' }],
-    ['+ row above', { type: 'AddRow', side: 'above' }],
-    ['+ row below', { type: 'AddRow', side: 'below' }],
-    ['+ col left', { type: 'AddColumn', side: 'left' }],
-    ['+ col right', { type: 'AddColumn', side: 'right' }],
-    ['- row', { type: 'DeleteRow' }],
-    ['- col', { type: 'DeleteColumn' }],
-  ])("'%s' applies its matrix action", async (label, action) => {
+    ['Fraction', 'insertFraction'],
+    ['Square root', 'insertSqrt'],
+    ['Superscript', 'insertSuperscript'],
+    ['Subscript', 'insertSubscript'],
+  ])("'%s' runs %s", async (name, command) => {
     const { ref, handle } = fakeEditor();
     render(<MathKeypad editor={ref} />);
 
-    await userEvent.click(screen.getByText(label));
+    await userEvent.click(tab('Structures'));
+    await userEvent.click(key(name));
+
+    expect(handle.run).toHaveBeenCalledWith(command);
+  });
+
+  test('the nth root key inserts a root with an index', async () => {
+    const { ref, handle } = fakeEditor();
+    render(<MathKeypad editor={ref} />);
+
+    await userEvent.click(tab('Structures'));
+    await userEvent.click(key('Nth root'));
+
+    expect(handle.apply).toHaveBeenCalledWith({ type: 'Root', index: true });
+  });
+
+  test.each([
+    ['Parentheses', '('],
+    ['Brackets', '['],
+    ['Braces', '{'],
+    ['Absolute value', '|'],
+  ])("'%s' inserts %s", async (name, char) => {
+    const { ref, handle } = fakeEditor();
+    render(<MathKeypad editor={ref} />);
+
+    await userEvent.click(tab('Structures'));
+    await userEvent.click(key(name));
+
+    expect(handle.insert).toHaveBeenCalledWith(char);
+  });
+
+  test('the limit key inserts lim with a subscript, in one step', async () => {
+    const { ref, handle } = fakeEditor();
+    render(<MathKeypad editor={ref} />);
+
+    await userEvent.click(tab('Calculus'));
+    await userEvent.click(key('Limit'));
+
+    expect(handle.apply).toHaveBeenCalledTimes(1);
+    expect(handle.apply).toHaveBeenCalledWith([
+      ...Editor.textToActions('lim'),
+      { type: 'Subscript' },
+    ]);
+  });
+
+  test.each([
+    [
+      'Insert 2×2 matrix with brackets',
+      { type: 'InsertMatrix', delimiters: 'brackets', rows: 2, columns: 2 },
+    ],
+    [
+      'Insert 2×2 matrix with parentheses',
+      { type: 'InsertMatrix', delimiters: 'parens', rows: 2, columns: 2 },
+    ],
+    [
+      'Insert 3×3 matrix with brackets',
+      { type: 'InsertMatrix', delimiters: 'brackets', rows: 3, columns: 3 },
+    ],
+    [
+      'Insert 3×3 matrix with parentheses',
+      { type: 'InsertMatrix', delimiters: 'parens', rows: 3, columns: 3 },
+    ],
+    ['Add row above', { type: 'AddRow', side: 'above' }],
+    ['Add row below', { type: 'AddRow', side: 'below' }],
+    ['Add column left', { type: 'AddColumn', side: 'left' }],
+    ['Add column right', { type: 'AddColumn', side: 'right' }],
+    ['Delete row', { type: 'DeleteRow' }],
+    ['Delete column', { type: 'DeleteColumn' }],
+  ])("'%s' applies its matrix action", async (name, action) => {
+    const { ref, handle } = fakeEditor();
+    render(<MathKeypad editor={ref} />);
+
+    await userEvent.click(tab('Matrices'));
+    await userEvent.click(key(name));
 
     expect(handle.apply).toHaveBeenCalledWith(action);
   });
 
-  test("clicking a key doesn't take focus", async () => {
+  test.each([
+    ['Red', { type: 'Color', color: '#D03B2F' }],
+    ['Default color', { type: 'Color', color: null }],
+    ['Cancel', { type: 'Cancel' }],
+    ['Uncancel', { type: 'Uncancel' }],
+  ])("'%s' on the Style tab applies its action", async (name, action) => {
+    const { ref, handle } = fakeEditor();
+    render(<MathKeypad editor={ref} />);
+
+    await userEvent.click(tab('Style'));
+    await userEvent.click(key(name));
+
+    expect(handle.apply).toHaveBeenCalledWith(action);
+  });
+
+  test('the color picker colors the selection once the color is picked', async () => {
+    const { ref, handle } = fakeEditor();
+    render(<MathKeypad editor={ref} />);
+
+    await userEvent.click(tab('Style'));
+    const picker = screen.getByLabelText('Custom color');
+    // Dragging in the picker changes its value many times.
+    fireEvent.input(picker, { target: { value: '#111111' } });
+    fireEvent.input(picker, { target: { value: '#123456' } });
+    expect(handle.apply).not.toHaveBeenCalled();
+
+    // Picking the color applies it, once.
+    fireEvent.change(picker, { target: { value: '#123456' } });
+
+    expect(handle.apply).toHaveBeenCalledTimes(1);
+    expect(handle.apply).toHaveBeenCalledWith({
+      type: 'Color',
+      color: '#123456',
+    });
+  });
+
+  test("clicking a key or a tab doesn't take focus", async () => {
     const { ref } = fakeEditor();
     render(
       <div>
@@ -92,7 +229,8 @@ describe('MathKeypad', () => {
     );
 
     screen.getByRole('textbox').focus();
-    await userEvent.click(screen.getByText('+ bmatrix'));
+    await userEvent.click(tab('Matrices'));
+    await userEvent.click(key('Insert 2×2 matrix with brackets'));
 
     expect(screen.getByRole('textbox')).toHaveFocus();
   });
@@ -100,7 +238,7 @@ describe('MathKeypad', () => {
   test('does nothing before the editor has rendered', async () => {
     render(<MathKeypad editor={{ current: null }} />);
 
-    await userEvent.click(screen.getByText('π'));
+    await userEvent.click(key('Plus'));
   });
 });
 
@@ -147,8 +285,11 @@ describe('MathKeypad with MathEditor', () => {
     const onChange = vi.fn();
     render(<TwoEditors onChange={onChange} />);
 
-    const [, secondPi] = screen.getAllByText('π');
-    await userEvent.click(secondPi);
+    const [, secondGreek] = screen.getAllByRole('tab', {
+      name: 'Greek letters',
+    });
+    await userEvent.click(secondGreek);
+    await userEvent.click(screen.getByRole('button', { name: 'pi' }));
 
     expect(onChange).toHaveBeenCalledTimes(1);
     const [which, state] = onChange.mock.calls[0] as [string, Editor.State];
@@ -194,6 +335,9 @@ describe('MathKeypad without an editor', () => {
         />
       </FontDataContext.Provider>,
     );
+    // The Greek letters, for the tests' π and θ keys. A click event doesn't
+    // move focus.
+    fireEvent.click(screen.getByRole('tab', { name: 'Greek letters' }));
     return { first, second, onChange };
   };
 
@@ -201,9 +345,9 @@ describe('MathKeypad without an editor', () => {
     const { first, second, onChange } = setup();
 
     act(() => second.current?.focus());
-    await userEvent.click(screen.getByText('π'));
+    await userEvent.click(key('pi'));
     act(() => first.current?.focus());
-    await userEvent.click(screen.getByText('θ'));
+    await userEvent.click(key('theta'));
 
     expect(onChange.mock.calls.map(([which]) => which)).toEqual([
       'second',
@@ -217,16 +361,38 @@ describe('MathKeypad without an editor', () => {
     const { second } = setup();
 
     act(() => second.current?.focus());
-    await userEvent.click(screen.getByText('+ bmatrix'));
-    await userEvent.click(screen.getByText('π'));
+    await userEvent.click(tab('Matrices'));
+    await userEvent.click(key('Insert 2×2 matrix with brackets'));
+    await userEvent.click(tab('Greek letters'));
+    await userEvent.click(key('pi'));
 
     expect(print(second.current!.getState().row)).toContain('\\pi');
+  });
+
+  test('the color picker colors the editor that had focus when it was opened', () => {
+    const { second } = setup();
+    act(() => {
+      second.current?.focus();
+      second.current?.insert('x');
+      second.current?.apply({ type: 'SelectAll' });
+    });
+
+    fireEvent.click(tab('Style'));
+    const picker = screen.getByLabelText('Custom color');
+    fireEvent.mouseDown(picker);
+    // The picker can take focus from the editor while it's open.
+    act(() => second.current?.blur());
+    fireEvent.change(picker, { target: { value: '#123456' } });
+
+    expect(second.current!.getState().row.children[0].style.color).toBe(
+      '#123456',
+    );
   });
 
   test('does nothing when no editor has focus', async () => {
     const { onChange } = setup();
 
-    await userEvent.click(screen.getByText('π'));
+    await userEvent.click(key('pi'));
 
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -235,8 +401,31 @@ describe('MathKeypad without an editor', () => {
     const { second, onChange } = setup({ secondReadonly: true });
 
     act(() => second.current?.focus());
-    await userEvent.click(screen.getByText('π'));
+    await userEvent.click(key('pi'));
 
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('MathKeypad with a font', () => {
+  test('draws its symbols in the math font from FontDataContext', async () => {
+    const fontPath = path.join(__dirname, '../../../../assets/STIX2Math.otf');
+    const font = await parse(new Blob([fs.readFileSync(fontPath)]));
+    const fontData = getFontData(font, 'STIX2');
+    render(
+      <FontDataContext.Provider value={fontData}>
+        <MathKeypad editor={{ current: null }} />
+      </FontDataContext.Provider>,
+    );
+
+    const plus = key('Plus');
+    expect(plus.querySelector('svg')).not.toBeNull();
+    expect(plus).not.toHaveTextContent('+');
+  });
+
+  test('falls back to text without a font', () => {
+    render(<MathKeypad editor={{ current: null }} />);
+
+    expect(key('Plus')).toHaveTextContent('+');
   });
 });
