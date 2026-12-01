@@ -116,13 +116,12 @@ describe('SVG snapshots of glyph specimens', () => {
       ...SAMPLES.map((sample) => sampleRow(font, sample)),
       ...CONSTRUCTIONS.flatMap((char) => constructionRows(font, char)),
     ];
-    // Larger than in the other snapshots, since the size variants make
-    // these files tall.
+    // Larger than in the other snapshots, since these files are big.
     const fontSize = font.head.unitsPerEm * 0.15;
     const labelWidth =
       Math.max(...rows.map((row) => row.label.length)) * fontSize * 0.55;
     await expect(
-      glyphRowsToSvg(rows, { labelWidth, fontSize }),
+      glyphRowsToSvg(rows, { labelWidth, fontSize, columns: 3 }),
     ).toMatchFileSnapshot(`__snapshots__/specimen-${subset}.svg`);
   });
 });
