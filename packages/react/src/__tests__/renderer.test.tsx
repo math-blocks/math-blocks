@@ -8,6 +8,7 @@ import { diffChars } from 'diff';
 import * as Core from '@math-blocks/core';
 import * as Typesetter from '@math-blocks/typesetter';
 import * as Editor from '@math-blocks/editor';
+import { fonts } from '@math-blocks/fonts';
 import {
   getFontData,
   glyphGroups,
@@ -1146,4 +1147,131 @@ describe('glyph stroke', () => {
       </FontDataContext.Provider>,
     ).toMatchSVGSnapshot();
   });
+});
+
+// The same formulas in every font in @math-blocks/fonts, so that a change to
+// the typesetter, the MATH parser or the font subsets that changes how any
+// shipped font renders shows up in a pull request's diff. The fonts come
+// from packages/fonts/src/fonts.json, so adding a font there adds its
+// specimens: one file per font and formula, named
+// renderer.test.tsx-formula-specimens-<folder>-<formula>.svg.
+describe('formula specimens', () => {
+  beforeEach(() => {
+    // Mock getId() so that we can have stable ids between tests.
+    let i = 0;
+    vi.spyOn(Core, 'getId').mockImplementation(() => {
+      return i++;
+    });
+  });
+
+  // Returns a copy of a char node with the cancel notation `id`.
+  const cancel = (node: Editor.types.CharNode, id: number) =>
+    ({ ...node, style: { ...node.style, cancel: id } }) as typeof node;
+
+  // \frac{2x}{4x} with both x's struck out. TeX can't write cancel notation.
+  const cancelledFraction = (): Editor.types.CharRow =>
+    row([
+      Editor.builders.frac(
+        [glyph('2'), cancel(glyph('x'), 1)],
+        [glyph('4'), cancel(glyph('x'), 2)],
+      ),
+      glyph('='),
+      Editor.builders.frac([glyph('1')], [glyph('2')]),
+    ]);
+
+  // Tex.parse makes subscripts and superscripts of _ and ^, so operators
+  // with limits are built by hand.
+  const integral = (): Editor.types.CharRow =>
+    row([
+      Editor.builders.limits(glyph('\u222B'), [glyph('0')], [glyph('1')]),
+      ...Tex.parse('x^2dx=\\frac{1}{3}').children,
+    ]);
+
+  const sum = (): Editor.types.CharRow =>
+    row([
+      Editor.builders.limits(glyph('\u2211'), Tex.parse('i=1').children, [
+        glyph('n'),
+      ]),
+      ...Tex.parse('i^2').children,
+    ]);
+
+  const formulas: readonly {
+    readonly name: string;
+    readonly row: () => Editor.types.CharRow;
+    readonly mathStyle?: Typesetter.MathStyle;
+  }[] = [
+    {
+      name: 'quadratic formula',
+      row: () => Tex.parse('x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}'),
+    },
+    { name: 'integral (display)', row: integral },
+    {
+      name: 'integral (inline)',
+      row: integral,
+      mathStyle: Typesetter.MathStyle.Text,
+    },
+    { name: 'sum', row: sum },
+    {
+      name: 'matrix',
+      row: () =>
+        Tex.parse(
+          '\\begin{pmatrix}\\frac{1}{2}&b\\\\c&\\frac{d}{3}\\end{pmatrix}',
+        ),
+    },
+    {
+      name: 'radicals',
+      row: () => Tex.parse('\\sqrt{1+\\sqrt{1+\\sqrt{x}}}+\\sqrt[3]{y}'),
+    },
+    {
+      name: 'scripts on tall delimiters',
+      row: () =>
+        Tex.parse(
+          '\\left(\\frac{a}{b}\\right)^2+\\left[\\frac{x}{y}\\right]_i^n',
+        ),
+    },
+    {
+      name: 'accents',
+      row: () =>
+        Tex.parse('\\hat{x}+\\vec{v}+\\bar{y}+\\tilde{a}+\\dot{z}+\\ddot{u}'),
+    },
+    { name: 'cancelled fraction', row: cancelledFraction },
+  ];
+
+  const fontData = new Map<string, FontData>();
+  const loadFont = async (
+    folder: string,
+    family: string,
+  ): Promise<FontData> => {
+    let data = fontData.get(folder);
+    if (!data) {
+      const font = await loadFontSubsets(allGroups, readSubset(folder));
+      data = getFontData(font, family);
+      fontData.set(folder, data);
+    }
+    return data;
+  };
+
+  // Vitest quotes strings interpolated with $name, so use %s to keep the
+  // folder unquoted in the snapshot file names.
+  describe.each(fonts.map((font) => [font.folder, font.family]))(
+    '%s',
+    (folder, family) => {
+      test.each(formulas.map((formula) => [formula.name, formula]))(
+        '%s',
+        async (_name, formula) => {
+          const data = await loadFont(folder, family);
+          expect(
+            <FontDataContext.Provider value={data}>
+              <MathRenderer
+                row={formula.row()}
+                style={{ background: 'white' }}
+                fontSize={60}
+                mathStyle={formula.mathStyle}
+              />
+            </FontDataContext.Provider>,
+          ).toMatchSVGSnapshot();
+        },
+      );
+    },
+  );
 });
