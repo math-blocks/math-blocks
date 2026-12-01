@@ -6,6 +6,7 @@
 import { glyphGroups } from '../glyph-groups';
 import {
   FONTS,
+  METRICS_TOLERANCES,
   describeCharacter,
   getGlyphID,
   hex,
@@ -103,10 +104,9 @@ describe('pennstander-math, a variable font', () => {
           font.getGlyphMetrics(glyphID).advance -
             regular.getGlyphMetrics(expectedID).advance,
         );
-        expect([hex(codePoint), difference <= 1]).toEqual([
-          hex(codePoint),
-          true,
-        ]);
+        expect(difference, hex(codePoint)).toBeLessThanOrEqual(
+          METRICS_TOLERANCES.advance,
+        );
       }
     },
   );
