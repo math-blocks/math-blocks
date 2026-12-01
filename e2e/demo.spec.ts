@@ -265,6 +265,41 @@ test.describe('editor', () => {
     expect(errors).toEqual([]);
   });
 
+  test('keypad and formatting buttons leave the editor focused', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const editor = mathEditor(page);
+    const input = editor.locator('input');
+    // The blinking caret, which the editor only draws while it has focus.
+    const caret = editor.locator('rect.blink');
+    await expect(editor.locator('use').first()).toBeAttached();
+
+    await editor.click();
+    await expect(input).toBeFocused();
+    await expect(caret).toBeAttached();
+
+    // A symbol key, a matrix key and a formatting button. Each one keeps
+    // focus in the editor on mousedown, so the editor stays focused and
+    // keeps drawing its cursor.
+    for (const button of [
+      page.getByText('\u03C0', { exact: true }),
+      page.getByText('+ bmatrix', { exact: true }),
+      page.getByRole('button', { name: 'Cancel', exact: true }),
+    ]) {
+      await button.click();
+      await expect(input).toBeFocused();
+      await expect(caret).toBeAttached();
+    }
+
+    // Typing on the keyboard still goes into the editor.
+    const before = await editor.locator('use').count();
+    await page.keyboard.type('2');
+    await expect(editor.locator('use')).toHaveCount(before + 1);
+    expect(errors).toEqual([]);
+  });
+
   test('a selection is highlighted by one rectangle covering it', async ({
     page,
   }) => {
