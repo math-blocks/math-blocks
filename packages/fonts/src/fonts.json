@@ -48,6 +48,13 @@
       "source": "PennstanderMathVF.ttf",
       "letter": "G",
       "license": "OFL-1.1"
+    },
+    {
+      "name": "Somerville Math",
+      "folder": "somerville-math",
+      "source": "SomervilleMathVF.ttf",
+      "letter": "H",
+      "license": "OFL-1.1"
     }
   ]
 }

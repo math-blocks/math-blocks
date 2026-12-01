@@ -54,17 +54,25 @@ subsets/
   tex-gyre-schola-math/
   tex-gyre-termes-math/
   pennstander-math/
+  somerville-math/
 licenses/
   OFL-1.1.txt  GUST-FONT-LICENSE.txt  LPPL-1.3c.txt
 ```
 
 ### Variable fonts
 
-`pennstander-math` is a variable font, with weight (`wght`), math weight
-(`MWGT`) and math slant (`MLNT`) axes. Its subsets keep the variation data, so
-they're about twice the size of a static font's. `@math-blocks/opentype`
-draws it at its Regular instance by default, and `font.atLocation(...)` gives
-any other weight or slant.
+`pennstander-math` and `somerville-math` are variable fonts. Pennstander Math
+has weight (`wght`), math weight (`MWGT`) and math slant (`MLNT`) axes.
+Somerville Math has width (`wdth`), weight (`wght`), math weight (`MGHT`),
+optical size (`opsz`), arrow length (`ARLN`), arrowhead (`ARHD`) and integral
+slant (`INSL`) axes, and two script-style axes (`STYA`, `STYB`). Their subsets
+keep the variation data, so they're larger than a static font's.
+`@math-blocks/opentype` draws each at its Regular instance by default, and
+`font.atLocation(...)` gives any other location.
+
+Somerville Math doesn't cover every character in the glyph groups: it has no
+script or double-struck letters, and a few Greek letters and number-set
+symbols are missing. Those are drawn as placeholders.
 
 ## Exports
 
@@ -83,7 +91,8 @@ any other weight or slant.
 ## Licences
 
 The JavaScript is MIT-licensed. The fonts keep their original licences:
-STIX Two Math and Pennstander Math are under the SIL Open Font License 1.1,
+STIX Two Math, Pennstander Math and Somerville Math are under the SIL Open
+Font License 1.1,
 and Latin Modern Math and the TeX Gyre fonts are under the GUST Font License. See
 [LICENSE.md](LICENSE.md) for details and copyright notices.
 

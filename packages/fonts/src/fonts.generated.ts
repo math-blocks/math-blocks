@@ -10,4 +10,5 @@ export const FONT_FOLDERS = [
   'tex-gyre-schola-math',
   'tex-gyre-termes-math',
   'pennstander-math',
+  'somerville-math',
 ] as const;

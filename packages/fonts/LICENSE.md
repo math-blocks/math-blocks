@@ -10,7 +10,7 @@ The JavaScript in `dist/` is released under the MIT License, like the rest of
 ## Fonts
 
 The files in `subsets/` are subsets of the fonts below, renamed to
-"MathBlocks Math A" to "MathBlocks Math G". The fonts' licences require or ask
+"MathBlocks Math A" to "MathBlocks Math H". The fonts' licences require or ask
 for modified versions to be renamed. Each subset keeps its original font's
 copyright, trademark and licence entries in its `name` table.
 
@@ -23,6 +23,7 @@ copyright, trademark and licence entries in its `name` table.
 | `tex-gyre-schola-math` | MathBlocks Math E | TeX Gyre Schola Math 1.533 | [GUST Font License](licenses/GUST-FONT-LICENSE.txt) |
 | `tex-gyre-termes-math` | MathBlocks Math F | TeX Gyre Termes Math 1.543 | [GUST Font License](licenses/GUST-FONT-LICENSE.txt) |
 | `pennstander-math` | MathBlocks Math G | Pennstander Math 0.001 (variable: `wght`, `MWGT`, `MLNT`) | [SIL Open Font License 1.1](licenses/OFL-1.1.txt) |
+| `somerville-math` | MathBlocks Math H | Somerville Math 0.001 (variable: `wdth`, `wght`, `MGHT`, `opsz`, `STYA`, `STYB`, `ARLN`, `ARHD`, `INSL`) | [SIL Open Font License 1.1](licenses/OFL-1.1.txt) |
 
 The GUST Font License is the [LaTeX Project Public License 1.3c](licenses/LPPL-1.3c.txt)
 plus a request to rename modified versions.
@@ -55,3 +56,8 @@ plus a request to rename modified versions.
   (https://github.com/juliusross1/Pennstander), based on Grandstander by
   Etcetera Type Co. (https://etceteratype.co/grandstander). It has no Reserved
   Font Name.
+- **Somerville Math:** Copyright 2005–2023 The Playfair Project Authors
+  (https://github.com/clauseggers/Playfair). Playfair is a trademark of Claus
+  Eggers Sørensen. Somerville Math is by Claus Eggers Sørensen and Julius Ross
+  (https://github.com/juliusross1/Somerville), based on Playfair. It has no
+  Reserved Font Name.
