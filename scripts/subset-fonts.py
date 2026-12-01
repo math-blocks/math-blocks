@@ -26,8 +26,9 @@ Variable fonts (those with an fvar table) keep everything that varies their
 glyphs and MATH values: fvar, avar, gvar, HVAR and STAT, GDEF (whose item
 variation store holds the MATH value deltas), and GSUB with only the rvrn
 feature, whose feature variations swap glyph designs over parts of the axes.
-Static fonts drop GSUB and GDEF, as before. scripts/subset_fonts_test.py checks
-the variable fonts' subsets against the originals.
+Every font drops GPOS and BASE, which math-blocks doesn't read, and static fonts
+also drop GSUB and GDEF. scripts/subset_fonts_test.py checks the variable fonts'
+subsets against the originals.
 
 The subsets are modified versions of the original fonts, so they're renamed
 (STIX's license requires a modified version to carry a different name, and the
@@ -126,19 +127,20 @@ def load_groups():
 
 def subset_options(variable=False):
     options = subset.Options()
+    # math-blocks reads neither GPOS nor BASE: the typesetter takes its
+    # baselines and shifts from MATH. (fontTools also can't read Somerville
+    # Math's BASE, whose horizontal axis's base script list is truncated.)
+    # FFTM is FontForge's timestamp table, which fontTools can't subset.
+    options.drop_tables += ['GPOS', 'BASE', 'FFTM']
     if variable:
         # Keep GSUB's rvrn feature, with its feature variations, and GDEF,
         # whose item variation store the MATH table's device tables point into.
         # fontTools keeps the glyphs rvrn substitutes, and remaps the MATH
         # table's variation indices when it prunes the store.
         options.layout_features = ['rvrn']
-        # math-blocks doesn't read BASE, and Somerville Math's is truncated:
-        # fontTools can't read its horizontal axis's base script list.
-        options.drop_tables += ['GPOS', 'BASE', 'FFTM']
     else:
-        options.layout_features = []  # math-blocks doesn't read GSUB/GPOS
-        # FFTM is FontForge's timestamp table, which fontTools can't subset.
-        options.drop_tables += ['GSUB', 'GPOS', 'GDEF', 'FFTM']
+        options.layout_features = []  # math-blocks doesn't read GSUB
+        options.drop_tables += ['GSUB', 'GDEF']
     options.notdef_outline = True  # keep the .notdef glyph's outline
     options.name_IDs = ['*']  # keep every name record; identifying ones are replaced below
     options.name_languages = ['*']

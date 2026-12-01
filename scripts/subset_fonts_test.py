@@ -296,6 +296,22 @@ def make_tests(source, family_word, every):
     return VariableFontSubsets
 
 
+class StaticFontSubsets(unittest.TestCase):
+    """Static fonts drop the layout and baseline tables math-blocks doesn't
+    read, including Pennstander Math's BASE, which its source font has."""
+
+    def test_drops_unread_tables(self):
+        path = os.path.join(subset_fonts.ASSETS, 'PennstanderMath-Regular.otf')
+        self.assertIn('BASE', TTFont(path, lazy=True))
+        for group, code_points in subset_fonts.load_groups():
+            with self.subTest(group=group):
+                font = save_and_reload(subset_fonts.subset_font(
+                    path, code_points, 'Z', group, 'Pennstander'))
+                for tag in ('GSUB', 'GPOS', 'GDEF', 'BASE'):
+                    self.assertNotIn(tag, font)
+                self.assertIn('MATH', font)
+
+
 for _source, _word, _every in VARIABLE_FONTS:
     globals()[f'{_word}Subsets'] = make_tests(_source, _word, _every)
 
