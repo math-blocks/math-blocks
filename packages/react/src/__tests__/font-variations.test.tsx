@@ -209,6 +209,19 @@ describe('MathRenderer', () => {
 
     unmount();
     expect(observer.observed.size).toBe(0);
+    // A callback that was already on its way does nothing.
+    const before = reads;
+    expect(() => observer.callback([{}])).not.toThrow();
+    expect(reads).toBe(before);
+  });
+
+  test("doesn't start observing if it unmounts before style-observer loads", async () => {
+    const { unmount } = render(renderer());
+    unmount();
+    await import('style-observer');
+    // Let the component's own import() settle too.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(observers).toEqual([]);
   });
 });
 

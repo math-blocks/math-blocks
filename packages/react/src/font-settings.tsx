@@ -136,6 +136,7 @@ export const useFontSettings = (
 
   const refresh = React.useCallback((): void => {
     const probe = probeRef.current;
+    // An observer can still call back just after the component unmounts.
     if (!probe) {
       return;
     }
@@ -159,15 +160,13 @@ export const useFontSettings = (
   // importing it changes the document (it registers a CSS property and adds
   // elements to test for browser bugs), and most pages never need it.
   React.useEffect(() => {
-    const probe = probeRef.current;
-    if (!probe) {
-      return;
-    }
     let stop: (() => void) | undefined;
     let unmounted = false;
     import('style-observer')
       .then(({ default: StyleObserver }) => {
-        if (unmounted) {
+        const probe = probeRef.current;
+        // The component may have unmounted while it loaded.
+        if (unmounted || !probe) {
           return;
         }
         // It calls back once for each batch of changes.
