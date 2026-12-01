@@ -790,7 +790,10 @@ export const makeDelimiter = (
 
     const isBigger =
       thresholdOptions.value === 'sum'
-        ? compare(height + depth, box.height + box.depth)
+        ? compare(
+            height + depth,
+            sumTarget(box.height, box.depth, thresholdOptions, context),
+          )
         : compare(height, box.height) && compare(depth, box.depth);
 
     if (isBigger) {
