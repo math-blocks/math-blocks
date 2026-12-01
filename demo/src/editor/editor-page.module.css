@@ -1,0 +1,507 @@
+/*
+ * The editor demo page. Its colors are variables, set on <html> for the light
+ * or dark theme by its data-editor-demo attribute, which the page sets from
+ * the theme control: the system's setting by default, or Light or Dark. They
+ * reach <body> from there too.
+ */
+:global(html[data-editor-demo]) {
+  --bg: #f5f5f2;
+  --surface: #ffffff;
+  --border: #e3e3de;
+  --divider: #ecece7;
+  --text: #1c1c1a;
+  --muted: #5f5f5a;
+  --field: #d9d9d3;
+  --chip: #f3f3f0;
+  --track: #f1f1ee;
+  --ring: #dcdcd6;
+  --switch-off: #c9c9c2;
+  --accent: #2b59c3;
+  --focus: #9db3e6;
+  --focus-glow: rgba(43, 89, 195, 0.1);
+  --kbd: #fafaf8;
+
+  color-scheme: light;
+}
+
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+}
+
+:global(html[data-editor-demo='dark']) {
+  --bg: #141413;
+  --surface: #1e1e1c;
+  --border: #34342f;
+  --divider: #2c2c28;
+  --text: #ecece7;
+  --muted: #a3a39c;
+  --field: #45453f;
+  --chip: #2a2a27;
+  --track: #2a2a27;
+  --ring: #45453f;
+  --switch-off: #55554f;
+  --accent: #7c9cf0;
+  --focus: #4a63a8;
+  --focus-glow: rgba(124, 156, 240, 0.12);
+  --kbd: #262623;
+
+  color-scheme: dark;
+}
+
+/* The page fills the window, so the body has no margin, and its background
+   matches the page's. */
+:global(html[data-editor-demo]) body {
+  margin: 0;
+  background: var(--bg);
+}
+
+.page a {
+  color: var(--accent);
+  font-family: inherit;
+}
+
+.page select,
+.page button,
+.page input {
+  font: inherit;
+}
+
+.page :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Header */
+
+.header {
+  height: 56px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.headerRule {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.spacer {
+  flex-grow: 1;
+}
+
+/* A row of two or three buttons, one of them pressed, such as the theme or
+   layout controls. */
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--track);
+  border-radius: 10px;
+}
+
+.segmented button {
+  flex: 1 1 0;
+  min-height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.1),
+    0 0 0 1px var(--ring);
+}
+
+.themeControl button {
+  width: 32px;
+  padding: 0;
+}
+
+/* Layout */
+
+.body {
+  flex-grow: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
+.left {
+  flex: 0 0 auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card {
+  width: 320px;
+  box-sizing: border-box;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.exampleCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cardLabel {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.exampleRow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.select {
+  height: 36px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.exampleRow .select {
+  flex-grow: 1;
+}
+
+.iconButton {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.iconButton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.shortcuts summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.shortcutList {
+  margin: 10px 0 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 8px;
+  column-gap: 12px;
+  font-size: 12px;
+}
+
+.shortcutList dt {
+  color: var(--muted);
+}
+
+.shortcutList dd {
+  margin: 0;
+  text-align: right;
+}
+
+.shortcutList kbd {
+  font-family: inherit;
+  padding: 1px 6px;
+  border: 1px solid var(--field);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--kbd);
+  white-space: nowrap;
+}
+
+/* The editor */
+
+.stage {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 24px 24px 24px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stageCard {
+  flex-grow: 1;
+  min-height: 480px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--focus);
+  border-radius: 16px;
+  box-shadow: 0 0 0 4px var(--focus-glow);
+}
+
+.status {
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--divider);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.statusTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.editorArea {
+  flex-grow: 1;
+  min-height: 0;
+  padding: 32px;
+  display: flex;
+}
+
+/* Centered with auto margins rather than justify-content, so that math wider
+   than the card scrolls inside the editor instead of being cut off on the
+   left. */
+.editorArea > * {
+  margin: auto;
+}
+
+/* The card is the editor's frame, so the editor's own border goes. */
+.editorArea .editor {
+  border: none;
+  padding: 0;
+}
+
+/* Settings */
+
+.settings {
+  flex: 0 0 340px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+}
+
+.settingsHeader {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.settingsTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settingsBody {
+  padding: 8px 20px 24px;
+}
+
+.section {
+  padding: 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.section:last-child {
+  border-bottom: none;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.subsectionTitle {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-weight: 500;
+}
+
+.fieldHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.value {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--chip);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.range {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.rangeEnds {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.tag {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--chip);
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+}
+
+.moved {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.instanceRow {
+  display: flex;
+  gap: 6px;
+}
+
+.instanceRow .select {
+  flex-grow: 1;
+  height: 32px;
+  font-size: 13px;
+}
+
+.resetButton {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.resetButton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.switchText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.description {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.switch {
+  flex-shrink: 0;
+  width: 40px;
+  height: 24px;
+  padding: 2px;
+  border: none;
+  border-radius: 12px;
+  background: var(--switch-off);
+  cursor: pointer;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.switch[aria-checked='true'] {
+  background: var(--accent);
+  justify-content: flex-end;
+}
+
+.switch span {
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}

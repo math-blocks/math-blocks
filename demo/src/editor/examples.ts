@@ -258,16 +258,20 @@ const glyphAssemblies = builders.row([
   ),
 ]);
 
-export const examples = [
-  simpleRow,
-  quadraticEquation,
-  addingFractions,
-  allNodeTypes,
-  delimiters,
-  nestedFractions,
-  matrix,
-  subsups,
-  integral,
-  accents,
-  glyphAssemblies,
+// Each example and the name the demo's Example menu shows for it.
+export const examples: readonly {
+  readonly name: string;
+  readonly row: typeof simpleRow;
+}[] = [
+  { name: 'Simple Equation', row: simpleRow },
+  { name: 'Quadratic Equation', row: quadraticEquation },
+  { name: 'Adding Fractions', row: addingFractions },
+  { name: 'All Node Types', row: allNodeTypes },
+  { name: 'Tall Delimiters', row: delimiters },
+  { name: 'Nested Fractions', row: nestedFractions },
+  { name: 'Matrix', row: matrix },
+  { name: 'Superscripts & Subscripts', row: subsups },
+  { name: 'Integral', row: integral },
+  { name: 'Accents', row: accents },
+  { name: 'Glyph Assemblies', row: glyphAssemblies },
 ];
