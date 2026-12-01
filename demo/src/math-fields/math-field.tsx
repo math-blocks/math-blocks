@@ -45,7 +45,6 @@ type Props = {
   readonly result?: 'correct' | 'incorrect';
   readonly help?: React.ReactNode;
   readonly onChange?: (state: Editor.State) => void;
-  readonly editorRef?: React.Ref<MathEditorHandle>;
 };
 
 // Whether the editor's parser can read `row` as math.
@@ -77,12 +76,13 @@ const MathField: React.FunctionComponent<Props> = ({
   result,
   help,
   onChange,
-  editorRef,
   ...props
 }) => {
   const initial = React.useMemo(() => row ?? Editor.builders.row([]), [row]);
   const [current, setCurrent] = React.useState(initial);
   const [focused, setFocused] = React.useState(false);
+  const editor = React.useRef<MathEditorHandle>(null);
+  const editorElement = React.useRef<HTMLSpanElement>(null);
   const labelId = React.useId();
   const messageId = React.useId();
 
@@ -95,6 +95,29 @@ const MathField: React.FunctionComponent<Props> = ({
     : result === 'incorrect'
       ? 'Not quite. Check your working and try again.'
       : help;
+
+  // A click on the field's padding or empty space, or on its label, focuses
+  // the editor with the cursor at the nearer end of the math, as a click
+  // beside the text in a text input does. A click on the math itself is
+  // left to the editor, which puts the cursor where it was clicked.
+  const focusFromOutside = (e: React.MouseEvent): void => {
+    const target = e.target as Node;
+    if (
+      readonly ||
+      disabled ||
+      e.button !== 0 ||
+      editorElement.current?.contains(target)
+    ) {
+      return;
+    }
+    // Keeps focus from going to the box, so that it stays in the editor.
+    e.preventDefault();
+    const math = editorElement.current?.getBoundingClientRect();
+    const before = math !== undefined && e.clientX < math.left;
+    const handle = editor.current;
+    handle?.focus();
+    handle?.run(before ? 'moveToStart' : 'moveToEnd');
+  };
 
   const box = (
     <div
@@ -126,23 +149,28 @@ const MathField: React.FunctionComponent<Props> = ({
       aria-disabled={disabled || undefined}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
+      onMouseDown={focusFromOutside}
     >
       {empty && placeholder && (
         <span className={styles.placeholder} aria-hidden="true">
           {placeholder}
         </span>
       )}
-      <MathEditor
-        ref={editorRef}
-        className={styles.editor}
-        row={initial}
-        readonly={readonly || disabled}
-        fontSize={inline ? 18 : FONT_SIZES[size]}
-        onChange={(state) => {
-          setCurrent(state.row);
-          onChange?.(state);
-        }}
-      />
+      {/* Wraps the editor so that a click can be told apart from one on the
+          box around it. The editor's handle doesn't give its element. */}
+      <span ref={editorElement} className={styles.editorWrapper}>
+        <MathEditor
+          ref={editor}
+          className={styles.editor}
+          row={initial}
+          readonly={readonly || disabled}
+          fontSize={inline ? 18 : FONT_SIZES[size]}
+          onChange={(state) => {
+            setCurrent(state.row);
+            onChange?.(state);
+          }}
+        />
+      </span>
       {result === 'correct' && (
         <span className={styles.badge}>
           <svg
@@ -171,7 +199,11 @@ const MathField: React.FunctionComponent<Props> = ({
   return (
     <div className={styles.field}>
       {label && (
-        <span id={labelId} className={styles.label}>
+        <span
+          id={labelId}
+          className={styles.label}
+          onMouseDown={focusFromOutside}
+        >
           {label}
         </span>
       )}
