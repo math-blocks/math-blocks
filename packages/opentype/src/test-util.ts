@@ -166,6 +166,33 @@ export const loadSubset = async (
   return parse(new Blob([buffer]));
 };
 
+// A static font's coordinates are rounded to whole units, and a variable
+// font's varied ones aren't, so a coordinate can differ by up to a unit, and
+// a width or height, the difference of two, by up to two.
+export const METRICS_TOLERANCES = {
+  advance: 1,
+  bearingX: 1,
+  bearingY: 1,
+  width: 2,
+  height: 2,
+} as const;
+
+/**
+ * Returns the metrics on which a varied glyph differs from a static font's
+ * glyph by more than rounding allows, as [name, tolerance] pairs.
+ */
+export const metricsDifferences = (
+  actual: GlyphMetrics,
+  expected: GlyphMetrics,
+): [string, number][] =>
+  Object.entries(METRICS_TOLERANCES).filter(
+    ([key, tolerance]) =>
+      Math.abs(
+        actual[key as keyof typeof METRICS_TOLERANCES] -
+          expected[key as keyof typeof METRICS_TOLERANCES],
+      ) > tolerance,
+  );
+
 export const hex = (codePoint: number): string =>
   'U+' + codePoint.toString(16).toUpperCase().padStart(4, '0');
 

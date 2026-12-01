@@ -22,7 +22,7 @@ copyright, trademark and licence entries in its `name` table.
 | `tex-gyre-pagella-math` | MathBlocks Math D | TeX Gyre Pagella Math 1.632 | [GUST Font License](licenses/GUST-FONT-LICENSE.txt) |
 | `tex-gyre-schola-math` | MathBlocks Math E | TeX Gyre Schola Math 1.533 | [GUST Font License](licenses/GUST-FONT-LICENSE.txt) |
 | `tex-gyre-termes-math` | MathBlocks Math F | TeX Gyre Termes Math 1.543 | [GUST Font License](licenses/GUST-FONT-LICENSE.txt) |
-| `pennstander-math` | MathBlocks Math G | Pennstander Math 0.001 (Regular) | [SIL Open Font License 1.1](licenses/OFL-1.1.txt) |
+| `pennstander-math` | MathBlocks Math G | Pennstander Math 0.001 (variable: `wght`, `MWGT`, `MLNT`) | [SIL Open Font License 1.1](licenses/OFL-1.1.txt) |
 
 The GUST Font License is the [LaTeX Project Public License 1.3c](licenses/LPPL-1.3c.txt)
 plus a request to rename modified versions.

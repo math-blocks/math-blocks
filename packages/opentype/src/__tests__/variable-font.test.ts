@@ -8,6 +8,7 @@ import type { GlyphConstruction } from '../tables/math-types';
 import {
   atDefaultLocation,
   loadFont,
+  metricsDifferences,
   loadVariableGlyphs,
   readAsset,
   withoutTable,
@@ -157,30 +158,16 @@ describe('the default location', () => {
     });
   });
 
-  // PennstanderMath-Regular.otf, which @math-blocks/fonts ships, is the
-  // variable font's Regular instance, with CFF outlines.
+  // PennstanderMath-Regular.otf, which @math-blocks/fonts shipped before it
+  // switched to the variable font, is the variable font's Regular instance,
+  // with CFF outlines.
   test("draws Pennstander Math as its static Regular's advances and bounds", async () => {
     const variable = await parseAsset(PENNSTANDER);
     const regular = await loadFont('PennstanderMath-Regular.otf');
-    // The static font's coordinates are rounded to whole units, and the
-    // variable font's aren't, so a coordinate can differ by up to a unit,
-    // and a width or height, the difference of two, by up to two.
-    const TOLERANCES = {
-      advance: 1,
-      bearingX: 1,
-      bearingY: 1,
-      width: 2,
-      height: 2,
-    } as const;
     for (const char of ['x', '(', '∫', '𝑎', '+', '7', '𝐀']) {
-      const actual = variable.getGlyphMetrics(variable.getGlyphID(char));
-      const expected = regular.getGlyphMetrics(regular.getGlyphID(char));
-      const far = Object.entries(TOLERANCES).filter(
-        ([key, tolerance]) =>
-          Math.abs(
-            actual[key as keyof typeof TOLERANCES] -
-              expected[key as keyof typeof TOLERANCES],
-          ) > tolerance,
+      const far = metricsDifferences(
+        variable.getGlyphMetrics(variable.getGlyphID(char)),
+        regular.getGlyphMetrics(regular.getGlyphID(char)),
       );
       expect([char, far]).toEqual([char, []]);
     }
@@ -1435,7 +1422,8 @@ test("SVG snapshot of hats on Somerville Math's swapped letters", async () => {
 // What parse() draws a variable font as by default, its Regular instance,
 // next to the font's default location, as SVG files that GitHub shows as
 // images. For Pennstander Math, the static Regular that @math-blocks/fonts
-// ships is drawn too, and parse()'s row should match it. The tests above
+// shipped before it switched to the variable font is drawn too, and
+// parse()'s row should match it. The tests above
 // check the values.
 describe('SVG snapshots of the default instance', () => {
   test.each([
