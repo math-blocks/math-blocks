@@ -82,7 +82,10 @@ export type Font = {
    * Where in a variable font's design space this font is drawn, as a value
    * for every axis in user coordinates, by axis tag. Empty for a static font.
    *
-   * `parse()` returns a variable font at its default location.
+   * `parse()` returns a variable font at its Regular instance, not at the
+   * font's default location: the named instance called "Regular", else the
+   * one whose weight matches `OS/2`'s weight class, else the default
+   * location.
    */
   readonly location: Readonly<Record<string, number>>;
   /**
@@ -94,7 +97,7 @@ export type Font = {
    * location the font gives a name to (see `namedInstances`).
    *
    * Returns this font at a location given in user coordinates by axis tag,
-   * e.g. `{ wght: 700 }`. Axes it leaves out take the default location's
+   * e.g. `{ wght: 700 }`. Axes it leaves out take the Regular instance's
    * values (see `location`), values outside an axis's range are clamped to
    * it, and unknown tags are ignored. Every method of the result reflects the
    * location: glyph outlines and advances, `MATH` values, and the glyphs

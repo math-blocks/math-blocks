@@ -12,10 +12,11 @@ import {
   readAsset,
   withoutTable,
   withTable,
+  withTableLength,
 } from '../test-util';
-import type { Font, FontVariationAxis } from '../types';
+import type { Font, FontNamedInstance, FontVariationAxis } from '../types';
 import { isSameLocation, LOCATION_CACHE_SIZE } from '../util';
-import { substituteMathGlyphs } from '../variable-font';
+import { pickDefaultLocation, substituteMathGlyphs } from '../variable-font';
 import { Writer } from './binary-writer';
 import { glyphRowsToSvg } from './glyph-svg';
 
@@ -135,14 +136,145 @@ const axis = (
   hidden: false,
 });
 
+describe('the default location', () => {
+  test("is Pennstander Math's Regular instance", async () => {
+    const font = await parseAsset(PENNSTANDER);
+    expect(font.location).toEqual({ wght: 400, MWGT: 0, MLNT: -7.5 });
+  });
+
+  test("is Somerville Math's Regular instance, not one of its other Regular … instances", async () => {
+    const font = await parseAsset(SOMERVILLE);
+    expect(font.location).toEqual({
+      wdth: 100,
+      wght: 400,
+      MGHT: 700,
+      opsz: 550,
+      STYA: 5,
+      STYB: 5,
+      ARLN: 100,
+      ARHD: 100,
+      INSL: 0,
+    });
+  });
+
+  // PennstanderMath-Regular.otf, which @math-blocks/fonts ships, is the
+  // variable font's Regular instance, with CFF outlines.
+  test("draws Pennstander Math as its static Regular's advances and bounds", async () => {
+    const variable = await parseAsset(PENNSTANDER);
+    const regular = await loadFont('PennstanderMath-Regular.otf');
+    // The static font's coordinates are rounded to whole units, and the
+    // variable font's aren't, so a coordinate can differ by up to a unit,
+    // and a width or height, the difference of two, by up to two.
+    const TOLERANCES = {
+      advance: 1,
+      bearingX: 1,
+      bearingY: 1,
+      width: 2,
+      height: 2,
+    } as const;
+    for (const char of ['x', '(', '∫', '𝑎', '+', '7', '𝐀']) {
+      const actual = variable.getGlyphMetrics(variable.getGlyphID(char));
+      const expected = regular.getGlyphMetrics(regular.getGlyphID(char));
+      const far = Object.entries(TOLERANCES).filter(
+        ([key, tolerance]) =>
+          Math.abs(
+            actual[key as keyof typeof TOLERANCES] -
+              expected[key as keyof typeof TOLERANCES],
+          ) > tolerance,
+      );
+      expect([char, far]).toEqual([char, []]);
+    }
+  });
+
+  test('falls back to the weight class, then to the default location, without names', async () => {
+    // Without names, no instance is called Regular, so the instance whose
+    // wght is OS/2's usWeightClass (400) is used.
+    const noNames = await parse(withoutTable(readAsset(PENNSTANDER), 'name'));
+    expect(noNames.location).toEqual({ wght: 400, MWGT: 0, MLNT: -7.5 });
+    // Without OS/2 either, or with a truncated one, it's the default
+    // location.
+    const neither = await parse(
+      withoutTable(withoutTable(readAsset(PENNSTANDER), 'name'), 'OS/2'),
+    );
+    expect(neither.location).toEqual({ wght: 100, MWGT: 0, MLNT: 0 });
+    const truncated = await parse(
+      withTableLength(withoutTable(readAsset(PENNSTANDER), 'name'), 'OS/2', 4),
+    );
+    expect(truncated.location).toEqual({ wght: 100, MWGT: 0, MLNT: 0 });
+  });
+});
+
+describe('pickDefaultLocation', () => {
+  const axes = [
+    axis('wght', 'Weight', 100, 100, 900),
+    axis('wdth', 'Width', 50, 100, 200),
+  ];
+  const instance = (
+    name: string | null,
+    wght: number,
+    wdth: number,
+  ): FontNamedInstance => ({ name, location: { wght, wdth } });
+
+  test('picks the instance named Regular, ignoring case and spaces', () => {
+    const instances = [
+      instance('Regular Bold', 700, 100),
+      instance(' regular ', 400, 150),
+      instance('Book', 400, 100),
+    ];
+    expect(pickDefaultLocation(axes, instances, 400)).toEqual({
+      wght: 400,
+      wdth: 150,
+    });
+  });
+
+  test("else the weight class's instance nearest the other axes' defaults", () => {
+    const instances = [
+      instance('Regular Bold', 700, 100),
+      instance('Book Wide', 400, 200),
+      instance(null, 400, 75),
+      instance('Book Narrow', 400, 50),
+    ];
+    // wdth 75 is a quarter of the way from 100 to 50; 200 is all the way to
+    // its end.
+    expect(pickDefaultLocation(axes, instances, 400)).toEqual({
+      wght: 400,
+      wdth: 75,
+    });
+    // The first of two at the same distance.
+    expect(
+      pickDefaultLocation(
+        axes,
+        [instance('A', 400, 200), instance('B', 400, 50)],
+        400,
+      ),
+    ).toEqual({ wght: 400, wdth: 200 });
+  });
+
+  test('else the default location', () => {
+    const instances = [instance('Bold', 700, 100)];
+    const defaults = { wght: 100, wdth: 100 };
+    expect(pickDefaultLocation(axes, instances, 400)).toEqual(defaults);
+    expect(pickDefaultLocation(axes, instances, undefined)).toEqual(defaults);
+    // Without a wght axis, the weight class means nothing.
+    expect(
+      pickDefaultLocation(
+        [axis('wdth', 'Width', 50, 100, 200)],
+        [{ name: 'Book', location: { wdth: 50 } }],
+        400,
+      ),
+    ).toEqual({ wdth: 100 });
+  });
+});
+
 // Glyphs at a few locations, as fontTools draws them, with the MATH values
 // that vary. Each glyph row is [character, glyph ID after rvrn, advance
 // (rounded), command count, letters hash, sum, positional sum, italic
 // correction, top accent attachment], and the constants are AxisHeight,
 // AccentBaseHeight, SubscriptShiftDown, SuperscriptShiftUp,
-// FractionRuleThickness and RadicalRuleThickness, in design units. The first
-// location of each font is its Regular instance, and Somerville's second is
-// its default location, where rvrn swaps K, g, m and three math italics.
+// FractionRuleThickness and RadicalRuleThickness, in design units. Axes a
+// location leaves out take the Regular instance's values. The first location
+// of each font is its Regular instance, and Somerville's second is its
+// default location, where rvrn swaps K, g, m and three math italics.
 //
 // To regenerate, with fontTools 4.68.0:
 //
@@ -257,7 +389,7 @@ const AT_LOCATIONS: [string, LocationRow[]][] = [
         ],
       },
       {
-        location: { wght: 700, MWGT: 0, MLNT: -7.5 },
+        location: { wght: 700 },
         constants: [600, 980, 375, 800, 284.5, 284.5],
         glyphs: [
           ['x', 2076, 1125, 29, '7d3422f5', 61177.375, 3024255.875, null, null], // x
@@ -548,17 +680,7 @@ const AT_LOCATIONS: [string, LocationRow[]][] = [
         ],
       },
       {
-        location: {
-          wdth: 100,
-          wght: 900,
-          MGHT: 700,
-          opsz: 1200,
-          STYA: 5,
-          STYB: 5,
-          ARLN: 0,
-          ARHD: 100,
-          INSL: 0,
-        },
+        location: { wght: 900, opsz: 1200, ARLN: 0 },
         constants: [265, 550, 230, 440, 20, 20],
         glyphs: [
           [
@@ -665,17 +787,7 @@ const AT_LOCATIONS: [string, LocationRow[]][] = [
         ],
       },
       {
-        location: {
-          wdth: 113,
-          wght: 400,
-          MGHT: 900,
-          opsz: 300,
-          STYA: 5,
-          STYB: 5,
-          ARLN: 100,
-          ARHD: 100,
-          INSL: 100,
-        },
+        location: { wdth: 113, MGHT: 900, INSL: 100, opsz: 300 },
         constants: [265, 550, 230, 440, 13.1125, 13.1125],
         glyphs: [
           [
@@ -855,9 +967,9 @@ describe('atLocation', () => {
     const font = await parseAsset(PENNSTANDER);
     const bold = font.atLocation({ wght: 700 });
     expect(font.atLocation({ wght: 700 })).toBe(bold);
-    // Axes left out are the default location's, so these are the same.
-    expect(font.atLocation({ wght: 700, MWGT: 0, MLNT: 0 })).toBe(bold);
-    expect(bold.location).toEqual({ wght: 700, MWGT: 0, MLNT: 0 });
+    // Axes left out are the Regular instance's, so these are the same.
+    expect(font.atLocation({ wght: 700, MWGT: 0, MLNT: -7.5 })).toBe(bold);
+    expect(bold.location).toEqual({ wght: 700, MWGT: 0, MLNT: -7.5 });
     // Any font reaches the same locations.
     expect(bold.atLocation({ wght: 700 })).toBe(bold);
     expect(bold.atLocation({})).toBe(font);
@@ -872,25 +984,25 @@ describe('atLocation', () => {
     expect(font.atLocation({ wght: 900, XXXX: 3 })).toBe(black);
     expect(font.atLocation({ wght: NaN })).toBe(font);
     expect(font.atLocation({ wght: Infinity })).toBe(font);
-    expect(font.atLocation({ MLNT: -20 }).location).toEqual({
-      wght: 100,
+    expect(font.atLocation({ MLNT: 10 }).location).toEqual({
+      wght: 400,
       MWGT: 0,
-      MLNT: -15,
+      MLNT: 0,
     });
   });
 
-  test(`keeps the ${LOCATION_CACHE_SIZE} most recent locations, besides the default one`, async () => {
+  test(`keeps the ${LOCATION_CACHE_SIZE} most recent locations, besides the Regular one`, async () => {
     const font = await parseAsset(PENNSTANDER);
-    const first = font.atLocation({ wght: 200 });
-    const second = font.atLocation({ wght: 201 });
+    const first = font.atLocation({ wght: 100 });
+    const second = font.atLocation({ wght: 101 });
     for (let i = 2; i < LOCATION_CACHE_SIZE; i++) {
-      font.atLocation({ wght: 200 + i });
+      font.atLocation({ wght: 100 + i });
     }
     // Using the first again makes the second the least recent.
-    expect(font.atLocation({ wght: 200 })).toBe(first);
-    font.atLocation({ wght: 300 });
-    expect(font.atLocation({ wght: 200 })).toBe(first);
-    expect(font.atLocation({ wght: 201 })).not.toBe(second);
+    expect(font.atLocation({ wght: 100 })).toBe(first);
+    font.atLocation({ wght: 200 });
+    expect(font.atLocation({ wght: 100 })).toBe(first);
+    expect(font.atLocation({ wght: 101 })).not.toBe(second);
     expect(font.atLocation({})).toBe(font);
   });
 
@@ -898,13 +1010,13 @@ describe('atLocation', () => {
     const font = await parseAsset(PENNSTANDER);
     const defaults = atDefaultLocation(font);
     expect(defaults.location).toEqual({ wght: 100, MWGT: 0, MLNT: 0 });
-    expect(defaults).toBe(font);
     // Pennstander's avar 2 maps the default location's MWGT to 0.25, so its
     // normalized coordinates aren't all 0 there. With fontTools:
     //   font['avar'].renormalizeLocation({'wght': 0, 'MWGT': 0, 'MLNT': 0},
     //       font, dropZeroes=False)  # {'wght': 0, 'MWGT': 0.25, 'MLNT': 0}
     // That changes the math bold sans digits, such as 𝟬 (glyph 2369), but
     // not x (glyph 2076).
+    expect(defaults.getGlyph(2076)).not.toBe(font.getGlyph(2076));
     const { glyphs } = await loadVariableGlyphs(PENNSTANDER);
     expect(summarize(defaults.getGlyph(2369).path)).not.toEqual(
       summarize(glyphs.getGlyph(2369).path),
@@ -1109,7 +1221,7 @@ describe('combined fonts', () => {
     expect(font.namedInstances).toBe(pennstander.namedInstances);
 
     const bold = font.atLocation({ wght: 700 });
-    expect(bold.location).toEqual({ wght: 700, MWGT: 0, MLNT: 0 });
+    expect(bold.location).toEqual({ wght: 700, MWGT: 0, MLNT: -7.5 });
     expect(bold.getGlyph(bold.getGlyphID('x'))).toBe(
       pennstander.atLocation({ wght: 700 }).getGlyph(2076),
     );
@@ -1132,13 +1244,13 @@ describe('combined fonts', () => {
 
   test(`keep the ${LOCATION_CACHE_SIZE} most recent locations`, async () => {
     const font = combineFonts({ base: await parseAsset(PENNSTANDER) });
-    const first = font.atLocation({ wght: 200 });
+    const first = font.atLocation({ wght: 100 });
     for (let i = 1; i <= LOCATION_CACHE_SIZE; i++) {
-      font.atLocation({ wght: 200 + i });
+      font.atLocation({ wght: 100 + i });
     }
-    expect(font.atLocation({ wght: 200 })).not.toBe(first);
-    const again = font.atLocation({ wght: 200 });
-    expect(font.atLocation({ wght: 200 })).toBe(again);
+    expect(font.atLocation({ wght: 100 })).not.toBe(first);
+    const again = font.atLocation({ wght: 100 });
+    expect(font.atLocation({ wght: 100 })).toBe(again);
   });
 
   test("stay at their base subset's location after it leaves the location cache", async () => {
@@ -1318,4 +1430,45 @@ test("SVG snapshot of hats on Somerville Math's swapped letters", async () => {
   await expect(
     glyphRowsToSvg(rows, { labelWidth: fontSize * 6, fontSize }),
   ).toMatchFileSnapshot('__snapshots__/accent-fallback-somerville-math.svg');
+});
+
+// What parse() draws a variable font as by default, its Regular instance,
+// next to the font's default location, as SVG files that GitHub shows as
+// images. For Pennstander Math, the static Regular that @math-blocks/fonts
+// ships is drawn too, and parse()'s row should match it. The tests above
+// check the values.
+describe('SVG snapshots of the default instance', () => {
+  test.each([
+    {
+      file: PENNSTANDER,
+      name: 'pennstander-math',
+      chars: ['x', '𝑎', '(', '∫', '2'],
+      staticFile: 'PennstanderMath-Regular.otf',
+    },
+    {
+      file: SOMERVILLE,
+      name: 'somerville-math',
+      chars: ['x', '𝐱', '𝐀', '6', '↔'],
+      staticFile: null,
+    },
+  ])('$file', async ({ file, name, chars, staticFile }) => {
+    const font = await parseAsset(file);
+    const drawn = (label: string, at: Font) => ({
+      label,
+      glyphs: chars.map((char) => at.getGlyph(at.getGlyphID(char))),
+    });
+    const rows = [
+      drawn('parse()', font),
+      drawn('default location', atDefaultLocation(font)),
+      ...(staticFile
+        ? [drawn('static Regular', await loadFont(staticFile))]
+        : []),
+    ];
+    const fontSize = font.head.unitsPerEm * 0.06;
+    const labelWidth =
+      Math.max(...rows.map((row) => row.label.length)) * fontSize * 0.55;
+    await expect(
+      glyphRowsToSvg(rows, { labelWidth, fontSize }),
+    ).toMatchFileSnapshot(`__snapshots__/default-instance-${name}.svg`);
+  });
 });

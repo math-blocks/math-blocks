@@ -1,6 +1,3 @@
-import fs from 'fs';
-import path from 'path';
-
 import { fromArrayBuffer } from '../byte-source';
 import type { ByteSource } from '../byte-source';
 import { varyMathTable } from '../math-variations';
@@ -10,20 +7,14 @@ import type { ItemVariationStore } from '../tables/item-variation-store';
 import { MATH_VALUE_CONSTANTS, parseMATH } from '../tables/math';
 import type { MathTable } from '../tables/math';
 import type { MathValueRecord } from '../tables/math-types';
-import { ASSETS } from '../test-util';
+import { atDefaultLocation, readAsset } from '../test-util';
 import { Writer } from './binary-writer';
 
 // Two variable math fonts. See assets/README.md.
 const PENNSTANDER = 'PennstanderMathVF.ttf';
 const SOMERVILLE = 'SomervilleMathVF.ttf';
 
-const readFont = (file: string): ArrayBuffer => {
-  const buffer = fs.readFileSync(path.join(ASSETS, file));
-  return buffer.buffer.slice(
-    buffer.byteOffset,
-    buffer.byteOffset + buffer.length,
-  );
-};
+const readFont = readAsset;
 
 const load = async (
   file: string,
@@ -43,7 +34,7 @@ const load = async (
     throw new Error(`${file} has no item variation store in GDEF`);
   }
   return {
-    math: font.math,
+    math: atDefaultLocation(font).math,
     store: gdef.itemVariationStore,
     unitsPerEm: font.head.unitsPerEm,
   };
