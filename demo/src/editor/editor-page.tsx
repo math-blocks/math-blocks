@@ -102,6 +102,10 @@ const EditorPage: React.FunctionComponent = () => {
             inline={inline}
             glyphStrokeWidth={glyphStrokeWidth}
             fontVariations={fontVariations}
+            // So that CSS font-variation-settings can be tried out here,
+            // e.g. from the browser's devtools, for axes the sliders haven't
+            // set.
+            cssFontSettings="observe"
             style={{ marginTop: 8 }}
           />
           <br />

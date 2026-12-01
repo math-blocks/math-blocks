@@ -106,12 +106,14 @@ const locationOf = (container: HTMLElement): string | null => {
 const drawsAt = (container: HTMLElement): string =>
   locationOf(container) ?? 'Regular';
 
+// Renderers here read and watch CSS unless a test says otherwise. They
+// don't by default; see the 'cssFontSettings' tests.
 const renderer = (
   props: Partial<React.ComponentProps<typeof MathRenderer>> = {},
   font = fontData,
 ): React.ReactElement => (
   <FontDataContext.Provider value={font}>
-    <MathRenderer row={math} {...props} />
+    <MathRenderer row={math} cssFontSettings="observe" {...props} />
   </FontDataContext.Provider>
 );
 
@@ -262,6 +264,48 @@ describe('MathRenderer', () => {
   });
 });
 
+describe('cssFontSettings', () => {
+  // Lets style-observer's import, if any, settle.
+  const settle = async (): Promise<void> => {
+    await import('style-observer');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+
+  test("is 'off' by default: CSS is never read, and style-observer isn't loaded", async () => {
+    cssValue = '"wght" 600';
+    const { container } = render(renderer({ cssFontSettings: undefined }));
+    await settle();
+    expect(drawsAt(container)).toBe('Regular');
+    expect(reads).toBe(0);
+    expect(observers).toEqual([]);
+    // There's no probe to copy or to read from.
+    expect(container.querySelector('span[aria-hidden="true"]')).toBeNull();
+    act(() => refreshFontSettings());
+    expect(reads).toBe(0);
+  });
+
+  test("'read' reads CSS without watching it", async () => {
+    cssValue = '"wght" 600';
+    const { container } = render(renderer({ cssFontSettings: 'read' }));
+    await settle();
+    expect(drawsAt(container)).toBe('wght600');
+    expect(observers).toEqual([]);
+    cssValue = '"wght" 300';
+    act(() => refreshFontSettings());
+    expect(drawsAt(container)).toBe('wght300');
+  });
+
+  test("switching to 'off' drops CSS's settings and stops watching", async () => {
+    cssValue = '"wght" 600';
+    const { container, rerender } = render(renderer());
+    await waitFor(() => expect(observers[0]?.observed.size).toBe(1));
+    expect(drawsAt(container)).toBe('wght600');
+    rerender(renderer({ cssFontSettings: 'off' }));
+    expect(drawsAt(container)).toBe('Regular');
+    expect(observers[0].observed.size).toBe(0);
+  });
+});
+
 describe('MathEditor', () => {
   const editor = (
     ref: React.Ref<MathEditorHandle>,
@@ -273,6 +317,7 @@ describe('MathEditor', () => {
         row={math}
         readonly={false}
         fontVariations={fontVariations}
+        cssFontSettings="read"
       />
     </FontDataContext.Provider>
   );

@@ -84,9 +84,10 @@ const mounted = new Set<() => void>();
 
 /**
  * Reads the CSS font settings again for every MathEditor and MathRenderer on
- * the page, and re-typesets the ones whose settings changed. They notice most
- * changes on their own: call this after changing settings in a browser where
- * they can't, or in a way they don't see, such as a CSS animation.
+ * the page whose `cssFontSettings` is `'read'` or `'observe'`, and
+ * re-typesets the ones whose settings changed. Ones set to `'observe'` notice
+ * most changes on their own: call this after changing settings in a browser
+ * where they can't, or in a way they don't see, such as a CSS animation.
  */
 export const refreshFontSettings = (): void => {
   mounted.forEach((refresh) => refresh());
@@ -170,74 +171,105 @@ const watch = (probe: Element, refresh: () => void): (() => void) => {
   };
 };
 
+/**
+ * Whether a MathEditor or MathRenderer takes font settings from CSS, as well
+ * as from its props:
+ *
+ * - `'off'`, the default: only from its props. It never reads computed
+ *   styles.
+ * - `'read'`: also from CSS `font-variation-settings` where it is, read when
+ *   it mounts, when it re-typesets anyway (e.g. for a new font or font size),
+ *   on its handle's `refresh()` and on `refreshFontSettings()`.
+ * - `'observe'`: as `'read'`, and also whenever the computed value changes,
+ *   e.g. when a class changes on an ancestor, which `style-observer` notices
+ *   in browsers that support it. It's loaded only once a component asks for
+ *   it.
+ */
+export type CssFontSettings = 'off' | 'read' | 'observe';
+
 type FontSettingsResult = {
   // The `fontVariations` to typeset with: the prop's values, then CSS's for
   // axes the prop leaves out.
   readonly fontVariations: Readonly<Record<string, number>>;
   // A hidden element to render inside the component, where the settings are
-  // read. It's the component's own, so that the observer, which changes the
-  // `transition` of the element it watches, never touches the app's elements.
-  readonly probe: React.ReactElement;
+  // read, or null when they aren't read from CSS. It's the component's own,
+  // so that the observer, which changes the `transition` of the element it
+  // watches, never touches the app's elements.
+  readonly probe: React.ReactElement | null;
   readonly probeRef: React.RefObject<HTMLSpanElement | null>;
-  // Reads the settings again, and re-renders if they changed.
+  // Reads the settings from CSS again, and re-renders if they changed. Does
+  // nothing when they aren't read from CSS.
   readonly refresh: () => void;
 };
 
 const NO_VALUES: Readonly<Record<string, number>> = {};
+const noop = (): void => {};
 
 /**
- * Reads the CSS font settings where a component is, and combines them with
- * its `fontVariations` prop, which wins axis by axis.
- *
- * The settings are read when the component mounts, whenever any of `deps`
- * changes (things that re-typeset anyway, such as the font), on `refresh` and
- * `refreshFontSettings`, and whenever the computed values change, which
- * `style-observer` notices in browsers that support it. They're never read
- * while typing, since reading computed styles makes the browser work out
- * every style on the page.
+ * Combines a component's `fontVariations` prop with the CSS font settings
+ * where it is, if `css` says to read them (see `CssFontSettings`). The prop
+ * wins axis by axis. `deps` are things that re-typeset anyway, such as the
+ * font, so they're a cheap time to read CSS again. CSS is never read while
+ * typing, since reading computed styles makes the browser work out every
+ * style on the page.
  */
 export const useFontSettings = (
   prop: Readonly<Record<string, number>> | undefined,
+  css: CssFontSettings,
   deps: readonly unknown[],
 ): FontSettingsResult => {
   const probeRef = React.useRef<HTMLSpanElement>(null);
   const [fromCss, setFromCss] = React.useState(NO_VALUES);
+  const readsCss = css !== 'off';
 
-  const refresh = React.useCallback((): void => {
-    // It's only called while the component is mounted, when the probe is
-    // rendered: watch and refreshFontSettings drop it when it unmounts.
-    const { fontVariations } = readFontSettings(probeRef.current);
-    setFromCss((current) =>
-      sameValues(current, fontVariations) ? current : fontVariations,
-    );
-  }, []);
+  const refresh = React.useMemo(
+    () =>
+      readsCss
+        ? (): void => {
+            // It's only called while the probe is rendered: watch and
+            // refreshFontSettings drop it when the component unmounts or
+            // stops reading CSS.
+            const { fontVariations } = readFontSettings(probeRef.current);
+            setFromCss((current) =>
+              sameValues(current, fontVariations) ? current : fontVariations,
+            );
+          }
+        : noop,
+    [readsCss],
+  );
 
   // Before the browser paints, so the first frame already uses them.
-  useIsomorphicLayoutEffect(refresh, deps);
+  useIsomorphicLayoutEffect(refresh, [refresh, ...deps]);
 
   React.useEffect(() => {
+    if (!readsCss) {
+      return undefined;
+    }
     mounted.add(refresh);
     return () => {
       mounted.delete(refresh);
     };
-  }, [refresh]);
+  }, [readsCss, refresh]);
 
   React.useEffect(() => {
     const probe = probeRef.current;
-    return probe ? watch(probe, refresh) : undefined;
-  }, [refresh]);
+    return css === 'observe' && probe ? watch(probe, refresh) : undefined;
+  }, [css, refresh]);
 
+  const settings = readsCss ? fromCss : NO_VALUES;
   const fontVariations = React.useMemo(
-    () => (prop ? { ...fromCss, ...prop } : fromCss),
+    () => (prop ? { ...settings, ...prop } : settings),
     // A new object with the same values, as an inline prop is on every
     // render, isn't a change.
     // oxlint-disable-next-line react/exhaustive-deps
-    [fromCss, JSON.stringify(prop ?? null)],
+    [settings, JSON.stringify(prop ?? null)],
   );
 
   return {
     fontVariations,
-    probe: <span ref={probeRef} aria-hidden="true" style={PROBE_STYLE} />,
+    probe: readsCss ? (
+      <span ref={probeRef} aria-hidden="true" style={PROBE_STYLE} />
+    ) : null,
     probeRef,
     refresh,
   };

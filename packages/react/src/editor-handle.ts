@@ -68,8 +68,9 @@ export type MathEditorHandle = {
   readonly blur: () => void;
   /**
    * Reads CSS `font-variation-settings` where the editor is again, and
-   * re-typesets if it changed. The editor notices most changes on its own;
-   * see `refreshFontSettings`.
+   * re-typesets if it changed. Does nothing unless the editor's
+   * `cssFontSettings` is `'read'` or `'observe'`. With `'observe'`, the
+   * editor notices most changes on its own; see `refreshFontSettings`.
    */
   readonly refresh: () => void;
 };
