@@ -45,7 +45,7 @@
     {
       "name": "Pennstander Math",
       "folder": "pennstander-math",
-      "source": "PennstanderMath-Regular.otf",
+      "source": "PennstanderMathVF.ttf",
       "letter": "G",
       "license": "OFL-1.1"
     }

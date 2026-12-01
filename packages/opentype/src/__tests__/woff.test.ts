@@ -120,8 +120,10 @@ describe.each(FONTS)('$subset', ({ subset }) => {
       const tables = await readTables(await woffToSfnt(woff));
 
       expect(Object.keys(tables)).toEqual(
-        expect.arrayContaining(['head', 'cmap', 'MATH', 'CFF ']),
+        expect.arrayContaining(['head', 'cmap', 'MATH']),
       );
+      // Static fonts have CFF outlines; variable fonts have TrueType ones.
+      expect('CFF ' in tables || 'glyf' in tables).toBe(true);
       for (const [tag, { checksum, bytes }] of Object.entries(tables)) {
         expect([tag, tableChecksum(tag, bytes)]).toEqual([tag, checksum]);
       }

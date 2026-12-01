@@ -58,6 +58,14 @@ licenses/
   OFL-1.1.txt  GUST-FONT-LICENSE.txt  LPPL-1.3c.txt
 ```
 
+### Variable fonts
+
+`pennstander-math` is a variable font, with weight (`wght`), math weight
+(`MWGT`) and math slant (`MLNT`) axes. Its subsets keep the variation data, so
+they're about twice the size of a static font's. `@math-blocks/opentype`
+draws it at its Regular instance by default, and `font.atLocation(...)` gives
+any other weight or slant.
+
 ## Exports
 
 - `fonts`: every font in the package. Each has its display `name`, its

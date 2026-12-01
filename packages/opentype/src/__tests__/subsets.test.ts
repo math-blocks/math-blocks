@@ -76,3 +76,38 @@ describe.each(FONTS)('$subset (subset of $source)', ({ source, subset }) => {
     });
   });
 });
+
+// Pennstander Math ships as its variable font. Its subsets keep the named
+// instances, so they're drawn at the Regular instance by default, with the
+// same advances as the static Regular (PennstanderMath-Regular.otf) they
+// replaced. (Their outlines are checked against the variable font above. Some
+// differ slightly from the static font's, which is a separate build.)
+describe('pennstander-math, a variable font', () => {
+  test.each(glyphGroups)(
+    "$name.woff is drawn at the Regular instance, with the static Regular's advances",
+    async (group) => {
+      const font = await loadSubset('pennstander-math', `${group.name}.woff`);
+      expect(font.location).toEqual({ wght: 400, MWGT: 0, MLNT: -7.5 });
+      expect(font.namedInstances.map((instance) => instance.name)).toContain(
+        'Regular',
+      );
+      const regular = await loadFont('PennstanderMath-Regular.otf');
+      for (const codePoint of group.codePoints) {
+        const glyphID = getGlyphID(font, codePoint);
+        const expectedID = getGlyphID(regular, codePoint);
+        if (glyphID === null || expectedID === null) {
+          continue;
+        }
+        // The static font's advances are rounded to whole units.
+        const difference = Math.abs(
+          font.getGlyphMetrics(glyphID).advance -
+            regular.getGlyphMetrics(expectedID).advance,
+        );
+        expect([hex(codePoint), difference <= 1]).toEqual([
+          hex(codePoint),
+          true,
+        ]);
+      }
+    },
+  );
+});
