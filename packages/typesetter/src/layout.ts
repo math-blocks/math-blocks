@@ -6,7 +6,7 @@ import {
 import type { Font, GlyphMetrics } from '@math-blocks/opentype';
 
 import { MathStyle } from './enums';
-import { layoutAssembly } from './glyph-assembly';
+import { layoutVariedAssembly } from './varied-measurements';
 import type { GlyphAssembly } from './glyph-assembly';
 import type {
   Context,
@@ -678,11 +678,7 @@ const makeAssembly = (
   // A glyph stroke adds half its width above the top part and below the
   // bottom one, so the parts' outlines only have to cover the rest.
   const stroke = glyphStrokeForContext(context);
-  const layout = layoutAssembly(
-    assembly,
-    font.math.variants.minConnectorOverlap,
-    (size - stroke) / scale,
-  );
+  const layout = layoutVariedAssembly(assembly, font, (size - stroke) / scale);
   const glyphs = layout.glyphIDs.map((glyphID) =>
     makeGlyph(char, glyphID, context, true),
   );

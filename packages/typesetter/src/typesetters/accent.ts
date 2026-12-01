@@ -1,7 +1,9 @@
 import * as Editor from '@math-blocks/editor';
+import type { Font } from '@math-blocks/opentype';
 import type { Mutable } from 'utility-types';
 
 import * as Layout from '../layout';
+import { getAdvanceChange } from '../varied-measurements';
 
 import type { Context, Glyph, HBox, VBox } from '../types';
 import { RenderMode } from '../enums';
@@ -16,6 +18,36 @@ export const AccentMap: Record<Editor.AccentType, string> = {
   [Editor.AccentType.Dot]: '\u0307',
   [Editor.AccentType.DDot]: '\u0308',
   [Editor.AccentType.Vec]: '\u20D7',
+};
+
+type VariantRecord = NonNullable<
+  ReturnType<Font['math']['variants']['getHorizGlyphConstruction']>
+>['mathGlyphVariantRecords'][number];
+
+/**
+ * Returns the widest of an accent's size variants that's narrower than
+ * `width`, or `glyphID` if none is. Variants are measured at the font's
+ * location (see `getAdvanceChange`), so that in a variable font drawn
+ * heavier, where accents are wider, a variant isn't picked that's wider than
+ * its base.
+ */
+export const chooseAccentVariant = (
+  font: Font,
+  glyphID: number,
+  variants: readonly VariantRecord[],
+  width: number,
+  fontSize: number,
+): number => {
+  let chosen = glyphID;
+  for (const { variantGlyph, advanceMeasurement } of variants) {
+    const realAdvance =
+      (fontSize * (advanceMeasurement + getAdvanceChange(font, variantGlyph))) /
+      font.head.unitsPerEm;
+    if (Math.floor(realAdvance) < Math.ceil(width)) {
+      chosen = variantGlyph;
+    }
+  }
+  return chosen;
 };
 
 export const typesetAccent = (
@@ -41,14 +73,13 @@ export const typesetAccent = (
     const construction = font.math.variants.getHorizGlyphConstruction(glyphID);
 
     if (node.children[0].children.length > 1 && construction) {
-      for (const variant of construction.mathGlyphVariantRecords) {
-        const { variantGlyph, advanceMeasurement } = variant;
-        const realAdvance =
-          (fontSize * advanceMeasurement) / font.head.unitsPerEm;
-        if (Math.floor(realAdvance) < Math.ceil(inner.width)) {
-          glyphID = variantGlyph;
-        }
-      }
+      glyphID = chooseAccentVariant(
+        font,
+        glyphID,
+        construction.mathGlyphVariantRecords,
+        inner.width,
+        fontSize,
+      );
     }
     accent = Layout.makeGlyph(char, glyphID, context, true);
   }
