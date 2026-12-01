@@ -284,9 +284,9 @@ const Reference: React.FunctionComponent = () => (
       <Specimen
         caption={
           <>
-            Screen readers read MathML that’s rendered next to the SVG and
-            hidden visually. <code>aria-hidden</code> leaves both out, for
-            decorative math.
+            Screen readers read this math from MathML that’s rendered next to
+            the SVG and hidden visually. (For decorative math, passing{' '}
+            <code>aria-hidden</code> leaves both out; it isn’t set here.)
           </>
         }
       >
