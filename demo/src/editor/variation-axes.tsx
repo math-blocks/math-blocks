@@ -50,7 +50,35 @@ const VariationAxes: React.FunctionComponent<Props> = ({
 
   return (
     <>
-      <h4 className={styles.subsectionTitle}>Variation axes</h4>
+      {/* Reset is here, not next to the instance menu, so that a font with
+          axes but no named instances still has it. */}
+      <div className={styles.fieldHeader}>
+        <h4 className={styles.subsectionTitle}>Variation axes</h4>
+        <button
+          type="button"
+          className={styles.resetButton}
+          disabled={sameLocation(location, regular)}
+          onClick={onReset}
+          aria-label="Reset to Regular"
+          title="Reset to Regular"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 12a8 8 0 1 0 2.4-5.7" />
+            <path d="M4 4v4.5h4.5" />
+          </svg>
+          Reset
+        </button>
+      </div>
       {font.namedInstances.length > 0 && (
         <div className={styles.field}>
           <label htmlFor="font-instance" className={styles.label}>
@@ -75,30 +103,6 @@ const VariationAxes: React.FunctionComponent<Props> = ({
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              className={styles.resetButton}
-              disabled={sameLocation(location, regular)}
-              onClick={onReset}
-              aria-label="Reset to Regular"
-              title="Reset to Regular"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 12a8 8 0 1 0 2.4-5.7" />
-                <path d="M4 4v4.5h4.5" />
-              </svg>
-              Reset
-            </button>
           </div>
         </div>
       )}
