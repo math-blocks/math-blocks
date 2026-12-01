@@ -31,7 +31,8 @@ type Entry = {
   readonly isEnabled: () => boolean;
   // The renderer's SVG, whose selection selects the math.
   readonly getSvg: () => Element | null;
-  // The renderer's elements: its SVG and its hidden MathML.
+  // The renderer's elements: its SVG, its hidden MathML and the element it
+  // reads its font settings from.
   readonly getElements: () => readonly Element[];
   readonly getRow: () => Editor.types.CharRow;
   readonly getDisplay: () => 'block' | 'inline';
@@ -340,6 +341,9 @@ type Options = {
   readonly display: 'block' | 'inline';
   readonly svgRef: React.RefObject<Element | null>;
   readonly mathmlRef: React.RefObject<Element | null>;
+  // The element the renderer reads its CSS font settings from, which is left
+  // out of what's copied, like the hidden MathML.
+  readonly probeRef: React.RefObject<Element | null>;
 };
 
 /**
@@ -352,6 +356,7 @@ export const useNativeSelection = ({
   display,
   svgRef,
   mathmlRef,
+  probeRef,
 }: Options): boolean => {
   const [covered, setCovered] = React.useState<boolean>(false);
 
@@ -362,7 +367,7 @@ export const useNativeSelection = ({
   // MathML is left out of what's copied.
   React.useEffect(() => {
     const getElements = (): Element[] =>
-      [svgRef.current, mathmlRef.current].filter(
+      [svgRef.current, mathmlRef.current, probeRef.current].filter(
         (element): element is Element => element !== null,
       );
     const id = register({
@@ -379,7 +384,7 @@ export const useNativeSelection = ({
       unregister(id);
       setCovered(false);
     };
-  }, [svgRef, mathmlRef]);
+  }, [svgRef, mathmlRef, probeRef]);
 
   return enabled && covered;
 };

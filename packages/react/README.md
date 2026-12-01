@@ -238,6 +238,53 @@ rendering on the server.
 The shortcuts are built on [TanStack Hotkeys](https://tanstack.com/hotkeys),
 but none of its types are part of this package's API.
 
+## Variable fonts
+
+`MathRenderer` and `MathEditor` draw a variable font at its Regular instance.
+To draw it somewhere else, set its axes, by tag, with the `fontVariations`
+prop:
+
+```tsx
+<MathEditor row={row} readonly={false} fontVariations={{ wght: 600 }} />
+```
+
+Axes the prop leaves out take the font's Regular instance. Static fonts and
+axes the font doesn't have ignore it. Changing it redraws the math, without
+losing the editor's cursor, selection or undo history. Use the prop for
+anything that changes often, such as a slider.
+
+The components can also take the axes from CSS `font-variation-settings` on
+the component or any ancestor, if their `cssFontSettings` prop asks them to:
+
+```css
+.heavy-math {
+  font-variation-settings: 'wght' 800, 'MLNT' 0;
+}
+```
+
+```tsx
+<MathRenderer row={row} cssFontSettings="observe" />
+```
+
+Glyphs are drawn as SVG paths, which the browser doesn't apply
+`font-variation-settings` to, so the components read it themselves, which
+costs a read of computed styles each time. `cssFontSettings` takes:
+
+- `'off'`, the default: only the props. Computed styles are never read.
+- `'read'`: also CSS, read when the component mounts, when the font or font
+  size changes, on `refresh()` on a `MathEditor`'s handle, and on
+  `refreshFontSettings()`, which re-reads it for every such component on the
+  page.
+- `'observe'`: as `'read'`, and also whenever it changes, for example when a
+  class changes on an ancestor, in browsers
+  [`style-observer`](https://observe.style) supports. `style-observer` is
+  loaded only once a component asks for it, and one observer serves every
+  component. For changes it misses, such as a CSS animation, call
+  `refreshFontSettings()`.
+
+The prop wins axis by axis, then CSS, then the font's Regular instance. The
+components don't read `font-weight`.
+
 ## GlyphDefsProvider
 
 Wrap a page with lots of math on it in a `GlyphDefsProvider`. Every

@@ -17,4 +17,6 @@ export type {
 } from './shortcuts';
 export type { MathEditorHandle } from './editor-handle';
 export { getFocusedEditor } from './focused-editor';
+export { refreshFontSettings } from './font-settings';
+export type { CssFontSettings } from './font-settings';
 export type { EditorCommand } from './commands';

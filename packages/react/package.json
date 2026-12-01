@@ -34,7 +34,8 @@
         "@math-blocks/typesetter": "workspace:^",
         "@tanstack/hotkeys": "0.33.1",
         "@tanstack/react-hotkeys": "0.27.2",
-        "classnames": "^2.3.1"
+        "classnames": "^2.3.1",
+        "style-observer": "0.1.2"
     },
     "peerDependencies": {
         "react": "^18.0.0"

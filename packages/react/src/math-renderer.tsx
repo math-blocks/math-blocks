@@ -5,6 +5,8 @@ import * as Typesetter from '@math-blocks/typesetter';
 import { macros } from '@math-blocks/tex';
 
 import { useFontData } from './font-data-context';
+import { useFontSettings } from './font-settings';
+import type { CssFontSettings } from './font-settings';
 import { useMissingGlyphs } from './use-missing-glyphs';
 import SceneRenderer from './scene-renderer';
 import { HiddenMathml } from './editor-mathml';
@@ -23,6 +25,14 @@ type Props = {
   // bolder. The layout makes room for the stroke and thickens rules to match.
   // Defaults to 0, no stroke.
   readonly glyphStrokeWidth?: number;
+  // Where to draw a variable font, by axis tag, e.g. `{ wght: 600 }`. Axes it
+  // leaves out take their values from CSS `font-variation-settings` where
+  // the renderer is, if `cssFontSettings` says to read it, and then from the
+  // font (its Regular instance). Static fonts and unknown axes ignore it.
+  readonly fontVariations?: Readonly<Record<string, number>>;
+  // Whether to also take font settings from CSS, and whether to watch it for
+  // changes (see `CssFontSettings`). Defaults to `'off'`: only the props.
+  readonly cssFontSettings?: CssFontSettings;
   readonly mathStyle?: Typesetter.MathStyle;
   readonly renderMode?: Typesetter.RenderMode;
   // Draws this selection, in place of any the user makes.
@@ -82,6 +92,12 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       [ref],
     );
 
+    const fontSettings = useFontSettings(
+      props.fontVariations,
+      props.cssFontSettings ?? 'off',
+      [fontData, fontSize],
+    );
+
     const mathmlRef = React.useRef<HTMLSpanElement | null>(null);
     const display =
       mathStyle === Typesetter.MathStyle.Display ? 'block' : 'inline';
@@ -106,6 +122,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       display,
       svgRef,
       mathmlRef,
+      probeRef: fontSettings.probeRef,
     });
     const highlighted =
       props.selection === undefined &&
@@ -125,6 +142,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
 
     const context: Typesetter.Context = {
       fontData: fontData,
+      fontVariations: fontSettings.fontVariations,
       baseFontSize: fontSize,
       mathStyle: mathStyle,
       cramped: false,
@@ -171,6 +189,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
         {!props['aria-hidden'] && (
           <HiddenMathml ref={mathmlRef} row={props.row} display={display} />
         )}
+        {fontSettings.probe}
       </>
     );
   },

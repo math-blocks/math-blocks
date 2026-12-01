@@ -39,6 +39,7 @@ const fakeEditor = (): {
     canRedo: () => false,
     focus: vi.fn(),
     blur: vi.fn(),
+    refresh: vi.fn(),
   };
   return { ref: { current: handle }, handle };
 };
