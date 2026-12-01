@@ -126,6 +126,9 @@ describe('matrix', () => {
       [0, 3, 1, 3],
       [-2, 2, 1, 2],
       [2.7, 1.2, 2, 1],
+      [NaN, 3, 2, 3],
+      [Infinity, -Infinity, 2, 2],
+      [1000, 1, 100, 1],
     ])(
       'rows: %d, columns: %d inserts a %dx%d matrix',
       (rows, columns, rowCount, colCount) => {
