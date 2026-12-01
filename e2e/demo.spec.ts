@@ -250,7 +250,8 @@ test.describe('editor', () => {
     const svg = editor.locator('svg');
     await expect(svg.locator('use').first()).toBeAttached();
     const before = await svg.locator('use').count();
-    const pi = page.getByText('\u03C0', { exact: true });
+    const pi = page.getByRole('button', { name: 'pi', exact: true });
+    await page.getByRole('tab', { name: 'Greek letters' }).click();
 
     // The keypad isn't given an editor, so it types into the one with focus,
     // and does nothing while no editor has focus.
@@ -265,9 +266,7 @@ test.describe('editor', () => {
     expect(errors).toEqual([]);
   });
 
-  test('keypad and formatting buttons leave the editor focused', async ({
-    page,
-  }) => {
+  test('keypad tabs and keys leave the editor focused', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/editor');
     const editor = mathEditor(page);
@@ -280,13 +279,19 @@ test.describe('editor', () => {
     await expect(input).toBeFocused();
     await expect(caret).toBeAttached();
 
-    // A symbol key, a matrix key and a formatting button. Each one keeps
-    // focus in the editor on mousedown, so the editor stays focused and
-    // keeps drawing its cursor.
+    // Tabs, a symbol key, a matrix key and a style key. Each one keeps focus
+    // in the editor on mousedown, so the editor stays focused and keeps
+    // drawing its cursor.
+    const tab = (name: string): Locator => page.getByRole('tab', { name });
+    const key = (name: string): Locator =>
+      page.getByRole('button', { name, exact: true });
     for (const button of [
-      page.getByText('\u03C0', { exact: true }),
-      page.getByText('+ bmatrix', { exact: true }),
-      page.getByRole('button', { name: 'Cancel', exact: true }),
+      tab('Greek letters'),
+      key('pi'),
+      tab('Matrices'),
+      key('Insert 2×2 matrix with brackets'),
+      tab('Style'),
+      key('Cancel'),
     ]) {
       await button.click();
       await expect(input).toBeFocused();
