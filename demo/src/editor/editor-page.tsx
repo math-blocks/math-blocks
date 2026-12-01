@@ -18,21 +18,6 @@ import VariationAxes from './variation-axes';
 import type { Location } from './variation-axes';
 import styles from './editor-page.module.css';
 
-// The name of each example in `examples`, in the same order.
-const EXAMPLE_NAMES = [
-  'Simple Equation',
-  'Quadratic Equation',
-  'Adding Fractions',
-  'All Node Types',
-  'Tall Delimiters',
-  'Nested Fractions',
-  'Matrix',
-  'Superscripts & Subscripts',
-  'Integral',
-  'Accents',
-  'Glyph Assemblies',
-];
-
 const initialExample = 1;
 
 // Theme
@@ -273,11 +258,11 @@ const EditorPage: React.FunctionComponent = () => {
   const [exampleIndex, setExampleIndex] =
     React.useState<number>(initialExample);
   const [math, setMath] = React.useState<Editor.types.CharRow>(
-    examples[initialExample],
+    examples[initialExample].row,
   );
   const showExample = (index: number): void => {
     setExampleIndex(index);
-    setMath(examples[index]);
+    setMath(examples[index].row);
   };
 
   const [radicalDegreeAlgorithm, setRadicalDegreeAlgorithm] =
@@ -311,18 +296,13 @@ const EditorPage: React.FunctionComponent = () => {
       // Then it's only kept until the page reloads.
     }
   };
-  // Lets the page's CSS reach <body>, and sets the color scheme of the whole
-  // document, e.g. for scrollbars.
-  React.useEffect(() => {
+  // Sets the theme on <html>, where the page's CSS sets its colors, so that
+  // they reach <body> and the document's color scheme (e.g. scrollbars) too.
+  // A layout effect, so the first paint already has the colors.
+  React.useLayoutEffect(() => {
     const html = document.documentElement;
-    html.setAttribute('data-editor-demo', '');
-    html.style.colorScheme = dark ? 'dark' : 'light';
-    document.body.style.background = dark ? '#141413' : '#f5f5f2';
-    return () => {
-      html.removeAttribute('data-editor-demo');
-      html.style.colorScheme = '';
-      document.body.style.background = '';
-    };
+    html.setAttribute('data-editor-demo', dark ? 'dark' : 'light');
+    return () => html.removeAttribute('data-editor-demo');
   }, [dark]);
 
   if (!fontData) {
@@ -340,6 +320,7 @@ const EditorPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={fontData}>
+      {/* data-theme sets MathKeypad's theme to match. */}
       <div className={styles.page} data-theme={dark ? 'dark' : 'light'}>
         <header className={styles.header}>
           <Link to="/" className={styles.back}>
@@ -378,9 +359,9 @@ const EditorPage: React.FunctionComponent = () => {
                   value={exampleIndex}
                   onChange={(e) => showExample(parseInt(e.target.value))}
                 >
-                  {EXAMPLE_NAMES.map((name, index) => (
-                    <option key={name} value={index}>
-                      {name}
+                  {examples.map((example, index) => (
+                    <option key={example.name} value={index}>
+                      {example.name}
                     </option>
                   ))}
                 </select>
@@ -403,12 +384,13 @@ const EditorPage: React.FunctionComponent = () => {
             <div className={styles.stageCard}>
               <div className={styles.status}>
                 <span className={styles.statusTitle}>
-                  {EXAMPLE_NAMES[exampleIndex]}
+                  {examples[exampleIndex].name}
                 </span>
                 <span className={styles.spacer} />
                 <span>
                   {FONTS[fontIndex].name}
-                  {font.variationAxes.length > 0 &&
+                  {/* A font with no named instances has no name to show. */}
+                  {font.namedInstances.length > 0 &&
                     ` ${instance?.name ?? 'Custom'}`}
                 </span>
                 <span aria-hidden="true">·</span>

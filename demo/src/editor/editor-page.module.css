@@ -1,9 +1,10 @@
 /*
- * The editor demo page. Its colors are variables, set for the light or dark
- * theme by the data-theme attribute on .page, which the page sets from the
- * theme control: the system's setting by default, or Light or Dark.
+ * The editor demo page. Its colors are variables, set on <html> for the light
+ * or dark theme by its data-editor-demo attribute, which the page sets from
+ * the theme control: the system's setting by default, or Light or Dark. They
+ * reach <body> from there too.
  */
-.page {
+:global(html[data-editor-demo]) {
   --bg: #f5f5f2;
   --surface: #ffffff;
   --border: #e3e3de;
@@ -20,6 +21,10 @@
   --focus-glow: rgba(43, 89, 195, 0.1);
   --kbd: #fafaf8;
 
+  color-scheme: light;
+}
+
+.page {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -27,10 +32,9 @@
   color: var(--text);
   font-family: system-ui, sans-serif;
   font-size: 14px;
-  color-scheme: light;
 }
 
-.page[data-theme='dark'] {
+:global(html[data-editor-demo='dark']) {
   --bg: #141413;
   --surface: #1e1e1c;
   --border: #34342f;
@@ -50,9 +54,11 @@
   color-scheme: dark;
 }
 
-/* The page fills the window, so the body's margin and background go. */
+/* The page fills the window, so the body has no margin, and its background
+   matches the page's. */
 :global(html[data-editor-demo]) body {
   margin: 0;
+  background: var(--bg);
 }
 
 .page a {
