@@ -1,50 +1,314 @@
 import * as React from 'react';
 
-import type * as Editor from '@math-blocks/editor';
+import * as Editor from '@math-blocks/editor';
+import * as Typesetter from '@math-blocks/typesetter';
 
 import styles from './keypad.module.css';
 
 import type { MathEditorHandle } from './editor-handle';
+import { FontDataContext } from './font-data-context';
 import { getFocusedEditor } from './focused-editor';
+import MathRenderer from './math-renderer';
+import * as Icons from './keypad-icons';
 
-type CharButton = {
-  readonly char: string;
+type Key = {
+  // The key's accessible name, also shown as its tooltip.
   readonly name: string;
+  readonly content: React.ReactNode;
+  readonly press: (editor: MathEditorHandle) => void;
 };
 
-// The matrix buttons' editor actions.
-type MatrixAction = Extract<
-  Editor.Action,
-  {
-    readonly type:
-      | 'InsertMatrix'
-      | 'AddRow'
-      | 'AddColumn'
-      | 'DeleteRow'
-      | 'DeleteColumn';
+type Section = {
+  // Shown above the section's keys when a palette has more than one section.
+  readonly label?: string;
+  readonly keys: readonly Key[];
+};
+
+type Palette = {
+  readonly id: string;
+  readonly name: string;
+  readonly hint: string;
+  readonly icon: React.ReactNode;
+  readonly sections: readonly Section[];
+};
+
+/**
+ * Draws `text` in the math font from FontDataContext, so that the keys match
+ * the math in the editor. Without a font, it falls back to text in a math font
+ * the system may have.
+ */
+const MathLabel = ({ text }: { readonly text: string }): React.ReactElement => {
+  const fontData = React.useContext(FontDataContext);
+  const row = React.useMemo(
+    () => Editor.builders.row([...text].map((c) => Editor.builders.char(c))),
+    [text],
+  );
+  if (!fontData.font) {
+    return <span className={styles.glyph}>{text}</span>;
   }
->;
+  return (
+    <MathRenderer
+      row={row}
+      fontSize={26}
+      mathStyle={Typesetter.MathStyle.Text}
+      selectable={false}
+      aria-hidden={true}
+    />
+  );
+};
 
-const SQRT = '\u221A';
+// An 𝑥 in the math font, crossed out for cancel or uncancel.
+const CancelLabel = ({
+  undo,
+}: {
+  readonly undo?: boolean;
+}): React.ReactElement => (
+  <span className={styles.cancel}>
+    <MathLabel text="x" />
+    <Icons.CancelOverlay undo={undo} />
+  </span>
+);
 
-const buttons: readonly CharButton[] = [
-  { name: 'pm', char: '\u00B1' },
-  { name: 'infinity', char: '\u221E' },
-  { name: 'sqrt', char: SQRT },
-  { name: 'neq', char: '\u2260' },
-  { name: 'le', char: '<' },
-  { name: 'lte', char: '\u2264' },
-  { name: 'ge', char: '>' },
-  { name: 'gte', char: '\u2265' },
-  { name: 'theta', char: '\u03B8' },
-  { name: 'pi', char: '\u03C0' },
-  { name: 'prod', char: '\u220F' },
-  { name: 'sum', char: '\u2211' },
-  { name: 'Delta', char: '\u0394' },
-  { name: 'int', char: '\u222B' },
-  { name: 'prime', char: '\u2032' },
-  { name: 'partial', char: '\u2202' },
+// A key that inserts `char`, showing `label` (`char` by default).
+const symbol = (char: string, name: string, label: string = char): Key => ({
+  name,
+  content: <MathLabel text={label} />,
+  press: (editor) => editor.insert(char),
+});
+
+// A key for a pair of delimiters, shown around an empty slot.
+const delimiters = (open: string, close: string, name: string): Key => ({
+  name,
+  content: (
+    <span className={styles.delimiters}>
+      <MathLabel text={open} />
+      <span className={styles.slot} />
+      <MathLabel text={close} />
+    </span>
+  ),
+  press: (editor) => editor.insert(open),
+});
+
+const icon = (
+  name: string,
+  content: React.ReactNode,
+  press: Key['press'],
+): Key => ({ name, content, press });
+
+const insertMatrix = (
+  size: 2 | 3,
+  delims: 'brackets' | 'parens',
+  name: string,
+): Key =>
+  icon(name, <Icons.InsertMatrixIcon size={size} delimiters={delims} />, (e) =>
+    e.apply({
+      type: 'InsertMatrix',
+      delimiters: delims,
+      rows: size,
+      columns: size,
+    }),
+  );
+
+const PALETTES: readonly Palette[] = [
+  {
+    id: 'operators',
+    name: 'Operators',
+    hint: 'Relations and arithmetic',
+    icon: <Icons.OperatorsIcon />,
+    sections: [
+      {
+        keys: [
+          symbol('+', 'Plus'),
+          symbol('−', 'Minus'),
+          symbol('×', 'Times'),
+          symbol('÷', 'Divide'),
+          symbol('⋅', 'Dot'),
+          symbol('±', 'Plus or minus'),
+          symbol('∓', 'Minus or plus'),
+          symbol('=', 'Equals'),
+          symbol('≠', 'Not equal'),
+          symbol('≈', 'Approximately equal'),
+          symbol('<', 'Less than'),
+          symbol('≤', 'Less than or equal'),
+          symbol('>', 'Greater than'),
+          symbol('≥', 'Greater than or equal'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'structures',
+    name: 'Structures',
+    hint: 'Templates with slots',
+    icon: <Icons.StructuresIcon />,
+    sections: [
+      {
+        keys: [
+          icon('Fraction', <Icons.FractionIcon />, (e) =>
+            e.run('insertFraction'),
+          ),
+          icon('Square root', <Icons.SqrtIcon />, (e) => e.run('insertSqrt')),
+          icon('Nth root', <Icons.NthRootIcon />, (e) =>
+            e.apply({ type: 'Root', index: true }),
+          ),
+          icon('Superscript', <Icons.SuperscriptIcon />, (e) =>
+            e.run('insertSuperscript'),
+          ),
+          icon('Subscript', <Icons.SubscriptIcon />, (e) =>
+            e.run('insertSubscript'),
+          ),
+          delimiters('(', ')', 'Parentheses'),
+          delimiters('[', ']', 'Brackets'),
+          delimiters('{', '}', 'Braces'),
+          delimiters('|', '|', 'Absolute value'),
+          symbol('′', 'Prime', 'f′'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'greek',
+    name: 'Greek letters',
+    hint: 'Lowercase and capitals',
+    icon: <MathLabel text={'α'} />,
+    sections: [
+      {
+        keys: [
+          symbol('α', 'alpha'),
+          symbol('β', 'beta'),
+          symbol('γ', 'gamma'),
+          symbol('δ', 'delta'),
+          symbol('ε', 'epsilon'),
+          symbol('θ', 'theta'),
+          symbol('λ', 'lambda'),
+          symbol('μ', 'mu'),
+          symbol('π', 'pi'),
+          symbol('ρ', 'rho'),
+          symbol('σ', 'sigma'),
+          symbol('τ', 'tau'),
+          symbol('φ', 'phi'),
+          symbol('ω', 'omega'),
+          symbol('Γ', 'Gamma'),
+          symbol('Δ', 'Delta'),
+          symbol('Θ', 'Theta'),
+          symbol('Π', 'Pi'),
+          symbol('Σ', 'Sigma'),
+          symbol('Ω', 'Omega'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'calculus',
+    name: 'Calculus',
+    hint: 'Big operators and limits',
+    icon: <MathLabel text={'∫'} />,
+    sections: [
+      {
+        keys: [
+          symbol('∑', 'Sum'),
+          symbol('∏', 'Product'),
+          symbol('∫', 'Integral'),
+          symbol('∬', 'Double integral'),
+          symbol('∮', 'Contour integral'),
+          symbol('∂', 'Partial derivative'),
+          symbol('∇', 'Nabla'),
+          symbol('∞', 'Infinity'),
+          symbol('′', 'Prime'),
+          symbol('″', 'Double prime'),
+          {
+            name: 'Limit',
+            content: <MathLabel text="lim" />,
+            // "lim" followed by an empty subscript, as one undo step.
+            press: (e) =>
+              e.apply([...Editor.textToActions('lim'), { type: 'Subscript' }]),
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'matrices',
+    name: 'Matrices',
+    hint: 'Next to the cursor',
+    icon: <Icons.MatricesIcon />,
+    sections: [
+      {
+        label: 'Insert',
+        keys: [
+          insertMatrix(2, 'brackets', 'Insert 2×2 matrix with brackets'),
+          insertMatrix(2, 'parens', 'Insert 2×2 matrix with parentheses'),
+          insertMatrix(3, 'brackets', 'Insert 3×3 matrix with brackets'),
+          insertMatrix(3, 'parens', 'Insert 3×3 matrix with parentheses'),
+        ],
+      },
+      {
+        label: 'Rows',
+        keys: [
+          icon('Add row above', <Icons.AddRowAboveIcon />, (e) =>
+            e.apply({ type: 'AddRow', side: 'above' }),
+          ),
+          icon('Add row below', <Icons.AddRowBelowIcon />, (e) =>
+            e.apply({ type: 'AddRow', side: 'below' }),
+          ),
+          icon('Delete row', <Icons.DeleteRowIcon />, (e) =>
+            e.apply({ type: 'DeleteRow' }),
+          ),
+        ],
+      },
+      {
+        label: 'Columns',
+        keys: [
+          icon('Add column left', <Icons.AddColumnLeftIcon />, (e) =>
+            e.apply({ type: 'AddColumn', side: 'left' }),
+          ),
+          icon('Add column right', <Icons.AddColumnRightIcon />, (e) =>
+            e.apply({ type: 'AddColumn', side: 'right' }),
+          ),
+          icon('Delete column', <Icons.DeleteColumnIcon />, (e) =>
+            e.apply({ type: 'DeleteColumn' }),
+          ),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'style',
+    name: 'Style',
+    hint: 'Applies to the selection',
+    icon: <Icons.StyleIcon />,
+    sections: [
+      // The Color section's keys are swatches; see SWATCHES.
+      { label: 'Color', keys: [] },
+      {
+        label: 'Cancel',
+        keys: [
+          icon('Cancel', <CancelLabel />, (e) => e.apply({ type: 'Cancel' })),
+          icon('Uncancel', <CancelLabel undo={true} />, (e) =>
+            e.apply({ type: 'Uncancel' }),
+          ),
+        ],
+      },
+    ],
+  },
 ];
+
+// The colors on the Style tab. `null` removes the selection's color, so that
+// it's drawn in the editor's text color again.
+const SWATCHES: readonly { readonly name: string; color: string | null }[] = [
+  { name: 'Default color', color: null },
+  { name: 'Red', color: '#D03B2F' },
+  { name: 'Orange', color: '#D9730D' },
+  { name: 'Green', color: '#2E8B3A' },
+  { name: 'Teal', color: '#0F7C80' },
+  { name: 'Blue', color: '#2B59C3' },
+  { name: 'Purple', color: '#7A4FC4' },
+  { name: 'Pink', color: '#C2417F' },
+  { name: 'Gray', color: '#8A8A84' },
+];
+
+// Keeps focus in the editor when a key is clicked.
+const keepFocus = (e: React.MouseEvent): void => e.preventDefault();
 
 type Props = {
   /**
@@ -56,7 +320,11 @@ type Props = {
 };
 
 /**
- * Buttons for symbols that aren't on a keyboard, and for building matrices.
+ * An on-screen keypad for math that isn't on a keyboard. Tabs switch between
+ * palettes: operators, structures such as fractions and roots, Greek letters,
+ * calculus, matrices, and style (color and cancel). The symbols are drawn in
+ * the font from `FontDataContext`, the same font as the editor.
+ *
  * By default the keys type into whichever `MathEditor` has focus, so one
  * keypad serves every editor on the page:
  *
@@ -72,107 +340,153 @@ type Props = {
  * <MathEditor ref={editorRef} row={row} readonly={false} />
  * <MathKeypad editor={editorRef} />
  * ```
+ *
+ * The keypad follows the system's light or dark setting. To override it, set
+ * `data-theme="light"` or `data-theme="dark"` on an element that contains it.
  */
 const MathKeypad = ({ editor }: Props): React.ReactNode => {
+  const [selected, setSelected] = React.useState(0);
+  const tabRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
+  const id = React.useId();
+  const palette = PALETTES[selected];
+
   // Looked up on each click, since focus moves between editors.
   const target = (): MathEditorHandle | null =>
     editor ? editor.current : getFocusedEditor();
 
-  const handleClick = (button: CharButton): void => {
-    if (button.char === SQRT) {
-      target()?.run('insertSqrt');
-    } else {
-      target()?.insert(button.char);
+  const press = (key: Key): void => {
+    const handle = target();
+    if (handle) {
+      key.press(handle);
     }
   };
 
-  const handleMatrixClick = (action: MatrixAction): void => {
-    target()?.apply(action);
+  const color = (value: string | null): void => {
+    target()?.apply({ type: 'Color', color: value });
+  };
+
+  // The arrow keys, Home and End move between tabs, as in other tab lists.
+  const onTabKeyDown = (e: React.KeyboardEvent): void => {
+    const last = PALETTES.length - 1;
+    const next =
+      e.key === 'ArrowRight'
+        ? selected === last
+          ? 0
+          : selected + 1
+        : e.key === 'ArrowLeft'
+          ? selected === 0
+            ? last
+            : selected - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? last
+              : null;
+    if (next !== null) {
+      e.preventDefault();
+      setSelected(next);
+      tabRefs.current[next]?.focus();
+    }
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column' }}>
-      <div className={styles.container}>
-        {buttons.map((button) => (
-          <div
-            className={styles.item}
-            key={button.name}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => handleClick(button)}
+    <div className={styles.keypad}>
+      <div
+        role="tablist"
+        aria-label="Keypad palettes"
+        className={styles.tabs}
+        onKeyDown={onTabKeyDown}
+      >
+        {PALETTES.map((p, index) => (
+          <button
+            key={p.id}
+            ref={(button) => {
+              tabRefs.current[index] = button;
+            }}
+            type="button"
+            role="tab"
+            id={`${id}-tab-${p.id}`}
+            aria-selected={index === selected}
+            aria-controls={`${id}-panel`}
+            aria-label={p.name}
+            title={p.name}
+            tabIndex={index === selected ? 0 : -1}
+            className={styles.tab}
+            onMouseDown={keepFocus}
+            onClick={() => setSelected(index)}
           >
-            {button.char}
-          </div>
+            {p.icon}
+          </button>
         ))}
       </div>
-      <div className={styles.container2}>
-        <div
-          className={styles.item2}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() =>
-            handleMatrixClick({
-              type: 'InsertMatrix',
-              delimiters: 'brackets',
-            })
-          }
-        >
-          + bmatrix
+      <div
+        role="tabpanel"
+        id={`${id}-panel`}
+        aria-labelledby={`${id}-tab-${palette.id}`}
+        className={styles.panel}
+      >
+        <div className={styles.header}>
+          <span className={styles.title}>{palette.name}</span>
+          <span className={styles.hint}>{palette.hint}</span>
         </div>
-        <div
-          className={styles.item2}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() =>
-            handleMatrixClick({
-              type: 'InsertMatrix',
-              delimiters: 'parens',
-            })
-          }
-        >
-          + pmatrix
-        </div>
-        <div
-          className={styles.item2}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => handleMatrixClick({ type: 'AddRow', side: 'above' })}
-        >
-          + row above
-        </div>
-        <div
-          className={styles.item2}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => handleMatrixClick({ type: 'AddColumn', side: 'left' })}
-        >
-          + col left
-        </div>
-        <div
-          className={styles.item2}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => handleMatrixClick({ type: 'AddRow', side: 'below' })}
-        >
-          + row below
-        </div>
-        <div
-          className={styles.item2}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() =>
-            handleMatrixClick({ type: 'AddColumn', side: 'right' })
-          }
-        >
-          + col right
-        </div>
-        <div
-          className={styles.item2}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => handleMatrixClick({ type: 'DeleteRow' })}
-        >
-          - row
-        </div>
-        <div
-          className={styles.item2}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => handleMatrixClick({ type: 'DeleteColumn' })}
-        >
-          - col
-        </div>
+        {palette.sections.map((section, index) => (
+          <div key={section.label ?? index} className={styles.section}>
+            {section.label && palette.sections.length > 1 && (
+              <span className={styles.sectionLabel}>{section.label}</span>
+            )}
+            <div className={styles.grid}>
+              {section.keys.map((key) => (
+                <button
+                  key={key.name}
+                  type="button"
+                  aria-label={key.name}
+                  title={key.name}
+                  className={styles.key}
+                  onMouseDown={keepFocus}
+                  onClick={() => press(key)}
+                >
+                  {key.content}
+                </button>
+              ))}
+              {palette.id === 'style' &&
+                section.label === 'Color' &&
+                SWATCHES.map((swatch) => (
+                  <button
+                    key={swatch.name}
+                    type="button"
+                    aria-label={swatch.name}
+                    title={swatch.name}
+                    className={styles.key}
+                    onMouseDown={keepFocus}
+                    onClick={() => color(swatch.color)}
+                  >
+                    <span
+                      className={styles.swatch}
+                      style={
+                        swatch.color === null
+                          ? undefined
+                          : { background: swatch.color }
+                      }
+                    />
+                  </button>
+                ))}
+              {palette.id === 'style' && section.label === 'Color' && (
+                <label
+                  className={`${styles.key} ${styles.customColor}`}
+                  title="Custom color"
+                  onMouseDown={keepFocus}
+                >
+                  <Icons.PlusIcon />
+                  <input
+                    type="color"
+                    aria-label="Custom color"
+                    onChange={(e) => color(e.target.value)}
+                  />
+                </label>
+              )}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
