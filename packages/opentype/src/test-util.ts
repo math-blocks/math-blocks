@@ -82,6 +82,35 @@ export const withoutTable = (buffer: ArrayBuffer, tag: string): ArrayBuffer =>
   });
 
 /**
+ * Returns a copy of a font with `table` appended and its table directory
+ * record for `tag` pointing at it, in place of the font's own table.
+ */
+export const withTable = (
+  buffer: ArrayBuffer,
+  tag: string,
+  table: ArrayBuffer,
+): ArrayBuffer => {
+  const joined = new Uint8Array(buffer.byteLength + table.byteLength);
+  joined.set(new Uint8Array(buffer));
+  joined.set(new Uint8Array(table), buffer.byteLength);
+  return withRecord(joined.buffer, tag, (_, view, at) => {
+    view.setUint32(at + 8, buffer.byteLength);
+    view.setUint32(at + 12, table.byteLength);
+  });
+};
+
+/**
+ * Returns a variable font at its default location, where every axis is at
+ * its `fvar` default.
+ */
+export const atDefaultLocation = (font: Font): Font =>
+  font.atLocation(
+    Object.fromEntries(
+      font.variationAxes.map((axis) => [axis.tag, axis.defaultValue]),
+    ),
+  );
+
+/**
  * Reads a variable font with TrueType outlines in assets/, by file name, as
  * its default glyphs and its glyphs varied with `gvar`.
  */

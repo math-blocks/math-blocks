@@ -2,15 +2,21 @@ import crypto from 'crypto';
 
 import { combineFonts } from '../combined-font';
 import { parse } from '../parser';
-import type { Path } from '../tables/cff-types';
+import type { Command, Glyph, Path } from '../tables/cff-types';
+import type { MathTable } from '../tables/math';
+import type { GlyphConstruction } from '../tables/math-types';
 import {
+  atDefaultLocation,
   loadFont,
   loadVariableGlyphs,
   readAsset,
   withoutTable,
+  withTable,
 } from '../test-util';
 import type { Font, FontVariationAxis } from '../types';
 import { isSameLocation, LOCATION_CACHE_SIZE } from '../util';
+import { substituteMathGlyphs } from '../variable-font';
+import { Writer } from './binary-writer';
 import { glyphRowsToSvg } from './glyph-svg';
 
 // Two variable math fonts. See assets/README.md.
@@ -172,6 +178,15 @@ type LocationRow = {
   readonly constants: readonly number[];
   readonly glyphs: readonly GlyphRow[];
 };
+
+const CONSTANTS = [
+  'axisHeight',
+  'accentBaseHeight',
+  'subscriptShiftDown',
+  'superscriptShiftUp',
+  'fractionRuleThickness',
+  'radicalRuleThickness',
+] as const;
 
 const AT_LOCATIONS: [string, LocationRow[]][] = [
   [
@@ -782,34 +797,52 @@ const AT_LOCATIONS: [string, LocationRow[]][] = [
 
 describe.each(AT_LOCATIONS)('%s', (file, locations) => {
   test.each(locations)(
-    'atLocation($location) draws as fontTools does',
-    async ({ location, glyphs }) => {
+    'atLocation($location) draws and measures as fontTools does',
+    async ({ location, constants, glyphs }) => {
       const font = (await parseAsset(file)).atLocation(location);
-      // Glyphs by the IDs fontTools gives after rvrn, which isn't applied
-      // yet. MATH values don't vary yet either, so those columns aren't
-      // checked.
+      expect(
+        CONSTANTS.map((name) => font.math.constantRecords[name].value),
+      ).toEqual(constants.map((value) => expect.closeTo(value, 3) as number));
       for (const [
         char,
-        id,
+        glyphID,
         advance,
         count,
         letters,
         sum,
         weightedSum,
+        italicCorrection,
+        accentAttachment,
       ] of glyphs) {
+        const id = font.getGlyphID(char);
         const glyph = font.getGlyph(id);
         const [actualCount, actualLetters, actualSum, actualWeightedSum] =
           summarize(glyph.path);
         expect([
           char,
+          id,
           Math.round(glyph.metrics.advance),
           actualCount,
           actualLetters,
-        ]).toEqual([char, advance, count, letters]);
+        ]).toEqual([char, glyphID, advance, count, letters]);
         expect([char, actualSum, actualWeightedSum]).toEqual([
           char,
           expect.closeTo(sum, 2),
           expect.closeTo(weightedSum, 2),
+        ]);
+        const { glyphInfo } = font.math;
+        expect([
+          char,
+          glyphInfo.getItalicCorrection(id)?.value ?? null,
+          glyphInfo.getTopAccentAttachment(id)?.value ?? null,
+        ]).toEqual([
+          char,
+          italicCorrection === null
+            ? null
+            : (expect.closeTo(italicCorrection, 3) as number),
+          accentAttachment === null
+            ? null
+            : (expect.closeTo(accentAttachment, 3) as number),
         ]);
         expect(font.getGlyphMetrics(id).advance).toEqual(glyph.metrics.advance);
       }
@@ -861,9 +894,11 @@ describe('atLocation', () => {
     expect(font.atLocation({})).toBe(font);
   });
 
-  test('varies glyphs at the default location when avar moves it', async () => {
+  test('varies glyphs at the default location where avar moves it, and MATH values only away from it', async () => {
     const font = await parseAsset(PENNSTANDER);
-    expect(font.location).toEqual({ wght: 100, MWGT: 0, MLNT: 0 });
+    const defaults = atDefaultLocation(font);
+    expect(defaults.location).toEqual({ wght: 100, MWGT: 0, MLNT: 0 });
+    expect(defaults).toBe(font);
     // Pennstander's avar 2 maps the default location's MWGT to 0.25, so its
     // normalized coordinates aren't all 0 there. With fontTools:
     //   font['avar'].renormalizeLocation({'wght': 0, 'MWGT': 0, 'MLNT': 0},
@@ -871,34 +906,197 @@ describe('atLocation', () => {
     // That changes the math bold sans digits, such as 𝟬 (glyph 2369), but
     // not x (glyph 2076).
     const { glyphs } = await loadVariableGlyphs(PENNSTANDER);
-    expect(summarize(font.getGlyph(2369).path)).not.toEqual(
+    expect(summarize(defaults.getGlyph(2369).path)).not.toEqual(
       summarize(glyphs.getGlyph(2369).path),
     );
-    expect(summarize(font.getGlyph(2076).path)).toEqual(
+    expect(summarize(defaults.getGlyph(2076).path)).toEqual(
       summarize(glyphs.getGlyph(2076).path),
     );
 
-    const somerville = await parseAsset(SOMERVILLE);
-    // At its default location, glyphs are the default ones.
+    const somerville = atDefaultLocation(await parseAsset(SOMERVILLE));
+    // At its default location, glyphs are the default ones, and so is MATH
+    // apart from rvrn.
     const x = somerville.getGlyphID('x');
     expect(somerville.getGlyph(x).metrics.advance).toEqual(707);
+    expect(somerville.math.constants.fractionRuleThickness).toEqual(80 / 1240);
   });
 
-  test('works without avar or gvar', async () => {
+  test('applies rvrn to getGlyphID', async () => {
+    const font = await parseAsset(PENNSTANDER);
+    // fontTools: the "heavy" glyphs switch in at wght 0.5 normalized, which
+    // avar maps from about wght 500 in user units.
+    expect(font.getGlyphID('ℚ')).toEqual(2226);
+    expect(font.atLocation({ wght: 700 }).getGlyphID('ℚ')).toEqual(2227);
+  });
+
+  test('works without avar, gvar, GDEF or GSUB', async () => {
     let bytes = readAsset(PENNSTANDER);
-    for (const tag of ['avar', 'gvar']) {
+    for (const tag of ['avar', 'gvar', 'GDEF', 'GSUB']) {
       bytes = withoutTable(bytes, tag);
     }
     const font = await parse(bytes);
     const bold = font.atLocation({ wght: 700 });
-    // Nothing varies.
-    expect(bold).not.toBe(font);
+    // Nothing varies, and nothing is swapped.
     expect(bold.getGlyph(2076)).toBe(font.getGlyph(2076));
+    expect(bold.math).toBe(font.math);
+    expect(bold.getGlyphID('ℚ')).toEqual(2226);
+  });
+
+  test('applies rvrn to the glyphs of size variants', async () => {
+    // Neither font's rvrn swaps a size variant or assembly part, so this
+    // gives Pennstander a GSUB whose rvrn always swaps uni2A0B.disp (889),
+    // the display-size ⨋, for glyph 890.
+    const gsub = new Writer().u16(1).u16(0).u16(10).u16(30).u16(44);
+    // ScriptList: DFLT, whose default language system has feature 0.
+    gsub.u16(1).tag('DFLT').u16(8).u16(4).u16(0);
+    gsub.u16(0).u16(0xffff).u16(1).u16(0);
+    // FeatureList: rvrn, with lookup 0.
+    gsub.u16(1).tag('rvrn').u16(8).u16(0).u16(1).u16(0);
+    // LookupList: a single substitution, format 2, of 889 to 890.
+    gsub.u16(1).u16(4).u16(1).u16(0).u16(1).u16(8);
+    gsub.u16(2).u16(8).u16(1).u16(890).u16(1).u16(1).u16(889);
+    const font = await parse(
+      withTable(readAsset(PENNSTANDER), 'GSUB', gsub.buffer()),
+    );
+    const construction = font.math.variants.getVertGlyphConstruction(888);
+    expect(
+      construction?.mathGlyphVariantRecords.map(
+        (record) => record.variantGlyph,
+      ),
+    ).toEqual([890]);
+    expect(font.getGlyphID('⨋')).toEqual(888);
   });
 
   test('returns the font itself for a static font', async () => {
     const font = await loadFont('STIX2Math.otf');
     expect(font.atLocation({ wght: 700 })).toBe(font);
+  });
+
+  test("gives glyphs that rvrn swaps in their originals' top accent attachments, if they have none", async () => {
+    const font = atDefaultLocation(await parseAsset(SOMERVILLE));
+    // fontTools, at the default location, where every coordinate is 0:
+    //   info = font['MATH'].table.MathGlyphInfo.MathTopAccentAttachment
+    //   dict(zip(info.TopAccentCoverage.glyphs, info.TopAccentAttachment))
+    // has K 422, k 370 and u1D43D 661, but not K.varAlt01, k.varAlt01 or
+    // u1D43D.varAlt01, which rvrn swaps them for. g.varAlt01 has its own,
+    // 269, which wins over g's 279.
+    const cases: [string, number, number][] = [
+      ['K', 909, 422],
+      ['k', 907, 370],
+      ['𝐽', 908, 661],
+      ['g', 892, 269],
+    ];
+    for (const [char, glyphID, attachment] of cases) {
+      const id = font.getGlyphID(char);
+      expect([
+        char,
+        id,
+        font.math.glyphInfo.getTopAccentAttachment(id)?.value,
+      ]).toEqual([char, glyphID, attachment]);
+    }
+  });
+});
+
+describe('substituteMathGlyphs', () => {
+  const construction = (
+    variants: readonly number[],
+    parts: readonly number[] | null,
+  ): GlyphConstruction => ({
+    mathGlyphVariantRecords: variants.map((variantGlyph) => ({
+      variantGlyph,
+      advanceMeasurement: 100,
+    })),
+    glyphAssembly: parts && {
+      italicsCorrection: { value: 0, deviceOffset: 0 },
+      partRecords: parts.map((glyphID) => ({
+        glyphID,
+        startConnectorLength: 0,
+        endConnectorLength: 0,
+        fullAdvance: 100,
+        partsFlags: 0,
+      })),
+    },
+  });
+  const math = {
+    variants: {
+      minConnectorOverlap: 10,
+      getVertGlyphConstruction: (glyphID: number) =>
+        glyphID === 1 ? construction([1, 2, 3], [4, 5]) : null,
+      getHorizGlyphConstruction: (glyphID: number) =>
+        glyphID === 1 ? construction([1, 2], null) : null,
+    },
+  } as unknown as MathTable;
+
+  test('swaps the glyphs of size variants and assembly parts', () => {
+    const swapped = substituteMathGlyphs(
+      math,
+      new Map([
+        [2, 20],
+        [5, 50],
+      ]),
+    );
+    const vertical = swapped.variants.getVertGlyphConstruction(1);
+    expect(
+      vertical?.mathGlyphVariantRecords.map((record) => record.variantGlyph),
+    ).toEqual([1, 20, 3]);
+    expect(
+      vertical?.glyphAssembly?.partRecords.map((part) => part.glyphID),
+    ).toEqual([4, 50]);
+    expect(
+      swapped.variants
+        .getHorizGlyphConstruction(1)
+        ?.mathGlyphVariantRecords.map((record) => record.variantGlyph),
+    ).toEqual([1, 20]);
+    expect(swapped.variants.getHorizGlyphConstruction(1)?.glyphAssembly).toBe(
+      null,
+    );
+    expect(swapped.variants.getVertGlyphConstruction(2)).toBeNull();
+    expect(swapped.variants.minConnectorOverlap).toEqual(10);
+    // Each construction is made once.
+    expect(swapped.variants.getVertGlyphConstruction(1)).toBe(vertical);
+  });
+
+  test('returns the table itself when nothing is swapped', () => {
+    expect(substituteMathGlyphs(math, new Map())).toBe(math);
+  });
+
+  test("gives a substitute without a top accent attachment its original's", () => {
+    const attachments = new Map([
+      [1, 100],
+      [2, 200],
+      [3, 300],
+      [5, 500],
+      [20, 2000],
+    ]);
+    const withAttachments = {
+      ...math,
+      glyphInfo: {
+        getTopAccentAttachment: (glyphID: number) => {
+          const value = attachments.get(glyphID);
+          return value === undefined ? undefined : { value, deviceOffset: 0 };
+        },
+      },
+    } as unknown as MathTable;
+    const { glyphInfo } = substituteMathGlyphs(
+      withAttachments,
+      new Map([
+        [2, 20],
+        [5, 50],
+        [3, 50],
+        [4, 40],
+      ]),
+    );
+    const attachment = (glyphID: number): number | undefined =>
+      glyphInfo.getTopAccentAttachment(glyphID)?.value;
+    // A substitute's own attachment wins.
+    expect(attachment(20)).toEqual(2000);
+    // Else the lowest of its originals'.
+    expect(attachment(50)).toEqual(300);
+    // Neither has one.
+    expect(attachment(40)).toBeUndefined();
+    // Glyphs that aren't substitutes keep their own, or none.
+    expect(attachment(1)).toEqual(100);
+    expect(attachment(6)).toBeUndefined();
   });
 });
 
@@ -993,4 +1191,83 @@ describe('SVG snapshots of named instances', () => {
       glyphRowsToSvg(rows, { labelWidth, fontSize }),
     ).toMatchFileSnapshot(`__snapshots__/named-instances-${name}.svg`);
   });
+});
+
+// Moves every point of a path by (dx, dy).
+const translatePath = (glyphPath: Path, dx: number, dy: number): Path =>
+  glyphPath.map((command): Command => {
+    switch (command.type) {
+      case 'M':
+      case 'L':
+        return { ...command, x: command.x + dx, y: command.y + dy };
+      case 'Q':
+        return {
+          ...command,
+          x1: command.x1 + dx,
+          y1: command.y1 + dy,
+          x: command.x + dx,
+          y: command.y + dy,
+        };
+      case 'C':
+        return {
+          ...command,
+          x1: command.x1 + dx,
+          y1: command.y1 + dy,
+          x2: command.x2 + dx,
+          y2: command.y2 + dy,
+          x: command.x + dx,
+          y: command.y + dy,
+        };
+      case 'Z':
+        return command;
+    }
+  });
+
+// Hats over the letters whose rvrn substitutes have no top accent
+// attachment of their own, as an SVG file that GitHub shows as an image.
+// The first row centres the hat on the advance, which is where it went
+// without the fallback; the second puts it on the top accent attachment,
+// the original letter's for K, k and 𝐽, and g's substitute's own. The hat
+// is raised as far as the letter rises above AccentBaseHeight. The test
+// above checks the values.
+test("SVG snapshot of hats on Somerville Math's swapped letters", async () => {
+  const font = atDefaultLocation(await parseAsset(SOMERVILLE));
+  const { unitsPerEm } = font.head;
+  const hatID = font.getGlyphID('̂');
+  const hat = font.getGlyph(hatID);
+  const hatCentre =
+    font.math.glyphInfo.getTopAccentAttachment(hatID)?.value ??
+    hat.metrics.advance / 2;
+  const accentBaseHeight = font.math.constants.accentBaseHeight * unitsPerEm;
+  const withHat = (char: string, centred: boolean): Glyph => {
+    const id = font.getGlyphID(char);
+    const base = font.getGlyph(id);
+    const x = centred
+      ? base.metrics.advance / 2
+      : (font.math.glyphInfo.getTopAccentAttachment(id)?.value ??
+        base.metrics.advance / 2);
+    const rise = Math.max(
+      0,
+      font.getGlyphMetrics(id).bearingY - accentBaseHeight,
+    );
+    return {
+      ...base,
+      path: [...base.path, ...translatePath(hat.path, x - hatCentre, rise)],
+    };
+  };
+  const chars = ['K', 'k', '𝐽', 'g'];
+  const rows = [
+    {
+      label: 'centred',
+      glyphs: chars.map((char) => withHat(char, true)),
+    },
+    {
+      label: 'attachment',
+      glyphs: chars.map((char) => withHat(char, false)),
+    },
+  ];
+  const fontSize = unitsPerEm * 0.06;
+  await expect(
+    glyphRowsToSvg(rows, { labelWidth: fontSize * 6, fontSize }),
+  ).toMatchFileSnapshot('__snapshots__/accent-fallback-somerville-math.svg');
 });
