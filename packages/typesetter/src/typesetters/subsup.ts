@@ -25,11 +25,39 @@ const childContextForSubsup = (context: Context): Context => {
   return childContext;
 };
 
+/**
+ * Whether `node` is a single glyph, such as a letter, a digit or a `)`. An
+ * operator's glyph counts too when it's padded with kerns.
+ */
+const isSingleGlyph = (node: Node): boolean => {
+  if (node.type === 'Glyph') {
+    return true;
+  }
+  if (node.type === 'HBox' && node.content.type === 'static') {
+    const nonKerns = node.content.nodes.filter(
+      (child) => child.type !== 'Kern',
+    );
+    return nonKerns.length === 1 && nonKerns[0].type === 'Glyph';
+  }
+  return false;
+};
+
+/**
+ * Typesets the scripts of `node`, which attach to `prevLayoutNode`.
+ *
+ * Scripts on a single-glyph base sit at the font's `superscriptShiftUp` and
+ * `subscriptShiftDown` whatever the glyph, as in rule 18a of The TeXbook's
+ * Appendix G. That way `a²` and `b²` put the 2 at the same height, and
+ * changing the base doesn't change the height of the math. Scripts on any
+ * other base, or on a large operator such as `∫`, also take the base's height
+ * and depth into account so that they clear tall content.
+ */
 export const typesetSubsup = (
   typesetChild: (index: number, context: Context) => HBox | null,
   node: Editor.types.CharSubSup,
   context: Context,
   prevLayoutNode?: Node,
+  isLargeOperator = false,
 ): VBox => {
   const childContext = childContextForSubsup(context);
   const subBox: Mutable<HBox> | null = typesetChild(0, childContext);
@@ -64,6 +92,8 @@ export const typesetSubsup = (
     const upList = [];
     const dnList = [];
 
+    const isCharacterBase = !isLargeOperator && isSingleGlyph(prevLayoutNode);
+
     let supShift = 0;
     let subShift = 0;
 
@@ -77,11 +107,14 @@ export const typesetSubsup = (
         context,
       );
 
-      supShift =
-        Math.max(
-          superscriptShiftUp,
-          Layout.getHeight(prevLayoutNode) - superscriptBaselineDropMax,
-        ) - Layout.getDepth(supBox);
+      // A character base doesn't push its superscript up.
+      const minShift = isCharacterBase
+        ? superscriptShiftUp
+        : Math.max(
+            superscriptShiftUp,
+            Layout.getHeight(prevLayoutNode) - superscriptBaselineDropMax,
+          );
+      supShift = minShift - Layout.getDepth(supBox);
     }
 
     if (subBox) {
@@ -94,12 +127,15 @@ export const typesetSubsup = (
         context,
       );
 
-      // We take the max here so that we can satisfy subscriptBaselineDropMin.
-      subShift =
-        Math.max(
-          subscriptShiftDown,
-          Layout.getDepth(prevLayoutNode) + subscriptBaselineDropMin,
-        ) - Layout.getHeight(subBox);
+      // A character base doesn't push its subscript down. Other bases take the
+      // max so that we can satisfy subscriptBaselineDropMin.
+      const minShift = isCharacterBase
+        ? subscriptShiftDown
+        : Math.max(
+            subscriptShiftDown,
+            Layout.getDepth(prevLayoutNode) + subscriptBaselineDropMin,
+          );
+      subShift = minShift - Layout.getHeight(subBox);
     }
 
     if (supBox && subBox) {
