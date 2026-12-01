@@ -198,15 +198,21 @@ describe('MathKeypad', () => {
     expect(handle.apply).toHaveBeenCalledWith(action);
   });
 
-  test('the custom color picker colors the selection', async () => {
+  test('the color picker colors the selection once the color is picked', async () => {
     const { ref, handle } = fakeEditor();
     render(<MathKeypad editor={ref} />);
 
     await userEvent.click(tab('Style'));
-    fireEvent.change(screen.getByLabelText('Custom color'), {
-      target: { value: '#123456' },
-    });
+    const picker = screen.getByLabelText('Custom color');
+    // Dragging in the picker changes its value many times.
+    fireEvent.input(picker, { target: { value: '#111111' } });
+    fireEvent.input(picker, { target: { value: '#123456' } });
+    expect(handle.apply).not.toHaveBeenCalled();
 
+    // Picking the color applies it, once.
+    fireEvent.change(picker, { target: { value: '#123456' } });
+
+    expect(handle.apply).toHaveBeenCalledTimes(1);
     expect(handle.apply).toHaveBeenCalledWith({
       type: 'Color',
       color: '#123456',
@@ -361,6 +367,26 @@ describe('MathKeypad without an editor', () => {
     await userEvent.click(key('pi'));
 
     expect(print(second.current!.getState().row)).toContain('\\pi');
+  });
+
+  test('the color picker colors the editor that had focus when it was opened', () => {
+    const { second } = setup();
+    act(() => {
+      second.current?.focus();
+      second.current?.insert('x');
+      second.current?.apply({ type: 'SelectAll' });
+    });
+
+    fireEvent.click(tab('Style'));
+    const picker = screen.getByLabelText('Custom color');
+    fireEvent.mouseDown(picker);
+    // The picker can take focus from the editor while it's open.
+    act(() => second.current?.blur());
+    fireEvent.change(picker, { target: { value: '#123456' } });
+
+    expect(second.current!.getState().row.children[0].style.color).toBe(
+      '#123456',
+    );
   });
 
   test('does nothing when no editor has focus', async () => {
