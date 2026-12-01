@@ -118,13 +118,16 @@ describe('SVG snapshots of glyph specimens', () => {
     ];
     // Larger than in the other snapshots, since these files are big.
     const fontSize = font.head.unitsPerEm * 0.15;
-    const labelWidth =
-      Math.max(...rows.map((row) => row.label.length)) * fontSize * 0.55;
+    // An estimate of how wide sans-serif text is.
+    const labelWidth = (label: string) => label.length * fontSize * 0.55;
     await expect(
       glyphRowsToSvg(rows, {
         labelWidth,
         fontSize,
-        columns: 5,
+        // GitHub draws an SVG in a diff at most 600 pixels wide, and the
+        // box it draws in is about 285 pixels tall, so a specimen is drawn
+        // largest at about 2:1. Three columns come closest.
+        columns: 3,
         // 64 pixels per em.
         pixelsPerUnit: 64 / font.head.unitsPerEm,
       }),

@@ -124,7 +124,9 @@ const splitIntoColumns = (
  * Returns an SVG with one row per entry in `rows`: its label, then its
  * glyphs side by side, each placed at the previous one's advance. Each row
  * is as tall as its tallest glyph. `labelWidth` and `fontSize`, for the
- * labels, are in font units, like everything else. With `columns`, the rows
+ * labels, are in font units, like everything else. `labelWidth` can be a
+ * function that measures a label, and then each column makes room for its
+ * own longest label rather than everyone's. With `columns`, the rows
  * are split, in order, into that many columns of about the same height,
  * side by side, which keeps a file with many rows from being too tall to
  * read when GitHub shows it. With `pixelsPerUnit`, the SVG gets a width and
@@ -139,19 +141,28 @@ export const glyphRowsToSvg = (
     columns = 1,
     pixelsPerUnit,
   }: {
-    labelWidth: number;
+    labelWidth: number | ((label: string) => number);
     fontSize: number;
     columns?: number;
     pixelsPerUnit?: number;
   },
 ): string => {
-  const options = { labelWidth, fontSize };
-  const heights = rows.map((row) => layoutRow(row, 0, 0, options).bottom);
+  // A row's height doesn't depend on how wide its label is.
+  const heights = rows.map(
+    (row) => layoutRow(row, 0, 0, { labelWidth: 0, fontSize }).bottom,
+  );
   const parts: string[] = [];
   let left = GAP;
   let width = 0;
   let bottom = GAP;
   for (const column of splitIntoColumns(rows, heights, columns)) {
+    const options = {
+      labelWidth:
+        typeof labelWidth === 'number'
+          ? labelWidth
+          : Math.max(...column.map((row) => labelWidth(row.label))),
+      fontSize,
+    };
     let top = GAP;
     let right = left;
     for (const row of column) {
