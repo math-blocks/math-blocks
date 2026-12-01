@@ -3,7 +3,7 @@ import {
   GlyphGroupNotLoadedError,
   GlyphNotFoundError,
 } from '@math-blocks/opentype';
-import type { Font, GlyphMetrics } from '@math-blocks/opentype';
+import type { Command, Font, GlyphMetrics } from '@math-blocks/opentype';
 
 import { MathStyle } from './enums';
 import { layoutVariedAssembly } from './varied-measurements';
@@ -847,7 +847,23 @@ const getGlyphDepth = (
   );
 };
 
-const canInterpolate = (
+// The point a command ends at, or null for Z.
+const endPoint = (command: Command): { x: number; y: number } | null =>
+  command.type === 'Z' ? null : { x: command.x, y: command.y };
+
+/**
+ * Returns true if the two glyphs' outlines can be blended point by point:
+ * they have the same commands, and each segment points roughly the same way
+ * in both, within 90°, so that their points correspond.
+ *
+ * The same commands aren't enough. TeX Gyre Termes Math's `bracketleft`
+ * starts at the bottom of the bracket and its `bracketleft.v6` at the top,
+ * so the inner edge of the stem goes up in one and down in the other.
+ * Blending them pairs the top of one stem with the bottom of the other, and
+ * the stem hardly grows. Its `bracketleft.v3` and `bracketleft.v4` start one
+ * corner apart, so where one goes left the other goes up.
+ */
+export const canInterpolate = (
   context: Context,
   glyphID1: number,
   glyphID2: number,
@@ -861,9 +877,31 @@ const canInterpolate = (
     return false;
   }
 
+  let previous1: { x: number; y: number } | null = null;
+  let previous2: { x: number; y: number } | null = null;
   return path1.every((cmd1, i) => {
     const cmd2 = path2[i];
-    return cmd1.type === cmd2.type;
+    if (cmd1.type !== cmd2.type) {
+      return false;
+    }
+    const end1 = endPoint(cmd1);
+    const end2 = endPoint(cmd2);
+    if (!end1 || !end2) {
+      return true;
+    }
+    let corresponds = true;
+    if (previous1 && previous2 && cmd1.type !== 'M') {
+      const dx1 = end1.x - previous1.x;
+      const dy1 = end1.y - previous1.y;
+      const dx2 = end2.x - previous2.x;
+      const dy2 = end2.y - previous2.y;
+      const stays = (dx1 === 0 && dy1 === 0) || (dx2 === 0 && dy2 === 0);
+      // A segment that doesn't move in one glyph can't point the wrong way.
+      corresponds = stays || dx1 * dx2 + dy1 * dy2 > 0;
+    }
+    previous1 = end1;
+    previous2 = end2;
+    return corresponds;
   });
 };
 
