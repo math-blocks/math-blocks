@@ -118,8 +118,10 @@ describe('SVG snapshots of glyph specimens', () => {
     ];
     // Larger than in the other snapshots, since these files are big.
     const fontSize = font.head.unitsPerEm * 0.15;
-    // An estimate of how wide sans-serif text is.
-    const labelWidth = (label: string) => label.length * fontSize * 0.55;
+    // An estimate of how wide sans-serif text is, in whole units so that
+    // the glyphs' coordinates don't get longer.
+    const labelWidth = (label: string): number =>
+      Math.ceil(label.length * fontSize * 0.55);
     await expect(
       glyphRowsToSvg(rows, {
         labelWidth,
