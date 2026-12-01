@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { Link } from 'react-router-dom';
 
 import {
   MathEditor,
@@ -12,6 +11,8 @@ import { RadicalDegreeAlgorithm } from '@math-blocks/typesetter';
 import type { Font } from '@math-blocks/opentype';
 
 import { FONTS, useFont } from '../shared/fonts';
+import DemoPage, { Chevron } from '../shared/demo-page';
+import pageStyles from '../shared/demo-page.module.css';
 
 import { examples } from './examples';
 import VariationAxes from './variation-axes';
@@ -20,142 +21,7 @@ import styles from './editor-page.module.css';
 
 const initialExample = 1;
 
-// Theme
-
-type Theme = 'system' | 'light' | 'dark';
-
-const THEME_KEY = 'math-blocks-editor-demo-theme';
-
-const readTheme = (): Theme => {
-  try {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved === 'light' || saved === 'dark' || saved === 'system') {
-      return saved;
-    }
-  } catch {
-    // Storage can be unavailable, e.g. in a private window.
-  }
-  return 'system';
-};
-
-// Whether the system asks for dark mode, kept up to date as it changes.
-const useSystemDark = (): boolean => {
-  const query = '(prefers-color-scheme: dark)';
-  const [dark, setDark] = React.useState(
-    () => typeof window !== 'undefined' && window.matchMedia?.(query).matches,
-  );
-  React.useEffect(() => {
-    const media = window.matchMedia?.(query);
-    if (!media) {
-      return;
-    }
-    const onChange = (e: MediaQueryListEvent): void => setDark(e.matches);
-    setDark(media.matches);
-    media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
-  }, []);
-  return dark;
-};
-
-const ThemeControl: React.FunctionComponent<{
-  readonly theme: Theme;
-  readonly systemDark: boolean;
-  readonly onChange: (theme: Theme) => void;
-}> = ({ theme, systemDark, onChange }) => {
-  const systemLabel = `Match system (currently ${systemDark ? 'dark' : 'light'})`;
-  return (
-    <div
-      role="group"
-      aria-label="Theme"
-      className={`${styles.segmented} ${styles.themeControl}`}
-    >
-      <button
-        type="button"
-        aria-label={systemLabel}
-        title={systemLabel}
-        aria-pressed={theme === 'system'}
-        onClick={() => onChange('system')}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <rect x="3" y="4" width="18" height="12" rx="2" />
-          <path d="M8 20h8M12 16v4" />
-        </svg>
-      </button>
-      <button
-        type="button"
-        aria-label="Light"
-        title="Light"
-        aria-pressed={theme === 'light'}
-        onClick={() => onChange('light')}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
-        </svg>
-      </button>
-      <button
-        type="button"
-        aria-label="Dark"
-        title="Dark"
-        aria-pressed={theme === 'dark'}
-        onClick={() => onChange('dark')}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
-        </svg>
-      </button>
-    </div>
-  );
-};
-
 // Controls
-
-const Chevron: React.FunctionComponent<{
-  readonly direction: 'left' | 'right';
-}> = ({ direction }) => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d={direction === 'left' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} />
-  </svg>
-);
 
 // Two or three options, one of them chosen, as a row of buttons.
 function Segmented<T extends string | number>(props: {
@@ -170,7 +36,7 @@ function Segmented<T extends string | number>(props: {
       <span id={id} className={styles.label}>
         {props.label}
       </span>
-      <div role="group" aria-labelledby={id} className={styles.segmented}>
+      <div role="group" aria-labelledby={id} className={pageStyles.segmented}>
         {props.options.map((option) => (
           <button
             key={option.value}
@@ -283,28 +149,6 @@ const EditorPage: React.FunctionComponent = () => {
     readonly location: Location;
   } | null>(null);
 
-  // The theme: the system's setting unless Light or Dark is picked, which is
-  // remembered for next time.
-  const [theme, setTheme] = React.useState<Theme>(readTheme);
-  const systemDark = useSystemDark();
-  const dark = theme === 'dark' || (theme === 'system' && systemDark);
-  const changeTheme = (next: Theme): void => {
-    setTheme(next);
-    try {
-      localStorage.setItem(THEME_KEY, next);
-    } catch {
-      // Then it's only kept until the page reloads.
-    }
-  };
-  // Sets the theme on <html>, where the page's CSS sets its colors, so that
-  // they reach <body> and the document's color scheme (e.g. scrollbars) too.
-  // A layout effect, so the first paint already has the colors.
-  React.useLayoutEffect(() => {
-    const html = document.documentElement;
-    html.setAttribute('data-editor-demo', dark ? 'dark' : 'light');
-    return () => html.removeAttribute('data-editor-demo');
-  }, [dark]);
-
   if (!fontData) {
     return null;
   }
@@ -320,23 +164,13 @@ const EditorPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      {/* data-theme sets MathKeypad's theme to match. */}
-      <div className={styles.page} data-theme={dark ? 'dark' : 'light'}>
-        <header className={styles.header}>
-          <Link to="/" className={styles.back}>
-            <Chevron direction="left" />
-            All demos
-          </Link>
-          <div className={styles.headerRule} />
-          <h1 className={styles.title}>Editor</h1>
-          <div className={styles.spacer} />
-          <ThemeControl
-            theme={theme}
-            systemDark={systemDark}
-            onChange={changeTheme}
-          />
-        </header>
-
+      <DemoPage
+        title="Editor"
+        links={[
+          { to: '/math-fields', label: 'Math fields' },
+          { to: '/math-renderer', label: 'Math renderer' },
+        ]}
+      >
         <div className={styles.body}>
           <div className={styles.left}>
             <div className={`${styles.card} ${styles.exampleCard}`}>
@@ -386,7 +220,7 @@ const EditorPage: React.FunctionComponent = () => {
                 <span className={styles.statusTitle}>
                   {examples[exampleIndex].name}
                 </span>
-                <span className={styles.spacer} />
+                <span className={pageStyles.spacer} />
                 <span>
                   {FONTS[fontIndex].name}
                   {/* A font with no named instances has no name to show. */}
@@ -532,7 +366,7 @@ const EditorPage: React.FunctionComponent = () => {
             </div>
           </aside>
         </div>
-      </div>
+      </DemoPage>
     </FontDataContext.Provider>
   );
 };
