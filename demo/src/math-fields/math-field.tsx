@@ -34,7 +34,9 @@ type Props = {
   readonly readonly?: boolean;
   // Like readonly, and drawn muted.
   readonly disabled?: boolean;
-  // A small field that sits on a line of text.
+  // A small field that sits on a line of text. It has no label and shows no
+  // help or error text below it: an invalid or incorrect inline field only
+  // changes its border.
   readonly inline?: boolean;
   // Checks that the math reads as a complete expression, and says so below
   // the field once focus leaves it.
@@ -118,7 +120,9 @@ const MathField: React.FunctionComponent<Props> = ({
       role="group"
       aria-labelledby={label ? labelId : undefined}
       aria-label={label ? undefined : props['aria-label']}
-      aria-describedby={message ? messageId : undefined}
+      // An inline field shows no message (see below), so it has none to
+      // point to.
+      aria-describedby={message && !inline ? messageId : undefined}
       aria-disabled={disabled || undefined}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
