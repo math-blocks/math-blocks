@@ -114,6 +114,9 @@ describe('parseFontVariationSettings', () => {
     ['normal', {}],
     ['"wght" 600', { wght: 600 }],
     ['"wght" 600, "MLNT" -7.5', { wght: 600, MLNT: -7.5 }],
+    // Browsers normalize the computed value to `"wght" 600, "MWGT" 0.5`, but
+    // jsdom returns it as written, so the parser accepts anything CSS does:
+    // no space after the comma, single quotes and no leading zero.
     ["'wght' 600,'MWGT' .5", { wght: 600, MWGT: 0.5 }],
     ['"wght" 300, "wght" 700', { wght: 700 }],
     ['"wght" 1e2', { wght: 100 }],
