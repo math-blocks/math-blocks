@@ -43,6 +43,84 @@ describe('matrix', () => {
       );
     });
 
+    test('rows and columns set the size of the identity matrix', () => {
+      const state: State = {
+        row: b.row([b.char('x'), b.char('+')]),
+        selection: SelectionUtils.makeSelection([], 2),
+        selecting: false,
+      };
+      const action: Action = {
+        type: 'InsertMatrix',
+        delimiters: 'brackets',
+        rows: 3,
+        columns: 3,
+      };
+
+      // Act
+      const newState = reducer(state, action);
+
+      // Assert
+      expect(newState.row).toEqualEditorNode(
+        b.row([
+          b.char('x'),
+          b.char('+'),
+          b.matrix(
+            [
+              b.row([b.char('1')]),
+              b.row([b.char('0')]),
+              b.row([b.char('0')]),
+              b.row([b.char('0')]),
+              b.row([b.char('1')]),
+              b.row([b.char('0')]),
+              b.row([b.char('0')]),
+              b.row([b.char('0')]),
+              b.row([b.char('1')]),
+            ],
+            3,
+            3,
+            { left: b.char('['), right: b.char(']') },
+          ),
+        ]),
+      );
+      expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 3));
+    });
+
+    test('a matrix that is wider than it is tall', () => {
+      const state: State = {
+        row: b.row([]),
+        selection: SelectionUtils.makeSelection([], 0),
+        selecting: false,
+      };
+      const action: Action = {
+        type: 'InsertMatrix',
+        delimiters: 'parens',
+        rows: 2,
+        columns: 3,
+      };
+
+      // Act
+      const newState = reducer(state, action);
+
+      // Assert
+      expect(newState.row).toEqualEditorNode(
+        b.row([
+          b.matrix(
+            [
+              b.row([b.char('1')]),
+              b.row([b.char('0')]),
+              b.row([b.char('0')]),
+              b.row([b.char('0')]),
+              b.row([b.char('1')]),
+              b.row([b.char('0')]),
+            ],
+            3,
+            2,
+            { left: b.char('('), right: b.char(')') },
+          ),
+        ]),
+      );
+    });
+
     test("no selection, delimiters: 'parens'", () => {
       const state: State = {
         row: b.row([b.char('x'), b.char('+')]),

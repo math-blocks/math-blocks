@@ -77,19 +77,23 @@ const getChildrenFromCells = (
 
 export const matrix = (state: State, action: Action): State => {
   if (action.type === 'InsertMatrix') {
+    const rowCount = action.rows ?? 2;
+    const colCount = action.columns ?? 2;
+    // An identity matrix: 1 on the diagonal and 0 everywhere else.
+    const cells: t.CharRow[] = [];
+    for (let row = 0; row < rowCount; row++) {
+      for (let col = 0; col < colCount; col++) {
+        cells.push(b.row([b.char(row === col ? '1' : '0')]));
+      }
+    }
     const newRoot = SelectionUtils.replaceSelection(
       state.row,
       state.selection,
       () =>
         b.matrix(
-          [
-            b.row([b.char('1')]),
-            b.row([b.char('0')]),
-            b.row([b.char('0')]),
-            b.row([b.char('1')]),
-          ],
-          2,
-          2,
+          cells,
+          colCount,
+          rowCount,
           action.delimiters === 'brackets'
             ? {
                 left: b.char('['),

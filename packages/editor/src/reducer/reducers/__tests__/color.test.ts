@@ -86,4 +86,29 @@ describe('color', () => {
     // Assert
     expect(newState).toBe(state);
   });
+
+  it('should remove the color when color is null', () => {
+    // Arrange
+    let state: State = {
+      row: b.row([b.char('x'), b.char('+'), b.char('y')]),
+      selection: SelectionUtils.makeRangeSelection([], 0, [], 3),
+      selecting: false,
+    };
+    state = reducer(state, { type: 'Color', color: 'blue' });
+    state = reducer(state, { type: 'Cancel' });
+    state = {
+      ...state,
+      selection: SelectionUtils.makeRangeSelection([], 1, [], 3),
+    };
+
+    // Act
+    state = reducer(state, { type: 'Color', color: null });
+
+    // Assert
+    expect(state.row.children[0].style.color).toEqual('blue');
+    expect(state.row.children[1].style).not.toHaveProperty('color');
+    expect(state.row.children[2].style).not.toHaveProperty('color');
+    // Other styles stay.
+    expect(state.row.children[1].style.cancel).toBeDefined();
+  });
 });
