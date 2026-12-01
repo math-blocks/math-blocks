@@ -169,7 +169,7 @@ export const loadSubset = async (
 // A static font's coordinates are rounded to whole units, and a variable
 // font's varied ones aren't, so a coordinate can differ by up to a unit, and
 // a width or height, the difference of two, by up to two.
-const METRICS_TOLERANCES = {
+export const METRICS_TOLERANCES = {
   advance: 1,
   bearingX: 1,
   bearingY: 1,
