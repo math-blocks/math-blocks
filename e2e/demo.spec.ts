@@ -1203,13 +1203,13 @@ test('the theme picked on one demo page is kept on the others', async ({
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('#/math-renderer');
+  await page.goto('#/math-fields');
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-demo-theme', 'dark');
 
-  await page.getByRole('link', { name: 'Math fields' }).click();
+  await page.getByRole('link', { name: 'Editor', exact: true }).click();
   await expect(
-    page.getByRole('heading', { name: 'Math fields', level: 1 }),
+    page.getByRole('heading', { name: 'Editor', level: 1 }),
   ).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-demo-theme', 'dark');
   expect(errors).toEqual([]);
