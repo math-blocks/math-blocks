@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 125 137" width="125" height="137" style="background:white;vertical-align:-58px" aria-hidden="true">
+    <defs>
+        <path id="mbR1-MathBlocks_Math_E-134" d="M 562,135 L 533,156 C 483,77 440,36 409,36C 399,36 391,44 391,55C 391,66 394,78 410,122L 457,260 C 473,305 481,344 481,373C 481,426 438,470 385,470C 326,470 267,427 200,335L 229,470 L 48,455 L 44,419 L 68,419 C 109,419 125,410 125,388C 125,379 122,366 116,344L 14,0 L 101,0 L 142,139 C 168,226 180,254 216,307C 259,371 312,410 355,410C 378,410 395,392 395,369C 395,352 390,330 380,299L 327,143 C 314,104 309,81 309,59C 309,17 339,-15 379,-15C 442,-15 506,38 562,135Z"></path>
+        <path id="mbR1-MathBlocks_Math_E-131149" d="M 1019,-72 L 969,-72 C 935,-160 924,-200 798,-199L 206,-199 L 492,284 L 240,801 L 748,801 C 872,801 908,754 926,645L 973,645 L 951,852 L 88,852 L 88,802 L 376,212 L 80,-287 L 80,-332 L 961,-332 Z"></path>
+        <path id="mbR1-MathBlocks_Math_E-147" d="M 282,140 L 251,157 C 201,80 157,36 130,36C 120,36 113,45 113,57C 113,67 117,85 125,113L 231,470 L 39,455 L 35,419 L 59,419 C 100,419 116,410 116,388C 116,379 113,366 107,344L 49,149 C 31,86 27,70 27,48C 27,13 57,-14 96,-14C 139,-14 180,9 220,55C 238,75 254,97 282,140ZM 270,610 C 270,637 248,659 221,659C 194,659 172,637 172,610C 172,583 194,561 221,561C 248,561 270,583 270,610Z"></path>
+        <path id="mbR1-MathBlocks_Math_E-29" d="M 700,325 L 700,395 L 80,395 L 80,325 ZM 700,125 L 700,195 L 80,195 L 80,125 Z"></path>
+        <path id="mbR1-MathBlocks_Math_E-17" d="M 496,0 L 496,47 L 441,47 C 388,47 366,51 358,61C 351,68 351,68 351,123L 351,536 C 351,585 353,633 358,704L 322,704 C 288,663 196,630 104,630L 104,587 L 192,587 C 250,587 254,583 254,524L 254,94 C 254,52 245,47 165,47L 100,47 L 100,0 Z"></path>
+        <path id="mbR1-MathBlocks_Math_E-18" d="M 505,216 L 461,216 L 451,165 C 438,101 430,94 368,94L 144,94 C 213,166 236,187 300,237C 390,307 431,342 453,372C 485,415 501,461 501,509C 501,622 406,704 276,704C 149,704 51,622 51,516C 51,453 83,410 131,410C 168,410 193,435 193,471C 193,496 179,519 157,528C 120,544 118,545 118,558C 118,609 181,661 256,661C 338,661 388,610 388,526C 388,452 353,385 270,297L 133,151 C 97,109 79,86 35,28L 35,0 L 486,0 Z"></path>
+    </defs>
+    <g fill="currentColor" stroke="none" transform="translate(0,0.381)">
+        <g transform="translate(0,79.527)" id="14">
+            <g transform="translate(0,0)" id="6">
+                <g transform="translate(24.44,-57.813)" id="8">
+                    <use id="5" aria-hidden="true" href="#mbR1-MathBlocks_Math_E-134" transform="translate(0,0) scale(0.046200000000000005,-0.046200000000000005)"></use>
+                </g>
+                <g transform="translate(0,0)">
+                    <use id="0" aria-hidden="true" href="#mbR1-MathBlocks_Math_E-131149" transform="translate(5.584,0) scale(0.06,-0.06)"></use>
+                </g>
+                <g transform="translate(0,56.445)" id="7">
+                    <use id="1" aria-hidden="true" href="#mbR1-MathBlocks_Math_E-147" transform="translate(0,0) scale(0.046200000000000005,-0.046200000000000005)"></use>
+                    <use id="2" aria-hidden="true" href="#mbR1-MathBlocks_Math_E-29" transform="translate(15.385,0) scale(0.046200000000000005,-0.046200000000000005)"></use>
+                    <use id="3" aria-hidden="true" href="#mbR1-MathBlocks_Math_E-17" transform="translate(51.421,0) scale(0.046200000000000005,-0.046200000000000005)"></use>
+                </g>
+            </g>
+            <use id="9" aria-hidden="true" href="#mbR1-MathBlocks_Math_E-147" transform="translate(77.108,0) scale(0.06,-0.06)"></use>
+            <g transform="translate(97.088,0)" id="11">
+                <g transform="translate(0,-25.2)" id="12">
+                    <use id="10" aria-hidden="true" href="#mbR1-MathBlocks_Math_E-18" transform="translate(0,0) scale(0.046200000000000005,-0.046200000000000005)"></use>
+                </g>
+            </g>
+        </g>
+    </g>
+</svg>
