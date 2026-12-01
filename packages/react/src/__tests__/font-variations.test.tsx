@@ -26,19 +26,23 @@ import type { MathEditorHandle } from '../editor-handle';
 
 // jsdom doesn't run CSS transitions, which style-observer relies on, so a fake
 // stands in for it. Tests call `observers[i].callback` to report a change.
+type FakeRecord = { readonly target: Element };
 type FakeObserver = {
-  readonly callback: (records: readonly unknown[]) => void;
+  readonly callback: (records: readonly FakeRecord[]) => void;
   readonly observed: Set<Element>;
 };
 const observers = vi.hoisted((): FakeObserver[] => []);
+// The order in which probes are observed and computed styles are read.
+const events = vi.hoisted((): string[] => []);
 vi.mock('style-observer', () => ({
   default: class {
     readonly observer: FakeObserver;
-    constructor(callback: (records: readonly unknown[]) => void) {
+    constructor(callback: (records: readonly FakeRecord[]) => void) {
       this.observer = { callback, observed: new Set() };
       observers.push(this.observer);
     }
     observe(target: Element): void {
+      events.push('observe');
       this.observer.observed.add(target);
     }
     unobserve(target: Element): void {
@@ -69,11 +73,13 @@ let reads = 0;
 
 beforeEach(() => {
   observers.length = 0;
+  events.length = 0;
   cssValue = 'normal';
   const original = window.getComputedStyle.bind(window);
   reads = 0;
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
     reads++;
+    events.push('read');
     const style = original(element, pseudo);
     return new Proxy(style, {
       get: (target, key) =>
@@ -206,7 +212,13 @@ describe('MathRenderer', () => {
 
     cssValue = '"wght" 600';
     const calls = reads;
-    act(() => observer.callback([{}, {}, {}]));
+    act(() =>
+      observer.callback([
+        { target: probe },
+        { target: probe },
+        { target: probe },
+      ]),
+    );
     expect(drawsAt(container)).toBe('wght600');
     expect(reads - calls).toBe(1);
 
@@ -214,8 +226,30 @@ describe('MathRenderer', () => {
     expect(observer.observed.size).toBe(0);
     // A callback that was already on its way does nothing.
     const before = reads;
-    expect(() => observer.callback([{}])).not.toThrow();
+    expect(() => observer.callback([{ target: probe }])).not.toThrow();
     expect(reads).toBe(before);
+  });
+
+  test('shares one observer, observing every probe before reading any', async () => {
+    const { container } = render(
+      <>
+        <div>{renderer()}</div>
+        <div>{renderer()}</div>
+      </>,
+    );
+    await waitFor(() => expect(observers[0]?.observed.size).toBe(2));
+    expect(observers).toHaveLength(1);
+    const [observer] = observers;
+    const reading = events.slice(events.indexOf('observe'));
+    expect(reading).toEqual(['observe', 'observe', 'read', 'read']);
+
+    // A change reaches only the renderer whose probe changed.
+    cssValue = '"wght" 600';
+    const [first] = observer.observed;
+    act(() => observer.callback([{ target: first }]));
+    const [a, b] = container.querySelectorAll<HTMLElement>(':scope > div');
+    expect(drawsAt(a)).toBe('wght600');
+    expect(drawsAt(b)).toBe('Regular');
   });
 
   test("doesn't start observing if it unmounts before style-observer loads", async () => {

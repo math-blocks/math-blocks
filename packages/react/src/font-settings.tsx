@@ -54,9 +54,12 @@ export const parseFontVariationSettings = (
   return result;
 };
 
-/** Reads the font settings that apply to `element` from its computed style. */
-export const readFontSettings = (element: Element): FontSettings => {
-  const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+/**
+ * Reads the font settings that apply to `element` from its computed style.
+ * Without an element, there are none.
+ */
+export const readFontSettings = (element: Element | null): FontSettings => {
+  const style = element?.ownerDocument.defaultView?.getComputedStyle(element);
   return {
     fontVariations: parseFontVariationSettings(
       style?.getPropertyValue('font-variation-settings') ?? '',
@@ -101,6 +104,72 @@ const PROBE_STYLE: React.CSSProperties = {
   pointerEvents: 'none',
 };
 
+// One StyleObserver watches every component's probe. Components that mount
+// together start being watched together: all their probes are observed,
+// which sets a transition on each, before any is read, so the browser works
+// out styles once rather than once per component.
+type StyleObserverClass = typeof import('style-observer').default;
+// Each probe's way of reading its settings again.
+const watched = new Map<Element, () => void>();
+// Probes to start observing once style-observer has loaded.
+const pending = new Set<Element>();
+let observer: InstanceType<StyleObserverClass> | null = null;
+let loading: Promise<StyleObserverClass | null> | null = null;
+
+const startObserving = (StyleObserver: StyleObserverClass | null): void => {
+  if (!StyleObserver || pending.size === 0) {
+    return;
+  }
+  // It calls back once for each batch of changes, with a record for each
+  // changed property of each probe.
+  observer ??= new StyleObserver((records) => {
+    new Set(records.map((record) => record.target)).forEach((target) =>
+      watched.get(target)?.(),
+    );
+  });
+  const probes = [...pending];
+  pending.clear();
+  for (const probe of probes) {
+    observer.observe(probe, WATCHED_PROPERTIES);
+  }
+  // Catch anything that changed while it loaded.
+  for (const probe of probes) {
+    watched.get(probe)?.();
+  }
+};
+
+/**
+ * Watches `probe`, calling `refresh` when its settings change, and returns a
+ * function to stop.
+ */
+const watch = (probe: Element, refresh: () => void): (() => void) => {
+  watched.set(probe, refresh);
+  pending.add(probe);
+  // style-observer is loaded only once a component mounts in a browser:
+  // importing it changes the document (it registers a CSS property and adds
+  // elements to test for browser bugs), and most pages never need it.
+  // Without it, settings are still read at the other times listed in
+  // useFontSettings' docs.
+  loading ??= import('style-observer').then(
+    (module) => module.default,
+    () => null,
+  );
+  loading.then(startObserving).catch(() => {
+    // style-observer can't run in this browser, e.g. without
+    // IntersectionObserver.
+  });
+  return () => {
+    watched.delete(probe);
+    // It may unmount before style-observer loads.
+    if (!pending.delete(probe)) {
+      observer?.unobserve(probe, WATCHED_PROPERTIES);
+    }
+    if (watched.size === 0) {
+      observer = null;
+    }
+  };
+};
+
 type FontSettingsResult = {
   // The `fontVariations` to typeset with: the prop's values, then CSS's for
   // axes the prop leaves out.
@@ -135,12 +204,9 @@ export const useFontSettings = (
   const [fromCss, setFromCss] = React.useState(NO_VALUES);
 
   const refresh = React.useCallback((): void => {
-    const probe = probeRef.current;
-    // An observer can still call back just after the component unmounts.
-    if (!probe) {
-      return;
-    }
-    const { fontVariations } = readFontSettings(probe);
+    // It's only called while the component is mounted, when the probe is
+    // rendered: watch and refreshFontSettings drop it when it unmounts.
+    const { fontVariations } = readFontSettings(probeRef.current);
     setFromCss((current) =>
       sameValues(current, fontVariations) ? current : fontVariations,
     );
@@ -156,33 +222,9 @@ export const useFontSettings = (
     };
   }, [refresh]);
 
-  // style-observer is loaded only once a component mounts in a browser:
-  // importing it changes the document (it registers a CSS property and adds
-  // elements to test for browser bugs), and most pages never need it.
   React.useEffect(() => {
-    let stop: (() => void) | undefined;
-    let unmounted = false;
-    import('style-observer')
-      .then(({ default: StyleObserver }) => {
-        const probe = probeRef.current;
-        // The component may have unmounted while it loaded.
-        if (unmounted || !probe) {
-          return;
-        }
-        // It calls back once for each batch of changes.
-        const observer = new StyleObserver(refresh);
-        observer.observe(probe, WATCHED_PROPERTIES);
-        stop = () => observer.unobserve(probe, WATCHED_PROPERTIES);
-        // Catch anything that changed while it loaded.
-        refresh();
-      })
-      .catch(() => {
-        // Without it, settings are still read at the other times above.
-      });
-    return () => {
-      unmounted = true;
-      stop?.();
-    };
+    const probe = probeRef.current;
+    return probe ? watch(probe, refresh) : undefined;
   }, [refresh]);
 
   const fontVariations = React.useMemo(
