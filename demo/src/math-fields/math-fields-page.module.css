@@ -1,0 +1,176 @@
+.body {
+  flex-grow: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 32px 24px 48px 48px;
+}
+
+.main {
+  flex: 999 1 640px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* The keypad stays in view while the page scrolls. */
+.keypad {
+  flex: 0 0 auto;
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 860px;
+}
+
+.heading {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.lede {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.example {
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.exampleHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kicker,
+.groupTitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.exampleTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.prompt {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+.primary,
+.secondary {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.primary {
+  border: none;
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.secondary {
+  border: 1px solid var(--field);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.sentence {
+  margin: 0;
+  font-size: 17px;
+  line-height: 2.6;
+}
+
+.note {
+  margin: 0;
+  max-width: 320px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.reference {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 12px;
+}
+
+.referenceTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.groupTitle {
+  margin-top: 16px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 28px 32px;
+  align-items: start;
+}
+
+.specimen {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.specimenTitle {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.caption {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}

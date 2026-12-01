@@ -71,6 +71,7 @@ const PAGES = [
   { path: '/opentype-demo', heading: null, drawsMath: true },
   { path: '/svg', heading: 'Hello, world (SVG)', drawsMath: false },
   { path: '/narrow-editor', heading: 'Narrow editors', drawsMath: true },
+  { path: '/math-fields', heading: 'Math fields', drawsMath: true },
 ];
 
 for (const { path, heading, drawsMath } of PAGES) {
@@ -1145,4 +1146,70 @@ test.describe('editor-api', () => {
     await expect(tex).toHaveText('x');
     expect(errors).toEqual([]);
   });
+});
+
+test.describe('math fields', () => {
+  test('checking answers marks each field correct or not', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/math-fields');
+    const roots = page
+      .getByRole('group', { name: 'Roots', exact: true })
+      .getByRole('textbox')
+      .filter({ has: page.locator('svg') });
+    await expect(roots).toBeVisible();
+
+    await roots.click();
+    await page.keyboard.type('x=3,2');
+    await page.getByRole('button', { name: 'Check answers' }).click();
+
+    // The roots are right; the formula, left empty, isn't.
+    await expect(
+      page
+        .getByRole('group', { name: 'Roots', exact: true })
+        .getByText('Correct'),
+    ).toBeVisible();
+    await expect(page.getByText('Not quite.')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('an invalid expression is flagged once focus leaves the field', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/math-fields');
+    const formula = page
+      .getByRole('group', { name: 'Formula', exact: true })
+      .getByRole('textbox')
+      .filter({ has: page.locator('svg') });
+
+    const message = page.getByText('isn’t a complete expression');
+    // Only the reference's Invalid example shows it at first.
+    await expect(message).toHaveCount(1);
+
+    await formula.click();
+    // An equation with nothing after the equals sign. (A bracket can't be
+    // left open here: typing '(' inserts a pair.)
+    await page.keyboard.type('x=');
+    // Not while typing, but once focus moves on.
+    await expect(message).toHaveCount(1);
+    await page.getByRole('heading', { name: 'Field reference' }).click();
+    await expect(message).toHaveCount(2);
+    expect(errors).toEqual([]);
+  });
+});
+
+test('the theme picked on one demo page is kept on the others', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('#/math-fields');
+  await page.getByRole('button', { name: 'Dark', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-demo-theme', 'dark');
+
+  await page.getByRole('link', { name: 'Editor', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Editor', level: 1 }),
+  ).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-demo-theme', 'dark');
+  expect(errors).toEqual([]);
 });

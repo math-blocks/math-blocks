@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { Link } from 'react-router-dom';
 
 import {
   MathEditor,
@@ -13,9 +12,10 @@ import type { Font } from '@math-blocks/opentype';
 
 import { FONTS, useFont } from '../shared/fonts';
 import Chevron from '../components/chevron';
+import DemoPage from '../components/demo-page';
+import pageStyles from '../components/demo-page.module.css';
 import Segmented from '../components/segmented';
 import Slider from '../components/slider';
-import ThemeControl, { useTheme } from '../components/theme-control';
 import controls from '../components/controls.module.css';
 
 import { examples } from './examples';
@@ -84,8 +84,6 @@ const EditorPage: React.FunctionComponent = () => {
     readonly location: Location;
   } | null>(null);
 
-  const { theme, setTheme, systemDark, dark } = useTheme();
-
   if (!fontData) {
     return null;
   }
@@ -101,23 +99,10 @@ const EditorPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      {/* data-theme sets MathKeypad's theme to match. */}
-      <div className={styles.page} data-theme={dark ? 'dark' : 'light'}>
-        <header className={styles.header}>
-          <Link to="/" className={styles.back}>
-            <Chevron direction="left" />
-            All demos
-          </Link>
-          <div className={styles.headerRule} />
-          <h1 className={styles.title}>Editor</h1>
-          <div className={styles.spacer} />
-          <ThemeControl
-            theme={theme}
-            systemDark={systemDark}
-            onChange={setTheme}
-          />
-        </header>
-
+      <DemoPage
+        title="Editor"
+        links={[{ to: '/math-fields', label: 'Math fields' }]}
+      >
         <div className={styles.body}>
           <div className={styles.left}>
             <div className={`${styles.card} ${styles.exampleCard}`}>
@@ -167,7 +152,7 @@ const EditorPage: React.FunctionComponent = () => {
                 <span className={styles.statusTitle}>
                   {examples[exampleIndex].name}
                 </span>
-                <span className={styles.spacer} />
+                <span className={pageStyles.spacer} />
                 <span>
                   {FONTS[fontIndex].name}
                   {/* A font with no named instances has no name to show. */}
@@ -313,7 +298,7 @@ const EditorPage: React.FunctionComponent = () => {
             </div>
           </aside>
         </div>
-      </div>
+      </DemoPage>
     </FontDataContext.Provider>
   );
 };
