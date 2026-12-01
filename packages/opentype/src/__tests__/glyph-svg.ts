@@ -127,7 +127,9 @@ const splitIntoColumns = (
  * labels, are in font units, like everything else. With `columns`, the rows
  * are split, in order, into that many columns of about the same height,
  * side by side, which keeps a file with many rows from being too tall to
- * read when GitHub shows it.
+ * read when GitHub shows it. With `pixelsPerUnit`, the SVG gets a width and
+ * height in pixels, that many per font unit. Without them, GitHub draws an
+ * SVG at a small default size, whatever its viewBox.
  */
 export const glyphRowsToSvg = (
   rows: readonly GlyphRow[],
@@ -135,7 +137,13 @@ export const glyphRowsToSvg = (
     labelWidth,
     fontSize,
     columns = 1,
-  }: { labelWidth: number; fontSize: number; columns?: number },
+    pixelsPerUnit,
+  }: {
+    labelWidth: number;
+    fontSize: number;
+    columns?: number;
+    pixelsPerUnit?: number;
+  },
 ): string => {
   const options = { labelWidth, fontSize };
   const heights = rows.map((row) => layoutRow(row, 0, 0, options).bottom);
@@ -158,8 +166,12 @@ export const glyphRowsToSvg = (
     left = right + 4 * GAP;
   }
   const viewBox = `0 0 ${format(width)} ${format(bottom)}`;
+  const size =
+    pixelsPerUnit === undefined
+      ? ''
+      : ` width="${Math.ceil(width * pixelsPerUnit)}" height="${Math.ceil(bottom * pixelsPerUnit)}"`;
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" style="background:white">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"${size} style="background:white">`,
     `  <style>text { font-family: sans-serif; fill: #666; }</style>`,
     ...parts,
     '</svg>',

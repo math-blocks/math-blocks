@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 31687 10621" style="background:white">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 31687 10621" width="2028" height="680" style="background:white">
   <style>text { font-family: sans-serif; fill: #666; }</style>
   <text x="100" y="788" font-size="150">base: digits</text>
   <path d="M3051 458C3051 253 2960 112 2829 112C2774 112 2732 129 2695 164C2637 220 2599 335 2599 452C2599 561 2632 678 2679 734C2716 778 2767 802 2825 802C2876 802 2919 785 2955 750C3013 695 3051 579 3051 458ZM2955 460C2955 669 2911 776 2825 776C2739 776 2695 669 2695 461C2695 249 2740 138 2826 138C2910 138 2955 251 2955 460Z"/>

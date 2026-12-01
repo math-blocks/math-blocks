@@ -121,7 +121,13 @@ describe('SVG snapshots of glyph specimens', () => {
     const labelWidth =
       Math.max(...rows.map((row) => row.label.length)) * fontSize * 0.55;
     await expect(
-      glyphRowsToSvg(rows, { labelWidth, fontSize, columns: 3 }),
+      glyphRowsToSvg(rows, {
+        labelWidth,
+        fontSize,
+        columns: 3,
+        // 64 pixels per em.
+        pixelsPerUnit: 64 / font.head.unitsPerEm,
+      }),
     ).toMatchFileSnapshot(`__snapshots__/specimen-${subset}.svg`);
   });
 });
