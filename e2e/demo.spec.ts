@@ -283,8 +283,9 @@ test.describe('editor', () => {
     // in the editor on mousedown, so the editor stays focused and keeps
     // drawing its cursor.
     const tab = (name: string): Locator => page.getByRole('tab', { name });
+    // Keys on the keypad's open tab.
     const key = (name: string): Locator =>
-      page.getByRole('button', { name, exact: true });
+      page.getByRole('tabpanel').getByRole('button', { name, exact: true });
     for (const button of [
       tab('Greek letters'),
       key('pi'),
