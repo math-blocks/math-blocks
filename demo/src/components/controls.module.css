@@ -1,7 +1,7 @@
 /*
  * General controls for the demo pages: labelled fields, sliders, segmented
  * buttons and the theme control. They use the color variables the page sets
- * (see editor/editor-page.module.css).
+ * (see demo-page.module.css).
  */
 
 /* A row of two or three buttons, one of them pressed, such as the theme or
