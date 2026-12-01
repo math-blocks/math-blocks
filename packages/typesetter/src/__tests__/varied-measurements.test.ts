@@ -3,7 +3,7 @@ import path from 'path';
 import { Blob } from 'buffer';
 
 import { getFontData, parse } from '@math-blocks/opentype';
-import type { Font } from '@math-blocks/opentype';
+import type { Font, Path } from '@math-blocks/opentype';
 import type { Mutable } from 'utility-types';
 
 import { MathStyle, RenderMode } from '../enums';
@@ -13,6 +13,8 @@ import { chooseAccentVariant } from '../typesetters/accent';
 import { getAdvanceChange, layoutVariedAssembly } from '../varied-measurements';
 
 import type { AssemblyLayout, GlyphAssembly } from '../glyph-assembly';
+import { pictureGridToSvg } from './glyph-grid-svg';
+import type { Picture } from './glyph-grid-svg';
 import type { Context, HBox } from '../types';
 
 const ASSETS = path.join(__dirname, '../../../../assets');
@@ -213,5 +215,126 @@ describe('chooseAccentVariant in a variable font', () => {
     expect(chooseAccentVariant(thin, hat, variants, 1450, fontSize)).toBe(
       variants[1].variantGlyph,
     );
+  });
+});
+
+// Pictures of what layoutVariedAssembly and chooseAccentVariant fix, as SVG
+// files that GitHub shows as images.
+describe('snapshots', () => {
+  const headings = ['Thin (default)', "Black, MATH's numbers", 'Black'];
+  const labelWidth = 2000;
+  const fontSize = 300;
+
+  // Each part is half transparent, so a joint's overlap shows as a dark band.
+  // Red lines mark the target height: an assembly laid out with MATH's
+  // numbers at Black overshoots it, and its joints overlap unevenly.
+  test('delimiter assemblies', async () => {
+    const thin = pennstander.atLocation(THIN);
+    const black = pennstander.atLocation(BLACK);
+    const { minConnectorOverlap } = black.math.variants;
+    const picture = (
+      font: Font,
+      layout: AssemblyLayout,
+      target: number,
+    ): Picture => {
+      // Where the ink starts, so that the guides frame the target height.
+      const bottom =
+        font.getGlyphMetrics(layout.glyphIDs[0]).bearingY -
+        font.getGlyphMetrics(layout.glyphIDs[0]).height;
+      return {
+        paths: layout.glyphIDs.map((glyphID, i) => ({
+          path: font.getGlyph(glyphID).path,
+          x: 0,
+          y: layout.offsets[i] - bottom,
+        })),
+        guides: [0, target],
+      };
+    };
+    const rows = (
+      [
+        ['(', 12000],
+        ['{', 6000],
+        ['[', 6000],
+        ['∫', 6000],
+      ] as const
+    ).map(([char, target]) => {
+      const assembly = assemblyOf(black, char);
+      return {
+        label: char,
+        pictures: [
+          picture(thin, layoutVariedAssembly(assembly, thin, target), target),
+          picture(
+            black,
+            layoutAssembly(assembly, minConnectorOverlap, target),
+            target,
+          ),
+          picture(black, layoutVariedAssembly(assembly, black, target), target),
+        ],
+      };
+    });
+    await expect(
+      pictureGridToSvg(headings, rows, { labelWidth, fontSize }),
+    ).toMatchFileSnapshot('__snapshots__/varied-assemblies.svg');
+  });
+
+  // A bar as wide as the base, with the chosen hat centred over it. With
+  // MATH's numbers at Black, the hat over a base 1,450 units wide is wider
+  // than its base.
+  test('accent variants', async () => {
+    const thin = pennstander.atLocation(THIN);
+    const black = pennstander.atLocation(BLACK);
+    const { unitsPerEm } = black.head;
+    const hat = black.getGlyphID('̂');
+    const variants =
+      black.math.variants.getHorizGlyphConstruction(hat)
+        ?.mathGlyphVariantRecords ?? [];
+    const picture = (font: Font, glyphID: number, width: number): Picture => {
+      const bar: Path = [
+        { type: 'M', x: 0, y: 0 },
+        { type: 'L', x: width, y: 0 },
+        { type: 'L', x: width, y: 100 },
+        { type: 'L', x: 0, y: 100 },
+        { type: 'Z' },
+      ];
+      const { advance } = font.getGlyphMetrics(glyphID);
+      return {
+        paths: [
+          { path: bar, x: 0, y: 0 },
+          {
+            path: font.getGlyph(glyphID).path,
+            x: (width - advance) / 2,
+            y: -500,
+          },
+        ],
+        guides: [],
+      };
+    };
+    // Bases about as wide as the hat's second and third variants, where
+    // MATH's numbers and the outlines at Black can disagree about which fits.
+    const rows = [1100, 1450, 1900].map((width) => ({
+      label: `base ${width}`,
+      pictures: [
+        picture(
+          thin,
+          chooseAccentVariant(thin, hat, variants, width, unitsPerEm),
+          width,
+        ),
+        // At the default location, chooseAccentVariant uses MATH's own
+        // numbers: the choice it made before it measured varied glyphs.
+        picture(
+          black,
+          chooseAccentVariant(thin, hat, variants, width, unitsPerEm),
+          width,
+        ),
+        picture(
+          black,
+          chooseAccentVariant(black, hat, variants, width, unitsPerEm),
+          width,
+        ),
+      ],
+    }));
+    await expect(
+      pictureGridToSvg(headings, rows, { labelWidth, fontSize }),
+    ).toMatchFileSnapshot('__snapshots__/varied-accents.svg');
   });
 });
