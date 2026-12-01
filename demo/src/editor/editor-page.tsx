@@ -12,6 +12,11 @@ import { RadicalDegreeAlgorithm } from '@math-blocks/typesetter';
 import type { Font } from '@math-blocks/opentype';
 
 import { FONTS, useFont } from '../shared/fonts';
+import Chevron from '../components/chevron';
+import Segmented from '../components/segmented';
+import Slider from '../components/slider';
+import ThemeControl, { useTheme } from '../components/theme-control';
+import controls from '../components/controls.module.css';
 
 import { examples } from './examples';
 import VariationAxes from './variation-axes';
@@ -19,210 +24,6 @@ import type { Location } from './variation-axes';
 import styles from './editor-page.module.css';
 
 const initialExample = 1;
-
-// Theme
-
-type Theme = 'system' | 'light' | 'dark';
-
-const THEME_KEY = 'math-blocks-editor-demo-theme';
-
-const readTheme = (): Theme => {
-  try {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved === 'light' || saved === 'dark' || saved === 'system') {
-      return saved;
-    }
-  } catch {
-    // Storage can be unavailable, e.g. in a private window.
-  }
-  return 'system';
-};
-
-// Whether the system asks for dark mode, kept up to date as it changes.
-const useSystemDark = (): boolean => {
-  const query = '(prefers-color-scheme: dark)';
-  const [dark, setDark] = React.useState(
-    () => typeof window !== 'undefined' && window.matchMedia?.(query).matches,
-  );
-  React.useEffect(() => {
-    const media = window.matchMedia?.(query);
-    if (!media) {
-      return;
-    }
-    const onChange = (e: MediaQueryListEvent): void => setDark(e.matches);
-    setDark(media.matches);
-    media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
-  }, []);
-  return dark;
-};
-
-const ThemeControl: React.FunctionComponent<{
-  readonly theme: Theme;
-  readonly systemDark: boolean;
-  readonly onChange: (theme: Theme) => void;
-}> = ({ theme, systemDark, onChange }) => {
-  const systemLabel = `Match system (currently ${systemDark ? 'dark' : 'light'})`;
-  return (
-    <div
-      role="group"
-      aria-label="Theme"
-      className={`${styles.segmented} ${styles.themeControl}`}
-    >
-      <button
-        type="button"
-        aria-label={systemLabel}
-        title={systemLabel}
-        aria-pressed={theme === 'system'}
-        onClick={() => onChange('system')}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <rect x="3" y="4" width="18" height="12" rx="2" />
-          <path d="M8 20h8M12 16v4" />
-        </svg>
-      </button>
-      <button
-        type="button"
-        aria-label="Light"
-        title="Light"
-        aria-pressed={theme === 'light'}
-        onClick={() => onChange('light')}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
-        </svg>
-      </button>
-      <button
-        type="button"
-        aria-label="Dark"
-        title="Dark"
-        aria-pressed={theme === 'dark'}
-        onClick={() => onChange('dark')}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
-        </svg>
-      </button>
-    </div>
-  );
-};
-
-// Controls
-
-const Chevron: React.FunctionComponent<{
-  readonly direction: 'left' | 'right';
-}> = ({ direction }) => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d={direction === 'left' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} />
-  </svg>
-);
-
-// Two or three options, one of them chosen, as a row of buttons.
-function Segmented<T extends string | number>(props: {
-  readonly label: string;
-  readonly options: readonly { readonly value: T; readonly label: string }[];
-  readonly value: T;
-  readonly onChange: (value: T) => void;
-}): React.ReactElement {
-  const id = React.useId();
-  return (
-    <div className={styles.field}>
-      <span id={id} className={styles.label}>
-        {props.label}
-      </span>
-      <div role="group" aria-labelledby={id} className={styles.segmented}>
-        {props.options.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={option.value === props.value}
-            onClick={() => props.onChange(option.value)}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-const Slider: React.FunctionComponent<{
-  readonly id: string;
-  readonly label: string;
-  readonly min: number;
-  readonly max: number;
-  readonly step: number;
-  readonly value: number;
-  readonly valueLabel: string;
-  readonly ends: readonly string[];
-  readonly onChange: (value: number) => void;
-}> = (props) => (
-  <div className={styles.field}>
-    <div className={styles.fieldHeader}>
-      <label htmlFor={props.id} className={styles.label}>
-        {props.label}
-      </label>
-      <output htmlFor={props.id} className={styles.value}>
-        {props.valueLabel}
-      </output>
-    </div>
-    <input
-      id={props.id}
-      type="range"
-      className={styles.range}
-      min={props.min}
-      max={props.max}
-      step={props.step}
-      value={props.value}
-      onChange={(e) => props.onChange(Number(e.target.value))}
-    />
-    <div className={styles.rangeEnds}>
-      {props.ends.map((end) => (
-        <span key={end}>{end}</span>
-      ))}
-    </div>
-  </div>
-);
 
 // Lists the editor's keyboard shortcuts, as an app's help screen could.
 const ShortcutList: React.FunctionComponent = () => (
@@ -283,27 +84,7 @@ const EditorPage: React.FunctionComponent = () => {
     readonly location: Location;
   } | null>(null);
 
-  // The theme: the system's setting unless Light or Dark is picked, which is
-  // remembered for next time.
-  const [theme, setTheme] = React.useState<Theme>(readTheme);
-  const systemDark = useSystemDark();
-  const dark = theme === 'dark' || (theme === 'system' && systemDark);
-  const changeTheme = (next: Theme): void => {
-    setTheme(next);
-    try {
-      localStorage.setItem(THEME_KEY, next);
-    } catch {
-      // Then it's only kept until the page reloads.
-    }
-  };
-  // Sets the theme on <html>, where the page's CSS sets its colors, so that
-  // they reach <body> and the document's color scheme (e.g. scrollbars) too.
-  // A layout effect, so the first paint already has the colors.
-  React.useLayoutEffect(() => {
-    const html = document.documentElement;
-    html.setAttribute('data-editor-demo', dark ? 'dark' : 'light');
-    return () => html.removeAttribute('data-editor-demo');
-  }, [dark]);
+  const { theme, setTheme, systemDark, dark } = useTheme();
 
   if (!fontData) {
     return null;
@@ -333,7 +114,7 @@ const EditorPage: React.FunctionComponent = () => {
           <ThemeControl
             theme={theme}
             systemDark={systemDark}
-            onChange={changeTheme}
+            onChange={setTheme}
           />
         </header>
 
@@ -431,8 +212,8 @@ const EditorPage: React.FunctionComponent = () => {
             <div className={styles.settingsBody}>
               <section className={styles.section}>
                 <h3 className={styles.sectionTitle}>Font</h3>
-                <div className={styles.field}>
-                  <label htmlFor="typeface" className={styles.label}>
+                <div className={controls.field}>
+                  <label htmlFor="typeface" className={controls.label}>
                     Typeface
                   </label>
                   <select
@@ -510,7 +291,7 @@ const EditorPage: React.FunctionComponent = () => {
                 <h3 className={styles.sectionTitle}>Debug</h3>
                 <div className={styles.switchRow}>
                   <div className={styles.switchText}>
-                    <span id="hitboxes-label" className={styles.label}>
+                    <span id="hitboxes-label" className={controls.label}>
                       Show hitboxes
                     </span>
                     <span className={styles.description}>
