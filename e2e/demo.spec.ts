@@ -72,6 +72,7 @@ const PAGES = [
   { path: '/svg', heading: 'Hello, world (SVG)', drawsMath: false },
   { path: '/narrow-editor', heading: 'Narrow editors', drawsMath: true },
   { path: '/math-fields', heading: 'Math fields', drawsMath: true },
+  { path: '/math-renderer', heading: 'Math renderer', drawsMath: true },
 ];
 
 for (const { path, heading, drawsMath } of PAGES) {
