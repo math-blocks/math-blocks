@@ -1,3 +1,4 @@
+import { NodeType } from '../../../shared-types';
 import * as b from '../../../char/builders';
 
 import { toEqualEditorNode } from '../../../test-util';
@@ -120,6 +121,39 @@ describe('matrix', () => {
         ]),
       );
     });
+
+    test.each([
+      [0, 3, 1, 3],
+      [-2, 2, 1, 2],
+      [2.7, 1.2, 2, 1],
+    ])(
+      'rows: %d, columns: %d inserts a %dx%d matrix',
+      (rows, columns, rowCount, colCount) => {
+        const state: State = {
+          row: b.row([]),
+          selection: SelectionUtils.makeSelection([], 0),
+          selecting: false,
+        };
+        const action: Action = {
+          type: 'InsertMatrix',
+          delimiters: 'brackets',
+          rows,
+          columns,
+        };
+
+        // Act
+        const newState = reducer(state, action);
+
+        // Assert
+        const matrix = newState.row.children[0];
+        if (matrix.type !== NodeType.Table) {
+          throw new Error('Expected a matrix');
+        }
+        expect(matrix.rowCount).toBe(rowCount);
+        expect(matrix.colCount).toBe(colCount);
+        expect(matrix.children).toHaveLength(rowCount * colCount);
+      },
+    );
 
     test("no selection, delimiters: 'parens'", () => {
       const state: State = {
