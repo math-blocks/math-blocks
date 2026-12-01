@@ -10,6 +10,7 @@ import { print } from '@math-blocks/tex';
 
 import { FONTS, useFont } from '../shared/fonts';
 
+import classes from './editor-api-page.module.css';
 import { QUADRATIC_STEPS } from './quadratic-script';
 import type { Step } from './quadratic-script';
 
@@ -33,12 +34,6 @@ const styles = {
   code: {
     fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
     fontSize: 14,
-  },
-  current: {
-    background: '#fff6d6',
-  },
-  note: {
-    color: '#555',
   },
 } satisfies Record<string, React.CSSProperties>;
 
@@ -172,12 +167,12 @@ editor.current.insert('x');`}
           </span>
         </div>
 
-        <p data-testid="last-call" style={styles.current}>
+        <p data-testid="last-call" className={classes.current}>
           Ran:{' '}
           {lastStep ? (
             <>
               <code style={styles.code}>{lastStep.code}</code>{' '}
-              <span style={styles.note}>{lastStep.note}</span>
+              <span className={classes.note}>{lastStep.note}</span>
             </>
           ) : (
             'nothing yet.'
@@ -188,7 +183,7 @@ editor.current.insert('x');`}
           {nextStep ? (
             <>
               <code style={styles.code}>{nextStep.code}</code>{' '}
-              <span style={styles.note}>{nextStep.note}</span>
+              <span className={classes.note}>{nextStep.note}</span>
             </>
           ) : (
             'nothing, the formula is done.'
