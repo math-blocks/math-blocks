@@ -86,6 +86,13 @@ export type Font = {
    */
   readonly location: Readonly<Record<string, number>>;
   /**
+   * A location is a point in a variable font's design space: a value for
+   * each of its axes, by axis tag, such as `{ wght: 700, MLNT: -7.5 }`. The
+   * values are user coordinates, in each axis's own units and range as
+   * `variationAxes` lists them, not the normalized -1 to 1 coordinates that
+   * the font's variation tables use. A named instance, such as "Bold", is a
+   * location the font gives a name to (see `namedInstances`).
+   *
    * Returns this font at a location given in user coordinates by axis tag,
    * e.g. `{ wght: 700 }`. Axes it leaves out take the default location's
    * values (see `location`), values outside an axis's range are clamped to
