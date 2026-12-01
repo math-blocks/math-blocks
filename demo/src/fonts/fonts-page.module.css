@@ -1,0 +1,316 @@
+.main {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1440px;
+  padding: 32px 48px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 900px;
+}
+
+.heading {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.lede {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.loading {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Gallery */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.galleryHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.galleryTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.fontCard {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.fontHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.fontName {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fontName h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.fontName span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.specimen {
+  height: 120px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.sentence {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tags span {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.compare {
+  border-style: dashed;
+}
+
+.compareRows {
+  display: flex;
+  flex-direction: column;
+}
+
+.compareRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.compareRow > span:first-child {
+  width: 90px;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Features */
+
+.feature {
+  display: grid;
+  grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .feature {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+.featureText {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.featureText p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.kicker {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.featureTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.code {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.featureCard {
+  padding: 24px 28px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.divider {
+  height: 1px;
+  background: var(--divider);
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 24px;
+}
+
+.example {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.exampleMath {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.example figcaption {
+  max-width: 220px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+  text-align: center;
+}
+
+.prose {
+  margin: 0;
+  max-width: 360px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 17px;
+  line-height: 1.8;
+}
+
+.centered {
+  display: flex;
+  justify-content: center;
+}
+
+/* Constant-height rows */
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.rowsRow {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.rowsLabel {
+  width: 70px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.line {
+  line-height: 1;
+}
+
+.bounds {
+  margin-right: 32px;
+}
+
+/* The rendered math's own box, which is the row's bounds. */
+.bounds svg {
+  outline: 1.5px dashed var(--accent);
+}
+
+/* Loading */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--chip);
+  font-size: 12px;
+}

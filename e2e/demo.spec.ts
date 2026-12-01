@@ -73,6 +73,7 @@ const PAGES = [
   { path: '/narrow-editor', heading: 'Narrow editors', drawsMath: true },
   { path: '/math-fields', heading: 'Math fields', drawsMath: true },
   { path: '/math-renderer', heading: 'Math renderer', drawsMath: true },
+  { path: '/fonts', heading: 'Fonts', drawsMath: true },
 ];
 
 for (const { path, heading, drawsMath } of PAGES) {
