@@ -15,3 +15,6 @@ export type {
   ShortcutPlatform,
   ShortcutsConfig,
 } from './shortcuts';
+export type { MathEditorHandle } from './editor-handle';
+export { getFocusedEditor } from './focused-editor';
+export type { EditorCommand } from './commands';

@@ -19,9 +19,10 @@ import {
   selectionToClipboard,
   writeToClipboard,
 } from './clipboard';
+import { createEditorHandle } from './editor-handle';
+import { registerEditor } from './focused-editor';
+import type { MathEditorHandle } from './editor-handle';
 import { useSelectionColor } from './native-selection';
-
-import type { EditingEvent } from './math-keypad';
 
 const { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } =
   React;
@@ -92,7 +93,6 @@ type Props = {
   readonly shortcuts?: ShortcutsConfig;
 };
 
-const reducer = Editor.getReducer(macros);
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
 
 const keydownToAction = (e: KeyboardEvent): Editor.Action | null => {
@@ -115,14 +115,6 @@ const keydownToAction = (e: KeyboardEvent): Editor.Action | null => {
     return null;
   }
   switch (key) {
-    case '(':
-    case ')':
-    case '[':
-    case ']':
-    case '{':
-    case '}':
-    case '|':
-      return { type: 'Parens', char: key };
     case 'ArrowLeft':
       return { type: 'ArrowLeft' };
     case 'ArrowRight':
@@ -141,19 +133,15 @@ const keydownToAction = (e: KeyboardEvent): Editor.Action | null => {
       return { type: 'Fraction' };
     case '\u221A':
       return { type: 'Root' };
-    case '*':
-      return { type: 'InsertChar', char: '\u00B7' };
-    case '-':
-      return { type: 'InsertChar', char: '\u2212' };
     case 'Shift':
       return { type: 'StartSelecting' };
-    case '\\':
-      return { type: 'Backslash' };
-    case ' ':
-      return { type: 'Space' };
     default: {
-      if (key.length === 1 && key.charCodeAt(0) > 32) {
-        return { type: 'InsertChar', char: key };
+      // Any other character, including \ and space, is typed the way
+      // MathEditorHandle.insert inserts it: brackets pair up, '-' becomes a
+      // minus sign, '*' a centered dot, and \ and space start and finish a
+      // command.
+      if (key.length === 1 && key.charCodeAt(0) >= 32) {
+        return Editor.charToAction(key);
       }
     }
   }
@@ -179,7 +167,10 @@ const keyupToAction = (key: string): Editor.Action | null => {
 //
 // TODO: expose other settings such as display style as props
 // TODO: add an onBlur prop
-export const MathEditor = (props: Props): React.ReactNode => {
+const MathEditorWithRef = (
+  props: Props,
+  ref: React.ForwardedRef<MathEditorHandle>,
+): React.ReactElement => {
   const memoizedState: Editor.State = useMemo(() => {
     return {
       selecting: false,
@@ -192,11 +183,10 @@ export const MathEditor = (props: Props): React.ReactNode => {
     Editor.HistoryUtils.create(memoizedState),
   );
   const state = history.present;
-  // Records a new state. Content changes become undo steps, cursor and
-  // selection changes don't (see HistoryUtils.push).
-  const setState = useCallback((newState: Editor.State): void => {
-    setHistory((history) => Editor.HistoryUtils.push(history, newState));
-  }, []);
+  // The latest history for the ref's handle, which can change it several times
+  // before the next render.
+  const historyRef = useRef(history);
+  historyRef.current = history;
   const [active, setActive] = useState<boolean>(false);
 
   const fontData = useFontData('MathEditor');
@@ -208,13 +198,45 @@ export const MathEditor = (props: Props): React.ReactNode => {
   // The <div> around the SVG, which scrolls the math sideways.
   const scrollerRef = useRef<HTMLDivElement>(null);
 
-  // Keyboard shortcuts. shortcuts.ts holds the bindings and what each one does.
+  // Every change goes through this handle: typing, shortcuts, the mouse and
+  // apps, through the ref (editor-handle.ts has the methods). So each change
+  // is applied to the latest state, recorded in the undo history and passed to
+  // onChange the same way. It reads the latest props through propsRef, so it
+  // never changes.
+  const propsRef = useRef(props);
+  propsRef.current = props;
+  const handle = useMemo(
+    () =>
+      createEditorHandle({
+        getHistory: () => historyRef.current,
+        setHistory: (newHistory) => {
+          historyRef.current = newHistory;
+          setHistory(newHistory);
+        },
+        onChange: (newState) => propsRef.current.onChange?.(newState),
+        focus: () => inputRef.current?.focus(),
+        blur: () => inputRef.current?.blur(),
+      }),
+    [],
+  );
+  React.useImperativeHandle(ref, () => handle, [handle]);
+
+  // Lets getFocusedEditor find this editor's handle while it has focus, so
+  // MathKeypad can type into it without a ref.
+  React.useEffect(() => {
+    const container = containerRef.current;
+    const getHandle = (): MathEditorHandle | null =>
+      propsRef.current.readonly ? null : handle;
+    return container ? registerEditor(container, getHandle) : undefined;
+  }, [handle]);
+
+  // Keyboard shortcuts. shortcuts.ts holds the bindings, and each one runs a
+  // command through the handle.
   const isShortcut = useEditorShortcuts({
     target: inputRef,
     config: props.readonly ? false : props.shortcuts,
-    history,
-    setHistory,
-    onChange: props.onChange,
+    state,
+    run: handle.run,
   });
 
   const handleKeydown = useCallback(
@@ -230,21 +252,15 @@ export const MathEditor = (props: Props): React.ReactNode => {
         const action = keydownToAction(e);
 
         if (e.key === 'Enter' && props.onSubmit) {
-          props.onSubmit(state);
+          props.onSubmit(handle.getState());
         }
 
+        // The handle calls onChange whenever the state changes, even when
+        // only the cursor moves. The content is the same, but how it's
+        // represented in memory isn't, and an app that highlights mistakes
+        // needs the latest version.
         if (action) {
-          const newState = reducer(state, action);
-          setState(newState);
-
-          // We always call on change even when the user is moving the
-          // cursor.  The underlying content doesn't change, but how
-          // it's represented in memory is.  If we don't do this, when
-          // the tutor tries to highlight mistakes it will be doing so
-          // with a stale value.
-          if (props.onChange) {
-            props.onChange(newState);
-          }
+          handle.apply(action);
         }
 
         // Keep the page from also handling a key the editor used, e.g. a
@@ -252,7 +268,7 @@ export const MathEditor = (props: Props): React.ReactNode => {
         e.stopPropagation();
       }
     },
-    [state, props, active, isShortcut, setState],
+    [props, active, isShortcut, handle],
   );
 
   const handleKeyUp = useCallback(
@@ -260,96 +276,20 @@ export const MathEditor = (props: Props): React.ReactNode => {
       if (active && !props.readonly) {
         const action = keyupToAction(e.key);
         if (action) {
-          setState(reducer(state, action));
+          handle.apply(action);
         }
       }
     },
-    [props, state, active, setState],
+    [props, active, handle],
   );
 
   useEventListener('keydown', handleKeydown);
   useEventListener('keyup', handleKeyUp);
 
-  type FormattingEvent =
-    | {
-        type: 'color';
-        value: string;
-      }
-    | {
-        type: 'cancel';
-      }
-    | {
-        type: 'uncancel';
-      };
-
-  const handleFormatting = useCallback(
-    (e: CustomEvent<FormattingEvent>): void => {
-      if (!active || props.readonly) {
-        return;
-      }
-      const { detail } = e;
-      if (detail.type === 'color') {
-        const newState = reducer(state, {
-          type: 'Color',
-          color: detail.value,
-        });
-        setState(newState);
-      } else if (detail.type === 'cancel') {
-        const newState = reducer(state, { type: 'Cancel' });
-        setState(newState);
-      } else if (detail.type === 'uncancel') {
-        const newState = reducer(state, { type: 'Uncancel' });
-        setState(newState);
-      }
-    },
-    [state, active, props.readonly, setState],
-  ) as EventListener;
-
-  // TODO: don't add event listener to window otherwise this event will
-  // affect multiple MathEditor instances
-  useEffect(
-    () => {
-      // Add event listener
-      window.addEventListener('formatting', handleFormatting);
-
-      // Remove event listener on cleanup
-      return () => {
-        window.removeEventListener('formatting', handleFormatting);
-      };
-    },
-    [handleFormatting], // Re-run if the handler changes
-  );
-
-  const handleEditing = useCallback(
-    ({ detail }: CustomEvent<EditingEvent>): void => {
-      if (!active || props.readonly) {
-        return;
-      }
-      const newState = reducer(state, detail);
-      setState(newState);
-    },
-    [state, active, props.readonly, setState],
-  ) as EventListener;
-
-  // TODO: don't add event listener to window otherwise this event will
-  // affect multiple MathEditor instances
-  useEffect(
-    () => {
-      // Add event listener
-      window.addEventListener('editing', handleEditing);
-
-      // Remove event listener on cleanup
-      return () => {
-        window.removeEventListener('editing', handleEditing);
-      };
-    },
-    [handleEditing], // Re-run if the handler changes
-  );
-
   const mouseSelection = useMouseSelection({
     svgRef,
     getScene: () => scene,
-    dispatch: (action) => setState(reducer(state, action)),
+    dispatch: handle.apply,
   });
 
   // We need to update the state.zipper when props.zipper changes otherwise
@@ -361,7 +301,8 @@ export const MathEditor = (props: Props): React.ReactNode => {
       selection: Editor.SelectionUtils.makeSelection([], 0),
       row: props.row,
     };
-    setHistory(Editor.HistoryUtils.create(newState));
+    historyRef.current = Editor.HistoryUtils.create(newState);
+    setHistory(historyRef.current);
   }, [props.row]);
 
   const { className, style = {}, fontSize = 64, showHitboxes, inline } = props;
@@ -398,11 +339,7 @@ export const MathEditor = (props: Props): React.ReactNode => {
     if (props.readonly || !copySelection(e)) {
       return;
     }
-    const newState = reducer(state, { type: 'Backspace' });
-    setState(newState);
-    if (props.onChange) {
-      props.onChange(newState);
-    }
+    handle.apply({ type: 'Backspace' });
   };
 
   // Pasting reads the clipboard's text as TeX, e.g. math copied from a
@@ -422,11 +359,7 @@ export const MathEditor = (props: Props): React.ReactNode => {
     if (!row || row.children.length === 0) {
       return;
     }
-    const newState = reducer(state, { type: 'InsertRow', row });
-    setState(newState);
-    if (props.onChange) {
-      props.onChange(newState);
-    }
+    handle.apply({ type: 'InsertRow', row });
   };
 
   const context: Typesetter.Context = {
@@ -612,5 +545,13 @@ export const MathEditor = (props: Props): React.ReactNode => {
     </div>
   );
 };
+
+/**
+ * An editor for math. Pass a `ref` to get a `MathEditorHandle`, which drives
+ * the editor from code: inserting, deleting, moving the cursor, selecting,
+ * undoing and reading the state.
+ */
+export const MathEditor = React.forwardRef(MathEditorWithRef);
+MathEditor.displayName = 'MathEditor';
 
 export default MathEditor;

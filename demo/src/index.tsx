@@ -4,6 +4,7 @@ import { createHashRouter, RouterProvider, Link } from 'react-router-dom';
 
 import BaselinePage from './basline/baseline-page';
 import EditorPage from './editor/editor-page';
+import EditorApiPage from './editor-api/editor-api-page';
 import ParserPage from './parser/parser-page';
 import MathmlPage from './mathml/mathml-page';
 import HandwritingPage from './handwriting/handwriting-page';
@@ -29,6 +30,9 @@ const Homepage = () => {
         </li>
         <li>
           <Link to="/editor">Editor</Link>
+        </li>
+        <li>
+          <Link to="/editor-api">Driving the editor from code</Link>
         </li>
         <li>
           <Link to="/parser">Parser</Link>
@@ -79,6 +83,10 @@ const router = createHashRouter([
   {
     path: '/editor',
     Component: EditorPage,
+  },
+  {
+    path: '/editor-api',
+    Component: EditorApiPage,
   },
   {
     path: '/parser',

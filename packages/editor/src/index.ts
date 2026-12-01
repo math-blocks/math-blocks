@@ -18,6 +18,7 @@ export { print } from './printer/printer';
 export { parse } from './parser/parser';
 export type { ParseOptions } from './parser/parser';
 export { getReducer } from './reducer/reducer';
+export { charToAction, textToActions } from './reducer/text-to-actions';
 export type {
   Path,
   Selection,

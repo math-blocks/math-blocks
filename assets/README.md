@@ -64,7 +64,7 @@ tables give them, in user units.
 | `wdth` | Width | 95–113 | 95 | Registered. |
 | `wght` | Weight | 360–900 | 360 | Registered. |
 | `MGHT` | Math Weight | 360–900 | 360 | Custom. The weight of the math bold letters (135 glyphs, such as 𝐀 and 𝐚), on the same scale as `wght`. |
-| `opsz` | Optical size | 5–1200 | 5 | Registered. The size the design is meant for, in points: higher values have the thin hairlines of a display face. |
+| `opsz` | Optical size | 5–1200 | 5 | Registered, but not on the registry's scale. The registry defines `opsz` in points, and this font doesn't follow it: its named optical sizes run from Micro (5) through Caption (400) and Regular (550) to Display (900) and Needlepoint (1200), as its `STAT` table lists them, so a value isn't a point size. Higher values have the thin hairlines of a display face. |
 | `STYA` | ssty1 | 5–1200 | 5 | Custom. Moves only three glyphs: the first-level script prime (`minute.ssty1`) and two private-use glyphs. Its name matches OpenType's `ssty` feature, which picks glyphs for scripts. |
 | `STYB` | ssty2 | 5–1200 | 5 | Custom. The same for second-level scripts: `minute.ssty2` and two private-use glyphs. |
 | `ARLN` | Arrow Length | 0–200 | 200 | Custom. The length of about 100 arrows' shafts, such as `↔`'s and `⟶`'s. Its default is its maximum, so arrows only get shorter. Some of its `gvar` tuples use intermediate regions. |
