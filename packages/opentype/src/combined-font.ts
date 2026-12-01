@@ -2,7 +2,8 @@ import { GlyphGroupNotLoadedError, GlyphNotFoundError } from './errors';
 import { glyphGroups, getGlyphGroup } from './glyph-groups';
 
 import type { Font, GlyphMetrics } from './types';
-import { isSameLocation } from './util';
+import { createLocationCache, isSameLocation } from './util';
+import type { LocationCache } from './util';
 import type { Glyph } from './tables/cff-types';
 import type { GlyphConstruction, MathVariants } from './tables/math-types';
 
@@ -46,7 +47,17 @@ const checkCompatible = (name: string, font: Font, base: Font): void => {
   }
 };
 
-const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
+// The combined font that combineFonts or withGroup made, and the fonts moved
+// from it to other locations.
+type Family = {
+  readonly root: CombinedFont;
+  readonly cache: LocationCache<CombinedFont>;
+};
+
+const build = (
+  parts: ReadonlyMap<number, Font>,
+  parentFamily?: Family,
+): CombinedFont => {
   const base = parts.get(0) as Font;
 
   const split = (glyphID: number): [Font, number, number] => {
@@ -106,15 +117,27 @@ const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
     .filter((_, slot) => parts.has(slot))
     .map((group) => group.name);
 
-  // TODO(#1041): give a variable font's combined font at other locations,
-  // built from every subset at the location.
+  // This font at other locations, built from each subset at that location.
+  // The fonts moved from one combined font share its family, so moving any
+  // of them back to that font's location returns that font.
   const atLocation = (location: Readonly<Record<string, number>>): Font => {
     // Compare locations, not fonts: base.atLocation can build a new font for
     // base's own location once base has left its location cache.
-    if (!isSameLocation(base.atLocation(location).location, base.location)) {
-      throw new Error("A combined font can't be moved to another location yet");
+    const resolved = base.atLocation(location).location;
+    if (isSameLocation(resolved, base.location)) {
+      return font;
     }
-    return font;
+    if (isSameLocation(resolved, family.root.location)) {
+      return family.root;
+    }
+    return family.cache.get(JSON.stringify(resolved), () =>
+      build(
+        new Map(
+          [...parts].map(([slot, part]) => [slot, part.atLocation(location)]),
+        ),
+        family,
+      ),
+    );
   };
 
   const font: CombinedFont = {
@@ -189,9 +212,14 @@ const build = (parts: ReadonlyMap<number, Font>): CombinedFont => {
       }
       checkCompatible(name, part, base);
       const next = new Map(parts);
-      next.set(slot, part);
+      // At this font's location, so that every subset matches.
+      next.set(slot, part.atLocation(base.location));
       return build(next);
     },
+  };
+  const family: Family = parentFamily ?? {
+    root: font,
+    cache: createLocationCache(),
   };
   return font;
 };
