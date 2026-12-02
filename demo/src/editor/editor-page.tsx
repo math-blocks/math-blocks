@@ -7,7 +7,7 @@ import {
   getShortcuts,
 } from '@math-blocks/react';
 import * as Editor from '@math-blocks/editor';
-import { RadicalDegreeAlgorithm } from '@math-blocks/typesetter';
+import { RadicalDegreeAlgorithm, RenderMode } from '@math-blocks/typesetter';
 import type { Font } from '@math-blocks/opentype';
 
 import { FONTS, useFont } from '../shared/fonts';
@@ -70,6 +70,9 @@ const EditorPage: React.FunctionComponent = () => {
     React.useState<RadicalDegreeAlgorithm>(RadicalDegreeAlgorithm.OpenType);
   const [showHitboxes, setShowHitboxes] = React.useState<boolean>(false);
   const [inline, setInline] = React.useState<boolean>(false);
+  const [renderMode, setRenderMode] = React.useState<RenderMode>(
+    RenderMode.Dynamic,
+  );
   // The width of the stroke around each glyph's outline, as a fraction of the
   // em. 0 turns it off.
   const [glyphStrokeWidth, setGlyphStrokeWidth] = React.useState<number>(0);
@@ -165,6 +168,12 @@ const EditorPage: React.FunctionComponent = () => {
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>{fontSize} px</span>
+                {renderMode === RenderMode.Static && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>static</span>
+                  </>
+                )}
                 {glyphStrokeWidth > 0 && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -181,6 +190,7 @@ const EditorPage: React.FunctionComponent = () => {
                   radicalDegreeAlgorithm={radicalDegreeAlgorithm}
                   showHitboxes={showHitboxes}
                   inline={inline}
+                  renderMode={renderMode}
                   glyphStrokeWidth={glyphStrokeWidth}
                   fontVariations={fontVariations}
                   // So that CSS font-variation-settings can be tried out
@@ -263,6 +273,15 @@ const EditorPage: React.FunctionComponent = () => {
                       value: RadicalDegreeAlgorithm.MathML,
                       label: 'MathML / Word',
                     },
+                  ]}
+                />
+                <Segmented
+                  label="Render mode"
+                  value={renderMode}
+                  onChange={setRenderMode}
+                  options={[
+                    { value: RenderMode.Dynamic, label: 'Dynamic' },
+                    { value: RenderMode.Static, label: 'Static' },
                   ]}
                 />
                 <Segmented
