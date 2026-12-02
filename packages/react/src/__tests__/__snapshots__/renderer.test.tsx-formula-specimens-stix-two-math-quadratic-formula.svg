@@ -18,22 +18,22 @@
                 <use aria-hidden="true" href="#mbR1-MathBlocks_Math_A-107" transform="translate(15,0) scale(0.06,-0.06)"></use>
             </g>
             <g transform="translate(106.74,-15.48)" id="20">
-                <g transform="translate(0,-14.646)" id="21">
+                <g transform="translate(0,-18.096)" id="21">
                     <use id="2" aria-hidden="true" href="#mbR1-MathBlocks_Math_A-103" transform="translate(4.08,0) scale(0.06,-0.06)"></use>
                     <use id="3" aria-hidden="true" href="#mbR1-MathBlocks_Math_A-288" transform="translate(47.28,0) scale(0.06,-0.06)"></use>
                     <g transform="translate(78.36,0)" id="4">
                         <use aria-hidden="true" href="#mbR1-MathBlocks_Math_A-104" transform="translate(15,0) scale(0.06,-0.06)"></use>
                     </g>
                     <g transform="translate(151.56,0)" id="14">
-                        <g transform="translate(0,-12.294)">
+                        <g transform="translate(0,-8.844)">
                             <path aria-hidden="true" d="M 667,922 L 399,-93 L 395,-93 L 197,417 L 177,417 L 18,307 L 34,279 L 138,319 L 371,-265 L 413,-265 L 713,854 L 829,854 L 829,922 Z" transform="translate(0,0) scale(0.06,-0.06)"></path>
                         </g>
                         <g transform="translate(47.64,0)">
-                            <line x1="0" y1="-65.574" x2="216.99" y2="-65.574" stroke="currentColor" stroke-width="4.08" stroke-linecap="butt"></line>
+                            <line x1="0" y1="-62.124" x2="216.99" y2="-62.124" stroke="currentColor" stroke-width="4.08" stroke-linecap="butt"></line>
                             <g transform="translate(0,0)" id="15">
                                 <use id="5" aria-hidden="true" href="#mbR1-MathBlocks_Math_A-288" transform="translate(0,0) scale(0.06,-0.06)"></use>
                                 <g transform="translate(31.08,0)" id="7">
-                                    <g transform="translate(0,-28.5)" id="8">
+                                    <g transform="translate(0,-21.6)" id="8">
                                         <use id="6" aria-hidden="true" href="#mbR1-MathBlocks_Math_A-93" transform="translate(0,0) scale(0.042,-0.042)"></use>
                                     </g>
                                 </g>

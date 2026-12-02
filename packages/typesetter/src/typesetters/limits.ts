@@ -51,7 +51,10 @@ export const typesetLimits = (
       ...context,
       operator: true,
     });
-    const output = [inner, typesetSubsup(typesetChild, subsup, context, inner)];
+    const output = [
+      inner,
+      typesetSubsup(typesetChild, subsup, context, inner, true),
+    ];
 
     return Layout.makeStaticHBox(output, context);
   }
@@ -98,7 +101,10 @@ export const typesetLimits = (
       style: node.style,
     };
 
-    const output = [inner, typesetSubsup(typesetChild, subsup, context, inner)];
+    const output = [
+      inner,
+      typesetSubsup(typesetChild, subsup, context, inner, true),
+    ];
 
     return Layout.makeStaticHBox(output, context);
   } else {
