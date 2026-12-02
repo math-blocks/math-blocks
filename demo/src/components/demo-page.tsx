@@ -5,6 +5,32 @@ import Chevron from './chevron';
 import ThemeControl, { useTheme } from './theme-control';
 import styles from './demo-page.module.css';
 
+// Whether the page is drawn dark, for content that can't take its colors from
+// the page's CSS variables, such as a JSON viewer's theme.
+const DarkContext = React.createContext(false);
+
+/** Whether the DemoPage around this component is drawn dark. */
+export const useDark = (): boolean => React.useContext(DarkContext);
+
+/**
+ * A page's content below the header: a column that starts with a heading and
+ * a paragraph introducing the page. Cards for its sections can use the
+ * `panel` class from demo-page.module.css.
+ */
+export const DemoContent: React.FunctionComponent<{
+  readonly heading: React.ReactNode;
+  readonly lede: React.ReactNode;
+  readonly children: React.ReactNode;
+}> = ({ heading, lede, children }) => (
+  <main className={styles.main}>
+    <div className={styles.intro}>
+      <h2 className={styles.heading}>{heading}</h2>
+      <p className={styles.lede}>{lede}</p>
+    </div>
+    {children}
+  </main>
+);
+
 type Props = {
   // The page's name, shown in the header.
   readonly title: string;
@@ -47,7 +73,7 @@ const DemoPage: React.FunctionComponent<Props> = ({
           onChange={setTheme}
         />
       </header>
-      {children}
+      <DarkContext.Provider value={dark}>{children}</DarkContext.Provider>
     </div>
   );
 };

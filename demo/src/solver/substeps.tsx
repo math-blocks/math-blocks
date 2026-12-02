@@ -47,12 +47,7 @@ const Substep = ({
       }}
       onClick={handleClick}
     >
-      <div
-        style={{
-          paddingBottom: 4,
-          fontFamily: 'sans-serif',
-        }}
-      >
+      <div style={{ paddingBottom: 4 }}>
         {num}: {printStep(substep)}{' '}
         {canExpand && `(${substep.substeps.length} substeps)`}
       </div>
