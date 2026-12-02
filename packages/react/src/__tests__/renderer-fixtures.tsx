@@ -465,7 +465,11 @@ export const RadicalWithLargeDegreeDynamic = ({
 export const NestedRadicals = ({
   fontData,
   fontSize,
-}: FixtureProps & { readonly fontSize: number }): React.ReactElement => {
+  renderMode,
+}: FixtureProps & {
+  readonly fontSize: number;
+  readonly renderMode: Typesetter.RenderMode;
+}): React.ReactElement => {
   const nest = (depth: number): Editor.types.CharNode[] =>
     depth === 0
       ? [glyph('1')]
@@ -478,7 +482,7 @@ export const NestedRadicals = ({
         row={editNode}
         style={style}
         fontSize={fontSize}
-        renderMode={Typesetter.RenderMode.Static}
+        renderMode={renderMode}
       />
     </FontDataContext.Provider>
   );

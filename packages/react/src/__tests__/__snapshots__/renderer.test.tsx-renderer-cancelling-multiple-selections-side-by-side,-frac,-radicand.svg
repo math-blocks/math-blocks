@@ -35,11 +35,11 @@
                 <use aria-hidden="true" href="#mbR1-STIX2-103" transform="translate(15,0) scale(0.06,-0.06)"></use>
             </g>
             <g transform="translate(252,0)" id="12">
-                <g transform="translate(0,-1.08)">
+                <g transform="translate(0,-2.1)">
                     <path aria-hidden="true" d="M 667,922 L 399,-93 L 395,-93 L 197,417 L 177,417 L 18,307 L 34,279 L 138,319 L 371,-265 L 413,-265 L 713,854 L 829,854 L 829,922 Z" transform="translate(0,0) scale(0.06,-0.06)"></path>
                 </g>
                 <g transform="translate(47.64,0)">
-                    <line x1="0" y1="-54.36000000000001" x2="136.56" y2="-54.36000000000001" stroke="currentColor" stroke-width="4.08" stroke-linecap="butt"></line>
+                    <line x1="0" y1="-55.38000000000001" x2="136.56" y2="-55.38000000000001" stroke="currentColor" stroke-width="4.08" stroke-linecap="butt"></line>
                     <g transform="translate(0,0)" id="13">
                         <use id="9" aria-hidden="true" href="#mbR1-STIX2-311" transform="translate(0,0) scale(0.06,-0.06)"></use>
                         <g transform="translate(29.58,0)" id="10">

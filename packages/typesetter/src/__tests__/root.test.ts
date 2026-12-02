@@ -205,64 +205,116 @@ describe('typesetRoot', () => {
   });
 
   describe('the bottom of the surd', () => {
-    // Where the bottom of the surd is below the baseline, in ems, for a
-    // radicand as tall as a digit at the given font size.
-    const surdBottom = (font: FontData, fontSize: number): number => {
-      const context = {
+    const fonts = [
+      ['STIX Two Math', () => fontData],
+      ['Latin Modern Math', () => lmFontData],
+    ] as const;
+
+    // A root over a radicand `height` and `depth` ems tall, at `fontSize`.
+    const typesetAt = (
+      font: FontData,
+      renderMode: RenderMode,
+      fontSize: number,
+      height: number,
+      depth: number,
+    ) => {
+      const context: Context = {
         ...makeContext(undefined, font),
         baseFontSize: fontSize,
+        renderMode,
       };
-      const radicand = makeBox(fontSize, 0.7 * fontSize, 0, context);
+      const radicand = makeBox(
+        fontSize,
+        height * fontSize,
+        depth * fontSize,
+        context,
+      );
       const root = typesetRoot(
         (index) => (index === 1 ? radicand : null),
         b.root(null, [b.char('1')]),
         context,
       );
-      const surd = contentOf(root)[0] as HBox;
-      return (surd.shift + surd.depth) / fontSize;
+      const [surd, radicalWithRule] = contentOf(root) as [HBox, Node];
+      const { constants } = font.font.math;
+      const excess =
+        Layout.vsize(surd) -
+        fontSize *
+          (height +
+            depth +
+            constants.radicalVerticalGap +
+            constants.radicalRuleThickness);
+      return {
+        // How far the bottom of the surd is below the baseline.
+        bottom: surd.shift + surd.depth,
+        excess,
+        surd,
+        radicalWithRule,
+      };
     };
 
-    test.each([
-      ['STIX Two Math', () => fontData],
-      ['Latin Modern Math', () => lmFontData],
-    ])('is in the same place at every font size (%s)', (_name, getFont) => {
-      const font = getFont();
-      const expected = surdBottom(font, 64);
-      for (const fontSize of [8, 16, 32, 128]) {
-        expect(surdBottom(font, fontSize)).toBeCloseTo(expected, 6);
-      }
+    describe.each([
+      ['static', RenderMode.Static],
+      ['dynamic', RenderMode.Dynamic],
+    ])('in %s mode', (_modeName, renderMode) => {
+      test.each(fonts)(
+        'is in the same place at every font size (%s)',
+        (_name, getFont) => {
+          const at = (fontSize: number): number =>
+            typesetAt(getFont(), renderMode, fontSize, 0.7, 0).bottom /
+            fontSize;
+          const expected = at(64);
+          for (const fontSize of [8, 16, 32, 128]) {
+            expect(at(fontSize)).toBeCloseTo(expected, 6);
+          }
+        },
+      );
+
+      test.each(fonts)(
+        'has the rule at the top of the surd (%s)',
+        (_name, getFont) => {
+          const { surd, radicalWithRule } = typesetAt(
+            getFont(),
+            renderMode,
+            64,
+            0.7,
+            0,
+          );
+          expect(Layout.getHeight(radicalWithRule)).toBeCloseTo(
+            Layout.getHeight(surd),
+          );
+        },
+      );
     });
 
-    test.each([
-      ['STIX Two Math', () => fontData],
-      ['Latin Modern Math', () => lmFontData],
-    ])(
-      'is below the baseline, with the excess height of the surd split above and below the radicand (%s)',
+    test.each(fonts)(
+      'in static mode, splits the excess height of the surd evenly above and below the radicand (%s)',
       (_name, getFont) => {
-        const font = getFont();
-        const fontSize = 64;
-        const context = {
-          ...makeContext(undefined, font),
-          baseFontSize: fontSize,
-        };
-        const radicand = makeBox(fontSize, 0.7 * fontSize, 0, context);
-        const root = typesetRoot(
-          (index) => (index === 1 ? radicand : null),
-          b.root(null, [b.char('1')]),
-          context,
+        const { bottom, excess } = typesetAt(
+          getFont(),
+          RenderMode.Static,
+          64,
+          0.7,
+          0,
         );
-        const [surd, radicalWithRule] = contentOf(root) as [HBox, Node];
-        const { constants } = font.font.math;
-        const gap = fontSize * constants.radicalVerticalGap;
-        const thickness = fontSize * constants.radicalRuleThickness;
-        const excess = Layout.vsize(surd) - (0.7 * fontSize + gap + thickness);
         expect(excess).toBeGreaterThan(0);
-        // The rule is at the top of the surd.
-        expect(Layout.getHeight(radicalWithRule)).toBeCloseTo(
-          Layout.getHeight(surd),
+        expect(bottom).toBeCloseTo(excess / 2);
+      },
+    );
+
+    test.each(fonts)(
+      'in dynamic mode, puts the excess height of the surd above the radicand (%s)',
+      (_name, getFont) => {
+        // About as tall and deep as the cursor.
+        const depth = 0.25;
+        const { bottom, excess } = typesetAt(
+          getFont(),
+          RenderMode.Dynamic,
+          64,
+          0.75,
+          depth,
         );
-        // Half the excess goes below the radicand.
-        expect(surd.shift + surd.depth).toBeCloseTo(excess / 2);
+        expect(excess).toBeGreaterThan(0);
+        expect(bottom).toBeCloseTo(depth * 64);
       },
     );
   });
