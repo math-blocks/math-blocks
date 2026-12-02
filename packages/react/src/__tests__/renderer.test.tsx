@@ -85,6 +85,35 @@ declare module 'vitest' {
   }
 }
 
+// The render modes that Typesetter.typeset has been called with since the last
+// snapshot, so that each snapshot can be filed under the mode it shows.
+const renderModesSinceLastSnapshot = new Set<Typesetter.RenderMode>();
+const typeset = Typesetter.typeset;
+vi.spyOn(Typesetter, 'typeset').mockImplementation((...args) => {
+  renderModesSinceLastSnapshot.add(args[1].renderMode);
+  return typeset(...args);
+});
+beforeEach(() => {
+  renderModesSinceLastSnapshot.clear();
+});
+
+// The folder under __snapshots__ for a snapshot rendered with `modes`, so the
+// path says whether it shows static mode, dynamic mode or both.
+const snapshotFolder = (modes: ReadonlySet<Typesetter.RenderMode>): string => {
+  const isStatic = modes.has(Typesetter.RenderMode.Static);
+  const isDynamic = modes.has(Typesetter.RenderMode.Dynamic);
+  if (isStatic && isDynamic) {
+    return 'static-and-dynamic';
+  }
+  if (isStatic) {
+    return 'static';
+  }
+  if (isDynamic) {
+    return 'dynamic';
+  }
+  throw new Error('Nothing was typeset for this snapshot');
+};
+
 // Based on code from https://github.com/jest-community/jest-snapshots-svg/blob/master/src/index.ts
 expect.extend({
   toMatchSVGSnapshot(element: React.ReactElement) {
@@ -100,21 +129,6 @@ expect.extend({
       .replace(/\//g, '-')
       .toLowerCase();
 
-    //  Figure out the paths
-    const snapshotsDir = path.join(currentTest, '..', '__snapshots__');
-    const expectedSnapshot = path.join(
-      snapshotsDir,
-      path.basename(currentTest) + '-' + testFile + '.svg',
-    );
-
-    // Make our folder if it's needed
-    if (!fs.existsSync(snapshotsDir)) {
-      fs.mkdirSync(snapshotsDir);
-    }
-
-    // We will need to do something smarter in the future, these snapshots need to be 1 file per test
-    // whereas jest-snapshots can be multi-test per file.
-
     // TODO: format the output
     // MathRenderer renders hidden MathML for screen readers after its SVG.
     // The snapshots are SVG images, so they only hold the SVG; the MathML is
@@ -123,6 +137,28 @@ expect.extend({
       /<span [^>]*><math [\s\S]*<\/math><\/span>$/,
       '',
     );
+
+    // Some snapshots, like the comparisons of static and dynamic mode, are
+    // put together from math typeset before this matcher is called, so this
+    // counts every render since the last snapshot.
+    const folder = snapshotFolder(renderModesSinceLastSnapshot);
+    renderModesSinceLastSnapshot.clear();
+
+    //  Figure out the paths
+    const snapshotsDir = path.join(currentTest, '..', '__snapshots__', folder);
+    const expectedSnapshot = path.join(
+      snapshotsDir,
+      path.basename(currentTest) + '-' + testFile + '.svg',
+    );
+
+    // Make our folder if it's needed
+    if (!fs.existsSync(snapshotsDir)) {
+      fs.mkdirSync(snapshotsDir, { recursive: true });
+    }
+
+    // We will need to do something smarter in the future, these snapshots need to be 1 file per test
+    // whereas jest-snapshots can be multi-test per file.
+
     // Throws if a <use> references a missing glyph definition or if a
     // definition is never used.
     TestUtil.expandGlyphUses(output);
@@ -1452,8 +1488,8 @@ describe('glyph stroke', () => {
 // the typesetter, the MATH parser or the font subsets that changes how any
 // shipped font renders shows up in a pull request's diff. The fonts come
 // from packages/fonts/src/fonts.json, so adding a font there adds its
-// specimens: one file per font and formula, named
-// renderer.test.tsx-formula-specimens-<folder>-<formula>.svg.
+// specimens: one file per font and formula, rendered in static mode and named
+// static/renderer.test.tsx-formula-specimens-<folder>-<formula>.svg.
 describe('formula specimens', () => {
   beforeEach(() => {
     // Mock getId() so that we can have stable ids between tests.
