@@ -90,7 +90,7 @@ const EditorApiPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <DemoPage title="Driving the editor from code">
+      <DemoPage title="Driving the editor from code" route="/editor-api">
         <DemoContent
           heading="Build the quadratic formula from code"
           lede={

@@ -557,14 +557,7 @@ const Features: React.FunctionComponent = () => (
 );
 
 const FontsPage: React.FunctionComponent = () => (
-  <DemoPage
-    title="Fonts"
-    links={[
-      { to: '/editor', label: 'Editor' },
-      { to: '/math-fields', label: 'Math fields' },
-      { to: '/math-renderer', label: 'Math renderer' },
-    ]}
-  >
+  <DemoPage title="Fonts and typography" route="/fonts">
     <main className={styles.main}>
       <div className={styles.intro}>
         <h2 className={styles.heading}>Fonts and typography</h2>
