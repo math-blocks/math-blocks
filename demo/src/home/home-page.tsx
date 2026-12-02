@@ -149,7 +149,7 @@ const HomeContent: React.FunctionComponent = () => {
             className={styles.primaryLink}
             iconSize={15}
           >
-            Open the editor
+            Open the playground
           </ExternalLink>
           <ExternalLink
             href={DOCS_LINK.href}

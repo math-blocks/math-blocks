@@ -102,7 +102,7 @@ const EditorPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <DemoPage title="Editor">
+      <DemoPage title="Editor playground">
         <div className={styles.body}>
           <div className={styles.left}>
             <div className={`${styles.card} ${styles.exampleCard}`}>

@@ -61,7 +61,7 @@ const PAGES = [
     heading: 'Math you can edit, read and solve, in the browser',
     drawsMath: true,
   },
-  { path: '/editor', heading: 'Editor', drawsMath: true },
+  { path: '/editor', heading: 'Editor playground', drawsMath: true },
   {
     path: '/editor-api',
     heading: 'Driving the editor from code',
@@ -1320,7 +1320,7 @@ test.describe('navigation', () => {
       await expect(demos.getByRole('link', { name: title })).toBeVisible();
     }
 
-    for (const name of ['Open the editor', 'API documentation']) {
+    for (const name of ['Open the playground', 'API documentation']) {
       const link = page.getByRole('link', { name });
       await expect(link).toHaveAttribute('target', '_blank');
       await expect(link).toContainText('(opens in a new tab)');
@@ -1347,7 +1347,9 @@ test.describe('navigation', () => {
       'page',
     );
     await expect(
-      toc.getByRole('link', { name: 'Editor (opens in a new tab)' }),
+      toc.getByRole('link', {
+        name: 'Editor playground (opens in a new tab)',
+      }),
     ).toHaveAttribute('target', '_blank');
 
     await toc.getByRole('link', { name: 'Solver' }).click();
@@ -1367,10 +1369,10 @@ test.describe('navigation', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the editor has no table of contents', async ({ page }) => {
+  test('the editor playground has no table of contents', async ({ page }) => {
     await page.goto('#/editor');
     await expect(
-      page.getByRole('heading', { name: 'Editor', level: 1 }),
+      page.getByRole('heading', { name: 'Editor playground', level: 1 }),
     ).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Demos' })).toHaveCount(
       0,
