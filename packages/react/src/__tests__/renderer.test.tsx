@@ -114,20 +114,47 @@ const snapshotFolder = (modes: ReadonlySet<Typesetter.RenderMode>): string => {
   throw new Error('Nothing was typeset for this snapshot');
 };
 
+// The snapshot's file name, from the names of the test and the describe blocks
+// around it. The folder already says which render mode it shows, so a mode in
+// a name, as in "with degree (dynamic)" or a describe block named "dynamic",
+// is left out. A name that gives a different mode from the one the snapshot
+// was typeset in is a mistake, so it throws.
+const snapshotName = (testName: string, folder: string): string => {
+  const check = (mode: string): void => {
+    if (mode.replace(/ /g, '-') !== folder) {
+      throw new Error(
+        `"${testName}" says ${mode} mode, but it was typeset in ${folder.replace(/-/g, ' ')} mode`,
+      );
+    }
+  };
+  // Vitest joins the names of the describe blocks and the test with " > ".
+  const names = testName.split(' > ').flatMap((name) => {
+    const whole = /^(static and dynamic|static|dynamic)$/.exec(name);
+    if (whole) {
+      check(whole[1]);
+      return [];
+    }
+    const suffix = / \((static|dynamic)\)$/.exec(name);
+    if (suffix) {
+      check(suffix[1]);
+      return [name.slice(0, suffix.index)];
+    }
+    const prefix = /^static and dynamic /.exec(name);
+    if (prefix) {
+      check('static and dynamic');
+      return [name.slice(prefix[0].length)];
+    }
+    return [name];
+  });
+  return names.join(' ').replace(/\s+/g, '-').replace(/\//g, '-').toLowerCase();
+};
+
 // Based on code from https://github.com/jest-community/jest-snapshots-svg/blob/master/src/index.ts
 expect.extend({
   toMatchSVGSnapshot(element: React.ReactElement) {
     const state = expect.getState() as any;
     const currentTest = state.testPath as string;
     const currentTestName = state.currentTestName as string;
-
-    // Vitest joins the names of the describe blocks and the test with " > ",
-    // Jest joined them with " ". Keep the snapshot file names Jest gave them.
-    const testFile = currentTestName
-      .replace(/ > /g, ' ')
-      .replace(/\s+/g, '-')
-      .replace(/\//g, '-')
-      .toLowerCase();
 
     // TODO: format the output
     // MathRenderer renders hidden MathML for screen readers after its SVG.
@@ -143,6 +170,7 @@ expect.extend({
     // counts every render since the last snapshot.
     const folder = snapshotFolder(renderModesSinceLastSnapshot);
     renderModesSinceLastSnapshot.clear();
+    const testFile = snapshotName(currentTestName, folder);
 
     //  Figure out the paths
     const snapshotsDir = path.join(currentTest, '..', '__snapshots__', folder);
