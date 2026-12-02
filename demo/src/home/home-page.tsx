@@ -1,8 +1,9 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
 
-import { FontDataContext, MathEditor, MathRenderer } from '@math-blocks/react';
+import { FontDataContext, MathRenderer } from '@math-blocks/react';
 import { builders as b } from '@math-blocks/editor';
+import type { types } from '@math-blocks/editor';
 import { MathStyle } from '@math-blocks/typesetter';
 
 import { useFont } from '../shared/fonts';
@@ -11,18 +12,13 @@ import pageStyles from '../components/demo-page.module.css';
 import { DEMOS, DOCS_LINK, EDITOR_LINK } from '../components/demos';
 import type { DemoRoute } from '../components/demos';
 import ExternalLink from '../components/external-link';
-import {
-  baselSum,
-  chars,
-  parabolaArea,
-  quadraticFormula,
-} from '../shared/sample-math';
+import { baselSum, chars, parabolaArea } from '../shared/sample-math';
 
 import styles from './home-page.module.css';
 
 // Math drawn in a preview, at the preview's size.
 const PreviewMath: React.FunctionComponent<{
-  readonly row: ReturnType<typeof quadraticFormula>;
+  readonly row: types.CharRow;
   readonly fontSize?: number;
 }> = ({ row, fontSize = 22 }) => (
   <MathRenderer
@@ -136,47 +132,32 @@ const PREVIEWS: Record<DemoRoute, () => React.ReactNode> = {
 };
 
 const HomeContent: React.FunctionComponent = () => {
-  const formula = React.useMemo(() => quadraticFormula(), []);
   return (
     <main className={styles.main}>
       <section className={styles.hero}>
-        <div className={styles.heroText}>
-          <h1 className={styles.heroTitle}>
-            Math you can edit, read and solve, in the browser
-          </h1>
-          <p className={styles.heroLede}>
-            MathBlocks is a set of packages for math on the web: a structural
-            editor, a typesetter that uses OpenType math fonts, a parser, and a
-            step-by-step solver. These demos show each one at work.
-          </p>
-          <div className={styles.heroActions}>
-            <ExternalLink
-              href={EDITOR_LINK.href}
-              className={styles.primaryLink}
-              iconSize={15}
-            >
-              Open the editor
-            </ExternalLink>
-            <ExternalLink
-              href={DOCS_LINK.href}
-              className={styles.secondaryLink}
-              iconSize={15}
-            >
-              {DOCS_LINK.label}
-            </ExternalLink>
-          </div>
-        </div>
-        <div className={`${pageStyles.card} ${styles.tryIt}`}>
-          <span className={pageStyles.kicker}>Try it</span>
-          <MathEditor
-            row={formula}
-            readonly={false}
-            fontSize={30}
-            className={styles.tryItEditor}
-          />
-          <span className={styles.tryItNote}>
-            Type, or use the arrow keys to move around the formula.
-          </span>
+        <h1 className={styles.heroTitle}>
+          Math you can edit, read and solve, in the browser
+        </h1>
+        <p className={styles.heroLede}>
+          MathBlocks is a set of packages for math on the web: a structural
+          editor, a typesetter that uses OpenType math fonts, a parser, and a
+          step-by-step solver. These demos show each one at work.
+        </p>
+        <div className={styles.heroActions}>
+          <ExternalLink
+            href={EDITOR_LINK.href}
+            className={styles.primaryLink}
+            iconSize={15}
+          >
+            Open the editor
+          </ExternalLink>
+          <ExternalLink
+            href={DOCS_LINK.href}
+            className={styles.secondaryLink}
+            iconSize={15}
+          >
+            {DOCS_LINK.label}
+          </ExternalLink>
         </div>
       </section>
 
