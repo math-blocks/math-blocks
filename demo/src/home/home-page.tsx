@@ -139,9 +139,10 @@ const HomeContent: React.FunctionComponent = () => {
           Math you can edit, read and solve, in the browser
         </h1>
         <p className={styles.heroLede}>
-          MathBlocks is a set of packages for math on the web: a structural
-          editor, a typesetter that uses OpenType math fonts, a parser, and a
-          step-by-step solver. These demos show each one at work.
+          MathBlocks is a set of components for building interactive math
+          experiences on the web: a structural editor, a typesetter that uses
+          OpenType math fonts, a parser, and a step-by-step solver. These demos
+          show each one at work.
         </p>
         <div className={styles.heroActions}>
           <ExternalLink
