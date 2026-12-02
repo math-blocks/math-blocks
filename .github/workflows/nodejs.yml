@@ -82,6 +82,9 @@ jobs:
         run: pnpm build
       - name: check published types
         run: pnpm check-dist-types
+      - name: build-docs
+        # Catch typedoc failures before the deploy workflow runs on main.
+        run: pnpm build-docs
 
   typecheck:
     permissions:

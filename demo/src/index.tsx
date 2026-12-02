@@ -71,6 +71,10 @@ const Homepage = () => {
           <Link to="/narrow-editor">Narrow editors (scrolling)</Link>
         </li>
       </ul>
+      <p>
+        {/* Relative to the page's <base>, so it works on GitHub Pages. */}
+        <a href="docs/">API documentation</a>
+      </p>
     </div>
   );
 };
