@@ -180,7 +180,7 @@ const SolverPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={context.fontData}>
-      <DemoPage title="Solver" route="/auto-solver">
+      <DemoPage title="Solver" route="/solver">
         <DemoContent
           heading="Step-by-step solutions"
           lede={

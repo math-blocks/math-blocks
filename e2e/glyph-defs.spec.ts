@@ -122,7 +122,7 @@ test('typing in an editor leaves the renderers on its page alone', async ({
 }) => {
   // The solver page has an editor, and after Solve, a renderer for each step of
   // the solution and for the answer.
-  await page.goto('#/auto-solver');
+  await page.goto('#/solver');
   const editor = page.getByRole('textbox').filter({ has: page.locator('svg') });
   await expect(editor.locator('svg use').first()).toBeAttached();
   await page.getByRole('button', { name: 'Solve' }).click();

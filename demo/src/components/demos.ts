@@ -10,7 +10,7 @@ export type DemoRoute =
   | '/fonts'
   | '/editor-api'
   | '/parser'
-  | '/auto-solver';
+  | '/solver';
 
 export type Demo = {
   readonly to: DemoRoute;
@@ -51,7 +51,7 @@ export const DEMOS: readonly Demo[] = [
       'See the editor’s tree and the parsed semantic tree change as you type.',
   },
   {
-    to: '/auto-solver',
+    to: '/solver',
     label: 'Solver',
     description:
       'Step-by-step solutions for linear and quadratic equations, systems, and factoring.',

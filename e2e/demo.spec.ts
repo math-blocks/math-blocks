@@ -68,7 +68,7 @@ const PAGES = [
     drawsMath: false,
   },
   { path: '/parser', heading: 'Parser', drawsMath: true },
-  { path: '/auto-solver', heading: 'Solver', drawsMath: true },
+  { path: '/solver', heading: 'Solver', drawsMath: true },
   { path: '/baseline', heading: 'Baseline Alignment Demo', drawsMath: true },
   { path: '/narrow-editor', heading: 'Narrow editors', drawsMath: true },
   { path: '/worksheet', heading: 'Worksheet', drawsMath: true },
@@ -1290,6 +1290,14 @@ test('the theme picked on one demo page is kept on the others', async ({
   ).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-demo-theme', 'dark');
   expect(errors).toEqual([]);
+});
+
+test("the solver's old route goes to its new one", async ({ page }) => {
+  await page.goto('#/auto-solver');
+  await expect(
+    page.getByRole('heading', { name: 'Solver', level: 1 }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/#\/solver$/);
 });
 
 test.describe('navigation', () => {

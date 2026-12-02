@@ -124,7 +124,7 @@ const PREVIEWS: Record<DemoRoute, () => React.ReactNode> = {
       </svg>
     </div>
   ),
-  '/auto-solver': () => (
+  '/solver': () => (
     <div className={styles.solverPreview}>
       <PreviewMath row={b.row(chars('2x+6=10'))} fontSize={19} />
       <PreviewMath row={b.row(chars('2x=4'))} fontSize={19} />

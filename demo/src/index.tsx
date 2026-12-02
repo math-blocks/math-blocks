@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
-import { createHashRouter, RouterProvider } from 'react-router-dom';
+import { createHashRouter, Navigate, RouterProvider } from 'react-router-dom';
 
 import HomePage from './home/home-page';
 import EditorPage from './editor/editor-page';
@@ -36,7 +36,9 @@ const router = createHashRouter([
   { path: '/fonts', Component: FontsPage },
   { path: '/editor-api', Component: EditorApiPage },
   { path: '/parser', Component: ParserPage },
-  { path: '/auto-solver', Component: SolverPage },
+  { path: '/solver', Component: SolverPage },
+  // The solver's old route, so that links to it still work.
+  { path: '/auto-solver', element: <Navigate to="/solver" replace /> },
   // Pages for the e2e tests, which the home page doesn't link to. The
   // baseline page has math inside lines of text, for the renderer's selection
   // and copying tests (e2e/demo.spec.ts). The worksheet has enough math on
