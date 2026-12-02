@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 197 23" width="197" height="23" style="background:white;vertical-align:-4px" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 175 23" width="175" height="23" style="background:white;vertical-align:-4px" aria-hidden="true">
     <defs>
         <path id="mbR1-LM-Math-148" d="M 490,404 C 490,422 476,431 461,431C 451,431 435,425 426,410C 424,405 416,374 412,356L 392,276 L 347,96 C 343,81 300,11 234,11C 183,11 172,55 172,92C 172,138 189,200 223,288C 239,329 243,340 243,360C 243,405 211,442 161,442C 66,442 29,297 29,288C 29,278 41,278 41,278C 51,278 52,280 57,296C 84,390 124,420 158,420C 166,420 183,420 183,388C 183,363 173,337 166,318C 126,212 108,155 108,108C 108,19 171,-11 230,-11C 269,-11 303,6 331,34C 318,-18 306,-67 266,-120C 240,-154 202,-183 156,-183C 142,-183 97,-180 80,-141C 96,-141 109,-141 123,-129C 133,-120 143,-107 143,-88C 143,-57 116,-53 106,-53C 83,-53 50,-69 50,-118C 50,-168 94,-205 156,-205C 259,-205 362,-114 390,-1L 486,381 C 490,395 490,397 490,404Z"></path>
         <path id="mbR1-LM-Math-130" d="M 474,395 C 474,412 462,422 445,422C 435,422 408,415 404,379C 386,416 351,442 311,442C 197,442 73,302 73,158C 73,59 134,0 206,0C 265,0 312,47 322,58L 323,57 L 290,-75 C 286,-84 252,-183 146,-183C 127,-183 94,-182 66,-173C 96,-164 107,-138 107,-121C 107,-105 96,-86 69,-86C 47,-86 15,-104 15,-144C 15,-185 52,-205 148,-205C 273,-205 345,-127 360,-67L 471,377 C 472,383 474,388 474,395ZM 392,334 C 392,329 390,323 389,319L 341,128 C 335,102 312,77 290,58C 269,40 238,22 209,22C 159,22 144,74 144,114C 144,162 173,280 200,331C 227,380 270,420 312,420C 378,420 392,339 392,334Z"></path>
@@ -17,7 +17,7 @@
                     <path aria-hidden="true" d="M 1020,920.0000000000002 C 1020,931.0000000000002 1012,940.0000000000002 1000,940.0000000000002C 986.4,940.0000000000002 982.4000000000001,929.8000000000002 977.7,918.2000000000003L 462.6,-322.20000000000016 L 249,250 L 110,126.19999999999996 L 125.30000000000001,110.49999999999996 L 195.4,172.29999999999998 L 424,-440.0000000000002 C 455.6,-440.0000000000002 456.6,-439.3000000000002 466,-418.8000000000002L 1013.5999999999999,901.4000000000002 C 1020,915.0000000000002 1020,917.9000000000002 1020,920.0000000000002Z" transform="translate(0,0) scale(0.016,-0.016)"></path>
                 </g>
                 <g transform="translate(16,0)">
-                    <line x1="0" y1="-18.928" x2="163.23199999999997" y2="-18.928" stroke="currentColor" stroke-width="0.64" stroke-linecap="butt"></line>
+                    <line x1="0" y1="-18.928" x2="141.23199999999997" y2="-18.928" stroke="currentColor" stroke-width="0.64" stroke-linecap="butt"></line>
                     <g transform="translate(0,0)" id="16">
                         <use id="2" aria-hidden="true" href="#mbR1-LM-Math-17" transform="translate(0,0) scale(0.016,-0.016)"></use>
                         <g transform="translate(8,0)" id="3">
@@ -28,7 +28,7 @@
                                 <path aria-hidden="true" d="M 1020,875 C 1020,886.0000000000001 1012,895.0000000000001 1000,895.0000000000001C 986.7,895.0000000000001 982.7,885.4000000000001 977.85,874.1000000000001L 462.3,-284.1 L 249,250 L 110,134.6 L 125.15,118.75 L 195.7,176.64999999999998 L 424,-395.00000000000006 C 455.3,-395.00000000000006 456.30000000000007,-394.1500000000001 466.00000000000006,-374.40000000000003L 1013.3,856.7 C 1020,870 1020,872.45 1020,875Z" transform="translate(0,0) scale(0.016,-0.016)"></path>
                             </g>
                             <g transform="translate(16,0)">
-                                <line x1="0" y1="-17.488" x2="118.14399999999999" y2="-17.488" stroke="currentColor" stroke-width="0.64" stroke-linecap="butt"></line>
+                                <line x1="0" y1="-17.488" x2="96.14399999999999" y2="-17.488" stroke="currentColor" stroke-width="0.64" stroke-linecap="butt"></line>
                                 <g transform="translate(0,0)" id="14">
                                     <use id="4" aria-hidden="true" href="#mbR1-LM-Math-17" transform="translate(0,0) scale(0.016,-0.016)"></use>
                                     <g transform="translate(8,0)" id="5">
@@ -39,7 +39,7 @@
                                             <use aria-hidden="true" href="#mbR1-LM-Math-363" transform="translate(0,0) scale(0.016,-0.016)"></use>
                                         </g>
                                         <g transform="translate(16,0)">
-                                            <line x1="0" y1="-16.048" x2="73.056" y2="-16.048" stroke="currentColor" stroke-width="0.64" stroke-linecap="butt"></line>
+                                            <line x1="0" y1="-16.048" x2="51.056" y2="-16.048" stroke="currentColor" stroke-width="0.64" stroke-linecap="butt"></line>
                                             <g transform="translate(0,0)" id="12">
                                                 <use id="6" aria-hidden="true" href="#mbR1-LM-Math-17" transform="translate(0,0) scale(0.016,-0.016)"></use>
                                                 <g transform="translate(8,0)" id="7">
@@ -50,7 +50,7 @@
                                                         <use aria-hidden="true" href="#mbR1-LM-Math-359" transform="translate(0,0) scale(0.016,-0.016)"></use>
                                                     </g>
                                                     <g transform="translate(13.328,0)">
-                                                        <line x1="0" y1="-13.728" x2="30.64" y2="-13.728" stroke="currentColor" stroke-width="0.64" stroke-linecap="butt"></line>
+                                                        <line x1="0" y1="-13.728" x2="8.64" y2="-13.728" stroke="currentColor" stroke-width="0.64" stroke-linecap="butt"></line>
                                                         <g transform="translate(0,0)" id="10">
                                                             <use id="8" aria-hidden="true" href="#mbR1-LM-Math-17" transform="translate(0,0) scale(0.016,-0.016)"></use>
                                                         </g>

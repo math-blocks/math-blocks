@@ -204,6 +204,42 @@ describe('typesetRoot', () => {
     });
   });
 
+  describe('the width of the radicand', () => {
+    // The width of the box holding the radicand and the rule.
+    const radicandWidth = (
+      radicand: Editor.types.CharNode[],
+      width: number,
+      fontSize: number,
+    ): number => {
+      const context: Context = { ...makeContext(), baseFontSize: fontSize };
+      const root = typesetRoot(
+        (index) =>
+          index === 1 ? makeBox(width, 0.7 * fontSize, 0, context) : null,
+        b.root(null, radicand),
+        context,
+      );
+      return (contentOf(root)[1] as HBox).width;
+    };
+
+    test.each([8, 16, 32, 64])(
+      "is the radicand's own width when it's narrow, at font size %s",
+      (fontSize) => {
+        // As wide as a digit, half an em.
+        const width = 0.5 * fontSize;
+        expect(radicandWidth([b.char('1')], width, fontSize)).toBeCloseTo(
+          width,
+        );
+      },
+    );
+
+    test.each([8, 16, 32, 64])(
+      'is the same number of ems when the radicand is empty, at font size %s',
+      (fontSize) => {
+        expect(radicandWidth([], 0, fontSize) / fontSize).toBeCloseTo(30 / 64);
+      },
+    );
+  });
+
   describe('the bottom of the surd', () => {
     const fonts = [
       ['STIX Two Math', () => fontData],

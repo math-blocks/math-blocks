@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 346 54" width="346" height="54" style="background:white;vertical-align:-8px" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 332 54" width="332" height="54" style="background:white;vertical-align:-8px" aria-hidden="true">
     <defs>
         <path id="mbR1-STIX2-310" d="M 251,325 C 239,405 232,437 210,475L 195,475 L 53,464 L 53,435 C 53,435 74,437 88,437C 149,437 154,388 161,343L 220,-9 C 192,-52 112,-165 93,-165C 71,-165 60,-112 22,-112C -1,-112 -17,-125 -17,-155C -17,-192 18,-220 60,-220C 136,-220 197,-112 289,15C 341,87 398,173 452,268C 484,322 496,367 496,406C 496,449 470,482 433,482C 404,482 389,464 389,443C 389,405 438,377 438,351C 438,327 429,303 405,264L 290,79 L 284,79 L 275,179 Z"></path>
         <path id="mbR1-STIX2-293" d="M 489,467 L 355,467 C 331,474 312,479 264,479C 156,479 73,408 73,304C 73,228 118,190 170,168L 170,162 C 129,148 83,130 83,81C 83,50 101,32 119,21L 119,17 C 56,-3 -2,-41 -2,-105C -2,-165 50,-225 194,-225C 354,-225 440,-150 440,-64C 440,92 162,40 162,112C 162,131 181,150 235,156C 324,165 432,200 432,321C 432,356 418,397 396,423L 396,426 L 483,416 ZM 343,332 C 343,250 308,187 241,187C 184,187 162,234 162,304C 162,401 204,449 261,449C 319,449 343,399 343,332ZM 368,-101 C 368,-149 310,-190 214,-190C 113,-190 76,-144 76,-90C 76,-38 110,-16 143,6C 212,-8 368,-21 368,-101Z"></path>
@@ -15,7 +15,7 @@
                     <path aria-hidden="true" d="M 771.5140845070423,1381 L 437.25,-82.49471830985915 L 433.25,-82.49471830985915 L 202.11795774647888,570.8080985915493 L 182.11795774647888,570.8080985915493 L 21.232394366197184,461.0774647887324 L 38.04049295774648,432.8080985915493 L 142.04049295774647,472.8080985915493 L 409.5193661971831,-265 L 452.3274647887324,-265 L 818.5915492957747,1313 L 930.2816901408451,1313 L 930.2816901408451,1381 Z" transform="translate(0,0) scale(0.032,-0.032)"></path>
                 </g>
                 <g transform="translate(28.649,0)">
-                    <line x1="0" y1="-45.264" x2="282.809014084507" y2="-45.264" stroke="currentColor" stroke-width="2.176" stroke-linecap="butt"></line>
+                    <line x1="0" y1="-45.264" x2="268.649014084507" y2="-45.264" stroke="currentColor" stroke-width="2.176" stroke-linecap="butt"></line>
                     <g transform="translate(0,0)" id="16">
                         <use id="2" aria-hidden="true" href="#mbR1-STIX2-92" transform="translate(0,0) scale(0.032,-0.032)"></use>
                         <g transform="translate(15.84,0)" id="3">
@@ -26,7 +26,7 @@
                                 <path aria-hidden="true" d="M 736.6760563380282,1228 L 424.5,-85.99647887323943 L 420.5,-85.99647887323943 L 200.41197183098592,519.5387323943662 L 180.4119718309859,519.5387323943662 L 20.154929577464788,409.71830985915494 L 36.693661971830984,381.5387323943662 L 140.69366197183098,421.5387323943662 L 396.67957746478874,-265 L 439.21830985915494,-265 L 783.394366197183,1160 L 896.5211267605634,1160 L 896.5211267605634,1228 Z" transform="translate(0,0) scale(0.032,-0.032)"></path>
                             </g>
                             <g transform="translate(27.569,0)">
-                                <line x1="0" y1="-40.368" x2="198.18433802816898" y2="-40.368" stroke="currentColor" stroke-width="2.176" stroke-linecap="butt"></line>
+                                <line x1="0" y1="-40.368" x2="184.02433802816898" y2="-40.368" stroke="currentColor" stroke-width="2.176" stroke-linecap="butt"></line>
                                 <g transform="translate(0,0)" id="14">
                                     <use id="4" aria-hidden="true" href="#mbR1-STIX2-92" transform="translate(0,0) scale(0.032,-0.032)"></use>
                                     <g transform="translate(15.84,0)" id="5">
@@ -37,7 +37,7 @@
                                             <path aria-hidden="true" d="M 701.838028169014,1075 L 411.75,-89.49823943661971 L 407.75,-89.49823943661971 L 198.70598591549296,468.2693661971831 L 178.70598591549296,468.2693661971831 L 19.077464788732396,358.35915492957747 L 35.346830985915496,330.2693661971831 L 139.3468309859155,370.2693661971831 L 383.83978873239437,-265 L 426.10915492957747,-265 L 748.1971830985916,1007 L 862.7605633802816,1007 L 862.7605633802816,1075 Z" transform="translate(0,0) scale(0.032,-0.032)"></path>
                                         </g>
                                         <g transform="translate(26.488,0)">
-                                            <line x1="0" y1="-35.472" x2="114.64" y2="-35.472" stroke="currentColor" stroke-width="2.176" stroke-linecap="butt"></line>
+                                            <line x1="0" y1="-35.472" x2="100.48" y2="-35.472" stroke="currentColor" stroke-width="2.176" stroke-linecap="butt"></line>
                                             <g transform="translate(0,0)" id="12">
                                                 <use id="6" aria-hidden="true" href="#mbR1-STIX2-92" transform="translate(0,0) scale(0.032,-0.032)"></use>
                                                 <g transform="translate(15.84,0)" id="7">
@@ -48,7 +48,7 @@
                                                         <path aria-hidden="true" d="M 667,922 L 399,-93 L 395,-93 L 197,417 L 177,417 L 18,307 L 34,279 L 138,319 L 371,-265 L 413,-265 L 713,854 L 829,854 L 829,922 Z" transform="translate(0,0) scale(0.032,-0.032)"></path>
                                                     </g>
                                                     <g transform="translate(25.408,0)">
-                                                        <line x1="0" y1="-30.576" x2="32.176" y2="-30.576" stroke="currentColor" stroke-width="2.176" stroke-linecap="butt"></line>
+                                                        <line x1="0" y1="-30.576" x2="18.016" y2="-30.576" stroke="currentColor" stroke-width="2.176" stroke-linecap="butt"></line>
                                                         <g transform="translate(0,0)" id="10">
                                                             <use id="8" aria-hidden="true" href="#mbR1-STIX2-92" transform="translate(0,0) scale(0.032,-0.032)"></use>
                                                         </g>

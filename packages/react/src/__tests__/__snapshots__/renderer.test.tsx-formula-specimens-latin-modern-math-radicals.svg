@@ -61,7 +61,7 @@
                     <use aria-hidden="true" href="#mbR1-MathBlocks_Math_B-359" transform="translate(0,0) scale(0.06,-0.06)"></use>
                 </g>
                 <g transform="translate(49.98,0)">
-                    <line x1="0" y1="-38.61" x2="32.4" y2="-38.61" stroke="currentColor" stroke-width="2.4" stroke-linecap="butt"></line>
+                    <line x1="0" y1="-38.61" x2="31.799999999999997" y2="-38.61" stroke="currentColor" stroke-width="2.4" stroke-linecap="butt"></line>
                     <g transform="translate(0,0)" id="21">
                         <use id="17" aria-hidden="true" href="#mbR1-MathBlocks_Math_B-148" transform="translate(0,0) scale(0.06,-0.06)"></use>
                     </g>
