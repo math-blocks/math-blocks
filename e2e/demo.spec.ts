@@ -180,6 +180,35 @@ test.describe('editor', () => {
     expect(errors).toEqual([]);
   });
 
+  test('the Render mode buttons switch the editor between dynamic and static', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const svg = mathEditor(page).locator('svg');
+    await expect(svg.locator('use').first()).toBeAttached();
+    const renderMode = page.getByRole('group', { name: 'Render mode' });
+    const dynamic = renderMode.getByRole('button', { name: 'Dynamic' });
+    const staticMode = renderMode.getByRole('button', { name: 'Static' });
+    const height = async (): Promise<number> =>
+      Number(await svg.getAttribute('height'));
+
+    await expect(dynamic).toHaveAttribute('aria-pressed', 'true');
+    const dynamicHeight = await height();
+
+    // Static mode doesn't make each row as tall and deep as the cursor, so
+    // the example's math gets shorter.
+    await staticMode.click();
+    await expect(staticMode).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('static', { exact: true })).toBeVisible();
+    await expect.poll(height).toBeLessThan(dynamicHeight);
+
+    await dynamic.click();
+    await expect.poll(height).toEqual(dynamicHeight);
+    await expect(page.getByText('static', { exact: true })).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test('a selection is highlighted in the page’s own ::selection color', async ({
     page,
   }) => {
