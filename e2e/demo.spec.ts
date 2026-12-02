@@ -58,7 +58,7 @@ const GROUPS = [
 const PAGES = [
   {
     path: '/',
-    heading: 'Math you can edit, read and solve, in the browser',
+    heading: 'Interactive math for the web',
     drawsMath: true,
   },
   { path: '/editor', heading: 'Editor playground', drawsMath: true },
@@ -1393,7 +1393,10 @@ test.describe('navigation', () => {
     // The MathBlocks logo and name go home.
     await page.getByRole('link', { name: 'MathBlocks' }).click();
     await expect(
-      page.getByRole('heading', { level: 1, name: /Math you can edit/ }),
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Interactive math for the web',
+      }),
     ).toBeVisible();
     expect(errors).toEqual([]);
   });
