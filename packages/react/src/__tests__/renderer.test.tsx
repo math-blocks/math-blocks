@@ -118,9 +118,12 @@ const snapshotFolder = (modes: ReadonlySet<Typesetter.RenderMode>): string => {
 // around it. The folder already says which render mode it shows, so a mode in
 // a name, as in "with degree (dynamic)" or a describe block named "dynamic",
 // is left out. A name that gives a different mode from the one the snapshot
-// was typeset in is a mistake, so it throws.
+// was typeset in is a mistake, so it throws. So does a name that gives no mode,
+// so that every snapshot test says which mode it renders in.
 const snapshotName = (testName: string, folder: string): string => {
+  let hasMode = false;
   const check = (mode: string): void => {
+    hasMode = true;
     if (mode.replace(/ /g, '-') !== folder) {
       throw new Error(
         `"${testName}" says ${mode} mode, but it was typeset in ${folder.replace(/-/g, ' ')} mode`,
@@ -146,6 +149,12 @@ const snapshotName = (testName: string, folder: string): string => {
     }
     return [name];
   });
+  if (!hasMode) {
+    const mode = folder.replace(/-/g, ' ');
+    throw new Error(
+      `"${testName}" doesn't say which render mode it uses. Add "(${mode})" to its name.`,
+    );
+  }
   return names.join(' ').replace(/\s+/g, '-').replace(/\//g, '-').toLowerCase();
 };
 
@@ -240,13 +249,13 @@ describe('renderer', () => {
     });
   });
 
-  test('equation', async () => {
+  test('equation (static)', async () => {
     const Equation = await fixtureToComponent(fixtures.Equation);
     expect(<Equation />).toMatchSVGSnapshot();
   });
 
   describe('latin modern', () => {
-    test('equation', async () => {
+    test('equation (static)', async () => {
       const Equation = await fixtureToComponent(
         fixtures.Equation,
         lmFontLoader,
@@ -254,7 +263,7 @@ describe('renderer', () => {
       expect(<Equation />).toMatchSVGSnapshot();
     });
 
-    test('tall delimiters, root, and fraction', async () => {
+    test('tall delimiters, root, and fraction (static)', async () => {
       const TallDelimiters = await fixtureToComponent(
         fixtures.TallDelimiters,
         lmFontLoader,
@@ -288,16 +297,19 @@ describe('renderer', () => {
 
       // The surd is chosen and placed in font units, so it sits in the same
       // place relative to the text at every font size.
-      test.each([16, 32, 64])('nested at font size %s', async (fontSize) => {
-        const fontData = await fontloader();
-        expect(
-          <fixtures.NestedRadicals
-            fontData={fontData}
-            fontSize={fontSize}
-            renderMode={Typesetter.RenderMode.Static}
-          />,
-        ).toMatchSVGSnapshot();
-      });
+      test.each([16, 32, 64])(
+        'nested at font size %s (static)',
+        async (fontSize) => {
+          const fontData = await fontloader();
+          expect(
+            <fixtures.NestedRadicals
+              fontData={fontData}
+              fontSize={fontSize}
+              renderMode={Typesetter.RenderMode.Static}
+            />,
+          ).toMatchSVGSnapshot();
+        },
+      );
 
       // In dynamic mode, the bottom of each surd lines up with the bottom of
       // the cursor, about as deep as the descenders.
@@ -322,7 +334,7 @@ describe('renderer', () => {
       ['stix', stixFontLoader],
       ['latin modern', lmFontLoader],
     ])('%s', (_fontname, fontloader) => {
-      test('tall root and parentheses', async () => {
+      test('tall root and parentheses (static)', async () => {
         const GlyphAssemblies = await fixtureToComponent(
           fixtures.GlyphAssemblies,
           fontloader,
@@ -428,7 +440,7 @@ describe('renderer', () => {
         };
       });
 
-      test('1 cursor at the end', () => {
+      test('1 cursor at the end (dynamic)', () => {
         expect(
           <FontDataContext.Provider value={fontData}>
             <MathRenderer
@@ -442,7 +454,7 @@ describe('renderer', () => {
         ).toMatchSVGSnapshot();
       });
 
-      test('2 cursor in superscript', () => {
+      test('2 cursor in superscript (dynamic)', () => {
         const moveLeft = () => {
           state = reducer(state, { type: 'ArrowLeft' });
         };
@@ -461,7 +473,7 @@ describe('renderer', () => {
         ).toMatchSVGSnapshot();
       });
 
-      test('3 cursor in subscript', () => {
+      test('3 cursor in subscript (dynamic)', () => {
         const moveLeft = () => {
           state = reducer(state, { type: 'ArrowLeft' });
         };
@@ -482,7 +494,7 @@ describe('renderer', () => {
         ).toMatchSVGSnapshot();
       });
 
-      test('4 cursor inside delimited', () => {
+      test('4 cursor inside delimited (dynamic)', () => {
         const moveLeft = () => {
           state = reducer(state, { type: 'ArrowLeft' });
         };
@@ -564,7 +576,7 @@ describe('renderer', () => {
         moveLeft();
       });
 
-      test('1 selection in denominator', () => {
+      test('1 selection in denominator (dynamic)', () => {
         state = { ...state, selecting: true };
         const selectRight = () => {
           state = reducer(state, { type: 'ArrowRight' });
@@ -583,7 +595,7 @@ describe('renderer', () => {
         ).toMatchSVGSnapshot();
       });
 
-      test('2 fraction selected', () => {
+      test('2 fraction selected (dynamic)', () => {
         state = { ...state, selecting: true };
         const selectRight = () => {
           state = reducer(state, { type: 'ArrowRight' });
@@ -603,7 +615,7 @@ describe('renderer', () => {
         ).toMatchSVGSnapshot();
       });
 
-      test('3 delimited selected', () => {
+      test('3 delimited selected (dynamic)', () => {
         state = { ...state, selecting: true };
         const selectRight = () => {
           state = reducer(state, { type: 'ArrowRight' });
@@ -624,7 +636,7 @@ describe('renderer', () => {
         ).toMatchSVGSnapshot();
       });
 
-      test('4 subsup selected', () => {
+      test('4 subsup selected (dynamic)', () => {
         state = { ...state, selecting: true };
         const selectRight = () => {
           state = reducer(state, { type: 'ArrowRight' });
@@ -647,7 +659,7 @@ describe('renderer', () => {
       });
     });
 
-    test('subsup consistency', async () => {
+    test('subsup consistency (dynamic)', async () => {
       const { char, subsup, row } = Editor.builders;
       const subsups = row([
         char('x'),
@@ -673,14 +685,14 @@ describe('renderer', () => {
   });
 
   describe('fractions', () => {
-    test('colorized', async () => {
+    test('colorized (static)', async () => {
       const ColorizedFraction = await fixtureToComponent(
         fixtures.ColorizedFraction,
       );
       expect(<ColorizedFraction />).toMatchSVGSnapshot();
     });
 
-    test('quadratic', async () => {
+    test('quadratic (static)', async () => {
       const QuadraticEquation = await fixtureToComponent(
         fixtures.QuadraticEquation,
       );
@@ -959,12 +971,12 @@ describe('renderer', () => {
   });
 
   describe('subsup', () => {
-    test('pythagoras', async () => {
+    test('pythagoras (static)', async () => {
       const Pythagoras = await fixtureToComponent(fixtures.Pythagoras);
       expect(<Pythagoras />).toMatchSVGSnapshot();
     });
 
-    test('subscripts', async () => {
+    test('subscripts (static)', async () => {
       const node = row([
         glyph('a'),
         Editor.util.sup('n'),
@@ -992,53 +1004,53 @@ describe('renderer', () => {
   });
 
   describe('limits', () => {
-    test('lim (display)', async () => {
+    test('lim (display) (dynamic)', async () => {
       const Limit = await fixtureToComponent(fixtures.Limit);
       expect(<Limit />).toMatchSVGSnapshot();
     });
 
-    test('lim (inline)', async () => {
+    test('lim (inline) (dynamic)', async () => {
       const InlineLimit = await fixtureToComponent(fixtures.InlineLimit);
       expect(<InlineLimit />).toMatchSVGSnapshot();
     });
 
-    test('sum (display)', async () => {
+    test('sum (display) (static)', async () => {
       const Summation = await fixtureToComponent(fixtures.Summation);
       expect(<Summation />).toMatchSVGSnapshot();
     });
 
-    test('sum (inline)', async () => {
+    test('sum (inline) (static)', async () => {
       const InlineSummation = await fixtureToComponent(
         fixtures.InlineSummation,
       );
       expect(<InlineSummation />).toMatchSVGSnapshot();
     });
 
-    test('integral (display)', async () => {
+    test('integral (display) (static)', async () => {
       const Integral = await fixtureToComponent(fixtures.Integral);
       expect(<Integral />).toMatchSVGSnapshot();
     });
 
-    test('integral (inline)', async () => {
+    test('integral (inline) (static)', async () => {
       const InlineIntegral = await fixtureToComponent(fixtures.InlineIntegral);
       expect(<InlineIntegral />).toMatchSVGSnapshot();
     });
   });
 
   describe('tall delimiters', () => {
-    test('no cursor, no selection', async () => {
+    test('no cursor, no selection (static)', async () => {
       const TallDelimiters = await fixtureToComponent(fixtures.TallDelimiters);
       expect(<TallDelimiters />).toMatchSVGSnapshot();
     });
 
-    test('with cursor', async () => {
+    test('with cursor (dynamic)', async () => {
       const TallDelimitersWithCursor = await fixtureToComponent(
         fixtures.TallDelimitersWithCursor,
       );
       expect(<TallDelimitersWithCursor />).toMatchSVGSnapshot();
     });
 
-    test('with selection', async () => {
+    test('with selection (dynamic)', async () => {
       const TallDelimitersWithSelection = await fixtureToComponent(
         fixtures.TallDelimitersWithSelection,
       );
@@ -1047,7 +1059,7 @@ describe('renderer', () => {
   });
 
   describe('accents', () => {
-    it('should render accents', async () => {
+    it('should render accents (dynamic)', async () => {
       const row = Editor.builders.row([
         Editor.builders.accent(
           [
@@ -1089,7 +1101,7 @@ describe('renderer', () => {
       ).toMatchSVGSnapshot();
     });
 
-    it('should render empty accents', async () => {
+    it('should render empty accents (dynamic)', async () => {
       const row = Editor.builders.row([
         Editor.builders.accent(
           [Editor.builders.char('i')],
@@ -1123,7 +1135,7 @@ describe('renderer', () => {
   describe('pending characters', () => {
     // Typing "(" in the editor inserts a delimited node whose ")" is pending
     // until the user types it, and pending glyphs are drawn dimmed.
-    test('pending right paren', async () => {
+    test('pending right paren (dynamic)', async () => {
       const fontData = await stixFontLoader();
       const node = row([
         Editor.builders.delimited(
@@ -1145,12 +1157,12 @@ describe('renderer', () => {
   });
 
   describe('cursor', () => {
-    test('cursor in the middle', async () => {
+    test('cursor in the middle (dynamic)', async () => {
       const Cursor = await fixtureToComponent(fixtures.Cursor);
       expect(<Cursor />).toMatchSVGSnapshot();
     });
 
-    test('cursor in front of operator', async () => {
+    test('cursor in front of operator (dynamic)', async () => {
       const row = Editor.builders.row([glyph('2'), glyph('+'), glyph('a')]);
       const selection: Editor.Selection = {
         anchor: { path: [], offset: 1 },
@@ -1174,7 +1186,7 @@ describe('renderer', () => {
   });
 
   describe('selection', () => {
-    test('selection in the middle', async () => {
+    test('selection in the middle (dynamic)', async () => {
       const Selection = await fixtureToComponent(fixtures.Selection);
       expect(<Selection />).toMatchSVGSnapshot();
     });
@@ -1198,7 +1210,7 @@ describe('renderer', () => {
     };
 
     // https://github.com/math-blocks/math-blocks/issues/399
-    test('selection across a subscript', async () => {
+    test('selection across a subscript (dynamic)', async () => {
       // x_1 + y, all selected
       const math = Editor.builders.row([
         glyph('x'),
@@ -1210,7 +1222,7 @@ describe('renderer', () => {
       expect(await renderSelection(math, selection)).toMatchSVGSnapshot();
     });
 
-    test('selection across a superscript', async () => {
+    test('selection across a superscript (dynamic)', async () => {
       // a^2 + 1, all selected
       const math = Editor.builders.row([
         glyph('a'),
@@ -1222,7 +1234,7 @@ describe('renderer', () => {
       expect(await renderSelection(math, selection)).toMatchSVGSnapshot();
     });
 
-    test('selection inside a subscript', async () => {
+    test('selection inside a subscript (dynamic)', async () => {
       // x_{123}, with '23' selected
       const math = Editor.builders.row([glyph('x'), Editor.util.sub('123')]);
       const selection = Editor.SelectionUtils.makeRangeSelection(
@@ -1236,21 +1248,21 @@ describe('renderer', () => {
   });
 
   describe('cancelling', () => {
-    test('multiple selections side-by-side, frac, radicand', async () => {
+    test('multiple selections side-by-side, frac, radicand (dynamic)', async () => {
       const Cancelling = await fixtureToComponent(fixtures.Cancelling);
       expect(<Cancelling />).toMatchSVGSnapshot();
     });
   });
 
   describe('tables', () => {
-    test('3x3 bracket matrix', async () => {
+    test('3x3 bracket matrix (dynamic)', async () => {
       const Matrix = await fixtureToComponent(fixtures.Matrix);
       expect(<Matrix />).toMatchSVGSnapshot();
     });
   });
 
   describe('macro', () => {
-    test('in progress macro', async () => {
+    test('in progress macro (dynamic)', async () => {
       const InProgressMacro = await fixtureToComponent(
         fixtures.InProgressMacro,
       );
@@ -1259,7 +1271,7 @@ describe('renderer', () => {
   });
 
   describe('named operators', () => {
-    it('should render the operator with space before after it', async () => {
+    it('should render the operator with space before after it (dynamic)', async () => {
       const row = Editor.builders.row([
         Editor.builders.char('5'),
         Editor.builders.char('l'),
@@ -1283,7 +1295,7 @@ describe('renderer', () => {
       ).toMatchSVGSnapshot();
     });
 
-    it('should not include trailing padding with subscript', async () => {
+    it('should not include trailing padding with subscript (dynamic)', async () => {
       const row = Editor.builders.row([
         Editor.builders.char('5'),
         Editor.builders.char('l'),
@@ -1308,7 +1320,7 @@ describe('renderer', () => {
       ).toMatchSVGSnapshot();
     });
 
-    it('should not include trailing padding with superscript', async () => {
+    it('should not include trailing padding with superscript (dynamic)', async () => {
       const row = Editor.builders.row([
         Editor.builders.char('5'),
         Editor.builders.char('s'),
@@ -1335,7 +1347,7 @@ describe('renderer', () => {
   });
 
   describe('color from semantic tree', () => {
-    test('color term in sum', async () => {
+    test('color term in sum (dynamic)', async () => {
       const node = TestUtil.parse('1+2x+3');
       if (node.type === 'Add') {
         node.args[1].style = { color: 'orange' };
@@ -1358,7 +1370,7 @@ describe('renderer', () => {
       ).toMatchSVGSnapshot();
     });
 
-    test('color subtracted term in sum', async () => {
+    test('color subtracted term in sum (dynamic)', async () => {
       const node = TestUtil.parse('1-2x+3');
       if (node.type === 'Add') {
         node.args[1].style = { color: 'orange' };
@@ -1381,7 +1393,7 @@ describe('renderer', () => {
       ).toMatchSVGSnapshot();
     });
 
-    test('color numerator and denominator in fraction', async () => {
+    test('color numerator and denominator in fraction (dynamic)', async () => {
       const node = TestUtil.parse('\\frac{a}{b}');
       if (node.type === 'Div') {
         node.args[0].style = { color: 'pink' };
@@ -1420,7 +1432,7 @@ describe("placeholders for characters the font can't draw", () => {
     ['greek', 'θ+1'],
     ['integral (display)', '∫_0^1x'],
     ['delimiters', '\\left⟨\\frac{a}{b}\\right⟩'],
-  ])('%s', async (_name, tex) => {
+  ])('%s (static)', async (_name, tex) => {
     const fontData = await loadBaseOnly();
     expect(
       <FontDataContext.Provider value={fontData}>
@@ -1431,7 +1443,7 @@ describe("placeholders for characters the font can't draw", () => {
 
   // A pending character the font can't draw: the placeholder is dimmed the
   // same way a pending glyph is.
-  test('pending', async () => {
+  test('pending (static)', async () => {
     const fontData = await loadBaseOnly();
     const node = row([glyph('x'), glyph('+'), glyph('\u03B8', true)]);
     expect(
@@ -1455,7 +1467,7 @@ describe('glyph stroke', () => {
 
   const GLYPH_STROKE_WIDTH = 0.015;
 
-  test('latin modern equation with a fraction and a root', async () => {
+  test('latin modern equation with a fraction and a root (static)', async () => {
     const fontData = await lmFontLoader();
     expect(
       <FontDataContext.Provider value={fontData}>
@@ -1470,7 +1482,7 @@ describe('glyph stroke', () => {
 
   // Pending glyphs are dimmed as a whole, with their opacity on the element
   // that draws both the fill and the stroke.
-  test('latin modern pending glyph and pending tall delimiter', async () => {
+  test('latin modern pending glyph and pending tall delimiter (dynamic)', async () => {
     const fontData = await lmFontLoader();
     const node = row([
       glyph('x'),
@@ -1495,7 +1507,7 @@ describe('glyph stroke', () => {
     ).toMatchSVGSnapshot();
   });
 
-  test('latin modern pending placeholder', async () => {
+  test('latin modern pending placeholder (static)', async () => {
     // Only the base subset, so θ renders as a placeholder.
     const font = await loadFontSubsets([], readSubset('latin-modern-math'));
     const fontData = getFontData(font, 'LM-Math');
@@ -1620,7 +1632,7 @@ describe('formula specimens', () => {
     '%s',
     (folder, family) => {
       test.each(formulas.map((formula) => [formula.name, formula]))(
-        '%s',
+        '%s (static)',
         async (_name, formula) => {
           const data = await loadFont(folder, family);
           expect(
