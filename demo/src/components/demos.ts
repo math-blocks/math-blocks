@@ -2,8 +2,18 @@
 // order. Pages that aren't listed here, such as the editor, are reached from
 // links that open them in a new tab (see EXTERNAL_LINKS).
 
+// Each demo's route. A new demo needs its route here, which makes the home
+// page's previews, keyed by route, fail to compile until it has one too.
+export type DemoRoute =
+  | '/math-fields'
+  | '/math-renderer'
+  | '/fonts'
+  | '/editor-api'
+  | '/parser'
+  | '/auto-solver';
+
 export type Demo = {
-  readonly to: string;
+  readonly to: DemoRoute;
   readonly label: string;
   // A sentence about the page, for its card on the home page.
   readonly description: string;

@@ -9,6 +9,7 @@ import { useFont } from '../shared/fonts';
 import DemoPage from '../components/demo-page';
 import pageStyles from '../components/demo-page.module.css';
 import { DEMOS, DOCS_LINK, EDITOR_LINK } from '../components/demos';
+import type { DemoRoute } from '../components/demos';
 import ExternalLink from '../components/external-link';
 import {
   baselSum,
@@ -20,7 +21,7 @@ import {
 import styles from './home-page.module.css';
 
 // Math drawn in a preview, at the preview's size.
-const Math: React.FunctionComponent<{
+const PreviewMath: React.FunctionComponent<{
   readonly row: ReturnType<typeof quadraticFormula>;
   readonly fontSize?: number;
 }> = ({ row, fontSize = 22 }) => (
@@ -46,23 +47,23 @@ const PennstanderMath: React.FunctionComponent<{
 
 // A small picture of each demo page, for its card. They're decorative: the
 // card's title and description say what the page is.
-const PREVIEWS: Record<string, () => React.ReactNode> = {
+const PREVIEWS: Record<DemoRoute, () => React.ReactNode> = {
   '/math-fields': () => (
     <div className={styles.fieldsPreview}>
       <span className={`${styles.fakeField} ${styles.fakeFieldFocused}`}>
-        <Math row={b.row(chars('x=−2,−3'))} fontSize={19} />
+        <PreviewMath row={b.row(chars('x=−2,−3'))} fontSize={19} />
       </span>
       <span className={styles.fakeField}>
         <span className={styles.placeholder}>Enter an expression</span>
       </span>
     </div>
   ),
-  '/math-renderer': () => <Math row={baselSum()} fontSize={22} />,
+  '/math-renderer': () => <PreviewMath row={baselSum()} fontSize={22} />,
   '/fonts': () => (
     <div className={styles.fontsPreview}>
-      <Math row={parabolaArea()} fontSize={22} />
+      <PreviewMath row={parabolaArea()} fontSize={22} />
       <PennstanderMath>
-        <Math row={parabolaArea()} fontSize={22} />
+        <PreviewMath row={parabolaArea()} fontSize={22} />
       </PennstanderMath>
     </div>
   ),
@@ -83,7 +84,7 @@ const PREVIEWS: Record<string, () => React.ReactNode> = {
   ),
   '/parser': () => (
     <div className={styles.parserPreview}>
-      <Math row={b.row(chars('2x+5=10'))} fontSize={22} />
+      <PreviewMath row={b.row(chars('2x+5=10'))} fontSize={22} />
       <svg
         width="20"
         height="20"
@@ -125,10 +126,10 @@ const PREVIEWS: Record<string, () => React.ReactNode> = {
   ),
   '/auto-solver': () => (
     <div className={styles.solverPreview}>
-      <Math row={b.row(chars('2x+6=10'))} fontSize={19} />
-      <Math row={b.row(chars('2x=4'))} fontSize={19} />
+      <PreviewMath row={b.row(chars('2x+6=10'))} fontSize={19} />
+      <PreviewMath row={b.row(chars('2x=4'))} fontSize={19} />
       <span className={styles.solverAnswer}>
-        <Math row={b.row(chars('x=2'))} fontSize={19} />
+        <PreviewMath row={b.row(chars('x=2'))} fontSize={19} />
       </span>
     </div>
   ),
@@ -191,7 +192,7 @@ const HomeContent: React.FunctionComponent = () => {
                 className={`${pageStyles.card} ${styles.demo}`}
               >
                 <div className={styles.preview} aria-hidden="true">
-                  {PREVIEWS[demo.to]?.()}
+                  {PREVIEWS[demo.to]()}
                 </div>
                 <div className={styles.demoText}>
                   <h3 className={styles.demoTitle}>{demo.label}</h3>

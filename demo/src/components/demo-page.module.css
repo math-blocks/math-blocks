@@ -113,15 +113,6 @@
 .logo {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--surface);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: 'STIX Two Math', 'Cambria Math', 'Times New Roman', serif;
-  font-size: 18px;
-  font-weight: 400;
 }
 
 .headerRule {

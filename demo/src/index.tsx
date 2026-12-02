@@ -39,9 +39,10 @@ const router = createHashRouter([
   { path: '/auto-solver', Component: SolverPage },
   // Pages for the e2e tests, which the home page doesn't link to. The
   // baseline page has math inside lines of text, for the renderer's selection
-  // and copying tests (e2e/demo.spec.ts). The worksheet has enough math on one page to test shared glyph definitions
-  // (e2e/glyph-defs.spec.ts). The narrow editors test scrolling and focus
-  // (e2e/scroll.spec.ts, e2e/scrollbar.spec.ts and e2e/focus.spec.ts).
+  // and copying tests (e2e/demo.spec.ts). The worksheet has enough math on
+  // one page to test shared glyph definitions (e2e/glyph-defs.spec.ts). The
+  // narrow editors test scrolling and focus (e2e/scroll.spec.ts,
+  // e2e/scrollbar.spec.ts and e2e/focus.spec.ts).
   { path: '/baseline', Component: BaselinePage },
   { path: '/worksheet', Component: WorksheetPage },
   { path: '/narrow-editor', Component: NarrowEditorPage },

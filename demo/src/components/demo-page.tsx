@@ -1,7 +1,9 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
 
+import logoUrl from '../../favicon.svg';
 import { DEMOS, EXTERNAL_LINKS } from './demos';
+import type { DemoRoute } from './demos';
 import ExternalLink from './external-link';
 import ThemeControl, { useTheme } from './theme-control';
 import styles from './demo-page.module.css';
@@ -16,9 +18,7 @@ export const useDark = (): boolean => React.useContext(DarkContext);
 /** The MathBlocks mark and name, which link to the list of demos. */
 const Wordmark: React.FunctionComponent = () => (
   <Link to="/" className={styles.wordmark}>
-    <span className={styles.logo} aria-hidden="true">
-      ∑
-    </span>
+    <img src={logoUrl} alt="" className={styles.logo} />
     MathBlocks
   </Link>
 );
@@ -26,7 +26,7 @@ const Wordmark: React.FunctionComponent = () => (
 // The demo pages, with the current one marked, and the pages that open in a
 // new tab. `onNavigate` closes the menu that holds it on a narrow window.
 const TocLinks: React.FunctionComponent<{
-  readonly current: string;
+  readonly current: DemoRoute;
   readonly onNavigate?: () => void;
 }> = ({ current, onNavigate }) => (
   <>
@@ -63,7 +63,7 @@ const TocLinks: React.FunctionComponent<{
 
 // The table of contents on a narrow window: a button in the header that opens
 // it as a menu. Escape or a click outside closes it.
-const TocMenu: React.FunctionComponent<{ readonly current: string }> = ({
+const TocMenu: React.FunctionComponent<{ readonly current: DemoRoute }> = ({
   current,
 }) => {
   const [open, setOpen] = React.useState(false);
@@ -133,7 +133,7 @@ type Props = {
   // The route of the page in DEMOS, which the table of contents marks as the
   // current page. Pages without one, such as the editor and the home page,
   // show no table of contents.
-  readonly route?: string;
+  readonly route?: DemoRoute;
   readonly children: React.ReactNode;
 };
 
