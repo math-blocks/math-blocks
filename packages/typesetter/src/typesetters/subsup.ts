@@ -2,7 +2,7 @@ import * as Editor from '@math-blocks/editor';
 import type { Mutable } from 'utility-types';
 
 import * as Layout from '../layout';
-import { MathStyle } from '../enums';
+import { MathStyle, RenderMode } from '../enums';
 
 import type { Context, Node, HBox, VBox } from '../types';
 
@@ -56,12 +56,17 @@ const isSingleCharacter = (node: Node): boolean => {
 /**
  * Typesets the scripts of `node`, which attach to `prevLayoutNode`.
  *
- * Scripts on a single character sit at the font's `superscriptShiftUp` and
- * `subscriptShiftDown` whatever the glyph, as in rule 18a of The TeXbook's
- * Appendix G. That way `a²` and `b²` put the 2 at the same height, and
- * changing the base doesn't change the height of the math. Scripts on any
- * other base, or on a large operator such as `∫`, also take the base's height
- * and depth into account so that they clear tall content.
+ * Scripts clear the base: a superscript sits at least
+ * `superscriptBaselineDropMax` below the top of the base, and a subscript at
+ * least `subscriptBaselineDropMin` below its bottom, so an ascender pushes a
+ * superscript up and a descender pushes a subscript down.
+ *
+ * In dynamic render mode, which the editor uses, scripts on a single character
+ * sit at the font's `superscriptShiftUp` and `subscriptShiftDown` whatever the
+ * glyph, as in rule 18a of The TeXbook's Appendix G. That way `a²` and `b²` put
+ * the 2 at the same height, and typing a different letter doesn't move the
+ * script or change the height of the math. Scripts on any other base, or on a
+ * large operator such as `∫`, still clear it.
  */
 export const typesetSubsup = (
   typesetChild: (index: number, context: Context) => HBox | null,
@@ -103,8 +108,12 @@ export const typesetSubsup = (
     const upList = [];
     const dnList = [];
 
+    // Whether the scripts sit at the same height on any character, so that
+    // typing in the editor doesn't move them.
     const isCharacterBase =
-      !isLargeOperator && isSingleCharacter(prevLayoutNode);
+      context.renderMode === RenderMode.Dynamic &&
+      !isLargeOperator &&
+      isSingleCharacter(prevLayoutNode);
 
     let supShift = 0;
     let subShift = 0;
@@ -119,7 +128,7 @@ export const typesetSubsup = (
         context,
       );
 
-      // A character base doesn't push its superscript up.
+      // A character base doesn't push its superscript up in dynamic mode.
       const minShift = isCharacterBase
         ? superscriptShiftUp
         : Math.max(
@@ -139,8 +148,8 @@ export const typesetSubsup = (
         context,
       );
 
-      // A character base doesn't push its subscript down. Other bases take the
-      // max so that we can satisfy subscriptBaselineDropMin.
+      // A character base doesn't push its subscript down in dynamic mode.
+      // Otherwise take the max so that we can satisfy subscriptBaselineDropMin.
       const minShift = isCharacterBase
         ? subscriptShiftDown
         : Math.max(
