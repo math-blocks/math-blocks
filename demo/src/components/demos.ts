@@ -69,7 +69,10 @@ export const DOCS_URL = `${import.meta.env.BASE_URL}docs/`;
 
 // The editor gets the whole window, so it has no table of contents and opens
 // in a new tab, as the API docs do.
-export const EDITOR_LINK: ExternalLink = { href: '#/editor', label: 'Editor' };
+export const EDITOR_LINK: ExternalLink = {
+  href: '#/editor',
+  label: 'Editor playground',
+};
 export const DOCS_LINK: ExternalLink = {
   href: DOCS_URL,
   label: 'API documentation',

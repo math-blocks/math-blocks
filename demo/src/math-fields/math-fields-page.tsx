@@ -284,9 +284,10 @@ const MathFieldsPage: React.FunctionComponent = () => {
               <h2 className={styles.heading}>The editor as an input field</h2>
               <p className={styles.lede}>
                 A <code>MathEditor</code> sized and styled like a form input,
-                for answers, quizzes and worksheets. The editor demo keeps the
-                large canvas for trying out fonts and rendering; this page shows
-                how the same editor fits into a form and into running text.
+                for answers, quizzes and worksheets. The editor playground keeps
+                the large canvas for trying out fonts and rendering; this page
+                shows how the same editor fits into a form and into running
+                text.
               </p>
             </div>
             <div className={styles.examples}>
