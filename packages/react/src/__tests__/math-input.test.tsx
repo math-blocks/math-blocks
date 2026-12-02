@@ -253,6 +253,34 @@ describe('click to focus', () => {
     expect(input).not.toHaveFocus();
   });
 
+  test('a click on a control in the suffix is left to it', () => {
+    const { root, input } = setup({
+      row: abc(),
+      suffix: <button type="button">Clear</button>,
+    });
+    placeMath(root, 20, 60);
+    const button = screen.getByRole('button', { name: 'Clear' });
+    const event = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      clientX: 200,
+    });
+    act(() => {
+      button.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(false);
+    expect(input).not.toHaveFocus();
+  });
+
+  test('a click on text in the suffix focuses the editor', () => {
+    const { root, input } = setup({ row: abc(), suffix: 'cm' });
+    placeMath(root, 20, 60);
+    const suffix = root.querySelector('[data-part="suffix"]') as HTMLElement;
+    fireEvent.mouseDown(suffix, { button: 0, clientX: 200 });
+    expect(input).toHaveFocus();
+  });
+
   test('does nothing for a disabled or read-only input, or another button', () => {
     for (const props of [{ disabled: true }, { readOnly: true }, {}]) {
       const { root, input } = setup({ row: abc(), ...props });

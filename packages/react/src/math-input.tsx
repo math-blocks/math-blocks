@@ -91,6 +91,10 @@ const INLINE_FONT_SIZE = 18;
 // none for a false one.
 const flag = (value: boolean): '' | undefined => (value ? '' : undefined);
 
+// Elements that handle their own mouse down, e.g. a button in `suffix`.
+const INTERACTIVE =
+  'a[href], button, input, select, textarea, label, [tabindex], [contenteditable]';
+
 const MathInputWithRef = (
   props: MathInputProps,
   ref: React.ForwardedRef<MathEditorHandle>,
@@ -152,14 +156,19 @@ const MathInputWithRef = (
   // cursor at the nearer end of the math, as a click beside the text in a
   // text input does. A click on the math itself is left to the editor, which
   // puts the cursor where it was clicked.
+  // A click on something interactive in the box, such as a button in
+  // `suffix`, is left to it.
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>): void => {
     const math = mathRef.current;
+    const target = e.target as Element;
+    const control = target.closest(INTERACTIVE);
     if (
       readOnly ||
       disabled ||
       e.button !== 0 ||
       !math ||
-      math.contains(e.target as Node)
+      math.contains(target) ||
+      (control !== null && e.currentTarget.contains(control))
     ) {
       return;
     }
