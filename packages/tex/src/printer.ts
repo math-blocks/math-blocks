@@ -2,11 +2,49 @@ import { types, NodeType } from '@math-blocks/editor';
 import { UnreachableCaseError } from '@math-blocks/core';
 
 import { macros } from './macros';
+import { MATRIX_ENVIRONMENTS } from './matrix-environments';
 
 const invertedMacros: Record<string, string> = {};
 for (const [key, value] of Object.entries(macros)) {
   invertedMacros[value.toLowerCase()] = key;
 }
+
+/**
+ * Prints a table as a matrix environment, e.g. `\begin{bmatrix}a&b\\c&d\end{bmatrix}`.
+ * The environment is picked by the table's delimiters.  Delimiters that no
+ * environment has, such as `[` and `)`, are printed with `\left` and
+ * `\right` around a `matrix`.
+ */
+const printTable = (
+  node: types.CharTable,
+  printNode: (node: types.CharNode) => string,
+): string => {
+  const rows: string[] = [];
+  for (let i = 0; i < node.rowCount; i++) {
+    const cells: string[] = [];
+    for (let j = 0; j < node.colCount; j++) {
+      const cell = node.children[i * node.colCount + j];
+      cells.push(cell ? printNode(cell) : '');
+    }
+    rows.push(cells.join('&'));
+  }
+  const body = rows.join('\\\\');
+
+  const { delimiters } = node;
+  const name = [...MATRIX_ENVIRONMENTS].find(([, delims]) =>
+    delims && delimiters
+      ? delims[0] === delimiters.left.value &&
+        delims[1] === delimiters.right.value
+      : !delims && !delimiters,
+  )?.[0];
+  if (name) {
+    return `\\begin{${name}}${body}\\end{${name}}`;
+  }
+  // Only a table with delimiters gets here, since `matrix` has none.
+  const left = delimiters?.left.value ?? '.';
+  const right = delimiters?.right.value ?? '.';
+  return `\\left${left}\\begin{matrix}${body}\\end{matrix}\\right${right}`;
+};
 
 type Options = {
   // Use simple delimiters like (, ), [, ], {, }, etc.
@@ -68,7 +106,7 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         return node.children[0].children.map(_print).join('');
       }
       case NodeType.Table: {
-        return '';
+        return printTable(node, _print);
       }
       case NodeType.SubSup: {
         const [sub, sup] = node.children;

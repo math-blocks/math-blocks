@@ -1,6 +1,7 @@
 import { types, builders, isAccentType } from '@math-blocks/editor';
 
 import { macros } from './macros';
+import { MATRIX_ENVIRONMENTS } from './matrix-environments';
 
 class Parser {
   index: number;
@@ -221,18 +222,32 @@ class Parser {
         }
         this.consume(); // '}'
 
+        const delims = MATRIX_ENVIRONMENTS.get(startName);
+        if (delims === undefined) {
+          throw new Error('unknown matrix type');
+        }
+
         let cell: types.CharRow;
         let terminator: string | undefined;
 
         const cells: types.CharRow[] = [];
 
-        // TODO: report an error if the number of columns is inconsistent
         let currentCol = 0;
         let colCount = 0;
         let rowCount = 0;
 
         while (terminator !== 'end' && this.index < this.input.length) {
           [cell, terminator] = this.parseRow(['&', '\\', 'end']);
+          if (
+            terminator === 'end' &&
+            rowCount > 0 &&
+            currentCol === 0 &&
+            cell.children.length === 0
+          ) {
+            // A `\\` right before `\end` ends the last row rather than
+            // starting a new one, as it does in TeX.
+            break;
+          }
           if (terminator === '&') {
             currentCol += 1;
             cells.push(cell);
@@ -240,16 +255,14 @@ class Parser {
           if (terminator === '\\' || terminator === 'end') {
             cells.push(cell);
             currentCol += 1;
-            if (terminator === '\\' && rowCount === 0) {
+            if (rowCount === 0) {
               colCount = currentCol;
             }
             if (currentCol !== colCount) {
               throw new Error('inconsistent number of columns');
             }
             rowCount += 1;
-            if (terminator === '\\') {
-              currentCol = 0;
-            }
+            currentCol = 0;
           }
         }
 
@@ -271,25 +284,17 @@ class Parser {
           throw new Error('mismatched begin/end');
         }
 
-        let delimeters = undefined;
-        if (startName === 'bmatrix' && endName === 'bmatrix') {
-          delimeters = {
-            left: builders.char('['),
-            right: builders.char(']'),
-          };
-        } else if (startName === 'pmatrix' && endName === 'pmatrix') {
-          delimeters = {
-            left: builders.char('('),
-            right: builders.char(')'),
-          };
-        }
-
-        if (!matrixTypes.includes(startName)) {
-          throw new Error('unknown matrix type');
-        }
-
-        colCount; //
-        return builders.matrix(cells, rowCount, colCount, delimeters);
+        return builders.matrix(
+          cells,
+          colCount,
+          rowCount,
+          delims
+            ? {
+                left: builders.char(delims[0]),
+                right: builders.char(delims[1]),
+              }
+            : undefined,
+        );
       }
       default:
         if (isAccentType(name)) {
@@ -389,8 +394,6 @@ class Parser {
     return [builders.row(nodes), undefined];
   }
 }
-
-const matrixTypes = ['bmatrix', 'pmatrix'];
 
 type Terminator = '&' | '\\' | '}' | ']' | ')' | '|' | 'right' | 'end';
 
