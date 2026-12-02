@@ -68,6 +68,12 @@ type Props = {
   // changes (see `CssFontSettings`). Defaults to `'off'`: only the props.
   readonly cssFontSettings?: CssFontSettings;
   readonly inline?: boolean;
+  // How to typeset the math. Defaults to `RenderMode.Dynamic`, which makes
+  // every row at least as tall and deep as the cursor, so that typing a letter
+  // with an ascender or a descender doesn't change the size of the math.
+  // `RenderMode.Static` makes each row only as tall and deep as its contents,
+  // as `MathRenderer` does by default.
+  readonly renderMode?: Typesetter.RenderMode;
 
   readonly onSubmit?: (state: Editor.State) => unknown;
   readonly onChange?: (state: Editor.State) => unknown;
@@ -388,7 +394,7 @@ const MathEditorWithRef = (
       ? Typesetter.MathStyle.Text
       : Typesetter.MathStyle.Display,
     cramped: false,
-    renderMode: Typesetter.RenderMode.Dynamic,
+    renderMode: props.renderMode ?? Typesetter.RenderMode.Dynamic,
     radicalDegreeAlgorithm: props.radicalDegreeAlgorithm,
     glyphStrokeWidth: props.glyphStrokeWidth,
     selection: state.selection,
