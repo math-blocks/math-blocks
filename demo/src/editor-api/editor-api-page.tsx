@@ -10,7 +10,7 @@ import { print } from '@math-blocks/tex';
 
 import { FONTS, useFont } from '../shared/fonts';
 
-import DemoPage from '../components/demo-page';
+import DemoPage, { DemoContent } from '../components/demo-page';
 import pageStyles from '../components/demo-page.module.css';
 
 import classes from './editor-api-page.module.css';
@@ -91,26 +91,24 @@ const EditorApiPage: React.FunctionComponent = () => {
   return (
     <FontDataContext.Provider value={fontData}>
       <DemoPage title="Driving the editor from code" route="/editor-api">
-        <main className={pageStyles.main}>
-          <div className={pageStyles.intro}>
-            <h2 className={pageStyles.heading}>
-              Build the quadratic formula from code
-            </h2>
-            <p className={pageStyles.lede}>
+        <DemoContent
+          heading="Build the quadratic formula from code"
+          lede={
+            <>
               This page builds the quadratic formula by calling methods on the{' '}
               <code>MathEditorHandle</code> that <code>MathEditor</code> gives
               its <code>ref</code>. No key events are faked. The editor is{' '}
               <code>readonly</code>, so only the script changes it.
-            </p>
-          </div>
-
+            </>
+          }
+        >
           <pre className={`${pageStyles.card} ${classes.snippet}`}>
             {`const editor = useRef<MathEditorHandle>(null);
 <MathEditor ref={editor} row={row} readonly />;
 editor.current.insert('x');`}
           </pre>
 
-          <section className={`${pageStyles.card} ${classes.card}`}>
+          <section className={pageStyles.panel}>
             <MathEditor
               ref={editorRef}
               row={row}
@@ -199,7 +197,7 @@ editor.current.insert('x');`}
               </dd>
             </dl>
           </section>
-        </main>
+        </DemoContent>
       </DemoPage>
     </FontDataContext.Provider>
   );

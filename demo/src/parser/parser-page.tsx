@@ -7,7 +7,7 @@ import type { State } from '@math-blocks/editor';
 import type { types } from '@math-blocks/semantic';
 
 import { useFont } from '../shared/fonts';
-import DemoPage, { useDark } from '../components/demo-page';
+import DemoPage, { DemoContent, useDark } from '../components/demo-page';
 import pageStyles from '../components/demo-page.module.css';
 import Segmented from '../components/segmented';
 
@@ -61,21 +61,21 @@ const ParserContent: React.FunctionComponent = () => {
   };
 
   return (
-    <main className={pageStyles.main}>
-      <div className={pageStyles.intro}>
-        <h2 className={pageStyles.heading}>From the editor’s tree to math</h2>
-        <p className={pageStyles.lede}>
+    <DemoContent
+      heading="From the editor’s tree to math"
+      lede={
+        <>
           The editor keeps math as a tree of characters, fractions, roots and
           other layout. <code>parse</code> from <code>@math-blocks/editor</code>{' '}
           reads that tree as math: a semantic tree of numbers, variables,
           operations and relations that the solver works with. Type in the
           editor to see both trees change.
-        </p>
-      </div>
-
+        </>
+      }
+    >
       <div className={styles.input}>
         <section
-          className={`${pageStyles.card} ${styles.editorCard}`}
+          className={`${pageStyles.panel} ${styles.editorCard}`}
           aria-labelledby="input-title"
         >
           <h3 id="input-title" className={pageStyles.kicker}>
@@ -92,10 +92,7 @@ const ParserContent: React.FunctionComponent = () => {
         <MathKeypad />
       </div>
 
-      <section
-        className={`${pageStyles.card} ${styles.treeCard}`}
-        aria-labelledby="tree-title"
-      >
+      <section className={pageStyles.panel} aria-labelledby="tree-title">
         <div className={styles.treeHeader}>
           <h3 id="tree-title" className={pageStyles.kicker}>
             Tree
@@ -120,7 +117,7 @@ const ParserContent: React.FunctionComponent = () => {
           <TreeView src={ast} />
         )}
       </section>
-    </main>
+    </DemoContent>
   );
 };
 
