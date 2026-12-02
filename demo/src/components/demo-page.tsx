@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
 
-import Chevron from './chevron';
+import { DEMOS, EXTERNAL_LINKS } from './demos';
+import ExternalLink from './external-link';
 import ThemeControl, { useTheme } from './theme-control';
 import styles from './demo-page.module.css';
 
@@ -12,49 +13,178 @@ const DarkContext = React.createContext(false);
 /** Whether the DemoPage around this component is drawn dark. */
 export const useDark = (): boolean => React.useContext(DarkContext);
 
+/** The MathBlocks mark and name, which link to the list of demos. */
+const Wordmark: React.FunctionComponent = () => (
+  <Link to="/" className={styles.wordmark}>
+    <span className={styles.logo} aria-hidden="true">
+      ∑
+    </span>
+    MathBlocks
+  </Link>
+);
+
+// The demo pages, with the current one marked, and the pages that open in a
+// new tab. `onNavigate` closes the menu that holds it on a narrow window.
+const TocLinks: React.FunctionComponent<{
+  readonly current: string;
+  readonly onNavigate?: () => void;
+}> = ({ current, onNavigate }) => (
+  <>
+    <ul className={styles.tocList}>
+      {DEMOS.map((demo) => (
+        <li key={demo.to}>
+          <Link
+            to={demo.to}
+            className={styles.tocLink}
+            aria-current={demo.to === current ? 'page' : undefined}
+            onClick={onNavigate}
+          >
+            {demo.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+    <div className={styles.tocRule} />
+    <ul className={styles.tocList}>
+      {EXTERNAL_LINKS.map((link) => (
+        <li key={link.href}>
+          <ExternalLink
+            href={link.href}
+            className={`${styles.tocLink} ${styles.tocExternal}`}
+            onClick={onNavigate}
+          >
+            {link.label}
+          </ExternalLink>
+        </li>
+      ))}
+    </ul>
+  </>
+);
+
+// The table of contents on a narrow window: a button in the header that opens
+// it as a menu. Escape or a click outside closes it.
+const TocMenu: React.FunctionComponent<{ readonly current: string }> = ({
+  current,
+}) => {
+  const [open, setOpen] = React.useState(false);
+  const root = React.useRef<HTMLDivElement>(null);
+  const button = React.useRef<HTMLButtonElement>(null);
+  const menuId = React.useId();
+
+  React.useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onPointerDown = (e: PointerEvent): void => {
+      if (!root.current?.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className={styles.tocMenu}>
+      <button
+        ref={button}
+        type="button"
+        className={styles.tocMenuButton}
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => setOpen((open) => !open)}
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M4 6h16M4 12h16M4 18h10" />
+        </svg>
+        Demos
+      </button>
+      {open && (
+        <nav id={menuId} aria-label="Demos" className={styles.tocPopover}>
+          <TocLinks current={current} onNavigate={() => setOpen(false)} />
+        </nav>
+      )}
+    </div>
+  );
+};
+
 type Props = {
-  // The page's name, shown in the header.
-  readonly title: string;
-  // Links to related demo pages, at the right of the header.
-  readonly links?: readonly { readonly to: string; readonly label: string }[];
+  // The page's name, shown in the header. The home page has none.
+  readonly title?: string;
+  // The route of the page in DEMOS, which the table of contents marks as the
+  // current page. Pages without one, such as the editor and the home page,
+  // show no table of contents.
+  readonly route?: string;
   readonly children: React.ReactNode;
 };
 
 /**
- * The frame of a demo page: a header with a link back to the list of demos,
- * the page's title, links to related pages and a theme control, above the
- * page's content. The theme follows the system's setting unless Light or Dark
- * is picked (see useTheme).
+ * The frame of a demo page: a header with the MathBlocks wordmark, which goes
+ * back to the list of demos, the page's title and a theme control. Beside the
+ * page's content, a table of contents lists the other demo pages; on a narrow
+ * window, it folds into a menu in the header. The theme follows the system's
+ * setting unless Light or Dark is picked (see useTheme).
  */
 const DemoPage: React.FunctionComponent<Props> = ({
   title,
-  links = [],
+  route,
   children,
 }) => {
   const { theme, setTheme, systemDark, dark } = useTheme();
+  const content = (
+    <DarkContext.Provider value={dark}>{children}</DarkContext.Provider>
+  );
   return (
     // data-theme sets MathKeypad's theme to match.
     <div className={styles.page} data-theme={dark ? 'dark' : 'light'}>
       <header className={styles.header}>
-        <Link to="/" className={styles.back}>
-          <Chevron direction="left" />
-          All demos
-        </Link>
-        <div className={styles.headerRule} />
-        <h1 className={styles.title}>{title}</h1>
+        <Wordmark />
+        {title && (
+          <>
+            <div className={styles.headerRule} />
+            <h1 className={styles.title}>{title}</h1>
+          </>
+        )}
         <div className={styles.spacer} />
-        {links.map((link) => (
-          <Link key={link.to} to={link.to} className={styles.headerLink}>
-            {link.label}
-          </Link>
-        ))}
+        {route && <TocMenu current={route} />}
         <ThemeControl
           theme={theme}
           systemDark={systemDark}
           onChange={setTheme}
         />
       </header>
-      <DarkContext.Provider value={dark}>{children}</DarkContext.Provider>
+      {route ? (
+        <div className={styles.body}>
+          <nav aria-label="Demos" className={styles.toc}>
+            <span className={styles.tocHeading} aria-hidden="true">
+              Demos
+            </span>
+            <TocLinks current={route} />
+          </nav>
+          <div className={styles.content}>{content}</div>
+        </div>
+      ) : (
+        content
+      )}
     </div>
   );
 };

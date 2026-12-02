@@ -324,14 +324,7 @@ const MathRendererPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <DemoPage
-        title="Math renderer"
-        links={[
-          { to: '/editor', label: 'Editor' },
-          { to: '/math-fields', label: 'Math fields' },
-          { to: '/fonts', label: 'Fonts' },
-        ]}
-      >
+      <DemoPage title="Math renderer" route="/math-renderer">
         <main className={styles.main}>
           <div className={styles.intro}>
             <h2 className={styles.heading}>Math for reading, not editing</h2>

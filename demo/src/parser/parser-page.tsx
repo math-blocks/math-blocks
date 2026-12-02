@@ -132,7 +132,7 @@ const ParserPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <DemoPage title="Parser">
+      <DemoPage title="Parser" route="/parser">
         <ParserContent />
       </DemoPage>
     </FontDataContext.Provider>
