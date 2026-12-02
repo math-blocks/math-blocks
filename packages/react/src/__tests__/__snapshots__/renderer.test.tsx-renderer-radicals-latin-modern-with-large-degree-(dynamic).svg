@@ -16,18 +16,18 @@
                 <g transform="translate(0,0)">
                     <line x1="0" y1="0" x2="129.84" y2="0" stroke="currentColor" stroke-width="2.4" stroke-linecap="butt"></line>
                 </g>
-                <g transform="translate(0,61.8)" id="10">
+                <g transform="translate(0,65.4)" id="10">
                     <g transform="translate(2.4,0)" id="5">
-                        <g transform="translate(16.68,-20.88)" id="6">
+                        <g transform="translate(16.68,-25.2)" id="6">
                             <use id="1" aria-hidden="true" href="#mbR1-LM-Math-17" transform="translate(0,0) scale(0.03,-0.03)"></use>
                             <use id="2" aria-hidden="true" href="#mbR1-LM-Math-18" transform="translate(15,0) scale(0.03,-0.03)"></use>
                             <use id="3" aria-hidden="true" href="#mbR1-LM-Math-19" transform="translate(30,0) scale(0.03,-0.03)"></use>
                         </g>
-                        <g transform="translate(28.32,-2.4)">
+                        <g transform="translate(28.32,-6)">
                             <use aria-hidden="true" href="#mbR1-LM-Math-363" transform="translate(0,0) scale(0.06,-0.06)"></use>
                         </g>
                         <g transform="translate(88.32,0)">
-                            <line x1="0" y1="-52.199999999999996" x2="36.72" y2="-52.199999999999996" stroke="currentColor" stroke-width="2.4" stroke-linecap="butt"></line>
+                            <line x1="0" y1="-55.79999999999999" x2="36.72" y2="-55.79999999999999" stroke="currentColor" stroke-width="2.4" stroke-linecap="butt"></line>
                             <g transform="translate(0,0)" id="7">
                                 <use id="4" aria-hidden="true" href="#mbR1-LM-Math-147" transform="translate(0,0) scale(0.06,-0.06)"></use>
                             </g>

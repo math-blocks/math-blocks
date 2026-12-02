@@ -203,4 +203,155 @@ describe('typesetRoot', () => {
       expect(-degree.shift).toBeCloseTo(texRaise(root, lmFontData));
     });
   });
+
+  describe('the width of the radicand', () => {
+    // The width of the box holding the radicand and the rule.
+    const radicandWidth = (
+      radicand: Editor.types.CharNode[],
+      width: number,
+      fontSize: number,
+    ): number => {
+      const context: Context = { ...makeContext(), baseFontSize: fontSize };
+      const root = typesetRoot(
+        (index) =>
+          index === 1 ? makeBox(width, 0.7 * fontSize, 0, context) : null,
+        b.root(null, radicand),
+        context,
+      );
+      return (contentOf(root)[1] as HBox).width;
+    };
+
+    test.each([8, 16, 32, 64])(
+      "is the radicand's own width when it's narrow, at font size %s",
+      (fontSize) => {
+        // As wide as a digit, half an em.
+        const width = 0.5 * fontSize;
+        expect(radicandWidth([b.char('1')], width, fontSize)).toBeCloseTo(
+          width,
+        );
+      },
+    );
+
+    test.each([8, 16, 32, 64])(
+      'is the same number of ems when the radicand is empty, at font size %s',
+      (fontSize) => {
+        expect(radicandWidth([], 0, fontSize) / fontSize).toBeCloseTo(30 / 64);
+      },
+    );
+  });
+
+  describe('the bottom of the surd', () => {
+    const fonts = [
+      ['STIX Two Math', () => fontData],
+      ['Latin Modern Math', () => lmFontData],
+    ] as const;
+
+    // A root over a radicand `height` and `depth` ems tall, at `fontSize`.
+    const typesetAt = (
+      font: FontData,
+      renderMode: RenderMode,
+      fontSize: number,
+      height: number,
+      depth: number,
+    ) => {
+      const context: Context = {
+        ...makeContext(undefined, font),
+        baseFontSize: fontSize,
+        renderMode,
+      };
+      const radicand = makeBox(
+        fontSize,
+        height * fontSize,
+        depth * fontSize,
+        context,
+      );
+      const root = typesetRoot(
+        (index) => (index === 1 ? radicand : null),
+        b.root(null, [b.char('1')]),
+        context,
+      );
+      const [surd, radicalWithRule] = contentOf(root) as [HBox, Node];
+      const { constants } = font.font.math;
+      const excess =
+        Layout.vsize(surd) -
+        fontSize *
+          (height +
+            depth +
+            constants.radicalVerticalGap +
+            constants.radicalRuleThickness);
+      return {
+        // How far the bottom of the surd is below the baseline.
+        bottom: surd.shift + surd.depth,
+        excess,
+        surd,
+        radicalWithRule,
+      };
+    };
+
+    describe.each([
+      ['static', RenderMode.Static],
+      ['dynamic', RenderMode.Dynamic],
+    ])('in %s mode', (_modeName, renderMode) => {
+      test.each(fonts)(
+        'is in the same place at every font size (%s)',
+        (_name, getFont) => {
+          const at = (fontSize: number): number =>
+            typesetAt(getFont(), renderMode, fontSize, 0.7, 0).bottom /
+            fontSize;
+          const expected = at(64);
+          for (const fontSize of [8, 16, 32, 128]) {
+            expect(at(fontSize)).toBeCloseTo(expected, 6);
+          }
+        },
+      );
+
+      test.each(fonts)(
+        'has the rule at the top of the surd (%s)',
+        (_name, getFont) => {
+          const { surd, radicalWithRule } = typesetAt(
+            getFont(),
+            renderMode,
+            64,
+            0.7,
+            0,
+          );
+          expect(Layout.getHeight(radicalWithRule)).toBeCloseTo(
+            Layout.getHeight(surd),
+          );
+        },
+      );
+    });
+
+    test.each(fonts)(
+      'in static mode, splits the excess height of the surd evenly above and below the radicand (%s)',
+      (_name, getFont) => {
+        const { bottom, excess } = typesetAt(
+          getFont(),
+          RenderMode.Static,
+          64,
+          0.7,
+          0,
+        );
+        expect(excess).toBeGreaterThan(0);
+        expect(bottom).toBeCloseTo(excess / 2);
+      },
+    );
+
+    test.each(fonts)(
+      'in dynamic mode, puts the excess height of the surd above the radicand (%s)',
+      (_name, getFont) => {
+        // About as tall and deep as the cursor.
+        const depth = 0.25;
+        const { bottom, excess } = typesetAt(
+          getFont(),
+          RenderMode.Dynamic,
+          64,
+          0.75,
+          depth,
+        );
+        expect(excess).toBeGreaterThan(0);
+        expect(bottom).toBeCloseTo(depth * 64);
+      },
+    );
+  });
 });

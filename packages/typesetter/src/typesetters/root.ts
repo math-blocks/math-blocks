@@ -3,7 +3,7 @@ import * as Editor from '@math-blocks/editor';
 import type { Mutable } from 'utility-types';
 
 import * as Layout from '../layout';
-import { MathStyle, RadicalDegreeAlgorithm } from '../enums';
+import { MathStyle, RadicalDegreeAlgorithm, RenderMode } from '../enums';
 import { degreeClearance } from './root-clearance';
 
 import type { Context, HBox, Kern } from '../types';
@@ -28,10 +28,15 @@ export const typesetRoot = (
     throw new Error('Radicand must be defined');
   }
 
-  const multiplier = Layout.multiplierForContext(context);
+  const fontSize = Layout.fontSizeForContext(context);
 
-  // Give the radicand a minimal width in case it's empty
-  radicand.width = Math.max(radicand.width, 30 * multiplier);
+  // Give an empty radicand some width, so the rule has something to cover.
+  // It's in ems, 30px at the default font size of 64px, so it's the same at
+  // every font size. A radicand with content is as wide as its content, so
+  // the rule ends where the content does.
+  if (node.children[1].children.length === 0) {
+    radicand.width = Math.max(radicand.width, (30 / 64) * fontSize);
+  }
 
   const thresholdOptions = {
     value: 'sum' as const,
@@ -44,7 +49,6 @@ export const typesetRoot = (
     context,
   ) as Mutable<HBox>;
 
-  const fontSize = Layout.fontSizeForContext(context);
   const { constants } = context.fontData.font.math;
   const thickness = Layout.ruleThickness(
     constants.radicalRuleThickness,
@@ -54,10 +58,40 @@ export const typesetRoot = (
   const endPadding = fontSize * constants.radicalRuleThickness;
   const stroke = Layout.makeHRule(thickness, radicand.width + endPadding);
 
+  // The gap between the radicand and the rule. The surd is at least as tall
+  // as the radicand, the minimum gap and the rule together, and exactly that
+  // tall when its size variants can be interpolated. When they can't, or when
+  // the radicand is shorter than the smallest variant, the surd is taller than
+  // it needs to be, and the excess goes into the gap and below the radicand.
+  //
+  // A glyph stroke adds its width to the surd, the radicand and the rule, so
+  // add it back once to keep the gap the same with and without a stroke.
+  const minGap = fontSize * constants.radicalVerticalGap;
+  const excess = Math.max(
+    0,
+    Layout.vsize(surd) -
+      (radicand.height + radicand.depth + minGap + thickness) +
+      Layout.glyphStrokeForContext(context),
+  );
+  const gap =
+    context.renderMode === RenderMode.Dynamic
+      ? // In dynamic mode, the radicand is padded to the cursor's height and
+        // depth, so its bottom is about as deep as a descender, whether or not
+        // it has one. Put all of the excess in the gap so the bottom of the
+        // surd lines up with the bottom of the radicand. Nested roots then all
+        // end at the same depth, and typing a letter with a descender doesn't
+        // move the surd.
+        minGap + excess
+      : // In static mode, split the excess evenly between the gap and the
+        // space below the radicand, as TeX does (The TeXbook, Appendix G,
+        // Rule 11) and MathML Core does
+        // (https://w3c.github.io/mathml-core/#radicals-msqrt-mroot).
+        minGap + excess / 2;
+
   const radicalWithRule = Layout.makeVBox(
     radicand.width,
     radicand,
-    [Layout.makeKern(6), stroke],
+    [Layout.makeKern(gap), stroke],
     [],
     context,
   );

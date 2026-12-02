@@ -15,18 +15,18 @@
                 <g transform="translate(0,0)">
                     <line x1="0" y1="0" x2="126.22499999999998" y2="0" stroke="currentColor" stroke-width="4.08" stroke-linecap="butt"></line>
                 </g>
-                <g transform="translate(0,67.32)" id="10">
+                <g transform="translate(0,68.46)" id="10">
                     <g transform="translate(4.08,0)" id="5">
-                        <g transform="translate(3.9,-28.449)" id="6">
+                        <g transform="translate(3.9,-29.589)" id="6">
                             <use id="1" aria-hidden="true" href="#mbR1-STIX2-92" transform="translate(0,0) scale(0.033,-0.033)"></use>
                             <use id="2" aria-hidden="true" href="#mbR1-STIX2-93" transform="translate(16.335,0) scale(0.033,-0.033)"></use>
                             <use id="3" aria-hidden="true" href="#mbR1-STIX2-94" transform="translate(32.67,0) scale(0.033,-0.033)"></use>
                         </g>
-                        <g transform="translate(32.805,-0.96)">
+                        <g transform="translate(32.805,-2.1)">
                             <path aria-hidden="true" d="M 667,922 L 399,-93 L 395,-93 L 197,417 L 177,417 L 18,307 L 34,279 L 138,319 L 371,-265 L 413,-265 L 713,854 L 829,854 L 829,922 Z" transform="translate(0,0) scale(0.06,-0.06)"></path>
                         </g>
                         <g transform="translate(80.445,0)">
-                            <line x1="0" y1="-54.24" x2="37.62" y2="-54.24" stroke="currentColor" stroke-width="4.08" stroke-linecap="butt"></line>
+                            <line x1="0" y1="-55.38000000000001" x2="37.62" y2="-55.38000000000001" stroke="currentColor" stroke-width="4.08" stroke-linecap="butt"></line>
                             <g transform="translate(0,0)" id="7">
                                 <use id="4" aria-hidden="true" href="#mbR1-STIX2-309" transform="translate(0,0) scale(0.06,-0.06)"></use>
                             </g>

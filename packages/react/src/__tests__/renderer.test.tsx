@@ -221,6 +221,35 @@ describe('renderer', () => {
         );
         expect(<RadicalWithLargeDegreeDynamic />).toMatchSVGSnapshot();
       });
+
+      // The surd is chosen and placed in font units, so it sits in the same
+      // place relative to the text at every font size.
+      test.each([16, 32, 64])('nested at font size %s', async (fontSize) => {
+        const fontData = await fontloader();
+        expect(
+          <fixtures.NestedRadicals
+            fontData={fontData}
+            fontSize={fontSize}
+            renderMode={Typesetter.RenderMode.Static}
+          />,
+        ).toMatchSVGSnapshot();
+      });
+
+      // In dynamic mode, the bottom of each surd lines up with the bottom of
+      // the cursor, about as deep as the descenders.
+      test.each([16, 64])(
+        'nested at font size %s (dynamic)',
+        async (fontSize) => {
+          const fontData = await fontloader();
+          expect(
+            <fixtures.NestedRadicals
+              fontData={fontData}
+              fontSize={fontSize}
+              renderMode={Typesetter.RenderMode.Dynamic}
+            />,
+          ).toMatchSVGSnapshot();
+        },
+      );
     });
   });
 
@@ -801,10 +830,13 @@ describe('renderer', () => {
               expect(measureWith('g')).toEqual(plain);
             });
           } else {
-            // A root's surd is often bigger than its radicand needs, and
-            // the root hangs the excess below the baseline. An ascender raises
-            // the rule, and the surd with it, so √(dc) is shallower than √(ac).
-            // TODO(#1102): check whether this holds once the excess is split.
+            // A root's surd is often bigger than its radicand needs. In
+            // static mode the root splits the excess evenly above and below
+            // the radicand, as TeX does, so a taller or deeper radicand uses
+            // up some of it. An ascender raises the rule by half its height
+            // and the bottom of the surd with it, so √(dc) is shallower than
+            // √(ac). The script in the quadratic root is taller than an
+            // ascender, so an ascender doesn't change that root.
             if (example !== 'root') {
               test('an ascender keeps the depth', () => {
                 const plain = measureWith('a');
@@ -815,13 +847,25 @@ describe('renderer', () => {
               });
             }
 
-            test('a descender keeps the height', () => {
-              const plain = measureWith('a');
-              const descender = measureWith('g');
-              expect(
-                Math.abs(descender.height - plain.height),
-              ).toBeLessThanOrEqual(TOLERANCE);
-            });
+            if (example === 'row') {
+              test('a descender keeps the height', () => {
+                const plain = measureWith('a');
+                const descender = measureWith('g');
+                expect(
+                  Math.abs(descender.height - plain.height),
+                ).toBeLessThanOrEqual(TOLERANCE);
+              });
+            } else {
+              // A descender uses up some of the excess, which lowers the
+              // rule, but it never raises it.
+              test("a descender doesn't make it taller", () => {
+                const plain = measureWith('a');
+                const descender = measureWith('g');
+                expect(descender.height - plain.height).toBeLessThanOrEqual(
+                  TOLERANCE,
+                );
+              });
+            }
 
             // The script in the quadratic root is taller than an ascender.
             if (example !== 'quadratic root') {

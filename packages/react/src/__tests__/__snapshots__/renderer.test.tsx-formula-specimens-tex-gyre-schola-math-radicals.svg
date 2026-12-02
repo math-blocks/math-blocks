@@ -10,21 +10,21 @@
     <g fill="currentColor" stroke="none" transform="translate(0,0.24)">
         <g transform="translate(0,62.64)" id="22">
             <g transform="translate(0,0)" id="12">
-                <g transform="translate(0,-12.66)">
-                    <path aria-hidden="true" d="M 755.843137254902,763.0000000000001 L 755.843137254902,833.0000000000001 L 628.7803921568628,833.0000000000001 L 422.67647058823536,-129.32156862745106 L 288.5843137254902,214.20000000000002 L 120,214.20000000000002 L 120,154.20000000000002 L 203.4156862745098,154.20000000000002 L 369.40000000000003,-278.0000000000001 L 417.0039215686275,-278.0000000000001 L 464.6078431372549,-278.0000000000001 L 679.5333333333334,763.0000000000001 Z" transform="translate(0,0) scale(0.06,-0.06)"></path>
+                <g transform="translate(0,-13.17)">
+                    <path aria-hidden="true" d="M 755.1764705882354,754.5 L 755.1764705882354,824.5 L 629.5470588235294,824.5 L 421.30147058823525,-123.03823529411765 L 288.5176470588235,213.35 L 120,213.35 L 120,153.35 L 203.4823529411765,153.35 L 367.7,-269.5 L 415.3205882352941,-269.5 L 462.94117647058823,-269.5 L 680.0999999999999,754.5 Z" transform="translate(0,0) scale(0.06,-0.06)"></path>
                 </g>
-                <g transform="translate(43.251,0)">
-                    <line x1="0" y1="-60.54" x2="348.0705882352941" y2="-60.54" stroke="currentColor" stroke-width="4.2" stroke-linecap="butt"></line>
+                <g transform="translate(43.211,0)">
+                    <line x1="0" y1="-60.54" x2="348.0305882352941" y2="-60.54" stroke="currentColor" stroke-width="4.2" stroke-linecap="butt"></line>
                     <g transform="translate(0,0)" id="13">
                         <use id="0" aria-hidden="true" href="#mbR1-MathBlocks_Math_E-17" transform="translate(0,0) scale(0.06,-0.06)"></use>
                         <g transform="translate(33.36,0)" id="1">
                             <use aria-hidden="true" href="#mbR1-MathBlocks_Math_E-11" transform="translate(15,0) scale(0.06,-0.06)"></use>
                         </g>
                         <g transform="translate(110.16,0)" id="9">
-                            <g transform="translate(0,-7.56)">
-                                <path aria-hidden="true" d="M 749.1764705882354,678.0000000000001 L 749.1764705882354,748.0000000000001 L 636.4470588235295,748.0000000000001 L 408.9264705882353,-66.4882352941177 L 287.91764705882355,205.70000000000002 L 120,205.70000000000002 L 120,145.70000000000002 L 204.08235294117645,145.70000000000002 L 352.40000000000003,-193.00000000000006 L 400.17058823529413,-193.00000000000006 L 447.9411764705883,-193.00000000000006 L 685.2,678.0000000000001 Z" transform="translate(0,0) scale(0.06,-0.06)"></path>
+                            <g transform="translate(0,-8.07)">
+                                <path aria-hidden="true" d="M 748.5098039215686,669.5 L 748.5098039215686,739.5 L 637.2137254901961,739.5 L 407.5514705882353,-60.20490196078434 L 287.8509803921568,204.85 L 119.99999999999999,204.85 L 119.99999999999999,144.85 L 204.14901960784314,144.85 L 350.70000000000005,-184.50000000000003 L 398.4872549019608,-184.50000000000003 L 446.27450980392155,-184.50000000000003 L 685.7666666666667,669.5 Z" transform="translate(0,0) scale(0.06,-0.06)"></path>
                             </g>
-                            <g transform="translate(42.851,0)">
+                            <g transform="translate(42.811,0)">
                                 <line x1="0" y1="-50.339999999999996" x2="190.85999999999999" y2="-50.339999999999996" stroke="currentColor" stroke-width="4.2" stroke-linecap="butt"></line>
                                 <g transform="translate(0,0)" id="10">
                                     <use id="2" aria-hidden="true" href="#mbR1-MathBlocks_Math_E-17" transform="translate(0,0) scale(0.06,-0.06)"></use>
@@ -32,11 +32,11 @@
                                         <use aria-hidden="true" href="#mbR1-MathBlocks_Math_E-11" transform="translate(15,0) scale(0.06,-0.06)"></use>
                                     </g>
                                     <g transform="translate(110.16,0)" id="6">
-                                        <g transform="translate(0,-0.54)">
+                                        <g transform="translate(0,-2.1)">
                                             <path aria-hidden="true" d="M 740,561 L 740,631 L 647,631 L 390,20 L 287,194 L 120,194 L 120,134 L 205,134 L 329,-76 L 377,-76 L 425,-76 L 693,561 Z" transform="translate(0,0) scale(0.06,-0.06)"></path>
                                         </g>
                                         <g transform="translate(42.3,0)">
-                                            <line x1="0" y1="-36.3" x2="34.2" y2="-36.3" stroke="currentColor" stroke-width="4.2" stroke-linecap="butt"></line>
+                                            <line x1="0" y1="-37.86" x2="34.2" y2="-37.86" stroke="currentColor" stroke-width="4.2" stroke-linecap="butt"></line>
                                             <g transform="translate(0,0)" id="7">
                                                 <use id="4" aria-hidden="true" href="#mbR1-MathBlocks_Math_E-144" transform="translate(0,0) scale(0.06,-0.06)"></use>
                                             </g>
@@ -48,10 +48,10 @@
                     </g>
                 </g>
             </g>
-            <g transform="translate(391.321,0)" id="14">
+            <g transform="translate(391.241,0)" id="14">
                 <use aria-hidden="true" href="#mbR1-MathBlocks_Math_E-11" transform="translate(15,0) scale(0.06,-0.06)"></use>
             </g>
-            <g transform="translate(468.121,0)" id="19">
+            <g transform="translate(468.041,0)" id="19">
                 <g transform="translate(5.664,-14.454)" id="20">
                     <use id="15" aria-hidden="true" href="#mbR1-MathBlocks_Math_E-19" transform="translate(0,0) scale(0.036,-0.036)"></use>
                 </g>
