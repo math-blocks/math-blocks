@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 169 81" width="169" height="81" style="background:white;vertical-align:-24px" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 179 81" width="179" height="81" style="background:white;vertical-align:-24px" aria-hidden="true">
     <defs>
         <path id="mbR1-STIX2-131080" d="M 578,671 C 558,653 548,634 548,610C 548,581 563,566 587,566C 617,566 654,591 654,642C 654,699 611,727 562,727C 383,727 322,461 282,246C 241,29 217,-187 128,-187C 111,-187 104,-181 104,-181L 104,-174 C 117,-155 127,-139 127,-111C 127,-86 114,-69 88,-69C 57,-69 30,-95 30,-141C 30,-182 58,-226 129,-226C 264,-226 342,-2 395,292C 426,465 452,683 544,683C 569,683 578,677 578,677Z"></path>
         <path id="mbR1-STIX2-92" d="M 426,0 L 426,28 C 334,28 297,46 297,95L 297,639 L 268,639 L 74,584 L 74,551 C 105,561 156,567 176,567C 201,567 209,553 209,518L 209,95 C 209,45 174,28 80,28L 80,0 Z"></path>
@@ -10,17 +10,19 @@
     <g fill="currentColor" stroke="none" transform="translate(0,0.72)">
         <g transform="translate(0,56.658)" id="13">
             <g transform="translate(0,0)">
-                <use id="0" aria-hidden="true" href="#mbR1-STIX2-131080" transform="translate(0,0) scale(0.06,-0.06)"></use>
-                <g transform="translate(41.04,0)" id="3">
-                    <g transform="translate(0,-29.82)" id="5">
-                        <use id="2" aria-hidden="true" href="#mbR1-STIX2-92" transform="translate(0,0) scale(0.042,-0.042)"></use>
-                    </g>
-                    <g transform="translate(-13.8,23.16)" id="4">
-                        <use id="1" aria-hidden="true" href="#mbR1-STIX2-91" transform="translate(0,0) scale(0.042,-0.042)"></use>
+                <g transform="translate(0,0)">
+                    <use id="0" aria-hidden="true" href="#mbR1-STIX2-131080" transform="translate(0,0) scale(0.06,-0.06)"></use>
+                    <g transform="translate(41.04,0)" id="3">
+                        <g transform="translate(0,-29.82)" id="5">
+                            <use id="2" aria-hidden="true" href="#mbR1-STIX2-92" transform="translate(0,0) scale(0.042,-0.042)"></use>
+                        </g>
+                        <g transform="translate(-13.8,23.16)" id="4">
+                            <use id="1" aria-hidden="true" href="#mbR1-STIX2-91" transform="translate(0,0) scale(0.042,-0.042)"></use>
+                        </g>
                     </g>
                 </g>
             </g>
-            <g transform="translate(61.83,-15.48)" id="8">
+            <g transform="translate(71.83,-15.48)" id="8">
                 <g transform="translate(0,-6.12)" id="9">
                     <use id="6" aria-hidden="true" href="#mbR1-STIX2-92" transform="translate(8.685,0) scale(0.042,-0.042)"></use>
                 </g>
@@ -31,8 +33,8 @@
                     <use id="7" aria-hidden="true" href="#mbR1-STIX2-309" transform="translate(7.341,0) scale(0.042,-0.042)"></use>
                 </g>
             </g>
-            <use id="11" aria-hidden="true" href="#mbR1-STIX2-290" transform="translate(99.99,0) scale(0.06,-0.06)"></use>
-            <use id="12" aria-hidden="true" href="#mbR1-STIX2-309" transform="translate(133.35,0) scale(0.06,-0.06)"></use>
+            <use id="11" aria-hidden="true" href="#mbR1-STIX2-290" transform="translate(109.99,0) scale(0.06,-0.06)"></use>
+            <use id="12" aria-hidden="true" href="#mbR1-STIX2-309" transform="translate(143.35,0) scale(0.06,-0.06)"></use>
         </g>
     </g>
 </svg>
