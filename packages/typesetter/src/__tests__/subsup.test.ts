@@ -106,13 +106,15 @@ describe('typesetSubsup', () => {
 
   describe.each(fonts)('%s', (file) => {
     let fontData: FontData;
-    let context: Context;
     let superscriptShiftUp: number;
     let subscriptShiftDown: number;
+    let superscriptBaselineDropMax: number;
+    let subscriptBaselineDropMin: number;
 
     beforeAll(async () => {
       fontData = await loadFontData(file);
-      context = makeContext(fontData);
+      // The constants are the same in both render modes.
+      const context = makeContext(fontData);
       const { constants } = fontData.font.math;
       superscriptShiftUp = Layout.getConstantValue(
         constants.superscriptShiftUp,
@@ -122,11 +124,52 @@ describe('typesetSubsup', () => {
         constants.subscriptShiftDown,
         context,
       );
+      superscriptBaselineDropMax = Layout.getConstantValue(
+        constants.superscriptBaselineDropMax,
+        context,
+      );
+      subscriptBaselineDropMin = Layout.getConstantValue(
+        constants.subscriptBaselineDropMin,
+        context,
+      );
     });
 
-    describe('single-glyph bases', () => {
-      // Letters with and without ascenders and descenders, and tall glyphs.
-      const chars = ['a', 'b', 'g', 'f', 'x', ')', '1'];
+    // Where scripts sit on a base they clear: a superscript at least
+    // superscriptBaselineDropMax below its top, a subscript at least
+    // subscriptBaselineDropMin below its bottom.
+    const clearSupShift = (base: Node): number =>
+      Math.max(
+        superscriptShiftUp,
+        Layout.getHeight(base) - superscriptBaselineDropMax,
+      );
+    const clearSubShift = (base: Node): number =>
+      Math.max(
+        subscriptShiftDown,
+        Layout.getDepth(base) + subscriptBaselineDropMin,
+      );
+
+    // Letters with and without ascenders and descenders, and tall glyphs.
+    const chars = ['a', 'b', 'g', 'f', 'x', ')', '1'];
+
+    test('"b" has an ascender that would push a superscript up, and "g" a descender that would push a subscript down', () => {
+      // Otherwise the tests below don't show anything.
+      const context = makeContext(fontData);
+      expect(clearSupShift(glyph('b', context))).toBeGreaterThan(
+        superscriptShiftUp,
+      );
+      expect(clearSubShift(glyph('g', context))).toBeGreaterThan(
+        subscriptShiftDown,
+      );
+    });
+
+    // The editor typesets in dynamic mode. Scripts on a character sit at the
+    // same height whatever the character, so typing doesn't move them.
+    describe('single characters (dynamic)', () => {
+      let context: Context;
+
+      beforeAll(() => {
+        context = makeContext(fontData, RenderMode.Dynamic);
+      });
 
       test.each(chars)(
         'a superscript on "%s" sits at superscriptShiftUp',
@@ -146,26 +189,7 @@ describe('typesetSubsup', () => {
         },
       );
 
-      test('"b" has an ascender that would push a superscript up, and "g" a descender that would push a subscript down', () => {
-        // Otherwise the tests above don't show anything.
-        const { constants } = fontData.font.math;
-        const drop = Layout.getConstantValue(
-          constants.superscriptBaselineDropMax,
-          context,
-        );
-        const subDrop = Layout.getConstantValue(
-          constants.subscriptBaselineDropMin,
-          context,
-        );
-        expect(Layout.getHeight(glyph('b', context)) - drop).toBeGreaterThan(
-          superscriptShiftUp,
-        );
-        expect(Layout.getDepth(glyph('g', context)) + subDrop).toBeGreaterThan(
-          subscriptShiftDown,
-        );
-      });
-
-      test('a glyph padded with kerns, like an operator, counts as a single glyph', () => {
+      test('a glyph padded with kerns, like an operator, counts as a single character', () => {
         const padded = Layout.makeStaticHBox(
           [
             Layout.makeKern(16),
@@ -178,61 +202,10 @@ describe('typesetSubsup', () => {
         expect(subShift(padded, context)).toBeCloseTo(subscriptShiftDown);
       });
 
-      test('a placeholder glyph counts as a single glyph', () => {
+      test('a placeholder glyph counts as a single character', () => {
         const placeholder = Layout.makePlaceholderGlyph('θ', context);
         expect(supShift(placeholder, context)).toBeCloseTo(superscriptShiftUp);
       });
-    });
-
-    describe('compound bases', () => {
-      // A tall, deep base, like a fraction or a delimited group.
-      const tallBase = (): Node => makeBox(100, 60, context);
-
-      test('a superscript clears a tall base by superscriptBaselineDropMax', () => {
-        const drop = Layout.getConstantValue(
-          fontData.font.math.constants.superscriptBaselineDropMax,
-          context,
-        );
-        expect(supShift(tallBase(), context)).toBeCloseTo(100 - drop);
-      });
-
-      test('a subscript clears a deep base by subscriptBaselineDropMin', () => {
-        const drop = Layout.getConstantValue(
-          fontData.font.math.constants.subscriptBaselineDropMin,
-          context,
-        );
-        expect(subShift(tallBase(), context)).toBeCloseTo(60 + drop);
-      });
-
-      test('a short base still uses superscriptShiftUp and subscriptShiftDown', () => {
-        const shortBase = makeBox(1, 0, context);
-        expect(supShift(shortBase, context)).toBeCloseTo(superscriptShiftUp);
-        expect(subShift(shortBase, context)).toBeCloseTo(subscriptShiftDown);
-      });
-
-      // Parsing TeX such as \int_0^1 gives a plain ∫ followed by scripts, so
-      // these don't come through the limits typesetter.
-      test.each(['∫', '∑', '∬', '⋃'])(
-        'a large operator glyph, "%s", keeps its scripts clear of its height and depth',
-        (char) => {
-          const operator = glyph(char, context);
-          const { constants } = fontData.font.math;
-          const drop = Layout.getConstantValue(
-            constants.superscriptBaselineDropMax,
-            context,
-          );
-          const subDrop = Layout.getConstantValue(
-            constants.subscriptBaselineDropMin,
-            context,
-          );
-          expect(supShift(operator, context)).toBeCloseTo(
-            Math.max(superscriptShiftUp, Layout.getHeight(operator) - drop),
-          );
-          expect(subShift(operator, context)).toBeCloseTo(
-            Math.max(subscriptShiftDown, Layout.getDepth(operator) + subDrop),
-          );
-        },
-      );
 
       test('operators that aren’t large, like + and −, are characters', () => {
         for (const char of ['+', '−', '=']) {
@@ -241,108 +214,154 @@ describe('typesetSubsup', () => {
           );
         }
       });
+    });
 
-      test('a vertical box, like a fraction, is a compound base', () => {
-        // A glyph stacked on another, as in a fraction.
-        const stack = Layout.makeVBox(
-          10,
-          glyph('a', context),
-          [Layout.makeKern(10), glyph('b', context)],
-          [],
-          context,
-        );
-        const { constants } = fontData.font.math;
-        const drop = Layout.getConstantValue(
-          constants.superscriptBaselineDropMax,
-          context,
-        );
-        const subDrop = Layout.getConstantValue(
-          constants.subscriptBaselineDropMin,
-          context,
-        );
-        expect(supShift(stack, context)).toBeCloseTo(
-          Math.max(superscriptShiftUp, Layout.getHeight(stack) - drop),
-        );
-        expect(subShift(stack, context)).toBeCloseTo(
-          Math.max(subscriptShiftDown, Layout.getDepth(stack) + subDrop),
-        );
-        // Otherwise this doesn't show anything.
-        expect(Layout.getHeight(stack) - drop).toBeGreaterThan(
-          superscriptShiftUp,
-        );
+    // Scripts clear a character's ascender or descender in static mode.
+    describe('single characters (static)', () => {
+      let context: Context;
+
+      beforeAll(() => {
+        context = makeContext(fontData, RenderMode.Static);
       });
 
-      test('a row of glyphs is a compound base', () => {
-        const row = Layout.makeStaticHBox(
-          [glyph('a', context), glyph('b', context)],
-          context,
-        );
-        const drop = Layout.getConstantValue(
-          fontData.font.math.constants.superscriptBaselineDropMax,
-          context,
-        );
-        expect(supShift(row, context)).toBeCloseTo(
-          Math.max(superscriptShiftUp, Layout.getHeight(row) - drop),
-        );
+      test.each(chars)('a superscript clears "%s"', (char) => {
+        const base = glyph(char, context);
+        expect(supShift(base, context)).toBeCloseTo(clearSupShift(base));
       });
 
-      test('a large operator such as ∫ keeps its scripts clear of its height and depth', () => {
-        const integral = glyph('∫', context);
-        const { constants } = fontData.font.math;
-        const drop = Layout.getConstantValue(
-          constants.superscriptBaselineDropMax,
-          context,
+      test.each(chars)('a subscript clears "%s"', (char) => {
+        const base = glyph(char, context);
+        expect(subShift(base, context)).toBeCloseTo(clearSubShift(base));
+      });
+
+      test('an ascender pushes a superscript up, and a descender pushes a subscript down', () => {
+        expect(supShift(glyph('b', context), context)).toBeGreaterThan(
+          supShift(glyph('a', context), context),
         );
-        const subDrop = Layout.getConstantValue(
-          constants.subscriptBaselineDropMin,
-          context,
-        );
-        expect(supShift(integral, context, true)).toBeCloseTo(
-          Math.max(superscriptShiftUp, Layout.getHeight(integral) - drop),
-        );
-        expect(subShift(integral, context, true)).toBeCloseTo(
-          Math.max(subscriptShiftDown, Layout.getDepth(integral) + subDrop),
+        expect(subShift(glyph('g', context), context)).toBeGreaterThan(
+          subShift(glyph('a', context), context),
         );
       });
     });
 
+    // Bases other than a character keep their scripts clear in both modes.
     describe.each([RenderMode.Static, RenderMode.Dynamic])(
-      'typeset (%s)',
+      'compound bases (%s)',
       (renderMode) => {
-        const rootOf = (
-          char: string,
-          script: Editor.types.CharSubSup,
-        ): Editor.types.CharRow =>
-          b.row([b.root(null, [b.char(char), script])]);
+        let context: Context;
 
-        test('√(a²) and √(b²) have the same height', () => {
-          const ctx = makeContext(fontData, renderMode);
-          const a = typeset(rootOf('a', superscript), ctx);
-          const bScene = typeset(rootOf('b', superscript), ctx);
-          expect(bScene.height).toBeCloseTo(a.height);
+        beforeAll(() => {
+          context = makeContext(fontData, renderMode);
         });
 
-        test('√(a₁) and √(g₁) have the same height', () => {
-          const ctx = makeContext(fontData, renderMode);
-          const a = typeset(rootOf('a', subscript), ctx);
-          const g = typeset(rootOf('g', subscript), ctx);
-          expect(g.height).toBeCloseTo(a.height);
+        test('scripts clear a tall, deep base, like a fraction or a delimited group', () => {
+          const base = makeBox(100, 60, context);
+          expect(supShift(base, context)).toBeCloseTo(
+            100 - superscriptBaselineDropMax,
+          );
+          expect(subShift(base, context)).toBeCloseTo(
+            60 + subscriptBaselineDropMin,
+          );
         });
 
-        test('a² and b² have the same height with the cursor in the superscript', () => {
-          const ctx = makeContext(fontData, renderMode);
-          const withCursor = (char: string): number => {
-            const row = b.row([
-              b.char(char),
-              b.subsup(undefined, [b.char('2')]),
-            ]);
-            // The cursor after the 2, inside the superscript.
-            const selection = Editor.SelectionUtils.makeSelection([1, 1], 1);
-            return typeset(row, { ...ctx, selection }).height;
-          };
-          expect(withCursor('b')).toBeCloseTo(withCursor('a'));
+        test('a short base still uses superscriptShiftUp and subscriptShiftDown', () => {
+          const shortBase = makeBox(1, 0, context);
+          expect(supShift(shortBase, context)).toBeCloseTo(superscriptShiftUp);
+          expect(subShift(shortBase, context)).toBeCloseTo(subscriptShiftDown);
+        });
+
+        test('a vertical box, like a fraction, is a compound base', () => {
+          // A glyph stacked on another, as in a fraction.
+          const stack = Layout.makeVBox(
+            10,
+            glyph('a', context),
+            [Layout.makeKern(10), glyph('b', context)],
+            [],
+            context,
+          );
+          expect(supShift(stack, context)).toBeCloseTo(clearSupShift(stack));
+          expect(subShift(stack, context)).toBeCloseTo(clearSubShift(stack));
+          // Otherwise this doesn't show anything.
+          expect(clearSupShift(stack)).toBeGreaterThan(superscriptShiftUp);
+        });
+
+        test('a row of glyphs is a compound base', () => {
+          const row = Layout.makeStaticHBox(
+            [glyph('a', context), glyph('b', context)],
+            context,
+          );
+          expect(supShift(row, context)).toBeCloseTo(clearSupShift(row));
+        });
+
+        // Parsing TeX such as \int_0^1 gives a plain ∫ followed by scripts,
+        // so these don't come through the limits typesetter.
+        test.each(['∫', '∑', '∬', '⋃'])(
+          'a large operator glyph, "%s", keeps its scripts clear of its height and depth',
+          (char) => {
+            const operator = glyph(char, context);
+            expect(supShift(operator, context)).toBeCloseTo(
+              clearSupShift(operator),
+            );
+            expect(subShift(operator, context)).toBeCloseTo(
+              clearSubShift(operator),
+            );
+          },
+        );
+
+        test('a large operator from the limits typesetter keeps its scripts clear', () => {
+          const integral = glyph('∫', context);
+          expect(supShift(integral, context, true)).toBeCloseTo(
+            clearSupShift(integral),
+          );
+          expect(subShift(integral, context, true)).toBeCloseTo(
+            clearSubShift(integral),
+          );
         });
       },
     );
+
+    const rootOf = (
+      char: string,
+      script: Editor.types.CharSubSup,
+    ): Editor.types.CharRow => b.row([b.root(null, [b.char(char), script])]);
+
+    describe('typeset (dynamic)', () => {
+      let ctx: Context;
+
+      beforeAll(() => {
+        ctx = makeContext(fontData, RenderMode.Dynamic);
+      });
+
+      test('√(a²) and √(b²) have the same height', () => {
+        const a = typeset(rootOf('a', superscript), ctx);
+        const bScene = typeset(rootOf('b', superscript), ctx);
+        expect(bScene.height).toBeCloseTo(a.height);
+      });
+
+      test('√(a₁) and √(g₁) have the same height', () => {
+        const a = typeset(rootOf('a', subscript), ctx);
+        const g = typeset(rootOf('g', subscript), ctx);
+        expect(g.height).toBeCloseTo(a.height);
+      });
+
+      test('a² and b² have the same height with the cursor in the superscript', () => {
+        const withCursor = (char: string): number => {
+          const row = b.row([b.char(char), b.subsup(undefined, [b.char('2')])]);
+          // The cursor after the 2, inside the superscript.
+          const selection = Editor.SelectionUtils.makeSelection([1, 1], 1);
+          return typeset(row, { ...ctx, selection }).height;
+        };
+        expect(withCursor('b')).toBeCloseTo(withCursor('a'));
+      });
+    });
+
+    describe('typeset (static)', () => {
+      test('b² is taller than a², since the 2 clears the b', () => {
+        const ctx = makeContext(fontData, RenderMode.Static);
+        const squared = (char: string): number =>
+          typeset(b.row([b.char(char), superscript]), ctx).height;
+        expect(squared('b')).toBeGreaterThan(squared('a'));
+      });
+    });
   });
 });
