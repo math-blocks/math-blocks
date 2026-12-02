@@ -221,6 +221,15 @@ describe('renderer', () => {
         );
         expect(<RadicalWithLargeDegreeDynamic />).toMatchSVGSnapshot();
       });
+
+      // The surd is chosen and placed in font units, so it sits in the same
+      // place relative to the text at every font size.
+      test.each([16, 32, 64])('nested at font size %s', async (fontSize) => {
+        const fontData = await fontloader();
+        expect(
+          <fixtures.NestedRadicals fontData={fontData} fontSize={fontSize} />,
+        ).toMatchSVGSnapshot();
+      });
     });
   });
 

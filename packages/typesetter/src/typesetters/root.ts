@@ -54,10 +54,25 @@ export const typesetRoot = (
   const endPadding = fontSize * constants.radicalRuleThickness;
   const stroke = Layout.makeHRule(thickness, radicand.width + endPadding);
 
+  // The gap between the radicand and the rule. When the surd is taller than
+  // it has to be to cover the radicand, the gap and the rule, split the excess
+  // evenly between the gap and the space below the radicand, as TeX does
+  // (The TeXbook, Appendix G, Rule 11) and MathML Core does
+  // (https://w3c.github.io/mathml-core/#radicals-msqrt-mroot).
+  //
+  // A glyph stroke adds its width to the surd, the radicand and the rule, so
+  // add it back once to keep the gap the same with and without a stroke.
+  const minGap = fontSize * constants.radicalVerticalGap;
+  const excess =
+    Layout.vsize(surd) -
+    (radicand.height + radicand.depth + minGap + thickness) +
+    Layout.glyphStrokeForContext(context);
+  const gap = minGap + Math.max(0, excess) / 2;
+
   const radicalWithRule = Layout.makeVBox(
     radicand.width,
     radicand,
-    [Layout.makeKern(6), stroke],
+    [Layout.makeKern(gap), stroke],
     [],
     context,
   );

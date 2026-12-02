@@ -459,6 +459,31 @@ export const RadicalWithLargeDegreeDynamic = ({
   );
 };
 
+// Nested square roots after "yg", so the bottoms of the surds can be compared
+// with the descenders. Rendered at several font sizes, the surds should sit
+// in the same place relative to the text at each size.
+export const NestedRadicals = ({
+  fontData,
+  fontSize,
+}: FixtureProps & { readonly fontSize: number }): React.ReactElement => {
+  const nest = (depth: number): Editor.types.CharNode[] =>
+    depth === 0
+      ? [glyph('1')]
+      : [glyph('1'), glyph('+'), root(null, nest(depth - 1))];
+  const editNode = row([glyph('y'), glyph('g'), root(null, nest(3))]);
+
+  return (
+    <FontDataContext.Provider value={fontData}>
+      <MathRenderer
+        row={editNode}
+        style={style}
+        fontSize={fontSize}
+        renderMode={Typesetter.RenderMode.Static}
+      />
+    </FontDataContext.Provider>
+  );
+};
+
 export const SubscriptSuperscriptStressTest = ({
   fontData,
 }: FixtureProps): React.ReactElement => {

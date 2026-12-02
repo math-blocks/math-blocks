@@ -48,13 +48,13 @@
                 <g transform="translate(0,0)">
                     <line x1="0" y1="0" x2="141.66" y2="0" stroke="currentColor" stroke-width="3.3" stroke-linecap="butt"></line>
                 </g>
-                <g transform="translate(0,45.12)" id="25">
+                <g transform="translate(0,55.83)" id="25">
                     <g transform="translate(29.19,0)" id="20">
-                        <g transform="translate(0,-33.42)">
+                        <g transform="translate(0,-44.13)">
                             <use stroke="currentColor" stroke-width="15" stroke-linejoin="round" aria-hidden="true" href="#mbR1-LM-Math-359" transform="translate(0.45,0) scale(0.06,-0.06)"></use>
                         </g>
                         <g transform="translate(50.88,0)">
-                            <line x1="0" y1="-34.62" x2="32.4" y2="-34.62" stroke="currentColor" stroke-width="3.3" stroke-linecap="butt"></line>
+                            <line x1="0" y1="-45.330000000000005" x2="32.4" y2="-45.330000000000005" stroke="currentColor" stroke-width="3.3" stroke-linecap="butt"></line>
                             <g transform="translate(0,0)" id="21">
                                 <use stroke="currentColor" stroke-width="15" stroke-linejoin="round" id="18" aria-hidden="true" href="#mbR1-LM-Math-126" transform="translate(0.45,0) scale(0.06,-0.06)"></use>
                             </g>

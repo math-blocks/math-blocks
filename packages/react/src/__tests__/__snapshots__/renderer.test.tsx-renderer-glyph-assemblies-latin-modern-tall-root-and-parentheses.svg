@@ -13,17 +13,17 @@
         <path id="mbR1-LM-Math-291" d="M 598,498 L 496,498 L 496,0 L 598,0 Z"></path>
         <path id="mbR1-LM-Math-290" d="M 598,1245 L 598,1495 L 496,1495 L 496,1245 C 496,776 316,230 61,37C 55,34 52,28 52,21C 52,9 62,0 73,0C 78,0 82,2 85,4C 353,205 598,755 598,1245Z"></path>
     </defs>
-    <g fill="currentColor" stroke="none" transform="translate(0,0.412)">
+    <g fill="currentColor" stroke="none" transform="translate(0,0.278)">
         <g transform="translate(0,86.428)" id="59">
             <g transform="translate(0,0)" id="26">
-                <g transform="translate(11.12,12.192)" id="27">
+                <g transform="translate(11.12,12.353)" id="27">
                     <use id="0" aria-hidden="true" href="#mbR1-LM-Math-137" transform="translate(0,0) scale(0.02,-0.02)"></use>
                 </g>
-                <g transform="translate(0.88,20.16)">
+                <g transform="translate(0.88,20.294)">
                     <use aria-hidden="true" href="#mbR1-LM-Math-366" transform="translate(0,0) scale(0.04,-0.04)"></use>
                 </g>
                 <g transform="translate(40.88,0)">
-                    <line x1="0" y1="-49.040000000000006" x2="215.30399999999997" y2="-49.040000000000006" stroke="currentColor" stroke-width="1.6" stroke-linecap="butt"></line>
+                    <line x1="0" y1="-48.906000000000006" x2="215.30399999999997" y2="-48.906000000000006" stroke="currentColor" stroke-width="1.6" stroke-linecap="butt"></line>
                     <g transform="translate(0,0)" id="28">
                         <g transform="translate(0,-10)" id="23">
                             <g transform="translate(0,-5.6)" id="24">
