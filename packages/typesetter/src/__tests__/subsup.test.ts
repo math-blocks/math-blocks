@@ -210,6 +210,36 @@ describe('typesetSubsup', () => {
         expect(subShift(shortBase, context)).toBeCloseTo(subscriptShiftDown);
       });
 
+      test('a vertical box, like a fraction, is a compound base', () => {
+        // A glyph stacked on another, as in a fraction.
+        const stack = Layout.makeVBox(
+          10,
+          glyph('a', context),
+          [Layout.makeKern(10), glyph('b', context)],
+          [],
+          context,
+        );
+        const { constants } = fontData.font.math;
+        const drop = Layout.getConstantValue(
+          constants.superscriptBaselineDropMax,
+          context,
+        );
+        const subDrop = Layout.getConstantValue(
+          constants.subscriptBaselineDropMin,
+          context,
+        );
+        expect(supShift(stack, context)).toBeCloseTo(
+          Math.max(superscriptShiftUp, Layout.getHeight(stack) - drop),
+        );
+        expect(subShift(stack, context)).toBeCloseTo(
+          Math.max(subscriptShiftDown, Layout.getDepth(stack) + subDrop),
+        );
+        // Otherwise this doesn't show anything.
+        expect(Layout.getHeight(stack) - drop).toBeGreaterThan(
+          superscriptShiftUp,
+        );
+      });
+
       test('a row of glyphs is a compound base', () => {
         const row = Layout.makeStaticHBox(
           [glyph('a', context), glyph('b', context)],
