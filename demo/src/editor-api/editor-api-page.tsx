@@ -2,6 +2,7 @@
 // the quadratic formula step by step. It shows each call as it runs, so it
 // doubles as documentation for MathEditorHandle.
 import * as React from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import * as Editor from '@math-blocks/editor';
 import { FontDataContext, MathEditor } from '@math-blocks/react';
@@ -26,6 +27,17 @@ const STEP_MS = 600;
 // TODO(#900): drop this once MathEditor can show its cursor without focus.
 const keepFocus = (e: React.MouseEvent): void => e.preventDefault();
 
+// Whether the script starts playing when the page opens. It doesn't when the
+// reader asks for reduced motion, or when the URL has `?autoplay=0`, which
+// the e2e tests use to start from the first step.
+const useAutoplay = (): boolean => {
+  const [searchParams] = useSearchParams();
+  const reducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  return searchParams.get('autoplay') !== '0' && !reducedMotion;
+};
+
 const EditorApiPage: React.FunctionComponent = () => {
   const fontData = useFont(FONTS[0].folder);
   const editorRef = React.useRef<MathEditorHandle>(null);
@@ -34,7 +46,8 @@ const EditorApiPage: React.FunctionComponent = () => {
   // How many steps have run, and Tex.print of the math after the last one.
   const [count, setCount] = React.useState(0);
   const [tex, setTex] = React.useState('');
-  const [playing, setPlaying] = React.useState(false);
+  const autoplay = useAutoplay();
+  const [playing, setPlaying] = React.useState(autoplay);
   // The index of the next step. A ref, so that runNextStep always sees the
   // latest one.
   const nextIndexRef = React.useRef(0);
@@ -55,9 +68,13 @@ const EditorApiPage: React.FunctionComponent = () => {
     setTex(print(editor.getState().row));
   }, []);
 
+  // The editor is drawn once the font has loaded. Until then, there's nothing
+  // for the script to run on.
+  const ready = fontData !== null;
+
   // While playing, run a step every STEP_MS until the script is done.
   React.useEffect(() => {
-    if (!playing) {
+    if (!playing || !ready) {
       return;
     }
     if (done) {
@@ -66,7 +83,7 @@ const EditorApiPage: React.FunctionComponent = () => {
     }
     const timer = window.setTimeout(runNextStep, STEP_MS);
     return () => window.clearTimeout(timer);
-  }, [playing, done, count, runNextStep]);
+  }, [playing, ready, done, count, runNextStep]);
 
   // A click with the mouse (detail > 0) focuses the editor so its cursor
   // shows. Pressing a button from the keyboard leaves focus on the button.
@@ -98,7 +115,9 @@ const EditorApiPage: React.FunctionComponent = () => {
               This page builds the quadratic formula by calling methods on the{' '}
               <code>MathEditorHandle</code> that <code>MathEditor</code> gives
               its <code>ref</code>. No key events are faked. The editor is{' '}
-              <code>readonly</code>, so only the script changes it.
+              <code>readonly</code>, so only the script changes it. It plays
+              when the page opens: pause it, or step through it one call at a
+              time.
             </>
           }
         >

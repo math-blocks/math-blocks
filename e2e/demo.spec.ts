@@ -1125,7 +1125,8 @@ test.describe('editor-api', () => {
     page,
   }) => {
     const errors = watchErrors(page);
-    await page.goto('#/editor-api');
+    // Without autoplay, so the script starts from its first step.
+    await page.goto('#/editor-api?autoplay=0');
     const step = page.getByRole('button', { name: 'Step' });
     const lastCall = page.getByTestId('last-call');
     const count = await stepCount(page);
@@ -1153,7 +1154,8 @@ test.describe('editor-api', () => {
     page,
   }) => {
     const errors = watchErrors(page);
-    await page.goto('#/editor-api');
+    // Without autoplay, so the script starts from its first step.
+    await page.goto('#/editor-api?autoplay=0');
     const tex = page.getByTestId('tex');
     const count = await stepCount(page);
 
@@ -1176,6 +1178,33 @@ test.describe('editor-api', () => {
     // After a reset, the script runs from the start again.
     await page.getByRole('button', { name: 'Step' }).click();
     await expect(tex).toHaveText('x');
+    expect(errors).toEqual([]);
+  });
+
+  test('the script plays when the page opens', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor-api');
+    await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+    await expect(page.getByTestId('tex')).not.toHaveText('', {
+      timeout: 5000,
+    });
+    await expect(page.getByTestId('last-call')).not.toContainText(
+      'nothing yet',
+    );
+    expect(errors).toEqual([]);
+  });
+
+  test('the script waits for Play when the reader asks for reduced motion', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('#/editor-api');
+    await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+    // Long enough for a few steps to have run if it were playing.
+    await page.waitForTimeout(1500);
+    await expect(page.getByText(/^Step 0 of \d+$/)).toBeVisible();
+    await expect(page.getByTestId('tex')).toHaveText('');
     expect(errors).toEqual([]);
   });
 });
