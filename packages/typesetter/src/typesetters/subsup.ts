@@ -25,19 +25,30 @@ const childContextForSubsup = (context: Context): Context => {
   return childContext;
 };
 
+// N-ary operators, such as ∑, ∏, ∫ and ⋃. TeX typesets them as large
+// operators, not characters, so their scripts clear their height and depth.
+// They reach typesetSubsup as a plain glyph when, for example, TeX such as
+// `\int_0^1` is parsed into a character followed by scripts.
+const LARGE_OPERATOR =
+  /^[\u220F-\u2211\u222B-\u2233\u22C0-\u22C3\u2A00-\u2A1C]$/u;
+
+const isCharacterGlyph = (node: Node): boolean =>
+  node.type === 'Glyph' && !LARGE_OPERATOR.test(node.char ?? '');
+
 /**
- * Whether `node` is a single glyph, such as a letter, a digit or a `)`. An
- * operator's glyph counts too when it's padded with kerns.
+ * Whether `node` is a single character's glyph, such as a letter, a digit or a
+ * `)`, but not a large operator such as `∫`. An operator's glyph counts too
+ * when it's padded with kerns.
  */
-const isSingleGlyph = (node: Node): boolean => {
-  if (node.type === 'Glyph') {
+const isSingleCharacter = (node: Node): boolean => {
+  if (isCharacterGlyph(node)) {
     return true;
   }
   if (node.type === 'HBox' && node.content.type === 'static') {
     const nonKerns = node.content.nodes.filter(
       (child) => child.type !== 'Kern',
     );
-    return nonKerns.length === 1 && nonKerns[0].type === 'Glyph';
+    return nonKerns.length === 1 && isCharacterGlyph(nonKerns[0]);
   }
   return false;
 };
@@ -45,7 +56,7 @@ const isSingleGlyph = (node: Node): boolean => {
 /**
  * Typesets the scripts of `node`, which attach to `prevLayoutNode`.
  *
- * Scripts on a single-glyph base sit at the font's `superscriptShiftUp` and
+ * Scripts on a single character sit at the font's `superscriptShiftUp` and
  * `subscriptShiftDown` whatever the glyph, as in rule 18a of The TeXbook's
  * Appendix G. That way `a²` and `b²` put the 2 at the same height, and
  * changing the base doesn't change the height of the math. Scripts on any
@@ -92,7 +103,8 @@ export const typesetSubsup = (
     const upList = [];
     const dnList = [];
 
-    const isCharacterBase = !isLargeOperator && isSingleGlyph(prevLayoutNode);
+    const isCharacterBase =
+      !isLargeOperator && isSingleCharacter(prevLayoutNode);
 
     let supShift = 0;
     let subShift = 0;

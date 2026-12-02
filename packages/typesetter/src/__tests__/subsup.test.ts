@@ -210,6 +210,38 @@ describe('typesetSubsup', () => {
         expect(subShift(shortBase, context)).toBeCloseTo(subscriptShiftDown);
       });
 
+      // Parsing TeX such as \int_0^1 gives a plain ∫ followed by scripts, so
+      // these don't come through the limits typesetter.
+      test.each(['∫', '∑', '∬', '⋃'])(
+        'a large operator glyph, "%s", keeps its scripts clear of its height and depth',
+        (char) => {
+          const operator = glyph(char, context);
+          const { constants } = fontData.font.math;
+          const drop = Layout.getConstantValue(
+            constants.superscriptBaselineDropMax,
+            context,
+          );
+          const subDrop = Layout.getConstantValue(
+            constants.subscriptBaselineDropMin,
+            context,
+          );
+          expect(supShift(operator, context)).toBeCloseTo(
+            Math.max(superscriptShiftUp, Layout.getHeight(operator) - drop),
+          );
+          expect(subShift(operator, context)).toBeCloseTo(
+            Math.max(subscriptShiftDown, Layout.getDepth(operator) + subDrop),
+          );
+        },
+      );
+
+      test('operators that aren’t large, like + and −, are characters', () => {
+        for (const char of ['+', '−', '=']) {
+          expect(supShift(glyph(char, context), context)).toBeCloseTo(
+            superscriptShiftUp,
+          );
+        }
+      });
+
       test('a vertical box, like a fraction, is a compound base', () => {
         // A glyph stacked on another, as in a fraction.
         const stack = Layout.makeVBox(
