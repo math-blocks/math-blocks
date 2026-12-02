@@ -16,8 +16,8 @@ const DarkContext = React.createContext(false);
 export const useDark = (): boolean => React.useContext(DarkContext);
 
 /** The MathBlocks mark and name, which link to the list of demos. */
-const Wordmark: React.FunctionComponent = () => (
-  <Link to="/" className={styles.wordmark}>
+const HomeLink: React.FunctionComponent = () => (
+  <Link to="/" className={styles.homeLink}>
     <img src={logoUrl} alt="" className={styles.logo} />
     MathBlocks
   </Link>
@@ -157,8 +157,8 @@ type Props = {
 };
 
 /**
- * The frame of a demo page: a header with the MathBlocks wordmark, which goes
- * back to the list of demos, the page's title and a theme control. Beside the
+ * The frame of a demo page: a header with the MathBlocks logo and name, which
+ * go back to the list of demos, the page's title and a theme control. Beside the
  * page's content, a table of contents lists the other demo pages; on a narrow
  * window, it folds into a menu in the header. The theme follows the system's
  * setting unless Light or Dark is picked (see useTheme).
@@ -176,7 +176,7 @@ const DemoPage: React.FunctionComponent<Props> = ({
     // data-theme sets MathKeypad's theme to match.
     <div className={styles.page} data-theme={dark ? 'dark' : 'light'}>
       <header className={styles.header}>
-        <Wordmark />
+        <HomeLink />
         {title && (
           <>
             <div className={styles.headerRule} />

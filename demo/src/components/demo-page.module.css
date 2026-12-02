@@ -96,7 +96,7 @@
 }
 
 /* The MathBlocks mark and name, which go back to the list of demos. */
-.wordmark {
+.homeLink {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -106,7 +106,7 @@
   white-space: nowrap;
 }
 
-.page .wordmark {
+.page .homeLink {
   color: var(--text);
 }
 

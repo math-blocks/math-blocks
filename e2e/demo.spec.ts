@@ -1359,7 +1359,7 @@ test.describe('navigation', () => {
       'page',
     );
 
-    // The wordmark goes home.
+    // The MathBlocks logo and name go home.
     await page.getByRole('link', { name: 'MathBlocks' }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: /Math you can edit/ }),
