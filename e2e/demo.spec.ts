@@ -1219,6 +1219,33 @@ test.describe('math fields', () => {
     expect(errors).toEqual([]);
   });
 
+  test('clicking a field outside its math focuses it', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/math-fields');
+    const field = page.getByRole('group', { name: 'Roots', exact: true });
+    const box = await field.boundingBox();
+    expect(box).not.toBeNull();
+
+    // Near the field's right edge, well away from its (empty) math.
+    await field.click({ position: { x: box!.width - 12, y: box!.height / 2 } });
+    await expect(field.locator('input')).toBeFocused();
+    await page.keyboard.type('x=3,2');
+    await page.getByRole('button', { name: 'Check answers' }).click();
+
+    await expect(field.getByText('Correct')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("clicking a field's label focuses it", async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/math-fields');
+    const field = page.getByRole('group', { name: 'Formula', exact: true });
+
+    await page.getByText('Formula', { exact: true }).click();
+    await expect(field.locator('input')).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+
   test('an invalid expression is flagged once focus leaves the field', async ({
     page,
   }) => {

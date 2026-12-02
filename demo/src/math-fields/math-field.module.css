@@ -35,6 +35,13 @@
   cursor: text;
 }
 
+/* Lets the editor shrink and scroll inside a fixed-width box. */
+.editorWrapper {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
 /* The box is the editor's frame, so the editor's own border and padding go. */
 .box .editor {
   border: none;
