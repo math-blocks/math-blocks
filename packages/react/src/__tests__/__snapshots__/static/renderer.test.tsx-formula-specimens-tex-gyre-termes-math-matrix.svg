@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 200 152" width="200" height="152" style="background:white;vertical-align:-61px" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 200 158" width="200" height="158" style="background:white;vertical-align:-64px" aria-hidden="true">
     <defs>
         <path id="mbR1-MathBlocks_Math_F-276" d="M 528,1186 L 515,1202 C 329,1061 143,619 143,199L 143,0 L 236,0 L 236,199 C 236,603 348,1051 528,1186Z"></path>
         <path id="mbR1-MathBlocks_Math_F-275" d="M 236,0 L 236,396 L 143,396 L 143,0 Z"></path>
@@ -15,15 +15,15 @@
         <path id="mbR1-MathBlocks_Math_F-277" d="M 481,1202 L 388,1202 L 388,1003 C 388,599 276,151 96,16L 108,0 C 295,141 481,583 481,1003Z"></path>
     </defs>
     <g fill="currentColor" stroke="none" transform="translate(0,0.193)">
-        <g transform="translate(0,90.904)" id="23">
+        <g transform="translate(0,93.904)" id="23">
             <g transform="translate(0,0)" id="22">
-                <g transform="translate(0,60.904)">
-                    <use aria-hidden="true" href="#mbR1-MathBlocks_Math_F-276" transform="translate(0,-79.687) scale(0.06,-0.06)"></use>
-                    <use aria-hidden="true" href="#mbR1-MathBlocks_Math_F-275" transform="translate(0,-64.024) scale(0.06,-0.06)"></use>
+                <g transform="translate(0,63.904)">
+                    <use aria-hidden="true" href="#mbR1-MathBlocks_Math_F-276" transform="translate(0,-85.687) scale(0.06,-0.06)"></use>
+                    <use aria-hidden="true" href="#mbR1-MathBlocks_Math_F-275" transform="translate(0,-67.024) scale(0.06,-0.06)"></use>
                     <use aria-hidden="true" href="#mbR1-MathBlocks_Math_F-274" transform="translate(0,0) scale(0.06,-0.06)"></use>
                 </g>
                 <g transform="translate(37.44,0)">
-                    <g transform="translate(0,-38.329)">
+                    <g transform="translate(0,-41.329)">
                         <g transform="translate(0,0)" id="7">
                             <g transform="translate(0,-15)" id="4">
                                 <g transform="translate(0,-7.56)" id="5">
@@ -41,7 +41,7 @@
                             <use id="8" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-124" transform="translate(28.12,0) scale(0.06,-0.06)"></use>
                         </g>
                     </g>
-                    <g transform="translate(0,37.708)">
+                    <g transform="translate(0,40.708)">
                         <g transform="translate(0,0)" id="11">
                             <use id="10" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-125" transform="translate(4.8,0) scale(0.06,-0.06)"></use>
                         </g>
@@ -60,9 +60,9 @@
                         </g>
                     </g>
                 </g>
-                <g transform="translate(159.92,60.904)">
-                    <use aria-hidden="true" href="#mbR1-MathBlocks_Math_F-279" transform="translate(0,-79.687) scale(0.06,-0.06)"></use>
-                    <use aria-hidden="true" href="#mbR1-MathBlocks_Math_F-278" transform="translate(0,-64.024) scale(0.06,-0.06)"></use>
+                <g transform="translate(159.92,63.904)">
+                    <use aria-hidden="true" href="#mbR1-MathBlocks_Math_F-279" transform="translate(0,-85.687) scale(0.06,-0.06)"></use>
+                    <use aria-hidden="true" href="#mbR1-MathBlocks_Math_F-278" transform="translate(0,-67.024) scale(0.06,-0.06)"></use>
                     <use aria-hidden="true" href="#mbR1-MathBlocks_Math_F-277" transform="translate(0,0) scale(0.06,-0.06)"></use>
                 </g>
             </g>
