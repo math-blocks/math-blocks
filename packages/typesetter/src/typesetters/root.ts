@@ -28,10 +28,15 @@ export const typesetRoot = (
     throw new Error('Radicand must be defined');
   }
 
-  const multiplier = Layout.multiplierForContext(context);
+  const fontSize = Layout.fontSizeForContext(context);
 
-  // Give the radicand a minimal width in case it's empty
-  radicand.width = Math.max(radicand.width, 30 * multiplier);
+  // Give an empty radicand some width, so the rule has something to cover.
+  // It's in ems, 30px at the default font size of 64px, so it's the same at
+  // every font size. A radicand with content is as wide as its content, so
+  // the rule ends where the content does.
+  if (node.children[1].children.length === 0) {
+    radicand.width = Math.max(radicand.width, (30 / 64) * fontSize);
+  }
 
   const thresholdOptions = {
     value: 'sum' as const,
@@ -44,7 +49,6 @@ export const typesetRoot = (
     context,
   ) as Mutable<HBox>;
 
-  const fontSize = Layout.fontSizeForContext(context);
   const { constants } = context.fontData.font.math;
   const thickness = Layout.ruleThickness(
     constants.radicalRuleThickness,
