@@ -108,6 +108,18 @@ type Props = {
   // turn off (with `null`) some of them, e.g. `{redo: 'Mod+Y', selectAll:
   // null}`. Use `getShortcuts` with the same value to list the active ones.
   readonly shortcuts?: ShortcutsConfig;
+
+  // ARIA attributes for the editor's `role="textbox"` element. Use
+  // `aria-label`, or `aria-labelledby` with the id of a visible label, to name
+  // the textbox, and `aria-describedby` to point at help or error text.
+  readonly 'aria-label'?: string;
+  readonly 'aria-labelledby'?: string;
+  readonly 'aria-describedby'?: string;
+  // The hint shown while the editor is empty, as text. Screen readers read it
+  // when the row is empty. MathInput sets it from its `placeholder`.
+  readonly 'aria-placeholder'?: string;
+  readonly 'aria-invalid'?: boolean;
+  readonly 'aria-disabled'?: boolean;
 };
 
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
@@ -534,6 +546,13 @@ const MathEditorWithRef = (
       className={cx(classNames)}
       style={style}
       role="textbox"
+      aria-label={props['aria-label']}
+      aria-labelledby={props['aria-labelledby']}
+      aria-describedby={props['aria-describedby']}
+      aria-placeholder={props['aria-placeholder']}
+      aria-invalid={props['aria-invalid'] || undefined}
+      aria-disabled={props['aria-disabled'] || undefined}
+      aria-readonly={props.readonly || undefined}
     >
       <input
         ref={inputRef}
