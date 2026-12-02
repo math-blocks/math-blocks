@@ -2,7 +2,7 @@
  * MathInput's built-in look.
  *
  * Every value an app is likely to change is a --math-input-* variable, read
- * with a fallback to a private --_mi-* default. Setting a --math-input-*
+ * with a fallback to a private --_math-input-* default. Setting a --math-input-*
  * variable on the input or on any element around it overrides the default.
  * The defaults follow the system's light or dark setting, and an element
  * around the input with data-theme="light" or data-theme="dark" overrides
@@ -13,66 +13,66 @@
  */
 
 .root {
-  --_mi-background: #ffffff;
-  --_mi-filled-background: #f3f3f0;
-  --_mi-muted-background: #f1f1ee;
-  --_mi-border: #d9d9d3;
-  --_mi-strong-border: #5f5f5a;
-  --_mi-disabled-border: #e3e3de;
-  --_mi-muted: #5f5f5a;
-  --_mi-accent: #2b59c3;
-  --_mi-focus-glow: rgba(43, 89, 195, 0.1);
-  --_mi-invalid: #b42318;
+  --_math-input-background: #ffffff;
+  --_math-input-filled-background: #f3f3f0;
+  --_math-input-muted-background: #f1f1ee;
+  --_math-input-border: #d9d9d3;
+  --_math-input-strong-border: #5f5f5a;
+  --_math-input-disabled-border: #e3e3de;
+  --_math-input-muted: #5f5f5a;
+  --_math-input-accent: #2b59c3;
+  --_math-input-focus-glow: rgba(43, 89, 195, 0.1);
+  --_math-input-invalid: #b42318;
 }
 
 @media (prefers-color-scheme: dark) {
   .root {
-    --_mi-background: #1e1e1c;
-    --_mi-filled-background: #2a2a27;
-    --_mi-muted-background: #2a2a27;
-    --_mi-border: #45453f;
-    --_mi-strong-border: #a3a39c;
-    --_mi-disabled-border: #34342f;
-    --_mi-muted: #a3a39c;
-    --_mi-accent: #7c9cf0;
-    --_mi-focus-glow: rgba(124, 156, 240, 0.12);
-    --_mi-invalid: #f07466;
+    --_math-input-background: #1e1e1c;
+    --_math-input-filled-background: #2a2a27;
+    --_math-input-muted-background: #2a2a27;
+    --_math-input-border: #45453f;
+    --_math-input-strong-border: #a3a39c;
+    --_math-input-disabled-border: #34342f;
+    --_math-input-muted: #a3a39c;
+    --_math-input-accent: #7c9cf0;
+    --_math-input-focus-glow: rgba(124, 156, 240, 0.12);
+    --_math-input-invalid: #f07466;
   }
 }
 
 :global([data-theme='light']) .root {
-  --_mi-background: #ffffff;
-  --_mi-filled-background: #f3f3f0;
-  --_mi-muted-background: #f1f1ee;
-  --_mi-border: #d9d9d3;
-  --_mi-strong-border: #5f5f5a;
-  --_mi-disabled-border: #e3e3de;
-  --_mi-muted: #5f5f5a;
-  --_mi-accent: #2b59c3;
-  --_mi-focus-glow: rgba(43, 89, 195, 0.1);
-  --_mi-invalid: #b42318;
+  --_math-input-background: #ffffff;
+  --_math-input-filled-background: #f3f3f0;
+  --_math-input-muted-background: #f1f1ee;
+  --_math-input-border: #d9d9d3;
+  --_math-input-strong-border: #5f5f5a;
+  --_math-input-disabled-border: #e3e3de;
+  --_math-input-muted: #5f5f5a;
+  --_math-input-accent: #2b59c3;
+  --_math-input-focus-glow: rgba(43, 89, 195, 0.1);
+  --_math-input-invalid: #b42318;
 }
 
 :global([data-theme='dark']) .root {
-  --_mi-background: #1e1e1c;
-  --_mi-filled-background: #2a2a27;
-  --_mi-muted-background: #2a2a27;
-  --_mi-border: #45453f;
-  --_mi-strong-border: #a3a39c;
-  --_mi-disabled-border: #34342f;
-  --_mi-muted: #a3a39c;
-  --_mi-accent: #7c9cf0;
-  --_mi-focus-glow: rgba(124, 156, 240, 0.12);
-  --_mi-invalid: #f07466;
+  --_math-input-background: #1e1e1c;
+  --_math-input-filled-background: #2a2a27;
+  --_math-input-muted-background: #2a2a27;
+  --_math-input-border: #45453f;
+  --_math-input-strong-border: #a3a39c;
+  --_math-input-disabled-border: #34342f;
+  --_math-input-muted: #a3a39c;
+  --_math-input-accent: #7c9cf0;
+  --_math-input-focus-glow: rgba(124, 156, 240, 0.12);
+  --_math-input-invalid: #f07466;
 }
 
 /* The box */
 
 :where(.root) {
-  --_mi-padding-block: 10px;
-  --_mi-padding-inline: 14px;
-  --_mi-radius: 10px;
-  --_mi-min-height: 48px;
+  --_math-input-padding-block: 10px;
+  --_math-input-padding-inline: 14px;
+  --_math-input-radius: 10px;
+  --_math-input-min-height: 48px;
 
   position: relative;
   box-sizing: border-box;
@@ -80,13 +80,13 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: var(--math-input-min-height, var(--_mi-min-height));
+  min-height: var(--math-input-min-height, var(--_math-input-min-height));
   padding: var(
     --math-input-padding,
-    var(--_mi-padding-block) var(--_mi-padding-inline)
+    var(--_math-input-padding-block) var(--_math-input-padding-inline)
   );
-  border-radius: var(--math-input-radius, var(--_mi-radius));
-  background: var(--math-input-background, var(--_mi-background));
+  border-radius: var(--math-input-radius, var(--_math-input-radius));
+  background: var(--math-input-background, var(--_math-input-background));
   color: var(--math-input-color, currentColor);
   cursor: text;
 }
@@ -104,25 +104,25 @@
 /* Sizes */
 
 :where(.root[data-size='small']) {
-  --_mi-padding-block: 6px;
-  --_mi-padding-inline: 10px;
-  --_mi-radius: 8px;
-  --_mi-min-height: 36px;
+  --_math-input-padding-block: 6px;
+  --_math-input-padding-inline: 10px;
+  --_math-input-radius: 8px;
+  --_math-input-min-height: 36px;
 }
 
 :where(.root[data-size='large']) {
-  --_mi-padding-block: 12px;
-  --_mi-padding-inline: 18px;
-  --_mi-radius: 12px;
-  --_mi-min-height: 60px;
+  --_math-input-padding-block: 12px;
+  --_math-input-padding-inline: 18px;
+  --_math-input-radius: 12px;
+  --_math-input-min-height: 60px;
 }
 
 /* A small input that sits on a line of text. */
 :where(.root[data-inline]) {
-  --_mi-padding-block: 3px;
-  --_mi-padding-inline: 8px;
-  --_mi-radius: 8px;
-  --_mi-min-height: 0;
+  --_math-input-padding-block: 3px;
+  --_math-input-padding-inline: 8px;
+  --_math-input-radius: 8px;
+  --_math-input-min-height: 0;
 
   display: inline-flex;
   vertical-align: middle;
@@ -133,24 +133,27 @@
 
 :where(.root[data-variant='outlined']) {
   border: var(--math-input-border-width, 1.5px) solid
-    var(--math-input-border-color, var(--_mi-border));
+    var(--math-input-border-color, var(--_math-input-border));
 }
 
 :where(.root[data-variant='filled']) {
   border: none;
   border-bottom: var(--math-input-border-width, 2px) solid
-    var(--math-input-border-color, var(--_mi-strong-border));
+    var(--math-input-border-color, var(--_math-input-strong-border));
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
-  background: var(--math-input-filled-background, var(--_mi-filled-background));
+  background: var(
+    --math-input-filled-background,
+    var(--_math-input-filled-background)
+  );
 }
 
 :where(.root[data-variant='underlined']) {
-  --_mi-padding-inline: 2px;
+  --_math-input-padding-inline: 2px;
 
   border: none;
   border-bottom: var(--math-input-border-width, 1.5px) solid
-    var(--math-input-border-color, var(--_mi-strong-border));
+    var(--math-input-border-color, var(--_math-input-strong-border));
   border-radius: 0;
   background: transparent;
 }
@@ -159,8 +162,11 @@
    disabled. */
 
 :where(.root:focus-within) {
-  border-color: var(--math-input-focus-color, var(--_mi-accent));
-  box-shadow: var(--math-input-focus-ring, 0 0 0 4px var(--_mi-focus-glow));
+  border-color: var(--math-input-focus-color, var(--_math-input-accent));
+  box-shadow: var(
+    --math-input-focus-ring,
+    0 0 0 4px var(--_math-input-focus-glow)
+  );
 }
 
 :where(.root[data-variant='filled']:focus-within),
@@ -169,14 +175,14 @@
 }
 
 :where(.root[data-invalid]) {
-  border-color: var(--math-input-invalid-color, var(--_mi-invalid));
+  border-color: var(--math-input-invalid-color, var(--_math-input-invalid));
 }
 
 :where(.root[data-readonly]) {
   border-color: transparent;
   background: var(
     --math-input-readonly-background,
-    var(--_mi-muted-background)
+    var(--_math-input-muted-background)
   );
   cursor: auto;
 }
@@ -184,13 +190,13 @@
 :where(.root[data-disabled]) {
   border-color: var(
     --math-input-disabled-border-color,
-    var(--_mi-disabled-border)
+    var(--_math-input-disabled-border)
   );
   background: var(
     --math-input-disabled-background,
-    var(--_mi-muted-background)
+    var(--_math-input-muted-background)
   );
-  color: var(--math-input-disabled-color, var(--_mi-muted));
+  color: var(--math-input-disabled-color, var(--_math-input-muted));
   cursor: not-allowed;
 }
 
@@ -201,7 +207,7 @@
   top: 50%;
   transform: translateY(-50%);
   white-space: nowrap;
-  color: var(--math-input-placeholder-color, var(--_mi-muted));
+  color: var(--math-input-placeholder-color, var(--_math-input-muted));
   pointer-events: none;
 }
 

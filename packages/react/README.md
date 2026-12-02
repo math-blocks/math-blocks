@@ -190,6 +190,11 @@ around the input with `data-theme="light"` or `data-theme="dark"` overrides
 it, as for `MathKeypad`. The math's font size isn't a variable, because the
 math is laid out in JavaScript: use `size` or `fontSize`.
 
+Only the `--math-input-*` variables above are public. The stylesheet also
+sets variables that start with `--_math-input-` on the input, for its own
+defaults. They're internal and can change in any release, so don't set or
+read them; set the matching `--math-input-*` variable instead.
+
 **Data attributes.** The root carries the state, so app CSS can style it
 without the generated class names, e.g. `.my-input[data-invalid] { … }`:
 
