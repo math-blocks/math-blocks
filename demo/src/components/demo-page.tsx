@@ -158,10 +158,10 @@ type Props = {
 
 /**
  * The frame of a demo page: a header with the MathBlocks logo and name, which
- * go back to the list of demos, the page's title and a theme control. Beside the
- * page's content, a table of contents lists the other demo pages; on a narrow
- * window, it folds into a menu in the header. The theme follows the system's
- * setting unless Light or Dark is picked (see useTheme).
+ * go back to the list of demos, the page's title and a theme control. Beside
+ * the page's content, a table of contents lists the other demo pages; on a
+ * narrow window, it folds into a menu in the header. The theme follows the
+ * system's setting unless Light or Dark is picked (see useTheme).
  */
 const DemoPage: React.FunctionComponent<Props> = ({
   title,
