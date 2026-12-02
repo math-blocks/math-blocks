@@ -1,0 +1,178 @@
+.main {
+  flex-grow: 1;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1440px;
+  padding: 32px 48px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 860px;
+}
+
+.heading {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.lede {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.example {
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kicker,
+.groupTitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.exampleTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.prose {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.equation {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 4px 0;
+}
+
+/* The math is centered across the card, not just the space left of the
+   number. */
+.equation > :first-child {
+  justify-self: center;
+  margin-left: 2.5em;
+}
+
+.equationNumber {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.copyTarget {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0;
+}
+
+.list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.steps {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.steps .prose {
+  font-size: 16px;
+}
+
+.stepMath {
+  padding: 6px 0 0 4px;
+}
+
+.reference {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 12px;
+}
+
+.referenceTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.groupTitle {
+  margin-top: 16px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 24px 32px;
+  align-items: start;
+}
+
+.specimen {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.specimenBox {
+  min-height: 120px;
+  box-sizing: border-box;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.caption {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}

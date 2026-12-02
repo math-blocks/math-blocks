@@ -71,6 +71,9 @@ const PAGES = [
   { path: '/opentype-demo', heading: null, drawsMath: true },
   { path: '/svg', heading: 'Hello, world (SVG)', drawsMath: false },
   { path: '/narrow-editor', heading: 'Narrow editors', drawsMath: true },
+  { path: '/math-fields', heading: 'Math fields', drawsMath: true },
+  { path: '/math-renderer', heading: 'Math renderer', drawsMath: true },
+  { path: '/fonts', heading: 'Fonts', drawsMath: true },
 ];
 
 for (const { path, heading, drawsMath } of PAGES) {
@@ -174,6 +177,35 @@ test.describe('editor', () => {
     await expect
       .poll(() => editor.locator('use').count())
       .toBeGreaterThan(glyphCount);
+    expect(errors).toEqual([]);
+  });
+
+  test('the Render mode buttons switch the editor between dynamic and static', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const svg = mathEditor(page).locator('svg');
+    await expect(svg.locator('use').first()).toBeAttached();
+    const renderMode = page.getByRole('group', { name: 'Render mode' });
+    const dynamic = renderMode.getByRole('button', { name: 'Dynamic' });
+    const staticMode = renderMode.getByRole('button', { name: 'Static' });
+    const height = async (): Promise<number> =>
+      Number(await svg.getAttribute('height'));
+
+    await expect(dynamic).toHaveAttribute('aria-pressed', 'true');
+    const dynamicHeight = await height();
+
+    // Static mode doesn't make each row as tall and deep as the cursor, so
+    // the example's math gets shorter.
+    await staticMode.click();
+    await expect(staticMode).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('static', { exact: true })).toBeVisible();
+    await expect.poll(height).toBeLessThan(dynamicHeight);
+
+    await dynamic.click();
+    await expect.poll(height).toEqual(dynamicHeight);
+    await expect(page.getByText('static', { exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
@@ -1145,4 +1177,86 @@ test.describe('editor-api', () => {
     await expect(tex).toHaveText('x');
     expect(errors).toEqual([]);
   });
+});
+
+test.describe('math fields', () => {
+  test('checking answers marks each field correct or not', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/math-fields');
+    const roots = page
+      .getByRole('group', { name: 'Roots', exact: true })
+      .getByRole('textbox')
+      .filter({ has: page.locator('svg') });
+    await expect(roots).toBeVisible();
+
+    await roots.click();
+    await page.keyboard.type('x=3,2');
+    await page.getByRole('button', { name: 'Check answers' }).click();
+
+    // The roots are right; the formula, left empty, isn't.
+    await expect(
+      page
+        .getByRole('group', { name: 'Roots', exact: true })
+        .getByText('Correct'),
+    ).toBeVisible();
+    await expect(page.getByText('Not quite.')).toBeVisible();
+
+    // Moving the cursor in a checked field keeps its mark; only an edit
+    // clears it.
+    await roots.click();
+    await page.keyboard.press('ArrowLeft');
+    await expect(
+      page
+        .getByRole('group', { name: 'Roots', exact: true })
+        .getByText('Correct'),
+    ).toBeVisible();
+    await page.keyboard.type('4');
+    await expect(
+      page
+        .getByRole('group', { name: 'Roots', exact: true })
+        .getByText('Correct'),
+    ).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('an invalid expression is flagged once focus leaves the field', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/math-fields');
+    const formula = page
+      .getByRole('group', { name: 'Formula', exact: true })
+      .getByRole('textbox')
+      .filter({ has: page.locator('svg') });
+
+    const message = page.getByText('isn’t a complete expression');
+    // Only the reference's Invalid example shows it at first.
+    await expect(message).toHaveCount(1);
+
+    await formula.click();
+    // An equation with nothing after the equals sign. (A bracket can't be
+    // left open here: typing '(' inserts a pair.)
+    await page.keyboard.type('x=');
+    // Not while typing, but once focus moves on.
+    await expect(message).toHaveCount(1);
+    await page.getByRole('heading', { name: 'Field reference' }).click();
+    await expect(message).toHaveCount(2);
+    expect(errors).toEqual([]);
+  });
+});
+
+test('the theme picked on one demo page is kept on the others', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('#/math-fields');
+  await page.getByRole('button', { name: 'Dark', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-demo-theme', 'dark');
+
+  await page.getByRole('link', { name: 'Editor', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Editor', level: 1 }),
+  ).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-demo-theme', 'dark');
+  expect(errors).toEqual([]);
 });

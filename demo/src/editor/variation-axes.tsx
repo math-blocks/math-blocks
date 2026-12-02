@@ -2,6 +2,8 @@ import * as React from 'react';
 
 import type { Font } from '@math-blocks/opentype';
 
+import controls from '../components/controls.module.css';
+import pageStyles from '../components/demo-page.module.css';
 import styles from './editor-page.module.css';
 
 // Where a variable font is drawn: a value for each axis, by tag.
@@ -52,7 +54,7 @@ const VariationAxes: React.FunctionComponent<Props> = ({
     <>
       {/* Reset is here, not next to the instance menu, so that a font with
           axes but no named instances still has it. */}
-      <div className={styles.fieldHeader}>
+      <div className={controls.fieldHeader}>
         <h4 className={styles.subsectionTitle}>Variation axes</h4>
         <button
           type="button"
@@ -80,8 +82,8 @@ const VariationAxes: React.FunctionComponent<Props> = ({
         </button>
       </div>
       {font.namedInstances.length > 0 && (
-        <div className={styles.field}>
-          <label htmlFor="font-instance" className={styles.label}>
+        <div className={controls.field}>
+          <label htmlFor="font-instance" className={controls.label}>
             Named instance
           </label>
           <div className={styles.instanceRow}>
@@ -111,26 +113,26 @@ const VariationAxes: React.FunctionComponent<Props> = ({
         const value = location[axis.tag] ?? regular[axis.tag];
         const name = axis.name === axis.tag ? axis.tag : axis.name;
         return (
-          <div key={axis.tag} className={styles.field}>
-            <div className={styles.fieldHeader}>
-              <label htmlFor={id} className={styles.label}>
+          <div key={axis.tag} className={controls.field}>
+            <div className={controls.fieldHeader}>
+              <label htmlFor={id} className={controls.label}>
                 {name}
               </label>
               {name !== axis.tag && (
                 <code className={styles.tag}>{axis.tag}</code>
               )}
-              <span className={styles.spacer} />
+              <span className={pageStyles.spacer} />
               {value !== regular[axis.tag] && (
                 <span className={styles.moved} title="Changed from Regular" />
               )}
-              <output htmlFor={id} className={styles.value}>
+              <output htmlFor={id} className={controls.value}>
                 {value}
               </output>
             </div>
             <input
               id={id}
               type="range"
-              className={styles.range}
+              className={controls.range}
               min={axis.minValue}
               max={axis.maxValue}
               step={stepFor(axis.minValue, axis.maxValue)}
@@ -139,7 +141,7 @@ const VariationAxes: React.FunctionComponent<Props> = ({
                 onChange({ ...location, [axis.tag]: Number(e.target.value) })
               }
             />
-            <div className={styles.rangeEnds}>
+            <div className={controls.rangeEnds}>
               <span>{axis.minValue}</span>
               <span>{axis.maxValue}</span>
             </div>
