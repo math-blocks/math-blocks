@@ -10,32 +10,15 @@ import { print } from '@math-blocks/tex';
 
 import { FONTS, useFont } from '../shared/fonts';
 
+import DemoPage from '../components/demo-page';
+import pageStyles from '../components/demo-page.module.css';
+
 import classes from './editor-api-page.module.css';
 import { QUADRATIC_STEPS } from './quadratic-script';
 import type { Step } from './quadratic-script';
 
 // How long each step shows while playing.
 const STEP_MS = 600;
-
-const styles = {
-  page: {
-    fontFamily: 'sans-serif',
-    maxWidth: 900,
-    margin: '0 auto',
-    padding: 16,
-  },
-  controls: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 8,
-    margin: '16px 0',
-  },
-  code: {
-    fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
-    fontSize: 14,
-  },
-} satisfies Record<string, React.CSSProperties>;
 
 // Buttons that run steps keep focus where it is when clicked, so the editor
 // stays focused and keeps showing its cursor. MathEditor only draws its cursor
@@ -107,95 +90,117 @@ const EditorApiPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <div style={styles.page}>
-        <h1>Driving the editor from code</h1>
-        <p>
-          This page builds the quadratic formula by calling methods on the{' '}
-          <code style={styles.code}>MathEditorHandle</code> that{' '}
-          <code style={styles.code}>MathEditor</code> gives its{' '}
-          <code style={styles.code}>ref</code>. No key events are faked. The
-          editor is <code style={styles.code}>readonly</code>, so only the
-          script changes it.
-        </p>
-        <pre style={styles.code}>
-          {`const editor = useRef<MathEditorHandle>(null);
+      <DemoPage title="Driving the editor from code">
+        <main className={pageStyles.main}>
+          <div className={pageStyles.intro}>
+            <h2 className={pageStyles.heading}>
+              Build the quadratic formula from code
+            </h2>
+            <p className={pageStyles.lede}>
+              This page builds the quadratic formula by calling methods on the{' '}
+              <code>MathEditorHandle</code> that <code>MathEditor</code> gives
+              its <code>ref</code>. No key events are faked. The editor is{' '}
+              <code>readonly</code>, so only the script changes it.
+            </p>
+          </div>
+
+          <pre className={`${pageStyles.card} ${classes.snippet}`}>
+            {`const editor = useRef<MathEditorHandle>(null);
 <MathEditor ref={editor} row={row} readonly />;
 editor.current.insert('x');`}
-        </pre>
+          </pre>
 
-        <MathEditor ref={editorRef} row={row} readonly fontSize={64} />
+          <section className={`${pageStyles.card} ${classes.card}`}>
+            <MathEditor
+              ref={editorRef}
+              row={row}
+              readonly
+              fontSize={64}
+              className={classes.editor}
+            />
 
-        <div style={styles.controls} role="toolbar" aria-label="Script">
-          <button
-            type="button"
-            onMouseDown={keepFocus}
-            onClick={(e) => {
-              focusEditorOnClick(e);
-              setPlaying((playing) => !playing);
-            }}
-            disabled={done}
-          >
-            {playing ? 'Pause' : 'Play'}
-          </button>
-          <button
-            type="button"
-            onMouseDown={keepFocus}
-            onClick={(e) => {
-              focusEditorOnClick(e);
-              setPlaying(false);
-              runNextStep();
-            }}
-            disabled={done}
-          >
-            Step
-          </button>
-          <button
-            type="button"
-            onMouseDown={keepFocus}
-            onClick={(e) => {
-              focusEditorOnClick(e);
-              reset();
-            }}
-            disabled={count === 0}
-          >
-            Reset
-          </button>
-          <span aria-live="polite">
-            {done
-              ? `Done: ${QUADRATIC_STEPS.length} steps`
-              : `Step ${count} of ${QUADRATIC_STEPS.length}`}
-          </span>
-        </div>
+            <div
+              className={classes.controls}
+              role="toolbar"
+              aria-label="Script"
+            >
+              <button
+                type="button"
+                className={pageStyles.primary}
+                onMouseDown={keepFocus}
+                onClick={(e) => {
+                  focusEditorOnClick(e);
+                  setPlaying((playing) => !playing);
+                }}
+                disabled={done}
+              >
+                {playing ? 'Pause' : 'Play'}
+              </button>
+              <button
+                type="button"
+                className={pageStyles.secondary}
+                onMouseDown={keepFocus}
+                onClick={(e) => {
+                  focusEditorOnClick(e);
+                  setPlaying(false);
+                  runNextStep();
+                }}
+                disabled={done}
+              >
+                Step
+              </button>
+              <button
+                type="button"
+                className={pageStyles.secondary}
+                onMouseDown={keepFocus}
+                onClick={(e) => {
+                  focusEditorOnClick(e);
+                  reset();
+                }}
+                disabled={count === 0}
+              >
+                Reset
+              </button>
+              <span aria-live="polite" className={classes.count}>
+                {done
+                  ? `Done: ${QUADRATIC_STEPS.length} steps`
+                  : `Step ${count} of ${QUADRATIC_STEPS.length}`}
+              </span>
+            </div>
 
-        <p data-testid="last-call" className={classes.current}>
-          Ran:{' '}
-          {lastStep ? (
-            <>
-              <code style={styles.code}>{lastStep.code}</code>{' '}
-              <span className={classes.note}>{lastStep.note}</span>
-            </>
-          ) : (
-            'nothing yet.'
-          )}
-        </p>
-        <p>
-          Next:{' '}
-          {nextStep ? (
-            <>
-              <code style={styles.code}>{nextStep.code}</code>{' '}
-              <span className={classes.note}>{nextStep.note}</span>
-            </>
-          ) : (
-            'nothing, the formula is done.'
-          )}
-        </p>
-        <p>
-          <code style={styles.code}>Tex.print</code>:{' '}
-          <output data-testid="tex" style={styles.code}>
-            {tex}
-          </output>
-        </p>
-      </div>
+            <dl className={classes.calls}>
+              <dt>Ran</dt>
+              <dd data-testid="last-call" className={classes.current}>
+                {lastStep ? (
+                  <>
+                    <code>{lastStep.code}</code>{' '}
+                    <span className={classes.note}>{lastStep.note}</span>
+                  </>
+                ) : (
+                  'nothing yet.'
+                )}
+              </dd>
+              <dt>Next</dt>
+              <dd>
+                {nextStep ? (
+                  <>
+                    <code>{nextStep.code}</code>{' '}
+                    <span className={classes.note}>{nextStep.note}</span>
+                  </>
+                ) : (
+                  'nothing, the formula is done.'
+                )}
+              </dd>
+              <dt>
+                <code>Tex.print</code>
+              </dt>
+              <dd>
+                <output data-testid="tex">{tex}</output>
+              </dd>
+            </dl>
+          </section>
+        </main>
+      </DemoPage>
     </FontDataContext.Provider>
   );
 };

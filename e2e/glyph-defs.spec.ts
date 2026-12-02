@@ -120,12 +120,12 @@ test.describe('editor', () => {
 test('typing in an editor leaves the renderers on its page alone', async ({
   page,
 }) => {
-  // The solver page has an editor, and after Go, a renderer for each step of
+  // The solver page has an editor, and after Solve, a renderer for each step of
   // the solution and for the answer.
   await page.goto('#/auto-solver');
   const editor = page.getByRole('textbox').filter({ has: page.locator('svg') });
   await expect(editor.locator('svg use').first()).toBeAttached();
-  await page.getByRole('button', { name: 'Go' }).click();
+  await page.getByRole('button', { name: 'Solve' }).click();
 
   // The glyph definitions and <use> elements of every SVG on the page except
   // the editor's. Editor node IDs (`id="123"`) are left out: the solver page
