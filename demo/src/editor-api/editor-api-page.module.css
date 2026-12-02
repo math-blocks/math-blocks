@@ -6,14 +6,6 @@
   line-height: 1.6;
 }
 
-.card {
-  padding: 24px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-width: 0;
-}
-
 .editor {
   max-width: 100%;
 }

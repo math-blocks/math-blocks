@@ -11,27 +11,15 @@
   }
 }
 
+/* The editor's card fills the row beside the keypad. */
 .editorCard {
   flex-grow: 1;
-  min-width: 0;
   align-self: stretch;
-  padding: 24px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
 }
 
 /* The card is the editor's frame. */
 .editor {
   max-width: 100%;
-}
-
-.treeCard {
-  padding: 24px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
 }
 
 .treeHeader {

@@ -10,7 +10,7 @@ import { macros } from '@math-blocks/tex';
 
 import { useFont } from '../shared/fonts';
 
-import DemoPage from '../components/demo-page';
+import DemoPage, { DemoContent } from '../components/demo-page';
 import pageStyles from '../components/demo-page.module.css';
 
 import Substeps from './substeps';
@@ -181,22 +181,19 @@ const SolverPage: React.FunctionComponent = () => {
   return (
     <FontDataContext.Provider value={context.fontData}>
       <DemoPage title="Solver">
-        <main className={pageStyles.main}>
-          <div className={pageStyles.intro}>
-            <h2 className={pageStyles.heading}>Step-by-step solutions</h2>
-            <p className={pageStyles.lede}>
+        <DemoContent
+          heading="Step-by-step solutions"
+          lede={
+            <>
               <code>@math-blocks/solver</code> works on the semantic tree that{' '}
               <code>parse</code> reads from the editor. It factors and
               simplifies expressions, and solves linear and quadratic equations
               and systems of equations, keeping each step so that it can be
               shown. Click a step with substeps to expand it.
-            </p>
-          </div>
-
-          <section
-            className={`${pageStyles.card} ${styles.card}`}
-            aria-labelledby="problem-title"
-          >
+            </>
+          }
+        >
+          <section className={pageStyles.panel} aria-labelledby="problem-title">
             <h3 id="problem-title" className={pageStyles.kicker}>
               Problem
             </h3>
@@ -245,7 +242,7 @@ const SolverPage: React.FunctionComponent = () => {
 
           {showSolution && (
             <section
-              className={`${pageStyles.card} ${styles.card}`}
+              className={pageStyles.panel}
               aria-labelledby="solution-title"
             >
               <h3 id="solution-title" className={pageStyles.kicker}>
@@ -262,7 +259,7 @@ const SolverPage: React.FunctionComponent = () => {
               </div>
             </section>
           )}
-        </main>
+        </DemoContent>
       </DemoPage>
     </FontDataContext.Provider>
   );
