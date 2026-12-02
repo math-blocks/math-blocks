@@ -595,6 +595,261 @@ describe('renderer', () => {
     });
   });
 
+  // In dynamic render mode, which the editor uses, a row's height and depth
+  // don't depend on whether its glyphs have ascenders or descenders, so typing
+  // a letter doesn't change the size of the math. Only structures such as
+  // scripts, fractions and roots can. In static render mode a row is only as
+  // tall and deep as its glyphs: an ascender makes it taller and a descender
+  // deeper, but a descender doesn't raise it and an ascender doesn't deepen
+  // it.
+  describe('ascenders and descenders', () => {
+    // ac, then dc with an ascender and gc with a descender.
+    const letters = (letter: string): Editor.types.CharNode[] => [
+      glyph(letter),
+      glyph('c'),
+    ];
+
+    const examples = {
+      // A row of glyphs, with nothing taller or deeper than its letters.
+      row: (letter: string) => row(letters(letter)),
+      root: (letter: string) =>
+        row([Editor.builders.root(null, letters(letter))]),
+      // √(b²−4ac), as in the quadratic formula. The script sets the
+      // radicand's height, but a descender can call for a bigger surd.
+      'quadratic root': (letter: string) =>
+        row([
+          Editor.builders.root(null, [
+            glyph('b'),
+            Editor.util.sup('2'),
+            glyph('\u2212'),
+            glyph('4'),
+            ...letters(letter),
+          ]),
+        ]),
+    };
+    type Example = keyof typeof examples;
+    const exampleNames = Object.keys(examples) as Example[];
+
+    // The height and depth of a rendered SVG, from its height and its
+    // vertical-align, which is minus its depth. There's no vertical-align
+    // when the depth rounds to 0.
+    //
+    // The SVG rounds its whole height up and its depth to a whole pixel, each
+    // by up to a pixel, so the height above the baseline measured from them
+    // can be up to two pixels off.
+    const TOLERANCE = 2;
+    const measure = (
+      element: React.ReactElement,
+    ): { readonly height: number; readonly depth: number } => {
+      const markup = ReactDOMServer.renderToStaticMarkup(element);
+      const total = Number(/<svg [^>]*height="([\d.]+)"/.exec(markup)?.[1]);
+      const depth = -Number(
+        /vertical-align:(-?[\d.]+)px/.exec(markup)?.[1] ?? 0,
+      );
+      return { height: total - depth, depth };
+    };
+
+    describe.each([
+      ['stix', stixFontLoader],
+      ['latin modern', lmFontLoader],
+    ])('%s', (_fontname, fontloader) => {
+      // One image of each root, plain and with an ascender and a descender,
+      // in static mode (top) and dynamic mode (bottom). Each box is outlined,
+      // and a line marks the baseline. The row's sizes are checked below.
+      test.each(exampleNames.filter((example) => example !== 'row'))(
+        'static and dynamic %s',
+        async (example) => {
+          const fontData = await fontloader();
+          const modes = [
+            Typesetter.RenderMode.Static,
+            Typesetter.RenderMode.Dynamic,
+          ];
+          const letters = ['a', 'd', 'g'];
+          const gap = 20;
+
+          let index = 0;
+          const grid = modes.map((renderMode) =>
+            letters.map((letter) => {
+              const element = (
+                <FontDataContext.Provider value={fontData}>
+                  <MathRenderer
+                    fontSize={60}
+                    row={examples[example](letter)}
+                    renderMode={renderMode}
+                  />
+                </FontDataContext.Provider>
+              );
+              // Drop the hidden MathML, and give each image's glyph
+              // definitions their own ids.
+              const markup = ReactDOMServer.renderToStaticMarkup(element)
+                .replace(/<span [^>]*><math [\s\S]*<\/math><\/span>$/, '')
+                .replace(/mbR\d+-/g, `mbC${index++}-`);
+              const width = Number(
+                /<svg [^>]*width="([\d.]+)"/.exec(markup)?.[1],
+              );
+              return { markup, width, ...measure(element) };
+            }),
+          );
+
+          const width =
+            Math.max(
+              ...grid.map((cells) =>
+                cells.reduce((sum, cell) => sum + cell.width + gap, 0),
+              ),
+            ) + gap;
+
+          let top = gap;
+          const rows = grid.map((cells) => {
+            const height = Math.max(...cells.map((cell) => cell.height));
+            const depth = Math.max(...cells.map((cell) => cell.depth));
+            const baseline = top + height;
+            let x = gap;
+            const images = cells.map((cell) => {
+              const y = baseline - cell.height;
+              const image = (
+                <g key={x}>
+                  <rect
+                    x={x}
+                    y={y}
+                    width={cell.width}
+                    height={cell.height + cell.depth}
+                    fill="none"
+                    stroke="#4a90d9"
+                  />
+                  <g
+                    transform={`translate(${x},${y})`}
+                    dangerouslySetInnerHTML={{ __html: cell.markup }}
+                  />
+                </g>
+              );
+              x += cell.width + gap;
+              return image;
+            });
+            const row = (
+              <g key={top}>
+                <line
+                  x1={0}
+                  y1={baseline}
+                  x2={width}
+                  y2={baseline}
+                  stroke="#d94a4a"
+                />
+                {images}
+              </g>
+            );
+            top = baseline + depth + gap;
+            return row;
+          });
+
+          expect(
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox={`0 0 ${width} ${top}`}
+              width={width}
+              height={top}
+              style={{ background: 'white' }}
+            >
+              {rows}
+            </svg>,
+          ).toMatchSVGSnapshot();
+        },
+      );
+
+      describe.each([
+        ['static', Typesetter.RenderMode.Static],
+        ['dynamic', Typesetter.RenderMode.Dynamic],
+      ])('%s', (_modeName, renderMode) => {
+        let fontData: FontData;
+
+        beforeAll(async () => {
+          fontData = await fontloader();
+        });
+
+        const render = (math: Editor.types.CharRow): React.ReactElement => (
+          <FontDataContext.Provider value={fontData}>
+            <MathRenderer fontSize={60} row={math} renderMode={renderMode} />
+          </FontDataContext.Provider>
+        );
+
+        const isDynamic = renderMode === Typesetter.RenderMode.Dynamic;
+
+        describe.each(exampleNames)('%s', (example) => {
+          const measureWith = (letter: string) =>
+            measure(render(examples[example](letter)));
+
+          // The quadratic root as the editor draws it. The images above
+          // cover the other cases.
+          if (isDynamic && example === 'quadratic root') {
+            test('plain', () => {
+              expect(render(examples[example]('a'))).toMatchSVGSnapshot();
+            });
+
+            test('with an ascender', () => {
+              expect(render(examples[example]('d'))).toMatchSVGSnapshot();
+            });
+
+            test('with a descender', () => {
+              expect(render(examples[example]('g'))).toMatchSVGSnapshot();
+            });
+          }
+
+          if (isDynamic) {
+            // The boxes are the same size, so their SVGs are too.
+            test('an ascender or a descender keeps the height and depth', () => {
+              const plain = measureWith('a');
+              expect(measureWith('d')).toEqual(plain);
+              expect(measureWith('g')).toEqual(plain);
+            });
+          } else {
+            // A root's surd is often bigger than its radicand needs, and
+            // the root hangs the excess below the baseline. An ascender raises
+            // the rule, and the surd with it, so √(dc) is shallower than √(ac).
+            // TODO(#1102): check whether this holds once the excess is split.
+            if (example !== 'root') {
+              test('an ascender keeps the depth', () => {
+                const plain = measureWith('a');
+                const ascender = measureWith('d');
+                expect(
+                  Math.abs(ascender.depth - plain.depth),
+                ).toBeLessThanOrEqual(TOLERANCE);
+              });
+            }
+
+            test('a descender keeps the height', () => {
+              const plain = measureWith('a');
+              const descender = measureWith('g');
+              expect(
+                Math.abs(descender.height - plain.height),
+              ).toBeLessThanOrEqual(TOLERANCE);
+            });
+
+            // The script in the quadratic root is taller than an ascender.
+            if (example !== 'quadratic root') {
+              test('an ascender makes it taller', () => {
+                const plain = measureWith('a');
+                const ascender = measureWith('d');
+                expect(ascender.height - plain.height).toBeGreaterThan(
+                  TOLERANCE,
+                );
+              });
+            }
+
+            // A surd reaches below the baseline further than a descender.
+            if (example === 'row') {
+              test('a descender makes it deeper', () => {
+                const plain = measureWith('a');
+                const descender = measureWith('g');
+                expect(descender.depth - plain.depth).toBeGreaterThan(
+                  TOLERANCE,
+                );
+              });
+            }
+          }
+        });
+      });
+    });
+  });
+
   describe('subsup', () => {
     test('pythagoras', async () => {
       const Pythagoras = await fixtureToComponent(fixtures.Pythagoras);

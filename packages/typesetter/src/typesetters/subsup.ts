@@ -2,7 +2,7 @@ import * as Editor from '@math-blocks/editor';
 import type { Mutable } from 'utility-types';
 
 import * as Layout from '../layout';
-import { MathStyle } from '../enums';
+import { MathStyle, RenderMode } from '../enums';
 
 import type { Context, Node, HBox, VBox } from '../types';
 
@@ -25,11 +25,55 @@ const childContextForSubsup = (context: Context): Context => {
   return childContext;
 };
 
+// N-ary operators, such as ∑, ∏, ∫ and ⋃. TeX typesets them as large
+// operators, not characters, so their scripts clear their height and depth.
+// They reach typesetSubsup as a plain glyph when, for example, TeX such as
+// `\int_0^1` is parsed into a character followed by scripts.
+const LARGE_OPERATOR =
+  /^[\u220F-\u2211\u222B-\u2233\u22C0-\u22C3\u2A00-\u2A1C]$/u;
+
+const isCharacterGlyph = (node: Node): boolean =>
+  node.type === 'Glyph' && !LARGE_OPERATOR.test(node.char ?? '');
+
+/**
+ * Whether `node` is a single character's glyph, such as a letter, a digit or a
+ * `)`, but not a large operator such as `∫`. An operator's glyph counts too
+ * when it's padded with kerns.
+ */
+const isSingleCharacter = (node: Node): boolean => {
+  if (isCharacterGlyph(node)) {
+    return true;
+  }
+  if (node.type === 'HBox' && node.content.type === 'static') {
+    const nonKerns = node.content.nodes.filter(
+      (child) => child.type !== 'Kern',
+    );
+    return nonKerns.length === 1 && isCharacterGlyph(nonKerns[0]);
+  }
+  return false;
+};
+
+/**
+ * Typesets the scripts of `node`, which attach to `prevLayoutNode`.
+ *
+ * Scripts clear the base: a superscript sits at least
+ * `superscriptBaselineDropMax` below the top of the base, and a subscript at
+ * least `subscriptBaselineDropMin` below its bottom, so an ascender pushes a
+ * superscript up and a descender pushes a subscript down.
+ *
+ * In dynamic render mode, which the editor uses, scripts on a single character
+ * sit at the font's `superscriptShiftUp` and `subscriptShiftDown` whatever the
+ * glyph, as in rule 18a of The TeXbook's Appendix G. That way `a²` and `b²` put
+ * the 2 at the same height, and typing a different letter doesn't move the
+ * script or change the height of the math. Scripts on any other base, or on a
+ * large operator such as `∫`, still clear it.
+ */
 export const typesetSubsup = (
   typesetChild: (index: number, context: Context) => HBox | null,
   node: Editor.types.CharSubSup,
   context: Context,
   prevLayoutNode?: Node,
+  isLargeOperator = false,
 ): VBox => {
   const childContext = childContextForSubsup(context);
   const subBox: Mutable<HBox> | null = typesetChild(0, childContext);
@@ -64,6 +108,13 @@ export const typesetSubsup = (
     const upList = [];
     const dnList = [];
 
+    // Whether the scripts sit at the same height on any character, so that
+    // typing in the editor doesn't move them.
+    const isCharacterBase =
+      context.renderMode === RenderMode.Dynamic &&
+      !isLargeOperator &&
+      isSingleCharacter(prevLayoutNode);
+
     let supShift = 0;
     let subShift = 0;
 
@@ -77,11 +128,14 @@ export const typesetSubsup = (
         context,
       );
 
-      supShift =
-        Math.max(
-          superscriptShiftUp,
-          Layout.getHeight(prevLayoutNode) - superscriptBaselineDropMax,
-        ) - Layout.getDepth(supBox);
+      // A character base doesn't push its superscript up in dynamic mode.
+      const minShift = isCharacterBase
+        ? superscriptShiftUp
+        : Math.max(
+            superscriptShiftUp,
+            Layout.getHeight(prevLayoutNode) - superscriptBaselineDropMax,
+          );
+      supShift = minShift - Layout.getDepth(supBox);
     }
 
     if (subBox) {
@@ -94,12 +148,15 @@ export const typesetSubsup = (
         context,
       );
 
-      // We take the max here so that we can satisfy subscriptBaselineDropMin.
-      subShift =
-        Math.max(
-          subscriptShiftDown,
-          Layout.getDepth(prevLayoutNode) + subscriptBaselineDropMin,
-        ) - Layout.getHeight(subBox);
+      // A character base doesn't push its subscript down in dynamic mode.
+      // Otherwise take the max so that we can satisfy subscriptBaselineDropMin.
+      const minShift = isCharacterBase
+        ? subscriptShiftDown
+        : Math.max(
+            subscriptShiftDown,
+            Layout.getDepth(prevLayoutNode) + subscriptBaselineDropMin,
+          );
+      subShift = minShift - Layout.getHeight(subBox);
     }
 
     if (supBox && subBox) {
