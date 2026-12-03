@@ -1,6 +1,7 @@
 {
     "name": "@math-blocks/parser",
     "version": "0.2.0",
+    "description": "Factory for building TDOP (Pratt) parsers",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/math-blocks/math-blocks.git",

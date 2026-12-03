@@ -58,6 +58,8 @@ jobs:
         run: pnpm lint
       - name: format
         run: pnpm format:check
+      - name: README package list
+        run: pnpm check-readme
 
   build:
     permissions:

@@ -1,6 +1,7 @@
 {
     "name": "@math-blocks/core",
     "version": "0.2.0",
+    "description": "Utility functions and types shared by the math-blocks packages",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/math-blocks/math-blocks.git",
