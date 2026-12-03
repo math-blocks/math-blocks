@@ -54,6 +54,15 @@ export const clampToScene = (
   };
 };
 
+/**
+ * Whether a mouse move during a drag says the main button is no longer held.
+ * The drag's mouseup can be lost, e.g. when the window loses focus partway
+ * through or the button comes up over an iframe, and without this check the
+ * selection would keep following the mouse.
+ */
+export const isButtonReleased = (e: MouseEvent): boolean =>
+  (e.buttons & 1) === 0;
+
 type Options = {
   // The SVG the scene is drawn in.
   readonly svgRef: React.RefObject<Element | null>;

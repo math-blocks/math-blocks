@@ -7,7 +7,7 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 // In the jsdom environment, Vitest resolves 'buffer' to the npm polyfill, which
 // has no Blob, so ask for Node's module.
 import { Blob } from 'node:buffer';
@@ -80,15 +80,15 @@ test('a drag inside the math selects', () => {
   // Checks overLastChar: the other tests rely on a move there selecting.
   const { textbox, handle } = setup();
   fireEvent.mouseDown(textbox, START);
-  fireEvent.mouseMove(textbox, overLastChar(textbox));
+  fireEvent.mouseMove(textbox, { ...overLastChar(textbox), buttons: 1 });
   expect(isCollapsed(handle.getState().selection)).toBe(false);
 });
 
 test('dragging past the math selects to its end', () => {
   const { textbox, handle } = setup();
   fireEvent.mouseDown(textbox, START);
-  // Outside the editor.
-  fireEvent.mouseMove(document.body, PAST_THE_END);
+  // Outside the editor, with the button held.
+  fireEvent.mouseMove(document.body, { ...PAST_THE_END, buttons: 1 });
   fireEvent.mouseUp(document.body, PAST_THE_END);
 
   const { selection } = handle.getState();
@@ -121,4 +121,42 @@ test('moves after the drag ends change nothing', () => {
   fireEvent.mouseMove(document.body, PAST_THE_END);
   fireEvent.mouseMove(textbox, overLastChar(textbox));
   expect(handle.getState().selection).toEqual(after);
+});
+
+test('a move with no button held ends the drag, as after a lost mouseup', () => {
+  const { textbox, handle } = setup();
+  fireEvent.mouseDown(textbox, START);
+  // The button came up somewhere the page didn't hear about it, e.g. after
+  // the window lost focus. The next move says no button is held.
+  fireEvent.mouseMove(document.body, PAST_THE_END);
+  expect(isCollapsed(handle.getState().selection)).toBe(true);
+  // The drag is over: a later move with the button held changes nothing.
+  fireEvent.mouseMove(document.body, { ...PAST_THE_END, buttons: 1 });
+  expect(isCollapsed(handle.getState().selection)).toBe(true);
+});
+
+test('a right-click keeps the selection and the focus', () => {
+  const { textbox, input, handle } = setup();
+  act(() => {
+    handle.run('selectAll');
+  });
+  const selected = handle.getState().selection;
+
+  // On the last character, where a left click would move the cursor to.
+  fireEvent.mouseDown(textbox, { ...overLastChar(textbox), button: 2 });
+  fireEvent.mouseMove(document.body, { ...PAST_THE_END, buttons: 2 });
+  fireEvent.mouseUp(document.body, { ...PAST_THE_END, button: 2 });
+
+  expect(handle.getState().selection).toEqual(selected);
+  // The input handles Copy from the context menu.
+  expect(input).toHaveFocus();
+});
+
+test('a middle-button drag selects nothing', () => {
+  const { textbox, handle } = setup();
+  const before = handle.getState().selection;
+  fireEvent.mouseDown(textbox, { ...overLastChar(textbox), button: 1 });
+  fireEvent.mouseMove(document.body, { ...PAST_THE_END, buttons: 4 });
+  fireEvent.mouseUp(document.body, { ...PAST_THE_END, button: 1 });
+  expect(handle.getState().selection).toEqual(before);
 });

@@ -1340,6 +1340,22 @@ test.describe('dragging to select in a math field', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a right-click keeps the selection', async ({ page }) => {
+    const errors = watchErrors(page);
+    const { field, math } = await fillRoots(page);
+
+    await page.keyboard.press('Control+a');
+    // On the math, where a left click would move the cursor.
+    await page.mouse.click(math.x + math.width / 2, math.y + math.height / 2, {
+      button: 'right',
+    });
+    await page.keyboard.press('Escape');
+
+    await page.keyboard.press('Backspace');
+    await expect(field.box).toHaveAttribute('data-empty', '');
+    expect(errors).toEqual([]);
+  });
+
   test('dragging from the padding into the math selects', async ({ page }) => {
     const errors = watchErrors(page);
     const { field, math, box } = await fillRoots(page);

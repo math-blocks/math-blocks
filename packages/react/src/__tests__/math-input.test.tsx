@@ -263,7 +263,11 @@ describe('click to focus', () => {
 
     // jsdom puts the editor's SVG at (0, 0), so x = 1 is before the first
     // character.
-    fireEvent.mouseMove(document.body, { clientX: 1, clientY: 30 });
+    fireEvent.mouseMove(document.body, {
+      buttons: 1,
+      clientX: 1,
+      clientY: 30,
+    });
     fireEvent.mouseUp(document.body, { clientX: 1, clientY: 30 });
     expect(
       Editor.SelectionUtils.getPathAndRange(handle.getState().selection),

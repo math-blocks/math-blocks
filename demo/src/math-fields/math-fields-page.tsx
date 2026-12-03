@@ -405,7 +405,11 @@ const Reference: React.FunctionComponent = () => (
         />
       </Specimen>
       <Specimen title="Fills its container">
-        <MathInput aria-label="Filled" row={roots()} className={styles.fill} />
+        <MathInput
+          aria-label="Fills its container"
+          row={roots()}
+          className={styles.fill}
+        />
       </Specimen>
     </div>
 
@@ -413,7 +417,7 @@ const Reference: React.FunctionComponent = () => (
     <div className={styles.grid}>
       <Specimen title="Outlined" caption="The default.">
         <MathInput
-          aria-label="Outlined"
+          aria-label="Outlined style"
           row={linearEquation()}
           variant="outlined"
           className={styles.fill}
@@ -421,7 +425,7 @@ const Reference: React.FunctionComponent = () => (
       </Specimen>
       <Specimen title="Filled" caption="For dense forms.">
         <MathInput
-          aria-label="Filled"
+          aria-label="Filled style"
           row={linearEquation()}
           variant="filled"
           className={styles.fill}
@@ -429,7 +433,7 @@ const Reference: React.FunctionComponent = () => (
       </Specimen>
       <Specimen title="Underlined" caption="Like a blank on paper.">
         <MathInput
-          aria-label="Underlined"
+          aria-label="Underlined style"
           row={linearEquation()}
           variant="underlined"
           className={styles.fill}

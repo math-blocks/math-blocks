@@ -6,7 +6,11 @@ import { macros } from '@math-blocks/tex';
 
 import { selectionToClipboard, writeToClipboard } from './clipboard';
 import { hasTextSelection } from './native-selection';
-import { clampToScene, useMouseSelection } from './use-mouse-selection';
+import {
+  clampToScene,
+  isButtonReleased,
+  useMouseSelection,
+} from './use-mouse-selection';
 import type { MousePosition } from './use-mouse-selection';
 
 const { useCallback, useEffect, useRef, useState } = React;
@@ -260,6 +264,10 @@ export const useRendererSelection = ({
       return;
     }
     const onMove = (e: MouseEvent): void => {
+      if (isButtonReleased(e)) {
+        onUp();
+        return;
+      }
       const svg = svgRef.current;
       if (!svg) {
         return;

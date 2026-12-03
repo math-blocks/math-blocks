@@ -15,7 +15,11 @@ import { getCursorMargin, getScrollLeftToShow } from './scroll-to-cursor';
 import useEventListener from './use-event-listener';
 import { useEditorShortcuts } from './shortcuts';
 import type { ShortcutsConfig } from './shortcuts';
-import { clampToScene, useMouseSelection } from './use-mouse-selection';
+import {
+  clampToScene,
+  isButtonReleased,
+  useMouseSelection,
+} from './use-mouse-selection';
 import {
   rowFromClipboard,
   selectionToClipboard,
@@ -446,6 +450,10 @@ const MathEditorWithRef = (
       return;
     }
     const onMove = (e: MouseEvent): void => {
+      if (isButtonReleased(e)) {
+        latestMouse.current.onMouseUp();
+        return;
+      }
       const svg = svgRef.current;
       if (svg) {
         latestMouse.current.onMouseMove(
@@ -586,6 +594,12 @@ const MathEditorWithRef = (
         // editor fires no click on it.
         inputRef.current?.focus();
         setActive(true);
+        // Only the main button selects. A right-click keeps the selection,
+        // so that Copy in the context menu copies it, and the focus stays on
+        // the input, which handles the copy.
+        if (e.button !== 0) {
+          return;
+        }
         mouseSelection.onMouseDown(e, e.shiftKey);
       }}
       className={cx(classNames)}
