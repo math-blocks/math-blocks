@@ -4,6 +4,7 @@ import { toEqualEditorNode } from '../../../test-util';
 import { getReducer } from '../../reducer';
 import * as SelectionUtils from '../../selection-utils';
 
+import type { CharNode } from '../../../char/types';
 import type { Action, State } from '../../types';
 
 expect.extend({ toEqualEditorNode });
@@ -132,6 +133,172 @@ describe('frac', () => {
     });
   });
 
+  describe('after a large operator', () => {
+    // The ∑ char and the 'subsup' with its limits that typing
+    // `\sum_{i=0}^{\infty}` makes in MathEditor.
+    const sum = (): CharNode[] => [
+      b.char('∑'),
+      b.subsup([b.char('i'), b.char('='), b.char('0')], [b.char('∞')]),
+    ];
+
+    // Presses '/' with the cursor at the end of `nodes`.
+    const pressSlash = (nodes: readonly CharNode[]): State =>
+      reducer(
+        {
+          row: b.row(nodes),
+          selection: SelectionUtils.makeSelection([], nodes.length),
+          selecting: false,
+        },
+        { type: 'Fraction' },
+      );
+
+    it('should only take the summand as the numerator', () => {
+      const newState = pressSlash([...sum(), b.char('1')]);
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([...sum(), b.frac([b.char('1')], [])]),
+      );
+      expect(newState.selection).toEqual(
+        SelectionUtils.makeSelection([2, 1], 0),
+      );
+    });
+
+    it('should take an implicit product, the way it does after +', () => {
+      const newState = pressSlash([...sum(), b.char('2'), b.char('i')]);
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([...sum(), b.frac([b.char('2'), b.char('i')], [])]),
+      );
+    });
+
+    it('should stop at a large operator without limits', () => {
+      const newState = pressSlash([b.char('∑'), b.char('1')]);
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([b.char('∑'), b.frac([b.char('1')], [])]),
+      );
+    });
+
+    it('should stop at a large operator with only a lower limit', () => {
+      const lower = b.subsup([b.char('i')], undefined);
+      const newState = pressSlash([b.char('∑'), lower, b.char('1')]);
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([
+          b.char('∑'),
+          b.subsup([b.char('i')], undefined),
+          b.frac([b.char('1')], []),
+        ]),
+      );
+    });
+
+    it('should stop at a limits node', () => {
+      const op = (): CharNode =>
+        b.limits(b.char('∑'), [b.char('i')], [b.char('n')]);
+      const newState = pressSlash([op(), b.char('1')]);
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([op(), b.frac([b.char('1')], [])]),
+      );
+    });
+
+    it.each([
+      ['∏', '\\prod'],
+      ['∫', '\\int'],
+      ['∬', '\\iint'],
+      ['∭', '\\iiint'],
+      ['lim', '\\lim'],
+      ['liminf', '\\liminf'],
+      ['limsup', '\\limsup'],
+    ])('should stop at %s (%s)', (op) => {
+      const lower = (): CharNode => b.subsup([b.char('x')], undefined);
+      const newState = pressSlash([b.char(op), lower(), b.char('y')]);
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([b.char(op), lower(), b.frac([b.char('y')], [])]),
+      );
+    });
+
+    it('should take dx when the cursor is after it', () => {
+      const newState = pressSlash([
+        b.char('∫'),
+        b.char('x'),
+        b.char('d'),
+        b.char('x'),
+      ]);
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([
+          b.char('∫'),
+          b.frac([b.char('x'), b.char('d'), b.char('x')], []),
+        ]),
+      );
+    });
+
+    it('should leave dx alone when the cursor is before it', () => {
+      const newState = reducer(
+        {
+          row: b.row([b.char('∫'), b.char('x'), b.char('d'), b.char('x')]),
+          selection: SelectionUtils.makeSelection([], 2),
+          selecting: false,
+        },
+        { type: 'Fraction' },
+      );
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([
+          b.char('∫'),
+          b.frac([b.char('x')], []),
+          b.char('d'),
+          b.char('x'),
+        ]),
+      );
+    });
+
+    it('should insert an empty fraction right after the operator', () => {
+      const newState = pressSlash(sum());
+
+      expect(newState.row).toEqualEditorNode(b.row([...sum(), b.frac([], [])]));
+      // The cursor goes in the empty numerator.
+      expect(newState.selection).toEqual(
+        SelectionUtils.makeSelection([2, 0], 0),
+      );
+    });
+
+    it('should take a summand in parentheses', () => {
+      const parens = (): CharNode =>
+        b.delimited(
+          [b.char('i'), b.char('+'), b.char('1')],
+          b.char('('),
+          b.char(')'),
+        );
+      const newState = pressSlash([...sum(), parens()]);
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([...sum(), b.frac([parens()], [])]),
+      );
+    });
+
+    it('should only take the summand of the last of two sums', () => {
+      const newState = pressSlash([...sum(), ...sum(), b.char('1')]);
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([...sum(), ...sum(), b.frac([b.char('1')], [])]),
+      );
+    });
+
+    it('should still take a power as the numerator', () => {
+      const newState = pressSlash([
+        b.char('x'),
+        b.subsup(undefined, [b.char('2')]),
+      ]);
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([b.frac([b.char('x'), b.subsup(undefined, [b.char('2')])], [])]),
+      );
+    });
+  });
+
   describe('with selection', () => {
     it('should make the selection the numerator', () => {
       // Arrange
@@ -183,6 +350,23 @@ describe('frac', () => {
       expect(newState.selection).toEqual(
         SelectionUtils.makeSelection([0, 1], 0),
       );
+    });
+
+    it('should make a selection that includes a sum the numerator', () => {
+      const sum = (): CharNode[] => [
+        b.char('∑'),
+        b.subsup([b.char('i')], [b.char('n')]),
+        b.char('1'),
+      ];
+      const state: State = {
+        row: b.row(sum()),
+        selection: SelectionUtils.makeRangeSelection([], 0, [], 3),
+        selecting: false,
+      };
+
+      const newState = reducer(state, { type: 'Fraction' });
+
+      expect(newState.row).toEqualEditorNode(b.row([b.frac(sum(), [])]));
     });
   });
 });
