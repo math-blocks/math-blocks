@@ -33,6 +33,27 @@ export const hitTest = (
   return Typesetter.SceneGraph.findIntersections(point, scene.hitboxes);
 };
 
+const clamp = (value: number, min: number, max: number): number =>
+  Math.min(Math.max(value, min), Math.max(min, max));
+
+/**
+ * Moves a mouse position that's outside the math onto its nearest edge, so
+ * that dragging past the math selects up to its start or end. The SVG is a
+ * little wider than the math, to leave room for a cursor, so this clamps to
+ * the scene's size rather than the SVG's.
+ */
+export const clampToScene = (
+  svg: Element,
+  scene: Typesetter.SceneGraph.Scene,
+  e: MousePosition,
+): MousePosition => {
+  const bounds = svg.getBoundingClientRect();
+  return {
+    clientX: clamp(e.clientX, bounds.left + 1, bounds.left + scene.width - 1),
+    clientY: clamp(e.clientY, bounds.top + 1, bounds.top + scene.height - 1),
+  };
+};
+
 type Options = {
   // The SVG the scene is drawn in.
   readonly svgRef: React.RefObject<Element | null>;
@@ -54,6 +75,10 @@ export type MouseSelectionHandlers = {
   // Extends the selection to the mouse while the button is down.
   readonly onMouseMove: (e: MousePosition) => void;
   readonly onMouseUp: () => void;
+  // Starts a drag from the selection as it is, for a mouse down that wasn't
+  // on the math, e.g. on the padding around it. Moves then extend the
+  // selection from its anchor.
+  readonly startDrag: () => void;
 };
 
 /**
@@ -95,6 +120,9 @@ export const useMouseSelection = ({
     onMouseUp: () => {
       setMouseDown(false);
       dispatch({ type: 'StopSelecting' });
+    },
+    startDrag: () => {
+      setMouseDown(true);
     },
   };
 };

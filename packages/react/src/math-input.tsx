@@ -6,6 +6,8 @@ import * as Editor from '@math-blocks/editor';
 import MathEditor from './math-editor';
 import type { MathEditorHandle } from './editor-handle';
 import styles from './math-input.module.css';
+import { EditorFrameContext } from './editor-frame';
+import type { EditorFrame } from './editor-frame';
 
 export type MathInputSize = 'small' | 'medium' | 'large';
 export type MathInputVariant = 'outlined' | 'filled' | 'underlined';
@@ -151,6 +153,8 @@ const MathInputWithRef = (
   const rootRef = React.useRef<HTMLDivElement>(null);
 
   const empty = current.children.length === 0;
+  // Filled in by the editor, to start a drag from the box's padding.
+  const frame = React.useMemo<EditorFrame>(() => ({ startDrag: null }), []);
 
   // A click on the box's padding or empty space focuses the editor with the
   // cursor at the nearer end of the math, as a click beside the text in a
@@ -179,6 +183,9 @@ const MathInputWithRef = (
     const handle = editor.current;
     handle?.focus();
     handle?.run(e.clientX < bounds.left ? 'moveToStart' : 'moveToEnd');
+    // Dragging from here into the math selects from that end, as dragging
+    // from beside the text in a text input does.
+    frame.startDrag?.();
   };
 
   const ariaPlaceholder =
@@ -223,27 +230,31 @@ const MathInputWithRef = (
         data-scope="math-input"
         data-part="math"
       >
-        <MathEditor
-          ref={setEditor}
-          // The box is the editor's frame, so this drops the editor's own
-          // border and padding, with or without `unstyled`.
-          className={styles.editor}
-          row={initial}
-          readonly={readOnly || disabled}
-          inline={inline}
-          fontSize={fontSize ?? (inline ? INLINE_FONT_SIZE : FONT_SIZES[size])}
-          onChange={(state) => {
-            setCurrent(state.row);
-            onChange?.(state);
-          }}
-          onSubmit={onSubmit}
-          aria-label={props['aria-label']}
-          aria-labelledby={props['aria-labelledby']}
-          aria-describedby={props['aria-describedby']}
-          aria-placeholder={ariaPlaceholder}
-          aria-invalid={invalid}
-          aria-disabled={disabled}
-        />
+        <EditorFrameContext.Provider value={frame}>
+          <MathEditor
+            ref={setEditor}
+            // The box is the editor's frame, so this drops the editor's own
+            // border and padding, with or without `unstyled`.
+            className={styles.editor}
+            row={initial}
+            readonly={readOnly || disabled}
+            inline={inline}
+            fontSize={
+              fontSize ?? (inline ? INLINE_FONT_SIZE : FONT_SIZES[size])
+            }
+            onChange={(state) => {
+              setCurrent(state.row);
+              onChange?.(state);
+            }}
+            onSubmit={onSubmit}
+            aria-label={props['aria-label']}
+            aria-labelledby={props['aria-labelledby']}
+            aria-describedby={props['aria-describedby']}
+            aria-placeholder={ariaPlaceholder}
+            aria-invalid={invalid}
+            aria-disabled={disabled}
+          />
+        </EditorFrameContext.Provider>
         {showPlaceholder && (
           <span
             className={cx(

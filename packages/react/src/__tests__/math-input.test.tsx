@@ -254,6 +254,28 @@ describe('click to focus', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  test('dragging from the padding into the math selects from that end', () => {
+    const { root, handle } = setup({ row: abc() });
+    placeMath(root, 20, 60);
+    // After the math, so the drag starts at its end.
+    fireEvent.mouseDown(root, { button: 0, clientX: 200, clientY: 30 });
+    expect(handle.getState().selection).toEqual(makeSelection([], 3));
+
+    // jsdom puts the editor's SVG at (0, 0), so x = 1 is before the first
+    // character.
+    fireEvent.mouseMove(document.body, { clientX: 1, clientY: 30 });
+    fireEvent.mouseUp(document.body, { clientX: 1, clientY: 30 });
+    expect(
+      Editor.SelectionUtils.getPathAndRange(handle.getState().selection),
+    ).toEqual({ path: [], start: 0, end: 3 });
+
+    // The drag has ended.
+    fireEvent.mouseMove(document.body, { clientX: 1000, clientY: 30 });
+    expect(
+      Editor.SelectionUtils.getPathAndRange(handle.getState().selection),
+    ).toEqual({ path: [], start: 0, end: 3 });
+  });
+
   test('a click on the math is left to the editor', () => {
     const { root, input, handle } = setup({ row: abc() });
     const math = root.querySelector('[data-part="math"]') as HTMLElement;

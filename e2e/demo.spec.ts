@@ -1299,6 +1299,98 @@ test.describe('math fields', () => {
   });
 });
 
+test.describe('dragging to select in a math field', () => {
+  // Types math into the Roots field and returns where its math is drawn. A
+  // drag that selects all of it is checked by deleting the selection, which
+  // leaves the field empty.
+  const fillRoots = async (
+    page: Page,
+  ): Promise<{
+    field: ReturnType<typeof mathField>;
+    math: { x: number; y: number; width: number; height: number };
+    box: { x: number; y: number; width: number; height: number };
+  }> => {
+    await page.goto('#/math-fields');
+    const field = mathField(page, 'Roots');
+    await field.textbox.click();
+    await page.keyboard.type('123456');
+    const math = await field.textbox.locator('svg').first().boundingBox();
+    const box = await field.box.boundingBox();
+    expect(math).not.toBeNull();
+    expect(box).not.toBeNull();
+    return { field, math: math!, box: box! };
+  };
+
+  test('letting go outside the field ends the drag', async ({ page }) => {
+    const errors = watchErrors(page);
+    const { field, math, box } = await fillRoots(page);
+    const y = math.y + math.height / 2;
+
+    // From the start of the math to well past the field's right edge, where
+    // the button comes up.
+    await page.mouse.move(math.x + 2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width + 80, y, { steps: 8 });
+    await page.mouse.up();
+    // Coming back over the math with the button up leaves the selection be.
+    await page.mouse.move(math.x + math.width / 2, y, { steps: 8 });
+
+    await page.keyboard.press('Backspace');
+    await expect(field.box).toHaveAttribute('data-empty', '');
+    expect(errors).toEqual([]);
+  });
+
+  test('dragging from the padding into the math selects', async ({ page }) => {
+    const errors = watchErrors(page);
+    const { field, math, box } = await fillRoots(page);
+    const y = math.y + math.height / 2;
+
+    // From the padding at the field's right end, across all of the math.
+    await page.mouse.move(box.x + box.width - 6, y);
+    await page.mouse.down();
+    await page.mouse.move(math.x + 1, y, { steps: 8 });
+    await page.mouse.up();
+
+    await page.keyboard.press('Backspace');
+    await expect(field.box).toHaveAttribute('data-empty', '');
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('the mouse cursor over math fields', () => {
+  // The cursor CSS gives the element under the middle of `locator`.
+  const cursorOver = async (locator: Locator): Promise<string> => {
+    await locator.scrollIntoViewIfNeeded();
+    return locator.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const under = document.elementFromPoint(
+        bounds.left + bounds.width / 2,
+        bounds.top + bounds.height / 2,
+      );
+      return under ? getComputedStyle(under).cursor : 'none';
+    });
+  };
+
+  test('is a text cursor over an editor', async ({ page }) => {
+    await page.goto('#/editor');
+    const editor = page
+      .getByRole('textbox')
+      .filter({ has: page.locator('svg') })
+      .first();
+    expect(await cursorOver(editor.locator('svg').first())).toBe('text');
+  });
+
+  test("follows a math field's state", async ({ page }) => {
+    await page.goto('#/math-fields');
+    const math = (name: string): Locator =>
+      mathField(page, name).textbox.locator('svg').first();
+    expect(await cursorOver(math('Filled'))).toBe('text');
+    // Its math can still be selected and copied.
+    expect(await cursorOver(math('Read-only'))).toBe('text');
+    expect(await cursorOver(math('Disabled'))).toBe('not-allowed');
+  });
+});
+
 test('the theme picked on one demo page is kept on the others', async ({
   page,
 }) => {

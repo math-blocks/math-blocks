@@ -15,7 +15,7 @@ import { getCursorMargin, getScrollLeftToShow } from './scroll-to-cursor';
 import useEventListener from './use-event-listener';
 import { useEditorShortcuts } from './shortcuts';
 import type { ShortcutsConfig } from './shortcuts';
-import { useMouseSelection } from './use-mouse-selection';
+import { clampToScene, useMouseSelection } from './use-mouse-selection';
 import {
   rowFromClipboard,
   selectionToClipboard,
@@ -25,6 +25,7 @@ import { createEditorHandle } from './editor-handle';
 import { registerEditor } from './focused-editor';
 import type { MathEditorHandle } from './editor-handle';
 import { useSelectionColor } from './native-selection';
+import { EditorFrameContext } from './editor-frame';
 
 const { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } =
   React;
@@ -429,6 +430,54 @@ const MathEditorWithRef = (
 
   const scene = Typesetter.typeset(state.row, context, options);
 
+  // While the mouse button is down after a mouse down on the math, follow the
+  // mouse on the whole page, not only over the editor. A move outside the
+  // editor extends the selection to the nearest edge of the math, and letting
+  // go anywhere ends the drag. Otherwise a mouse up outside the editor would
+  // be missed, and the selection would keep following the mouse once it came
+  // back over the editor. The handlers read the latest scene and selection
+  // handlers through refs, so they're added once per drag.
+  const latestMouse = useRef(mouseSelection);
+  latestMouse.current = mouseSelection;
+  const latestScene = useRef(scene);
+  latestScene.current = scene;
+  useEffect(() => {
+    if (!mouseSelection.mouseDown) {
+      return;
+    }
+    const onMove = (e: MouseEvent): void => {
+      const svg = svgRef.current;
+      if (svg) {
+        latestMouse.current.onMouseMove(
+          clampToScene(svg, latestScene.current, e),
+        );
+      }
+    };
+    const onUp = (): void => latestMouse.current.onMouseUp();
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [mouseSelection.mouseDown]);
+
+  // A frame around the editor, such as MathInput, can start a drag from a
+  // mouse down on its padding (see editor-frame.ts).
+  const frame = React.useContext(EditorFrameContext);
+  useEffect(() => {
+    if (!frame) {
+      return;
+    }
+    frame.startDrag = () => {
+      setActive(true);
+      latestMouse.current.startDrag();
+    };
+    return () => {
+      frame.startDrag = null;
+    };
+  }, [frame]);
+
   // The latest onCursorMove, so that passing a new function each render
   // doesn't count as a change that scrolls to the cursor.
   const onCursorMoveRef = useRef(props.onCursorMove);
@@ -533,15 +582,11 @@ const MathEditorWithRef = (
       }}
       onMouseDown={(e) => {
         e.preventDefault(); // prevent blurring the input
+        // Focus now rather than on click: a drag that ends outside the
+        // editor fires no click on it.
+        inputRef.current?.focus();
         setActive(true);
         mouseSelection.onMouseDown(e, e.shiftKey);
-      }}
-      onMouseMove={mouseSelection.onMouseMove}
-      onMouseUp={(e) => {
-        mouseSelection.onMouseUp();
-
-        console.log(state.selection);
-        console.log(Editor.SelectionUtils.getPathAndRange(state.selection));
       }}
       className={cx(classNames)}
       style={style}
