@@ -1218,7 +1218,9 @@ const mathField = (
   const textbox = page.getByRole('textbox', { name, exact: true });
   return {
     textbox,
-    box: page.locator('[data-part="root"]').filter({ has: textbox }),
+    box: page
+      .locator('[data-scope="math-input"][data-part="root"]')
+      .filter({ has: textbox }),
   };
 };
 

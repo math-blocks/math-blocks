@@ -193,6 +193,7 @@ const MathInputWithRef = (
       id={id}
       className={cx(!unstyled && styles.root, className, classNames.root)}
       style={style}
+      data-scope="math-input"
       data-part="root"
       data-size={size}
       data-variant={variant}
@@ -219,6 +220,7 @@ const MathInputWithRef = (
       <span
         ref={mathRef}
         className={cx(!unstyled && styles.math, classNames.math)}
+        data-scope="math-input"
         data-part="math"
       >
         <MathEditor
@@ -248,6 +250,7 @@ const MathInputWithRef = (
               !unstyled && styles.placeholder,
               classNames.placeholder,
             )}
+            data-scope="math-input"
             data-part="placeholder"
             aria-hidden="true"
           >
@@ -258,6 +261,7 @@ const MathInputWithRef = (
       {suffix !== undefined && suffix !== null && suffix !== false && (
         <span
           className={cx(!unstyled && styles.suffix, classNames.suffix)}
+          data-scope="math-input"
           data-part="suffix"
         >
           {suffix}

@@ -205,8 +205,12 @@ without the generated class names, e.g. `.my-input[data-invalid] { … }`:
 | `data-invalid`, `data-disabled`, `data-readonly`, `data-inline` | When the prop is set. |
 | `data-size`, `data-variant` | Always, set to the prop's value. |
 
-**Parts.** Each element has a `data-part` attribute, and takes a class from
-`classNames`:
+**Parts.** Each element has `data-scope="math-input"` and a `data-part`
+attribute, and takes a class from `classNames`. Other libraries put attributes
+such as `data-invalid` and `data-part` on their own elements too, so a rule
+that doesn't use your own class should include `data-scope`, e.g.
+`[data-scope="math-input"][data-part="root"][data-invalid] { … }`. This
+follows the convention of Zag.js and Ark UI.
 
 | Part | Element |
 | --- | --- |

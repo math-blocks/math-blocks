@@ -201,8 +201,18 @@ describe('data attributes', () => {
     expect(root).not.toHaveAttribute('data-empty');
   });
 
-  test('every part has a data-part', () => {
+  test('every part has data-scope and a data-part', () => {
     const { root } = setup({ placeholder: '?', suffix: 'cm' });
+    const parts = [root, ...root.querySelectorAll('[data-part]')];
+    expect(parts.map((part) => part.getAttribute('data-part'))).toEqual([
+      'root',
+      'math',
+      'placeholder',
+      'suffix',
+    ]);
+    for (const part of parts) {
+      expect(part).toHaveAttribute('data-scope', 'math-input');
+    }
     expect(root.querySelector('[data-part="math"]')).not.toBeNull();
     expect(root.querySelector('[data-part="placeholder"]')).not.toBeNull();
     expect(root.querySelector('[data-part="suffix"]')).toHaveTextContent('cm');
