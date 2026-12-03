@@ -33,6 +33,16 @@ const z = b.identifier('z');
 const num = (value: string): Semantic.types.Node => b.number(value);
 
 describe('Editor.parse(Tex.parse(...))', () => {
+  describe('explicit multiplication', () => {
+    test.each(['a*x', 'a\\cdot x', 'a\\times x'])('%s', (tex) => {
+      expectParse(tex, b.mul([a, x], false));
+    });
+
+    test('a*x prints back as a*x', () => {
+      expect(texPrint(texParse('a*x'))).toBe('a*x');
+    });
+  });
+
   describe('subtraction and negation', () => {
     test('a-b', () => {
       expectParse('a-b', b.add([a, b.neg(b.identifier('b'), true)]));
