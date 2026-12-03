@@ -4,7 +4,7 @@ import type { Mutable } from 'utility-types';
 
 import * as Layout from './layout';
 import { processBox } from './scene-graph';
-import { RenderMode } from './enums';
+import { MathStyle, RenderMode } from './enums';
 
 import { typesetDelimited } from './typesetters/delimited';
 import { typesetMacro } from './typesetters/macro';
@@ -301,29 +301,174 @@ const typesetNodes = (
         hbox.push(Layout.makeKern(fontSize / 4));
       }
 
-      const result =
-        hbox.length > 1
-          ? (Layout.makeStaticHBox(hbox, context) as Mutable<HBox>)
-          : glyph;
+      const padded =
+        hbox.length > 1 ? wrapWithKerns(glyph, hbox, context) : glyph;
 
-      if (result !== glyph) {
-        result.id = glyph.id;
-        delete glyph.id;
-        // Move the style to the result so that cancel overlays are
-        // continuous even when they include an operator with padding.
-        result.style = glyph.style;
-        glyph.style = {};
-      }
-
-      prevLayoutNode = result;
+      const spaced = addSpaceAfterLargeOperator(
+        padded,
+        nodes,
+        index,
+        positions,
+        context,
+      );
+      prevLayoutNode = spaced;
       prevChild = child;
-      return result;
+      return spaced;
     }
 
-    prevLayoutNode = result;
+    const spaced = addSpaceAfterLargeOperator(
+      result,
+      nodes,
+      index,
+      positions,
+      context,
+    );
+    prevLayoutNode = spaced;
     prevChild = child;
-    return result;
+    return spaced;
   });
+};
+
+// An HBox of `nodes`, which are `node` and the kerns around it. The box takes
+// over `node`'s id and style, so that cancel overlays are continuous even when
+// they include the kerns.
+const wrapWithKerns = (
+  node: Mutable<Node>,
+  nodes: readonly Node[],
+  context: Context,
+): Mutable<HBox> => {
+  const box = Layout.makeStaticHBox(nodes, context) as Mutable<HBox>;
+  box.id = node.id;
+  delete node.id;
+  box.style = node.style;
+  node.style = {};
+  return box;
+};
+
+// Large operators, which TeX typesets as Op atoms, whether or not they have
+// limits.
+const LARGE_OPERATORS = [
+  '∑', // \sum
+  '∏', // \prod
+  '∐', // \coprod
+  '∫', // \int
+  '∬', // \iint
+  '∭', // \iiint
+  '∮', // \oint
+  '⋀', // \bigwedge
+  '⋁', // \bigvee
+  '⋂', // \bigcap
+  '⋃', // \bigcup
+  '⨀', // \bigodot
+  '⨁', // \bigoplus
+  '⨂', // \bigotimes
+];
+
+const isLargeOperator = (node: Editor.types.CharNode): boolean =>
+  node.type === 'limits' ||
+  (node.type === 'char' && LARGE_OPERATORS.includes(node.value));
+
+// Whether nodes[index] ends an Op atom: a large operator, or the scripts on a
+// large operator that doesn't have limits.
+const endsLargeOperator = (
+  nodes: readonly Editor.types.CharNode[],
+  index: number,
+): boolean => {
+  const node = nodes[index];
+  if (nodes[index + 1]?.type === 'subsup') {
+    // The space goes after the operator's scripts.
+    return false;
+  }
+  if (node.type === 'subsup') {
+    const prev = nodes[index - 1];
+    return prev !== undefined && isLargeOperator(prev);
+  }
+  return isLargeOperator(node);
+};
+
+const OPENING_DELIMITERS = ['(', '[', '{', '⟨'];
+const CLOSING_DELIMITERS = [')', ']', '}', '⟩'];
+const PUNCTUATION = [',', ';'];
+
+/**
+ * The space TeX puts between an Op atom, such as ∑ with or without limits,
+ * and `next`, in mu, as in the table on page 170 of the TeXbook:
+ * - 3mu, a thin space, before an Ord or an Op, in every style. A binary
+ *   operator right after an Op is unary, so it's an Ord.
+ * - 3mu before an Inner, such as a fraction or a delimited group, except in
+ *   script and scriptscript style.
+ * - Nothing before an Open, a Close or a Punct.
+ *
+ * A relation already has space around it, and so does a binary operator
+ * that can't be unary and a named operator, such as sin, so they get nothing
+ * more here.
+ */
+const spaceAfterLargeOperator = (
+  next: Editor.types.CharNode | undefined,
+  nextIsNamedOperator: boolean,
+  context: Context,
+): number => {
+  if (!next || nextIsNamedOperator) {
+    return 0;
+  }
+  const isScriptStyle =
+    context.mathStyle === MathStyle.Script ||
+    context.mathStyle === MathStyle.ScriptScript;
+  switch (next.type) {
+    case NodeType.Frac:
+    case NodeType.Delimited:
+      return isScriptStyle ? 0 : 3;
+    case NodeType.Table:
+      // A table with delimiters is like \left( … \right), an Inner.
+      return next.delimiters && isScriptStyle ? 0 : 3;
+    case NodeType.SubSup:
+      return 0;
+    case 'char': {
+      const char = next.value;
+      if (
+        OPENING_DELIMITERS.includes(char) ||
+        CLOSING_DELIMITERS.includes(char) ||
+        PUNCTUATION.includes(char)
+      ) {
+        return 0;
+      }
+      if (Editor.util.isOperator(next) && !canBeUnary(char)) {
+        return 0;
+      }
+      return 3;
+    }
+    default:
+      return 3;
+  }
+};
+
+// `result`, followed by the space TeX puts after an Op atom if nodes[index]
+// ends one.
+const addSpaceAfterLargeOperator = (
+  result: Mutable<Node>,
+  nodes: readonly Editor.types.CharNode[],
+  index: number,
+  namedOperators: readonly { start: number; end: number }[],
+  context: Context,
+): Mutable<Node> => {
+  if (!endsLargeOperator(nodes, index)) {
+    return result;
+  }
+  const mu = spaceAfterLargeOperator(
+    nodes[index + 1],
+    namedOperators.some((pos) => pos.start === index + 1),
+    context,
+  );
+  if (mu === 0) {
+    return result;
+  }
+  // A mu is 1/18 of an em in the current style. The OpenType MATH table has
+  // no constants for the space between atoms, and the spec leaves it to the
+  // layout engine, so this uses TeX's spacing, in ems as TeX gives it. See
+  // https://learn.microsoft.com/en-us/typography/opentype/spec/math.
+  const fontSize = Layout.fontSizeForContext(context);
+  const kern = Layout.makeKern((mu * fontSize) / 18);
+  return wrapWithKerns(result, [result, kern], context);
 };
 
 const shouldHavePadding = (
@@ -350,7 +495,7 @@ const shouldHavePadding = (
     if (
       !prevNode ||
       (prevNode.type === 'char' && Editor.util.isOperator(prevNode)) ||
-      prevNode.type === 'limits'
+      isLargeOperator(prevNode)
     ) {
       return false;
     }
