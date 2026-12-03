@@ -30,6 +30,8 @@ export const subsup = (state: State, index: 0 | 1): State => {
     return state;
   }
 
+  // The splices below update the row at `focus.path`, so they always change
+  // `row` once this check passes.
   const focusRow = PathUtils.getNodeAtPath(row, focus.path);
   if (focusRow?.type !== 'row') {
     return state;
@@ -63,10 +65,6 @@ export const subsup = (state: State, index: 0 | 1): State => {
       () => [newSubsup],
     );
 
-    if (newRow === row) {
-      return state;
-    }
-
     const script = newSubsup.children[index];
     const newFocus = {
       path: [...focus.path, target.offset, index],
@@ -88,10 +86,6 @@ export const subsup = (state: State, index: 0 | 1): State => {
     focus.offset,
     () => [index === 0 ? b.subsup([], undefined) : b.subsup(undefined, [])],
   );
-
-  if (newRow === row) {
-    return state;
-  }
 
   const newFocus = {
     path: [...focus.path, focus.offset, index],

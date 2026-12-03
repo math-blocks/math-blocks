@@ -308,6 +308,22 @@ describe('subsup', () => {
       );
       expect(state.selection).toEqual(SelectionUtils.makeSelection([1, 1], 1));
     });
+
+    it('should do nothing if the focus path is not a row', () => {
+      // Arrange
+      const state: State = {
+        row: b.row([b.char('a')]),
+        selection: SelectionUtils.makeSelection([0], 0),
+        selecting: false,
+      };
+      const action: Action = { type: 'Superscript' };
+
+      // Act
+      const newState = reducer(state, action);
+
+      // Assert
+      expect(newState).toBe(state);
+    });
   });
 
   // TODO: test 'with selection' once this behavior is implemented. Vitest
