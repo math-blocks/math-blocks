@@ -1,5 +1,84 @@
 # @math-blocks/editor
 
+## 0.2.0
+
+### Minor Changes
+
+- 4aba637: `parse` supports the hyperbolic functions `sinh`, `cosh`, `tanh`, `coth`, `sech` and `csch` and their inverses `arcsinh`, `arccosh`, `arctanh`, `arccoth`, `arcsech` and `arccsch`, whether they come from a single char, such as the one `Tex.parse` creates for `\sinh`, or are typed one letter at a time. `\sinh^{-1} x` is `arcsinh(x)`, like `\sin^{-1} x` is `arcsin(x)`.
+
+  Breaking: because the longest name wins, typed `sinhx` is now `sinh(x)` rather than `sin(h·x)`, and likewise `cosh`, `tanh`, `coth`, `sech` and `csch`. Put a space after the name, as in `sin hx`, to get the old reading. `\sinh x` used to throw `'sinh' isn't supported yet`.
+
+- fee5f77: `parse` handles many more symbols, and names the ones it doesn't support yet.
+
+  - New nodes: `∞` (`Infinity`), `∅` (`EmptySet`), `ℕ ℤ ℚ ℝ ℂ` (the number sets), `∈ ∉` (`In`, `NotIn`), `∋ ∌` (`In`, `NotIn` with the arguments swapped), `⊆ ⊂ ⊇ ⊃` (`Subset`, `ProperSubset`, `Superset`, `ProperSuperset`), `∪ ∩` (`Union`, `Intersection`), `…` and `⋯` (`Ellipsis`), `∓` (`MinusPlus`, `UnaryMinusPlus`), sums and products with limits (`Sum`, `Product`), `lim` with a subscript such as `x→0` (`Limit`), `mod` (`Mod`) and `det` (`Determinant`).
+  - Sums and products are recognized whether the operator is `∑`/`∏`, which `Tex.parse` and the editor create, or the Greek capitals `Σ`/`Π`, and whether the limits are in a limits node or a subsup that follows the operator.
+  - Breaking: `a ± b` now parses to a `PlusMinus` node instead of an `Add` node that dropped the `±`. In a chain with `+` or `-`, such as `a + b ± c`, the operand after the `±` is wrapped in `UnaryPlusMinus`.
+  - Breaking: brackets and braces, e.g. `\left[a\right]` or a `[…]` delimited node from the editor, now throw `'[' isn't supported yet` instead of parsing as parentheses.
+  - Symbols that are valid math but have no semantic node yet throw `'…' isn't supported yet` instead of `Unexpected character '…'`: arrows, `ℍ`, `ℙ`, integrals, `/` (with a hint to use a fraction), `!`, `'`, `%`, `:`, `;`, brackets, braces, `≈`, `⊥`, `∥` and `∘`. Named functions such as `max` throw `'max' isn't supported yet` instead of `Unsupported function 'max'`, and accents throw `'\vec' isn't supported yet`. Other unknown chars still throw `Unexpected character '…' (U+…)`.
+
+- 354b145: Rename `SelectionUtils.makeSelection2` to `SelectionUtils.makeRangeSelection`, and add `SelectionUtils.selectAll(row)`, which selects everything in a row.
+- 2878dfb: Fix inserting a matrix deleting the node after the cursor. `SelectionUtils.replaceSelection` now treats the end of the selection as exclusive, like the rest of the editor: a collapsed selection inserts the new node at the cursor instead of replacing the node after it, and a range replaces only the selected nodes.
+- c38c6e0: `parse` lexes chars with a table-driven scanner instead of a regex, which fixes several lexing bugs and recognizes every function name typed one letter at a time.
+
+  - New: `parse(input, options?)` takes an optional `ParseOptions` object, and the `ParseOptions` type is exported. With `requireBackslash: true`, only a char that holds a whole name, such as the one `Tex.parse` creates for `\sin`, is a function or operator, and letters typed one at a time are always single-letter identifiers.
+  - Breaking: by default, every function or operator name the parser knows is recognized when it's typed one letter at a time, not just `sin`, `cos` and `tan`: `cot`, `sec`, `csc`, `arcsin` and the other inverse trig functions, `ln`, `log`, `det`, `mod` and `lim`. The longest name wins and names are case-sensitive, so `arcsinx` is `arcsin(x)` and `SINx` is `S·I·N·x`. Typed `lnx` used to be `l·n·x`.
+  - Breaking: names without a semantic node yet throw `'max' isn't supported yet` when typed one letter at a time, as they already did for `\max`: `arg`, `min`, `max`, `lcm`, `gcd`, `limsup`, `liminf`, `span`, `rank`, `null`, `adj`, `proj`, `ker` and `dim`. Pass `requireBackslash: true` to lex them as single letters instead.
+  - Breaking: capital Greek letters such as `Σ` or `Γ`, and other chars that only matched because the regex ignored case (`µ`, `ϑ`, `ϕ`, `ϖ`, `ϰ`, `ϱ`, `ϵ`, `ϐ`), throw `Unexpected character` instead of becoming identifiers. `Σ` and `Π` are still accepted as the operator of a limits node.
+  - Fix: a number with a second decimal point, such as `1.2.3`, throws `'1.2.3' has more than one decimal point` instead of lexing as `1.2` followed by `.3`.
+  - Fix: `1...` lexes as `1` followed by an ellipsis instead of throwing on the leftover `..`.
+
+- d72f506: Breaking: the package only ships ES modules, and its `package.json` sets `"type": "module"`. The CommonJS build and the `require` condition in `exports` are gone. `dist/index.js` and `dist/index.d.ts` are now the ES module build and its types; the separate `dist/index.mjs` and `dist/index.d.mts` files are gone. Import the package with `import`, or with `require` on Node 20.19 or later, where `require` can load ES modules.
+- 06758bc: Parse ASCII `-` as subtraction and negation instead of dropping it.
+
+  - `@math-blocks/tex`: `parse` now emits the minus sign `−` (U+2212) for `-`, matching what the editor uses everywhere else. Callers that looked for a `-` char in the returned tree will now see `−`.
+  - `@math-blocks/editor`: `parse` lexes both `-` and `−` as minus, and lexes `×` and `⋅` as multiplication. It now throws `Unexpected character '…'` on a char it doesn't recognize instead of silently dropping it, so input such as `a?b` or `1/2` that used to parse to a wrong tree now throws. Whitespace between tokens is still ignored.
+
+- 0b6402e: Support the TeX that math input fields produce.
+
+  - `@math-blocks/tex`: `parse` supports `\div` and `\ne`, turns bare `(…)` and `|…|` into delimited nodes (the same node `\left(…\right)` produces; an unmatched delimiter stays a plain char), reads `x^-2` as `x^{-2}`, ignores trailing whitespace, and throws on a missing subscript or superscript instead of returning a char with no value.
+  - `@math-blocks/editor`: `parse` handles `÷` (left associative, same precedence as `×`), `≠`, `π` (as a `Pi` node), greek letters as identifiers, `sin`, `cos`, `tan`, `cot`, `sec`, `csc`, the `arc` functions, `ln` and `log` (with an optional base) as function nodes, `\sin^{-1} x` as `arcsin(x)`, and `|…|` as `AbsoluteValue`. Exponents are now right associative (`x^y^z` is `x^(y^z)`), and empty input throws `Empty input`. Chains of the same relation, e.g. `2x=5=100`, are documented as a single n-ary node.
+
+### Patch Changes
+
+- 05ae668: Backspace on a selection whose ends are in different rows, e.g. from inside a fraction to outside it, deletes the selected nodes. It used to delete the wrong ones, or nothing.
+- e97146e: New `Delete` action: deletes forward, like the Delete key ([#950](https://github.com/math-blocks/math-blocks/issues/950)). It deletes the selection or the char after the cursor. Before another node, such as a fraction, it moves into it, the way `Backspace` moves into the node before the cursor. At the end of a part of a node, such as a numerator, it removes the node and keeps the contents of its parts, the way `Backspace` does at the start of one.
+- b52755d: `Fraction` with nothing before the cursor to take as the numerator, such as at the start of a row or right after `=`, now inserts an empty fraction and puts the cursor in its numerator ([#950](https://github.com/math-blocks/math-blocks/issues/950)). It used to do nothing.
+- 41bb9a4: Add an `InsertRow` action, which inserts a row's nodes at the cursor or in place of the selection, e.g. for a paste.
+- 5e3fbdf: New options on three editor actions, for the redesigned `MathKeypad`:
+
+  - `InsertMatrix` takes optional `rows` and `columns`, e.g. `{type: 'InsertMatrix', delimiters: 'brackets', rows: 3, columns: 3}`. It still inserts a 2×2 identity matrix when they're left out.
+  - `Root` takes `index: true` to insert an nth root with an empty index, and puts the cursor in the index. A selection becomes the radicand.
+  - `Color` takes `color: null` to remove the color from the selection, leaving other styles, such as cancel, as they are.
+
+- 154cf95: Fix completing a pending paren when the delimited isn't the first (for a pending left paren) or last (for a pending right paren) node in its row. Nodes beside it were dropped or duplicated, and the cursor ended up in the wrong place.
+- 412f655: New `SetSelection` action: sets the selection, or the cursor, to a given `Selection` ([#950](https://github.com/math-blocks/math-blocks/issues/950)). It returns the same state when either end isn't an offset within a row.
+- 19e59c2: New reducer actions for keyboard shortcuts and other ways to drive the editor, such as an on-screen keypad:
+
+  - `MoveToStart` and `MoveToEnd` move the cursor to the start or end of the row it's in (`scope: 'row'`), such as a numerator or an exponent, or of the top-level row, which holds everything in the editor (`scope: 'top'`).
+  - `MoveByRow` moves by row, the way moving by word works in a text field: to the start (`direction: 'backward'`) or end (`'forward'`) of the current row or, when the cursor is already there, into the previous or next row and to its start or end. Pressed repeatedly, it visits each row in turn.
+  - `ExitRow` moves the cursor out of the row it's in, to just after (`direction: 'forward'`) or just before (`direction: 'backward'`) the node that contains it. In the top-level row it returns the same state.
+  - `SelectAll` selects everything.
+  - `ArrowLeft`, `ArrowRight`, `MoveToStart`, `MoveToEnd` and `MoveByRow` take an optional `extend: true`, which moves the selection's focus and keeps its anchor without having to send `StartSelecting` first.
+
+  New `HistoryUtils` (`create`, `push`, `undo`, `redo`, `canUndo`, `canRedo`) and `History` type for keeping an undo history of editor states. Cursor and selection changes update the present state instead of adding an undo step, so undo restores the cursor to where it was before the edit. The `MoveScope` type is exported too.
+
+- c22faa8: Add `PathUtils.spliceRowAtPath`, which replaces a range of children in the row at a path, and use it in the reducers
+- 4037cd2: New `textToActions(text)`: the actions that insert `text` at the cursor, the way typing it would, and `charToAction(char)` for a single character ([#950](https://github.com/math-blocks/math-blocks/issues/950)). `-` becomes a minus sign, `*` a centered dot and brackets `Parens` actions. `\` starts a command and whitespace becomes a `Space` action, which finishes it, so `\pm ` inserts ± with the macros `MathEditor` uses. `/`, `^` and `_` are inserted as they are.
+- fee5f77: The string helpers in `util` (`row`, `frac`, `sqrt`, `root`, `sup`, `sub` and `subsup`) make one char per code point instead of per UTF-16 code unit, so a character outside the BMP, such as `𝑥` (U+1D465), becomes a single char rather than two broken surrogate chars.
+- 86aca5f: Fix printing semantic trees to TeX with `Tex.print(Editor.print(node))`.
+
+  - `@math-blocks/tex`: `print` puts a space between a command name and a letter that follows it, so `x>y` prints as `x\gt y` instead of `x\gty` and `2πr` as `2\pi r`.
+  - `@math-blocks/editor`: `print` handles `Pi`, `Root` (`\sqrt{…}` and `\sqrt[n]{…}`), `AbsoluteValue` (`\left|…\right|`) and `NotEquals` nodes instead of throwing.
+
+- Updated dependencies [d72f506]
+- Updated dependencies [d72f506]
+- Updated dependencies [d72f506]
+- Updated dependencies [f933327]
+- Updated dependencies [4aba637]
+  - @math-blocks/core@0.2.0
+  - @math-blocks/parser@0.2.0
+  - @math-blocks/semantic@0.3.0
+
 ## 0.1.1
 
 ### Patch Changes

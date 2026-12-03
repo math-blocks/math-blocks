@@ -1,5 +1,20 @@
 # @math-blocks/solver
 
+## 0.2.0
+
+### Minor Changes
+
+- d72f506: Breaking: the package only ships ES modules, and its `package.json` sets `"type": "module"`. The CommonJS build and the `require` condition in `exports` are gone. `dist/index.js` and `dist/index.d.ts` are now the ES module build and its types; the separate `dist/index.mjs` and `dist/index.d.mts` files are gone. Import the package with `import`, or with `require` on Node 20.19 or later, where `require` can load ES modules.
+
+### Patch Changes
+
+- Updated dependencies [d72f506]
+- Updated dependencies [d72f506]
+- Updated dependencies [f933327]
+- Updated dependencies [4aba637]
+  - @math-blocks/core@0.2.0
+  - @math-blocks/semantic@0.3.0
+
 ## 0.1.1
 
 ### Patch Changes
