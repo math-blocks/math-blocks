@@ -462,7 +462,10 @@ const addSpaceAfterLargeOperator = (
   if (mu === 0) {
     return result;
   }
-  // A mu is 1/18 of an em in the current style.
+  // A mu is 1/18 of an em in the current style. The OpenType MATH table has
+  // no constants for the space between atoms, and the spec leaves it to the
+  // layout engine, so this uses TeX's spacing, in ems as TeX gives it. See
+  // https://learn.microsoft.com/en-us/typography/opentype/spec/math.
   const fontSize = Layout.fontSizeForContext(context);
   const kern = Layout.makeKern((mu * fontSize) / 18);
   return wrapWithKerns(result, [result, kern], context);
