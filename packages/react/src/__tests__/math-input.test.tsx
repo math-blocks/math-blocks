@@ -323,6 +323,24 @@ describe('styling', () => {
     expect(root.querySelector('[data-part="suffix"]')).toHaveClass('end');
   });
 
+  test('a custom fontSize scales the size’s padding and minimum height', () => {
+    // The stylesheet multiplies the size's padding and minimum height by
+    // --_math-input-scale, so this checks the factor MathInput sets.
+    const scale = (props: MathInputProps): string =>
+      setup(props).root.style.getPropertyValue('--_math-input-scale');
+    expect(scale({})).toBe('');
+    expect(scale({ size: 'small', fontSize: 32 })).toBe('2');
+    expect(scale({ fontSize: 11 })).toBe('0.5');
+    expect(scale({ inline: true, fontSize: 27 })).toBe('1.5');
+    expect(scale({ fontSize: 44, unstyled: true })).toBe('');
+  });
+
+  test('style still applies alongside a custom fontSize', () => {
+    const { root } = setup({ fontSize: 44, style: { width: 300 } });
+    expect(root.style.width).toBe('300px');
+    expect(root.style.getPropertyValue('--_math-input-scale')).toBe('2');
+  });
+
   test('unstyled drops the built-in classes and keeps the behaviour', () => {
     const styled = setup({ placeholder: '?', suffix: '!' }).root;
     const builtIn = (selector: string): readonly string[] => [

@@ -148,7 +148,7 @@ puts the cursor where it was clicked. Pass a `ref` to get the editor's
 | `readOnly` | Can be selected and copied, not changed. Sets `aria-readonly`. |
 | `invalid` | Marks the math as wrong. Sets `aria-invalid`. |
 | `unstyled` | Drops the built-in look and keeps the behaviour (see below). |
-| `fontSize` | The math's font size in pixels, in place of the size's. |
+| `fontSize` | The math's font size in pixels, in place of the size's. The size's padding and minimum height scale with it: `size="small"` with `fontSize={32}` has twice small's. |
 | `suffix` | Shown in the box after the math, e.g. a badge or a unit. |
 | `onChange`, `onSubmit` | As on `MathEditor`. `onSubmit` is called on Enter. |
 | `onFocus`, `onBlur` | Called when the input gains or loses focus. |
