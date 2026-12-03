@@ -1209,50 +1209,50 @@ test.describe('editor-api', () => {
   });
 });
 
+// A math field's textbox, which its label names, and its box: the MathInput
+// around the textbox.
+const mathField = (
+  page: Page,
+  name: string,
+): { textbox: Locator; box: Locator } => {
+  const textbox = page.getByRole('textbox', { name, exact: true });
+  return {
+    textbox,
+    box: page
+      .locator('[data-scope="math-input"][data-part="root"]')
+      .filter({ has: textbox }),
+  };
+};
+
 test.describe('math fields', () => {
   test('checking answers marks each field correct or not', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/math-fields');
-    const roots = page
-      .getByRole('group', { name: 'Roots', exact: true })
-      .getByRole('textbox')
-      .filter({ has: page.locator('svg') });
-    await expect(roots).toBeVisible();
+    const roots = mathField(page, 'Roots');
+    await expect(roots.textbox).toBeVisible();
 
-    await roots.click();
+    await roots.textbox.click();
     await page.keyboard.type('x=3,2');
     await page.getByRole('button', { name: 'Check answers' }).click();
 
     // The roots are right; the formula, left empty, isn't.
-    await expect(
-      page
-        .getByRole('group', { name: 'Roots', exact: true })
-        .getByText('Correct'),
-    ).toBeVisible();
+    await expect(roots.box.getByText('Correct')).toBeVisible();
     await expect(page.getByText('Not quite.')).toBeVisible();
 
     // Moving the cursor in a checked field keeps its mark; only an edit
     // clears it.
-    await roots.click();
+    await roots.textbox.click();
     await page.keyboard.press('ArrowLeft');
-    await expect(
-      page
-        .getByRole('group', { name: 'Roots', exact: true })
-        .getByText('Correct'),
-    ).toBeVisible();
+    await expect(roots.box.getByText('Correct')).toBeVisible();
     await page.keyboard.type('4');
-    await expect(
-      page
-        .getByRole('group', { name: 'Roots', exact: true })
-        .getByText('Correct'),
-    ).toHaveCount(0);
+    await expect(roots.box.getByText('Correct')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
   test('clicking a field outside its math focuses it', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/math-fields');
-    const field = page.getByRole('group', { name: 'Roots', exact: true });
+    const field = mathField(page, 'Roots').box;
     const box = await field.boundingBox();
     expect(box).not.toBeNull();
 
@@ -1269,7 +1269,7 @@ test.describe('math fields', () => {
   test("clicking a field's label focuses it", async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/math-fields');
-    const field = page.getByRole('group', { name: 'Formula', exact: true });
+    const field = mathField(page, 'Formula').box;
 
     await page.getByText('Formula', { exact: true }).click();
     await expect(field.locator('input')).toBeFocused();
@@ -1281,10 +1281,7 @@ test.describe('math fields', () => {
   }) => {
     const errors = watchErrors(page);
     await page.goto('#/math-fields');
-    const formula = page
-      .getByRole('group', { name: 'Formula', exact: true })
-      .getByRole('textbox')
-      .filter({ has: page.locator('svg') });
+    const formula = mathField(page, 'Formula').textbox;
 
     const message = page.getByText('isn’t a complete expression');
     // Only the reference's Invalid example shows it at first.

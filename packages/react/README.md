@@ -4,7 +4,7 @@ A set of React components for rendering and editing math expressions.
 
 ## Styles
 
-`MathEditor` and `MathKeypad` are styled by a stylesheet that ships with the
+`MathEditor`, `MathInput` and `MathKeypad` are styled by a stylesheet that ships with the
 package. The components don't load it themselves, so import it once in your
 app, for example next to where you render them:
 
@@ -17,7 +17,8 @@ out as a grid. `MathRenderer` doesn't need the stylesheet.
 
 The class names in the stylesheet are generated and can change between
 releases, so don't target them from your own CSS. To restyle `MathEditor`, pass
-it a `className` or `style` prop.
+it a `className` or `style` prop. `MathInput` has CSS variables, data
+attributes and named parts for restyling (see below).
 
 ## MathRenderer
 
@@ -105,7 +106,136 @@ The `<math>` element follows the SVG in the DOM, so `MathRenderer` renders two
 elements: the SVG (which a forwarded `ref` points at) and the visually hidden
 `<span>`. The `<span>` is absolutely positioned, so it takes up no space.
 
+## MathInput
+
+`MathInput` is a `MathEditor` packaged as a form input: a box with a
+placeholder, a focus ring, three sizes, three variants, and disabled,
+read-only and invalid states. Use it where the editor is an answer field, a
+quiz blank or part of a form. Use `MathEditor` itself for a bare editing
+surface that the app frames itself, such as a large canvas.
+
+```tsx
+<label id="answer-label">Answer</label>
+<MathInput
+  aria-labelledby="answer-label"
+  aria-describedby="answer-help"
+  placeholder="x = …"
+  onChange={(state) => setAnswer(state.row)}
+/>
+<p id="answer-help">Separate the two roots with a comma.</p>
+```
+
+Labels and help or error text are the app's: name the textbox with
+`aria-label`, or with `aria-labelledby` pointing at a visible label, and point
+`aria-describedby` at the help or error text.
+
+A click on the box outside the math, such as on its padding, focuses the
+editor with the cursor at the nearer end of the math, as a click beside the
+text in a text input does. A click on the math is left to the editor, which
+puts the cursor where it was clicked. Pass a `ref` to get the editor's
+`MathEditorHandle`.
+
+### Props
+
+| Prop | Description |
+| --- | --- |
+| `row` | The math it starts with. Defaults to an empty row. |
+| `placeholder` | Text or any React node, shown in the page's font while the row is empty. A string is also the textbox's `aria-placeholder`. |
+| `size` | `'small'`, `'medium'` (the default) or `'large'`: the padding, minimum height, radius and math font size (16, 22 or 30 px). |
+| `variant` | `'outlined'` (the default), `'filled'` or `'underlined'`. |
+| `inline` | A small input that sits on a line of text, e.g. a blank in a sentence. Its math is 18 px and it ignores `size`. |
+| `disabled` | Can't be changed or focused, and is drawn muted. Sets `aria-disabled`. |
+| `readOnly` | Can be selected and copied, not changed. Sets `aria-readonly`. |
+| `invalid` | Marks the math as wrong. Sets `aria-invalid`. |
+| `unstyled` | Drops the built-in look and keeps the behaviour (see below). |
+| `fontSize` | The math's font size in pixels, in place of the size's. |
+| `suffix` | Shown in the box after the math, e.g. a badge or a unit. |
+| `onChange`, `onSubmit` | As on `MathEditor`. `onSubmit` is called on Enter. |
+| `onFocus`, `onBlur` | Called when the input gains or loses focus. |
+| `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-placeholder` | Set on the textbox. |
+| `id`, `className`, `style` | Set on the root. |
+| `classNames` | Classes for the parts: `{ root, math, placeholder, suffix }`. |
+
+### Restyling
+
+There are four ways to restyle `MathInput`, from the lightest touch to the
+most control. The built-in rules are wrapped in `:where()`, which gives them
+no specificity, so an app's own rules win whatever order the stylesheets load
+in.
+
+**CSS variables.** Set them on the input, or on any element around it to
+restyle every input inside:
+
+| Variable | What it sets |
+| --- | --- |
+| `--math-input-background` | The box's background. |
+| `--math-input-filled-background` | The background of the `filled` variant. |
+| `--math-input-color` | The math's colour. Defaults to the inherited colour. |
+| `--math-input-border-color` | The border's colour. |
+| `--math-input-border-width` | The border's width (the bottom border's, for `filled` and `underlined`). |
+| `--math-input-radius` | The corner radius. |
+| `--math-input-padding` | The padding, in place of the size's. |
+| `--math-input-min-height` | The minimum height, in place of the size's. |
+| `--math-input-focus-color` | The border's colour while focused. |
+| `--math-input-focus-ring` | The `box-shadow` while focused (`outlined` only). |
+| `--math-input-placeholder-color` | The placeholder's colour. |
+| `--math-input-invalid-color` | The border's colour while invalid. |
+| `--math-input-readonly-background` | The background while read-only. |
+| `--math-input-disabled-background` | The background while disabled. |
+| `--math-input-disabled-color` | The math's colour while disabled. |
+| `--math-input-disabled-border-color` | The border's colour while disabled. |
+
+The default colours follow the system's light or dark setting. An element
+around the input with `data-theme="light"` or `data-theme="dark"` overrides
+it, as for `MathKeypad`. The math's font size isn't a variable, because the
+math is laid out in JavaScript: use `size` or `fontSize`.
+
+Only the `--math-input-*` variables above are public. The stylesheet also
+sets variables that start with `--_math-input-` on the input, for its own
+defaults. They're internal and can change in any release, so don't set or
+read them; set the matching `--math-input-*` variable instead.
+
+**Data attributes.** The root carries the state, so app CSS can style it
+without the generated class names, e.g. `.my-input[data-invalid] { … }`:
+
+| Attribute | Present |
+| --- | --- |
+| `data-focused` | While the input has focus. |
+| `data-empty` | While the row is empty. |
+| `data-invalid`, `data-disabled`, `data-readonly`, `data-inline` | When the prop is set. |
+| `data-size`, `data-variant` | Always, set to the prop's value. |
+
+**Parts.** Each element has `data-scope="math-input"` and a `data-part`
+attribute, and takes a class from `classNames`. Other libraries put attributes
+such as `data-invalid` and `data-part` on their own elements too, so a rule
+that doesn't use your own class should include `data-scope`, e.g.
+`[data-scope="math-input"][data-part="root"][data-invalid] { … }`. This
+follows the convention of Zag.js and Ark UI.
+
+| Part | Element |
+| --- | --- |
+| `root` | The box, with the data attributes. `className` and `style` go here too. |
+| `math` | The element around the editor. It also holds the placeholder. |
+| `placeholder` | The placeholder, while the row is empty. |
+| `suffix` | The element around `suffix`. |
+
+**`unstyled`.** Leaves out every built-in rule, including the placeholder's
+position over the empty editor, and keeps the behaviour: the placeholder,
+click to focus, the states, the data attributes and the ARIA attributes. The
+editor's own border and padding stay off either way, since the box is its
+frame.
+
+The Math fields page in the demo restyles an input both ways: once with only
+the variables, and once with `unstyled` and the page's own classes.
+
 ## MathEditor
+
+`MathEditor` is the bare editor. Its default border is for trying it out; for
+a form field, use `MathInput`, which frames the editor and adds a placeholder,
+the states and click to focus.
+
+Name its `role="textbox"` element with `aria-label` or `aria-labelledby`, and
+point `aria-describedby` at help or error text.
 
 TODO:
 - Selection
