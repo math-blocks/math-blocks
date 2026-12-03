@@ -2,11 +2,54 @@ import { types, NodeType } from '@math-blocks/editor';
 import { UnreachableCaseError } from '@math-blocks/core';
 
 import { macros } from './macros';
+import { MATRIX_ENVIRONMENTS } from './matrix-environments';
 
 const invertedMacros: Record<string, string> = {};
 for (const [key, value] of Object.entries(macros)) {
   invertedMacros[value.toLowerCase()] = key;
 }
+
+/**
+ * Prints a table as a matrix environment, e.g. `\begin{bmatrix}a&b\\c&d\end{bmatrix}`.
+ * The environment is picked by the table's delimiters.  Delimiters that no
+ * environment has, such as `[` and `)`, are printed with `\left` and
+ * `\right` around a `matrix`.
+ */
+const printTable = (
+  node: types.CharTable,
+  printNode: (node: types.CharNode) => string,
+  printDelimiter: (delim: types.CharAtom) => string,
+): string => {
+  const rows: string[] = [];
+  for (let i = 0; i < node.rowCount; i++) {
+    const cells: string[] = [];
+    for (let j = 0; j < node.colCount; j++) {
+      const cell = node.children[i * node.colCount + j];
+      const tex = cell ? printNode(cell) : '';
+      // With one column, an empty last cell would leave a `\\` right before
+      // `\end`, which ends the last row instead of starting an empty one.
+      const isLast = i === node.rowCount - 1 && node.colCount === 1;
+      cells.push(tex === '' && isLast && i > 0 ? '{}' : tex);
+    }
+    rows.push(cells.join('&'));
+  }
+  const body = rows.join('\\\\');
+
+  const { delimiters } = node;
+  const name = [...MATRIX_ENVIRONMENTS].find(([, delims]) =>
+    delims && delimiters
+      ? delims[0] === delimiters.left.value &&
+        delims[1] === delimiters.right.value
+      : !delims && !delimiters,
+  )?.[0];
+  if (name) {
+    return `\\begin{${name}}${body}\\end{${name}}`;
+  }
+  // Only a table with delimiters gets here, since `matrix` has none.
+  const left = delimiters ? printDelimiter(delimiters.left) : '.';
+  const right = delimiters ? printDelimiter(delimiters.right) : '.';
+  return `\\left${left}\\begin{matrix}${body}\\end{matrix}\\right${right}`;
+};
 
 type Options = {
   // Use simple delimiters like (, ), [, ], {, }, etc.
@@ -15,6 +58,11 @@ type Options = {
 };
 
 export const print = (node: types.CharNode, options: Options = {}): string => {
+  // A delimiter after `\\left` or `\\right`, e.g. `\\{` or `\\|` for a double
+  // bar.
+  const printDelimiter = (delim: types.CharAtom): string =>
+    delim.value === '\u2016' ? '\\|' : _print(delim);
+
   const _print = (node: types.CharNode): string => {
     switch (node.type) {
       case 'char': {
@@ -52,10 +100,10 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
       case NodeType.Delimited: {
         const left = options.simpleDelimiters
           ? _print(node.leftDelim)
-          : `\\left${_print(node.leftDelim)}`;
+          : `\\left${printDelimiter(node.leftDelim)}`;
         const right = options.simpleDelimiters
           ? _print(node.rightDelim)
-          : `\\right${_print(node.rightDelim)}`;
+          : `\\right${printDelimiter(node.rightDelim)}`;
         const inner = _print(node.children[0]);
         return `${left}${inner}${right}`;
       }
@@ -68,7 +116,7 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         return node.children[0].children.map(_print).join('');
       }
       case NodeType.Table: {
-        return '';
+        return printTable(node, _print, printDelimiter);
       }
       case NodeType.SubSup: {
         const [sub, sup] = node.children;
