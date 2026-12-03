@@ -1,5 +1,33 @@
 # @math-blocks/opentype
 
+## 0.3.0
+
+### Minor Changes
+
+- d72f506: Breaking: the package only ships ES modules, and its `package.json` sets `"type": "module"`. The CommonJS build and the `require` condition in `exports` are gone. `dist/index.js` and `dist/index.d.ts` are now the ES module build and its types; the separate `dist/index.mjs` and `dist/index.d.mts` files are gone. Import the package with `import`, or with `require` on Node 20.19 or later, where `require` can load ES modules.
+- 7c7bcdc: `parse()` now returns a variable font at its Regular instance instead of at the font's default location, which is often an extreme of its axes, such as its thinnest weight. It's the named instance called "Regular", else the one whose weight matches the font's `OS/2` weight class, else the default location. Axes left out of `atLocation` take the Regular instance's values. This changes how existing callers draw variable fonts.
+- d6c04d0: `parse` reads fonts with TrueType (`glyf`) outlines as well as CFF ones, such as `.ttf` math fonts. Their glyphs' paths use quadratic (`Q`) commands, and their advance widths come from `hmtx`. A variable font is read at its default location.
+
+  `Font` has a new `familyName` field, from the font's `name` table (or, failing that, its CFF top DICT). `combineFonts` uses it to check that subsets come from the same font.
+
+  Breaking: `Font.cff` is now optional, because fonts with TrueType outlines have no CFF table. Code that reads `font.cff` needs to handle `undefined`, for example with `font.cff?.topDict`. TrueType glyphs' `name` is an empty string.
+
+- 5e7d637: Add variable-font axes and locations to `Font`: `variationAxes`, `namedInstances`, `location` and `atLocation(location)`, which returns the font with its glyph outlines and advances varied at that location. These are required fields, so code that builds its own `Font` objects needs them too. The code for variable fonts is loaded with a dynamic `import()`, so the build has more than one file.
+
+### Patch Changes
+
+- 67d7fca: Fix the glyph names that `getGlyph` returns. The table of CFF standard strings was incomplete and had typos, so many glyphs whose names are standard strings got a wrong name or `undefined` (e.g. `hypen` instead of `hyphen`, `undefined` instead of `plus`). GID 0 is now named `.notdef` instead of `''`.
+- b8bc53d: `parse` reads more CFF fonts, and `getGlyph` draws glyphs it used to throw on:
+
+  - Glyphs whose charstrings call global subroutines (`callgsubr`) used to throw `Unrecognized operator: 29`. The CFF parser now reads the Global Subr INDEX. It also throws `no data for subr = N` for a local subroutine one past the end of the Subrs INDEX, instead of reading past it, and reads an empty INDEX correctly. Both `callsubr` and `callgsubr` now take the subroutine number from the top of the stack and leave the operands below it for the subroutine; `callsubr` used to take the bottom operand.
+  - Glyphs that use the flex operators (`flex`, `hflex`, `hflex1` and `flex1`) used to throw `Unrecognized operator: 12 …`. Each one is now drawn as two cubic Béziers. In STIX Two Math, this fixes the monospace mathematical alphanumerics (U+1D670–U+1D6A3).
+
+- 3c87314: `combineFonts` supports `atLocation`: a combined variable font moves every subset to the location, and `withGroup` adds new subsets at the combined font's location.
+- bf18d7a: `Font` has an `hhea` field with the font's horizontal header: its `ascender`, `descender`, `lineGap` and other font-wide horizontal metrics, in font units. The `HheaTable` type is exported. `parse` now reads the `hhea` table, which every OpenType font has, and throws if it's missing.
+- f2a0b0a: A variable font's `atLocation` also varies its `MATH` values, through `GDEF`'s item variation store, and swaps in the glyphs its `rvrn` feature selects at that location: in `getGlyphID`, size variants and assembly parts. A swapped-in glyph without a top accent attachment uses the attachment of the glyph it replaces.
+- 93aa67e: `parse` no longer throws `Invalid coverageFormat` on fonts whose MATH table has a NULL (0) offset for an optional subtable, such as Lete Sans Math Bold, Luciole Math Bold, Concrete Math Bold and XITS Math Bold. A NULL vertical or horizontal variants Coverage offset now means no glyph has constructions in that direction, a NULL ExtendedShapeCoverage offset means no glyph is an extended shape, and a NULL MathItalicsCorrectionInfo offset means no glyph has an italic correction. NULL MathGlyphInfo and MathVariants offsets in the MATH header are read as empty tables too.
+- 7f7c611: Read the MATH table's top accent attachments and math kerns, and keep the variation indices of MATH values in variable fonts. `MathValueRecord` gains an optional `variationIndex`, `Font.math` gains `constantRecords`, and `Font.math.glyphInfo` gains `getTopAccentAttachment` and `getKernInfo`.
+
 ## 0.2.0
 
 ### Minor Changes

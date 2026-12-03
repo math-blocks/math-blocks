@@ -35,3 +35,7 @@
 - Attach screenshots and videos to the PR or issue they're for with `gh`'s `--attach` option, which needs `gh` 2.99.0 or later. Attachments are stored by GitHub, not in the repo. Post them in the chat too.
 - If `gh` is older than 2.99.0 or attaching fails, post them in the chat instead, and say so. The maintainer copies them into the PR or issue by hand.
 - Never commit images or videos to the repo to show them on GitHub. That includes a PR's branch and an orphan or scratch branch used for a `raw.githubusercontent.com` URL.
+
+## README
+
+- When you add, rename, or remove a package, update the package tables in `README.md`. `pnpm check-readme` (run in CI's lint job) fails until each package in `packages/` has a row linking its name to its folder, and every `packages/` link points at a package that exists.

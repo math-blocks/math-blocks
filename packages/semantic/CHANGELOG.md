@@ -1,5 +1,18 @@
 # @math-blocks/semantic
 
+## 0.3.0
+
+### Minor Changes
+
+- d72f506: Breaking: the package only ships ES modules, and its `package.json` sets `"type": "module"`. The CommonJS build and the `require` condition in `exports` are gone. `dist/index.js` and `dist/index.d.ts` are now the ES module build and its types; the separate `dist/index.mjs` and `dist/index.d.mts` files are gone. Import the package with `import`, or with `require` on Node 20.19 or later, where `require` can load ES modules.
+
+### Patch Changes
+
+- f933327: Fix `serializer` printing the wrong symbols for the rationals (`√` instead of `ℚ`) and reals (`∝` instead of `ℝ`).
+- 4aba637: Add nodes and builders for the hyperbolic functions and their inverses: `Sinh`, `Cosh`, `Tanh`, `Coth`, `Sech`, `Csch` and `ArcSinh`, `ArcCosh`, `ArcTanh`, `ArcCoth`, `ArcSech`, `ArcCsch` (`builders.sinh` … `builders.arccsch`). They have the same shape as the trig nodes, and `serializer` and `normalize` handle them. Code with an exhaustive `switch` over `Node['type']` needs cases for them.
+- Updated dependencies [d72f506]
+  - @math-blocks/core@0.2.0
+
 ## 0.2.0
 
 ### Minor Changes

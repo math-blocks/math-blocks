@@ -102,14 +102,7 @@ const EditorPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <DemoPage
-        title="Editor"
-        links={[
-          { to: '/math-fields', label: 'Math fields' },
-          { to: '/math-renderer', label: 'Math renderer' },
-          { to: '/fonts', label: 'Fonts' },
-        ]}
-      >
+      <DemoPage title="Editor playground">
         <div className={styles.body}>
           <div className={styles.left}>
             <div className={`${styles.card} ${styles.exampleCard}`}>

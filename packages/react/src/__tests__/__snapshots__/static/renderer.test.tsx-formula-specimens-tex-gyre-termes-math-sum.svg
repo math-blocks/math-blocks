@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 105 118" width="105" height="118" style="background:white;vertical-align:-49px" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 123 145" width="123" height="145" style="background:white;vertical-align:-63px" aria-hidden="true">
     <defs>
         <path id="mbR1-MathBlocks_Math_F-134" d="M 474,104 L 460,117 C 453,108 446,99 439,91C 410,54 392,38 378,38C 369,38 362,45 362,54C 362,62 366,81 376,117L 433,323 C 439,344 442,366 442,380C 442,416 415,441 376,441C 312,441 249,380 146,221L 213,439 L 210,441 L 48,410 L 48,394 C 99,393 112,387 112,367C 112,361 111,355 110,350L 14,0 L 89,0 C 136,158 145,180 189,248C 249,341 300,390 337,390C 352,390 361,379 361,361C 361,349 355,316 347,285L 303,120 C 290,68 287,55 287,45C 287,7 301,-9 334,-9C 379,-9 404,11 474,104Z"></path>
-        <path id="mbR1-MathBlocks_Math_F-131149" d="M 864,-11 L 833,-11 C 799,-106 782,-124 713,-124L 214,-124 L 546,303 L 260,685 L 568,685 C 730,685 759,663 774,572L 801,572 L 797,727 L 80,727 L 80,706 C 91,703 98,695 108,683L 440,240 L 112,-181 C 104,-192 94,-202 80,-206L 80,-227 L 807,-227 Z"></path>
+        <path id="mbR1-MathBlocks_Math_F-131151" d="M 1117,-204 L 1083,-204 C 1047,-307 1028,-326 953,-326L 220,-326 L 672,307 L 270,892 L 730,892 C 972,892 1003,868 1018,769L 1048,769 L 1044,937 L 80,937 L 80,914 C 92,911 100,903 110,890L 560,235 L 115,-388 C 106,-399 95,-410 80,-414L 80,-437 L 1055,-437 Z"></path>
         <path id="mbR1-MathBlocks_Math_F-147" d="M 235,103 L 222,114 C 179,57 157,36 140,36C 132,36 124,43 124,51C 124,67 134,97 140,117L 228,439 L 225,441 C 124,422 104,419 65,416L 65,400 C 119,399 128,396 128,376C 128,368 125,351 119,332L 71,155 C 55,95 49,66 49,46C 49,9 65,-11 95,-11C 142,-11 178,19 235,103ZM 276,588 C 276,617 253,643 226,643C 199,643 179,621 179,590C 179,558 198,537 227,537C 253,537 276,560 276,588Z"></path>
         <path id="mbR1-MathBlocks_Math_F-29" d="M 580,320 L 580,372 L 80,372 L 80,320 ZM 580,128 L 580,180 L 80,180 L 80,128 Z"></path>
         <path id="mbR1-MathBlocks_Math_F-17" d="M 394,0 L 394,15 C 315,16 299,26 299,74L 299,674 L 291,676 L 111,585 L 111,571 C 123,576 134,580 138,582C 156,589 173,593 183,593C 204,593 213,578 213,546L 213,93 C 213,60 205,37 189,28C 174,19 160,16 118,15L 118,0 Z"></path>
         <path id="mbR1-MathBlocks_Math_F-18" d="M 475,137 L 462,142 C 425,85 412,76 367,76L 128,76 L 296,252 C 385,345 424,421 424,499C 424,599 343,676 239,676C 184,676 132,654 95,614C 63,580 48,548 31,477L 52,472 C 92,570 128,602 197,602C 281,602 338,545 338,461C 338,383 292,290 208,201L 30,12 L 30,0 L 420,0 Z"></path>
     </defs>
-    <g fill="currentColor" stroke="none" transform="translate(0,0.277)">
-        <g transform="translate(0,69.6)" id="14">
+    <g fill="currentColor" stroke="none" transform="translate(0,0.077)">
+        <g transform="translate(0,82.2)" id="14">
             <g transform="translate(0,0)" id="6">
-                <g transform="translate(20.824,-50.02)" id="8">
-                    <use id="5" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-134" transform="translate(0,0) scale(0.0444,-0.0444)"></use>
-                </g>
                 <g transform="translate(0,0)">
-                    <use id="0" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-131149" transform="translate(3.604,0) scale(0.06,-0.06)"></use>
-                </g>
-                <g transform="translate(0,47.634)" id="7">
-                    <use id="1" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-147" transform="translate(0,0) scale(0.0444,-0.0444)"></use>
-                    <use id="2" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-29" transform="translate(12.343,0) scale(0.0444,-0.0444)"></use>
-                    <use id="3" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-17" transform="translate(41.647,0) scale(0.0444,-0.0444)"></use>
+                    <g transform="translate(24.81,-62.62)" id="8">
+                        <use id="5" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-134" transform="translate(0,0) scale(0.0444,-0.0444)"></use>
+                    </g>
+                    <use id="0" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-131151" transform="translate(0,0) scale(0.06,-0.06)"></use>
+                    <g transform="translate(3.986,62.234)" id="7">
+                        <use id="1" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-147" transform="translate(0,0) scale(0.0444,-0.0444)"></use>
+                        <use id="2" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-29" transform="translate(12.343,0) scale(0.0444,-0.0444)"></use>
+                        <use id="3" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-17" transform="translate(41.647,0) scale(0.0444,-0.0444)"></use>
+                    </g>
                 </g>
             </g>
-            <use id="9" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-147" transform="translate(63.847,0) scale(0.06,-0.06)"></use>
-            <g transform="translate(80.527,0)" id="11">
+            <use id="9" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-147" transform="translate(81.82,0) scale(0.06,-0.06)"></use>
+            <g transform="translate(98.5,0)" id="11">
                 <g transform="translate(0,-25.26)" id="12">
                     <use id="10" aria-hidden="true" href="#mbR1-MathBlocks_Math_F-18" transform="translate(0,0) scale(0.0444,-0.0444)"></use>
                 </g>

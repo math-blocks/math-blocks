@@ -56,24 +56,25 @@ const GROUPS = [
 ].map((group) => `${group}.woff`);
 
 const PAGES = [
-  { path: '/', heading: 'MathBlocks Demos', drawsMath: false },
-  { path: '/baseline', heading: 'Baseline Alignment Demo', drawsMath: true },
-  { path: '/editor', heading: null, drawsMath: true },
+  {
+    path: '/',
+    heading: 'Interactive math for the web',
+    drawsMath: true,
+  },
+  { path: '/editor', heading: 'Editor playground', drawsMath: true },
   {
     path: '/editor-api',
     heading: 'Driving the editor from code',
     drawsMath: false,
   },
-  { path: '/parser', heading: null, drawsMath: true },
-  { path: '/mathml', heading: 'MathML Test Page', drawsMath: true },
-  { path: '/handwriting', heading: null, drawsMath: false },
-  { path: '/auto-solver', heading: 'Math Blocks: Solver', drawsMath: true },
-  { path: '/opentype-demo', heading: null, drawsMath: true },
-  { path: '/svg', heading: 'Hello, world (SVG)', drawsMath: false },
+  { path: '/parser', heading: 'Parser', drawsMath: true },
+  { path: '/solver', heading: 'Solver', drawsMath: true },
+  { path: '/baseline', heading: 'Baseline Alignment Demo', drawsMath: true },
   { path: '/narrow-editor', heading: 'Narrow editors', drawsMath: true },
+  { path: '/worksheet', heading: 'Worksheet', drawsMath: true },
   { path: '/math-fields', heading: 'Math fields', drawsMath: true },
   { path: '/math-renderer', heading: 'Math renderer', drawsMath: true },
-  { path: '/fonts', heading: 'Fonts', drawsMath: true },
+  { path: '/fonts', heading: 'Fonts and typography', drawsMath: true },
 ];
 
 for (const { path, heading, drawsMath } of PAGES) {
@@ -1124,7 +1125,8 @@ test.describe('editor-api', () => {
     page,
   }) => {
     const errors = watchErrors(page);
-    await page.goto('#/editor-api');
+    // Without autoplay, so the script starts from its first step.
+    await page.goto('#/editor-api?autoplay=0');
     const step = page.getByRole('button', { name: 'Step' });
     const lastCall = page.getByTestId('last-call');
     const count = await stepCount(page);
@@ -1152,7 +1154,8 @@ test.describe('editor-api', () => {
     page,
   }) => {
     const errors = watchErrors(page);
-    await page.goto('#/editor-api');
+    // Without autoplay, so the script starts from its first step.
+    await page.goto('#/editor-api?autoplay=0');
     const tex = page.getByTestId('tex');
     const count = await stepCount(page);
 
@@ -1175,6 +1178,33 @@ test.describe('editor-api', () => {
     // After a reset, the script runs from the start again.
     await page.getByRole('button', { name: 'Step' }).click();
     await expect(tex).toHaveText('x');
+    expect(errors).toEqual([]);
+  });
+
+  test('the script plays when the page opens', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor-api');
+    await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+    await expect(page.getByTestId('tex')).not.toHaveText('', {
+      timeout: 5000,
+    });
+    await expect(page.getByTestId('last-call')).not.toContainText(
+      'nothing yet',
+    );
+    expect(errors).toEqual([]);
+  });
+
+  test('the script waits for Play when the reader asks for reduced motion', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('#/editor-api');
+    await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+    // Long enough for a few steps to have run if it were playing.
+    await page.waitForTimeout(1500);
+    await expect(page.getByText(/^Step 0 of \d+$/)).toBeVisible();
+    await expect(page.getByTestId('tex')).toHaveText('');
     expect(errors).toEqual([]);
   });
 });
@@ -1275,10 +1305,149 @@ test('the theme picked on one demo page is kept on the others', async ({
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-demo-theme', 'dark');
 
-  await page.getByRole('link', { name: 'Editor', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Demos' })
+    .getByRole('link', { name: 'Math renderer' })
+    .click();
   await expect(
-    page.getByRole('heading', { name: 'Editor', level: 1 }),
+    page.getByRole('heading', { name: 'Math renderer', level: 1 }),
   ).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-demo-theme', 'dark');
   expect(errors).toEqual([]);
+});
+
+test("the solver's old route goes to its new one", async ({ page }) => {
+  await page.goto('#/auto-solver');
+  await expect(
+    page.getByRole('heading', { name: 'Solver', level: 1 }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/#\/solver$/);
+});
+
+test.describe('navigation', () => {
+  const DEMO_TITLES = [
+    'Math fields',
+    'Math renderer',
+    'Fonts and typography',
+    'Driving the editor from code',
+    'Parser',
+    'Solver',
+  ];
+
+  test('the home page links to each demo, and opens the editor and the docs in a new tab', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/');
+    const demos = page.getByRole('region', { name: 'Demos' });
+    for (const title of DEMO_TITLES) {
+      await expect(demos.getByRole('link', { name: title })).toBeVisible();
+    }
+
+    for (const name of ['Open the playground', 'API documentation']) {
+      const link = page.getByRole('link', { name });
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toContainText('(opens in a new tab)');
+    }
+
+    await demos.getByRole('link', { name: 'Parser' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Parser', level: 1 }),
+    ).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('the side table of contents marks the current page and goes to the others', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/parser');
+    const toc = page.getByRole('navigation', { name: 'Demos' });
+    for (const title of DEMO_TITLES) {
+      await expect(toc.getByRole('link', { name: title })).toBeVisible();
+    }
+    await expect(toc.getByRole('link', { name: 'Parser' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(
+      toc.getByRole('link', {
+        name: 'Editor playground (opens in a new tab)',
+      }),
+    ).toHaveAttribute('target', '_blank');
+
+    await toc.getByRole('link', { name: 'Solver' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Solver', level: 1 }),
+    ).toBeVisible();
+    await expect(toc.getByRole('link', { name: 'Solver' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    // The MathBlocks logo and name go home.
+    await page.getByRole('link', { name: 'MathBlocks', exact: true }).click();
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Interactive math for the web',
+      }),
+    ).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('every demo page links to the repository on GitHub', async ({
+    page,
+  }) => {
+    for (const path of ['/', '/editor', '/parser']) {
+      await page.goto(`#${path}`);
+      const link = page.getByRole('link', {
+        name: 'MathBlocks on GitHub (opens in a new tab)',
+      });
+      await expect(link).toHaveAttribute(
+        'href',
+        'https://github.com/math-blocks/math-blocks',
+      );
+      await expect(link).toHaveAttribute('target', '_blank');
+    }
+  });
+
+  test('the editor playground has no table of contents', async ({ page }) => {
+    await page.goto('#/editor');
+    await expect(
+      page.getByRole('heading', { name: 'Editor playground', level: 1 }),
+    ).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Demos' })).toHaveCount(
+      0,
+    );
+  });
+
+  test('on a narrow window, the table of contents is a menu', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: 600, height: 800 });
+    await page.goto('#/fonts');
+    const toc = page.getByRole('navigation', { name: 'Demos' });
+    const menu = page.getByRole('button', { name: 'Demos' });
+    await expect(toc).toBeHidden();
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+
+    await menu.click();
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      toc.getByRole('link', { name: 'Fonts and typography' }),
+    ).toHaveAttribute('aria-current', 'page');
+    await page.keyboard.press('Escape');
+    await expect(toc).toBeHidden();
+    await expect(menu).toBeFocused();
+
+    await menu.click();
+    await toc.getByRole('link', { name: 'Math renderer' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Math renderer', level: 1 }),
+    ).toBeVisible();
+    await expect(toc).toBeHidden();
+    expect(errors).toEqual([]);
+  });
 });

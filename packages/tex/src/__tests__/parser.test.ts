@@ -326,7 +326,89 @@ describe('Parser', () => {
     ).toBe(true);
   });
 
-  // TODO: test case for nested matrices
+  // The shape of a parsed matrix: its row and column counts, delimiters and
+  // the TeX of each cell, row by row.
+  const shape = (tex: string): unknown => {
+    const [node] = parse(tex).children;
+    if (node.type !== 'table') {
+      throw new Error('not a matrix');
+    }
+    const cellText = (cell: (typeof node.children)[number]): string =>
+      cell
+        ? cell.children
+            .map((c) => (c.type === 'char' ? c.value : c.type))
+            .join('')
+        : '';
+    return {
+      rowCount: node.rowCount,
+      colCount: node.colCount,
+      delimiters: node.delimiters
+        ? [node.delimiters.left.value, node.delimiters.right.value]
+        : null,
+      cells: node.children.map(cellText),
+    };
+  };
+
+  test.each([
+    ['matrix', null],
+    ['pmatrix', ['(', ')']],
+    ['bmatrix', ['[', ']']],
+    ['Bmatrix', ['{', '}']],
+    ['vmatrix', ['|', '|']],
+    ['Vmatrix', ['\u2016', '\u2016']],
+  ])('%s', (name, delimiters) => {
+    expect(shape(`\\begin{${name}}a&b\\\\c&d\\end{${name}}`)).toEqual({
+      rowCount: 2,
+      colCount: 2,
+      delimiters,
+      cells: ['a', 'b', 'c', 'd'],
+    });
+  });
+
+  test('matrix with more columns than rows', () => {
+    expect(shape('\\begin{bmatrix}a&b&c\\\\d&e+1&f\\end{bmatrix}')).toEqual({
+      rowCount: 2,
+      colCount: 3,
+      delimiters: ['[', ']'],
+      cells: ['a', 'b', 'c', 'd', 'e+1', 'f'],
+    });
+  });
+
+  test('matrix with one row', () => {
+    expect(shape('\\begin{pmatrix}a&b&c\\end{pmatrix}')).toEqual({
+      rowCount: 1,
+      colCount: 3,
+      delimiters: ['(', ')'],
+      cells: ['a', 'b', 'c'],
+    });
+  });
+
+  test('matrix with one column', () => {
+    expect(shape('\\begin{pmatrix}a\\\\b\\\\c\\end{pmatrix}')).toEqual({
+      rowCount: 3,
+      colCount: 1,
+      delimiters: ['(', ')'],
+      cells: ['a', 'b', 'c'],
+    });
+  });
+
+  test('matrix with a \\\\ after its last row', () => {
+    expect(shape('\\begin{bmatrix}a&b\\\\c&d\\\\\\end{bmatrix}')).toEqual({
+      rowCount: 2,
+      colCount: 2,
+      delimiters: ['[', ']'],
+      cells: ['a', 'b', 'c', 'd'],
+    });
+  });
+
+  test('matrix with spaces', () => {
+    expect(shape('\\begin{bmatrix} a & b \\\\ c & -d \\end{bmatrix}')).toEqual({
+      rowCount: 2,
+      colCount: 2,
+      delimiters: ['[', ']'],
+      cells: ['a', 'b', 'c', '\u2212d'],
+    });
+  });
 
   test('matrix (inconsistent column count)', () => {
     expect(() => {
@@ -346,6 +428,14 @@ describe('Parser', () => {
     expect(() =>
       parse('\\begin{bmatrix}a&b\\\\c&d\\end{pmatrix}'),
     ).toThrowErrorMatchingInlineSnapshot(`[Error: mismatched begin/end]`);
+  });
+
+  test('matrix (inconsistent column count in the last row)', () => {
+    expect(() =>
+      parse('\\begin{bmatrix}a&b\\\\c&d&e\\end{bmatrix}'),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[Error: inconsistent number of columns]`,
+    );
   });
 
   test('matrix (unknown matrix type)', () => {

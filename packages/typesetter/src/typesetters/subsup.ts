@@ -208,8 +208,17 @@ export const typesetSubsup = (
     }
 
     const referenceNode = Layout.makeKern(0); // empty reference node
+    // The subscript is shifted left by the base's italic correction, so it
+    // ends that much sooner. Without this, a subscript wider than the
+    // superscript, as in ∫ with a long lower limit, would leave empty space
+    // after the scripts as wide as the italic correction.
+    const scriptsWidth = Math.max(
+      supBox ? Layout.getWidth(supBox) : 0,
+      subBox ? Layout.getWidth(subBox) - italicsCorrection : 0,
+      0,
+    );
     const subsupBox = Layout.makeVBox(
-      width,
+      scriptsWidth,
       referenceNode,
       upList,
       dnList,

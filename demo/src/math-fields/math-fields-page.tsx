@@ -495,23 +495,16 @@ const MathFieldsPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <DemoPage
-        title="Math fields"
-        links={[
-          { to: '/editor', label: 'Editor' },
-          { to: '/math-renderer', label: 'Math renderer' },
-          { to: '/fonts', label: 'Fonts' },
-        ]}
-      >
+      <DemoPage title="Math fields" route="/math-fields">
         <div className={styles.body}>
           <main className={styles.main}>
             <div className={styles.intro}>
               <h2 className={styles.heading}>The editor as an input field</h2>
               <p className={styles.lede}>
                 A <code>MathInput</code> is the editor as a form input, for
-                answers, quizzes and worksheets. The editor demo keeps the large
-                canvas for trying out fonts and rendering; this page shows how
-                the same editor fits into a form and into running text.
+                answers, quizzes and worksheets. The editor playground keeps the
+                large canvas for trying out fonts and rendering; this page shows
+                how the same editor fits into a form and into running text.
               </p>
             </div>
             <div className={styles.examples}>
