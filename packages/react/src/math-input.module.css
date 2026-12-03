@@ -73,6 +73,10 @@
   --_math-input-padding-inline: 14px;
   --_math-input-radius: 10px;
   --_math-input-min-height: 48px;
+  /* fontSize over the size's own font size. MathInput sets it when the
+     fontSize prop is given, so the padding and minimum height grow or shrink
+     with the math. */
+  --_math-input-scale: 1;
 
   position: relative;
   box-sizing: border-box;
@@ -80,10 +84,14 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: var(--math-input-min-height, var(--_math-input-min-height));
+  min-height: var(
+    --math-input-min-height,
+    calc(var(--_math-input-min-height) * var(--_math-input-scale))
+  );
   padding: var(
     --math-input-padding,
-    var(--_math-input-padding-block) var(--_math-input-padding-inline)
+    calc(var(--_math-input-padding-block) * var(--_math-input-scale))
+      calc(var(--_math-input-padding-inline) * var(--_math-input-scale))
   );
   border-radius: var(--math-input-radius, var(--_math-input-radius));
   background: var(--math-input-background, var(--_math-input-background));
@@ -122,7 +130,8 @@
   --_math-input-padding-block: 3px;
   --_math-input-padding-inline: 8px;
   --_math-input-radius: 8px;
-  --_math-input-min-height: 0;
+  /* With a unit, so that it can be scaled. */
+  --_math-input-min-height: 0px;
 
   display: inline-flex;
   vertical-align: middle;

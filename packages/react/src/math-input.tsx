@@ -54,7 +54,9 @@ export type MathInputProps = {
   // the parts, for apps that style the input themselves.
   readonly unstyled?: boolean;
   // The math's font size in pixels. Defaults to 16, 22 or 30 for the small,
-  // medium and large sizes, and 18 for an inline input.
+  // medium and large sizes, and 18 for an inline input. The size's padding
+  // and minimum height scale with it, e.g. `size="small"` with
+  // `fontSize={32}` has twice small's padding.
   readonly fontSize?: number;
   // Shown inside the box after the math, e.g. a "Correct" badge or a unit.
   readonly suffix?: React.ReactNode;
@@ -134,6 +136,12 @@ const MathInputWithRef = (
 
   const empty = current.children.length === 0;
 
+  const presetFontSize = inline ? INLINE_FONT_SIZE : FONT_SIZES[size];
+  // How much bigger or smaller a custom fontSize is than the size's, to scale
+  // the size's padding and minimum height by (see math-input.module.css).
+  const scale =
+    fontSize === undefined || unstyled ? undefined : fontSize / presetFontSize;
+
   const ariaPlaceholder =
     props['aria-placeholder'] ??
     (typeof placeholder === 'string' ? placeholder : undefined);
@@ -145,7 +153,11 @@ const MathInputWithRef = (
       ref={rootRef}
       id={id}
       className={cx(!unstyled && styles.root, className, classNames.root)}
-      style={style}
+      style={
+        scale === undefined
+          ? style
+          : ({ '--_math-input-scale': scale, ...style } as React.CSSProperties)
+      }
       data-scope="math-input"
       data-part="root"
       data-size={size}
@@ -183,7 +195,7 @@ const MathInputWithRef = (
           row={initial}
           readonly={readOnly || disabled}
           inline={inline}
-          fontSize={fontSize ?? (inline ? INLINE_FONT_SIZE : FONT_SIZES[size])}
+          fontSize={fontSize ?? presetFontSize}
           onChange={(state) => {
             setCurrent(state.row);
             onChange?.(state);
