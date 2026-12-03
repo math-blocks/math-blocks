@@ -2,6 +2,7 @@ import { builders, util, AccentType } from '@math-blocks/editor';
 import type { types } from '@math-blocks/editor';
 
 import { parse } from '../parser';
+import { print } from '../printer';
 
 describe('Parser', () => {
   test('ASCII hyphen-minus becomes a minus sign', () => {
@@ -17,6 +18,46 @@ describe('Parser', () => {
         ]),
       ),
     ).toBe(true);
+  });
+
+  test('asterisk becomes a middle dot, the char typing `*` inserts', () => {
+    const row = parse('a*b');
+
+    expect(
+      util.isEqual(
+        row,
+        builders.row([
+          builders.char('a'),
+          builders.char('·'),
+          builders.char('b'),
+        ]),
+      ),
+    ).toBe(true);
+  });
+
+  test('\\cdot stays a dot operator', () => {
+    const row = parse('a\\cdot b');
+
+    expect(
+      util.isEqual(
+        row,
+        builders.row([
+          builders.char('a'),
+          builders.char('⋅'),
+          builders.char('b'),
+        ]),
+      ),
+    ).toBe(true);
+  });
+
+  test.each(['·', '⋅'])('a%sb round-trips through print and parse', (dot) => {
+    const row = builders.row([
+      builders.char('a'),
+      builders.char(dot),
+      builders.char('b'),
+    ]);
+
+    expect(util.isEqual(parse(print(row)), row)).toBe(true);
   });
 
   test('subsup', () => {

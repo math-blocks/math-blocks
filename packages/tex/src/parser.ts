@@ -113,6 +113,12 @@ class Parser {
         // editor represents them with the minus sign (U+2212).
         return builders.char('\u2212');
       }
+      case '*': {
+        this.consume(); // '*'
+        // Typing `*` in the editor inserts a middle dot (U+00B7), and the
+        // printer prints that dot as `*`, so read it back as the same dot.
+        return builders.char('\u00b7');
+      }
       default: {
         this.consume();
         return builders.char(char);
