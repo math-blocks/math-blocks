@@ -13,7 +13,7 @@ a step-by-step solver and grader for algebra.
 
 ## Packages
 
-Each package's README covers it in more detail.
+Each package's README covers how to use it.
 
 ### Editing and rendering
 
@@ -40,34 +40,6 @@ Each package's README covers it in more detail.
 | ---------------------------------------- | --------------------------------------------------- |
 | [`@math-blocks/core`](packages/core)     | Utility functions and types shared by the packages. |
 | [`@math-blocks/parser`](packages/parser) | `parserFactory` for building TDOP/Pratt parsers.    |
-
-## Getting started
-
-```sh
-npm install @math-blocks/react @math-blocks/opentype @math-blocks/fonts @math-blocks/tex
-```
-
-Copy `node_modules/@math-blocks/fonts/subsets/` to a folder your app serves,
-such as `public/fonts/` (the [fonts README](packages/fonts/README.md) lists
-other options). Then load a font and render an editor:
-
-```tsx
-import { fromBaseUrl, getFontData, loadFontSubsets } from '@math-blocks/opentype';
-import { FontDataContext, MathEditor } from '@math-blocks/react';
-import { parse } from '@math-blocks/tex';
-import '@math-blocks/react/index.css';
-
-const font = await loadFontSubsets(['base'], fromBaseUrl('/fonts/stix-two-math'));
-const fontData = getFontData(font, 'stix-two-math');
-
-export function App() {
-  return (
-    <FontDataContext.Provider value={fontData}>
-      <MathEditor row={parse('\\frac{x}{2}+1=5')} readonly={false} />
-    </FontDataContext.Provider>
-  );
-}
-```
 
 ## Development
 

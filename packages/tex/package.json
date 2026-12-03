@@ -1,6 +1,7 @@
 {
     "name": "@math-blocks/tex",
     "version": "0.3.0",
+    "description": "Converts between TeX and math-blocks editor trees",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/math-blocks/math-blocks.git",

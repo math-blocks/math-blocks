@@ -1,6 +1,7 @@
 {
     "name": "@math-blocks/semantic",
     "version": "0.3.0",
+    "description": "Semantic AST for math expressions and equations",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/math-blocks/math-blocks.git",
