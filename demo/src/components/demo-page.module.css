@@ -135,6 +135,23 @@
   flex-grow: 1;
 }
 
+/* The icon link to the project's repository on GitHub. */
+.page .githubLink {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.page .githubLink:hover {
+  background: var(--chip);
+  color: var(--text);
+}
+
 /* Text only screen readers read, such as "(opens in a new tab)". */
 .visuallyHidden {
   position: absolute;
