@@ -6,6 +6,11 @@ import * as SelectionUtils from '../selection-utils';
 
 import type { State } from '../types';
 
+// Separators that end the numerator, along with operators and large
+// operators. They aren't operators, so `isOperator` doesn't include them: the
+// typesetter would put space on both sides of them.
+const SEPARATORS = [',', ';', ':'];
+
 export const frac = (state: State): State => {
   const { selection, row } = state;
   const { focus } = selection;
@@ -40,7 +45,10 @@ export const frac = (state: State): State => {
   while (focusRow?.type === 'row' && index >= 0) {
     const child = focusRow.children[index];
 
-    if (child.type === 'char' && isOperator(child)) {
+    if (
+      child.type === 'char' &&
+      (isOperator(child) || SEPARATORS.includes(child.value))
+    ) {
       break;
     }
 

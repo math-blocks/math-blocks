@@ -130,6 +130,67 @@ describe('frac', () => {
         SelectionUtils.makeSelection([0, 1, 0, 0], 0),
       );
     });
+
+    it.each([
+      ['\u00F7', '\\div'],
+      ['\u2213', '\\mp'],
+      ['\u2208', '\\in'],
+      ['\u2209', '\\notin'],
+      ['\u220B', '\\ni'],
+      ['\u2282', '\\subset'],
+      ['\u2283', '\\supset'],
+      ['\u2286', '\\subseteq'],
+      ['\u2287', '\\supseteq'],
+      ['\u2248', '\\approx'],
+      ['\u2261', '\\equiv'],
+      ['\u223C', '\\sim'],
+      [',', 'comma'],
+      [';', 'semicolon'],
+      [':', 'colon'],
+    ])('should stop at %s (%s)', (char) => {
+      // Arrange
+      const state: State = {
+        row: b.row([b.char('a'), b.char(char), b.char('b')]),
+        selection: SelectionUtils.makeSelection([], 3),
+        selecting: false,
+      };
+      const action: Action = { type: 'Fraction' };
+
+      // Act
+      const newState = reducer(state, action);
+
+      // Assert
+      expect(newState.row).toEqualEditorNode(
+        b.row([b.char('a'), b.char(char), b.frac([b.char('b')], [])]),
+      );
+      expect(newState.selection).toEqual(
+        SelectionUtils.makeSelection([2, 1], 0),
+      );
+    });
+
+    it('should stop at a comma inside parentheses', () => {
+      // Arrange
+      // `(a,b` with the cursor after `b`, as typed with an unclosed `(`.
+      const state: State = {
+        row: b.row([b.char('('), b.char('a'), b.char(','), b.char('b')]),
+        selection: SelectionUtils.makeSelection([], 4),
+        selecting: false,
+      };
+      const action: Action = { type: 'Fraction' };
+
+      // Act
+      const newState = reducer(state, action);
+
+      // Assert
+      expect(newState.row).toEqualEditorNode(
+        b.row([
+          b.char('('),
+          b.char('a'),
+          b.char(','),
+          b.frac([b.char('b')], []),
+        ]),
+      );
+    });
   });
 
   describe('with selection', () => {
