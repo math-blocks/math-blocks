@@ -205,7 +205,7 @@ export const Summation = ({ fontData }: FixtureProps): React.ReactElement => {
   const fontSize = 60;
   const math = row([
     limits(
-      glyph('\u03a3'),
+      glyph('\u2211'), // \sum
       [glyph('i'), glyph('='), glyph('0')],
       [glyph('\u221e')],
     ),
@@ -225,7 +225,7 @@ export const InlineSummation = ({
   const fontSize = 60;
   const math = row([
     limits(
-      glyph('\u03a3'),
+      glyph('\u2211'), // \sum
       [glyph('i'), glyph('='), glyph('0')],
       [glyph('\u221e')],
     ),

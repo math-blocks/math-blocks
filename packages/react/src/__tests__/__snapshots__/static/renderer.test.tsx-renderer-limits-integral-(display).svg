@@ -11,7 +11,7 @@
         <g transform="translate(0,98.778)" id="13">
             <g transform="translate(0,0)">
                 <g transform="translate(0,0)">
-                    <use aria-hidden="true" href="#mbR1-STIX2-131081" transform="translate(0,0) scale(0.06,-0.06)"></use>
+                    <use id="0" aria-hidden="true" href="#mbR1-STIX2-131081" transform="translate(0,0) scale(0.06,-0.06)"></use>
                     <g transform="translate(61.92,0)" id="3">
                         <g transform="translate(0,-71.94)" id="5">
                             <use id="2" aria-hidden="true" href="#mbR1-STIX2-92" transform="translate(0,0) scale(0.042,-0.042)"></use>
