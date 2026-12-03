@@ -1391,7 +1391,7 @@ test.describe('navigation', () => {
     );
 
     // The MathBlocks logo and name go home.
-    await page.getByRole('link', { name: 'MathBlocks' }).click();
+    await page.getByRole('link', { name: 'MathBlocks', exact: true }).click();
     await expect(
       page.getByRole('heading', {
         level: 1,
