@@ -408,6 +408,32 @@ test.describe('editor', () => {
     await expect(editor.locator('rect[fill="Highlight"]')).toHaveCount(1);
   };
 
+  test('the selection is hidden while the editor isn’t focused', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const editor = mathEditor(page);
+    await expect(editor.locator('use').first()).toBeAttached();
+    await selectFirstTwo(editor, page);
+
+    // Clicking an empty part of the page takes the focus, and the highlight
+    // goes. (The toolbars keep the focus in the editor on purpose.)
+    const viewport = page.viewportSize();
+    if (!viewport) {
+      throw new Error('no viewport');
+    }
+    await page.mouse.click(viewport.width - 5, viewport.height - 5);
+    await expect(editor.locator('input')).not.toBeFocused();
+    await expect(editor.locator('rect[fill="Highlight"]')).toHaveCount(0);
+
+    // The selection is kept: focusing the editor again, as tabbing into it
+    // would, shows it again.
+    await editor.locator('input').focus();
+    await expect(editor.locator('rect[fill="Highlight"]')).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+
   test('copying a selection puts its TeX on the clipboard', async ({
     page,
   }) => {
