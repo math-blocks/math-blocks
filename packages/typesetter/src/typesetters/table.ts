@@ -11,6 +11,9 @@ const DEFAULT_GUTTER_WIDTH = 50;
 // Every row is at least as tall and as deep as a strut, so that rows of short
 // cells, like x-height letters, are spaced one baseline skip apart instead of
 // touching. These are plain TeX's \strut, 8.5pt and 3.5pt at 10pt, in ems.
+// The OpenType MATH table has no constants for spacing table rows, and the
+// spec leaves it to the layout engine, so these and LINE_SKIP come from TeX.
+// See https://learn.microsoft.com/en-us/typography/opentype/spec/math.
 // They don't depend on the render mode, so a table has the same rows in
 // `MathRenderer` as in `MathEditor`.
 const STRUT_HEIGHT = 0.85;
