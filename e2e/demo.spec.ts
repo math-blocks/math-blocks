@@ -1391,7 +1391,7 @@ test.describe('navigation', () => {
     );
 
     // The MathBlocks logo and name go home.
-    await page.getByRole('link', { name: 'MathBlocks' }).click();
+    await page.getByRole('link', { name: 'MathBlocks', exact: true }).click();
     await expect(
       page.getByRole('heading', {
         level: 1,
@@ -1399,6 +1399,22 @@ test.describe('navigation', () => {
       }),
     ).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test('every demo page links to the repository on GitHub', async ({
+    page,
+  }) => {
+    for (const path of ['/', '/editor', '/parser']) {
+      await page.goto(`#${path}`);
+      const link = page.getByRole('link', {
+        name: 'MathBlocks on GitHub (opens in a new tab)',
+      });
+      await expect(link).toHaveAttribute(
+        'href',
+        'https://github.com/math-blocks/math-blocks',
+      );
+      await expect(link).toHaveAttribute('target', '_blank');
+    }
   });
 
   test('the editor playground has no table of contents', async ({ page }) => {

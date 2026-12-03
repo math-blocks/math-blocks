@@ -78,4 +78,7 @@ export const DOCS_LINK: ExternalLink = {
   label: 'API documentation',
 };
 
+// The project's repository, linked from the header of every demo page.
+export const GITHUB_URL = 'https://github.com/math-blocks/math-blocks';
+
 export const EXTERNAL_LINKS: readonly ExternalLink[] = [EDITOR_LINK, DOCS_LINK];
