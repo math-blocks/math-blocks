@@ -18,13 +18,18 @@ for (const [key, value] of Object.entries(macros)) {
 const printTable = (
   node: types.CharTable,
   printNode: (node: types.CharNode) => string,
+  printDelimiter: (delim: types.CharAtom) => string,
 ): string => {
   const rows: string[] = [];
   for (let i = 0; i < node.rowCount; i++) {
     const cells: string[] = [];
     for (let j = 0; j < node.colCount; j++) {
       const cell = node.children[i * node.colCount + j];
-      cells.push(cell ? printNode(cell) : '');
+      const tex = cell ? printNode(cell) : '';
+      // With one column, an empty last cell would leave a `\\` right before
+      // `\end`, which ends the last row instead of starting an empty one.
+      const isLast = i === node.rowCount - 1 && node.colCount === 1;
+      cells.push(tex === '' && isLast && i > 0 ? '{}' : tex);
     }
     rows.push(cells.join('&'));
   }
@@ -41,8 +46,8 @@ const printTable = (
     return `\\begin{${name}}${body}\\end{${name}}`;
   }
   // Only a table with delimiters gets here, since `matrix` has none.
-  const left = delimiters?.left.value ?? '.';
-  const right = delimiters?.right.value ?? '.';
+  const left = delimiters ? printDelimiter(delimiters.left) : '.';
+  const right = delimiters ? printDelimiter(delimiters.right) : '.';
   return `\\left${left}\\begin{matrix}${body}\\end{matrix}\\right${right}`;
 };
 
@@ -53,6 +58,11 @@ type Options = {
 };
 
 export const print = (node: types.CharNode, options: Options = {}): string => {
+  // A delimiter after `\\left` or `\\right`, e.g. `\\{` or `\\|` for a double
+  // bar.
+  const printDelimiter = (delim: types.CharAtom): string =>
+    delim.value === '\u2016' ? '\\|' : _print(delim);
+
   const _print = (node: types.CharNode): string => {
     switch (node.type) {
       case 'char': {
@@ -90,10 +100,10 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
       case NodeType.Delimited: {
         const left = options.simpleDelimiters
           ? _print(node.leftDelim)
-          : `\\left${_print(node.leftDelim)}`;
+          : `\\left${printDelimiter(node.leftDelim)}`;
         const right = options.simpleDelimiters
           ? _print(node.rightDelim)
-          : `\\right${_print(node.rightDelim)}`;
+          : `\\right${printDelimiter(node.rightDelim)}`;
         const inner = _print(node.children[0]);
         return `${left}${inner}${right}`;
       }
@@ -106,7 +116,7 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         return node.children[0].children.map(_print).join('');
       }
       case NodeType.Table: {
-        return printTable(node, _print);
+        return printTable(node, _print, printDelimiter);
       }
       case NodeType.SubSup: {
         const [sub, sup] = node.children;

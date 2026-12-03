@@ -160,6 +160,22 @@ class Parser {
     return null;
   }
 
+  /**
+   * Parses the delimiter after `\\left` or `\\right`: a char such as `(`, or
+   * `\\{`, `\\}` or `\\|`, which is a double bar.
+   */
+  parseDelimiter(): string {
+    if (this.peek() === '\\') {
+      this.consume(); // '\\'
+      const char = this.peek();
+      this.consume(); // char
+      return char === '|' ? '\u2016' : char;
+    }
+    const char = this.peek();
+    this.consume(); // char
+    return char;
+  }
+
   parseIdentifier(): string {
     let ident = '';
     while (this.index < this.input.length) {
@@ -199,8 +215,7 @@ class Parser {
       }
       case 'left': {
         // TODO: check if it's a valid delimiter
-        const leftDelim = this.peek();
-        this.consume(); // left delimiter
+        const leftDelim = this.parseDelimiter();
         const [inner, rightDelim] = this.parseRow(['right']);
         if (!rightDelim) {
           throw new Error('no right delimiter');
@@ -238,6 +253,13 @@ class Parser {
 
         while (terminator !== 'end' && this.index < this.input.length) {
           [cell, terminator] = this.parseRow(['&', '\\', 'end']);
+          // An empty cell can be written as `{}`, e.g. at the bottom of a
+          // one-column matrix, where nothing at all would read as a `\\`
+          // that ends the last row.
+          const isEmptyGroup =
+            cell.children.length === 1 &&
+            cell.children[0].type === 'row' &&
+            cell.children[0].children.length === 0;
           if (
             terminator === 'end' &&
             rowCount > 0 &&
@@ -247,6 +269,9 @@ class Parser {
             // A `\\` right before `\end` ends the last row rather than
             // starting a new one, as it does in TeX.
             break;
+          }
+          if (isEmptyGroup) {
+            cell = builders.row([]);
           }
           if (terminator === '&') {
             currentCol += 1;
@@ -343,8 +368,7 @@ class Parser {
           this.lastTerminator = name;
           if (name === 'right') {
             // TODO: check if it's a valid delimiter
-            const rightDelim = this.input[this.index];
-            this.consume(); // right delimiter
+            const rightDelim = this.parseDelimiter();
             return [builders.row(nodes), rightDelim];
           } else if (name === 'end' || name === '\\') {
             return [builders.row(nodes), name];

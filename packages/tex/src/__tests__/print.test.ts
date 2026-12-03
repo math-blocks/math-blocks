@@ -232,7 +232,7 @@ const strip = (node: types.CharNode): unknown =>
 
 describe('matrices', () => {
   const { row, char, matrix } = builders;
-  const cells = (...values: string[]) =>
+  const cells = (...values: string[]): types.CharRow[] =>
     values.map((value) => row([...value].map((c) => char(c))));
 
   // Each kind of matrix, by its delimiters, and the environment it prints as.
@@ -325,5 +325,77 @@ describe('matrices', () => {
     expect(print(row([node]))).toBe(
       '\\left[\\begin{matrix}a&b\\end{matrix}\\right)',
     );
+  });
+
+  test('braces and double bars that no environment has are escaped', () => {
+    const node = matrix(cells('a', 'b'), 2, 1, {
+      left: char('{'),
+      right: char('\u2016'),
+    });
+    const tex = print(row([node]));
+
+    expect(tex).toBe('\\left\\{\\begin{matrix}a&b\\end{matrix}\\right\\|');
+    expect(strip(parse(tex))).toEqual(
+      strip(
+        row([
+          builders.delimited(
+            [matrix(cells('a', 'b'), 2, 1)],
+            char('{'),
+            char('\u2016'),
+          ),
+        ]),
+      ),
+    );
+  });
+
+  test.each([
+    ['an empty', row([])],
+    ['a missing', null],
+  ])('a one-column matrix with %s last cell keeps its last row', (_, last) => {
+    const node = matrix([row([char('a')]), last], 1, 2, {
+      left: char('('),
+      right: char(')'),
+    });
+    const tex = print(row([node]));
+
+    expect(tex).toBe('\\begin{pmatrix}a\\\\{}\\end{pmatrix}');
+    expect(strip(parse(tex))).toEqual(
+      strip(
+        row([
+          matrix([row([char('a')]), row([])], 1, 2, {
+            left: char('('),
+            right: char(')'),
+          }),
+        ]),
+      ),
+    );
+  });
+
+  test('a one-column matrix with an empty cell above the last', () => {
+    const node = matrix([row([]), row([char('a')])], 1, 2);
+    const tex = print(row([node]));
+
+    expect(tex).toBe('\\begin{matrix}\\\\a\\end{matrix}');
+    expect(strip(parse(tex))).toEqual(strip(row([node])));
+  });
+});
+
+describe('delimiters', () => {
+  test.each([
+    ['{', '}', '\\left\\{x\\right\\}'],
+    ['\u2016', '\u2016', '\\left\\|x\\right\\|'],
+    ['(', ')', '\\left(x\\right)'],
+  ])('%s%s prints and parses back', (left, right, expected) => {
+    const node = builders.row([
+      builders.delimited(
+        [builders.char('x')],
+        builders.char(left),
+        builders.char(right),
+      ),
+    ]);
+    const tex = print(node);
+
+    expect(tex).toBe(expected);
+    expect(strip(parse(tex))).toEqual(strip(node));
   });
 });
