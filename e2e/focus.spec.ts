@@ -84,6 +84,51 @@ test('clicking another editor moves focus to it', async ({ page }) => {
   await expectNotFocused(second);
 });
 
+// The press collapses the selection, which takes away the highlight under the
+// pointer. Chromium then fires no click, so focusing has to happen on the
+// press, not the click.
+test('clicking highlighted math focuses the editor', async ({ page }) => {
+  await first.click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Shift+ArrowRight');
+  // The highlight behind the selected glyphs.
+  const highlight = first.locator('svg rect:not([class])').first();
+  await expect(highlight).toBeAttached();
+
+  await second.click();
+  await expectFocused(second);
+  await expect(highlight).toBeAttached();
+
+  // The glyphs are drawn over the highlight, and they're still there after
+  // the press, so a click on one of them does fire. Press on a bit of the
+  // highlight that no glyph covers.
+  const point = await highlight.evaluate((rect) => {
+    const box = rect.getBoundingClientRect();
+    for (let y = box.top + 1; y < box.bottom; y += 2) {
+      for (let x = box.left + 1; x < box.right; x += 2) {
+        if (document.elementFromPoint(x, y) === rect) {
+          return { x, y };
+        }
+      }
+    }
+    return null;
+  });
+  if (!point) {
+    throw new Error('the glyphs cover the whole highlight');
+  }
+  await page.mouse.click(point.x, point.y);
+  await expectFocused(first);
+  await expectNotFocused(second);
+
+  const firstBefore = await glyphCount(first);
+  const secondBefore = await glyphCount(second);
+  await page.keyboard.type('+1');
+
+  await expect.poll(() => glyphCount(first)).toBe(firstBefore + 2);
+  expect(await glyphCount(second)).toBe(secondBefore);
+});
+
 test('clicking outside the editors blurs them, and typing changes neither', async ({
   page,
 }) => {
