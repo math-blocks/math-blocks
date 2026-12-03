@@ -1344,7 +1344,15 @@ test.describe('dragging to select in a math field', () => {
     const errors = watchErrors(page);
     const { field, math } = await fillRoots(page);
 
-    await page.keyboard.press('Control+a');
+    // The editor's Mod is Cmd when the browser says it's on a Mac, as the
+    // WebKit project's Desktop Safari user agent does on Linux. See the undo
+    // test above.
+    const mod = (await page.evaluate(() =>
+      /mac/i.test(navigator.platform + navigator.userAgent),
+    ))
+      ? 'Meta'
+      : 'Control';
+    await page.keyboard.press(`${mod}+a`);
     // On the math, where a left click would move the cursor.
     await page.mouse.click(math.x + math.width / 2, math.y + math.height / 2, {
       button: 'right',
