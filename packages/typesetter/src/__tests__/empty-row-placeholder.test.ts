@@ -5,13 +5,13 @@ import path from 'path';
 import { Blob } from 'buffer';
 
 import * as Editor from '@math-blocks/editor';
-import { getFontData, parse } from '@math-blocks/opentype';
+import { GlyphNotFoundError, getFontData, parse } from '@math-blocks/opentype';
 
 import { typeset } from '../typeset';
 import { findIntersections } from '../scene-graph';
 import { MathStyle, RenderMode } from '../enums';
 
-import type { FontData } from '@math-blocks/opentype';
+import type { Font, FontData } from '@math-blocks/opentype';
 import type { Context } from '../types';
 import type { Options } from '../typeset';
 import type { Node as SceneNode, Rect, Scene } from '../scene-graph';
@@ -115,6 +115,42 @@ describe('empty row placeholders', () => {
     expect(
       widthOf(b.row([b.frac([], [])]), { emptyRowPlaceholders: false }),
     ).toBeCloseTo(32 + 2 * endPadding);
+  });
+
+  // STIX Two Math with getGlyphID replaced, e.g. to act as a font without a
+  // "0".
+  const withGetGlyphID = (getGlyphID: Font['getGlyphID']): FontData => {
+    const fontData = fonts['STIX2Math.otf'];
+    const font: Font = Object.create(fontData.font, {
+      getGlyphID: { value: getGlyphID },
+    });
+    return { ...fontData, font };
+  };
+
+  test('a font without a "0" gets a placeholder half an em wide', () => {
+    const { font } = fonts['STIX2Math.otf'];
+    const fontData = withGetGlyphID((char) => {
+      if (char === '0') {
+        throw new GlyphNotFoundError('0'.codePointAt(0) ?? 0);
+      }
+      return font.getGlyphID(char);
+    });
+    const [placeholder] = placeholdersOf(
+      render(b.row([b.frac([], [])]), { fontData }, {}),
+    );
+    // Half an em plus its padding of 0.03em on each side, at 64px.
+    expect(placeholder.width).toBeCloseTo((0.5 + 0.06) * 64);
+    // From 0.015em below the baseline to 0.68em above it, plus the padding.
+    expect(placeholder.height).toBeCloseTo((0.68 + 0.015 + 0.06) * 64);
+  });
+
+  test('other errors from looking up the "0" are thrown', () => {
+    const fontData = withGetGlyphID(() => {
+      throw new Error('broken font');
+    });
+    expect(() => render(b.row([b.frac([], [])]), { fontData })).toThrow(
+      'broken font',
+    );
   });
 
   test('the top-level row never gets one', () => {
