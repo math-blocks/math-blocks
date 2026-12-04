@@ -30,6 +30,22 @@
 - Each PR's diff and description cover only its own changes, and it adds changesets only for its own changes.
 - When a lower branch changes (a review fix, or `main` merged in), merge it into each branch above it, in order, and run the checks on each before pushing. Merge instead of rebasing, so updating the stack never needs a force-push.
 
+## Tests
+
+- Test behaviour at the lowest level that can see it:
+  - Pure logic, like the reducer, parser, solver and typesetter, gets Vitest unit tests next to the code.
+  - Components get React Testing Library tests in `packages/react/src/__tests__/`. That covers keyboard shortcuts, clicks, focus, the keypad, copying and pasting through `ClipboardEvent`, the selection model, and props and data attributes.
+  - Layout gets SVG snapshot tests (`renderer.test.tsx`).
+- Add an e2e test in `e2e/` only when the behaviour needs a real browser, which jsdom can't fake:
+  - **Real layout and hit-testing:** measured bounding boxes, scrolling, a drag over glyphs at real coordinates, or `elementFromPoint`.
+  - **Native text selection** across HTML and SVG: `caretPositionFromPoint`, the page's selection highlight, or `::selection` colours read from the browser.
+  - **The system clipboard:** a copy that's pasted into another field, or into another editor.
+  - **Fonts and network:** font subsets loading, or a failed load.
+  - **Cross-browser differences,** such as WebKit's Mac user agent changing the editor's Mod key.
+  - **The demo app's own wiring,** such as routing, the table of contents, page controls, and logic that lives only in a demo page.
+- Before adding an e2e test, check whether a unit or React Testing Library test already covers the behaviour. If it does, don't add the e2e test. If the only gap is a real browser, add one e2e test for that gap, not one for each case.
+- Keep e2e tests to a smoke test per real-browser path. Leave the edge cases to the unit and component tests.
+
 ## Screenshots and videos
 
 - Attach screenshots and videos to the PR or issue they're for with `gh`'s `--attach` option, which needs `gh` 2.99.0 or later. Attachments are stored by GitHub, not in the repo. Post them in the chat too.
