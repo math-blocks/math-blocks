@@ -299,7 +299,7 @@ describe('copying from a MathRenderer', () => {
 
   const drag = (svg: Element, fromX: number, toX: number): void => {
     fireEvent.mouseDown(svg, { clientX: fromX, clientY: 30 });
-    fireEvent.mouseMove(window, { clientX: toX, clientY: 30 });
+    fireEvent.mouseMove(window, { buttons: 1, clientX: toX, clientY: 30 });
     fireEvent.mouseUp(window);
   };
 

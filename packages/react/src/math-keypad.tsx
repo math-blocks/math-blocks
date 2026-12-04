@@ -233,9 +233,8 @@ const PALETTES: readonly Palette[] = [
           {
             name: 'Limit',
             content: <MathLabel text="lim" />,
-            // "lim" followed by an empty subscript, as one undo step.
-            press: (e) =>
-              e.apply([...Editor.textToActions('lim'), { type: 'Subscript' }]),
+            // lim with the cursor in its lower limit, as typing `\lim ` does.
+            press: (e) => e.apply(Editor.textToActions('\\lim ')),
           },
         ],
       },

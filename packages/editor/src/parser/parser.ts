@@ -286,7 +286,7 @@ const parseLimit = (
   loc: SourceLocation,
 ): Semantic.types.Node => {
   const format = "of the form 'x\u2192a'";
-  if (!lower || upper) {
+  if (!lower || lower.children.length === 0 || upper) {
     throw new Error(`'lim' needs a subscript ${format}`);
   }
   const [bvarToken, arrow, ...rest] = lower.children;

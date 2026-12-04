@@ -55,6 +55,14 @@ export const isEqual = (
     }
 
     return true;
+  } else if (a.type === 'limits' && b.type === 'limits') {
+    const [aLower, aUpper] = a.children;
+    const [bLower, bUpper] = b.children;
+    return (
+      isEqual(a.inner, b.inner) &&
+      isEqual(aLower, bLower) &&
+      isEqual(aUpper, bUpper)
+    );
   } else if (a.type === 'row' && b.type === 'row') {
     if (a.children.length !== b.children.length) {
       return false;
@@ -256,14 +264,26 @@ export const isOperator = (atom: types.CharAtom): boolean => {
     '+',
     '\u2212', // \minus
     '\u00B1', // \pm
+    '\u2213', // \mp
     '\u00D7', // \times
     '\u22C5', // \cdot
+    '\u00F7', // \div
     '=',
     '<',
     '>',
     '\u2260', // \neq
     '\u2265', // \geq
     '\u2264', // \leq
+    '\u2208', // \in
+    '\u2209', // \notin
+    '\u220B', // \ni
+    '\u2282', // \subset
+    '\u2283', // \supset
+    '\u2286', // \subseteq
+    '\u2287', // \supseteq
+    '\u2248', // \approx
+    '\u2261', // \equiv
+    '\u223C', // \sim
   ];
 
   if (operators.includes(char)) {

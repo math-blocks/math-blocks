@@ -136,7 +136,7 @@ describe('MathKeypad', () => {
     expect(handle.insert).toHaveBeenCalledWith(char);
   });
 
-  test('the limit key inserts lim with a subscript, in one step', async () => {
+  test('the limit key inserts lim with its lower limit, in one step', async () => {
     const { ref, handle } = fakeEditor();
     render(<MathKeypad editor={ref} />);
 
@@ -144,10 +144,7 @@ describe('MathKeypad', () => {
     await userEvent.click(key('Limit'));
 
     expect(handle.apply).toHaveBeenCalledTimes(1);
-    expect(handle.apply).toHaveBeenCalledWith([
-      ...Editor.textToActions('lim'),
-      { type: 'Subscript' },
-    ]);
+    expect(handle.apply).toHaveBeenCalledWith(Editor.textToActions('\\lim '));
   });
 
   test.each([

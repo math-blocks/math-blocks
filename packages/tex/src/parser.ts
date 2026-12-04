@@ -329,6 +329,9 @@ class Parser {
             name,
           );
         }
+        if (BIG_OPERATORS.includes(name)) {
+          return this.parseBigOperator(name);
+        }
         if (macros[name]) {
           return builders.char(macros[name]);
         }
@@ -343,6 +346,39 @@ class Parser {
         }
         throw new Error(`unknown command: ${name}`);
     }
+  }
+
+  /**
+   * Parses a big operator, such as `\\sum`, and the `_` and `^` after it into
+   * a 'limits' node, which is what the editor inserts for `\\sum`.  The
+   * limits can come in either order, and either can be left out.
+   */
+  parseBigOperator(name: string): types.CharLimits {
+    let lower: types.CharNode[] | undefined;
+    let upper: types.CharNode[] | undefined;
+    for (;;) {
+      while (this.peek() === ' ') {
+        this.consume();
+      }
+      if (this.peek() === '_' && !lower) {
+        this.consume(); // '_'
+        lower = this.parseScript();
+      } else if (this.peek() === '^' && !upper) {
+        this.consume(); // '^'
+        upper = this.parseScript();
+      } else {
+        break;
+      }
+    }
+    // `lim` is a row of the letters l, i and m, and it only has an upper
+    // limit when one is written.
+    return name === 'lim'
+      ? builders.limits(
+          builders.row([...'lim'].map((char) => builders.char(char))),
+          lower ?? [],
+          upper,
+        )
+      : builders.limits(builders.char(macros[name]), lower ?? [], upper ?? []);
   }
 
   // TODO: ensure there are no unclosed braces
@@ -418,6 +454,10 @@ class Parser {
     return [builders.row(nodes), undefined];
   }
 }
+
+// The commands for big operators, which become a 'limits' node with the
+// limits written after them.  The editor inserts the same node for them.
+const BIG_OPERATORS = ['sum', 'prod', 'int', 'lim'];
 
 type Terminator = '&' | '\\' | '}' | ']' | ')' | '|' | 'right' | 'end';
 

@@ -141,7 +141,7 @@ const linear = row([
 const drag = (container: HTMLElement, fromX: number, toX: number): void => {
   const editor = container.querySelector('[role="textbox"]') as Element;
   fireEvent.mouseDown(editor, { clientX: fromX, clientY: 30 });
-  fireEvent.mouseMove(editor, { clientX: toX, clientY: 30 });
+  fireEvent.mouseMove(editor, { buttons: 1, clientX: toX, clientY: 30 });
   fireEvent.mouseUp(editor);
 };
 

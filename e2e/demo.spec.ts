@@ -430,6 +430,90 @@ test.describe('editor', () => {
     expect(errors).toEqual([]);
   });
 
+  test('/ after a sum only takes the summand as the numerator', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const editor = mathEditor(page);
+    await expect(editor.locator('use').first()).toBeAttached();
+    const field = await addPasteField(page);
+    // See 'Mod+Z undoes typing and Mod+Shift+Z redoes it' for why this isn't
+    // ControlOrMeta.
+    const mod = (await page.evaluate(() =>
+      /mac/i.test(navigator.platform + navigator.userAgent),
+    ))
+      ? 'Meta'
+      : 'Control';
+
+    await editor.click();
+    await page.keyboard.press(`${mod}+a`);
+    await page.keyboard.press('Backspace');
+    // \sum_{i=0}^{\infty}1, typed the way a user would, then / and 2.
+    await page.keyboard.type('\\sum i=0');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('\\infty ');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('1/2');
+
+    // Copy all of it as TeX and paste it into the text area.
+    await page.keyboard.press(`${mod}+a`);
+    await page.keyboard.press('ControlOrMeta+c');
+    await field.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect(field).toHaveValue('\\sum_{i=0}^{\\infty}\\frac{1}{2}');
+    expect(errors).toEqual([]);
+  });
+
+  test('\\sum is drawn large, with its limits above and below it', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const editor = mathEditor(page);
+    await expect(editor.locator('use').first()).toBeAttached();
+    const field = await addPasteField(page);
+    // See 'Mod+Z undoes typing and Mod+Shift+Z redoes it' for why this isn't
+    // ControlOrMeta.
+    const mod = (await page.evaluate(() =>
+      /mac/i.test(navigator.platform + navigator.userAgent),
+    ))
+      ? 'Meta'
+      : 'Control';
+
+    await editor.click();
+    await page.keyboard.press(`${mod}+a`);
+    await page.keyboard.press('Backspace');
+    // \sum puts the cursor in the lower limit, and → goes on to the upper
+    // limit and then out of the sum.
+    await page.keyboard.type('\\sum i=0');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('n');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('i');
+
+    // Each glyph is a <use>. The ∑ is the tallest, and in the editor's display
+    // style the n of the upper limit is wholly above it and the glyphs of the
+    // lower limit wholly below it.
+    await expect(editor.locator('use')).toHaveCount(6);
+    const boxes = await editor
+      .locator('use')
+      .evaluateAll((uses) =>
+        uses.map((use) => use.getBoundingClientRect().toJSON() as DOMRect),
+      );
+    const sigma = boxes.reduce((a, b) => (b.height > a.height ? b : a));
+    expect(boxes.filter((box) => box.bottom <= sigma.top)).toHaveLength(1);
+    expect(boxes.filter((box) => box.top >= sigma.bottom)).toHaveLength(3);
+
+    // It copies as the same TeX that \sum_{i=0}^{n} is.
+    await page.keyboard.press(`${mod}+a`);
+    await page.keyboard.press('ControlOrMeta+c');
+    await field.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect(field).toHaveValue('\\sum_{i=0}^{n}i');
+    expect(errors).toEqual([]);
+  });
+
   test('cutting a selection copies it and deletes it', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/editor');
@@ -1296,6 +1380,122 @@ test.describe('math fields', () => {
     await page.getByRole('heading', { name: 'Field reference' }).click();
     await expect(message).toHaveCount(2);
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe('dragging to select in a math field', () => {
+  // Types math into the Roots field and returns where its math is drawn. A
+  // drag that selects all of it is checked by deleting the selection, which
+  // leaves the field empty.
+  const fillRoots = async (
+    page: Page,
+  ): Promise<{
+    field: ReturnType<typeof mathField>;
+    math: { x: number; y: number; width: number; height: number };
+    box: { x: number; y: number; width: number; height: number };
+  }> => {
+    await page.goto('#/math-fields');
+    const field = mathField(page, 'Roots');
+    await field.textbox.click();
+    await page.keyboard.type('123456');
+    const math = await field.textbox.locator('svg').first().boundingBox();
+    const box = await field.box.boundingBox();
+    expect(math).not.toBeNull();
+    expect(box).not.toBeNull();
+    return { field, math: math!, box: box! };
+  };
+
+  test('letting go outside the field ends the drag', async ({ page }) => {
+    const errors = watchErrors(page);
+    const { field, math, box } = await fillRoots(page);
+    const y = math.y + math.height / 2;
+
+    // From the start of the math to well past the field's right edge, where
+    // the button comes up.
+    await page.mouse.move(math.x + 2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width + 80, y, { steps: 8 });
+    await page.mouse.up();
+    // Coming back over the math with the button up leaves the selection be.
+    await page.mouse.move(math.x + math.width / 2, y, { steps: 8 });
+
+    await page.keyboard.press('Backspace');
+    await expect(field.box).toHaveAttribute('data-empty', '');
+    expect(errors).toEqual([]);
+  });
+
+  test('a right-click keeps the selection', async ({ page }) => {
+    const errors = watchErrors(page);
+    const { field, math } = await fillRoots(page);
+
+    // The editor's Mod is Cmd when the browser says it's on a Mac, as the
+    // WebKit project's Desktop Safari user agent does on Linux. See the undo
+    // test above.
+    const mod = (await page.evaluate(() =>
+      /mac/i.test(navigator.platform + navigator.userAgent),
+    ))
+      ? 'Meta'
+      : 'Control';
+    await page.keyboard.press(`${mod}+a`);
+    // On the math, where a left click would move the cursor.
+    await page.mouse.click(math.x + math.width / 2, math.y + math.height / 2, {
+      button: 'right',
+    });
+    await page.keyboard.press('Escape');
+
+    await page.keyboard.press('Backspace');
+    await expect(field.box).toHaveAttribute('data-empty', '');
+    expect(errors).toEqual([]);
+  });
+
+  test('dragging from the padding into the math selects', async ({ page }) => {
+    const errors = watchErrors(page);
+    const { field, math, box } = await fillRoots(page);
+    const y = math.y + math.height / 2;
+
+    // From the padding at the field's right end, across all of the math.
+    await page.mouse.move(box.x + box.width - 6, y);
+    await page.mouse.down();
+    await page.mouse.move(math.x + 1, y, { steps: 8 });
+    await page.mouse.up();
+
+    await page.keyboard.press('Backspace');
+    await expect(field.box).toHaveAttribute('data-empty', '');
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('the mouse cursor over math fields', () => {
+  // The cursor CSS gives the element under the middle of `locator`.
+  const cursorOver = async (locator: Locator): Promise<string> => {
+    await locator.scrollIntoViewIfNeeded();
+    return locator.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const under = document.elementFromPoint(
+        bounds.left + bounds.width / 2,
+        bounds.top + bounds.height / 2,
+      );
+      return under ? getComputedStyle(under).cursor : 'none';
+    });
+  };
+
+  test('is a text cursor over an editor', async ({ page }) => {
+    await page.goto('#/editor');
+    const editor = page
+      .getByRole('textbox')
+      .filter({ has: page.locator('svg') })
+      .first();
+    expect(await cursorOver(editor.locator('svg').first())).toBe('text');
+  });
+
+  test("follows a math field's state", async ({ page }) => {
+    await page.goto('#/math-fields');
+    const math = (name: string): Locator =>
+      mathField(page, name).textbox.locator('svg').first();
+    expect(await cursorOver(math('Filled'))).toBe('text');
+    // Its math can still be selected and copied.
+    expect(await cursorOver(math('Read-only'))).toBe('text');
+    expect(await cursorOver(math('Disabled'))).toBe('not-allowed');
   });
 });
 

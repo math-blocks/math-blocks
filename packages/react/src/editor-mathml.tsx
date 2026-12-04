@@ -344,8 +344,44 @@ const printNode = (node: Node): React.ReactElement => {
       );
     }
     case NodeType.Limits: {
-      const [lower, upper] = node.children;
-      const inner = printNode(node.inner);
+      const [lower, maybeUpper] = node.children;
+      // An empty upper limit, such as the one `\sum_{i}` has, is left out.
+      const upper = maybeUpper?.children.length ? maybeUpper : null;
+      // A named operator, such as lim, is a row of its letters. As the base of
+      // a limits node it's an <mo>, as TeX-to-MathML converters print it, so
+      // screen readers recognise "the limit as x approaches 0". An <mi> base
+      // isn't read as an operator with limits. A crossed-out (\cancel) lim
+      // keeps its <mi>, inside the <menclose> that crosses it out.
+      const letters =
+        node.inner.type === NodeType.Row ? node.inner.children : [];
+      const name =
+        letters.length > 0 &&
+        letters.every(
+          (child) => child.type === 'char' && child.style.cancel === undefined,
+        )
+          ? namedOperatorAt(letters, 0)
+          : undefined;
+      const inner =
+        name?.length === letters.length ? (
+          <mo>{name}</mo>
+        ) : (
+          printNode(node.inner)
+        );
+      // An integral's limits go beside it, as the typesetter draws them.
+      if (node.inner.type === 'char' && node.inner.value === '\u222B') {
+        return upper ? (
+          <msubsup>
+            {inner}
+            {printRow(lower)}
+            {printRow(upper)}
+          </msubsup>
+        ) : (
+          <msub>
+            {inner}
+            {printRow(lower)}
+          </msub>
+        );
+      }
       if (upper) {
         return (
           <munderover>
