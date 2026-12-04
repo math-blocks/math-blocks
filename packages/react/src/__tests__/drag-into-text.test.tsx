@@ -123,7 +123,7 @@ test('dragging to the right into text selects from before the math', () => {
   caretAt(textIn(container, 'for x.'), 3);
 
   fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
-  fireEvent.mouseMove(window, { clientX: 5000, clientY: 30 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 5000, clientY: 30 });
   selectionChanged();
   fireEvent.mouseUp(window);
 
@@ -138,8 +138,8 @@ test('once the text selection goes, nothing in the math is left selected', () =>
   caretAt(textIn(container, 'for x.'), 3);
   // Select part of the math first, then carry on into the text.
   fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
-  fireEvent.mouseMove(window, { clientX: 257, clientY: 30 });
-  fireEvent.mouseMove(window, { clientX: 5000, clientY: 30 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 257, clientY: 30 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 5000, clientY: 30 });
   selectionChanged();
   fireEvent.mouseUp(window);
 
@@ -159,7 +159,7 @@ test('dragging below the math counts as after it', () => {
   caretAt(textIn(container, 'for x.'), 3);
 
   fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
-  fireEvent.mouseMove(window, { clientX: 67, clientY: 5000 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 67, clientY: 5000 });
   fireEvent.mouseUp(window);
 
   expect(copyText()).toBe('$$2x+5=10$$ for');
@@ -174,7 +174,7 @@ test('dragging to the right into text selects from inside the SVG', () => {
   caretAt(textIn(container, 'for x.'), 3);
 
   fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
-  fireEvent.mouseMove(window, { clientX: 5000, clientY: 30 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 5000, clientY: 30 });
   fireEvent.mouseUp(window);
 
   const selection = document.getSelection();
@@ -189,7 +189,7 @@ test('dragging to the left into text selects from after the math', () => {
   caretAt(textIn(container, 'Solve'), 2);
 
   fireEvent.mouseDown(svg, { clientX: 257, clientY: 30 });
-  fireEvent.mouseMove(window, { clientX: -50, clientY: 30 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: -50, clientY: 30 });
   fireEvent.mouseUp(window);
 
   const selection = document.getSelection();
@@ -209,7 +209,7 @@ test('dragging above the math counts as before it', () => {
   caretAt(textIn(container, 'Solve'), 2);
 
   fireEvent.mouseDown(svg, { clientX: 257, clientY: 30 });
-  fireEvent.mouseMove(window, { clientX: 257, clientY: -50 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 257, clientY: -50 });
   fireEvent.mouseUp(window);
 
   expect(copyText()).toBe('lve $$2x+5=10$$');
@@ -234,7 +234,7 @@ test('uses caretRangeFromPoint where caretPositionFromPoint is missing', () => {
   caretAt(textIn(container, 'for x.'), 3, 'range');
 
   fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
-  fireEvent.mouseMove(window, { clientX: 5000, clientY: 30 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 5000, clientY: 30 });
   fireEvent.mouseUp(window);
 
   expect(copyText()).toBe('$$2x+5=10$$ for');
@@ -246,7 +246,7 @@ test('without text under the mouse, it keeps selecting inside the math', () => {
   stubs.caretPositionFromPoint = () => null;
 
   fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
-  fireEvent.mouseMove(window, { clientX: 5000, clientY: 30 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 5000, clientY: 30 });
   fireEvent.mouseUp(window);
 
   expect(document.getSelection()?.rangeCount).toBe(0);
@@ -261,7 +261,7 @@ test('a caret inside the math itself is ignored', () => {
   caretAt(mathText, 0);
 
   fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
-  fireEvent.mouseMove(window, { clientX: 5000, clientY: 30 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 5000, clientY: 30 });
   fireEvent.mouseUp(window);
 
   expect(document.getSelection()?.rangeCount).toBe(0);
@@ -273,9 +273,9 @@ test('coming back over the math selects inside it again', () => {
   caretAt(textIn(container, 'for x.'), 3);
 
   fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
-  fireEvent.mouseMove(window, { clientX: 5000, clientY: 30 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 5000, clientY: 30 });
   selectionChanged();
-  fireEvent.mouseMove(window, { clientX: 257, clientY: 30 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 257, clientY: 30 });
   selectionChanged();
   fireEvent.mouseUp(window);
 
@@ -287,7 +287,7 @@ test('a text selection made another way clears the selection in the math', () =>
   const container = renderPage();
   const svg = container.querySelector('svg') as SVGSVGElement;
   fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
-  fireEvent.mouseMove(window, { clientX: 257, clientY: 30 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 257, clientY: 30 });
   fireEvent.mouseUp(window);
   expect(highlighted(container)).toBe(true);
 

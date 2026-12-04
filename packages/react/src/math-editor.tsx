@@ -15,7 +15,11 @@ import { getCursorMargin, getScrollLeftToShow } from './scroll-to-cursor';
 import useEventListener from './use-event-listener';
 import { useEditorShortcuts } from './shortcuts';
 import type { ShortcutsConfig } from './shortcuts';
-import { useMouseSelection } from './use-mouse-selection';
+import {
+  clampToScene,
+  isButtonReleased,
+  useMouseSelection,
+} from './use-mouse-selection';
 import {
   rowFromClipboard,
   selectionToClipboard,
@@ -25,6 +29,7 @@ import { createEditorHandle } from './editor-handle';
 import { registerEditor } from './focused-editor';
 import type { MathEditorHandle } from './editor-handle';
 import { useSelectionColor } from './native-selection';
+import { useFrameMouseDown } from './editor-frame';
 
 const { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } =
   React;
@@ -120,6 +125,14 @@ type Props = {
   readonly 'aria-placeholder'?: string;
   readonly 'aria-invalid'?: boolean;
   readonly 'aria-disabled'?: boolean;
+
+  // An element around the editor that frames it, such as a box with padding.
+  // A mouse down on the frame outside the math focuses the editor with the
+  // cursor at the nearer end of the math, as a click beside the text in a text
+  // input does, and dragging from there into the math selects. A read-only
+  // editor leaves it alone. Optional: most apps should use MathInput, which
+  // passes its box. Only an app that draws its own frame needs this.
+  readonly frameRef?: React.RefObject<HTMLElement | null>;
 };
 
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
@@ -429,6 +442,59 @@ const MathEditorWithRef = (
 
   const scene = Typesetter.typeset(state.row, context, options);
 
+  // While the mouse button is down after a mouse down on the math, follow the
+  // mouse on the whole page, not only over the editor. A move outside the
+  // editor extends the selection to the nearest edge of the math, and letting
+  // go anywhere ends the drag. Otherwise a mouse up outside the editor would
+  // be missed, and the selection would keep following the mouse once it came
+  // back over the editor. The handlers read the latest scene and selection
+  // handlers through refs, so they're added once per drag.
+  const latestMouse = useRef(mouseSelection);
+  latestMouse.current = mouseSelection;
+  const latestScene = useRef(scene);
+  latestScene.current = scene;
+  useEffect(() => {
+    if (!mouseSelection.mouseDown) {
+      return;
+    }
+    const onMove = (e: MouseEvent): void => {
+      if (isButtonReleased(e)) {
+        latestMouse.current.onMouseUp();
+        return;
+      }
+      const svg = svgRef.current;
+      if (svg) {
+        latestMouse.current.onMouseMove(
+          clampToScene(svg, latestScene.current, e),
+        );
+      }
+    };
+    const onUp = (): void => latestMouse.current.onMouseUp();
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [mouseSelection.mouseDown]);
+
+  // A mouse down on the frame around the editor (the frameRef prop), outside
+  // the math, focuses the editor with the cursor at the nearer end of the math
+  // and starts a drag from there, so that dragging into the math selects.
+  useFrameMouseDown(props.frameRef, containerRef, (e) => {
+    const container = containerRef.current;
+    if (propsRef.current.readonly || !container) {
+      return;
+    }
+    // Keeps focus on the input rather than letting it go to the page.
+    e.preventDefault();
+    inputRef.current?.focus();
+    setActive(true);
+    const { left } = container.getBoundingClientRect();
+    handle.run(e.clientX < left ? 'moveToStart' : 'moveToEnd');
+    latestMouse.current.startDrag();
+  });
+
   // The latest onCursorMove, so that passing a new function each render
   // doesn't count as a change that scrolls to the cursor.
   const onCursorMoveRef = useRef(props.onCursorMove);
@@ -533,15 +599,17 @@ const MathEditorWithRef = (
       }}
       onMouseDown={(e) => {
         e.preventDefault(); // prevent blurring the input
+        // Focus now rather than on click: a drag that ends outside the
+        // editor fires no click on it.
+        inputRef.current?.focus();
         setActive(true);
+        // Only the main button selects. A right-click keeps the selection,
+        // so that Copy in the context menu copies it, and the focus stays on
+        // the input, which handles the copy.
+        if (e.button !== 0) {
+          return;
+        }
         mouseSelection.onMouseDown(e, e.shiftKey);
-      }}
-      onMouseMove={mouseSelection.onMouseMove}
-      onMouseUp={(e) => {
-        mouseSelection.onMouseUp();
-
-        console.log(state.selection);
-        console.log(Editor.SelectionUtils.getPathAndRange(state.selection));
       }}
       className={cx(classNames)}
       style={style}
