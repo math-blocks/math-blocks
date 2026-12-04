@@ -45,6 +45,13 @@ describe('HiddenMathml', () => {
       '\\sum_{i=1}^{n}i',
       '<munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>i</mi>',
     ],
+    // lim is an operator, as TeX-to-MathML converters print it.
+    [
+      '\\lim_{x\\rightarrow0}x',
+      '<munder><mo>lim</mo><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder><mi>x</mi>',
+    ],
+    // Outside a limits node it's a name, as sin is.
+    ['\\limsup_{n}a', '<msub><mi>limsup</mi><mi>n</mi></msub><mi>a</mi>'],
     // An empty upper limit is left out.
     ['\\sum_{i}i', '<munder><mo>∑</mo><mi>i</mi></munder><mi>i</mi>'],
     ['\\int_0x', '<msub><mo>∫</mo><mn>0</mn></msub><mi>x</mi>'],
@@ -77,6 +84,17 @@ describe('HiddenMathml', () => {
     );
   });
 
+  test('a crossed-out lim that has limits stays an <mi>', () => {
+    const crossedOut = chars('lim').map((c) => ({
+      ...c,
+      style: { cancel: 1 },
+    }));
+
+    expect(mathml(row([limits(row(crossedOut), chars('n'))]))).toEqual(
+      '<munder><menclose notation="updiagonalstrike"><mi>lim</mi></menclose><mi>n</mi></munder>',
+    );
+  });
+
   test('a decimal point not followed by a digit is an operator', () => {
     expect(mathml(row(chars('3.')))).toEqual('<mn>3</mn><mo>.</mo>');
   });
@@ -90,7 +108,7 @@ describe('HiddenMathml', () => {
         ]),
       ),
     ).toEqual(
-      '<munder><mi>lim</mi><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder><mi>f</mi>',
+      '<munder><mo>lim</mo><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder><mi>f</mi>',
     );
     expect(
       mathml(row([limits(char('∑'), [char('i')], [char('n')]), char('i')])),
