@@ -150,6 +150,7 @@ puts the cursor where it was clicked. Pass a `ref` to get the editor's
 | `unstyled` | Drops the built-in look and keeps the behaviour (see below). |
 | `fontSize` | The math's font size in pixels, in place of the size's. |
 | `suffix` | Shown in the box after the math, e.g. a badge or a unit. |
+| `emptyRowPlaceholders` | How empty rows inside the math are drawn, as for `MathEditor` (see [Empty rows](#empty-rows)). |
 | `onChange`, `onSubmit` | As on `MathEditor`. `onSubmit` is called on Enter. |
 | `onFocus`, `onBlur` | Called when the input gains or loses focus. |
 | `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-placeholder` | Set on the textbox. |
@@ -246,6 +247,54 @@ from there into the math selects, as in `MathInput`. Leave it out otherwise:
 TODO:
 - Selection
 - Click to position cursor
+
+### Empty rows
+
+With the `emptyRowPlaceholders` prop, an empty row inside the math, such as an
+empty numerator or denominator, an empty subscript or superscript, the empty
+limits of a ∑, an empty radicand or root index, an empty matrix cell, the
+inside of empty brackets or an accent's empty base, gets a placeholder box, so that the user can see where the row is
+and what's left to fill in. The box is the size of a digit in the row's font
+size, so it's smaller in scripts and limits, and it takes its size from the
+font's "0", so it lines up in every font. The empty row is as wide as the box.
+Clicking the box puts the cursor in its row.
+
+The prop picks how the boxes look:
+
+| Value | Every empty row | The empty row the cursor is in |
+| --- | --- | --- |
+| `'solid'` | A light gray filled box, as in MathQuill. | Nothing but the cursor. |
+| `'dashed'` | A dashed gray outline with no fill. | A blue outline, filled light blue, with the cursor inside. |
+| `'none'` (the default) | Nothing. | Nothing but the cursor. |
+
+The placeholders show whether or not the editor has focus. The row the cursor
+is in only looks different while the editor has focus, and never in a
+read-only editor, whose rows can't be filled in. The editor's top-level row
+never gets a placeholder: `MathInput` shows its `placeholder` text when the
+whole editor is empty.
+
+`MathEditor`, `MathInput` and `MathRenderer` all take the prop.
+`MathRenderer`'s placeholders are never drawn as active.
+
+Placeholders are only drawn: they aren't in the MathML that screen readers
+read, and they aren't copied.
+
+Set these CSS variables on the editor, or on any element around it, to change
+the colours:
+
+| Variable | What it sets | Default |
+| --- | --- | --- |
+| `--math-placeholder-border-color` | The outline of a `dashed` placeholder. | `#9a9fa8` |
+| `--math-placeholder-background` | The fill of a `dashed` placeholder. | none |
+| `--math-placeholder-active-border-color` | The outline of the active `dashed` placeholder. | `#2f6fdf` |
+| `--math-placeholder-active-background` | The fill of the active `dashed` placeholder. | `#eaf1fd` |
+| `--math-placeholder-solid-background` | The fill of a `solid` placeholder. | `#cfcfcf` |
+| `--math-placeholder-border-width` | The width of a `dashed` placeholder's outline. | `1.5px` |
+
+With the package's stylesheet, the default colours follow the system's light
+or dark setting, and an element around the math with `data-theme="light"` or
+`data-theme="dark"` overrides it, as for `MathInput`. Without it, the light
+colours above are used.
 
 ### Copying, cutting and pasting
 

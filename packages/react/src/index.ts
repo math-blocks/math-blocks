@@ -12,6 +12,7 @@ export type {
   MathInputVariant,
 } from './math-input';
 export type { CursorRect } from './math-editor';
+export type { EmptyRowPlaceholders } from './scene-renderer';
 export { FontDataContext } from './font-data-context';
 export { GlyphDefsProvider, getStandaloneSvg } from './glyph-defs';
 export { getDefaultShortcuts, getShortcuts } from './shortcuts';

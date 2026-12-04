@@ -9,6 +9,7 @@ import { useFontSettings } from './font-settings';
 import type { CssFontSettings } from './font-settings';
 import { useMissingGlyphs } from './use-missing-glyphs';
 import SceneRenderer from './scene-renderer';
+import type { EmptyRowPlaceholders } from './scene-renderer';
 import { HiddenMathml } from './editor-mathml';
 import { useRendererSelection } from './use-renderer-selection';
 import { useNativeSelection, useSelectionColor } from './native-selection';
@@ -35,6 +36,11 @@ type Props = {
   readonly cssFontSettings?: CssFontSettings;
   readonly mathStyle?: Typesetter.MathStyle;
   readonly renderMode?: Typesetter.RenderMode;
+  // How to draw empty rows, such as the numerator of `\frac{}{2}` (see
+  // EmptyRowPlaceholders). Defaults to 'none', which leaves them blank, as
+  // most rendered math is complete. Placeholders here are never active, since
+  // the math can't be edited. The top-level row never gets one.
+  readonly emptyRowPlaceholders?: EmptyRowPlaceholders;
   // Draws this selection, in place of any the user makes.
   readonly selection?: Editor.Selection;
   // The color to highlight selected math with. By default, it's the page's
@@ -77,6 +83,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       mathStyle = Typesetter.MathStyle.Display,
       renderMode = Typesetter.RenderMode.Static,
       selectable = true,
+      emptyRowPlaceholders = 'none',
     } = props;
 
     const svgRef = React.useRef<SVGSVGElement | null>(null);
@@ -150,12 +157,14 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       radicalDegreeAlgorithm: props.radicalDegreeAlgorithm,
       glyphStrokeWidth: props.glyphStrokeWidth,
       selection: selection,
+      emptyRowPlaceholders: emptyRowPlaceholders !== 'none',
       operators: operators,
       recordMissingGlyph,
     };
 
     const options: Typesetter.Options = {
       showCursor: props.showCursor,
+      showActivePlaceholder: false,
       selectionColor: highlightColor,
     };
 
@@ -179,6 +188,9 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
           showHitboxes={showHitboxes}
           accessibilityHidden={true}
           highlight={highlighted ? highlightColor : undefined}
+          placeholders={
+            emptyRowPlaceholders === 'none' ? undefined : emptyRowPlaceholders
+          }
           onMouseDown={userSelection.onMouseDown}
           onDoubleClick={userSelection.onDoubleClick}
           style={{
