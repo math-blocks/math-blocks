@@ -42,6 +42,17 @@ const chooseStyle = async (
     .click();
 };
 
+// The editor's Mod key: Cmd when the browser says it's on a Mac, and Ctrl
+// otherwise. Playwright's ControlOrMeta goes by the OS running the test
+// instead, which differs for the WebKit project: it reports Desktop Safari's
+// Mac user agent on Linux. So ask the page.
+const modOf = async (page: Page): Promise<'Meta' | 'Control'> =>
+  (await page.evaluate(() =>
+    /mac/i.test(navigator.platform + navigator.userAgent),
+  ))
+    ? 'Meta'
+    : 'Control';
+
 let editor: Locator;
 
 test.beforeEach(async ({ page }) => {
@@ -50,7 +61,7 @@ test.beforeEach(async ({ page }) => {
   await expect(editor.locator('svg use').first()).toBeAttached();
   // Start from an empty editor with the cursor in it.
   await editor.click();
-  await page.keyboard.press('Control+A');
+  await page.keyboard.press(`${await modOf(page)}+A`);
   await page.keyboard.press('Backspace');
   await expect(editor.locator('svg use')).toHaveCount(0);
 });
@@ -179,8 +190,10 @@ test("placeholders aren't copied", async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.keyboard.type('/');
-  await page.keyboard.press('Control+A');
-  await page.keyboard.press('Control+C');
+  // Select all is the editor's shortcut, but copy is the browser's, which
+  // goes by the OS running the test.
+  await page.keyboard.press(`${await modOf(page)}+A`);
+  await page.keyboard.press('ControlOrMeta+C');
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe('\\frac{}{}');
 });
