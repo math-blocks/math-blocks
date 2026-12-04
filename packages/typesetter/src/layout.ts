@@ -542,6 +542,69 @@ export const fontSizeForContext = (context: Context): number => {
   return fontSize;
 };
 
+// The placeholder's size, as a fraction of the em, where the font has no "0".
+const FALLBACK_DIGIT = { advance: 0.5, top: 0.68, bottom: -0.015 };
+// How far the placeholder reaches past the ink of a "0" at the top and the
+// bottom, and past its advance at each side, as a fraction of the em.
+const PLACEHOLDER_PADDING = 0.03;
+// The space on either side of the placeholder, as a fraction of the em, so
+// that it doesn't touch what's next to it.
+const PLACEHOLDER_MARGIN = 0.04;
+
+// The "0"'s advance and the top and the bottom of its ink, as fractions of
+// the em.
+const getDigitMetrics = (
+  font: Font,
+): { advance: number; top: number; bottom: number } => {
+  let glyphID: number;
+  try {
+    glyphID = font.getGlyphID('0');
+  } catch (e) {
+    if (e instanceof GlyphNotFoundError) {
+      return FALLBACK_DIGIT;
+    }
+    throw e;
+  }
+  const metrics = font.getGlyphMetrics(glyphID);
+  const em = font.head.unitsPerEm;
+  return {
+    advance: metrics.advance / em,
+    top: metrics.bearingY / em,
+    bottom: (metrics.bearingY - metrics.height) / em,
+  };
+};
+
+/**
+ * The box that stands in for the content of an empty row when the row gets a
+ * placeholder (see Context's emptyRowPlaceholders). The placeholder takes the
+ * font's metrics for a "0", in the row's font size, so that it's the size of
+ * a digit in every font and at every size, e.g. smaller in a subscript. It's
+ * as wide as a "0" advances and reaches from the bottom of a "0", just below
+ * the baseline, to its top, padded a little on every side. The box adds a
+ * margin on the left and right.
+ *
+ * With a glyph stroke, it grows by the stroke as glyphs do.
+ */
+export const makeEmptyRowPlaceholder = (context: Context): HBox => {
+  const fontSize = fontSizeForContext(context);
+  const stroke = glyphStrokeForContext(context);
+  const digit = getDigitMetrics(context.fontData.font);
+  const margin = PLACEHOLDER_MARGIN * fontSize;
+  const width = (digit.advance + 2 * PLACEHOLDER_PADDING) * fontSize + stroke;
+  return {
+    ...makeHBox(
+      {
+        width: width + 2 * margin,
+        height: (digit.top + PLACEHOLDER_PADDING) * fontSize + stroke / 2,
+        depth: (PLACEHOLDER_PADDING - digit.bottom) * fontSize + stroke / 2,
+      },
+      { type: 'static', nodes: [] },
+      context,
+    ),
+    emptyRowPlaceholder: { margin },
+  };
+};
+
 /**
  * The width of the stroke around each glyph's outline in this context, in the
  * same units as the font size. See Context's glyphStrokeWidth.

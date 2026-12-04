@@ -66,6 +66,11 @@ export type Rect = {
   readonly fill?: string;
   readonly stroke?: string;
   readonly flag?: 'start' | 'end';
+  // Set on the placeholder drawn in an empty row (see the typesetter Context's
+  // emptyRowPlaceholders). It's 'active' in the row the cursor is in, when
+  // the active placeholder is shown, and 'idle' otherwise. The renderer picks
+  // how to draw it, so the rect has no fill or stroke of its own.
+  readonly placeholder?: 'idle' | 'active';
 } & Common;
 
 export type Node = Group | Glyph | InterpolatedGlyph | Line | Rect;
@@ -146,6 +151,48 @@ export type LayoutCursor = {
 };
 
 const CURSOR_WIDTH = 1;
+
+// The cursor in an empty row with a placeholder is drawn inside the
+// placeholder, near its left edge, and is shorter than the placeholder, so
+// that it doesn't touch its outline. These are the gaps between the cursor and
+// the placeholder's edges, as fractions of its width and height, with
+// minimums in pixels for small placeholders, e.g. in a subscript.
+const PLACEHOLDER_CURSOR_INSET_X = 0.15;
+const PLACEHOLDER_CURSOR_MIN_INSET_X = 3;
+const PLACEHOLDER_CURSOR_INSET_Y = 0.12;
+const PLACEHOLDER_CURSOR_MIN_INSET_Y = 2;
+
+type Box = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+// The cursor inside the placeholder `rect`.
+const getPlaceholderCursor = (rect: Box): Box => {
+  const insetX = Math.max(
+    PLACEHOLDER_CURSOR_MIN_INSET_X,
+    rect.width * PLACEHOLDER_CURSOR_INSET_X,
+  );
+  const insetY = Math.max(
+    PLACEHOLDER_CURSOR_MIN_INSET_Y,
+    rect.height * PLACEHOLDER_CURSOR_INSET_Y,
+  );
+  return {
+    x: rect.x + insetX - CURSOR_WIDTH / 2,
+    y: rect.y + insetY,
+    width: CURSOR_WIDTH,
+    height: rect.height - 2 * insetY,
+  };
+};
+
+type PlaceholderBox = types.HBox & {
+  readonly emptyRowPlaceholder: types.EmptyRowPlaceholder;
+};
+
+const isPlaceholderBox = (node: types.Node): node is PlaceholderBox =>
+  node.type === 'HBox' && node.emptyRowPlaceholder !== undefined;
 
 // Returns the selection highlight for a row whose `selected` nodes follow its
 // `left` nodes. It's one rectangle covering all of the selected nodes, in the
@@ -253,8 +300,16 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
     });
   };
 
+  // Whether the cursor is in an empty row with a placeholder. The cursor is
+  // then drawn inside the placeholder, on the content layer, so that it's in
+  // front of the placeholder's fill.
+  const cursorInPlaceholder =
+    box.content.type === 'cursor' &&
+    !context.inSelection &&
+    sections.some((section) => section.some(isPlaceholderBox));
+
   sections.forEach((section, index) => {
-    if (layer === 'content' && !context.inSelection) {
+    if (layer === 'content' && !context.inSelection && !cursorInPlaceholder) {
       if (box.content.type === 'cursor' && index === 1) {
         recordCursor(pen.x);
       } else if (hasSelection) {
@@ -272,6 +327,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
       index === 1 &&
       !hasSelection &&
       !context.inSelection &&
+      !cursorInPlaceholder &&
       context.showCursor &&
       layer === 'selection'
     ) {
@@ -337,6 +393,69 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
       const advance = Layout.getWidth(node);
       const height = Layout.getHeight(node);
       const depth = Layout.getDepth(node);
+
+      if (isPlaceholderBox(node)) {
+        const { margin } = node.emptyRowPlaceholder;
+        const rect: Box = {
+          x: pen.x + margin,
+          y: pen.y + node.shift - node.height,
+          width: advance - 2 * margin,
+          height: node.height + node.depth,
+        };
+        const cursor = cursorInPlaceholder ? getPlaceholderCursor(rect) : null;
+        if (layer === 'content') {
+          children.push({
+            type: 'rect',
+            ...rect,
+            placeholder:
+              cursor && context.showActivePlaceholder ? 'active' : 'idle',
+            style: {},
+          });
+          if (cursor) {
+            context.cursor?.record({
+              ...cursor,
+              x: context.origin.x + cursor.x,
+              y: context.origin.y + cursor.y,
+            });
+            if (context.showCursor) {
+              children.push({
+                type: 'rect',
+                ...cursor,
+                style: {},
+                className: 'blink',
+                // See the cursor drawn on the selection layer.
+                key: Math.random().toString(),
+              });
+            }
+          }
+        }
+        if (layer === 'debug') {
+          children.push({
+            type: 'rect',
+            x: pen.x,
+            y: pen.y - height,
+            width: advance,
+            height: depth + height,
+            style: debugStyle,
+          });
+        }
+        if (layer === 'hitboxes') {
+          // A click anywhere in the placeholder's box, from the top of the
+          // row to its bottom, puts the cursor at the start of the row, as a
+          // click on the padding at the start of a numerator does.
+          children.push({
+            type: 'rect',
+            flag: 'start',
+            x: pen.x,
+            y: pen.y - box.height,
+            width: advance,
+            height: box.depth + box.height,
+            style: debugStyle,
+          });
+        }
+        pen.x += advance;
+        return;
+      }
 
       switch (node.type) {
         case 'HBox':
@@ -719,6 +838,9 @@ type Options = {
   // em, which makes the cursor taller. See the typesetter Context's
   // glyphStrokeWidth. Defaults to 0.
   readonly glyphStrokeWidth?: number;
+  // Whether the placeholder in the empty row the cursor is in is drawn as
+  // active (see Rect's placeholder). Defaults to showCursor.
+  readonly showActivePlaceholder?: boolean;
 };
 
 type Context = {
@@ -726,6 +848,7 @@ type Context = {
   // See Options.
   readonly glyphStrokeWidth: number;
   readonly showCursor: boolean;
+  readonly showActivePlaceholder: boolean;
   readonly selectionColor: string;
   readonly inSelection: boolean;
   readonly selectionFocus: 'start' | 'end';
@@ -825,6 +948,8 @@ export const processBox = (
   const loc = { x: 0, y: Layout.getHeight(box) };
   const context: Context = {
     showCursor: !!options.showCursor,
+    showActivePlaceholder:
+      options.showActivePlaceholder ?? !!options.showCursor,
     selectionColor: options.selectionColor ?? 'Highlight',
     inSelection: false,
     selectionFocus: options.selectionFocus ?? 'end',

@@ -22,11 +22,14 @@ import { typesetAccent } from './typesetters/accent';
 
 const { NodeType, SelectionUtils, PathUtils } = Editor;
 
+// Typesets a row. `placeholder` says whether the row may get a placeholder
+// when it's empty, if the context asks for them.
 const typesetRow = (
   row: Editor.types.CharRow,
   path: Path,
   context: Context,
   padFirstOperator?: boolean,
+  placeholder = true,
 ): HBox => {
   const output = typesetNodes(
     row.children,
@@ -38,8 +41,11 @@ const typesetRow = (
   ) as Node[];
 
   // If there are no children, then we need to add a box with dimensions so that
-  // the parent node can be typeset correctly.
-  if (output.length === 0) {
+  // the parent node can be typeset correctly. With placeholders, it's the
+  // placeholder's box, which sets the row's width.
+  if (output.length === 0 && placeholder && context.emptyRowPlaceholders) {
+    output.push(Layout.makeEmptyRowPlaceholder(context));
+  } else if (output.length === 0) {
     const box: Mutable<HBox> = Layout.makeStaticHBox([], context);
     ensureMinDepthAndHeight(box, context);
     const fontSize = Layout.fontSizeForContext(context);
@@ -135,11 +141,14 @@ const ensureMinDepthAndHeight = (dim: Mutable<Dim>, context: Context): void => {
   dim.height = Math.max(dim.height, height);
 };
 
+// `placeholder` says whether the rows may get placeholders when they're empty;
+// see typesetRow.
 const getTypesetChildFromNodes = <
   T extends readonly (Editor.types.CharRow | null)[],
 >(
   children: T,
   path: Path,
+  placeholder = true,
 ): ((index: number, context: Context) => HBox | null) => {
   return (
     index: number,
@@ -148,7 +157,14 @@ const getTypesetChildFromNodes = <
   ): HBox | null => {
     const child = children[index];
     return (
-      child && typesetRow(child, [...path, index], context, padFirstOperator)
+      child &&
+      typesetRow(
+        child,
+        [...path, index],
+        context,
+        padFirstOperator,
+        placeholder,
+      )
     );
   };
 };
@@ -163,8 +179,10 @@ const typesetNode = (
 ): Node => {
   switch (node.type) {
     case NodeType.Row: {
-      // The only time this can happen is if limits.inner is a row
-      return typesetRow(node, path, context);
+      // This is the top-level row, or limits.inner when it's a row, such as
+      // the "lim" of a limit. Neither gets a placeholder: MathInput shows its
+      // own placeholder text when the whole editor is empty.
+      return typesetRow(node, path, context, undefined, false);
     }
     case NodeType.Frac: {
       const typesetChild = getTypesetChildFromNodes(node.children, path);
@@ -195,7 +213,10 @@ const typesetNode = (
       return typesetAccent(typesetChild, node, context);
     }
     case NodeType.Macro: {
-      const typesetChild = getTypesetChildFromNodes(node.children, path);
+      // The name of a command being typed, after a '\'. It's empty right
+      // after the '\' is typed, and a box there would look like a slot to
+      // fill in, so it doesn't get a placeholder.
+      const typesetChild = getTypesetChildFromNodes(node.children, path, false);
       return typesetMacro(typesetChild, node, context);
     }
     case NodeType.Table: {
@@ -518,6 +539,11 @@ const canBeUnary = (char: string): boolean => {
 
 export type Options = {
   readonly showCursor?: boolean;
+  // Whether to draw the placeholder in the empty row the cursor is in as
+  // active, e.g. in a different color, when the context's
+  // emptyRowPlaceholders is on. Defaults to showCursor. Turn it off for a
+  // read-only editor, whose rows can't be filled in.
+  readonly showActivePlaceholder?: boolean;
   // The color a selection is highlighted with. Defaults to the system's
   // Highlight color.
   readonly selectionColor?: string;
