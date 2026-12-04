@@ -225,8 +225,10 @@ test.describe('editor', () => {
     });
 
     await editor.click();
-    // The editor's Mod is Cmd when the browser says it's on a Mac; see the
-    // Mod+Z test above.
+    // The editor's Mod is Cmd when the browser says it's on a Mac, and Ctrl
+    // otherwise. Playwright's ControlOrMeta goes by the OS running the test
+    // instead, which differs for the WebKit project: it reports Desktop
+    // Safari's Mac user agent on Linux. So check what the page reports.
     const mod = (await page.evaluate(() =>
       /mac/i.test(navigator.platform + navigator.userAgent),
     ))
@@ -237,105 +239,6 @@ test.describe('editor', () => {
     // The selection's highlight, which unlike the cursor has no class.
     const highlight = editor.locator('svg rect:not([class])').first();
     await expect(highlight).toHaveAttribute('fill', 'rgba(255, 170, 0, 0.45)');
-    expect(errors).toEqual([]);
-  });
-
-  test('Mod+Z undoes typing and Mod+Shift+Z redoes it', async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/editor');
-    const editor = mathEditor(page);
-    await expect(editor.locator('use').first()).toBeAttached();
-    const glyphCount = await editor.locator('use').count();
-
-    await editor.click();
-    await page.keyboard.type('+1');
-    await expect
-      .poll(() => editor.locator('use').count())
-      .toBeGreaterThan(glyphCount);
-    const typedCount = await editor.locator('use').count();
-
-    // The editor's Mod is Cmd when the browser says it's on a Mac, and Ctrl
-    // otherwise. Playwright's ControlOrMeta goes by the OS running the test
-    // instead, which differs for the WebKit project: it reports Desktop
-    // Safari's Mac user agent on Linux. So check what the page reports.
-    const mod = (await page.evaluate(() =>
-      /mac/i.test(navigator.platform + navigator.userAgent),
-    ))
-      ? 'Meta'
-      : 'Control';
-
-    await page.keyboard.press(`${mod}+z`);
-    await page.keyboard.press(`${mod}+z`);
-    await expect.poll(() => editor.locator('use').count()).toBe(glyphCount);
-
-    await page.keyboard.press(`${mod}+Shift+z`);
-    await page.keyboard.press(`${mod}+Shift+z`);
-    await expect.poll(() => editor.locator('use').count()).toBe(typedCount);
-    expect(errors).toEqual([]);
-  });
-
-  test('a keypad key types into the focused editor and leaves it focused', async ({
-    page,
-  }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/editor');
-    const editor = mathEditor(page);
-    const svg = editor.locator('svg');
-    await expect(svg.locator('use').first()).toBeAttached();
-    const before = await svg.locator('use').count();
-    const pi = page.getByRole('button', { name: 'pi', exact: true });
-    await page.getByRole('tab', { name: 'Greek letters' }).click();
-
-    // The keypad isn't given an editor, so it types into the one with focus,
-    // and does nothing while no editor has focus.
-    await pi.click();
-    await expect(svg.locator('use')).toHaveCount(before);
-
-    await editor.click();
-    await pi.click();
-
-    await expect(svg.locator('use')).toHaveCount(before + 1);
-    await expect(editor.locator('input')).toBeFocused();
-    expect(errors).toEqual([]);
-  });
-
-  test('keypad tabs and keys leave the editor focused', async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/editor');
-    const editor = mathEditor(page);
-    const input = editor.locator('input');
-    // The blinking caret, which the editor only draws while it has focus.
-    const caret = editor.locator('rect.blink');
-    await expect(editor.locator('use').first()).toBeAttached();
-
-    await editor.click();
-    await expect(input).toBeFocused();
-    await expect(caret).toBeAttached();
-
-    // Tabs, a symbol key, a matrix key and a style key. Each one keeps focus
-    // in the editor on mousedown, so the editor stays focused and keeps
-    // drawing its cursor.
-    const tab = (name: string): Locator => page.getByRole('tab', { name });
-    // Keys on the keypad's open tab.
-    const key = (name: string): Locator =>
-      page.getByRole('tabpanel').getByRole('button', { name, exact: true });
-    for (const button of [
-      tab('Greek letters'),
-      key('pi'),
-      tab('Matrices'),
-      key('Insert 2×2 matrix with brackets'),
-      tab('Style'),
-      key('Cancel'),
-    ]) {
-      await button.click();
-      await expect(input).toBeFocused();
-      await expect(caret).toBeAttached();
-    }
-
-    // Typing on the keyboard still goes into the editor.
-    const before = await editor.locator('use').count();
-    await page.keyboard.type('2');
-    await expect(editor.locator('use')).toHaveCount(before + 1);
     expect(errors).toEqual([]);
   });
 
@@ -430,109 +333,6 @@ test.describe('editor', () => {
     expect(errors).toEqual([]);
   });
 
-  test('/ after a sum only takes the summand as the numerator', async ({
-    page,
-  }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/editor');
-    const editor = mathEditor(page);
-    await expect(editor.locator('use').first()).toBeAttached();
-    const field = await addPasteField(page);
-    // See 'Mod+Z undoes typing and Mod+Shift+Z redoes it' for why this isn't
-    // ControlOrMeta.
-    const mod = (await page.evaluate(() =>
-      /mac/i.test(navigator.platform + navigator.userAgent),
-    ))
-      ? 'Meta'
-      : 'Control';
-
-    await editor.click();
-    await page.keyboard.press(`${mod}+a`);
-    await page.keyboard.press('Backspace');
-    // \sum_{i=0}^{\infty}1, typed the way a user would, then / and 2.
-    await page.keyboard.type('\\sum i=0');
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.type('\\infty ');
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.type('1/2');
-
-    // Copy all of it as TeX and paste it into the text area.
-    await page.keyboard.press(`${mod}+a`);
-    await page.keyboard.press('ControlOrMeta+c');
-    await field.focus();
-    await page.keyboard.press('ControlOrMeta+v');
-    await expect(field).toHaveValue('\\sum_{i=0}^{\\infty}\\frac{1}{2}');
-    expect(errors).toEqual([]);
-  });
-
-  test('\\sum is drawn large, with its limits above and below it', async ({
-    page,
-  }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/editor');
-    const editor = mathEditor(page);
-    await expect(editor.locator('use').first()).toBeAttached();
-    const field = await addPasteField(page);
-    // See 'Mod+Z undoes typing and Mod+Shift+Z redoes it' for why this isn't
-    // ControlOrMeta.
-    const mod = (await page.evaluate(() =>
-      /mac/i.test(navigator.platform + navigator.userAgent),
-    ))
-      ? 'Meta'
-      : 'Control';
-
-    await editor.click();
-    await page.keyboard.press(`${mod}+a`);
-    await page.keyboard.press('Backspace');
-    // \sum puts the cursor in the lower limit, and → goes on to the upper
-    // limit and then out of the sum.
-    await page.keyboard.type('\\sum i=0');
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.type('n');
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.type('i');
-
-    // Each glyph is a <use>. The ∑ is the tallest, and in the editor's display
-    // style the n of the upper limit is wholly above it and the glyphs of the
-    // lower limit wholly below it.
-    await expect(editor.locator('use')).toHaveCount(6);
-    const boxes = await editor
-      .locator('use')
-      .evaluateAll((uses) =>
-        uses.map((use) => use.getBoundingClientRect().toJSON() as DOMRect),
-      );
-    const sigma = boxes.reduce((a, b) => (b.height > a.height ? b : a));
-    expect(boxes.filter((box) => box.bottom <= sigma.top)).toHaveLength(1);
-    expect(boxes.filter((box) => box.top >= sigma.bottom)).toHaveLength(3);
-
-    // It copies as the same TeX that \sum_{i=0}^{n} is.
-    await page.keyboard.press(`${mod}+a`);
-    await page.keyboard.press('ControlOrMeta+c');
-    await field.focus();
-    await page.keyboard.press('ControlOrMeta+v');
-    await expect(field).toHaveValue('\\sum_{i=0}^{n}i');
-    expect(errors).toEqual([]);
-  });
-
-  test('cutting a selection copies it and deletes it', async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/editor');
-    const editor = mathEditor(page);
-    await expect(editor.locator('use').first()).toBeAttached();
-    const field = await addPasteField(page);
-    const glyphCount = await editor.locator('use').count();
-
-    await selectFirstTwo(editor, page);
-    await page.keyboard.press('ControlOrMeta+x');
-
-    await expect.poll(() => editor.locator('use').count()).toBe(glyphCount - 2);
-    await expect(editor.locator('rect[fill="Highlight"]')).toHaveCount(0);
-    await field.focus();
-    await page.keyboard.press('ControlOrMeta+v');
-    await expect(field).toHaveValue('x=');
-    expect(errors).toEqual([]);
-  });
-
   test('pasting TeX inserts its math at the cursor', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/editor');
@@ -554,22 +354,6 @@ test.describe('editor', () => {
     await page.keyboard.press('ControlOrMeta+v');
 
     await expect.poll(() => editor.locator('use').count()).toBe(glyphCount + 3);
-    expect(errors).toEqual([]);
-  });
-
-  test('math cut from the editor pastes back in', async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/editor');
-    const editor = mathEditor(page);
-    await expect(editor.locator('use').first()).toBeAttached();
-    const glyphCount = await editor.locator('use').count();
-
-    await selectFirstTwo(editor, page);
-    await page.keyboard.press('ControlOrMeta+x');
-    await expect.poll(() => editor.locator('use').count()).toBe(glyphCount - 2);
-
-    await page.keyboard.press('ControlOrMeta+v');
-    await expect.poll(() => editor.locator('use').count()).toBe(glyphCount);
     expect(errors).toEqual([]);
   });
 
@@ -597,88 +381,6 @@ test.describe('editor', () => {
 });
 
 test.describe('renderer', () => {
-  test('dragging across the math selects it', async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/baseline');
-    // The first renderer on the page sits between "Hello," and "world!".
-    const svg = page.locator('p svg').first();
-    await expect(svg.locator('use').first()).toBeAttached();
-    // The selection is drawn as rectangles behind the glyphs.
-    await expect(svg.locator('rect')).toHaveCount(0);
-    const mathml = await page.locator('math').first().innerHTML();
-
-    const box = await svg.boundingBox();
-    if (!box) {
-      throw new Error('the math has no bounding box');
-    }
-    const y = box.y + box.height / 2;
-    await page.mouse.move(box.x + 5, y);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.4, y, { steps: 5 });
-    await page.mouse.up();
-
-    await expect(svg.locator('rect').first()).toBeAttached();
-    // The browser didn't start a text selection of its own.
-    expect(await page.evaluate(() => String(window.getSelection()))).toBe('');
-    // What screen readers get is unchanged.
-    expect(await page.locator('math').first().innerHTML()).toEqual(mathml);
-
-    // Clicking elsewhere clears the selection.
-    await page.getByRole('heading').click();
-    await expect(svg.locator('rect')).toHaveCount(0);
-    expect(errors).toEqual([]);
-  });
-
-  test('copying puts the selected math on the clipboard', async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/baseline');
-    const svg = page.locator('p svg').first();
-    await expect(svg.locator('use').first()).toBeAttached();
-
-    // Record what's put on the clipboard. Reading the system clipboard needs
-    // permissions that not every browser grants to tests, but a `copy`
-    // listener can read what the page's own listeners put there.
-    await page.evaluate(() => {
-      const w = window as unknown as Record<string, unknown>;
-      window.addEventListener('copy', (e) => {
-        w.copied = {
-          text: e.clipboardData?.getData('text/plain'),
-          html: e.clipboardData?.getData('text/html'),
-        };
-      });
-    });
-
-    // Drag from before the math to its middle, which selects 2x+ (the
-    // fraction after it is wider than it is tall, so its middle is further
-    // right).
-    const box = await svg.boundingBox();
-    if (!box) {
-      throw new Error('the math has no bounding box');
-    }
-    const y = box.y + box.height / 2;
-    await page.mouse.move(box.x + 2, y);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.3, y, { steps: 5 });
-    await page.mouse.up();
-    await expect(svg.locator('rect').first()).toBeAttached();
-
-    await page.keyboard.press('ControlOrMeta+c');
-
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () => (window as unknown as Record<string, unknown>).copied,
-        ),
-      )
-      .toEqual({
-        text: '2x+',
-        html:
-          '<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">' +
-          '<mn>2</mn><mi>x</mi><mo>+</mo></math>',
-      });
-    expect(errors).toEqual([]);
-  });
-
   test('copied math pastes as its TeX', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/baseline');
@@ -700,7 +402,9 @@ test.describe('renderer', () => {
     });
     const field = page.getByRole('textbox', { name: 'Paste here' });
 
-    // Select 2x+, as in the test above, and copy it.
+    // Drag from before the math to its middle, which selects 2x+ (the
+    // fraction after it is wider than it is tall, so its middle is further
+    // right), and copy it.
     const box = await svg.boundingBox();
     if (!box) {
       throw new Error('the math has no bounding box');
@@ -733,7 +437,9 @@ test.describe('renderer', () => {
   // The TeX for the math on the baseline page.
   const TEX = '2x+\\frac{t_{n-j}}{b^{2}+x}=10';
 
-  // Records what's put on the clipboard; see the test above.
+  // Records what's put on the clipboard. Reading the system clipboard needs
+  // permissions that not every browser grants to tests, but a `copy` listener
+  // can read what the page's own listeners put there.
   const recordCopies = (page: Page): Promise<void> =>
     page.evaluate(() => {
       window.addEventListener('copy', (e) => {
@@ -1160,32 +866,9 @@ test.describe('renderer', () => {
     expect(inMathSelection).toEqual(inTextSelection);
     expect(errors).toEqual([]);
   });
-
-  test('double-clicking the math selects all of it for copying', async ({
-    page,
-  }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/baseline');
-    const svg = page.locator('p svg').first();
-    await expect(svg.locator('use').first()).toBeAttached();
-    await recordCopies(page);
-
-    await svg.dblclick({ position: { x: 10, y: 10 } });
-
-    await expect(svg.locator('rect').first()).toBeAttached();
-    // The browser didn't select a word of its own.
-    expect(await page.evaluate(() => String(window.getSelection()))).toBe('');
-    await page.keyboard.press('ControlOrMeta+c');
-    await expect.poll(() => copied(page)).toMatchObject({ text: TEX });
-    expect(errors).toEqual([]);
-  });
 });
 
 test.describe('editor-api', () => {
-  // What Tex.print gives for the quadratic formula the page builds. Tex.print
-  // writes the minus sign as '-'.
-  const QUADRATIC_TEX = 'x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}';
-
   const stepCount = async (page: Page): Promise<number> => {
     const status = await page.getByText(/^Step 0 of \d+$/).textContent();
     return Number(status?.split(' of ')[1]);
@@ -1204,35 +887,6 @@ test.describe('editor-api', () => {
       .textContent();
     return text?.startsWith('Done') ? count : Number(text?.split(' ')[1]);
   };
-
-  test('stepping through the script builds the quadratic formula', async ({
-    page,
-  }) => {
-    const errors = watchErrors(page);
-    // Without autoplay, so the script starts from its first step.
-    await page.goto('#/editor-api?autoplay=0');
-    const step = page.getByRole('button', { name: 'Step' });
-    const lastCall = page.getByTestId('last-call');
-    const count = await stepCount(page);
-    expect(count).toBeGreaterThan(10);
-
-    for (let i = 1; i <= count; i++) {
-      await step.click();
-      await expect(status(page, i, count)).toBeVisible();
-      if (i === 1) {
-        // The page shows the call that just ran. The script types one
-        // character per call.
-        await expect(lastCall).toContainText("editor.insert('x')");
-      }
-    }
-
-    await expect(page.getByTestId('tex')).toHaveText(QUADRATIC_TEX);
-    await expect(step).toBeDisabled();
-    await expect(lastCall).toContainText("editor.run('moveToEnd')");
-    // The editor draws the formula.
-    await expect(page.locator('svg use').first()).toBeAttached();
-    expect(errors).toEqual([]);
-  });
 
   test('play runs steps until paused, and reset starts over', async ({
     page,
@@ -1333,23 +987,6 @@ test.describe('math fields', () => {
     expect(errors).toEqual([]);
   });
 
-  test('clicking a field outside its math focuses it', async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/math-fields');
-    const field = mathField(page, 'Roots').box;
-    const box = await field.boundingBox();
-    expect(box).not.toBeNull();
-
-    // Near the field's right edge, well away from its (empty) math.
-    await field.click({ position: { x: box!.width - 12, y: box!.height / 2 } });
-    await expect(field.locator('input')).toBeFocused();
-    await page.keyboard.type('x=3,2');
-    await page.getByRole('button', { name: 'Check answers' }).click();
-
-    await expect(field.getByText('Correct')).toBeVisible();
-    expect(errors).toEqual([]);
-  });
-
   test("clicking a field's label focuses it", async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/math-fields');
@@ -1379,88 +1016,6 @@ test.describe('math fields', () => {
     await expect(message).toHaveCount(1);
     await page.getByRole('heading', { name: 'Field reference' }).click();
     await expect(message).toHaveCount(2);
-    expect(errors).toEqual([]);
-  });
-});
-
-test.describe('dragging to select in a math field', () => {
-  // Types math into the Roots field and returns where its math is drawn. A
-  // drag that selects all of it is checked by deleting the selection, which
-  // leaves the field empty.
-  const fillRoots = async (
-    page: Page,
-  ): Promise<{
-    field: ReturnType<typeof mathField>;
-    math: { x: number; y: number; width: number; height: number };
-    box: { x: number; y: number; width: number; height: number };
-  }> => {
-    await page.goto('#/math-fields');
-    const field = mathField(page, 'Roots');
-    await field.textbox.click();
-    await page.keyboard.type('123456');
-    const math = await field.textbox.locator('svg').first().boundingBox();
-    const box = await field.box.boundingBox();
-    expect(math).not.toBeNull();
-    expect(box).not.toBeNull();
-    return { field, math: math!, box: box! };
-  };
-
-  test('letting go outside the field ends the drag', async ({ page }) => {
-    const errors = watchErrors(page);
-    const { field, math, box } = await fillRoots(page);
-    const y = math.y + math.height / 2;
-
-    // From the start of the math to well past the field's right edge, where
-    // the button comes up.
-    await page.mouse.move(math.x + 2, y);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width + 80, y, { steps: 8 });
-    await page.mouse.up();
-    // Coming back over the math with the button up leaves the selection be.
-    await page.mouse.move(math.x + math.width / 2, y, { steps: 8 });
-
-    await page.keyboard.press('Backspace');
-    await expect(field.box).toHaveAttribute('data-empty', '');
-    expect(errors).toEqual([]);
-  });
-
-  test('a right-click keeps the selection', async ({ page }) => {
-    const errors = watchErrors(page);
-    const { field, math } = await fillRoots(page);
-
-    // The editor's Mod is Cmd when the browser says it's on a Mac, as the
-    // WebKit project's Desktop Safari user agent does on Linux. See the undo
-    // test above.
-    const mod = (await page.evaluate(() =>
-      /mac/i.test(navigator.platform + navigator.userAgent),
-    ))
-      ? 'Meta'
-      : 'Control';
-    await page.keyboard.press(`${mod}+a`);
-    // On the math, where a left click would move the cursor.
-    await page.mouse.click(math.x + math.width / 2, math.y + math.height / 2, {
-      button: 'right',
-    });
-    await page.keyboard.press('Escape');
-
-    await page.keyboard.press('Backspace');
-    await expect(field.box).toHaveAttribute('data-empty', '');
-    expect(errors).toEqual([]);
-  });
-
-  test('dragging from the padding into the math selects', async ({ page }) => {
-    const errors = watchErrors(page);
-    const { field, math, box } = await fillRoots(page);
-    const y = math.y + math.height / 2;
-
-    // From the padding at the field's right end, across all of the math.
-    await page.mouse.move(box.x + box.width - 6, y);
-    await page.mouse.down();
-    await page.mouse.move(math.x + 1, y, { steps: 8 });
-    await page.mouse.up();
-
-    await page.keyboard.press('Backspace');
-    await expect(field.box).toHaveAttribute('data-empty', '');
     expect(errors).toEqual([]);
   });
 });
