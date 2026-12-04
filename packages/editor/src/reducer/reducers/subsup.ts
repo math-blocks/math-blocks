@@ -1,63 +1,58 @@
 import * as b from '../../char/builders';
-import { CharSubSup, CharRow } from '../../char/types';
+import { CharLimits, CharSubSup, CharRow } from '../../char/types';
 
 import * as PathUtils from '../path-utils';
 import * as SelectionUtils from '../selection-utils';
 
 import type { Path, State } from '../types';
 
-// The path of the 'limits' node whose limit `_` or `^` goes into: the node
+// The 'limits' node whose limit `_` or `^` goes into, and its path: the node
 // right before the cursor, or the one whose empty limit the cursor is in, as
 // it is right after typing `\sum`. This lets `\sum_{i=0}^{n}` be typed as it
 // is in TeX. `lim` has no upper limit, so `^` never goes into one.
-const findLimits = (state: State, index: 0 | 1): Path | null => {
+const findLimits = (
+  state: State,
+  index: 0 | 1,
+): { readonly path: Path; readonly node: CharLimits } | null => {
   const { row, selection } = state;
   const { focus } = selection;
   const focusRow = PathUtils.getNodeAtPath(row, focus.path);
-  if (focusRow?.type !== 'row') {
-    return null;
-  }
-
-  let path: Path | null = null;
-  if (focusRow.children[focus.offset - 1]?.type === 'limits') {
-    path = [...focus.path, focus.offset - 1];
-  } else if (focusRow.children.length === 0 && focus.path.length >= 2) {
-    const parentPath = focus.path.slice(0, -1);
-    if (PathUtils.getNodeAtPath(row, parentPath)?.type === 'limits') {
-      path = parentPath;
-    }
-  }
-
+  const children = focusRow?.type === 'row' ? focusRow.children : [];
+  const path =
+    children[focus.offset - 1]?.type === 'limits'
+      ? [...focus.path, focus.offset - 1]
+      : children.length === 0
+        ? focus.path.slice(0, -1)
+        : null;
   const node = path && PathUtils.getNodeAtPath(row, path);
-  if (node?.type !== 'limits') {
-    return null;
-  }
-  if (index === 1 && node.inner.type !== 'char') {
-    return null;
-  }
-  return path;
+  return path &&
+    node?.type === 'limits' &&
+    (index === 0 || node.inner.type === 'char')
+    ? { path, node }
+    : null;
 };
 
-// Moves the cursor to the end of a limit of the 'limits' node at `path`,
-// adding an empty upper limit if `index` is 1 and the node has none.
-const enterLimit = (state: State, path: Path, index: 0 | 1): State => {
-  const node = PathUtils.getNodeAtPath(state.row, path);
-  if (node?.type !== 'limits') {
-    return state;
-  }
-
+// Moves the cursor to the end of a limit of `node`, the 'limits' node at
+// `path`, adding an empty upper limit if `index` is 1 and the node has none.
+const enterLimit = (
+  state: State,
+  path: Path,
+  node: CharLimits,
+  index: 0 | 1,
+): State => {
   const [lower, upper] = node.children;
   const limit = index === 0 ? lower : (upper ?? b.row([]));
+  const offset = path[path.length - 1];
   const newRow =
-    index === 1 && !upper
-      ? PathUtils.spliceRowAtPath(
+    limit === upper || limit === lower
+      ? state.row
+      : PathUtils.spliceRowAtPath(
           state.row,
           path.slice(0, -1),
-          path[path.length - 1],
-          path[path.length - 1] + 1,
+          offset,
+          offset + 1,
           () => [{ ...node, children: [lower, limit] }],
-        )
-      : state.row;
+        );
 
   const newFocus = { path: [...path, index], offset: limit.children.length };
   return {
@@ -79,9 +74,9 @@ export const subsup = (state: State, index: 0 | 1): State => {
     return state;
   }
 
-  const limitsPath = findLimits(state, index);
-  if (limitsPath) {
-    return enterLimit(state, limitsPath, index);
+  const limits = findLimits(state, index);
+  if (limits) {
+    return enterLimit(state, limits.path, limits.node, index);
   }
 
   const focusRow = PathUtils.getNodeAtPath(row, focus.path);

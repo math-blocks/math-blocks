@@ -153,6 +153,23 @@ describe('big operators', () => {
       expect(state.selection).toEqual(SelectionUtils.makeSelection([0, 0], 3));
     });
 
+    it('^ adds an upper limit to a ∑ that has none', () => {
+      const state = type('^n', {
+        row: b.row([b.limits(b.char('\u2211'), chars('i'))]),
+        selection: SelectionUtils.makeSelection([], 1),
+        selecting: false,
+      });
+
+      expect(state.row).toEqualEditorNode(b.row([sum('i', 'n')]));
+      expect(state.selection).toEqual(SelectionUtils.makeSelection([0, 1], 1));
+    });
+
+    it('↓ in the lower limit leaves the cursor where it is', () => {
+      const state = type('\\sum i↓');
+
+      expect(state.selection).toEqual(SelectionUtils.makeSelection([0, 0], 1));
+    });
+
     it('↑ in the lower limit of lim leaves the cursor where it is', () => {
       const state = type('\\lim x↑');
 

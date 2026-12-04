@@ -45,6 +45,9 @@ describe('HiddenMathml', () => {
       '\\sum_{i=1}^{n}i',
       '<munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>i</mi>',
     ],
+    // An empty upper limit is left out.
+    ['\\sum_{i}i', '<munder><mo>∑</mo><mi>i</mi></munder><mi>i</mi>'],
+    ['\\int_0x', '<msub><mo>∫</mo><mn>0</mn></msub><mi>x</mi>'],
     // An integral's limits go beside it, as they're drawn.
     [
       '\\int_0^1x',
