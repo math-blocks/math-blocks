@@ -1,4 +1,5 @@
 import { builders, util, AccentType } from '@math-blocks/editor';
+import type { types } from '@math-blocks/editor';
 
 import { parse } from '../parser';
 
@@ -19,13 +20,13 @@ describe('Parser', () => {
   });
 
   test('subsup', () => {
-    const row = parse('\\int_0^1');
+    const row = parse('x_0^1');
 
     expect(
       util.isEqual(
         row,
         builders.row([
-          builders.char('\u222b'),
+          builders.char('x'),
           builders.subsup([builders.char('0')], [builders.char('1')]),
         ]),
       ),
@@ -47,17 +48,17 @@ describe('Parser', () => {
   });
 
   test('sub with braces', () => {
-    const row = parse('\\lim_{x\\rightarrow0}');
+    const row = parse('a_{n+1}');
 
     expect(
       util.isEqual(
         row,
         builders.row([
-          builders.char('lim'),
+          builders.char('a'),
           builders.subsup([
-            builders.char('x'),
-            builders.char('\u2192'),
-            builders.char('0'),
+            builders.char('n'),
+            builders.char('+'),
+            builders.char('1'),
           ]),
         ]),
       ),
@@ -106,13 +107,13 @@ describe('Parser', () => {
   });
 
   test('subsup with braces', () => {
-    const row = parse('\\sum_{i=0}^{10}');
+    const row = parse('x_{i=0}^{10}');
 
     expect(
       util.isEqual(
         row,
         builders.row([
-          builders.char('\u2211'),
+          builders.char('x'),
           builders.subsup(
             [builders.char('i'), builders.char('='), builders.char('0')],
             [builders.char('1'), builders.char('0')],
@@ -120,6 +121,59 @@ describe('Parser', () => {
         ]),
       ),
     ).toBe(true);
+  });
+
+  describe('big operators', () => {
+    const chars = (str: string): types.CharNode[] =>
+      [...str].map((c) => builders.char(c));
+    const lim = (): types.CharRow => builders.row(chars('lim'));
+
+    test.each([
+      [
+        '\\sum_{i=0}^{10}',
+        builders.limits(builders.char('\u2211'), chars('i=0'), chars('10')),
+      ],
+      // The limits can come in either order, with spaces before them.
+      [
+        '\\sum ^{n} _{i=0}',
+        builders.limits(builders.char('\u2211'), chars('i=0'), chars('n')),
+      ],
+      ['\\sum', builders.limits(builders.char('\u2211'), [], [])],
+      ['\\prod_i', builders.limits(builders.char('\u220F'), chars('i'), [])],
+      [
+        '\\int_0^1',
+        builders.limits(builders.char('\u222B'), chars('0'), chars('1')),
+      ],
+      ['\\lim_{x\\rightarrow0}', builders.limits(lim(), chars('x\u21920'))],
+      ['\\lim', builders.limits(lim(), [])],
+    ])('%s is a limits node', (tex, expected) => {
+      expect(util.isEqual(parse(tex), builders.row([expected]))).toBe(true);
+    });
+
+    test('the operator is followed by the rest of the row', () => {
+      const row = parse('\\sum_{i}i+1');
+
+      expect(
+        util.isEqual(
+          row,
+          builders.row([
+            builders.limits(builders.char('\u2211'), chars('i'), []),
+            ...chars('i+1'),
+          ]),
+        ),
+      ).toBe(true);
+    });
+
+    test('\\iint, which has no limits node, is a char', () => {
+      const row = parse('\\iint_D');
+
+      expect(
+        util.isEqual(
+          row,
+          builders.row([builders.char('\u222C'), builders.subsup(chars('D'))]),
+        ),
+      ).toBe(true);
+    });
   });
 
   test('delimiters with parens', () => {
