@@ -8,6 +8,7 @@ import type { FontData } from '@math-blocks/opentype';
 import { macros } from '@math-blocks/tex';
 
 import MathRenderer from '../math-renderer';
+import SceneRenderer from '../scene-renderer';
 import { FontDataContext } from '../font-data-context';
 
 const { row, char: glyph, frac, limits, root, subsup, macro } = Editor.builders;
@@ -693,3 +694,94 @@ export const GlyphAssemblies = ({
     </FontDataContext.Provider>
   );
 };
+
+// An expression with an empty row of each kind that gets a placeholder: a
+// superscript, a numerator and denominator, a radicand, the limits of a sum,
+// and the cells of a matrix: x^□ + □/□ + √□ + ∑ i + (□ □ / □ □).
+const emptyRows = (): Editor.types.CharRow =>
+  row([
+    glyph('x'),
+    subsup(undefined, []),
+    glyph('+'),
+    frac([], []),
+    glyph('+'),
+    root(null, []),
+    glyph('+'),
+    limits(glyph('∑'), [], []),
+    glyph('i'),
+    glyph('+'),
+    Editor.builders.matrix([row([]), row([]), row([]), row([])], 2, 2, {
+      left: glyph('('),
+      right: glyph(')'),
+    }),
+  ]);
+
+// The empty rows as MathRenderer draws them, with none of them active.
+const renderEmptyRows = (
+  fontData: FontData,
+  emptyRowPlaceholders: 'solid' | 'dashed',
+  mathStyle = Typesetter.MathStyle.Display,
+): React.ReactElement => (
+  <FontDataContext.Provider value={fontData}>
+    <MathRenderer
+      row={emptyRows()}
+      style={style}
+      fontSize={60}
+      mathStyle={mathStyle}
+      emptyRowPlaceholders={emptyRowPlaceholders}
+    />
+  </FontDataContext.Provider>
+);
+
+export const SolidEmptyRows = ({
+  fontData,
+}: FixtureProps): React.ReactElement => renderEmptyRows(fontData, 'solid');
+
+export const DashedEmptyRows = ({
+  fontData,
+}: FixtureProps): React.ReactElement => renderEmptyRows(fontData, 'dashed');
+
+export const InlineSolidEmptyRows = ({
+  fontData,
+}: FixtureProps): React.ReactElement =>
+  renderEmptyRows(fontData, 'solid', Typesetter.MathStyle.Text);
+
+// The empty rows as a focused MathEditor draws them, with the cursor in the
+// numerator, which makes its placeholder active. MathRenderer never draws an
+// active placeholder, so this typesets the scene and draws it directly.
+const renderActiveEmptyRows = (
+  fontData: FontData,
+  placeholders: 'solid' | 'dashed',
+): React.ReactElement => {
+  const context: Typesetter.Context = {
+    fontData,
+    baseFontSize: 60,
+    mathStyle: Typesetter.MathStyle.Display,
+    cramped: false,
+    renderMode: Typesetter.RenderMode.Dynamic,
+    // The fraction is the fourth node, and its numerator is its first row.
+    selection: {
+      anchor: { path: [3, 0], offset: 0 },
+      focus: { path: [3, 0], offset: 0 },
+    },
+    emptyRowPlaceholders: true,
+    operators: Object.keys(macros).filter((key) => key === macros[key]),
+  };
+  const scene = Typesetter.typeset(emptyRows(), context, {
+    showCursor: true,
+    showActivePlaceholder: true,
+  });
+  return (
+    <SceneRenderer scene={scene} style={style} placeholders={placeholders} />
+  );
+};
+
+export const ActiveSolidEmptyRows = ({
+  fontData,
+}: FixtureProps): React.ReactElement =>
+  renderActiveEmptyRows(fontData, 'solid');
+
+export const ActiveDashedEmptyRows = ({
+  fontData,
+}: FixtureProps): React.ReactElement =>
+  renderActiveEmptyRows(fontData, 'dashed');

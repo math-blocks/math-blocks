@@ -1037,6 +1037,49 @@ describe('renderer', () => {
     });
   });
 
+  describe('empty row placeholders', () => {
+    test('solid (static)', async () => {
+      const SolidEmptyRows = await fixtureToComponent(fixtures.SolidEmptyRows);
+      expect(<SolidEmptyRows />).toMatchSVGSnapshot();
+    });
+
+    test('dashed (static)', async () => {
+      const DashedEmptyRows = await fixtureToComponent(
+        fixtures.DashedEmptyRows,
+      );
+      expect(<DashedEmptyRows />).toMatchSVGSnapshot();
+    });
+
+    test('solid, inline (static)', async () => {
+      const InlineSolidEmptyRows = await fixtureToComponent(
+        fixtures.InlineSolidEmptyRows,
+      );
+      expect(<InlineSolidEmptyRows />).toMatchSVGSnapshot();
+    });
+
+    test('solid, latin modern (static)', async () => {
+      const SolidEmptyRows = await fixtureToComponent(
+        fixtures.SolidEmptyRows,
+        lmFontLoader,
+      );
+      expect(<SolidEmptyRows />).toMatchSVGSnapshot();
+    });
+
+    test('solid, with the cursor in the numerator (dynamic)', async () => {
+      const ActiveSolidEmptyRows = await fixtureToComponent(
+        fixtures.ActiveSolidEmptyRows,
+      );
+      expect(<ActiveSolidEmptyRows />).toMatchSVGSnapshot();
+    });
+
+    test('dashed, with the cursor in the numerator (dynamic)', async () => {
+      const ActiveDashedEmptyRows = await fixtureToComponent(
+        fixtures.ActiveDashedEmptyRows,
+      );
+      expect(<ActiveDashedEmptyRows />).toMatchSVGSnapshot();
+    });
+  });
+
   describe('tall delimiters', () => {
     test('no cursor, no selection (static)', async () => {
       const TallDelimiters = await fixtureToComponent(fixtures.TallDelimiters);

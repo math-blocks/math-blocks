@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 771 168" width="771" height="168" style="background:white;vertical-align:-67px" class="_placeholders_232489" aria-hidden="true">
+    <defs>
+        <path id="mbR1-STIX2-309" d="M 315,298 L 312,298 L 300,349 C 286,403 267,447 243,475L 228,475 L 89,459 L 89,429 C 89,429 104,432 120,432C 186,433 203,406 230,322L 258,231 L 186,126 C 147,70 129,69 125,69C 108,69 84,82 62,82C 38,82 23,60 23,40C 23,15 38,-9 81,-9C 141,-9 174,38 206,90L 270,194 L 274,194 L 299,93 C 313,28 335,-10 381,-10C 449,-10 491,58 520,102L 499,118 C 472,82 453,62 427,62C 396,62 376,99 348,191L 327,259 L 388,356 C 405,384 419,398 442,398C 455,398 478,388 494,388C 521,388 540,411 540,435C 540,463 528,479 490,479C 431,479 391,430 364,382Z"></path>
+        <path id="mbR1-STIX2-102" d="M 658,225 L 658,293 L 396,293 L 396,558 L 324,558 L 324,293 L 62,293 L 62,225 L 324,225 L 324,-40 L 396,-40 L 396,225 Z"></path>
+        <path id="mbR1-STIX2-131078" d="M 1047,0 L 998,0 C 942,-192 906,-284 754,-284L 183,-284 L 183,-278 L 639,316 L 639,336 L 224,851 L 224,856 L 666,856 C 862,856 932,824 959,596L 1004,596 L 990,919 L 29,919 L 29,888 L 526,280 L 15,-380 L 15,-406 L 968,-406 Z"></path>
+        <path id="mbR1-STIX2-294" d="M 243,610 C 243,643 224,665 191,665C 158,665 136,644 136,610C 136,575 158,556 188,556C 218,556 243,576 243,610ZM 219,476 L 197,476 L 57,465 L 57,438 C 57,438 74,440 91,440C 118,440 123,424 123,411C 123,394 120,380 120,380L 69,142 C 56,83 52,61 52,44C 52,9 75,-9 115,-9C 181,-9 220,47 255,96L 235,111 C 219,93 191,59 157,59C 145,59 139,65 139,78C 139,92 144,120 144,120Z"></path>
+    </defs>
+    <g fill="currentColor" stroke="none" transform="translate(0,0.354)">
+        <g transform="translate(0,101.364)" id="24">
+            <use id="0" aria-hidden="true" href="#mbR1-STIX2-309" transform="translate(0,0) scale(0.06,-0.06)"></use>
+            <g transform="translate(33.54,0)" id="1">
+                <g transform="translate(0,-21.6)" id="2">
+                    <rect x="1.68" y="-28.224" width="23.31" height="29.946" rx="2" style="fill:var(--math-placeholder-background, var(--_math-placeholder-background, none));stroke:var(--math-placeholder-border-color, var(--_math-placeholder-border-color, #9a9fa8));stroke-width:var(--math-placeholder-border-width, var(--_math-placeholder-border-width, 1.5px));stroke-dasharray:3 2" data-placeholder="idle" aria-hidden="true"></rect>
+                </g>
+            </g>
+            <g transform="translate(60.21,0)" id="3">
+                <use aria-hidden="true" href="#mbR1-STIX2-102" transform="translate(15,0) scale(0.06,-0.06)"></use>
+            </g>
+            <g transform="translate(133.41,-15.48)" id="4">
+                <g transform="translate(0,-13.5)" id="5">
+                    <rect x="6.479999999999999" y="-40.32" width="33.3" height="42.78" rx="2" style="fill:var(--math-placeholder-background, var(--_math-placeholder-background, none));stroke:var(--math-placeholder-border-color, var(--_math-placeholder-border-color, #9a9fa8));stroke-width:var(--math-placeholder-border-width, var(--_math-placeholder-border-width, 1.5px));stroke-dasharray:3 2" data-placeholder="idle" aria-hidden="true"></rect>
+                </g>
+                <g transform="translate(0,0)">
+                    <line x1="0" y1="0" x2="46.25999999999999" y2="0" stroke="currentColor" stroke-width="4.08" stroke-linecap="butt"></line>
+                </g>
+                <g transform="translate(0,51.36)" id="6">
+                    <rect x="6.479999999999999" y="-40.32" width="33.3" height="42.78" rx="2" style="fill:var(--math-placeholder-background, var(--_math-placeholder-background, none));stroke:var(--math-placeholder-border-color, var(--_math-placeholder-border-color, #9a9fa8));stroke-width:var(--math-placeholder-border-width, var(--_math-placeholder-border-width, 1.5px));stroke-dasharray:3 2" data-placeholder="idle" aria-hidden="true"></rect>
+                </g>
+            </g>
+            <g transform="translate(179.67,0)" id="7">
+                <use aria-hidden="true" href="#mbR1-STIX2-102" transform="translate(15,0) scale(0.06,-0.06)"></use>
+            </g>
+            <g transform="translate(252.87,0)" id="8">
+                <g transform="translate(0,-3.81)">
+                    <path aria-hidden="true" d="M 667,922 L 399,-93 L 395,-93 L 197,417 L 177,417 L 18,307 L 34,279 L 138,319 L 371,-265 L 413,-265 L 713,854 L 829,854 L 829,922 Z" transform="translate(0,0) scale(0.06,-0.06)"></path>
+                </g>
+                <g transform="translate(47.64,0)">
+                    <line x1="0" y1="-57.09" x2="42.17999999999999" y2="-57.09" stroke="currentColor" stroke-width="4.08" stroke-linecap="butt"></line>
+                    <g transform="translate(0,0)" id="9">
+                        <rect x="2.4" y="-40.32" width="33.3" height="42.78" rx="2" style="fill:var(--math-placeholder-background, var(--_math-placeholder-background, none));stroke:var(--math-placeholder-border-color, var(--_math-placeholder-border-color, #9a9fa8));stroke-width:var(--math-placeholder-border-width, var(--_math-placeholder-border-width, 1.5px));stroke-dasharray:3 2" data-placeholder="idle" aria-hidden="true"></rect>
+                    </g>
+                </g>
+            </g>
+            <g transform="translate(342.69,0)" id="10">
+                <use aria-hidden="true" href="#mbR1-STIX2-102" transform="translate(15,0) scale(0.06,-0.06)"></use>
+            </g>
+            <g transform="translate(415.89,0)" id="12">
+                <g transform="translate(0,0)">
+                    <g transform="translate(20.025,-73.14)" id="14">
+                        <rect x="1.68" y="-28.224" width="23.31" height="29.946" rx="2" style="fill:var(--math-placeholder-background, var(--_math-placeholder-background, none));stroke:var(--math-placeholder-border-color, var(--_math-placeholder-border-color, #9a9fa8));stroke-width:var(--math-placeholder-border-width, var(--_math-placeholder-border-width, 1.5px));stroke-dasharray:3 2" data-placeholder="idle" aria-hidden="true"></rect>
+                    </g>
+                    <use id="11" aria-hidden="true" href="#mbR1-STIX2-131078" transform="translate(0,0) scale(0.06,-0.06)"></use>
+                    <g transform="translate(20.025,64.56)" id="13">
+                        <rect x="1.68" y="-28.224" width="23.31" height="29.946" rx="2" style="fill:var(--math-placeholder-background, var(--_math-placeholder-background, none));stroke:var(--math-placeholder-border-color, var(--_math-placeholder-border-color, #9a9fa8));stroke-width:var(--math-placeholder-border-width, var(--_math-placeholder-border-width, 1.5px));stroke-dasharray:3 2" data-placeholder="idle" aria-hidden="true"></rect>
+                    </g>
+                </g>
+            </g>
+            <use id="15" aria-hidden="true" href="#mbR1-STIX2-294" transform="translate(492.61,0) scale(0.06,-0.06)"></use>
+            <g transform="translate(509.05,0)" id="16">
+                <use aria-hidden="true" href="#mbR1-STIX2-102" transform="translate(15,0) scale(0.06,-0.06)"></use>
+            </g>
+            <g transform="translate(582.25,0)" id="23">
+                <path aria-hidden="true" d="M 72.95706371191136,270 C 72.95706371191136,-263.06925207756234 233.87119113573408,-714.3476454293628 437.5692520775623,-930.0000000000001L 464.75207756232686,-907.5581717451523 C 273.5124653739612,-642.3407202216067 174.78116343490305,-204.42105263157896 174.78116343490305,270C 174.78116343490305,744.421052631579 273.5124653739612,1182.3407202216067 464.75207756232686,1447.5581717451523L 437.5692520775623,1470 C 233.87119113573408,1254.347645429363 72.95706371191136,803.0692520775624 72.95706371191136,270Z" transform="translate(0,0) scale(0.06,-0.06)"></path>
+                <g transform="translate(29.838,0)">
+                    <g transform="translate(0,-36.48)">
+                        <g transform="translate(0,0)" id="17">
+                            <rect x="2.4" y="-40.32" width="33.3" height="42.78" rx="2" style="fill:var(--math-placeholder-background, var(--_math-placeholder-background, none));stroke:var(--math-placeholder-border-color, var(--_math-placeholder-border-color, #9a9fa8));stroke-width:var(--math-placeholder-border-width, var(--_math-placeholder-border-width, 1.5px));stroke-dasharray:3 2" data-placeholder="idle" aria-hidden="true"></rect>
+                        </g>
+                        <g transform="translate(63.1,0)" id="18">
+                            <rect x="27.4" y="-40.32" width="33.3" height="42.78" rx="2" style="fill:var(--math-placeholder-background, var(--_math-placeholder-background, none));stroke:var(--math-placeholder-border-color, var(--_math-placeholder-border-color, #9a9fa8));stroke-width:var(--math-placeholder-border-width, var(--_math-placeholder-border-width, 1.5px));stroke-dasharray:3 2" data-placeholder="idle" aria-hidden="true"></rect>
+                        </g>
+                    </g>
+                    <g transform="translate(0,35.52)">
+                        <g transform="translate(0,0)" id="19">
+                            <rect x="2.4" y="-40.32" width="33.3" height="42.78" rx="2" style="fill:var(--math-placeholder-background, var(--_math-placeholder-background, none));stroke:var(--math-placeholder-border-color, var(--_math-placeholder-border-color, #9a9fa8));stroke-width:var(--math-placeholder-border-width, var(--_math-placeholder-border-width, 1.5px));stroke-dasharray:3 2" data-placeholder="idle" aria-hidden="true"></rect>
+                        </g>
+                        <g transform="translate(63.1,0)" id="20">
+                            <rect x="27.4" y="-40.32" width="33.3" height="42.78" rx="2" style="fill:var(--math-placeholder-background, var(--_math-placeholder-background, none));stroke:var(--math-placeholder-border-color, var(--_math-placeholder-border-color, #9a9fa8));stroke-width:var(--math-placeholder-border-width, var(--_math-placeholder-border-width, 1.5px));stroke-dasharray:3 2" data-placeholder="idle" aria-hidden="true"></rect>
+                        </g>
+                    </g>
+                </g>
+                <path aria-hidden="true" d="M 424.33656509695294,270 C 424.33656509695294,803.0692520775624 263.42243767313016,1254.347645429363 59.72437673130194,1470L 32.541551246537395,1447.5581717451523 C 223.78116343490302,1182.3407202216067 322.5124653739612,744.421052631579 322.5124653739612,270C 322.5124653739612,-204.42105263157896 223.78116343490302,-642.3407202216067 32.541551246537395,-907.5581717451523L 59.72437673130194,-930.0000000000001 C 263.42243767313016,-714.3476454293628 424.33656509695294,-263.06925207756234 424.33656509695294,270Z" transform="translate(156.038,0) scale(0.06,-0.06)"></path>
+            </g>
+        </g>
+    </g>
+</svg>
