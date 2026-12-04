@@ -243,6 +243,10 @@ focuses the editor with the cursor at the nearer end of the math, and dragging
 from there into the math selects, as in `MathInput`. Leave it out otherwise:
 `MathInput` sets it for its own box.
 
+Double-clicking the editor, on the math or on empty space beside it, selects
+all of the math, as it does in a `MathRenderer`. A read-only editor selects
+too, so its math can be copied.
+
 TODO:
 - Selection
 - Click to position cursor
