@@ -6,7 +6,6 @@ import * as Editor from '@math-blocks/editor';
 import MathEditor from './math-editor';
 import type { MathEditorHandle } from './editor-handle';
 import styles from './math-input.module.css';
-import { EditorFrameContext } from './editor-frame';
 
 export type MathInputSize = 'small' | 'medium' | 'large';
 export type MathInputVariant = 'outlined' | 'filled' | 'underlined';
@@ -130,7 +129,7 @@ const MathInputWithRef = (
   const [focused, setFocused] = React.useState(false);
 
   // The box: the editor's frame, so that a mouse down on its padding focuses
-  // the editor (see editor-frame.ts).
+  // the editor (see MathEditor's frameRef prop).
   const rootRef = React.useRef<HTMLDivElement>(null);
 
   const empty = current.children.length === 0;
@@ -175,31 +174,28 @@ const MathInputWithRef = (
         data-scope="math-input"
         data-part="math"
       >
-        <EditorFrameContext.Provider value={rootRef}>
-          <MathEditor
-            ref={ref}
-            // The box is the editor's frame, so this drops the editor's own
-            // border and padding, with or without `unstyled`.
-            className={styles.editor}
-            row={initial}
-            readonly={readOnly || disabled}
-            inline={inline}
-            fontSize={
-              fontSize ?? (inline ? INLINE_FONT_SIZE : FONT_SIZES[size])
-            }
-            onChange={(state) => {
-              setCurrent(state.row);
-              onChange?.(state);
-            }}
-            onSubmit={onSubmit}
-            aria-label={props['aria-label']}
-            aria-labelledby={props['aria-labelledby']}
-            aria-describedby={props['aria-describedby']}
-            aria-placeholder={ariaPlaceholder}
-            aria-invalid={invalid}
-            aria-disabled={disabled}
-          />
-        </EditorFrameContext.Provider>
+        <MathEditor
+          ref={ref}
+          frameRef={rootRef}
+          // The box is the editor's frame, so this drops the editor's own
+          // border and padding, with or without `unstyled`.
+          className={styles.editor}
+          row={initial}
+          readonly={readOnly || disabled}
+          inline={inline}
+          fontSize={fontSize ?? (inline ? INLINE_FONT_SIZE : FONT_SIZES[size])}
+          onChange={(state) => {
+            setCurrent(state.row);
+            onChange?.(state);
+          }}
+          onSubmit={onSubmit}
+          aria-label={props['aria-label']}
+          aria-labelledby={props['aria-labelledby']}
+          aria-describedby={props['aria-describedby']}
+          aria-placeholder={ariaPlaceholder}
+          aria-invalid={invalid}
+          aria-disabled={disabled}
+        />
         {showPlaceholder && (
           <span
             className={cx(

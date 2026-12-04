@@ -125,6 +125,14 @@ type Props = {
   readonly 'aria-placeholder'?: string;
   readonly 'aria-invalid'?: boolean;
   readonly 'aria-disabled'?: boolean;
+
+  // An element around the editor that frames it, such as a box with padding.
+  // A mouse down on the frame outside the math focuses the editor with the
+  // cursor at the nearer end of the math, as a click beside the text in a text
+  // input does, and dragging from there into the math selects. A read-only
+  // editor leaves it alone. Optional: most apps should use MathInput, which
+  // passes its box. Only an app that draws its own frame needs this.
+  readonly frameRef?: React.RefObject<HTMLElement | null>;
 };
 
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
@@ -470,12 +478,10 @@ const MathEditorWithRef = (
     };
   }, [mouseSelection.mouseDown]);
 
-  // A mouse down on the frame around the editor, such as MathInput's padding,
-  // outside the math, focuses the editor with the cursor at the nearer end of
-  // the math, as a click beside the text in a text input does, and starts a
-  // drag from there, so that dragging into the math selects. A read-only
-  // editor leaves it alone.
-  useFrameMouseDown(containerRef, (e) => {
+  // A mouse down on the frame around the editor (the frameRef prop), outside
+  // the math, focuses the editor with the cursor at the nearer end of the math
+  // and starts a drag from there, so that dragging into the math selects.
+  useFrameMouseDown(props.frameRef, containerRef, (e) => {
     const container = containerRef.current;
     if (propsRef.current.readonly || !container) {
       return;

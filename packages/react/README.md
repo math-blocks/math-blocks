@@ -237,6 +237,12 @@ the states and click to focus.
 Name its `role="textbox"` element with `aria-label` or `aria-labelledby`, and
 point `aria-describedby` at help or error text.
 
+If you draw your own frame around the editor, such as a box with padding,
+pass it as `frameRef`. A mouse down on the frame outside the math then
+focuses the editor with the cursor at the nearer end of the math, and dragging
+from there into the math selects, as in `MathInput`. Leave it out otherwise:
+`MathInput` sets it for its own box.
+
 TODO:
 - Selection
 - Click to position cursor

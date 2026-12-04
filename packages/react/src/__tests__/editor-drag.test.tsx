@@ -160,3 +160,70 @@ test('a middle-button drag selects nothing', () => {
   fireEvent.mouseUp(document.body, { ...PAST_THE_END, button: 1 });
   expect(handle.getState().selection).toEqual(before);
 });
+
+describe('frameRef', () => {
+  // A MathEditor inside an app's own frame: a box with padding around it.
+  const renderFramed = (
+    withFrameRef: boolean,
+  ): {
+    readonly frame: HTMLElement;
+    readonly textbox: HTMLElement;
+    readonly input: HTMLInputElement;
+    readonly handle: MathEditorHandle;
+  } => {
+    const ref = React.createRef<MathEditorHandle>();
+    const Framed = (): React.ReactElement => {
+      const frameRef = React.useRef<HTMLDivElement>(null);
+      return (
+        <div ref={frameRef} data-testid="frame" style={{ padding: 20 }}>
+          <MathEditor
+            ref={ref}
+            row={row([char('a'), char('b'), char('c')])}
+            readonly={false}
+            frameRef={withFrameRef ? frameRef : undefined}
+          />
+        </div>
+      );
+    };
+    const { getByTestId, container } = render(
+      <FontDataContext.Provider value={fontData}>
+        <Framed />
+      </FontDataContext.Provider>,
+    );
+    const textbox = container.querySelector<HTMLElement>('[role="textbox"]');
+    const input = container.querySelector('input');
+    if (!textbox || !input || !ref.current) {
+      throw new Error('MathEditor did not render');
+    }
+    // jsdom does no layout, so place the editor between x = 20 and x = 60.
+    textbox.getBoundingClientRect = () =>
+      ({ left: 20, right: 60, top: 0, bottom: 40 }) as DOMRect;
+    return { frame: getByTestId('frame'), textbox, input, handle: ref.current };
+  };
+
+  test('a mouse down on the frame focuses the editor at the nearer end', () => {
+    const { frame, input, handle } = renderFramed(true);
+    act(() => {
+      handle.run('moveToStart');
+    });
+    fireEvent.mouseDown(frame, { button: 0, clientX: 100, clientY: 20 });
+    expect(input).toHaveFocus();
+    expect(handle.getState().selection).toEqual(
+      Editor.SelectionUtils.makeSelection([], 3),
+    );
+
+    fireEvent.mouseUp(frame, { button: 0, clientX: 100, clientY: 20 });
+    fireEvent.mouseDown(frame, { button: 0, clientX: 5, clientY: 20 });
+    expect(handle.getState().selection).toEqual(
+      Editor.SelectionUtils.makeSelection([], 0),
+    );
+  });
+
+  test('without frameRef, a mouse down beside the editor does nothing', () => {
+    const { frame, input, handle } = renderFramed(false);
+    const before = handle.getState().selection;
+    fireEvent.mouseDown(frame, { button: 0, clientX: 100, clientY: 20 });
+    expect(input).not.toHaveFocus();
+    expect(handle.getState().selection).toEqual(before);
+  });
+});
