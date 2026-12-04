@@ -334,6 +334,14 @@ describe('empty row placeholders', () => {
       );
     });
 
+    test("doesn't change the width of a narrow fraction without an empty row", () => {
+      // i/l is narrower than the half-em minimum a fraction has either way.
+      const row = b.row([b.frac([b.char('i')], [b.char('l')])]);
+      expect(widthOf(row)).toBeCloseTo(
+        widthOf(row, { emptyRowPlaceholders: false }),
+      );
+    });
+
     test("sets an empty radicand's width, which the rule covers", () => {
       const scene = render(b.row([b.root(null, [])]));
       const [placeholder] = placeholdersOf(scene);
