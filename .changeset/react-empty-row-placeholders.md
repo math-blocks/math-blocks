@@ -1,0 +1,5 @@
+---
+'@math-blocks/react': minor
+---
+
+Draw placeholders in empty rows. `MathEditor` now draws a box in each empty row inside the math, such as an empty numerator, subscript, limit, radicand or matrix cell, so that users can see where the rows are. Pick the style with the new `emptyRowPlaceholders` prop, also on `MathInput` and `MathRenderer`, and the new `EmptyRowPlaceholders` type: `'dashed'` (a dashed gray outline, blue and filled light blue in the row the cursor is in while the editor has focus), `'solid'` (a light gray box that disappears in the row the cursor is in) or `'none'` (blank, as before). It defaults to `'dashed'` for `MathEditor` and `MathInput`, which changes how they draw empty rows and how wide those rows are, and to `'none'` for `MathRenderer`, which draws as before. A read-only editor never shows the active state. The colours can be set with the `--math-placeholder-*` CSS variables, and follow the light or dark colour scheme by default. Placeholders aren't in the hidden MathML or the copied math.

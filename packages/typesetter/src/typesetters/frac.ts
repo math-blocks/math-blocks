@@ -67,11 +67,14 @@ export const typesetFrac = (
   const multiplier = Layout.multiplierForContext(context);
   // add extra space around the numerator and denominator
   const endPadding = fontSize * constants.fractionRuleThickness;
+  // Without placeholders, an empty numerator or denominator draws nothing, so
+  // the fraction is given a minimum width to leave room for the cursor. With
+  // them, an empty row is as wide as its placeholder, which sets the width.
+  const minWidth = context.emptyRowPlaceholders
+    ? 0
+    : fontSize * multiplier * 0.5;
   const width =
-    Math.max(
-      Math.max(Layout.getWidth(numBox), Layout.getWidth(denBox)),
-      fontSize * multiplier * 0.5, // empty numerator/denominator width
-    ) +
+    Math.max(Layout.getWidth(numBox), Layout.getWidth(denBox), minWidth) +
     2 * endPadding;
 
   // center the numerator

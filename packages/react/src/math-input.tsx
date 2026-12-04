@@ -4,6 +4,7 @@ import cx from 'classnames';
 import * as Editor from '@math-blocks/editor';
 
 import MathEditor from './math-editor';
+import type { EmptyRowPlaceholders } from './scene-renderer';
 import type { MathEditorHandle } from './editor-handle';
 import styles from './math-input.module.css';
 
@@ -58,6 +59,10 @@ export type MathInputProps = {
   readonly fontSize?: number;
   // Shown inside the box after the math, e.g. a "Correct" badge or a unit.
   readonly suffix?: React.ReactNode;
+  // How to draw empty rows inside the math, such as an empty numerator, as
+  // for MathEditor. Defaults to 'dashed'. `placeholder` is shown instead
+  // while the whole input is empty.
+  readonly emptyRowPlaceholders?: EmptyRowPlaceholders;
 
   // Called after every change, including when only the cursor moves.
   readonly onChange?: (state: Editor.State) => unknown;
@@ -111,6 +116,7 @@ const MathInputWithRef = (
     unstyled = false,
     fontSize,
     suffix,
+    emptyRowPlaceholders,
     onChange,
     onSubmit,
     onFocus,
@@ -231,6 +237,7 @@ const MathInputWithRef = (
           row={initial}
           readonly={readOnly || disabled}
           inline={inline}
+          emptyRowPlaceholders={emptyRowPlaceholders}
           fontSize={fontSize ?? (inline ? INLINE_FONT_SIZE : FONT_SIZES[size])}
           onChange={(state) => {
             setCurrent(state.row);

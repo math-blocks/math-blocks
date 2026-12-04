@@ -33,8 +33,9 @@ export const typesetRoot = (
   // Give an empty radicand some width, so the rule has something to cover.
   // It's in ems, 30px at the default font size of 64px, so it's the same at
   // every font size. A radicand with content is as wide as its content, so
-  // the rule ends where the content does.
-  if (node.children[1].children.length === 0) {
+  // the rule ends where the content does. With placeholders, an empty radicand
+  // is as wide as its placeholder, and the rule covers that.
+  if (node.children[1].children.length === 0 && !context.emptyRowPlaceholders) {
     radicand.width = Math.max(radicand.width, (30 / 64) * fontSize);
   }
 
