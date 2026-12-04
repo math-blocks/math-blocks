@@ -281,7 +281,7 @@ const drawPlaceholderGlyph = (
 const drawGlyph = (
   node: SceneGraph.Glyph,
   key: string,
-  ids: DrawContext,
+  context: DrawContext,
 ): React.ReactElement => {
   const { x, y, glyph, style } = node;
   if (glyph.placeholder) {
@@ -306,7 +306,7 @@ const drawGlyph = (
       id={elementId(glyph.id)}
       style={glyph.pending ? PENDING_STYLE : undefined}
       aria-hidden="true"
-      href={`#${getGlyphDefId(ids.prefix, getGlyphKey(glyph, ids.fontNames))}`}
+      href={`#${getGlyphDefId(context.prefix, getGlyphKey(glyph, context.fontNames))}`}
       transform={glyphTransform(x + stroke / 2, y, scale)}
     />
   );
@@ -453,7 +453,7 @@ const groupStyle = (
 const drawGroup = (
   node: SceneGraph.Group,
   key: string | undefined,
-  ids: DrawContext,
+  context: DrawContext,
 ): React.ReactElement => (
   <g
     key={key}
@@ -461,27 +461,29 @@ const drawGroup = (
     style={groupStyle(node)}
     id={elementId(node.id)}
   >
-    {node.children.map((child, i) => drawNode(child, child.key || `${i}`, ids))}
+    {node.children.map((child, i) =>
+      drawNode(child, child.key || `${i}`, context),
+    )}
   </g>
 );
 
 const drawNode = (
   node: SceneGraph.Node,
   key: string,
-  ids: DrawContext,
+  context: DrawContext,
 ): React.ReactElement => {
   switch (node.type) {
     case 'char':
-      return drawGlyph(node, key, ids);
+      return drawGlyph(node, key, context);
     case 'interpolated':
       return drawInterpolatedGlyph(node, key);
     case 'group':
-      return drawGroup(node, key, ids);
+      return drawGroup(node, key, context);
     case 'line':
       return drawLine(node, key);
     case 'rect':
       return node.placeholder
-        ? drawPlaceholder(node, node.placeholder, key, ids)
+        ? drawPlaceholder(node, node.placeholder, key, context)
         : drawRect(node, key);
     default:
       throw new UnreachableCaseError(node);
@@ -573,7 +575,7 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
     );
   });
 
-  const ids: DrawContext = {
+  const context: DrawContext = {
     prefix,
     fontNames,
     placeholders: placeholders ?? 'solid',
@@ -621,7 +623,7 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
         {/* The selection layer is empty when nothing is selected and there's
             no cursor to draw. */}
         {scene.selection.children.length > 0 &&
-          drawGroup(scene.selection, undefined, ids)}
+          drawGroup(scene.selection, undefined, context)}
         {/**
          * We set 'fill' and stroke to 'currentColor' so that the base
          * color is whatever the current CSS 'color' property is set up.
@@ -629,9 +631,9 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
          * color and the render above will set the fill and/or stroke in
          * rendered SVG element appropriately.
          */}
-        {drawGroup(scene.content, undefined, ids)}
+        {drawGroup(scene.content, undefined, context)}
       </g>
-      {showHitboxes && drawGroup(scene.hitboxes, undefined, ids)}
+      {showHitboxes && drawGroup(scene.hitboxes, undefined, context)}
     </svg>
   );
 });
