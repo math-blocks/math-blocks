@@ -55,6 +55,14 @@ export const isEqual = (
     }
 
     return true;
+  } else if (a.type === 'limits' && b.type === 'limits') {
+    const [aLower, aUpper] = a.children;
+    const [bLower, bUpper] = b.children;
+    return (
+      isEqual(a.inner, b.inner) &&
+      isEqual(aLower, bLower) &&
+      isEqual(aUpper, bUpper)
+    );
   } else if (a.type === 'row' && b.type === 'row') {
     if (a.children.length !== b.children.length) {
       return false;

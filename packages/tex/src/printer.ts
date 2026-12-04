@@ -132,11 +132,26 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
       }
       // TODO: get rid of limites and use sub/sup instead
       case NodeType.Limits: {
-        const [sub, sup] = node.children;
-        const inner = _print(node.inner);
-        return sup
-          ? `${inner}_{${_print(sub)}}^{${_print(sup)}}`
-          : `${inner}_{${_print(sub)}}`;
+        const [lower, upper] = node.children;
+        // `lim` is a row of the letters l, i and m.
+        const name =
+          node.inner.type === NodeType.Row
+            ? node.inner.children
+                .map((child) => (child.type === 'char' ? child.value : ''))
+                .join('')
+            : '';
+        let result =
+          name in invertedMacros
+            ? `\\${invertedMacros[name]}`
+            : _print(node.inner);
+        // Empty limits, such as the upper limit of `\sum_{i}`, are left out.
+        if (lower.children.length > 0) {
+          result += `_{${_print(lower)}}`;
+        }
+        if (upper && upper.children.length > 0) {
+          result += `^{${_print(upper)}}`;
+        }
+        return result;
       }
       case NodeType.Frac: {
         const numerator = _print(node.children[0]);

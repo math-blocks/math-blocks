@@ -63,6 +63,38 @@ describe('print', () => {
     expect(output).toEqual('\\lim_{x\\rightarrow0}');
   });
 
+  describe('big operators', () => {
+    const chars = (str: string): types.CharNode[] =>
+      [...str].map((c) => builders.char(c));
+
+    test.each([
+      [
+        builders.limits(builders.char('\u2211'), chars('i=0'), chars('n')),
+        '\\sum_{i=0}^{n}',
+      ],
+      // Empty limits are left out.
+      [builders.limits(builders.char('\u2211'), chars('i'), []), '\\sum_{i}'],
+      [builders.limits(builders.char('\u220F'), [], chars('n')), '\\prod^{n}'],
+      [builders.limits(builders.char('\u222B'), [], []), '\\int'],
+      [
+        builders.limits(builders.row(chars('lim')), chars('x\u21920')),
+        '\\lim_{x\\rightarrow0}',
+      ],
+      [builders.limits(builders.row(chars('lim')), []), '\\lim'],
+    ])('prints big operator %$', (node, expected) => {
+      expect(print(builders.row([node]))).toEqual(expected);
+    });
+
+    test('a letter after an operator with no limits is separated by a space', () => {
+      const row = builders.row([
+        builders.limits(builders.row(chars('lim')), []),
+        builders.char('x'),
+      ]);
+
+      expect(print(row)).toEqual('\\lim x');
+    });
+  });
+
   test('delimiters', () => {
     const output = print(
       builders.row([

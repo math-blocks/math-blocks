@@ -344,8 +344,25 @@ const printNode = (node: Node): React.ReactElement => {
       );
     }
     case NodeType.Limits: {
-      const [lower, upper] = node.children;
+      const [lower, maybeUpper] = node.children;
+      // An empty upper limit, such as the one `\sum_{i}` has, is left out.
+      const upper = maybeUpper?.children.length ? maybeUpper : null;
       const inner = printNode(node.inner);
+      // An integral's limits go beside it, as the typesetter draws them.
+      if (node.inner.type === 'char' && node.inner.value === '\u222B') {
+        return upper ? (
+          <msubsup>
+            {inner}
+            {printRow(lower)}
+            {printRow(upper)}
+          </msubsup>
+        ) : (
+          <msub>
+            {inner}
+            {printRow(lower)}
+          </msub>
+        );
+      }
       if (upper) {
         return (
           <munderover>

@@ -450,9 +450,9 @@ test.describe('editor', () => {
     await page.keyboard.press(`${mod}+a`);
     await page.keyboard.press('Backspace');
     // \sum_{i=0}^{\infty}1, typed the way a user would, then / and 2.
-    await page.keyboard.type('\\sum _i=0');
+    await page.keyboard.type('\\sum i=0');
     await page.keyboard.press('ArrowRight');
-    await page.keyboard.type('^\\infty ');
+    await page.keyboard.type('\\infty ');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.type('1/2');
 
@@ -462,6 +462,55 @@ test.describe('editor', () => {
     await field.focus();
     await page.keyboard.press('ControlOrMeta+v');
     await expect(field).toHaveValue('\\sum_{i=0}^{\\infty}\\frac{1}{2}');
+    expect(errors).toEqual([]);
+  });
+
+  test('\\sum is drawn large, with its limits above and below it', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const editor = mathEditor(page);
+    await expect(editor.locator('use').first()).toBeAttached();
+    const field = await addPasteField(page);
+    // See 'Mod+Z undoes typing and Mod+Shift+Z redoes it' for why this isn't
+    // ControlOrMeta.
+    const mod = (await page.evaluate(() =>
+      /mac/i.test(navigator.platform + navigator.userAgent),
+    ))
+      ? 'Meta'
+      : 'Control';
+
+    await editor.click();
+    await page.keyboard.press(`${mod}+a`);
+    await page.keyboard.press('Backspace');
+    // \sum puts the cursor in the lower limit, and → goes on to the upper
+    // limit and then out of the sum.
+    await page.keyboard.type('\\sum i=0');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('n');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('i');
+
+    // Each glyph is a <use>. The ∑ is the tallest, and in the editor's display
+    // style the n of the upper limit is wholly above it and the glyphs of the
+    // lower limit wholly below it.
+    await expect(editor.locator('use')).toHaveCount(6);
+    const boxes = await editor
+      .locator('use')
+      .evaluateAll((uses) =>
+        uses.map((use) => use.getBoundingClientRect().toJSON() as DOMRect),
+      );
+    const sigma = boxes.reduce((a, b) => (b.height > a.height ? b : a));
+    expect(boxes.filter((box) => box.bottom <= sigma.top)).toHaveLength(1);
+    expect(boxes.filter((box) => box.top >= sigma.bottom)).toHaveLength(3);
+
+    // It copies as the same TeX that \sum_{i=0}^{n} is.
+    await page.keyboard.press(`${mod}+a`);
+    await page.keyboard.press('ControlOrMeta+c');
+    await field.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect(field).toHaveValue('\\sum_{i=0}^{n}i');
     expect(errors).toEqual([]);
   });
 
