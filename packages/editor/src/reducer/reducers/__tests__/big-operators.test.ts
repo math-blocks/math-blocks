@@ -113,36 +113,19 @@ describe('big operators', () => {
       );
     });
 
-    it('_ and ^ go into the limits, as in TeX but without braces', () => {
-      const state = type('\\sum _i=0→^n→i');
+    it('^ after the operator is a superscript, as after anything else', () => {
+      const state = type('\\sum i→n→^2');
 
       expect(state.row).toEqualEditorNode(
-        b.row([sum('i=0', 'n'), b.char('i')]),
+        b.row([sum('i', 'n'), b.subsup(undefined, chars('2'))]),
       );
     });
 
-    it('^ in the empty lower limit goes to the upper one', () => {
-      const state = type('\\sum ^n↓i=0');
-
-      expect(state.row).toEqualEditorNode(b.row([sum('i=0', 'n')]));
-    });
-
-    it('_ and ^ right after the node go to the end of its limits', () => {
-      const after = type('\\sum i→n→');
-
-      expect(type('_=0', after).row).toEqualEditorNode(
-        b.row([sum('i=0', 'n')]),
-      );
-      expect(type('^+1', after).row).toEqualEditorNode(
-        b.row([sum('i', 'n+1')]),
-      );
-    });
-
-    it('^ after lim is a superscript, since lim has no upper limit', () => {
-      const state = type('\\lim x→^2');
+    it('_ in an empty limit starts a subscript there, as in any empty row', () => {
+      const state = type('\\sum _k');
 
       expect(state.row).toEqualEditorNode(
-        b.row([lim('x'), b.subsup(undefined, chars('2'))]),
+        b.row([b.limits(b.char('\u2211'), [b.subsup(chars('k'))], [])]),
       );
     });
 
@@ -151,17 +134,6 @@ describe('big operators', () => {
 
       expect(state.row).toEqualEditorNode(b.row([sum('i=0', 'n')]));
       expect(state.selection).toEqual(SelectionUtils.makeSelection([0, 0], 3));
-    });
-
-    it('^ adds an upper limit to a ∑ that has none', () => {
-      const state = type('^n', {
-        row: b.row([b.limits(b.char('\u2211'), chars('i'))]),
-        selection: SelectionUtils.makeSelection([], 1),
-        selecting: false,
-      });
-
-      expect(state.row).toEqualEditorNode(b.row([sum('i', 'n')]));
-      expect(state.selection).toEqual(SelectionUtils.makeSelection([0, 1], 1));
     });
 
     it('↓ in the lower limit leaves the cursor where it is', () => {

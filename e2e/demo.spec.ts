@@ -450,9 +450,9 @@ test.describe('editor', () => {
     await page.keyboard.press(`${mod}+a`);
     await page.keyboard.press('Backspace');
     // \sum_{i=0}^{\infty}1, typed the way a user would, then / and 2.
-    await page.keyboard.type('\\sum _i=0');
+    await page.keyboard.type('\\sum i=0');
     await page.keyboard.press('ArrowRight');
-    await page.keyboard.type('^\\infty ');
+    await page.keyboard.type('\\infty ');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.type('1/2');
 
