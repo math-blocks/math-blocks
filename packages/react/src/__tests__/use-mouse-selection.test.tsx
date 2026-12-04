@@ -191,7 +191,7 @@ test("dragging in MathEditor highlights the selection as MathRenderer's selectio
   // coordinates in the SVG.
   const textbox = container.querySelector('[role="textbox"]') as Element;
   fireEvent.mouseDown(textbox, { clientX: 67, clientY: 30 });
-  fireEvent.mouseMove(textbox, { clientX: 257, clientY: 30 });
+  fireEvent.mouseMove(textbox, { buttons: 1, clientX: 257, clientY: 30 });
   fireEvent.mouseUp(textbox, { clientX: 257, clientY: 30 });
 
   const expected = render(

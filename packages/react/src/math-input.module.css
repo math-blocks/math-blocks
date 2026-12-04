@@ -184,7 +184,6 @@
     --math-input-readonly-background,
     var(--_math-input-muted-background)
   );
-  cursor: auto;
 }
 
 :where(.root[data-disabled]) {
@@ -219,11 +218,19 @@
 
 /*
  * The box is the editor's frame, so the editor's own border and padding go.
- * This one rule isn't wrapped in :where(): it has to beat MathEditor's own
- * border, and it stays with `unstyled`. Style the box, not the editor.
+ * These rules aren't wrapped in :where(): they have to beat MathEditor's own
+ * border and cursor. The first stays with `unstyled`. Style the box, not the
+ * editor.
  */
 .editor.editor {
   border: none;
   padding: 0;
   min-width: 0;
+}
+
+/* The box's cursor, e.g. not-allowed while disabled, in place of the
+   editor's own text cursor. With `unstyled` there's no .root, so the editor
+   keeps its text cursor. */
+:where(.root) .editor.editor {
+  cursor: inherit;
 }
