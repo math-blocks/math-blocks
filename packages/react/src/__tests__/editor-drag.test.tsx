@@ -198,6 +198,13 @@ describe('double click', () => {
     expect(handle.getState().selection).toEqual(ALL);
   });
 
+  test('with the middle button selects nothing', () => {
+    const { textbox, handle } = setup();
+    const before = handle.getState().selection;
+    fireEvent.doubleClick(textbox, { ...START, button: 1, detail: 2 });
+    expect(handle.getState().selection).toEqual(before);
+  });
+
   test('a drag after it starts a new selection', () => {
     const { textbox, handle } = setup();
     doubleClick(textbox, START);
