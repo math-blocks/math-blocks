@@ -113,7 +113,7 @@ describe('big operators', () => {
       );
     });
 
-    it('_ and ^ can be typed as in TeX', () => {
+    it('_ and ^ go into the limits, as in TeX but without braces', () => {
       const state = type('\\sum _i=0→^n→i');
 
       expect(state.row).toEqualEditorNode(

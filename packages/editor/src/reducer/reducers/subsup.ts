@@ -8,8 +8,10 @@ import type { Path, State } from '../types';
 
 // The 'limits' node whose limit `_` or `^` goes into, and its path: the node
 // right before the cursor, or the one whose empty limit the cursor is in, as
-// it is right after typing `\sum`. This lets `\sum_{i=0}^{n}` be typed as it
-// is in TeX. `lim` has no upper limit, so `^` never goes into one.
+// it is right after typing `\sum`. This lets the limits be typed with `_` and
+// `^` as in TeX, but without braces: `\sum _i=0 → ^n →`. Typing `{` inserts
+// visible braces, so `_{i=0}` would put them in the lower limit. `lim` has no
+// upper limit, so `^` never goes into one.
 const findLimits = (
   state: State,
   index: 0 | 1,
