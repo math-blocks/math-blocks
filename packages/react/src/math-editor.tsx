@@ -82,7 +82,7 @@ type Props = {
   readonly renderMode?: Typesetter.RenderMode;
   // How to draw empty rows, such as an empty numerator, subscript or matrix
   // cell, so that the user can see where they are (see EmptyRowPlaceholders).
-  // Defaults to 'none'. The editor's top-level row never gets a
+  // Defaults to 'solid'. The editor's top-level row never gets a
   // placeholder; MathInput shows placeholder text when the editor is empty.
   // A read-only editor draws its placeholders but never as active.
   readonly emptyRowPlaceholders?: EmptyRowPlaceholders;
@@ -367,7 +367,7 @@ const MathEditorWithRef = (
     fontSize = 64,
     showHitboxes,
     inline,
-    emptyRowPlaceholders = 'none',
+    emptyRowPlaceholders = 'solid',
   } = props;
 
   // Copying puts the selection on the clipboard as TeX and as MathML, the way

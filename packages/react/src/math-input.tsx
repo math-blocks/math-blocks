@@ -60,7 +60,7 @@ export type MathInputProps = {
   // Shown inside the box after the math, e.g. a "Correct" badge or a unit.
   readonly suffix?: React.ReactNode;
   // How to draw empty rows inside the math, such as an empty numerator, as
-  // for MathEditor. Defaults to 'none'. `placeholder` is shown instead
+  // for MathEditor. Defaults to 'solid'. `placeholder` is shown instead
   // while the whole input is empty.
   readonly emptyRowPlaceholders?: EmptyRowPlaceholders;
 

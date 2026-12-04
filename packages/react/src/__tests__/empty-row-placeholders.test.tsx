@@ -60,7 +60,6 @@ type EditorProps = {
 };
 
 // Renders an editor, without focus, with the cursor at the start of its row.
-// It draws solid placeholders unless `props` picks another style.
 const setupEditor = (
   props: EditorProps = {},
 ): { container: HTMLElement; input: HTMLInputElement } => {
@@ -69,7 +68,7 @@ const setupEditor = (
       <MathEditor
         row={props.row ?? math()}
         readonly={props.readonly ?? false}
-        emptyRowPlaceholders={props.emptyRowPlaceholders ?? 'solid'}
+        emptyRowPlaceholders={props.emptyRowPlaceholders}
       />,
     ),
   );
@@ -85,15 +84,8 @@ const focus = (input: HTMLInputElement): void => {
 };
 
 describe('MathEditor', () => {
-  test("doesn't draw placeholders by default", () => {
-    const { container } = render(
-      withFont(<MathEditor row={math()} readonly={false} />),
-    );
-    expect(placeholdersIn(container)).toEqual([]);
-  });
-
-  test('draws solid placeholders with "solid", in each empty row', () => {
-    const { container } = setupEditor({ emptyRowPlaceholders: 'solid' });
+  test('draws solid placeholders by default, in each empty row', () => {
+    const { container } = setupEditor();
     const placeholders = placeholdersIn(container);
     expect(placeholders).toHaveLength(2);
     // A filled box with no outline.
@@ -168,9 +160,9 @@ describe('MathInput', () => {
     const { container, rerender } = render(
       withFont(<MathInput row={math()} />),
     );
-    expect(placeholdersIn(container)).toEqual([]);
-    rerender(withFont(<MathInput row={math()} emptyRowPlaceholders="solid" />));
     expect(placeholdersIn(container)).toHaveLength(2);
+    rerender(withFont(<MathInput row={math()} emptyRowPlaceholders="none" />));
+    expect(placeholdersIn(container)).toEqual([]);
   });
 });
 

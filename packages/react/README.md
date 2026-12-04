@@ -250,22 +250,22 @@ TODO:
 
 ### Empty rows
 
-With the `emptyRowPlaceholders` prop, an empty row inside the math, such as an
-empty numerator or denominator, an empty subscript or superscript, the empty
-limits of a ∑, an empty radicand or root index, an empty matrix cell, the
-inside of empty brackets or an accent's empty base, gets a placeholder box, so
-that the user can see where the row is and what's left to fill in. The box is the size of a digit in the row's font
+An empty row inside the math, such as an empty numerator or denominator, an
+empty subscript or superscript, the empty limits of a ∑, an empty radicand or
+root index, an empty matrix cell, the inside of empty brackets or an accent's
+empty base, gets a placeholder box, so that the user can see where the row is
+and what's left to fill in. The box is the size of a digit in the row's font
 size, so it's smaller in scripts and limits, and it takes its size from the
 font's "0", so it lines up in every font. The empty row is as wide as the box.
 Clicking the box puts the cursor in its row.
 
-The prop picks how the boxes look:
+The `emptyRowPlaceholders` prop picks how the boxes look:
 
 | Value | Every empty row | The empty row the cursor is in |
 | --- | --- | --- |
-| `'solid'` | A light gray filled box, as in MathQuill. | Nothing but the cursor. |
+| `'solid'` (the default) | A light gray filled box, as in MathQuill. | Nothing but the cursor. |
 | `'dashed'` | A dashed gray outline with no fill. | A blue outline, filled light blue, with the cursor inside. |
-| `'none'` (the default) | Nothing. | Nothing but the cursor. |
+| `'none'` | Nothing, as before placeholders. | Nothing but the cursor. |
 
 The placeholders show whether or not the editor has focus. The row the cursor
 is in only looks different while the editor has focus, and never in a
@@ -273,8 +273,8 @@ read-only editor, whose rows can't be filled in. The editor's top-level row
 never gets a placeholder: `MathInput` shows its `placeholder` text when the
 whole editor is empty.
 
-`MathEditor`, `MathInput` and `MathRenderer` all take the prop.
-`MathRenderer`'s placeholders are never drawn as active.
+`MathRenderer` takes the same prop, but defaults to `'none'`, since rendered
+math is usually complete. Its placeholders are never drawn as active.
 
 Placeholders are only drawn: they aren't in the MathML that screen readers
 read, and they aren't copied.

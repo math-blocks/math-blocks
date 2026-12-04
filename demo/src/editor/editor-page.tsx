@@ -74,10 +74,10 @@ const EditorPage: React.FunctionComponent = () => {
   const [renderMode, setRenderMode] = React.useState<RenderMode>(
     RenderMode.Dynamic,
   );
-  // How MathEditor draws empty rows. It starts on 'none', MathEditor's
+  // How MathEditor draws empty rows. It starts on 'solid', MathEditor's
   // default.
   const [emptyRowPlaceholders, setEmptyRowPlaceholders] =
-    React.useState<EmptyRowPlaceholders>('none');
+    React.useState<EmptyRowPlaceholders>('solid');
   // The width of the stroke around each glyph's outline, as a fraction of the
   // em. 0 turns it off.
   const [glyphStrokeWidth, setGlyphStrokeWidth] = React.useState<number>(0);

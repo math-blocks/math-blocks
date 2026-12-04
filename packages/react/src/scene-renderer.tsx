@@ -56,8 +56,8 @@ const getPath = (font: OpenType.Font, glyphID: number): string => {
 /**
  * How empty rows, such as an empty numerator or subscript, are drawn:
  * - `'solid'`: a light gray filled box, which disappears, leaving only the
- *   cursor, in the row the cursor is in while the editor has focus, as
- *   MathQuill draws empty rows.
+ *   cursor, in the row the cursor is in while the editor has focus. This is
+ *   MathEditor's default, and how MathQuill draws empty rows.
  * - `'dashed'`: a box with a dashed outline and no fill. In the row the cursor
  *   is in, while the editor has focus, the outline is blue and the box is
  *   filled light blue.
