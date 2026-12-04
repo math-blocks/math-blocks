@@ -69,11 +69,13 @@ const abc = (): Editor.types.CharRow => row([char('a'), char('b'), char('c')]);
 
 // Stands in for layout, which jsdom doesn't do: the math part's box.
 const placeMath = (root: HTMLElement, left: number, right: number): void => {
-  const math = root.querySelector<HTMLElement>('[data-part="math"]');
-  if (!math) {
-    throw new Error('No math part');
+  // The editor's element, whose position decides which end of the math a
+  // click on the box's padding goes to.
+  const editor = root.querySelector<HTMLElement>('[role="textbox"]');
+  if (!editor) {
+    throw new Error('No editor');
   }
-  math.getBoundingClientRect = () =>
+  editor.getBoundingClientRect = () =>
     ({
       left,
       right,
@@ -281,12 +283,12 @@ describe('click to focus', () => {
   });
 
   test('a click on the math is left to the editor', () => {
-    const { root, input, handle } = setup({ row: abc() });
-    const math = root.querySelector('[data-part="math"]') as HTMLElement;
+    const { textbox, handle } = setup({ row: abc() });
     const run = vi.spyOn(handle, 'run');
-    fireEvent.mouseDown(math, { button: 0, clientX: 200 });
+    // The editor puts the cursor where the math was clicked, rather than at
+    // an end of it.
+    fireEvent.mouseDown(textbox, { button: 0, clientX: 200 });
     expect(run).not.toHaveBeenCalled();
-    expect(input).not.toHaveFocus();
   });
 
   test('a click on a control in the suffix is left to it', () => {

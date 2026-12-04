@@ -7,7 +7,6 @@ import MathEditor from './math-editor';
 import type { MathEditorHandle } from './editor-handle';
 import styles from './math-input.module.css';
 import { EditorFrameContext } from './editor-frame';
-import type { EditorFrame } from './editor-frame';
 
 export type MathInputSize = 'small' | 'medium' | 'large';
 export type MathInputVariant = 'outlined' | 'filled' | 'underlined';
@@ -93,10 +92,6 @@ const INLINE_FONT_SIZE = 18;
 // none for a false one.
 const flag = (value: boolean): '' | undefined => (value ? '' : undefined);
 
-// Elements that handle their own mouse down, e.g. a button in `suffix`.
-const INTERACTIVE =
-  'a[href], button, input, select, textarea, label, [tabindex], [contenteditable]';
-
 const MathInputWithRef = (
   props: MathInputProps,
   ref: React.ForwardedRef<MathEditorHandle>,
@@ -134,59 +129,11 @@ const MathInputWithRef = (
   }
   const [focused, setFocused] = React.useState(false);
 
-  // The editor's handle, for click to focus, which also goes to `ref`.
-  const editor = React.useRef<MathEditorHandle | null>(null);
-  const setEditor = React.useCallback(
-    (handle: MathEditorHandle | null): void => {
-      editor.current = handle;
-      if (typeof ref === 'function') {
-        ref(handle);
-      } else if (ref) {
-        ref.current = handle;
-      }
-    },
-    [ref],
-  );
-  // Wraps the editor, so that a click on the math can be told apart from one
-  // on the box around it.
-  const mathRef = React.useRef<HTMLSpanElement>(null);
+  // The box: the editor's frame, so that a mouse down on its padding focuses
+  // the editor (see editor-frame.ts).
   const rootRef = React.useRef<HTMLDivElement>(null);
 
   const empty = current.children.length === 0;
-  // Filled in by the editor, to start a drag from the box's padding.
-  const frame = React.useMemo<EditorFrame>(() => ({ startDrag: null }), []);
-
-  // A click on the box's padding or empty space focuses the editor with the
-  // cursor at the nearer end of the math, as a click beside the text in a
-  // text input does. A click on the math itself is left to the editor, which
-  // puts the cursor where it was clicked.
-  // A click on something interactive in the box, such as a button in
-  // `suffix`, is left to it.
-  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>): void => {
-    const math = mathRef.current;
-    const target = e.target as Element;
-    const control = target.closest(INTERACTIVE);
-    if (
-      readOnly ||
-      disabled ||
-      e.button !== 0 ||
-      !math ||
-      math.contains(target) ||
-      (control !== null && e.currentTarget.contains(control))
-    ) {
-      return;
-    }
-    // Keeps focus from leaving the editor, or going to the page, on mouse
-    // down.
-    e.preventDefault();
-    const bounds = math.getBoundingClientRect();
-    const handle = editor.current;
-    handle?.focus();
-    handle?.run(e.clientX < bounds.left ? 'moveToStart' : 'moveToEnd');
-    // Dragging from here into the math selects from that end, as dragging
-    // from beside the text in a text input does.
-    frame.startDrag?.();
-  };
 
   const ariaPlaceholder =
     props['aria-placeholder'] ??
@@ -210,7 +157,6 @@ const MathInputWithRef = (
       data-invalid={flag(invalid)}
       data-disabled={flag(disabled)}
       data-readonly={flag(readOnly)}
-      onMouseDown={handleMouseDown}
       onFocus={(e) => {
         setFocused(true);
         onFocus?.(e);
@@ -225,14 +171,13 @@ const MathInputWithRef = (
       }}
     >
       <span
-        ref={mathRef}
         className={cx(!unstyled && styles.math, classNames.math)}
         data-scope="math-input"
         data-part="math"
       >
-        <EditorFrameContext.Provider value={frame}>
+        <EditorFrameContext.Provider value={rootRef}>
           <MathEditor
-            ref={setEditor}
+            ref={ref}
             // The box is the editor's frame, so this drops the editor's own
             // border and padding, with or without `unstyled`.
             className={styles.editor}

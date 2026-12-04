@@ -29,7 +29,7 @@ import { createEditorHandle } from './editor-handle';
 import { registerEditor } from './focused-editor';
 import type { MathEditorHandle } from './editor-handle';
 import { useSelectionColor } from './native-selection';
-import { EditorFrameContext } from './editor-frame';
+import { useFrameMouseDown } from './editor-frame';
 
 const { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } =
   React;
@@ -470,21 +470,24 @@ const MathEditorWithRef = (
     };
   }, [mouseSelection.mouseDown]);
 
-  // A frame around the editor, such as MathInput, can start a drag from a
-  // mouse down on its padding (see editor-frame.ts).
-  const frame = React.useContext(EditorFrameContext);
-  useEffect(() => {
-    if (!frame) {
+  // A mouse down on the frame around the editor, such as MathInput's padding,
+  // outside the math, focuses the editor with the cursor at the nearer end of
+  // the math, as a click beside the text in a text input does, and starts a
+  // drag from there, so that dragging into the math selects. A read-only
+  // editor leaves it alone.
+  useFrameMouseDown(containerRef, (e) => {
+    const container = containerRef.current;
+    if (propsRef.current.readonly || !container) {
       return;
     }
-    frame.startDrag = () => {
-      setActive(true);
-      latestMouse.current.startDrag();
-    };
-    return () => {
-      frame.startDrag = null;
-    };
-  }, [frame]);
+    // Keeps focus on the input rather than letting it go to the page.
+    e.preventDefault();
+    inputRef.current?.focus();
+    setActive(true);
+    const { left } = container.getBoundingClientRect();
+    handle.run(e.clientX < left ? 'moveToStart' : 'moveToEnd');
+    latestMouse.current.startDrag();
+  });
 
   // The latest onCursorMove, so that passing a new function each render
   // doesn't count as a change that scrolls to the cursor.
