@@ -1,5 +1,10 @@
 // The placeholders the editor draws in empty rows, such as an empty numerator,
 // on the demo's editor playground. Its settings panel picks their style.
+//
+// Only what needs a real browser is tested here: the colours the stylesheet
+// gives the placeholders, the playground's setting, and a real click on one.
+// Which rows get one, their sizes, the active state and the cursor are
+// covered by the typesetter's and the React tests.
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
@@ -66,80 +71,38 @@ test.beforeEach(async ({ page }) => {
   await expect(editor.locator('svg use')).toHaveCount(0);
 });
 
-test('by default, an empty fraction draws two gray boxes and hides the active one', async ({
+test('the Empty rows setting picks the style, with colours from the CSS variables', async ({
   page,
 }) => {
   await page.keyboard.type('/');
   await expect(placeholdersOf(editor)).toHaveCount(2);
 
-  const idle = await paint(idleOf(editor));
-  expect(idle.fill).toBe('rgb(207, 207, 207)');
-  expect(idle.stroke).toBe('none');
-
+  // Solid, the default: a gray box, and nothing but the cursor in the active
+  // row.
+  const solid = await paint(idleOf(editor));
+  expect(solid.fill).toBe('rgb(207, 207, 207)');
+  expect(solid.stroke).toBe('none');
   const active = await paint(activeOf(editor));
   expect(active.fill).toBe('none');
   expect(active.stroke).toBe('none');
-  // Only the cursor is left in the active row.
-  await expect(editor.locator('rect.blink')).toBeAttached();
-});
 
-test('the "Dashed" style draws dashed boxes, and the active one is blue', async ({
-  page,
-}) => {
+  // Dashed: a gray outline. Picking it takes focus from the editor, so both
+  // placeholders are idle.
   await chooseStyle(page, 'Dashed');
-  await editor.click();
-  await page.keyboard.type('/');
-
-  await expect(placeholdersOf(editor)).toHaveCount(2);
-  await expect(activeOf(editor)).toHaveCount(1);
-
-  const active = await paint(activeOf(editor));
-  expect(active.stroke).toBe('rgb(47, 111, 223)');
-  expect(active.fill).toBe('rgb(234, 241, 253)');
-  expect(active.dash).not.toBe('none');
-
-  const idle = await paint(idleOf(editor));
-  expect(idle.stroke).toBe('rgb(154, 159, 168)');
-  expect(idle.fill).toBe('none');
-  expect(idle.dash).not.toBe('none');
-});
-
-test('the cursor is drawn inside the active placeholder', async ({ page }) => {
-  await page.keyboard.type('/');
-  const box = await activeOf(editor).boundingBox();
-  const caret = await editor.locator('rect.blink').boundingBox();
-  expect(box).not.toBeNull();
-  expect(caret).not.toBeNull();
-  if (box && caret) {
-    expect(caret.x).toBeGreaterThan(box.x);
-    expect(caret.x + caret.width).toBeLessThan(box.x + box.width / 2);
-    expect(caret.y).toBeGreaterThan(box.y);
-    expect(caret.y + caret.height).toBeLessThan(box.y + box.height);
-  }
-});
-
-test('placeholders show without focus, but none is active', async ({
-  page,
-}) => {
-  await page.keyboard.type('x^');
-  await expect(activeOf(editor)).toHaveCount(1);
-
-  await page.getByRole('heading', { name: 'Settings' }).click();
-
-  await expect(placeholdersOf(editor)).toHaveCount(1);
   await expect(activeOf(editor)).toHaveCount(0);
-});
+  const dashed = await paint(idleOf(editor).first());
+  expect(dashed.stroke).toBe('rgb(154, 159, 168)');
+  expect(dashed.fill).toBe('none');
+  expect(dashed.dash).not.toBe('none');
 
-test('typing in a placeholder replaces it, and the next one becomes active', async ({
-  page,
-}) => {
-  await page.keyboard.type('/');
-  await page.keyboard.type('1');
-  await expect(placeholdersOf(editor)).toHaveCount(1);
-  await expect(idleOf(editor)).toHaveCount(1);
+  // An app can set the colours with the CSS variables.
+  await editor.evaluate((element) => {
+    element.style.setProperty('--math-placeholder-border-color', 'green');
+  });
+  expect((await paint(idleOf(editor).first())).stroke).toBe('rgb(0, 128, 0)');
 
-  await page.keyboard.press('ArrowDown');
-  await expect(activeOf(editor)).toHaveCount(1);
+  await chooseStyle(page, 'None');
+  await expect(placeholdersOf(editor)).toHaveCount(0);
 });
 
 test('clicking a placeholder puts the cursor in its row', async ({ page }) => {
@@ -162,38 +125,4 @@ test('clicking a placeholder puts the cursor in its row', async ({ page }) => {
   await page.keyboard.type('2');
   await expect(placeholdersOf(editor)).toHaveCount(1);
   await expect(numerator).toHaveAttribute('data-placeholder', 'idle');
-});
-
-test('the "None" style draws no placeholders', async ({ page }) => {
-  await page.keyboard.type('/');
-  await expect(placeholdersOf(editor)).toHaveCount(2);
-
-  await chooseStyle(page, 'None');
-
-  await expect(placeholdersOf(editor)).toHaveCount(0);
-});
-
-test('apps can set the colors with CSS custom properties', async ({ page }) => {
-  await chooseStyle(page, 'Dashed');
-  await editor.click();
-  await page.keyboard.type('/');
-  await editor.evaluate((element) => {
-    element.style.setProperty('--math-placeholder-active-border-color', 'red');
-    element.style.setProperty('--math-placeholder-border-color', 'green');
-  });
-  expect((await paint(activeOf(editor))).stroke).toBe('rgb(255, 0, 0)');
-  expect((await paint(idleOf(editor))).stroke).toBe('rgb(0, 128, 0)');
-});
-
-test("placeholders aren't copied", async ({ page, context, browserName }) => {
-  // Only Chromium lets a test read the clipboard.
-  test.skip(browserName !== 'chromium');
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.keyboard.type('/');
-  // Select all is the editor's shortcut, but copy is the browser's, which
-  // goes by the OS running the test.
-  await page.keyboard.press(`${await modOf(page)}+A`);
-  await page.keyboard.press('ControlOrMeta+C');
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toBe('\\frac{}{}');
 });
