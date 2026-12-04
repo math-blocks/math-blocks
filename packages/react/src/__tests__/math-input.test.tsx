@@ -361,6 +361,9 @@ describe('styling', () => {
     expect(scale({ fontSize: 11 })).toBe('0.5');
     expect(scale({ inline: true, fontSize: 27 })).toBe('1.5');
     expect(scale({ fontSize: 44, unstyled: true })).toBe('');
+    // A size that isn't positive leaves the padding and minimum height alone.
+    expect(scale({ fontSize: 0 })).toBe('');
+    expect(scale({ fontSize: -10 })).toBe('');
   });
 
   test('style still applies alongside a custom fontSize', () => {

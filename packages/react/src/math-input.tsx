@@ -139,8 +139,11 @@ const MathInputWithRef = (
   const presetFontSize = inline ? INLINE_FONT_SIZE : FONT_SIZES[size];
   // How much bigger or smaller a custom fontSize is than the size's, to scale
   // the size's padding and minimum height by (see math-input.module.css).
+  // A fontSize that isn't positive leaves them as they are.
   const scale =
-    fontSize === undefined || unstyled ? undefined : fontSize / presetFontSize;
+    fontSize !== undefined && fontSize > 0 && !unstyled
+      ? fontSize / presetFontSize
+      : undefined;
 
   const ariaPlaceholder =
     props['aria-placeholder'] ??
