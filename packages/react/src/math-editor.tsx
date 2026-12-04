@@ -11,6 +11,7 @@ import type { CssFontSettings } from './font-settings';
 import { useMissingGlyphs } from './use-missing-glyphs';
 import styles from './editor.module.css';
 import SceneRenderer, { getSceneOffset } from './scene-renderer';
+import type { EmptyRowPlaceholders } from './scene-renderer';
 import { getCursorMargin, getScrollLeftToShow } from './scroll-to-cursor';
 import useEventListener from './use-event-listener';
 import { useEditorShortcuts } from './shortcuts';
@@ -79,6 +80,12 @@ type Props = {
   // `RenderMode.Static` makes each row only as tall and deep as its contents,
   // as `MathRenderer` does by default.
   readonly renderMode?: Typesetter.RenderMode;
+  // How to draw empty rows, such as an empty numerator, subscript or matrix
+  // cell, so that the user can see where they are (see EmptyRowPlaceholders).
+  // Defaults to 'none'. The editor's top-level row never gets a
+  // placeholder; MathInput shows placeholder text when the editor is empty.
+  // A read-only editor draws its placeholders but never as active.
+  readonly emptyRowPlaceholders?: EmptyRowPlaceholders;
 
   readonly onSubmit?: (state: Editor.State) => unknown;
   readonly onChange?: (state: Editor.State) => unknown;
@@ -354,7 +361,14 @@ const MathEditorWithRef = (
     setHistory(historyRef.current);
   }, [props.row]);
 
-  const { className, style = {}, fontSize = 64, showHitboxes, inline } = props;
+  const {
+    className,
+    style = {},
+    fontSize = 64,
+    showHitboxes,
+    inline,
+    emptyRowPlaceholders = 'none',
+  } = props;
 
   // Copying puts the selection on the clipboard as TeX and as MathML, the way
   // MathRenderer does. The browser fires copy and cut on the focused element,
@@ -423,6 +437,7 @@ const MathEditorWithRef = (
     radicalDegreeAlgorithm: props.radicalDegreeAlgorithm,
     glyphStrokeWidth: props.glyphStrokeWidth,
     selection: state.selection,
+    emptyRowPlaceholders: emptyRowPlaceholders !== 'none',
     operators: operators,
     recordMissingGlyph,
   };
@@ -437,6 +452,9 @@ const MathEditorWithRef = (
 
   const options: Typesetter.Options = {
     showCursor: active,
+    // A read-only editor's rows can't be filled in, so none is shown as the
+    // one to fill in next.
+    showActivePlaceholder: active && !props.readonly,
     selectionColor: props.selectionColor ?? pageSelectionColor,
   };
 
@@ -652,7 +670,14 @@ const MathEditorWithRef = (
         // out of the tab order. A read-only editor isn't, so it keeps it.
         tabIndex={props.readonly ? undefined : -1}
       >
-        <SceneRenderer scene={scene} ref={svgRef} showHitboxes={showHitboxes} />
+        <SceneRenderer
+          scene={scene}
+          ref={svgRef}
+          showHitboxes={showHitboxes}
+          placeholders={
+            emptyRowPlaceholders === 'none' ? undefined : emptyRowPlaceholders
+          }
+        />
       </div>
       {fontSettings.probe}
     </div>
