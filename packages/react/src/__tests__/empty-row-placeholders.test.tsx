@@ -84,35 +84,34 @@ const focus = (input: HTMLInputElement): void => {
 };
 
 describe('MathEditor', () => {
-  test('draws dashed placeholders by default, in each empty row', () => {
+  test('draws solid placeholders by default, in each empty row', () => {
     const { container } = setupEditor();
     const placeholders = placeholdersIn(container);
     expect(placeholders).toHaveLength(2);
-    // A dashed outline with no fill.
-    expect(placeholders[0].style.strokeDasharray).not.toBe('');
+    // A filled box with no outline.
     expect(placeholders[0].style.fill).toContain(
-      '--math-placeholder-background',
+      '--math-placeholder-solid-background',
     );
-    expect(placeholders[0].style.stroke).toContain(
-      '--math-placeholder-border-color',
-    );
+    expect(placeholders[0].style.stroke).toBe('none');
     // They're not part of the math.
     expect(placeholders[0].getAttribute('aria-hidden')).toBe('true');
+  });
+
+  test('draws outlined boxes with "dashed"', () => {
+    const { container } = setupEditor({ emptyRowPlaceholders: 'dashed' });
+    const [placeholder] = placeholdersIn(container);
+    // A dashed outline with no fill.
+    expect(placeholder.style.strokeDasharray).not.toBe('');
+    expect(placeholder.style.fill).toContain('--math-placeholder-background');
+    expect(placeholder.style.stroke).toContain(
+      '--math-placeholder-border-color',
+    );
   });
 
   test('draws none with "none", laying out empty rows as before', () => {
     const { container } = setupEditor({ emptyRowPlaceholders: 'none' });
     expect(placeholdersIn(container)).toEqual([]);
     expect(container.querySelector('svg')?.getAttribute('class')).toBeNull();
-  });
-
-  test('draws filled boxes with no outline with "solid"', () => {
-    const { container } = setupEditor({ emptyRowPlaceholders: 'solid' });
-    const [placeholder] = placeholdersIn(container);
-    expect(placeholder.style.fill).toContain(
-      '--math-placeholder-solid-background',
-    );
-    expect(placeholder.style.stroke).toBe('none');
   });
 
   test("the placeholder in the cursor's row is active only while focused", () => {

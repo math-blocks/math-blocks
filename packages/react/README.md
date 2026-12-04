@@ -257,8 +257,8 @@ The `emptyRowPlaceholders` prop picks how the boxes look:
 
 | Value | Every empty row | The empty row the cursor is in |
 | --- | --- | --- |
-| `'dashed'` (the default) | A dashed gray outline with no fill. | A blue outline, filled light blue, with the cursor inside. |
-| `'solid'` | A light gray filled box. | Nothing but the cursor. |
+| `'solid'` (the default) | A light gray filled box, as in MathQuill. | Nothing but the cursor. |
+| `'dashed'` | A dashed gray outline with no fill. | A blue outline, filled light blue, with the cursor inside. |
 | `'none'` | Nothing, as before placeholders. | Nothing but the cursor. |
 
 The placeholders show whether or not the editor has focus. The row the cursor

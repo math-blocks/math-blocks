@@ -55,9 +55,28 @@ test.beforeEach(async ({ page }) => {
   await expect(editor.locator('svg use')).toHaveCount(0);
 });
 
-test('an empty fraction draws two dashed boxes, and the active one is blue', async ({
+test('by default, an empty fraction draws two gray boxes and hides the active one', async ({
   page,
 }) => {
+  await page.keyboard.type('/');
+  await expect(placeholdersOf(editor)).toHaveCount(2);
+
+  const idle = await paint(idleOf(editor));
+  expect(idle.fill).toBe('rgb(207, 207, 207)');
+  expect(idle.stroke).toBe('none');
+
+  const active = await paint(activeOf(editor));
+  expect(active.fill).toBe('none');
+  expect(active.stroke).toBe('none');
+  // Only the cursor is left in the active row.
+  await expect(editor.locator('rect.blink')).toBeAttached();
+});
+
+test('the "Dashed" style draws dashed boxes, and the active one is blue', async ({
+  page,
+}) => {
+  await chooseStyle(page, 'Dashed');
+  await editor.click();
   await page.keyboard.type('/');
 
   await expect(placeholdersOf(editor)).toHaveCount(2);
@@ -118,8 +137,8 @@ test('clicking a placeholder puts the cursor in its row', async ({ page }) => {
   const [numerator, denominator] = await placeholdersOf(editor).all();
   await expect(numerator).toHaveAttribute('data-placeholder', 'active');
 
-  // Click the middle of the placeholder, where it has no fill, so the click
-  // lands on the SVG behind it, as a real click would.
+  // Click the middle of the placeholder. With the default solid style the
+  // click lands on its filled box, which passes it to the editor's SVG.
   const box = await denominator.boundingBox();
   expect(box).not.toBeNull();
   if (box) {
@@ -143,25 +162,9 @@ test('the "None" style draws no placeholders', async ({ page }) => {
   await expect(placeholdersOf(editor)).toHaveCount(0);
 });
 
-test('the "Solid" style draws gray boxes, and hides the active one', async ({
-  page,
-}) => {
-  await chooseStyle(page, 'Solid');
-  await editor.click();
-  await page.keyboard.type('/');
-
-  const idle = await paint(idleOf(editor));
-  expect(idle.fill).toBe('rgb(207, 207, 207)');
-  expect(idle.stroke).toBe('none');
-
-  const active = await paint(activeOf(editor));
-  expect(active.fill).toBe('none');
-  expect(active.stroke).toBe('none');
-  // Only the cursor is left in the active row.
-  await expect(editor.locator('rect.blink')).toBeAttached();
-});
-
 test('apps can set the colors with CSS custom properties', async ({ page }) => {
+  await chooseStyle(page, 'Dashed');
+  await editor.click();
   await page.keyboard.type('/');
   await editor.evaluate((element) => {
     element.style.setProperty('--math-placeholder-active-border-color', 'red');

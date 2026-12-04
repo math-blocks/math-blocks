@@ -75,7 +75,7 @@ const EditorPage: React.FunctionComponent = () => {
     RenderMode.Dynamic,
   );
   const [emptyRowPlaceholders, setEmptyRowPlaceholders] =
-    React.useState<EmptyRowPlaceholders>('dashed');
+    React.useState<EmptyRowPlaceholders>('solid');
   // The width of the stroke around each glyph's outline, as a fraction of the
   // em. 0 turns it off.
   const [glyphStrokeWidth, setGlyphStrokeWidth] = React.useState<number>(0);
@@ -286,8 +286,8 @@ const EditorPage: React.FunctionComponent = () => {
                   value={emptyRowPlaceholders}
                   onChange={setEmptyRowPlaceholders}
                   options={[
-                    { value: 'dashed', label: 'Dashed' },
                     { value: 'solid', label: 'Solid' },
+                    { value: 'dashed', label: 'Dashed' },
                     { value: 'none', label: 'None' },
                   ]}
                 />

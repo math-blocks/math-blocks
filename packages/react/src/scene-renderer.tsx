@@ -55,11 +55,12 @@ const getPath = (font: OpenType.Font, glyphID: number): string => {
 
 /**
  * How empty rows, such as an empty numerator or subscript, are drawn:
+ * - `'solid'`: a light gray filled box, which disappears, leaving only the
+ *   cursor, in the row the cursor is in while the editor has focus. This is
+ *   MathEditor's default, and how MathQuill draws empty rows.
  * - `'dashed'`: a box with a dashed outline and no fill. In the row the cursor
  *   is in, while the editor has focus, the outline is blue and the box is
  *   filled light blue.
- * - `'solid'`: a light gray filled box, which disappears, leaving only the
- *   cursor, in the row the cursor is in while the editor has focus.
  * - `'none'`: nothing; an empty row is left blank.
  *
  * The colors can be changed with CSS custom properties, set on the editor or
@@ -520,7 +521,7 @@ type Props = {
   // How to draw the placeholders in empty rows, which the scene has when it
   // was typeset with the context's emptyRowPlaceholders on. Pass it whenever
   // the context's emptyRowPlaceholders is on, so that the SVG gets the class
-  // with the placeholders' default colors. Placeholders are drawn dashed when
+  // with the placeholders' default colors. Placeholders are drawn solid when
   // it's left out.
   readonly placeholders?: Exclude<EmptyRowPlaceholders, 'none'>;
 
@@ -575,7 +576,7 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
   const ids: DrawContext = {
     prefix,
     fontNames,
-    placeholders: placeholders ?? 'dashed',
+    placeholders: placeholders ?? 'solid',
   };
 
   return (
