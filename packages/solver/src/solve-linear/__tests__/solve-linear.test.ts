@@ -259,6 +259,32 @@ describe('solveLinear', () => {
     `);
   });
 
+  it('10 = 2x - 5 (variable on the right)', () => {
+    const before = parseNumRel('10 = 2x - 5');
+    const ident = builders.identifier('x');
+    const result = solveLinear(before, ident)!;
+
+    expect(print(result.after)).toMatchInlineSnapshot(`"\\frac{15}{2}=x"`);
+    expect(result.numberOfSolutions).toEqual(NumberOfSolutions.One);
+
+    const steps = [
+      print(result.before),
+      ...concreteSteps(result).map((step) => {
+        return print(step.after);
+      }),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "10=2x-5",
+        "10+5=2x-5+5",
+        "15=2x",
+        "\\frac{15}{2}=\\frac{2x}{2}",
+        "\\frac{15}{2}=x",
+      ]
+    `);
+  });
+
   it('-2x + 5 > 10', () => {
     const before = parseNumRel('-2x + 5 > 10');
     const ident = builders.identifier('x');
