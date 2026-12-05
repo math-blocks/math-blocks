@@ -220,11 +220,10 @@ export const getExampleProblem = (
   if (!node) {
     return undefined;
   }
-  const { problems } = Solver.getApplicableProblems(node);
-  const state = getProblemState(node);
+  const { kind, problems } = Solver.getApplicableProblems(node);
   return (
     problems.find((problem) => problem.type === action) ??
-    (state.type === 'actions' ? state.actions[0].problem : undefined)
+    uniqueActions(problems, kind)[0]?.problem
   );
 };
 
