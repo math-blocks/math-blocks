@@ -16,6 +16,7 @@ import DemoPage from '../components/demo-page';
 import pageStyles from '../components/demo-page.module.css';
 import {
   chars,
+  emptyTemplates,
   linearEquation,
   longPolynomial,
   quadraticFormula,
@@ -316,8 +317,8 @@ const Reference: React.FunctionComponent = () => (
         Field reference
       </h2>
       <p className={styles.lede}>
-        States, sizes, sizing and styles. Click any field to see its focus ring;
-        the keypad types into it.
+        States, sizes, sizing, styles and empty rows. Click any field to see its
+        focus ring; the keypad types into it.
       </p>
     </div>
 
@@ -440,6 +441,40 @@ const Reference: React.FunctionComponent = () => (
         />
       </Specimen>
     </div>
+    <h3 className={styles.groupTitle}>Empty rows</h3>
+    <div className={styles.grid}>
+      <Specimen
+        title="Solid"
+        caption="The default. A gray box, hidden in the row the cursor is in."
+      >
+        <MathInput
+          aria-label="Solid empty rows"
+          row={emptyTemplates()}
+          emptyRowPlaceholders="solid"
+          className={styles.fill}
+        />
+      </Specimen>
+      <Specimen
+        title="Dashed"
+        caption="An outline, blue in the row the cursor is in."
+      >
+        <MathInput
+          aria-label="Dashed empty rows"
+          row={emptyTemplates()}
+          emptyRowPlaceholders="dashed"
+          className={styles.fill}
+        />
+      </Specimen>
+      <Specimen title="None" caption="Blank, with room left for the cursor.">
+        <MathInput
+          aria-label="No empty row placeholders"
+          row={emptyTemplates()}
+          emptyRowPlaceholders="none"
+          className={styles.fill}
+        />
+      </Specimen>
+    </div>
+
     <h3 className={styles.groupTitle}>Restyling</h3>
     <div className={styles.grid}>
       <Specimen

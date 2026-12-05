@@ -30,6 +30,18 @@ export const quadraticFormula = (): types.CharRow =>
     ),
   ]);
 
+// x^□ + □/□ + √□, with an empty superscript, numerator, denominator and
+// radicand, for showing the placeholders in empty rows.
+export const emptyTemplates = (): types.CharRow =>
+  b.row([
+    b.char('x'),
+    b.subsup(undefined, []),
+    b.char('+'),
+    b.frac([], []),
+    b.char('+'),
+    b.root(null, []),
+  ]);
+
 // 2x + 5 = 10
 export const linearEquation = (): types.CharRow => b.row(chars('2x+5=10'));
 
