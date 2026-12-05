@@ -16,7 +16,7 @@ The design rests on five layers, each covering what the others can't:
 | Layer                                  | Protects                         | Against                                                   |
 | -------------------------------------- | -------------------------------- | --------------------------------------------------------- |
 | Checking answers instead of storing them | Answers                        | Scripts that read answers from memory, the page or storage |
-| A solver that lives only in the service worker | Hints                   | Hints taken without a record, and hints where they aren't allowed |
+| A solver only in the service worker or on the server | Hints             | Hints taken without a record, and hints where they aren't allowed |
 | Code integrity checks in the service worker | The app's code              | Scripts that swap cached code, from the PWA or a browser tab |
 | Signed assignments                     | Data downloaded from the server  | Scripts that edit an assignment to make it easier          |
 | Re-checking the attempt log at sync    | The record of what was done      | Scripts that forge scores                                  |
@@ -24,9 +24,10 @@ The design rests on five layers, each covering what the others can't:
 Hints cost points and can be turned off, so they need the most care. A hint
 from math-blocks is always recorded before it is shown, and a teacher can turn
 hints off across the whole app. The one thing an offline device can't
-guarantee is that a hint record survives until the next sync; for that, hint
-records go to the server whenever there is a connection, and an assignment can
-require a connection for hints.
+guarantee is that a hint record survives until the next sync; for that, the
+server answers hint requests whenever the device is online, and an assignment
+can require a connection for hints. The server is also the fallback whenever
+the service worker isn't available.
 
 What stays out of reach is code running in the page itself: browser extensions
 and DevTools on desktop computers. Against those, the design makes sure there
@@ -76,7 +77,7 @@ has no stable hooks to use.
 | Attempt log     | The record of an attempt: problems, entries, timestamps and input sources. Scores come from it.          |
 | Root of trust   | Something page scripts can't change, which the other checks start from. In a PWA, the service worker script. |
 | Hint record     | The attempt-log entry the service worker writes before it shows a hint.                                  |
-| Hint lock       | The service worker refusing every hint request, from any page, while an assessment with hints off is active. |
+| Hint lock       | The service worker and the server refusing every hint request, from any page, while an assessment with hints off is active. |
 | Witness         | Someone the student doesn't control who sees a record when it is made: the server, or a teacher's device. |
 
 ## Check answers instead of storing them
@@ -117,7 +118,7 @@ The two uses of generated problems need different amounts of care:
 | Where problems come from | Generated on the device, as many as wanted | Generated per student from an assignment, fixed once generated   |
 | Grading                  | `verify` on the device, instant feedback   | `verify` on the device; re-checked from the attempt log at sync  |
 | Step feedback            | Live, with `checkStep`                     | Steps recorded, and checked at sync                              |
-| Hints                    | From the service worker, recorded          | Off, or on and costing points, as the signed assignment says; when off, the hint lock covers the whole app |
+| Hints                    | From the service worker or the server, recorded | Off, or on and costing points, as the signed assignment says; when off, the hint lock covers the whole app |
 | IDs the student sees     | Seed ID, so problems can be shared         | An encrypted reference only                                      |
 | Editor input             | Anything                                   | Untrusted and programmatic input and pastes are recorded, and can be blocked |
 
@@ -178,8 +179,8 @@ code), these are its options:
 The first approach is the one that matters. The solver is public, so a script
 doesn't need our copy, and nothing the app hides changes that. The second is
 sanctioned use where hints are on. The rest depend on how the app is built.
-Keeping the solver in the service worker (see "Hints from the service worker")
-closes the third to sixth for our copy.
+Keeping the solver in the service worker and on the server (see "Hints from
+the service worker or the server") closes the third to sixth for our copy.
 
 ## Scripts and their guards
 
@@ -187,7 +188,7 @@ closes the third to sixth for our copy.
 | ------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Answer reader       | Reads `answer`, `params` or `solution` from component state, the page or storage.                    | `verify` instead of stored answers. Student-facing state holds only the problem; params are discarded after generating; params IDs never go in URLs, the page or storage.              | Nothing to read.                                                                                                |
 | Seed replayer       | Reads the seed ID and calls the published `fromId` to recompute the params, and so the answer.       | Students see an encrypted reference, not a seed ID. The saved state is the problem itself, so a reload doesn't need the seed.                                                         | Capturing the seed at the moment of generation, which means hooking a minified bundle that changes every build. |
-| Auto-solver         | Reads the problem from the page, solves it, and shows or fills in the answer.                        | The solver lives only in the service worker, which answers only within the hint rules; no globals to call.                                                                          | A script can bundle its own solver and read the accessible MathML. That is Photomath with less friction; accepted. The accessibility tree stays. |
+| Auto-solver         | Reads the problem from the page, solves it, and shows or fills in the answer.                        | The solver lives only in the service worker and on the server, which answer only within the hint rules; no globals to call.                                                       | A script can bundle its own solver and read the accessible MathML. That is Photomath with less friction; accepted. The accessibility tree stays. |
 | Auto-filler         | Types the answer with synthetic events, or calls the editor's imperative API.                        | In assessment mode the editor records events whose `isTrusted` is false, programmatic input and pastes in the attempt log, and can ignore them (see the accessibility note below).  | Extensions using `chrome.debugger` can send trusted events, but the browser shows a warning bar while they do.   |
 | Reroller            | Changes the seed or reloads until it gets an easy problem.                                           | The seed comes from the assignment, not from the URL or storage. Problems are saved when first generated, so a reload gives the same set; any regeneration is logged.                 | Nothing useful.                                                                                                 |
 | Answer sharing      | A posted list of answers for an assignment.                                                          | Each student gets different numbers, with the same variant at each index, so the set stays fair and a shared list doesn't apply.                                                       | Nothing useful.                                                                                                 |
@@ -195,7 +196,7 @@ closes the third to sixth for our copy.
 | Assignment tamperer | Edits a downloaded assignment in IndexedDB: easier variants, smaller ranges, or the same salt for every student. | Assignments are signed on the server; the app checks the signature before using one.                                                                              | Nothing, while the checking code is protected by the service worker.                                            |
 | Hint launderer      | Deletes or replaces hint records in storage, so hints don't cost points.                            | Every record carries the running hint count and the previous record's hash, encrypted, so removing a hint breaks every later record. Records go to the server whenever there's a connection, and an assignment can require a connection for hints. | Rebuilding the whole log, which means reverse engineering one build.                                            |
 | Attempt reset       | Needs no script: the student clears the site's data in the browser settings, which removes the whole log, and redoes the attempt. | Clearing site data also removes the assignment, so redoing it needs a new download, and a connection. The server continues the existing attempt across downloads, keeping the records it already has. | Hints taken offline since the last sync. Hints that need a connection, or a check-in with a teacher's device, close this. |
-| Practice-mode oracle | Needs no script: the student opens practice mode, or a page that solves typed-in problems, and enters the assessment problem. | The hint lock: while an assessment with hints off is active, the service worker refuses every hint request, from any page.                                                   | Other apps and devices; accepted.                                                                               |
+| Practice-mode oracle | Needs no script: the student opens practice mode, or a page that solves typed-in problems, and enters the assessment problem. | The hint lock: while an assessment with hints off is active, the service worker and the server refuse every hint request, from any page.                                     | Other apps and devices; accepted.                                                                               |
 | Score forger        | Edits the score or progress in storage.                                                              | Store the attempt log, not a score; the score is computed from it. When the device syncs, the server or the teacher's app re-checks the log with `verify`.                            | With no sync at all, a forged local score. Its stakes are low because nobody else relies on it.                 |
 
 **Accessibility comes first.** Some assistive tools, such as switch access
@@ -207,9 +208,9 @@ stays in every mode.
 
 ## Keeping the solver out of pages
 
-The solver lives only in the service worker (see "Hints from the service
-worker"), so no page loads it. That also means the page can't use the solver
-for grading. Today the page would need it: `@math-blocks/grader` depends on
+The solver lives only in the service worker and on the server (see "Hints from
+the service worker or the server"), so no page loads it. That also means the
+page can't use the solver for grading. Today the page would need it: `@math-blocks/grader` depends on
 `@math-blocks/solver`, and `checkStep` solves both steps and compares the
 results. Its result even includes the answers (`answer`, or `prevAnswer` and
 `nextAnswer`), so `checkStep(problem, problem)` returns the problem's answer.
@@ -244,10 +245,10 @@ which needs something that can find solutions. The options:
 - **A lightweight equivalence check.** For linear equations, evaluating
   `lhs − rhs` at two points gives the coefficients exactly. It's small, but it
   computes answers, so it's an answer oracle in miniature.
-- **Live step checking in the service worker.** The page sends a step and
-  gets back only "equivalent" or not, and the service worker counts and
-  records each check. This gives live feedback, but each check is a small
-  answer oracle, so it suits assessments where that's acceptable.
+- **Live step checking in the service worker or on the server.** The page
+  sends a step and gets back only "equivalent" or not, and whichever answers
+  counts and records each check. This gives live feedback, but each check is a
+  small answer oracle, so it suits assessments where that's acceptable.
 
 ### The generator's runtime and authoring parts
 
@@ -288,32 +289,84 @@ through the app go through the service worker, which counts attempts and
 records them; a script doing its own substitution is the bring-its-own-solver
 case.
 
-## Hints from the service worker
+## Hints from the service worker or the server
 
-The solver, and the generator, live only in the service worker's code. Pages
-ask for hints, and the service worker decides what to give back.
+The solver, and the generator, live only in the service worker's code and on
+the server. Pages ask for hints and submit steps, and whichever answers decides
+what to give back. The service worker is, in effect, the offline copy of the
+server's API.
 
-### How it works
+### Same URLs, two answerers
 
-- The page asks for a hint with `postMessage` to the service worker, or a
-  `fetch` to a URL such as `/hints/…` that the service worker answers itself.
-- The service worker generates assigned problems itself, so it knows which
-  problems are real. The page asks for "a hint for problem 3", not "solve this
-  tree".
-- Hints depend on the student's current step, which comes from the page. The
-  service worker runs `checkStep` and only gives a hint when the step is
-  equivalent to the assigned problem. Otherwise a script could pass any
-  equation off as its current step and use the service worker as a general
-  solver.
-- Hints are revealed one step at a time, and only when the signed assignment
-  allows them.
-- The service worker writes the hint record before it returns the hint (see
-  "Hint records and scoring").
+The page always sends its requests to the same URLs, such as `POST /api/hints`
+and `POST /api/steps`, and doesn't need to know who answers:
+
+- **With the service worker in control,** it intercepts the request and either
+  answers on the device or forwards it to the server.
+- **Without it** (on a first load, after a hard reload, when it's been turned
+  off, or when the site can't store data), the request goes to the server,
+  which answers.
+
+Both run the same hint-service module, which works in a service worker and in
+Node, so the rules can't drift apart.
+
+### Who answers
+
+|                                       | Online                                                                                         | Offline                                                       |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Service worker in control             | The server, through the service worker, so the hint is witnessed (proposed default); or the service worker itself | The service worker; records reach the server at the next sync |
+| No service worker, or no storage      | The server, which records everything itself; the app works like an ordinary online app        | Hints and step checks are unavailable, and assessments can't start |
+
+If the server answers whenever the device is online, the service worker only
+ever answers offline, and the window for hiding hints shrinks to time actually
+spent offline. This keeps offline use while getting most of what "hints
+require a connection" gives.
+
+### The rules
+
+Whichever answers applies the same rules:
+
+- **Assigned problems only.** The service worker generates assigned problems
+  itself, and the server issued the assignment and its salts, so both know
+  which problems are real. The page asks for "a hint for problem 3", not
+  "solve this tree".
+- **Generated problems only, in practice.** Practice problems are generated on
+  the device, so a request includes the problem's seed ID, which students see
+  in practice. The service worker or the server regenerates the problem from
+  it to confirm it's real, so the hint service never becomes a general solver.
+- **Equivalent steps only.** Hints depend on the student's current step, which
+  comes from the page. Whichever answers runs `checkStep` and only gives a hint
+  when the step is equivalent to the assigned problem. Otherwise a script could
+  pass any equation off as its current step.
+- **One step at a time,** and only when the signed assignment allows hints.
+- **The record before the hint** (see "Hint records and scoring").
+- **The hint lock** (see "When hints aren't allowed").
 - Requests that pages make for the solver's own files (`fetch`, `new Worker()`)
   go through the service worker, which refuses them.
 
 A dedicated Web Worker gives none of these guarantees: a page script can start
 its own copy from the same URL and talk to it directly.
+
+### The server's side
+
+- **Logins and rate limits.** Every request is tied to a signed-in student, and
+  limited in how often it can be made, so the endpoint can't be farmed for
+  answers.
+- **Signed receipts.** When the server answers and the device has storage, it
+  returns a receipt signed with the server's key, holding the hint counts and
+  the sequence number. The service worker adds it to the attempt log, so
+  records from both answerers form one chain, and the server can match them at
+  sync. Records the server saw directly are authoritative.
+- **Costs.** The solver runs on the server (CPU and latency), and the rules
+  exist in two runtimes. Sharing one module keeps the second cost small.
+
+### Is the fallback a weakness?
+
+No. A script can force the fallback, with a hard reload or by unregistering the
+service worker, but that sends everything to the server, the hardest place to
+cheat. Forcing it costs the student offline use and gains them nothing. The
+rule is that nothing falls back to a weaker mode; the server is a stronger one.
+Loading the solver in the page stays ruled out.
 
 ### Against each approach
 
@@ -337,16 +390,17 @@ that gets it to what the hint button would give.
   which serves the solver like any other file. Userscript managers can also
   fetch files from other sites, and the solver is on npm.
 - **Sometimes there is no service worker:** on the first load, after a hard
-  reload, and in some private browsing modes. Assessment mode only runs while
-  the service worker is in control, and shows "reload to continue" otherwise.
-  Practice can fall back to "hints unavailable"; it must not fall back to
-  loading the solver in the page, or a script could force that fallback.
+  reload, and in some private browsing modes. Online, the server answers
+  instead. Offline, hints and step checks are unavailable, and assessment mode
+  shows "reload to continue" or "connect to continue". Nothing may fall back
+  to loading the solver in the page, or a script could force that fallback.
 - **Students can turn it off.** DevTools can bypass or unregister the service
   worker, clearing site data removes it, and browser settings can stop a site
   from storing data at all, which also blocks IndexedDB. The same rule covers
-  all of these: without the service worker or storage, features become
-  unavailable (hints, assessments); nothing falls back to a weaker mode. The
-  app checks both before starting an assessment, and says what to change.
+  all of these: online, the server answers and holds the attempt itself;
+  offline, the features are unavailable. Before starting an assessment, the app
+  checks for the service worker, storage and a connection, and says what to
+  change if it can't run.
 - **Slower first hints.** The browser stops an idle service worker after about
   30 seconds, and the next hint starts it and loads the solver again.
 - **More complexity:** service worker updates and lifecycle, module support in
@@ -378,11 +432,12 @@ What helps, from most to least effective:
 1. **Send records to the server whenever there's a connection.** Once the
    server has a record, the device can't take it back. School devices are
    often online, which keeps the window for hiding hints small.
-2. **Let an assignment require a connection for hints.** The service worker
-   asks the server first; the server records the hint, then the service worker
-   reveals it. Teachers choose per assignment, in the signed packet: hints
-   that work offline with weaker guarantees, or hints that need a connection
-   with strong ones.
+2. **Answer from the server whenever the device is online** (see "Who
+   answers"). The server records the hint, returns a signed receipt, and only
+   then is the hint revealed. The service worker answers only offline.
+   Beyond that, a teacher can **require a connection for hints** on an
+   assignment, in the signed packet: hints that also work offline with weaker
+   guarantees, or hints only online with strong ones.
 3. **Track attempts on the server across downloads.** Clearing the site's data
    removes the whole log, but also the downloaded assignment, so redoing the
    attempt needs a new download, which needs a connection. The server doesn't
@@ -417,15 +472,19 @@ The layers that enforce it:
 - The signed assignment says hints are off, and signing stops a script from
   turning them back on.
 - The service worker refuses hint requests while that assignment is active.
-- Assessment mode only runs while the service worker is in control.
+- The server refuses them too, for every device the student uses: it knows
+  which assessments are active, so its lock doesn't depend on any one device.
+- Assessment mode only runs with the service worker in control, or online
+  through the server.
 
 **The gap that needs no script is practice mode.** If practice mode with hints,
 or a page that solves typed-in problems (such as the demo's solver page), works
 on the same device during an assessment with hints off, a student can open it
 and enter the assessment problem. The fix is the **hint lock**: while such an
-assessment is active, the service worker refuses every hint request, from any
-page. This only works because the solver lives in the service worker; a solver
-loaded in a page can't be turned off centrally.
+assessment is active, the service worker and the server refuse every hint
+request, from any page. This only works because the solver lives in the service
+worker and on the server; a solver loaded in a page can't be turned off
+centrally.
 
 What's left: other apps such as Photomath, other devices, and scripts that
 bring their own solver, all of which are out of scope.
@@ -580,8 +639,10 @@ written once and working for long.
 
 ## The attempt log
 
-The record of an attempt is a log, not a score. Only the service worker writes
-it, and it holds:
+The record of an attempt is a log, not a score. On the device, only the service
+worker writes it, adding the server's signed receipts for requests the server
+answered. When the device can't store data, the server holds the whole
+attempt. The log holds:
 
 - each problem, as a Semantic tree
 - each step and answer the student entered, so `checkStep` and `verify` can
@@ -687,13 +748,19 @@ people deploying it should say:
 - `@math-blocks/react`: an assessment mode for the editor that records
   untrusted and programmatic input and pastes in the attempt log, and can
   ignore them when a teacher turns that on.
+- A hint-service module, `@math-blocks/generator/hint-service`, that runs in a
+  service worker and in Node, hosts the solver and generator, and answers hint
+  and step requests within the rules: assigned or generated problems only,
+  equivalent steps only, one step at a time, hints only when allowed, the
+  record before the hint, and the hint lock.
 - A service worker entry point, `@math-blocks/generator/service-worker`, that
-  hosts the solver and generator and answers hint and check requests within the
-  rules: assigned problems only, equivalent steps only, one step at a time,
-  hints only when allowed, the record before the hint, and the hint lock. It
-  also writes the attempt log: chained records in fixed-size encrypted blocks.
-- A server, where there is one: attempts tracked across downloads, records
-  merged as they arrive, and checks of the chain at sync.
+  intercepts the hint and step URLs, answers with the hint service or forwards
+  to the server, and writes the attempt log: chained records in fixed-size
+  encrypted blocks, plus the server's receipts.
+- A server, where there is one: the same URLs, answered with the hint service;
+  logins and rate limits; the server-side hint lock; signed receipts; attempts
+  tracked across downloads; records merged as they arrive; and checks of the
+  chain at sync.
 - Optionally, a check-in QR code on the student's screen, and a scanner in the
   teacher's app.
 - Apps and the demo: a service worker plugin that checks cached responses
@@ -711,9 +778,13 @@ fromReference(reference, privateKey): Generated;
 signAssignment(packet, privateKey): SignedAssignment; // on the server
 openAssignment(signed, publicKey): Assignment; // throws if the signature fails
 
-// @math-blocks/generator/service-worker
+// @math-blocks/generator/hint-service (service worker and Node)
 handleHintRequest({ assignment, problemIndex, currentStep }): Promise<Hint | Refusal>;
-handleCheckRequest({ assignment, problemIndex, answer }): Promise<boolean>;
+handleHintRequest({ seedId, currentStep }): Promise<Hint | Refusal>; // practice
+handleStepRequest({ assignment, problemIndex, step }): Promise<StepResult>;
+
+// Both answerers serve the same URLs
+// POST /api/hints, POST /api/steps
 ```
 
 ## Considered and left out
@@ -782,8 +853,9 @@ students.
 2. The generator's runtime and authoring entry points, with the CI test and
    lint rules that keep the solver out of the runtime.
 3. The service worker integrity plugin and a strict CSP, used by the demo.
-4. The service worker entry point: hints and checks within the rules, hint
-   records, and the hint lock.
+4. The hint-service module, and the two places that run it: the service
+   worker entry point (hints and steps within the rules, hint records, the
+   hint lock) and the server (the same URLs, logins, rate limits and receipts).
 5. Assessment support: salted seeds, `redact`, references, signed assignment
    packets, the chained and encrypted attempt log, sending records to the
    server when online, attempts tracked across downloads, and
@@ -820,3 +892,6 @@ students.
    with a teacher's device is worth its routine.
 10. **How big are log blocks, and how often are they written?** Bigger and more
     frequent blocks hide more, at the cost of storage and battery.
+11. **Should the server answer whenever the device is online,** or only when
+    the service worker isn't available? Answering whenever online witnesses
+    every hint taken online, at the cost of server load and latency.
