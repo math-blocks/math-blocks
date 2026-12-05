@@ -55,7 +55,9 @@ export type MathInputProps = {
   // the parts, for apps that style the input themselves.
   readonly unstyled?: boolean;
   // The math's font size in pixels. Defaults to 16, 22 or 30 for the small,
-  // medium and large sizes, and 18 for an inline input.
+  // medium and large sizes, and 18 for an inline input. Only the math
+  // changes: the size's padding and minimum height stay as they are. Set
+  // --math-input-padding and --math-input-min-height to change them.
   readonly fontSize?: number;
   // Shown inside the box after the math, e.g. a "Correct" badge or a unit.
   readonly suffix?: React.ReactNode;

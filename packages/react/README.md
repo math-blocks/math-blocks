@@ -148,7 +148,7 @@ puts the cursor where it was clicked. Pass a `ref` to get the editor's
 | `readOnly` | Can be selected and copied, not changed. Sets `aria-readonly`. |
 | `invalid` | Marks the math as wrong. Sets `aria-invalid`. |
 | `unstyled` | Drops the built-in look and keeps the behaviour (see below). |
-| `fontSize` | The math's font size in pixels, in place of the size's. |
+| `fontSize` | The math's font size in pixels, in place of the size's. Only the math changes: the size's padding and minimum height stay as they are, and the box grows to fit the math. To change the spacing too, pick the size closest to the font size you want, or set `--math-input-padding` and `--math-input-min-height`. |
 | `suffix` | Shown in the box after the math, e.g. a badge or a unit. |
 | `emptyRowPlaceholders` | How empty rows inside the math are drawn, as for `MathEditor` (see [Empty rows](#empty-rows)). |
 | `onChange`, `onSubmit` | As on `MathEditor`. `onSubmit` is called on Enter. |
