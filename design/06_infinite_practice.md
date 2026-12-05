@@ -18,7 +18,13 @@ generator is judged by one test: it must be able to reproduce every problem in
 the original set, as well as produce new problems with the same properties.
 
 Every generated problem has an **identifier** that recreates it exactly, so a
-problem can be shared, saved with a student's attempt, or reported as a bug.
+problem can be shared, saved, or reported as a bug. Identifiers recreate the
+answer too, so in assessments students see an encrypted reference instead (see
+"Who sees what").
+
+Grading runs on the student's device, so math-blocks keeps working offline. It
+checks answers against the problem instead of storing them, which leaves
+nothing for a shared cheating script to read.
 
 ## Goals
 
@@ -33,12 +39,17 @@ problem can be shared, saved with a student's attempt, or reported as a bug.
   something the generator could have produced.
 - Generate problems deterministically from a seed, and recreate any single
   problem from its identifier.
+- Grade on the device, offline, without storing answers, and leave nothing a
+  shared script can use to read or fill in answers.
 - Reuse what already exists: `@math-blocks/semantic` for the AST and
   `@math-blocks/solver` for solving and step traces.
 
 ## Non-goals (for now)
 
-- Grading answers or steps. `@math-blocks/grader` already does that.
+- Grading steps. `@math-blocks/grader` already does that; this design only
+  adds answer checks to it (`verify`).
+- Stopping students from using other tools, such as Photomath or Wolfram
+  Alpha.
 - Adaptive difficulty and spaced repetition. Variants make room for these
   later, but they are not part of this design.
 - Inferring a finished generator with no person involved. The inference tool
@@ -58,6 +69,9 @@ problem can be shared, saved with a student's attempt, or reported as a bug.
 | Predicate      | A test on params or features that every generated problem must pass.                             |
 | Seed ID        | A short identifier that recreates a problem from a seed: `linear/distribute@1:neg#k3f9c2`.       |
 | Params ID      | An identifier that lists the params themselves: `linear/distribute@1:neg?x=6&a=-3&b=2`.          |
+| Reference      | A params ID encrypted with a teacher's or server's public key; what students see in assessments. |
+| Check          | `verify(problem, answer)`: grades an answer against the problem, with no stored answer.          |
+| Attempt log    | The record of an attempt: problems, entries, timestamps and input sources. Scores come from it.  |
 
 ## What exists today
 
@@ -252,12 +266,15 @@ variants: {
 An answer-first generator already knows the answer, so the spec says what it is
 with `answer: (params, builders) → node`. This gives two things:
 
-- Grading has an answer even for problems the solver can't solve.
+- Tests and authoring tools have an answer even for problems the solver can't
+  solve.
 - `accept` can compare the solver's answer with the known one, which is how a
   generator notices when the solver is wrong (see the factoring example).
 
 `answer` is optional. A generator built by forward sampling, with no answer
-built in, relies on the solver alone.
+built in, relies on the solver alone. Students are graded with `verify`, not
+with `answer`, and `answer` never reaches student-facing state (see "Who sees
+what").
 
 ### Canonical params
 
@@ -432,7 +449,7 @@ ID, so a problem doesn't depend on the rest of its set.
 | Params ID | `linear/distribute@1:neg?x=6&a=-3&b=2&side=left` | Any change to sampling.                  | The params or `build` change meaning.  |
 
 - Seed IDs are short, so they are what a person shares or types.
-- Params IDs are what gets saved with a student's attempt. They depend only on
+- Params IDs are what authoring tools and teachers save. They depend only on
   `build`, so they keep working after sampling changes. Rationals are written
   `x=3/4`; lists are written `roots=2,2,-3`.
 - `version` is in both. Changing how a generator samples, or what its params
@@ -442,6 +459,10 @@ ID, so a problem doesn't depend on the rest of its set.
 
 `fromId(id)` accepts either kind and returns the problem, its params and its
 variant.
+
+Both kinds recreate the answer with public code. Students see them in
+practice, where sharing problems is useful, but not in assessments, where they
+see an encrypted reference instead (see "Who sees what").
 
 ### Duplicates
 
@@ -463,6 +484,203 @@ them.)
 - a rejection loop with no limit: each problem has `maxAttempts` (say 1,000),
   and running out is an error that names the variant and the predicate that
   rejected most samples
+
+## Who sees what
+
+Students use math-blocks in the browser, often as a PWA that works offline.
+Everything the browser has, the student has: the generator specs, the solver,
+every value in memory, every byte in storage, and the source maps. This
+section is about what that means for generated problems.
+
+### What this guards against
+
+- **In scope: attacks that can be written once as a script and shared**, such
+  as a bookmarklet, userscript or browser extension that reads answers, fills
+  them in, rerolls for easy problems, or edits scores. One script can affect
+  every student who installs it, so these are worth designing against.
+- **Out of scope: a student solving the problem with another tool**, such as
+  Photomath or Wolfram Alpha. Nothing in the page can prevent that, so the
+  design doesn't try.
+- **Out of scope: a determined student with dev tools** stepping through the
+  code by hand. The aim is that this takes effort and doesn't turn into a
+  script that keeps working for everyone.
+
+### Constraints
+
+- **Grading runs on the device.** Requiring a server to score answers would
+  break offline use, so the device must be able to grade every problem.
+- **A server is optional.** When the device is online it can download
+  assignments and sync attempts, and the design uses that when it's
+  available, but nothing depends on it.
+
+Because the device grades, it can't be kept from knowing how to grade. The
+design instead makes sure the device never stores answers, and that a script
+has no stable hooks to use.
+
+### Check answers instead of storing them
+
+Grading doesn't need the answer if it checks the student's answer against the
+problem:
+
+| Problem                    | Check                                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Linear equation            | Substitute the student's `x`; both sides must be equal.                                                            |
+| System of equations        | Substitute the student's values into every equation.                                                               |
+| Quadratic equation, zeros  | Substitute each root; check the number of roots and their multiplicities with the discriminant or polynomial division. |
+| Factoring                  | Multiply the student's answer out and compare it with the problem; then check that the common factor is out and no factor factors further over the integers. |
+| Simplifying                | Check equivalence with the original (normal forms, or values at random points), and that the answer is in the required form. |
+
+The checks are plain arithmetic on Semantic trees, and they work offline. They
+belong in `@math-blocks/grader` as `verify(problem, answer)`, next to
+`checkStep`. Checking answers has three effects:
+
+1. **No answer is stored anywhere**: not in memory, not in the page, not in
+   storage. A script can't read an answer that doesn't exist.
+2. **The student-facing bundle doesn't need the solver.** Grading doesn't use
+   it, so it only loads for hints, which an assessment can leave out. An
+   auto-solving script then has to bring its own solver.
+3. **Grading doesn't depend on solver bugs.** The factoring cases the solver
+   gets wrong today (see the factoring example) would still be graded
+   correctly.
+
+The spec's `answer` stays useful for authoring and tests, and for `accept`. It
+never reaches student-facing state.
+
+### Practice and assessment
+
+The two uses of generated problems need different amounts of care:
+
+|                         | Practice                                   | Assessment                                                     |
+| ----------------------- | ------------------------------------------ | -------------------------------------------------------------- |
+| Where problems come from | Generated on the device, as many as wanted | Generated per student from an assignment, fixed once generated |
+| Grading                 | `verify` on the device, instant feedback   | `verify` on the device; re-checked from the attempt log at sync |
+| Solver in the bundle    | Yes, for hints and worked solutions        | No                                                             |
+| IDs the student sees    | Seed ID, so problems can be shared         | An encrypted reference only                                    |
+| Editor input            | Anything                                   | Untrusted and programmatic input and pastes are recorded, and can be blocked |
+
+Cheating at practice only hurts the student, so practice favours convenience.
+The rest of this section is mostly about assessment mode.
+
+### Scripts and their guards
+
+| Script            | How it works                                                                                         | Guard                                                                                                                                                                                  | What's left                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Answer reader     | Reads `answer`, `params` or `solution` from component state, the page or storage.                    | `verify` instead of stored answers. Student-facing state holds only the problem; params are discarded after generating; params IDs never go in URLs, the page or storage.              | Nothing to read.                                                                                                |
+| Seed replayer     | Reads the seed ID and calls the published `fromId` to recompute the params, and so the answer.       | Students see an encrypted reference, not a seed ID. The saved state is the problem itself, so a reload doesn't need the seed.                                                         | Capturing the seed at the moment of generation, which means hooking a minified bundle that changes every build. |
+| Auto-solver       | Reads the problem from the page, solves it, and shows or fills in the answer.                        | No solver in the assessment bundle, and no globals to call.                                                                                                                            | A script can bundle its own solver and read the accessible MathML. That is Photomath with less friction; accepted. The accessibility tree stays. |
+| Auto-filler       | Types the answer with synthetic events, or calls the editor's imperative API.                        | In assessment mode the editor records events whose `isTrusted` is false, programmatic input and pastes in the attempt log, and can ignore them (see the accessibility note below).  | Extensions using `chrome.debugger` can send trusted events, but the browser shows a warning bar while they do.   |
+| Reroller          | Changes the seed or reloads until it gets an easy problem.                                           | The seed comes from the assignment, not from the URL or storage. Problems are saved when first generated, so a reload gives the same set; any regeneration is logged.                 | Nothing useful.                                                                                                 |
+| Answer sharing    | A posted list of answers for an assignment.                                                          | Each student gets different numbers, with the same variant at each index, so the set stays fair and a shared list doesn't apply.                                                       | Nothing useful.                                                                                                 |
+| Score forger      | Edits the score or progress in storage.                                                              | Store the attempt log, not a score; the score is computed from it. When the device syncs, the server or the teacher's app re-checks the log with `verify`.                            | With no sync at all, a forged local score. Its stakes are low because nobody else relies on it.                 |
+
+**Accessibility comes first.** Some assistive tools, such as switch access
+software and some dictation extensions, enter text with synthetic events or the
+editor's API. Assessment mode should therefore record that input in the attempt
+log rather than block it, unless a teacher turns blocking on, and an
+accommodation setting turns blocking off for a student. The accessible MathML
+stays in every mode.
+
+### Seeds for assessments
+
+When an assignment is downloaded, it comes with a salt for each student.
+Problem seeds are `HMAC(salt, studentId | index)`, computed on the device, and
+variants are allocated by index from the assignment's own seed, so every
+student gets the same variant at the same position.
+
+The salt is readable on the device. It doesn't need to be secret: its job is
+to give each student different numbers, so that answers can't be shared, and
+it does that whether or not the student can read it.
+
+A stronger option, when it's worth it: generate the problems at download time,
+on the server, and send only the problems. The device then doesn't need the
+generator for assessments at all, and `verify` still grades offline.
+
+### References instead of IDs
+
+Seed IDs and params IDs recreate a problem, and so its answer, with public
+code. They are for authors, tests and teachers. Students see a **reference**
+instead: the params ID encrypted with a public key that belongs to the teacher,
+school or server.
+
+- The device makes the reference with the public key, using WebCrypto (HPKE,
+  or ECDH with AES-GCM). It never needs to read it back, so it never needs the
+  private key, and it works offline.
+- Whoever holds the private key can turn a reference back into the problem:
+  for a bug report, a question from a student, or a teacher reviewing an
+  attempt.
+- A reference is about 200 characters, too long to type, so the app offers it
+  through a copy button or a link. It starts with a key ID, so keys can be
+  rotated.
+
+### Making scripts fragile
+
+A script that works for everyone depends on things that are the same for
+everyone and stay the same across builds. Assessment mode removes those:
+
+- no `window` globals, and no `data-*` attributes that carry anything about
+  answers
+- internal state in private class fields (`#field`) and module closures, which
+  the console can't reach without breakpoints
+- internal property names mangled per build, so a script written against one
+  release breaks on the next
+
+None of these stop a person with dev tools. They stop a script from being
+written once and working for long.
+
+### The attempt log
+
+The record of an attempt is a log, not a score:
+
+- each problem, as a Semantic tree
+- each step and answer the student entered, with timestamps
+- how each entry arrived: typed with trusted events, pasted, or set
+  programmatically
+- focus changes and time per problem
+
+The score is computed from the log with `verify` and `checkStep`. On sync, the
+server or the teacher's app runs the same checks on the same log, which catches
+forged scores without needing a server to grade in the moment. The input and
+timing details are signals for a teacher to read, not automatic penalties.
+
+Hashing or signing the log on the device was considered and left out: the
+device holds any key it would sign with, so a script can re-sign a forged log.
+Re-checking at sync is what actually catches forgery.
+
+### What this adds to the packages
+
+- `@math-blocks/grader`: `verify(problem, answer)` for each kind of problem.
+- `@math-blocks/generator`:
+  - `redact(generated)`, which returns only `{ problem, reference }`
+  - `reference(generated, publicKey)` and, for key holders,
+    `fromReference(reference, privateKey)`
+  - seeds from a salt: `generate(gen, { salt, studentId, index })`
+- `@math-blocks/react`: an assessment mode for the editor that records
+  untrusted and programmatic input and pastes in the attempt log, and can
+  ignore them when a teacher turns that on. This is a
+  separate change from the generator package.
+
+### Considered: WASM
+
+Moving the generator, solver or grader into a WASM bundle doesn't help with
+any of the scripts above:
+
+- Exports can be called from JavaScript, and so by a script. The glue code
+  even names them.
+- WASM memory is an `ArrayBuffer` that JavaScript can read. Values are harder
+  to find than named properties, not hidden.
+- The `.wasm` file is public. A script can fetch and instantiate it and call
+  its exports, the same as importing the npm package.
+- It adds a hook that is the same for every build: a content script that runs
+  before the page can wrap `WebAssembly.instantiate` and capture every
+  instance, export and memory. That is easier for a shared script than mangled
+  JavaScript.
+- Input events, `isTrusted` checks and the attempt log have to live in
+  JavaScript anyway.
+
+The cost would be large: two copies of the Semantic node types, converting
+trees at the boundary, a larger bundle, harder debugging, and a second language
+for contributors. Speed, not security, would be the reason to revisit WASM, for
+example if `checkStep`'s search gets slow on long problems.
 
 ## Drafting a spec from examples
 
@@ -1006,6 +1224,10 @@ gcd, isSquare, sameFactorization; // helpers for predicates and accept
 generate(gen, { seed, variant? }): Generated;
 generateSet(gen, { seed, count, exclude? }): Generated[];
 fromId(id): Generated;
+generate(gen, { salt, studentId, index }): Generated; // assessment seeds
+redact(generated): { problem; reference };
+reference(generated, publicKey): string;
+fromReference(reference, privateKey): Generated;
 
 type Generated = {
   readonly id: string;        // seed ID
@@ -1021,6 +1243,7 @@ type Generated = {
 // Checking
 extractFeatures(problem, solution): Features;
 roundTrip(gen, originals): { unmatched; unusedVariants };
+verify(problem, answer): boolean; // in @math-blocks/grader
 compare(gen, originals, { seed, count }): SimilarityReport;
 ```
 
@@ -1055,9 +1278,13 @@ problem from an ID in the URL.
    `surprise`, `holdOut`, …), and the recovery benchmark.
 5. Systems of equations, rational-answer domains, and more generators, drafted
    with the tools.
-6. A demo page, "Infinite practice", that generates a set, shows each
+6. `verify` in `@math-blocks/grader` for each kind of problem the generators
+   produce, so grading never needs a stored answer.
+7. A demo page, "Infinite practice", that generates a set, shows each
    problem's ID, and loads a problem from an ID.
-7. Deterministic inference (skeletons, widening, variants) for the parts the
+8. Assessment support: salted seeds, `redact`, references, the attempt log,
+   and the editor's assessment mode.
+9. Deterministic inference (skeletons, widening, variants) for the parts the
    model does unreliably, if any.
 
 ## Open questions
@@ -1083,6 +1310,12 @@ problem from an ID in the URL.
    resembling the set. See "Choosing domains" under inference.
 7. **How expressive is the spec's data form?** Arithmetic, comparisons, `abs`,
    `gcd`, `sign` and `isSquare` cover the examples here, though factoring's
-   `match` is a function that the data form can't express. Whether real problem sets need
-   more (loops over roots, conditions on intermediate steps) decides how many
-   generators stay in TypeScript.
+   `match` is a function that the data form can't express. Whether real
+   problem sets need more (loops over roots, conditions on intermediate steps)
+   decides how many generators stay in TypeScript.
+8. **Who holds the private key for references?** A school, a teacher, or the
+   server that hands out assignments. It decides who can turn a reference back
+   into a problem, and how keys are rotated.
+9. **Should assessment mode block untrusted input by default?** Blocking stops
+   simple auto-fill scripts, but can lock out assistive tools. The proposal is
+   to record by default and let teachers turn blocking on.
