@@ -118,8 +118,8 @@ export type Solution<T extends Semantic.types.Node = Semantic.types.Node> = {
   readonly numberOfSolutions?: NumberOfSolutions;
 };
 
-type Factor = {
-  readonly type: 'Factor';
+type FactorPolynomial = {
+  readonly type: 'FactorPolynomial';
   readonly expression: Semantic.types.Add;
 };
 
@@ -146,7 +146,7 @@ type SolveSystemOfEquations = {
 };
 
 export type Problem =
-  | Factor
+  | FactorPolynomial
   | SimplifyExpression
   | SolveLinearRelation
   | SolveQuadraticEquation
