@@ -14,10 +14,11 @@ import DemoPage, { DemoContent } from '../components/demo-page';
 import pageStyles from '../components/demo-page.module.css';
 
 import ExamplesMenu from './examples-menu';
+import type { ExamplesMenuHandle } from './examples-menu';
 import { EXAMPLE_GROUPS } from './examples';
 import type { Example } from './examples';
-import { solve } from './solve';
-import type { Action } from './solve';
+import ProblemActions from './problem-actions';
+import { getProblemState } from './problem-state';
 import Substeps from './substeps';
 import styles from './solver-page.module.css';
 
@@ -55,36 +56,27 @@ const SolverPage: React.FunctionComponent = () => {
   const [answer, setAnswer] = React.useState<Editor.types.CharRow | null>(null);
   const [step, setStep] = React.useState<Solver.Step | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [action, setAction] = React.useState<Action>('SolveSystemOfEquations');
+  const examplesMenuRef = React.useRef<ExamplesMenuHandle>(null);
 
   const ast = React.useMemo(() => safeParse(input), [input]);
+  const problemState = React.useMemo(() => getProblemState(ast), [ast]);
   const currentExample = React.useMemo(
     () => examplesByTex.get(Tex.print(input)) ?? null,
     [input],
   );
 
-  const showResult = React.useCallback(
-    (node: Semantic.types.Node | null, problemAction: Action) => {
-      if (!node) {
-        setError("Couldn't parse input");
-        return;
-      }
-      const result = solve(node, problemAction);
-      if (result.kind === 'error') {
-        setError(result.error);
-        return;
-      }
-      setAnswer(Editor.print(result.answer));
-      setStep(result.step);
-      setError(null);
-    },
-    [],
-  );
-
-  const handleGo = React.useCallback(
-    () => showResult(ast, action),
-    [action, ast, showResult],
-  );
+  const showResult = React.useCallback((problem: Solver.Problem) => {
+    const solution = Solver.solveProblem(problem);
+    if (!solution) {
+      // getApplicableProblems only offers problems that solve, so this
+      // shouldn't happen.
+      setError('The solver couldn’t solve this.');
+      return;
+    }
+    setAnswer(Editor.print(solution.answer));
+    setStep(solution.steps[0]);
+    setError(null);
+  }, []);
 
   // Picking an example fills the math field with it and solves it.
   const handleExample = React.useCallback(
@@ -94,8 +86,14 @@ const SolverPage: React.FunctionComponent = () => {
       const row = Tex.parse(example.tex);
       setEditorRow(row);
       setInput(row);
-      setAction(example.action);
-      showResult(safeParse(row), example.action);
+      const state = getProblemState(safeParse(row));
+      const action =
+        state.type === 'actions'
+          ? state.actions.find(({ problem }) => problem.type === example.action)
+          : undefined;
+      if (action) {
+        showResult(action.problem);
+      }
     },
     [showResult],
   );
@@ -157,39 +155,18 @@ const SolverPage: React.FunctionComponent = () => {
                 fontSize={28}
               />
               <ExamplesMenu
+                ref={examplesMenuRef}
                 groups={EXAMPLE_GROUPS}
                 current={currentExample}
                 onSelect={handleExample}
                 className={styles.examples}
               />
             </div>
-            <div className={styles.controls}>
-              <select
-                className={pageStyles.select}
-                aria-label="Problem type"
-                value={action}
-                onChange={(event) => setAction(event.target.value as Action)}
-              >
-                <option value="FactorPolynomial">Factor</option>
-                <option value="SimplifyExpression">Simplify expression</option>
-                <option value="SolveLinearRelation">
-                  Solve linear relation
-                </option>
-                <option value="SolveQuadraticEquation">
-                  Solve quadratic equation
-                </option>
-                <option value="SolveSystemOfEquations">
-                  Solve system of equations
-                </option>
-              </select>
-              <button
-                type="button"
-                className={pageStyles.primary}
-                onClick={handleGo}
-              >
-                Solve
-              </button>
-            </div>
+            <ProblemActions
+              state={problemState}
+              onSolve={showResult}
+              onShowExamples={() => examplesMenuRef.current?.open()}
+            />
             {error && (
               <p className={pageStyles.error} role="alert">
                 {error}

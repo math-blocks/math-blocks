@@ -1,0 +1,99 @@
+import * as Editor from '@math-blocks/editor';
+import * as Tex from '@math-blocks/tex';
+
+import { getProblemState, labelText } from '../problem-state';
+import type { ProblemState } from '../problem-state';
+
+const stateOf = (tex: string): ProblemState =>
+  getProblemState(Editor.parse(Tex.parse(tex)));
+
+// The description and the buttons' labels as text, main action first.
+const summarize = (
+  tex: string,
+): { description: string; actions: string[] } | ProblemState['type'] => {
+  const state = stateOf(tex);
+  if (state.type !== 'actions') {
+    return state.type;
+  }
+  return {
+    description: labelText(state.description),
+    actions: state.actions.map((action) => labelText(action.label)),
+  };
+};
+
+describe('getProblemState', () => {
+  test('a system of linear equations is solved as a system', () => {
+    expect(summarize('3x − y = 6, x + 2y = −1')).toEqual({
+      description: 'A system of two linear equations in x and y',
+      actions: ['Solve the system'],
+    });
+  });
+
+  test('a linear equation in one variable is solved for it', () => {
+    expect(summarize('2x + 6 = 10')).toEqual({
+      description: 'A linear equation in x',
+      actions: ['Solve for x'],
+    });
+  });
+
+  test('a linear equation in two variables can be solved for either', () => {
+    expect(summarize('2x + 3y − 7 = x − y + 1')).toEqual({
+      description: 'A linear equation in x and y',
+      actions: ['Solve for x', 'Solve for y'],
+    });
+  });
+
+  test('a linear inequality is solved for its variable', () => {
+    expect(summarize('2x + 1 < 7')).toEqual({
+      description: 'A linear inequality in x',
+      actions: ['Solve for x'],
+    });
+  });
+
+  test('a quadratic equation is solved for its variable', () => {
+    expect(summarize('x^2 + 5x + 6 = 0')).toEqual({
+      description: 'A quadratic equation in x',
+      actions: ['Solve for x'],
+    });
+  });
+
+  test('a quadratic expression that is already simplified can only be factored', () => {
+    expect(summarize('x^2 + 5x + 6')).toEqual({
+      description: 'A quadratic expression in x',
+      actions: ['Factor'],
+    });
+  });
+
+  test('an expression with like terms can be simplified', () => {
+    expect(summarize('3x + 2x − 4')).toEqual({
+      description: 'A linear expression in x',
+      actions: ['Simplify'],
+    });
+  });
+
+  test('an expression with parentheses is not called linear or quadratic', () => {
+    expect(summarize('2(x + 3) − 4x')).toEqual({
+      description: 'An expression in x',
+      actions: ['Simplify'],
+    });
+  });
+
+  test('an expression with numbers only can be simplified', () => {
+    expect(summarize('\\frac{1}{2} + \\frac{1}{3}')).toEqual({
+      description: 'An expression with numbers only',
+      actions: ['Simplify'],
+    });
+  });
+
+  test('nothing fits a circle', () => {
+    expect(summarize('x^2 + y^2 = 1')).toBe('none');
+  });
+
+  test('nothing fits an equation that is already solved', () => {
+    expect(summarize('x = 3')).toBe('none');
+  });
+
+  test('input that does not parse is still being typed', () => {
+    expect(getProblemState(null)).toEqual({ type: 'typing' });
+  });
+});
