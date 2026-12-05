@@ -21,7 +21,8 @@ Every generated problem has an **identifier** that recreates it exactly, so a
 problem can be shared, saved, or reported as a bug.
 
 Identifiers recreate the answer too, and grading runs on the student's device,
-so who can see what matters. That belongs in a separate design doc.
+so who can see what matters. That is covered in a separate doc,
+[07 Security](07_security.md).
 
 ## Goals
 
@@ -41,8 +42,8 @@ so who can see what matters. That belongs in a separate design doc.
 
 ## Non-goals (for now)
 
-- Grading, and protecting answers and scores from cheating scripts. Those
-  belong in a separate design doc.
+- Grading, and protecting answers and scores from cheating scripts. Those are
+  in [07 Security](07_security.md).
 - Adaptive difficulty and spaced repetition. Variants make room for these
   later, but they are not part of this design.
 - Inferring a finished generator with no person involved. The inference tool
@@ -263,7 +264,7 @@ with `answer: (params, builders) → node`. This gives two things:
 
 `answer` is optional. A generator built by forward sampling, with no answer
 built in, relies on the solver alone. Students are graded without `answer`,
-which never reaches student-facing state.
+which never reaches student-facing state (see [07 Security](07_security.md)).
 
 ### Canonical params
 
@@ -450,7 +451,7 @@ ID, so a problem doesn't depend on the rest of its set.
 variant.
 
 Both kinds recreate the answer with public code, so students don't see them in
-assessments.
+assessments (see [07 Security](07_security.md)).
 
 ### Duplicates
 
@@ -1015,6 +1016,8 @@ gcd, isSquare, sameFactorization; // helpers for predicates and accept
 generate(gen, { seed, variant? }): Generated;
 generateSet(gen, { seed, count, exclude? }): Generated[];
 fromId(id): Generated;
+// Assessment functions (salted seeds, redact, references, signed
+// assignments) are in 07_security.md.
 
 type Generated = {
   readonly id: string;        // seed ID
