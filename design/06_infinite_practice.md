@@ -142,7 +142,9 @@ path, which the step trace exposes.
 ## The generator spec
 
 A generator has an id, a version, an ordered list of params, weighted variants,
-a `build` function, an optional `match` function, and predicates.
+a `build` function, an optional `match` function, and predicates. It can be
+written in TypeScript, as below, or in a JSON data form that is safe to
+evaluate (see "What this means for the spec format" under inference).
 
 ```ts
 import { defineGenerator, int, oneOf } from '@math-blocks/practice';
@@ -397,6 +399,12 @@ Within a set, a candidate that is structurally equal to an earlier problem, or
 to one of the originals, is rejected and its problem retries. This is
 deterministic, because it only depends on earlier indices and the originals.
 
+A retry for a duplicate draws a new seed, `hash(problemSeed, k)` for the `k`th
+retry, and the seed ID records the seed that was used. The ID then recreates
+the problem without needing the rest of its set. (Retries for predicates don't
+need this: they happen inside one seed's stream, so the seed alone replays
+them.)
+
 ### Things that would break determinism
 
 - `Math.random`, `Date.now` or floating point anywhere in sampling
@@ -414,16 +422,17 @@ does that first pass: given the original problems, it drafts a spec, explains
 the evidence for each part, and checks the draft with the same round-trip tests
 a hand-written generator has to pass. A person reviews and edits the draft.
 
-This part has the most unknowns, so this section covers the approach, a worked
-example, the hard cases, and how to measure whether the tool works.
+There are two routes to a draft: a deterministic pipeline, and a language
+model that drafts the spec and uses the pipeline's steps as tools to check it.
+They share most of their code. The proposal is to try the language model first
+(see "Drafting with a language model"), because it is cheap to test, and to
+build deterministic steps where it proves unreliable.
+
+This part has the most unknowns, so this section covers the pipeline, a worked
+example, the hard cases, the language-model route, and how to measure whether
+either works.
 
 ### The pipeline
-
-```
-originals ─► parse ─► skeletons ─► group ─► choose params ─► domains ─► features
-                                                                         │
-     review ◄── spec source + evidence ◄── round-trip ◄── predicates ◄── variants
-```
 
 1. **Parse** each original into a Semantic tree.
 2. **Extract a skeleton** from each tree: replace every number with a hole.
@@ -437,7 +446,7 @@ originals ─► parse ─► skeletons ─► group ─► choose params ─►
 8. **Infer predicates** from the features that hold for every original, but
    only the ones that are unlikely to hold by chance.
 9. **Verify** the draft with `roundTrip`, `compare` and a leave-one-out test.
-10. **Emit** the spec as TypeScript source, with a comment on each line saying
+10. **Emit** the spec, in its data form or as TypeScript, with a comment on each line saying
     why it is there.
 
 Steps 2 to 5 are about the shape and numbers of the problems. Steps 6 to 8 are
@@ -647,22 +656,87 @@ eight could mean "flip one in eight" or "flipping happens sometimes".
   draft samples surface holes with rejection sampling. It works, but may be
   slow, and the tool reports the acceptance rate.
 
-### Where a language model fits
+### Drafting with a language model
 
-The numeric steps (domains, variants, predicates, surprise) are deterministic
-and should stay that way: they are easy to test, and their evidence is exact.
-The structural steps are where a language model helps:
+A language model can probably draft most specs on its own: reading eight
+problems and writing `a(x + b) = c, a ≠ 0, ±1, some with a negative` is the
+kind of pattern-spotting it is good at. Where it is weak is everything around
+that: arithmetic over many problems, checking that every original fits, noticing
+that a range is too narrow, and telling a rule from a coincidence. Those are
+exactly the deterministic steps above.
 
-- generalizing skeletons that anti-unification can't, such as mixed structure
-- proposing the answer-first form for a kind of problem the tool doesn't know
-- naming variants (`neg` is less helpful than `distributesNegative`)
-- suggesting predicates that aren't on the curated list, for a person to accept
+So the two approaches combine well, and the proposal is to make the language
+model the drafter and the deterministic steps its tools. The model writes the
+spec; the tools check it and tell it what's wrong.
 
-The model writes its proposal in the spec language, and the deterministic
-checks verify it: `roundTrip` must match every original, and leave-one-out must
-pass. Failures go back to the model with the unmatched problems. The model
-never has the last word; the round-trip check does, and a person reviews the
-result.
+#### Tools
+
+| Tool                                | Gives the model                                                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `parseProblems(texts)`              | Semantic trees and skeletons, or the parse error for each problem, so the model never parses notation by eye.        |
+| `featureTable(problems)`            | One row per problem: its answer, answer kind, multiplicities, step features, numbers and skeleton. Exact arithmetic. |
+| `solveFor(template, hole)`          | The derived form of a hole, such as `c = a(x + b)`, from the solver. Finds the answer-first parameterization.        |
+| `validateSpec(spec)`                | Whether a spec is well formed, with errors that point at the field.                                                  |
+| `roundTrip(spec, problems)`         | Each original that doesn't match, and why: no skeleton match, `b = 0` outside its domain, predicate `abs(c) <= 20` failed. |
+| `sample(spec, { seed, count })`     | Generated problems with their variants and IDs, for the model (and a person) to compare with the originals by eye.   |
+| `compare(spec, problems)`           | Variant shares and feature ranges, generated against original, with the differences called out.                      |
+| `surprise(spec, predicate, problems)` | The chance the predicate holds for every original by accident: the intent-or-coincidence test.                    |
+| `acceptance(spec)`                  | The acceptance rate of each variant, so the model notices a spec that rejects almost every sample.                  |
+| `holdOut(spec, problems)`           | Which originals the spec still matches after the domains are refit without each one: a cheap leave-one-out.          |
+
+The loop the model follows:
+
+1. Parse the originals and read the feature table.
+2. Draft a spec, using `solveFor` to choose derived params.
+3. Run `roundTrip`; fix the spec until every original matches.
+4. Run `compare`, `sample` and `acceptance`; adjust domains, variants and
+   weights.
+5. Run `surprise` on each predicate it added; drop the ones that aren't
+   surprising, or mark them as a question for the reviewer.
+6. Emit the spec with a comment on each part giving its evidence, and a list
+   of questions for the reviewer (like the `side` weights in the worked example).
+
+The tools are useful without a model too. A person writing a generator by hand
+runs the same checks, and the deterministic inference above is a fixed
+sequence of the same tools.
+
+#### What this means for the spec format
+
+A model's spec is code that someone else wrote. If specs are TypeScript with
+arbitrary functions (`where: (p) => …`), checking a draft means running
+untrusted code. So specs should have a **data form**: JSON with a small
+expression language for predicates and derived values, such as
+`"where": "abs(a * (x + b)) <= 25"`. The data form is:
+
+- safe to evaluate, since the expression language has only arithmetic,
+  comparisons and a few functions (`abs`, `gcd`, `sign`)
+- easy for a model to write and for `validateSpec` to check field by field
+- easy to diff, store and load, for example from a problem-set database
+
+`defineGenerator` in TypeScript stays, and compiles to the same internal form.
+Generators that need code the data form can't express stay in TypeScript and
+are written by hand.
+
+#### How to deliver the tools
+
+- **A CLI** in the package (`pnpm practice round-trip spec.json set.tex`).
+  It's the simplest, it's what tests and people use, and any agent can call it.
+- **A Claude Code skill** in the repo (`.claude/skills/draft-generator/`) that
+  describes the loop above and calls the CLI. This needs nothing beyond the
+  CLI, so it's the cheapest way to try the approach.
+- **An MCP server** wrapping the same functions, if drafting moves out of the
+  repo, for example into an authoring tool for teachers.
+
+#### Testing the hunch first
+
+Whether a model can draft specs well is cheap to find out before building most
+of this. Once the data form and `roundTrip` exist (both needed anyway), give a
+model the spec format's documentation and three to five real problem sets, and
+let it iterate with only `roundTrip`. Where it goes wrong shows which tools
+matter: if it gets arithmetic wrong, `featureTable`; if its ranges are too
+tight, `compare` and `holdOut`; if it adds rules from coincidences, `surprise`.
+The recovery benchmark below then compares the model alone, the model with
+tools, and the deterministic pipeline on the same sets.
 
 ### Measuring the tool
 
@@ -773,17 +847,23 @@ problem from an ID in the URL.
 
 ## Plan
 
-1. The package, the PRNG, domains, `defineGenerator`, `generate`, seed and
-   params IDs, and `extractFeatures`. Two hand-written generators: linear with
-   distribution, and quadratic zeros with multiplicities.
+1. The package, the PRNG, domains, `defineGenerator` and the spec's data form,
+   `generate`, seed and params IDs, and `extractFeatures`. Two hand-written
+   generators: linear with distribution, and quadratic zeros with
+   multiplicities.
 2. `tmpl`, `match`, `roundTrip` and `compare`, with fixtures from real problem
-   sets.
-3. Systems of equations, rational-answer domains, and more generators.
-4. A demo page, "Infinite practice", that generates a set, shows each
+   sets, and a CLI for them.
+3. A spike: a language model drafts specs for three to five real problem sets
+   with only `roundTrip`, through a Claude Code skill. Its failures decide
+   which drafting tools to build next.
+4. The drafting tools the spike shows are needed (`featureTable`, `solveFor`,
+   `surprise`, `holdOut`, …), and the recovery benchmark.
+5. Systems of equations, rational-answer domains, and more generators, drafted
+   with the tools.
+6. A demo page, "Infinite practice", that generates a set, shows each
    problem's ID, and loads a problem from an ID.
-5. Drafting specs from examples (see "Drafting a spec from examples"):
-   skeletons and domains first, then variants and predicates, then the
-   language-model step for sets whose structure varies.
+7. Deterministic inference (skeletons, widening, variants) for the parts the
+   model does unreliably, if any.
 
 ## Open questions
 
@@ -805,3 +885,7 @@ problem from an ID in the URL.
 6. **How much should inference widen ranges?** Too little, and the generator
    only repeats the originals' numbers; too much, and the problems stop
    resembling the set. See "Choosing domains" under inference.
+7. **How expressive is the spec's data form?** Arithmetic, comparisons, `abs`,
+   `gcd` and `sign` cover the examples here. Whether real problem sets need
+   more (loops over roots, conditions on intermediate steps) decides how many
+   generators stay in TypeScript.
