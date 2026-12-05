@@ -100,6 +100,7 @@ describe('solveProblem', () => {
       ['y=3', 'x'],
       ['2(x+3)-4x', 'x'],
       ['3x+2x-4', 'x'],
+      ['x+y=x+3', 'x'],
     ])('SolveLinearRelation: %s for %s', (input, variable) => {
       const problem = {
         type: 'SolveLinearRelation',
@@ -114,6 +115,7 @@ describe('solveProblem', () => {
       ['x^2+5x+6=0', 'y'],
       ['x^2+5x+6', 'x'],
       ['3x-y=6, x+2y=-1', 'x'],
+      ['2x+6=0', 'x'],
     ])('SolveQuadraticEquation: %s for %s', (input, variable) => {
       const problem = {
         type: 'SolveQuadraticEquation',

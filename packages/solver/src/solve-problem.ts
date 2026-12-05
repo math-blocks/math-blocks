@@ -77,13 +77,7 @@ export function solveProblem(problem: Problem): Solution | void {
       step.numberOfSolutions === NumberOfSolutions.One
         ? isSolvedFor(answer, variable)
         : !containsIdentifier(answer);
-    if (isSolved) {
-      return {
-        steps: [step],
-        answer: step.after,
-      };
-    }
-    return;
+    return isSolved ? { steps: [step], answer: step.after } : undefined;
   }
 
   if (problem.type === 'SolveQuadraticEquation') {
@@ -101,13 +95,7 @@ export function solveProblem(problem: Problem): Solution | void {
       roots.every(
         (root) => util.isNumericRelation(root) && isSolvedFor(root, variable),
       );
-    if (isSolved) {
-      return {
-        steps: [step],
-        answer: step.after,
-      };
-    }
-    return;
+    return isSolved ? { steps: [step], answer: step.after } : undefined;
   }
 
   if (problem.type === 'SolveSystemOfEquations') {
