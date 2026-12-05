@@ -1,5 +1,22 @@
 # @math-blocks/tex
 
+## 0.4.0
+
+### Minor Changes
+
+- 3bddc0c: `parse` turns `\sum`, `\prod`, `\int` and `\lim`, and the `_` and `^` after them, into a `limits` node, the node the editor inserts for them, instead of a char followed by a `subsup` node. The limits can come in either order. `print` prints a `limits` node whose operator is `lim` as `\lim`, and leaves out empty limits, so `\sum` with no limits prints as `\sum` rather than `\sum_{}^{}`.
+
+### Patch Changes
+
+- a1335d4: `print` prints matrices (`table` nodes) as matrix environments, picked by their delimiters: `matrix` (none), `pmatrix` (`(` `)`), `bmatrix` (`[` `]`), `Bmatrix` (`{` `}`), `vmatrix` (`|` `|`) and `Vmatrix` (`‖` `‖`). It used to print nothing for them.
+
+  `parse` reads all six environments back to the same matrix. It also reads matrices with one row, and a `\\` after the last row, and it no longer swaps the row and column counts of a matrix that isn't square.
+
+  `print` writes a double bar after `\left` or `\right` as `\|`, and `parse` reads `\left\{`, `\right\}` and `\left\|`, so delimited braces and double bars print and parse back.
+
+- Updated dependencies
+  - @math-blocks/editor@0.3.0
+
 ## 0.3.0
 
 ### Minor Changes

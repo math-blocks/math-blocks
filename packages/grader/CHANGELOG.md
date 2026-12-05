@@ -1,5 +1,12 @@
 # @math-blocks/grader
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @math-blocks/solver@0.3.0
+
 ## 0.4.0
 
 ### Minor Changes

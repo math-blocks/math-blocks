@@ -1,5 +1,21 @@
 # @math-blocks/editor
 
+## 0.3.0
+
+### Minor Changes
+
+- 3bddc0c: `\sum`, `\prod`, `\int` and `\lim` now insert a `limits` node, with the cursor in its lower limit, instead of a char. The typesetter draws a `limits` node the way TeX draws `\sum_{i=0}^{n}`: large with its limits above and below in display style, and with its limits beside it otherwise. Typing the ∑, ∏ or ∫ char also puts the cursor in the lower limit now.
+
+  - To fill in the limits, type the lower limit, then press → to go to the upper limit and → again to leave the operator. ArrowUp and ArrowDown also move between them. `_` and `^` work as they do everywhere else.
+  - ArrowUp and ArrowDown move between a `limits` node's limits, instead of throwing.
+  - `util.isEqual` compares `limits` nodes, which it used to always call unequal.
+  - Parsing `lim` with an empty lower limit fails with "'lim' needs a subscript of the form 'x→a'".
+
+### Patch Changes
+
+- 20d52d6: Pressing `/` after a large operator, such as ∑, ∏, ∫ or lim, now only takes what comes after the operator and its limits as the numerator. For example, `/` after `\sum_{i=0}^{\infty}1` makes `\sum_{i=0}^{\infty}\frac{1}{}` instead of putting the whole sum in the numerator. Right after the operator, `/` inserts an empty fraction.
+- 1746565: Typing `/` no longer pulls `÷`, `∓`, the relations `∈`, `∉`, `∋`, `⊂`, `⊃`, `⊆`, `⊇`, `≈`, `≡` and `∼`, or the separators `,`, `;` and `:` into the numerator. `util.isOperator` now returns `true` for `÷`, `∓` and those relations. It doesn't for the separators, so the fraction action checks for them itself.
+
 ## 0.2.0
 
 ### Minor Changes

@@ -1,5 +1,0 @@
----
-'@math-blocks/typesetter': patch
----
-
-Add placeholders for empty rows. With the new `emptyRowPlaceholders` context option, an empty row inside the math, such as an empty numerator, subscript, limit, radicand, matrix cell, delimited group or accent base, gets a placeholder box the size of a "0" in the row's font size, taken from the font's metrics. The empty row is as wide as the box, in place of the fixed widths empty rows, fractions and radicands had before. The top-level row and the name of a command being typed never get one. The scene draws each placeholder as a `Rect` with a new `placeholder` field, `'idle'` or `'active'`, which is `'active'` in the row the cursor is in. The cursor in that row is drawn inside the placeholder. A click on a placeholder hit-tests to the start of its row. The new `showActivePlaceholder` option, which defaults to `showCursor`, turns the active state off, e.g. for a read-only editor. The option is off by default, so nothing changes unless it's turned on.
