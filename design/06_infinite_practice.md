@@ -7,7 +7,9 @@ Status: proposal, for review. Nothing here is implemented yet.
 Infinite practice takes an existing problem set, such as "multiply these
 binomials", "solve these linear equations" or "solve these systems", and
 generates as many new problems like it as a student wants. A new package,
-`@math-blocks/practice`, holds the generators.
+`@math-blocks/generator`, holds the generators. The generated problems
+aren't only for practice: the same generators can produce quizzes, tests and
+other kinds of assessment.
 
 Each kind of problem has a **generator**: a declarative spec that describes the
 parameters of a problem, the ranges they come from, the variants that a set
@@ -82,14 +84,16 @@ solver actually did, instead of guessing from how the problem looks.
 
 ## Package
 
-The package is `@math-blocks/practice`. It is named after the feature, which
-leaves room for things beyond generation later, such as mixing several
-generators into one session.
+The package is `@math-blocks/generator`. It is named for what it does, not for
+one use of its output: generated problems can be used for practice or for
+assessment of various kinds. The name could be confused with JavaScript
+generator functions, but in this repo the context makes the meaning clear, and
+the proposed API has no generator functions in it.
 
 Other names considered:
 
-- `@math-blocks/generator`: says what it does, but is generic and easy to
-  confuse with JavaScript generators.
+- `@math-blocks/practice`: matches the feature's name, but ties the package to
+  one use of the problems it generates.
 - `@math-blocks/problems` or `@math-blocks/problem-gen`: accurate, but clunky.
 - `@math-blocks/drill`: short, but old-fashioned.
 
@@ -147,7 +151,7 @@ written in TypeScript, as below, or in a JSON data form that is safe to
 evaluate (see "What this means for the spec format" under inference).
 
 ```ts
-import { defineGenerator, int, oneOf } from '@math-blocks/practice';
+import { defineGenerator, int, oneOf } from '@math-blocks/generator';
 
 export const linearDistribute = defineGenerator({
   id: 'linear/distribute',
@@ -262,7 +266,7 @@ Every generator needs to rule out problems that look wrong or are trivial:
 - the same problem twice in one set
 
 These are predicates, not special cases inside `build`, so they show up in the
-spec where a reviewer can see them. `@math-blocks/practice` ships common ones,
+spec where a reviewer can see them. `@math-blocks/generator` ships common ones,
 such as `noUnitCoefficients` and `answerNotInProblem`.
 
 ## Reproducing the original set
@@ -326,7 +330,7 @@ differences instead of failing on them.
 Each real problem set becomes a fixture next to its generator:
 
 ```ts
-// packages/practice/src/generators/__tests__/linear-distribute.test.ts
+// packages/generator/src/linear/__tests__/linear-distribute.test.ts
 const originals = parseAll([
   '3(x + 2) = 15',
   '-4(x - 3) = 8',
@@ -719,7 +723,7 @@ are written by hand.
 
 #### How to deliver the tools
 
-- **A CLI** in the package (`pnpm practice round-trip spec.json set.tex`).
+- **A CLI** in the package (`pnpm generator round-trip spec.json set.tex`).
   It's the simplest, it's what tests and people use, and any agent can call it.
 - **A Claude Code skill** in the repo (`.claude/skills/draft-generator/`) that
   describes the loop above and calls the CLI. This needs nothing beyond the
