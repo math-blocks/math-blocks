@@ -24,7 +24,7 @@ export function solveLinear(
   }
 
   // Checks if the equation is already solved for the variable.
-  if (isIdentifier(node.args[0]) && util.isNumber(node.args[1])) {
+  if (isSolvedFor(node, ident) && util.isNumber(node.args[1])) {
     return {
       kind: StepKind.SolveForVariable,
       message: 'solve for variable',
@@ -36,7 +36,7 @@ export function solveLinear(
   }
 
   // Checks if the equation is already solved for the variable.
-  if (isIdentifier(node.args[1]) && util.isNumber(node.args[0])) {
+  if (isSolvedFor(node, ident) && util.isNumber(node.args[0])) {
     return {
       kind: StepKind.SolveForVariable,
       message: 'solve for variable',
@@ -232,6 +232,25 @@ export function solveLinear(
 }
 
 /**
+ * Whether `node` contains an identifier named `name`, or any identifier when
+ * `name` is left out.
+ */
+export const containsIdentifier = (
+  node: types.Node,
+  name?: string,
+): boolean => {
+  let found = false;
+  util.traverse(node, {
+    enter: (n) => {
+      if (isIdentifier(n) && (name === undefined || n.name === name)) {
+        found = true;
+      }
+    },
+  });
+  return found;
+};
+
+/**
  * Whether `rel` has `ident` alone on one side and no `ident` on the other,
  * e.g. `x = 3` or `y + 1 < x`.
  */
@@ -242,17 +261,8 @@ export const isSolvedFor = (
   const [left, right] = rel.args;
   const isIdent = (side: types.Node): boolean =>
     isIdentifier(side) && side.name === ident.name;
-  const contains = (side: types.Node): boolean => {
-    let found = false;
-    util.traverse(side, {
-      enter: (n) => {
-        if (isIdentifier(n) && n.name === ident.name) {
-          found = true;
-        }
-      },
-    });
-    return found;
-  };
+  const contains = (side: types.Node): boolean =>
+    containsIdentifier(side, ident.name);
   return (
     (isIdent(left) && !contains(right)) || (isIdent(right) && !contains(left))
   );

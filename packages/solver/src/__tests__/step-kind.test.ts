@@ -103,9 +103,9 @@ describe('StepKind', () => {
       },
     ],
     [
-      'Factor',
+      'FactorPolynomial',
       {
-        type: 'Factor',
+        type: 'FactorPolynomial',
         expression: parse('x^2 + 5x + 6') as Semantic.types.Add,
       },
     ],
