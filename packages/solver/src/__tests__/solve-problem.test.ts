@@ -3,6 +3,7 @@ import * as Semantic from '@math-blocks/semantic';
 import { parse, print } from '../test-util';
 import { solveProblem } from '../solve-problem';
 
+import { NumberOfSolutions } from '../types';
 import type { Problem } from '../types';
 
 const parseNumRel = (input: string): Semantic.types.NumericRelation => {
@@ -12,7 +13,7 @@ const parseNumRel = (input: string): Semantic.types.NumericRelation => {
 describe('solveProblem', () => {
   it('should factor expressions', () => {
     const problem: Problem = {
-      type: 'Factor',
+      type: 'FactorPolynomial',
       expression: parse('x^2+5x+6') as Semantic.types.Add,
     };
     const result = solveProblem(problem)!;
@@ -41,6 +42,7 @@ describe('solveProblem', () => {
     const result = solveProblem(problem)!;
 
     expect(print(result.answer)).toMatchInlineSnapshot(`"x=\\frac{5}{2}"`);
+    expect(result.numberOfSolutions).toEqual(NumberOfSolutions.One);
   });
 
   it.each([
@@ -72,5 +74,94 @@ describe('solveProblem', () => {
     const result = solveProblem(problem)!;
 
     expect(print(result.answer)).toMatchInlineSnapshot(`"x=-2, x=-3"`);
+  });
+
+  it.each([
+    ['2x+1=2x+3', '0=2', NumberOfSolutions.None],
+    ['2x+1=2x+1', '0=0', NumberOfSolutions.Infinite],
+    ['1=2', '1=2', NumberOfSolutions.None],
+  ])(
+    'should solve a linear relation without the variable to numbers: %s',
+    (input, expected, numberOfSolutions) => {
+      const problem: Problem = {
+        type: 'SolveLinearRelation',
+        relation: parseNumRel(input),
+        variable: Semantic.builders.identifier('x'),
+      };
+      const result = solveProblem(problem)!;
+
+      expect(print(result.answer)).toEqual(expected);
+      expect(result.numberOfSolutions).toEqual(numberOfSolutions);
+    },
+  );
+
+  it.each([
+    ['3x-y=6, x+2y=-1', NumberOfSolutions.One],
+    ['y=2x+4, y=2x-2', NumberOfSolutions.None],
+    ['y=-2x+1, 2x+y=1', NumberOfSolutions.Infinite],
+  ])(
+    'should say how many solutions a system has: %s',
+    (input, numberOfSolutions) => {
+      const problem: Problem = {
+        type: 'SolveSystemOfEquations',
+        equations: parse(input) as Semantic.types.Sequence,
+      };
+      const result = solveProblem(problem)!;
+
+      expect(result.numberOfSolutions).toEqual(numberOfSolutions);
+    },
+  );
+
+  describe("returns nothing when the problem doesn't fit", () => {
+    it.each([
+      ['3x-y=6, x+2y=-1', 'x'],
+      ['3x-y=6, x+2y=-1', 'y'],
+      ['2x+6=10', 'y'],
+      ['y=3', 'x'],
+      ['2(x+3)-4x', 'x'],
+      ['3x+2x-4', 'x'],
+      ['x+y=x+3', 'x'],
+    ])('SolveLinearRelation: %s for %s', (input, variable) => {
+      const problem = {
+        type: 'SolveLinearRelation',
+        relation: parse(input),
+        variable: Semantic.builders.identifier(variable),
+      } as Problem;
+
+      expect(solveProblem(problem)).toBeUndefined();
+    });
+
+    it.each([
+      ['x^2+5x+6=0', 'y'],
+      ['x^2+5x+6', 'x'],
+      ['3x-y=6, x+2y=-1', 'x'],
+      ['2x+6=0', 'x'],
+    ])('SolveQuadraticEquation: %s for %s', (input, variable) => {
+      const problem = {
+        type: 'SolveQuadraticEquation',
+        relation: parse(input),
+        variable: Semantic.builders.identifier(variable),
+      } as Problem;
+
+      expect(solveProblem(problem)).toBeUndefined();
+    });
+
+    it('Factor: an expression that is not a sum', () => {
+      const problem = {
+        type: 'FactorPolynomial',
+        expression: parse('x^2=4'),
+      } as Problem;
+
+      expect(solveProblem(problem)).toBeUndefined();
+    });
+
+    it('SolveSystemOfEquations: a single equation', () => {
+      const problem = {
+        type: 'SolveSystemOfEquations',
+        equations: parse('3x-y=6'),
+      } as Problem;
+
+      expect(solveProblem(problem)).toBeUndefined();
+    });
   });
 });

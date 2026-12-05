@@ -36,7 +36,7 @@ describe('solveSystem', () => {
         "(2+\\frac{y}{3})+2y=-1 => y=-\\frac{9}{7}",
         "x=2+\\frac{y}{3} => x=2+\\frac{-\\frac{9}{7}}{3}",
         "x=2+\\frac{-\\frac{9}{7}}{3} => x=\\frac{11}{7}",
-        "y=-\\frac{9}{7}, x=\\frac{11}{7}",
+        "x=\\frac{11}{7}, y=-\\frac{9}{7}",
       ]
     `);
   });
@@ -55,7 +55,7 @@ describe('solveSystem', () => {
         "(2+\\frac{v}{3})+2v=-1 => v=-\\frac{9}{7}",
         "u=2+\\frac{v}{3} => u=2+\\frac{-\\frac{9}{7}}{3}",
         "u=2+\\frac{-\\frac{9}{7}}{3} => u=\\frac{11}{7}",
-        "v=-\\frac{9}{7}, u=\\frac{11}{7}",
+        "u=\\frac{11}{7}, v=-\\frac{9}{7}",
       ]
     `);
   });
@@ -74,7 +74,7 @@ describe('solveSystem', () => {
         "-1=(2+\\frac{y}{3})+2y => -\\frac{9}{7}=y",
         "2+\\frac{y}{3}=x => 2+\\frac{-\\frac{9}{7}}{3}=x",
         "2+\\frac{-\\frac{9}{7}}{3}=x => \\frac{11}{7}=x",
-        "-\\frac{9}{7}=y, \\frac{11}{7}=x",
+        "\\frac{11}{7}=x, -\\frac{9}{7}=y",
       ]
     `);
   });

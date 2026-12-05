@@ -76,13 +76,13 @@ const SolverPage: React.FunctionComponent = () => {
       return;
     }
     switch (action) {
-      case 'Factor': {
+      case 'FactorPolynomial': {
         if (ast.type !== 'Add') {
           setError('ast is not an Add node');
           return;
         }
         const problem: Solver.Problem = {
-          type: 'Factor',
+          type: 'FactorPolynomial',
           expression: ast,
         };
         const result = Solver.solveProblem(problem);
@@ -233,7 +233,7 @@ const SolverPage: React.FunctionComponent = () => {
                   setAction(event.target.value as Solver.Problem['type'])
                 }
               >
-                <option value="Factor">Factor</option>
+                <option value="FactorPolynomial">Factor</option>
                 <option value="SimplifyExpression">Simplify expression</option>
                 <option value="SolveLinearRelation">
                   Solve linear relation
