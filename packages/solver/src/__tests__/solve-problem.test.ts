@@ -3,6 +3,7 @@ import * as Semantic from '@math-blocks/semantic';
 import { parse, print } from '../test-util';
 import { solveProblem } from '../solve-problem';
 
+import { NumberOfSolutions } from '../types';
 import type { Problem } from '../types';
 
 const parseNumRel = (input: string): Semantic.types.NumericRelation => {
@@ -41,6 +42,7 @@ describe('solveProblem', () => {
     const result = solveProblem(problem)!;
 
     expect(print(result.answer)).toMatchInlineSnapshot(`"x=\\frac{5}{2}"`);
+    expect(result.numberOfSolutions).toEqual(NumberOfSolutions.One);
   });
 
   it.each([
@@ -75,12 +77,12 @@ describe('solveProblem', () => {
   });
 
   it.each([
-    ['2x+1=2x+3', '0=2'], // no solutions
-    ['2x+1=2x+1', '0=0'], // infinitely many solutions
-    ['1=2', '1=2'],
+    ['2x+1=2x+3', '0=2', NumberOfSolutions.None],
+    ['2x+1=2x+1', '0=0', NumberOfSolutions.Infinite],
+    ['1=2', '1=2', NumberOfSolutions.None],
   ])(
     'should solve a linear relation without the variable to numbers: %s',
-    (input, expected) => {
+    (input, expected, numberOfSolutions) => {
       const problem: Problem = {
         type: 'SolveLinearRelation',
         relation: parseNumRel(input),
@@ -89,6 +91,24 @@ describe('solveProblem', () => {
       const result = solveProblem(problem)!;
 
       expect(print(result.answer)).toEqual(expected);
+      expect(result.numberOfSolutions).toEqual(numberOfSolutions);
+    },
+  );
+
+  it.each([
+    ['3x-y=6, x+2y=-1', NumberOfSolutions.One],
+    ['y=2x+4, y=2x-2', NumberOfSolutions.None],
+    ['y=-2x+1, 2x+y=1', NumberOfSolutions.Infinite],
+  ])(
+    'should say how many solutions a system has: %s',
+    (input, numberOfSolutions) => {
+      const problem: Problem = {
+        type: 'SolveSystemOfEquations',
+        equations: parse(input) as Semantic.types.Sequence,
+      };
+      const result = solveProblem(problem)!;
+
+      expect(result.numberOfSolutions).toEqual(numberOfSolutions);
     },
   );
 

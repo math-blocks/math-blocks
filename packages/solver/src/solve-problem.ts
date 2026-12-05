@@ -77,7 +77,13 @@ export function solveProblem(problem: Problem): Solution | void {
       step.numberOfSolutions === NumberOfSolutions.One
         ? isSolvedFor(answer, variable)
         : !containsIdentifier(answer);
-    return isSolved ? { steps: [step], answer: step.after } : undefined;
+    return isSolved
+      ? {
+          steps: [step],
+          answer: step.after,
+          numberOfSolutions: step.numberOfSolutions,
+        }
+      : undefined;
   }
 
   if (problem.type === 'SolveQuadraticEquation') {
@@ -107,6 +113,7 @@ export function solveProblem(problem: Problem): Solution | void {
       return {
         steps: [step],
         answer: step.after,
+        numberOfSolutions: step.numberOfSolutions,
       };
     }
     return;
