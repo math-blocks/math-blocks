@@ -27,9 +27,9 @@ export type ApplicableProblems = {
   /** The names of the node's variables, sorted, e.g. `['x', 'y']`. */
   readonly variables: readonly string[];
   /**
-   * Each problem that `solveProblem` can solve for the node, in the order
-   * they're best offered. Linear and quadratic problems come once for each
-   * variable, in the order of `variables`.
+   * Each problem that `solveProblem` can solve for the node. Linear and
+   * quadratic problems come once for each variable, in the order of
+   * `variables`.
    */
   readonly problems: readonly Problem[];
 };
@@ -67,10 +67,7 @@ const getCandidates = (
         relation: node,
         variable,
       });
-    }
-    if (node.type === 'Equals') {
-      for (const name of variables) {
-        const variable = builders.identifier(name);
+      if (node.type === 'Equals') {
         candidates.push({
           type: 'SolveQuadraticEquation',
           relation: node,
