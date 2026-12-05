@@ -1111,6 +1111,31 @@ test("the solver's old route goes to its new one", async ({ page }) => {
   await expect(page).toHaveURL(/#\/solver$/);
 });
 
+test('picking a Solver example fills the field and solves it', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('#/solver');
+  const solution = page.getByRole('region', { name: 'Solution' });
+  await expect(solution).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Examples' }).click();
+  await page.getByRole('menuitemradio', { name: 'x² + 5x + 6 = 0' }).click();
+
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.getByLabel('Problem type')).toHaveValue(
+    'SolveQuadraticEquation',
+  );
+  await expect(solution.getByText('Answer')).toBeVisible();
+
+  // The field holds the example now, so the menu checks it.
+  await page.getByRole('button', { name: 'Examples' }).click();
+  await expect(
+    page.getByRole('menuitemradio', { name: 'x² + 5x + 6 = 0' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  expect(errors).toEqual([]);
+});
+
 test.describe('navigation', () => {
   const DEMO_TITLES = [
     'Math fields',
