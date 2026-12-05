@@ -127,7 +127,7 @@ export function solveSystem(
   return {
     message: 'solve system',
     before: builders.sequence([eqn1, eqn2]),
-    after: builders.sequence([sol2, sol3]),
+    after: builders.sequence([sol3, sol2]),
     substeps: substeps,
     numberOfSolutions,
   };
