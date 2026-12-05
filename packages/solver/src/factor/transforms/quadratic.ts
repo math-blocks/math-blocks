@@ -278,9 +278,9 @@ function factorTrinomial(node: types.Add, terms: readonly Term[]): Step | void {
 }
 
 // Factors each factor of `product` that factors further, such as x^2 - 1 in
-// (x^2 - 1)(x^2 - 4).  The substeps of each factor are pushed to `substeps`,
-// with the whole product as their `before` and `after`.  Returns the fully
-// factored product.
+// (x^2 - 1)(x^2 - 4).  Each one gets its own step in `substeps`, with its own
+// substeps nested in it.  All of these steps have the whole product as their
+// `before` and `after`.  Returns the fully factored product.
 function factorEachFactor(product: types.Mul, substeps: Step[]): types.Node {
   let factors: readonly types.Node[] = product.args;
   let current: types.Node = product;
@@ -299,6 +299,8 @@ function factorEachFactor(product: types.Mul, substeps: Step[]): types.Node {
     // them with the factors of its own `after`.
     const start = factors.indexOf(factor);
     let count = 1;
+    const before = current;
+    const nested: Step[] = [];
     for (const substep of step.substeps) {
       const replacement =
         substep.after.type === 'Mul' ? substep.after.args : [substep.after];
@@ -310,9 +312,11 @@ function factorEachFactor(product: types.Mul, substeps: Step[]): types.Node {
       count = replacement.length;
 
       const after = builders.mul(factors, true);
-      substeps.push({ ...substep, before: current, after });
+      nested.push({ ...substep, before: current, after });
       current = after;
     }
+
+    substeps.push({ ...step, before, after: current, substeps: nested });
   }
 
   return current;
