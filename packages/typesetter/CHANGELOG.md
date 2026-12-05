@@ -1,5 +1,24 @@
 # @math-blocks/typesetter
 
+## 0.2.1
+
+### Patch Changes
+
+- 17a6e21: Draw large operators at their display size in display style, and place their limits with the font's limit constants.
+
+  - **Size:** in display style, a large operator with limits, such as ∑, ∏ or ∫, now uses the smallest of its size variants that's at least the font's `DisplayOperatorMinHeight` tall, or its largest variant if none is, as the OpenType MATH spec says. ∑ and ∏ used to keep their base glyph, about 30–40% shorter than in TeX. ∫ always used its second variant, which in the TeX Gyre fonts is barely taller than the base glyph.
+  - **Limits:** the limits above and below an operator used to be a fixed 6 and 4 pixels from it, whatever the font and font size. They're now placed with the font's `UpperLimitGapMin`, `UpperLimitBaselineRiseMin`, `LowerLimitGapMin` and `LowerLimitBaselineDropMin`, so they scale with the font size. The gaps are measured from the limits' ink, so the limits are in the same place in static and dynamic mode.
+  - **Ids:** a display-style ∫ glyph now gets its node's id, as ∑ and ∏ already did.
+
+- 5e755bc: Add placeholders for empty rows. With the new `emptyRowPlaceholders` context option, an empty row inside the math, such as an empty numerator, subscript, limit, radicand, matrix cell, delimited group or accent base, gets a placeholder box the size of a "0" in the row's font size, taken from the font's metrics. The empty row is as wide as the box, in place of the fixed widths empty rows, fractions and radicands had before. The top-level row and the name of a command being typed never get one. The scene draws each placeholder as a `Rect` with a new `placeholder` field, `'idle'` or `'active'`, which is `'active'` in the row the cursor is in. The cursor in that row is drawn inside the placeholder. A click on a placeholder hit-tests to the start of its row. The new `showActivePlaceholder` option, which defaults to `showCursor`, turns the active state off, e.g. for a read-only editor. The option is off by default, so nothing changes unless it's turned on.
+- bc00934: Put a thin space after a large operator, such as ∑, ∏ or ∫, as TeX does after an Op atom. The space is 3mu, 1/6 of an em, before a letter, a number, another large operator or a unary sign, in every style, and before a fraction, a delimited group or a matrix with delimiters, except in script styles. There's no space before an opening or closing delimiter or punctuation, and a relation, such as `=`, keeps the space it already had. This applies to large operators with limits, in display and text style, and to ones without, such as TeX's `\sum x` or `\sum_i x`, where the space goes after the scripts. A `+` or `−` right after a large operator without limits is now unary, as it already was after one with limits.
+- 20c65be: Space a matrix's rows the way TeX spaces an array. Each row is now at least as tall and as deep as a strut, 0.85em and 0.35em, so rows of short cells, like x-height letters, sit 1.2em apart instead of touching. Rows that are taller or deeper than the strut, such as rows of fractions, get a 0.1em gap, TeX's `\lineskip`, so they don't touch either. The rows are spaced the same way in static and dynamic mode, so a matrix is as tall in `MathRenderer` as in `MathEditor`.
+- 1746565: Put space around `÷`, `∓` and the relations `∈`, `∉`, `∋`, `⊂`, `⊃`, `⊆`, `⊇`, `≈`, `≡` and `∼`, as there already was around `+`, `=` and the other operators. `∓` is unary where `±` is, such as at the start of a row.
+- 78f281f: Raise an empty root index's placeholder clear of the surd. The index is raised until its ink clears the surd, but an empty row's placeholder has no glyphs, so it counted as having no ink and could sit on the surd's tick, for example in STIX Two Math. It now counts as the box it's drawn as.
+- d93c8d2: Stop leaving empty space after a subscript that's wider than its superscript. The subscript on a glyph with an italic correction, such as an integral sign or an italic f, is shifted left by that correction, but the scripts were as wide as the subscript's box anyway, so they ended with empty space as wide as the correction: up to about 0.6em after an integral with a long lower limit, as in ∫ from x = 0 to 1. The scripts now end where the subscript or the superscript does, whichever is further right.
+- Updated dependencies
+  - @math-blocks/editor@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

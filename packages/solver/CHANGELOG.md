@@ -1,5 +1,31 @@
 # @math-blocks/solver
 
+## 0.3.0
+
+### Minor Changes
+
+- 05b9b94: The `Factor` problem type is renamed to `FactorPolynomial`, to leave room for factoring things other than polynomials. Pass `{ type: 'FactorPolynomial', expression }` to `solveProblem` instead of `{ type: 'Factor', expression }`.
+- 67c2b64: Group the steps of linear-relation solutions by strategy. The substeps of a `StepKind.SolveForVariable` step are now strategy steps, and their substeps are the concrete operations:
+
+  - `StepKind.SimplifyBothSides`, `StepKind.SimplifyLeftHandSide` or `StepKind.SimplifyRightHandSide` to simplify the relation first.
+  - `StepKind.MoveTermsToOneSide` to move terms by adding or subtracting them on both sides.
+  - `StepKind.IsolateVariable` (new) to remove the variable's coefficient by multiplying or dividing both sides.
+
+  For example, the first substep of the solution to `2x + 5 = 10` is now a `MoveTermsToOneSide` step whose first substep subtracts 5 from both sides. Previously it was the "subtract 5" step itself, so callers that read the `substeps` of a `SolveForVariable` step directly will see different steps.
+
+- a6a9b88: Add a `StepKind` enum and a `kind` field to every `Step`. `kind` is now the discriminant of `Step`, so callers can `switch (step.kind)` with exhaustive type checking instead of comparing against English strings. The enum's values are stable: new ones may be added, but existing ones won't be renamed or reused. `Step.message` still has the same text but is deprecated and will be removed in a future release. Also removes the `'test'` variant from `Step`. It was only meant for the solver's own tests, but removing it from an exported type is a breaking change, hence the minor bump.
+
+### Patch Changes
+
+- 4ae8215: Add `getApplicableProblems(node)`, which returns each `Problem` that `solveProblem` can solve for a node, with the variable filled in for linear and quadratic problems (one for each variable). It also says what kind of thing the node is, such as a linear equation or a system of linear equations, and lists its variables. A problem is only included when its answer differs from the node, so `x^2 + 5x + 6` can be factored but not simplified.
+- 05b9b94: `solveProblem` returns `undefined` instead of an answer that isn't one. That covers solving something that isn't a relation (or a system of equations) as a linear or quadratic relation, solving for a variable that isn't in the relation, and a result that doesn't end up solved for the variable. A relation between numbers, such as `1 = 2`, is still its own answer.
+
+  `solveLinear` no longer treats a relation such as `y = 3` as already solved for `x`.
+
+  A `Solution` for a linear relation or a system of equations now has `numberOfSolutions`, which says whether there's one solution, none, or infinitely many. `NumberOfSolutions` and the `Solution` type are exported.
+
+- 378b5ae: `solveProblem` lists a system's answer in the sorted order of its variables, e.g. `x = 11/7, y = -9/7` for `3x - y = 6, x + 2y = -1`. It used to list `y` first. A system with no solution or infinitely many still lists the relation between numbers first, e.g. `0 = -6`.
+
 ## 0.2.0
 
 ### Minor Changes
