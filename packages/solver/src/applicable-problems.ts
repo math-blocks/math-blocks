@@ -1,0 +1,151 @@
+import { builders, types, util } from '@math-blocks/semantic';
+
+import { isLinear } from './solve-linear/solve-linear';
+import { solveProblem } from './solve-problem';
+
+import type { Problem } from './types';
+
+/**
+ * What kind of thing a node is, as far as the solver is concerned, e.g. a
+ * linear equation or a system of linear equations. A relation that the solver
+ * can't classify more closely is an `equation` or an `inequality`.
+ */
+export type NodeKind =
+  | 'expression'
+  | 'linear equation'
+  | 'linear inequality'
+  | 'quadratic equation'
+  | 'equation'
+  | 'inequality'
+  | 'system of linear equations'
+  | 'system of equations'
+  | 'other';
+
+export type ApplicableProblems = {
+  /** What kind of thing the node is, for a label such as "A linear equation". */
+  readonly kind: NodeKind;
+  /** The names of the node's variables, sorted, e.g. `['x', 'y']`. */
+  readonly variables: readonly string[];
+  /**
+   * Each problem that `solveProblem` can solve for the node, in the order
+   * they're best offered. Linear and quadratic problems come once for each
+   * variable, in the order of `variables`.
+   */
+  readonly problems: readonly Problem[];
+};
+
+const getVariables = (node: types.Node): string[] => {
+  const names = new Set<string>();
+  util.traverse(node, {
+    enter: (n) => {
+      if (n.type === 'Identifier') {
+        names.add(n.name);
+      }
+    },
+  });
+  return [...names].sort();
+};
+
+/**
+ * Every problem that could fit `node`, before checking that `solveProblem`
+ * can solve it.
+ */
+const getCandidates = (
+  node: types.Node,
+  variables: readonly string[],
+): Problem[] => {
+  if (node.type === 'Sequence') {
+    return [{ type: 'SolveSystemOfEquations', equations: node }];
+  }
+
+  if (util.isNumericRelation(node)) {
+    const candidates: Problem[] = [];
+    for (const name of variables) {
+      const variable = builders.identifier(name);
+      candidates.push({
+        type: 'SolveLinearRelation',
+        relation: node,
+        variable,
+      });
+    }
+    if (node.type === 'Equals') {
+      for (const name of variables) {
+        const variable = builders.identifier(name);
+        candidates.push({
+          type: 'SolveQuadraticEquation',
+          relation: node,
+          variable,
+        });
+      }
+    }
+    return candidates;
+  }
+
+  if (util.isNumeric(node)) {
+    const candidates: Problem[] = [];
+    if (node.type === 'Add') {
+      candidates.push({ type: 'Factor', expression: node });
+    }
+    candidates.push({ type: 'SimplifyExpression', expression: node });
+    return candidates;
+  }
+
+  return [];
+};
+
+const getKind = (
+  node: types.Node,
+  variables: readonly string[],
+  problems: readonly Problem[],
+): NodeKind => {
+  if (node.type === 'Sequence') {
+    if (!node.args.every((arg) => arg.type === 'Equals')) {
+      return 'other';
+    }
+    return isLinear(node) && variables.length > 0
+      ? 'system of linear equations'
+      : 'system of equations';
+  }
+
+  if (util.isNumericRelation(node)) {
+    const isEquation = node.type === 'Equals';
+    if (isLinear(node) && variables.length > 0) {
+      return isEquation ? 'linear equation' : 'linear inequality';
+    }
+    if (problems.some((p) => p.type === 'SolveQuadraticEquation')) {
+      return 'quadratic equation';
+    }
+    return isEquation ? 'equation' : 'inequality';
+  }
+
+  if (util.isNumeric(node)) {
+    return 'expression';
+  }
+
+  return 'other';
+};
+
+/**
+ * Returns each problem that `solveProblem` can solve for `node`, and what kind
+ * of thing `node` is.
+ *
+ * For example, `x^2 + 5x + 6` is an expression that can be factored, but not
+ * simplified, and `2x + 3y - 7 = x - y + 1` is a linear equation that can be
+ * solved for x or for y. A problem is only offered when its answer differs from
+ * `node`, so `x + 1` can't be simplified and `x = 3` can't be solved for x.
+ */
+export function getApplicableProblems(node: types.Node): ApplicableProblems {
+  const variables = getVariables(node);
+
+  const problems = getCandidates(node, variables).filter((problem) => {
+    const solution = solveProblem(problem);
+    if (!solution) {
+      return false;
+    }
+    // Don't offer a problem whose answer is what we started with, such as
+    // simplifying `x + 1` or solving `x = 3` for x.
+    return !util.deepEquals(solution.answer, node);
+  });
+
+  return { kind: getKind(node, variables, problems), variables, problems };
+}
