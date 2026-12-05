@@ -216,10 +216,7 @@ const ExamplesMenu = (props: Props): React.ReactElement => {
                       }}
                     >
                       <span className={styles.math} aria-hidden="true">
-                        <MathRenderer
-                          row={rows.get(example) ?? Tex.parse(example.tex)}
-                          fontSize={19}
-                        />
+                        <MathRenderer row={rows.get(example)!} fontSize={19} />
                       </span>
                       {(example.note || checked) && (
                         <span className={styles.end}>
