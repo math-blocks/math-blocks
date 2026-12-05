@@ -1,0 +1,531 @@
+# 06 Infinite Practice
+
+Status: proposal, for review. Nothing here is implemented yet.
+
+## Summary
+
+Infinite practice takes an existing problem set, such as "multiply these
+binomials", "solve these linear equations" or "solve these systems", and
+generates as many new problems like it as a student wants. A new package,
+`@math-blocks/practice`, holds the generators.
+
+Each kind of problem has a **generator**: a declarative spec that describes the
+parameters of a problem, the ranges they come from, the variants that a set
+mixes together, and the properties every generated problem must have. A
+generator is judged by one test: it must be able to reproduce every problem in
+the original set, as well as produce new problems with the same properties.
+
+Every generated problem has an **identifier** that recreates it exactly, so a
+problem can be shared, saved with a student's attempt, or reported as a bug.
+
+## Goals
+
+- Describe the constraints of a problem set precisely:
+  - number domains for coefficients and answers (integers in a range, nonzero,
+    rationals with small denominators, distinct values)
+  - the mix of solution types in a set (for example, some polynomials with
+    repeated zeros and some without), with weights
+  - properties of the solution path (for example, "distributes a negative")
+  - how problems are written (which side the variable is on, term order)
+- Check that a generator reproduces the original set: every original problem is
+  something the generator could have produced.
+- Generate problems deterministically from a seed, and recreate any single
+  problem from its identifier.
+- Reuse what already exists: `@math-blocks/semantic` for the AST and
+  `@math-blocks/solver` for solving and step traces.
+
+## Non-goals (for now)
+
+- Grading answers or steps. `@math-blocks/grader` already does that.
+- Adaptive difficulty and spaced repetition. Variants make room for these
+  later, but they are not part of this design.
+- Inferring a generator automatically from a problem set. A tool that drafts a
+  spec from examples is listed under future work.
+- Word problems.
+
+## Terms
+
+| Term           | Meaning                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------ |
+| Problem set    | The original problems for one exercise, as authored by a person.                                 |
+| Generator      | A spec for one kind of problem: params, variants, build, match and predicates.                   |
+| Param          | A named value a generator chooses, such as a coefficient, a root, or which side a term goes on.  |
+| Domain         | The set of values a param can take, such as `int(-10, 10, { exclude: [0] })`.                    |
+| Variant        | One kind of problem within a generator, with a weight, such as "repeated root".                  |
+| Features       | Properties read from a problem and its solution, such as the answer's kind or the steps it uses. |
+| Predicate      | A test on params or features that every generated problem must pass.                             |
+| Seed ID        | A short identifier that recreates a problem from a seed: `linear/distribute@1:neg#k3f9c2`.       |
+| Params ID      | An identifier that lists the params themselves: `linear/distribute@1:neg?x=6&a=-3&b=2`.          |
+
+## What exists today
+
+- `@math-blocks/semantic` defines the AST and its builders (`builders.add`,
+  `builders.mul`, `builders.pow`, …). Every node gets an `id` from `getId()`,
+  a global counter, so the same problem built twice has different ids.
+- `@math-blocks/solver` exports `solveProblem(problem)`, which takes one of the
+  `Problem` types:
+  - `Factor`
+  - `SimplifyExpression`
+  - `SolveLinearRelation`
+  - `SolveQuadraticEquation`
+  - `SolveSystemOfEquations`
+
+  It returns a `Solution`: an `answer` and a tree of `Step`s, each with a
+  `message` such as `'distribute'`, `'reduce fraction'` or
+  `'do the same operation to both sides'`, and some with extra data such as
+  `numberOfSolutions` or the `operation` and `value` applied to both sides.
+- Nothing in the repo uses a seeded random number generator.
+
+The step trace is the most useful part. It lets a generator check properties of
+the solution path ("this problem needs a negative distributed") from what the
+solver actually did, instead of guessing from how the problem looks.
+
+## Package
+
+The package is `@math-blocks/practice`. It is named after the feature, which
+leaves room for things beyond generation later, such as mixing several
+generators into one session.
+
+Other names considered:
+
+- `@math-blocks/generator`: says what it does, but is generic and easy to
+  confuse with JavaScript generators.
+- `@math-blocks/problems` or `@math-blocks/problem-gen`: accurate, but clunky.
+- `@math-blocks/drill`: short, but old-fashioned.
+
+It depends on `@math-blocks/semantic`, `@math-blocks/solver` and
+`@math-blocks/core`. Adding it means adding a row to the package tables in
+`README.md` (`pnpm check-readme` fails otherwise).
+
+## How a problem is made
+
+```
+seed ──► PRNG ──► sample params ──► build ──► Semantic node ──► solveProblem
+                    │  (domains,                                   │
+                    │   variant)                                   ▼
+                    │                                       extract features
+                    │                                              │
+                    └──────────── retry ◄── reject ◄── predicates ─┘
+                                                          │ accept
+                                                          ▼
+                                            Problem + ID + params
+```
+
+### Three strategies
+
+**A. Answer-first (backward construction).** Choose the answer, then build a
+problem around it.
+
+- Linear equation: choose `x = 6`, choose `a` and `b`, compute `c = a(x + b)`.
+- Zeros of a polynomial: choose the roots and their multiplicities, then
+  expand `(x − r₁)^m₁ (x − r₂)^m₂ …`.
+- System of two equations: choose `(x, y)`, choose a coefficient matrix with a
+  nonzero determinant, then compute the right-hand sides.
+
+This guarantees "nice" answers by construction and wastes no samples. Each kind
+of problem needs its own builder.
+
+**B. Forward template with rejection sampling.** Fill a template such as
+`a(x + b) = c` with random numbers, solve it, and keep it only if it passes the
+predicates. This is general, but tight constraints waste most samples (random
+coefficients rarely give integer answers), and it relies on the solver handling
+every problem.
+
+**C. Hybrid (proposed).** Use answer-first construction for the shape of the
+answer. Use the solver to verify the problem (it is solvable and its answer is
+the one we built in) and to extract features. Use rejection sampling only for
+the soft constraints that remain, such as "distributes a negative", "no `1x`
+coefficients" or "the answer isn't also a coefficient". Most constraints are
+about the answer, which construction handles. The rest are about the solution
+path, which the step trace exposes.
+
+## The generator spec
+
+A generator has an id, a version, an ordered list of params, weighted variants,
+a `build` function, an optional `match` function, and predicates.
+
+```ts
+import { defineGenerator, int, oneOf } from '@math-blocks/practice';
+
+export const linearDistribute = defineGenerator({
+  id: 'linear/distribute',
+  version: 1,
+
+  // Sampled in this order. Changing the order changes every seed ID, so it
+  // needs a version bump.
+  params: {
+    x: int(-10, 10), // the answer
+    a: int(-6, 6, { exclude: [-1, 0, 1] }),
+    b: int(-9, 9, { exclude: [0] }),
+    side: oneOf(['left', 'right'] as const), // presentation is a param too
+  },
+
+  variants: {
+    pos: { weight: 2, where: (p) => p.a > 0 },
+    neg: { weight: 1, where: (p) => p.a < 0 },
+  },
+
+  // a(x + b) = c, with c derived from the answer.
+  build: (p, b) => {
+    const lhs = b.mul([b.num(p.a), b.add([b.id('x'), b.num(p.b)])]);
+    const rhs = b.num(p.a * (p.x + p.b));
+    return p.side === 'left' ? b.eq([lhs, rhs]) : b.eq([rhs, lhs]);
+  },
+
+  problem: (node) => ({
+    type: 'SolveLinearRelation',
+    relation: node,
+    variable: 'x',
+  }),
+
+  // Every generated problem must pass.
+  accept: (f) => f.answer.kind === 'integer' && f.answer.value !== 0,
+});
+```
+
+### Domains
+
+Domains are small objects that can sample a value from a PRNG, test whether a
+value belongs to them, and print themselves for error messages.
+
+| Domain                                         | Values                                                         |
+| ---------------------------------------------- | -------------------------------------------------------------- |
+| `int(min, max, { exclude })`                   | Integers in `[min, max]`, minus the excluded values.           |
+| `nonzero(min, max)`                            | Shorthand for `int(min, max, { exclude: [0] })`.               |
+| `rational({ num, den, reduced, properOnly })`  | Fractions `p/q` with `p` and `q` from ranges; can skip whole numbers. |
+| `oneOf(values)`                                | One of a fixed list, such as `'left' \| 'right'` or variable names. |
+| `distinct(domain, n)`                          | `n` different values from a domain, such as a polynomial's roots. |
+| `multiset(domain, sizes)`                      | Values with multiplicities, such as roots `{2, 2, −3}`.        |
+
+All arithmetic uses integers and exact rationals. Floating point would make
+generation depend on rounding, which breaks determinism and makes answers
+inexact.
+
+### Derived params
+
+Some values follow from the others, such as `c = a(x + b)`. They are computed
+in `build`, not sampled, so they never fail a range check by accident. When a
+derived value has its own limit (for example "keep `c` under 100"), that limit
+is a predicate on params:
+
+```ts
+where: (p) => Math.abs(p.a * (p.x + p.b)) <= 100,
+```
+
+### Variants
+
+A variant is a weighted subset of the param space, defined by a predicate. A
+problem set that mixes kinds of problems gets one variant per kind. A uniform
+set has one variant.
+
+Generating a variant samples params and retries until its `where` passes. When
+a variant is narrow, it can give its own domains instead, so it doesn't reject
+most samples:
+
+```ts
+variants: {
+  simple:   { weight: 3, params: { roots: distinct(int(-6, 6), 3) } },
+  repeated: { weight: 1, params: { roots: multiset(int(-6, 6), [2, 1]) } },
+},
+```
+
+### Features
+
+`extractFeatures(problem, solution)` reads properties from a problem and its
+solution. Predicates and the set-level checks use the same features.
+
+| Feature                 | Read from                                                                   |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `answer.kind`           | `integer`, `rational`, `irrational`, `none` or `infinite`, from the answer node and `numberOfSolutions`. |
+| `answer.value(s)`       | The answer's values, for range checks.                                      |
+| `multiplicities`        | For polynomial zeros: how often each root occurs.                           |
+| `steps`                 | The set of step `message`s in the solution tree.                            |
+| `distributesNegative`   | Whether a `'distribute'` step multiplies by a negative factor.              |
+| `bothSidesOps`          | The `operation`s of `'do the same operation to both sides'` steps.          |
+| `coefficients`          | The numbers that appear in the problem, for magnitude limits.               |
+| `stepCount`             | The number of steps, as a rough measure of length.                          |
+
+Features from the step trace depend on the solver. If the solver changes the
+steps it takes, these features change too. The round-trip tests below catch
+that.
+
+### Degenerate cases
+
+Every generator needs to rule out problems that look wrong or are trivial:
+
+- coefficients of `0` or `±1` where they would be written as `0x` or `1x`
+- `x + 0`, `x · 1`, or a term that cancels itself
+- roots that coincide when the variant says they shouldn't
+- the answer appearing as a coefficient (a student could guess it)
+- the same problem twice in one set
+
+These are predicates, not special cases inside `build`, so they show up in the
+spec where a reviewer can see them. `@math-blocks/practice` ships common ones,
+such as `noUnitCoefficients` and `answerNotInProblem`.
+
+## Reproducing the original set
+
+A generator is correct for a problem set when it can produce every problem in
+the set, and the new problems it produces resemble the set. There are two
+checks.
+
+### Exact membership
+
+Each generator can have an inverse, `match(node) → params | null`, that finds
+the params that would build a given problem. An original problem passes when:
+
+1. `match` finds params for it,
+2. those params are in their domains,
+3. they satisfy some variant's `where` and every predicate, and
+4. `build(params)` is structurally equal to the original.
+
+`match` has to recover sampled params from derived values. For `a(x + b) = c`
+it reads `a`, `b` and `c`, then computes `x = c / a − b`, which must be an
+integer in the domain of `x`.
+
+Writing `build` and `match` separately for every generator would be tedious and
+easy to get out of sync. The proposal is a small template language that gives
+both directions from one definition:
+
+```ts
+template: tmpl`${'a'}(x + ${'b'}) = ${(p) => p.a * (p.x + p.b)}`,
+solveFor: { x: (h) => h.c / h.a - h.b },
+```
+
+The template is parsed into a Semantic tree with holes. Building fills the
+holes. Matching unifies the tree with a problem, binding each hole to a number,
+then uses `solveFor` to recover the sampled params. Matching handles the
+presentation params (side, term order) by trying each combination; there are
+only a few.
+
+Structural equality ignores node `id`s, since `getId()` gives different ids
+each time, and compares numbers by value.
+
+### Statistical similarity
+
+Exact membership shows that the generator can produce the originals. It doesn't
+show that its new problems look like them. For that, generate a large sample
+(say 500 problems), extract features from both the sample and the originals,
+and check that:
+
+- every variant is matched by at least one original (no variant the author
+  didn't ask for)
+- every original falls in some variant (already implied by exact membership)
+- the shares of each variant are close to the shares in the originals
+- feature ranges agree: answers, coefficient sizes and step counts in the
+  sample cover the originals' ranges and don't go far beyond them
+
+Small sets don't pin down the weights. A problem set of eight problems where
+two have repeated roots is consistent with many weights, so this check reports
+differences instead of failing on them.
+
+### As a test
+
+Each real problem set becomes a fixture next to its generator:
+
+```ts
+// packages/practice/src/generators/__tests__/linear-distribute.test.ts
+const originals = parseAll([
+  '3(x + 2) = 15',
+  '-4(x - 3) = 8',
+  '24 = 6(x + 1)',
+  // …
+]);
+
+test('reproduces the original set', () => {
+  expect(roundTrip(linearDistribute, originals)).toEqual({
+    unmatched: [],
+    unusedVariants: [],
+  });
+});
+
+test('generates problems like the originals', () => {
+  const report = compare(linearDistribute, originals, { seed: 'test', count: 500 });
+  expect(report.outOfRange).toEqual([]);
+});
+```
+
+## Seeds and identifiers
+
+### The random number generator
+
+Nothing in the package calls `Math.random`. A small seeded PRNG (sfc32, seeded
+through splitmix32) is passed explicitly to every domain. The package owns this
+code rather than taking a dependency, because its exact output is part of the
+ID format.
+
+### Seeds for a set and for one problem
+
+A set is generated from a set seed and a count. Each problem's seed is derived
+from the set seed and its index, not drawn from a shared stream:
+
+```
+problemSeed(i) = hash(`${setSeed}:${generatorId}@${version}:${i}`)
+```
+
+Problem 7 is the same no matter how many samples problems 1 to 6 rejected, and
+it can be regenerated on its own. Retries for one problem draw from that
+problem's own stream, so they are deterministic too.
+
+Variants are assigned to indices before sampling, so a set of 12 with weights
+2:1 gets 8 and 4 rather than whatever chance gives. The allocation uses largest
+remainders, then a shuffle seeded by the set seed. The variant is part of the
+ID, so a problem doesn't depend on the rest of its set.
+
+### Two kinds of ID
+
+| ID        | Example                                       | Survives                                  | Breaks when                            |
+| --------- | --------------------------------------------- | ----------------------------------------- | -------------------------------------- |
+| Seed ID   | `linear/distribute@1:neg#k3f9c2`              | Changes to `build`'s presentation code.   | Domains, param order or sampling change. |
+| Params ID | `linear/distribute@1:neg?x=6&a=-3&b=2&side=left` | Any change to sampling.                  | The params or `build` change meaning.  |
+
+- Seed IDs are short, so they are what a person shares or types.
+- Params IDs are what gets saved with a student's attempt. They depend only on
+  `build`, so they keep working after sampling changes. Rationals are written
+  `x=3/4`; lists are written `roots=2,2,-3`.
+- `version` is in both. Changing how a generator samples, or what its params
+  mean, bumps the version. The package keeps old versions of a generator
+  registered so old IDs keep working, or fails with a clear error when an old
+  version is removed.
+
+`fromId(id)` accepts either kind and returns the problem, its params and its
+variant.
+
+### Duplicates
+
+Within a set, a candidate that is structurally equal to an earlier problem, or
+to one of the originals, is rejected and its problem retries. This is
+deterministic, because it only depends on earlier indices and the originals.
+
+### Things that would break determinism
+
+- `Math.random`, `Date.now` or floating point anywhere in sampling
+- iterating a `Set` or object whose insertion order depends on input
+- depending on node `id`s
+- a rejection loop with no limit: each problem has `maxAttempts` (say 1,000),
+  and running out is an error that names the variant and the predicate that
+  rejected most samples
+
+## Examples
+
+### Solving linear equations with the distributive property
+
+Answer-first, as in the spec above. Variants:
+
+- `pos`: `a > 0`
+- `neg`: `a < 0`, so the solution distributes a negative
+
+`accept` can check the step trace instead of the sign of `a`:
+`f.distributesNegative === (variant === 'neg')`. That is more honest when the
+problem has several terms that could be distributed.
+
+Rational answers: choose `x = p/q` in lowest terms and `a = q·k`, so that
+`a·x` is an integer and the equation has integer coefficients.
+
+### Zeros of a polynomial
+
+Params are the roots, with multiplicities from the variant. `build` expands
+the product into standard form. Variants:
+
+- `simple`: three distinct integer roots
+- `repeated`: one double root and one single root
+- `rational`: one root is `p/q`, built from a factor `(qx − p)`
+
+`solveProblem` handles quadratics (`SolveQuadraticEquation`) and factoring
+(`Factor`), but has no "find the zeros of a cubic" problem type. Until it does,
+a generator for cubics verifies its answer by substituting each root and by
+checking that the expanded form has the right degree. A `FindZeros` problem
+type is an open question below.
+
+### Systems of two linear equations
+
+Choose `(x, y)` and a matrix `[[a, b], [c, d]]` with `ad − bc ≠ 0`, then
+compute `e = ax + by` and `f = cx + dy`. Variants:
+
+- `substitution`: one coefficient is `±1`, so solving for a variable is easy
+- `elimination`: no coefficient is `±1`, and one pair of coefficients is equal
+  or opposite
+- `none` and `infinite`: `ad − bc = 0`, with consistent or inconsistent right
+  sides
+
+The solver reports `numberOfSolutions`, so the features can check the last two
+variants.
+
+## API sketch
+
+```ts
+// Defining
+defineGenerator(spec): Generator;
+int, nonzero, rational, oneOf, distinct, multiset; // domains
+tmpl; // bidirectional templates
+
+// Generating
+generate(gen, { seed, variant? }): Generated;
+generateSet(gen, { seed, count, exclude? }): Generated[];
+fromId(id): Generated;
+
+type Generated = {
+  readonly id: string;        // seed ID
+  readonly paramsId: string;  // params ID
+  readonly variant: string;
+  readonly params: Readonly<Record<string, Value>>;
+  readonly problem: Problem;  // from @math-blocks/solver
+  readonly solution: Solution;
+  readonly features: Features;
+};
+
+// Checking
+extractFeatures(problem, solution): Features;
+roundTrip(gen, originals): { unmatched; unusedVariants };
+compare(gen, originals, { seed, count }): SimilarityReport;
+```
+
+## Testing
+
+Following the repo's testing rules, all of this is pure logic, so it gets
+Vitest unit tests next to the code:
+
+- the PRNG's output for fixed seeds (a golden list, since IDs depend on it)
+- each domain: sampling stays in range, and `contains` agrees with sampling
+- `generate` is deterministic: the same seed gives a structurally equal problem
+- seed IDs and params IDs round-trip through `fromId`
+- each generator: the round-trip test against its original problem sets, and
+  an acceptance-rate test that fails if a variant rejects more than 99% of
+  samples
+
+A demo page would need e2e tests only for its own wiring, such as loading a
+problem from an ID in the URL.
+
+## Plan
+
+1. The package, the PRNG, domains, `defineGenerator`, `generate`, seed and
+   params IDs, and `extractFeatures`. Two hand-written generators: linear with
+   distribution, and quadratic zeros with multiplicities.
+2. `tmpl`, `match`, `roundTrip` and `compare`, with fixtures from real problem
+   sets.
+3. Systems of equations, rational-answer domains, and more generators.
+4. A demo page, "Infinite practice", that generates a set, shows each
+   problem's ID, and loads a problem from an ID.
+5. Future work: drafting a spec from example problems.
+
+## Open questions
+
+1. **Where do the original problem sets come from?** A fixture format is
+   needed. TeX is the obvious choice, since `@math-blocks/tex` already parses
+   it into editor trees, which the editor's parser turns into Semantic trees.
+2. **Should the solver get a `FindZeros` problem type?** Without one, the
+   polynomial generators verify answers by substitution instead of through the
+   solver, and can't check step features.
+3. **How strict is the similarity check?** Failing on weight differences would
+   make small sets flaky; never failing makes the check easy to ignore. The
+   proposal is to fail on range violations and report weight differences.
+4. **How long must old IDs keep working?** Keeping every version of every
+   generator is simple but grows forever. Params IDs make it cheaper, since
+   they survive most changes.
+5. **Should a set mix generators?** A review set might draw from several
+   exercises. That fits the design (a set seed and an index per generator),
+   but the ID format would need to name the mix.
+6. **Drafting specs from examples.** Extracting features from a problem set
+   and proposing domains and variant weights is straightforward for numbers.
+   Proposing the template is harder, and might be a job for a language model
+   with a person reviewing the result.
