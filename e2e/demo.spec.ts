@@ -1123,9 +1123,7 @@ test('picking a Solver example fills the field and solves it', async ({
   await page.getByRole('menuitemradio', { name: 'x² + 5x + 6 = 0' }).click();
 
   await expect(page.getByRole('menu')).toHaveCount(0);
-  await expect(page.getByLabel('Problem type')).toHaveValue(
-    'SolveQuadraticEquation',
-  );
+  await expect(page.getByText('A quadratic equation in x')).toBeVisible();
   await expect(solution.getByText('Answer')).toBeVisible();
 
   // The field holds the example now, so the menu checks it.
@@ -1133,6 +1131,37 @@ test('picking a Solver example fills the field and solves it', async ({
   await expect(
     page.getByRole('menuitemradio', { name: 'x² + 5x + 6 = 0' }),
   ).toHaveAttribute('aria-checked', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('the Solver offers only what fits the input, and points to the examples', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('#/solver');
+  const problem = page.getByRole('region', { name: 'Problem' });
+  await expect(
+    problem.getByText('A system of two linear equations'),
+  ).toBeVisible();
+
+  // Double-clicking selects all of the math, so typing replaces it.
+  await problem.locator('[role="textbox"]').dblclick();
+  await page.keyboard.type('x=');
+  await expect(
+    problem.getByText(
+      'Finish the equation to see what the solver can do with it.',
+    ),
+  ).toBeVisible();
+  await expect(problem.getByRole('button', { name: 'Solve' })).toBeDisabled();
+
+  // x on its own is already as simple as it gets.
+  await page.keyboard.press('Backspace');
+  await expect(
+    problem.getByText('The solver can’t do anything with this yet'),
+  ).toBeVisible();
+  await problem.getByRole('button', { name: 'Try an example' }).click();
+  await expect(page.getByRole('menu', { name: 'Examples' })).toBeVisible();
+  await expect(page.getByRole('menuitemradio').first()).toBeFocused();
   expect(errors).toEqual([]);
 });
 

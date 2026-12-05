@@ -2,13 +2,6 @@
   max-width: 100%;
 }
 
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
 .solutionHeader {
   display: flex;
   align-items: center;

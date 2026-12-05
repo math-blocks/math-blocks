@@ -1,4 +1,4 @@
-import type { Action } from './solve';
+import type * as Solver from '@math-blocks/solver';
 
 export type Example = {
   // The problem as TeX, which Tex.parse turns into the editor's row.
@@ -6,7 +6,7 @@ export type Example = {
   // The problem as plain text, for the menu item's accessible name.
   readonly label: string;
   // What the solver does with it.
-  readonly action: Action;
+  readonly action: Solver.Problem['type'];
   // A word after the problem in the menu, where its group doesn't say what
   // the solver does with it.
   readonly note?: string;

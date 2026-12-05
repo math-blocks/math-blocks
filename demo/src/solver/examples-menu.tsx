@@ -6,6 +6,12 @@ import { MathRenderer } from '@math-blocks/react';
 import type { Example, ExampleGroup } from './examples';
 import styles from './examples-menu.module.css';
 
+export type ExamplesMenuHandle = {
+  // Opens the menu with the current example, or else the first, focused, as
+  // the button does.
+  readonly open: () => void;
+};
+
 type Props = {
   readonly groups: readonly ExampleGroup[];
   // The example that's in the math field, which the menu checks.
@@ -55,7 +61,10 @@ const Check = (): React.ReactElement => (
  * Home and End move between the items, Enter, Space or a click picks one,
  * and Escape, Tab or a click outside closes the menu.
  */
-const ExamplesMenu = (props: Props): React.ReactElement => {
+const ExamplesMenuWithRef = (
+  props: Props,
+  ref: React.ForwardedRef<ExamplesMenuHandle>,
+): React.ReactElement => {
   const { groups, current, onSelect } = props;
   const [open, setOpen] = React.useState(false);
   // The item to focus once the menu has rendered, by its index in `examples`.
@@ -109,6 +118,10 @@ const ExamplesMenu = (props: Props): React.ReactElement => {
   }, [open]);
 
   const checkedIndex = current ? examples.indexOf(current) : -1;
+
+  React.useImperativeHandle(ref, () => ({
+    open: () => openMenu(Math.max(checkedIndex, 0)),
+  }));
 
   const handleButtonKeyDown = (event: React.KeyboardEvent): void => {
     if (event.key === 'ArrowDown') {
@@ -239,5 +252,7 @@ const ExamplesMenu = (props: Props): React.ReactElement => {
     </div>
   );
 };
+
+const ExamplesMenu = React.forwardRef(ExamplesMenuWithRef);
 
 export default ExamplesMenu;

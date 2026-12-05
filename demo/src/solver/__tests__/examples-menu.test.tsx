@@ -4,7 +4,7 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 // In the jsdom environment, Vitest resolves 'buffer' to the npm polyfill, which
 // has no Blob, so ask for Node's module.
 import { Blob } from 'node:buffer';
@@ -14,6 +14,7 @@ import type { FontData } from '@math-blocks/opentype';
 import { FontDataContext } from '@math-blocks/react';
 
 import ExamplesMenu from '../examples-menu';
+import type { ExamplesMenuHandle } from '../examples-menu';
 import { EXAMPLE_GROUPS } from '../examples';
 import type { Example } from '../examples';
 
@@ -161,5 +162,24 @@ describe('ExamplesMenu', () => {
     fireEvent.click(examplesButton());
     fireEvent.click(examplesButton());
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  test('open() opens the menu with the current example focused', () => {
+    const ref = React.createRef<ExamplesMenuHandle>();
+    render(
+      <FontDataContext.Provider value={fontData}>
+        <ExamplesMenu
+          ref={ref}
+          groups={EXAMPLE_GROUPS}
+          current={examples[2]}
+          onSelect={vi.fn()}
+        />
+      </FontDataContext.Provider>,
+    );
+
+    act(() => ref.current!.open());
+
+    expect(examplesButton()).toHaveAttribute('aria-expanded', 'true');
+    expect(items()[2]).toHaveFocus();
   });
 });
