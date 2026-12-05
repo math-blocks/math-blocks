@@ -230,7 +230,9 @@ function factorTrinomial(node: types.Add, terms: readonly Term[]): Step | void {
     monomial(n, variable),
     constTerm.node,
   ]);
-  substeps.push({
+  // The steps of the ac method.
+  const acSteps: Step[] = [];
+  acSteps.push({
     message: 'split linear term',
     before: gcfResult.step?.after ?? node,
     after: wrap(step1),
@@ -240,7 +242,7 @@ function factorTrinomial(node: types.Add, terms: readonly Term[]): Step | void {
   const firstGroup = (): types.Node => monomial(g1, [...variable, binomial()]);
 
   const step2 = add([firstGroup(), monomial(n, variable), constTerm.node]);
-  substeps.push({
+  acSteps.push({
     message: 'factor', // factor 2x out of 2x^2 + 6x
     before: wrap(step1),
     after: wrap(step2),
@@ -248,7 +250,7 @@ function factorTrinomial(node: types.Add, terms: readonly Term[]): Step | void {
   });
 
   const step3 = add([firstGroup(), monomial(g2, [binomial()], g2 === 1)]);
-  substeps.push({
+  acSteps.push({
     message: 'factor', // factor 3 out of 3x + 9
     before: wrap(step2),
     after: wrap(step3),
@@ -262,17 +264,35 @@ function factorTrinomial(node: types.Add, terms: readonly Term[]): Step | void {
       : [builders.number(gcf.toString()), outerFactor, binomial()],
     true,
   );
-  substeps.push({
+  acSteps.push({
     message: 'factor', // factor (x + 3) out of 2x(x + 3) + 3(x + 3)
     before: wrap(step3),
     after,
     substeps: [],
   });
 
+  const furtherSteps: Step[] = [];
+  const factored = factorEachFactor(after as types.Mul, furtherSteps);
+
+  // Group the steps of the ac method when there are other steps beside them,
+  // so each part of the factoring is a step of its own.  Otherwise the group
+  // would be the same as the step we return, so leave the steps ungrouped.
+  if (substeps.length > 0 || furtherSteps.length > 0) {
+    substeps.push({
+      message: 'factor trinomial',
+      before: acSteps[0].before,
+      after,
+      substeps: acSteps,
+    });
+  } else {
+    substeps.push(...acSteps);
+  }
+  substeps.push(...furtherSteps);
+
   return {
     message: 'factor quadratic', // TODO: include variable in message
     before: node,
-    after: factorEachFactor(after as types.Mul, substeps),
+    after: factored,
     substeps,
   };
 }

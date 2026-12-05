@@ -27,10 +27,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
@@ -48,10 +45,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     // TODO: add an explicit reordering step
     expect(steps).toMatchInlineSnapshot(`
@@ -70,10 +64,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
@@ -91,10 +82,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
@@ -112,10 +100,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
@@ -133,10 +118,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     // TODO: factor out a `-1` so the leading coefficient is positive
     expect(steps).toMatchInlineSnapshot(`
@@ -155,10 +137,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
@@ -176,10 +155,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
@@ -197,10 +173,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
@@ -218,19 +191,17 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
         "2x^{2}+10x+12",
         "2(x^{2}+5x+6)",
-        "2(x^{2}+3x+2x+6)",
-        "2(x(x+3)+2x+6)",
-        "2(x(x+3)+2(x+3))",
-        "2(x+2)(x+3)",
+        "factor trinomial:",
+        "  2(x^{2}+3x+2x+6)",
+        "  2(x(x+3)+2x+6)",
+        "  2(x(x+3)+2(x+3))",
+        "  2(x+2)(x+3)",
       ]
     `);
   });
@@ -240,19 +211,17 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
         "10x+2x^{2}+12",
         "2(5x+x^{2}+6)",
-        "2(x^{2}+3x+2x+6)",
-        "2(x(x+3)+2x+6)",
-        "2(x(x+3)+2(x+3))",
-        "2(x+2)(x+3)",
+        "factor trinomial:",
+        "  2(x^{2}+3x+2x+6)",
+        "  2(x(x+3)+2x+6)",
+        "  2(x(x+3)+2(x+3))",
+        "  2(x+2)(x+3)",
       ]
     `);
   });
@@ -262,10 +231,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
@@ -281,10 +247,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
@@ -301,10 +264,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
@@ -322,10 +282,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
@@ -345,10 +302,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
@@ -367,10 +321,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
@@ -388,10 +339,7 @@ describe('quadratic', () => {
 
     const result = factorQuadratic(poly)!;
 
-    const steps = [
-      print(result.before),
-      ...result.substeps.map((step) => print(step.after)),
-    ];
+    const steps = [print(result.before), ...printNestedSteps(result.substeps)];
 
     expect(steps).toMatchInlineSnapshot(`
       [
@@ -412,10 +360,11 @@ describe('quadratic', () => {
     expect(steps).toMatchInlineSnapshot(`
       [
         "x^{4}-5x^{2}+4",
-        "x^{4}-x^{2}-4x^{2}+4",
-        "x^{2}(x^{2}-1)-4x^{2}+4",
-        "x^{2}(x^{2}-1)-4(x^{2}-1)",
-        "(x^{2}-4)(x^{2}-1)",
+        "factor trinomial:",
+        "  x^{4}-x^{2}-4x^{2}+4",
+        "  x^{2}(x^{2}-1)-4x^{2}+4",
+        "  x^{2}(x^{2}-1)-4(x^{2}-1)",
+        "  (x^{2}-4)(x^{2}-1)",
         "factor difference of squares:",
         "  (x^{2}-2^{2})(x^{2}-1)",
         "  (x+2)(x-2)(x^{2}-1)",
@@ -437,10 +386,11 @@ describe('quadratic', () => {
       [
         "2x^{4}-10x^{2}+8",
         "2(x^{4}-5x^{2}+4)",
-        "2(x^{4}-x^{2}-4x^{2}+4)",
-        "2(x^{2}(x^{2}-1)-4x^{2}+4)",
-        "2(x^{2}(x^{2}-1)-4(x^{2}-1))",
-        "2(x^{2}-4)(x^{2}-1)",
+        "factor trinomial:",
+        "  2(x^{4}-x^{2}-4x^{2}+4)",
+        "  2(x^{2}(x^{2}-1)-4x^{2}+4)",
+        "  2(x^{2}(x^{2}-1)-4(x^{2}-1))",
+        "  2(x^{2}-4)(x^{2}-1)",
         "factor difference of squares:",
         "  2(x^{2}-2^{2})(x^{2}-1)",
         "  2(x+2)(x-2)(x^{2}-1)",
@@ -461,10 +411,11 @@ describe('quadratic', () => {
     expect(steps).toMatchInlineSnapshot(`
       [
         "4x^{4}-37x^{2}+9",
-        "4x^{4}-x^{2}-36x^{2}+9",
-        "x^{2}(4x^{2}-1)-36x^{2}+9",
-        "x^{2}(4x^{2}-1)-9(4x^{2}-1)",
-        "(x^{2}-9)(4x^{2}-1)",
+        "factor trinomial:",
+        "  4x^{4}-x^{2}-36x^{2}+9",
+        "  x^{2}(4x^{2}-1)-36x^{2}+9",
+        "  x^{2}(4x^{2}-1)-9(4x^{2}-1)",
+        "  (x^{2}-9)(4x^{2}-1)",
         "factor difference of squares:",
         "  (x^{2}-3^{2})(4x^{2}-1)",
         "  (x+3)(x-3)(4x^{2}-1)",
@@ -485,10 +436,11 @@ describe('quadratic', () => {
     expect(steps).toMatchInlineSnapshot(`
       [
         "x^{4}-13x^{2}+36",
-        "x^{4}-4x^{2}-9x^{2}+36",
-        "x^{2}(x^{2}-4)-9x^{2}+36",
-        "x^{2}(x^{2}-4)-9(x^{2}-4)",
-        "(x^{2}-9)(x^{2}-4)",
+        "factor trinomial:",
+        "  x^{4}-4x^{2}-9x^{2}+36",
+        "  x^{2}(x^{2}-4)-9x^{2}+36",
+        "  x^{2}(x^{2}-4)-9(x^{2}-4)",
+        "  (x^{2}-9)(x^{2}-4)",
         "factor difference of squares:",
         "  (x^{2}-3^{2})(x^{2}-4)",
         "  (x+3)(x-3)(x^{2}-4)",
@@ -509,10 +461,11 @@ describe('quadratic', () => {
     expect(steps).toMatchInlineSnapshot(`
       [
         "x^{4}+3x^{2}-4",
-        "x^{4}+4x^{2}-x^{2}-4",
-        "x^{2}(x^{2}+4)-x^{2}-4",
-        "x^{2}(x^{2}+4)-(x^{2}+4)",
-        "(x^{2}-1)(x^{2}+4)",
+        "factor trinomial:",
+        "  x^{4}+4x^{2}-x^{2}-4",
+        "  x^{2}(x^{2}+4)-x^{2}-4",
+        "  x^{2}(x^{2}+4)-(x^{2}+4)",
+        "  (x^{2}-1)(x^{2}+4)",
         "factor difference of squares:",
         "  (x^{2}-1^{2})(x^{2}+4)",
         "  (x+1)(x-1)(x^{2}+4)",
@@ -530,10 +483,11 @@ describe('quadratic', () => {
     expect(steps).toMatchInlineSnapshot(`
       [
         "x^{4}-7x^{2}+12",
-        "x^{4}-3x^{2}-4x^{2}+12",
-        "x^{2}(x^{2}-3)-4x^{2}+12",
-        "x^{2}(x^{2}-3)-4(x^{2}-3)",
-        "(x^{2}-4)(x^{2}-3)",
+        "factor trinomial:",
+        "  x^{4}-3x^{2}-4x^{2}+12",
+        "  x^{2}(x^{2}-3)-4x^{2}+12",
+        "  x^{2}(x^{2}-3)-4(x^{2}-3)",
+        "  (x^{2}-4)(x^{2}-3)",
         "factor difference of squares:",
         "  (x^{2}-2^{2})(x^{2}-3)",
         "  (x+2)(x-2)(x^{2}-3)",
