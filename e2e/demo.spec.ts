@@ -378,6 +378,36 @@ test.describe('editor', () => {
     await expect(svg.locator('rect').first()).toBeAttached();
     expect(errors).toEqual([]);
   });
+
+  // The unit tests cover where a double click can land. This checks one at
+  // real coordinates, on the '2a' in the denominator of the initial example,
+  // x = (-b ± √(b²-4ac)) / 2a, and that the selection reaches the system
+  // clipboard.
+  test('double-clicking the math selects all of it for copying', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const editor = mathEditor(page);
+    await expect(editor.locator('use').first()).toBeAttached();
+    const field = await addPasteField(page);
+
+    const box = await editor.boundingBox();
+    if (!box) {
+      throw new Error('the editor has no bounding box');
+    }
+    await editor.dblclick({
+      position: { x: box.width * 0.6, y: box.height * 0.85 },
+    });
+
+    await expect(editor.locator('input')).toBeFocused();
+    await expect(editor.locator('rect[fill="Highlight"]')).toHaveCount(1);
+    await page.keyboard.press('ControlOrMeta+c');
+    await field.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect(field).toHaveValue('x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}');
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe('renderer', () => {

@@ -629,6 +629,16 @@ const MathEditorWithRef = (
         }
         mouseSelection.onMouseDown(e, e.shiftKey);
       }}
+      // A double click selects all of the math, as it does in a
+      // MathRenderer, so it can be copied or typed over without dragging
+      // across all of it. Its two mouse downs have already put the cursor
+      // where it was clicked. A read-only editor selects too, for copying.
+      onDoubleClick={(e) => {
+        if (e.button !== 0) {
+          return;
+        }
+        handle.run('selectAll');
+      }}
       className={cx(classNames)}
       style={style}
       role="textbox"

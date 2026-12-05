@@ -34,7 +34,7 @@ beforeAll(async () => {
   fontData = getFontData(font, 'STIX2');
 });
 
-const setup = (): {
+const setup = ({ readonly = false } = {}): {
   readonly textbox: Element;
   readonly input: HTMLInputElement;
   readonly handle: MathEditorHandle;
@@ -45,7 +45,7 @@ const setup = (): {
       <MathEditor
         ref={ref}
         row={row([char('a'), char('b'), char('c')])}
-        readonly={false}
+        readonly={readonly}
       />
     </FontDataContext.Provider>,
   );
@@ -159,6 +159,66 @@ test('a middle-button drag selects nothing', () => {
   fireEvent.mouseMove(document.body, { ...PAST_THE_END, buttons: 4 });
   fireEvent.mouseUp(document.body, { ...PAST_THE_END, button: 1 });
   expect(handle.getState().selection).toEqual(before);
+});
+
+describe('double click', () => {
+  // A double click as the browser sends it: two clicks, then dblclick.
+  const doubleClick = (
+    textbox: Element,
+    point: { readonly clientX: number; readonly clientY: number },
+  ): void => {
+    for (let i = 0; i < 2; i++) {
+      fireEvent.mouseDown(textbox, { ...point, button: 0, detail: i + 1 });
+      fireEvent.mouseUp(window, point);
+      fireEvent.click(textbox, { ...point, button: 0, detail: i + 1 });
+    }
+    fireEvent.doubleClick(textbox, { ...point, button: 0, detail: 2 });
+  };
+
+  const ALL = Editor.SelectionUtils.selectAll(
+    row([char('a'), char('b'), char('c')]),
+  );
+
+  test('on the math selects all of it', () => {
+    const { textbox, input, handle } = setup();
+    doubleClick(textbox, START);
+    expect(input).toHaveFocus();
+    expect(handle.getState().selection).toEqual(ALL);
+  });
+
+  test('past the math selects all of it', () => {
+    const { textbox, handle } = setup();
+    doubleClick(textbox, PAST_THE_END);
+    expect(handle.getState().selection).toEqual(ALL);
+  });
+
+  test('selects all of the math in a read-only editor', () => {
+    const { textbox, handle } = setup({ readonly: true });
+    doubleClick(textbox, START);
+    expect(handle.getState().selection).toEqual(ALL);
+  });
+
+  test('with the middle button selects nothing', () => {
+    const { textbox, handle } = setup();
+    const before = handle.getState().selection;
+    fireEvent.doubleClick(textbox, { ...START, button: 1, detail: 2 });
+    expect(handle.getState().selection).toEqual(before);
+  });
+
+  test('a drag after it starts a new selection', () => {
+    const { textbox, handle } = setup();
+    doubleClick(textbox, START);
+
+    fireEvent.mouseDown(textbox, { ...START, button: 0 });
+    expect(isCollapsed(handle.getState().selection)).toBe(true);
+    // Halfway across the math, so the drag selects only part of it.
+    const middle = { clientX: overLastChar(textbox).clientX / 2, clientY: 30 };
+    fireEvent.mouseMove(window, { ...middle, buttons: 1 });
+    fireEvent.mouseUp(window);
+    const { selection } = handle.getState();
+    expect(isCollapsed(selection)).toBe(false);
+    expect(selection).not.toEqual(ALL);
+  });
 });
 
 describe('frameRef', () => {
