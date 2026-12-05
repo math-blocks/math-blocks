@@ -15,3 +15,4 @@ gate-keeper.
 4. [Simplifying and Solving](04_simplifying_and_solving.md)
 5. [Checking work](05_checking_work.md)
 6. [Infinite Practice](06_infinite_practice.md)
+7. [Security](07_security.md)
