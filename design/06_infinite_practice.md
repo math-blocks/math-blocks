@@ -39,8 +39,8 @@ problem can be shared, saved with a student's attempt, or reported as a bug.
 - Grading answers or steps. `@math-blocks/grader` already does that.
 - Adaptive difficulty and spaced repetition. Variants make room for these
   later, but they are not part of this design.
-- Inferring a generator automatically from a problem set. A tool that drafts a
-  spec from examples is listed under future work.
+- Inferring a finished generator with no person involved. The inference tool
+  described below drafts a spec; a person reviews it before it ships.
 - Word problems.
 
 ## Terms
@@ -406,6 +406,281 @@ deterministic, because it only depends on earlier indices and the originals.
   and running out is an error that names the variant and the predicate that
   rejected most samples
 
+## Drafting a spec from examples
+
+Writing a generator by hand means reading a problem set and working out its
+template, its ranges, its variants and its unstated rules. The inference tool
+does that first pass: given the original problems, it drafts a spec, explains
+the evidence for each part, and checks the draft with the same round-trip tests
+a hand-written generator has to pass. A person reviews and edits the draft.
+
+This part has the most unknowns, so this section covers the approach, a worked
+example, the hard cases, and how to measure whether the tool works.
+
+### The pipeline
+
+```
+originals ─► parse ─► skeletons ─► group ─► choose params ─► domains ─► features
+                                                                         │
+     review ◄── spec source + evidence ◄── round-trip ◄── predicates ◄── variants
+```
+
+1. **Parse** each original into a Semantic tree.
+2. **Extract a skeleton** from each tree: replace every number with a hole.
+3. **Group** problems by skeleton, and generalize skeletons that differ only a
+   little into one template.
+4. **Choose the params**: decide which holes are sampled and which are derived
+   from the answer.
+5. **Infer domains** for the sampled params from their observed values.
+6. **Solve** each original and extract features.
+7. **Infer variants** from the features that vary across the set.
+8. **Infer predicates** from the features that hold for every original, but
+   only the ones that are unlikely to hold by chance.
+9. **Verify** the draft with `roundTrip`, `compare` and a leave-one-out test.
+10. **Emit** the spec as TypeScript source, with a comment on each line saying
+    why it is there.
+
+Steps 2 to 5 are about the shape and numbers of the problems. Steps 6 to 8 are
+about their solutions. Step 9 is what makes the draft trustworthy.
+
+### Skeletons
+
+A skeleton is the problem with its numbers removed: `3(x + 2) = 15` becomes
+`□(x + □) = □`. Before comparing skeletons, they are put in a fixed form so
+that writing choices don't create false differences:
+
+- **Signs go into holes.** `x − 4` is `Add[x, Neg(4)]`; a negated number
+  becomes a signed hole, so `5(x − 4)` and `3(x + 2)` have the same skeleton.
+- **Sides are a presentation param.** `21 = 7(x − 1)` is the same skeleton
+  flipped; the tool records `side` as a param instead of a second template.
+- **Commutative arguments are sorted** by a fixed order (variables before
+  numbers, higher degree first), and the original order is recorded as a
+  presentation param when the set mixes orders.
+- **Variable names are a param** when the set uses more than one.
+
+Problems with equal skeletons share a template. When skeletons differ, the
+tool tries to generalize them, using anti-unification: the most specific
+template that both skeletons are instances of. `□x + □ = □` and
+`□x + □ = □x + □` generalize to `□x + □ = □x + □` with an optional term. When
+the most specific common template is too general (just `□ = □`), the tool
+keeps separate templates and makes each one a variant.
+
+Anti-unification is simple for trees in a fixed order. Commutative operators
+make it harder, since terms can pair up in many ways; sorting arguments first
+keeps the common cases simple, and the tool falls back to separate templates
+when sorting isn't enough.
+
+### Choosing the params
+
+The holes of a template are the numbers a student sees. A good generator
+doesn't sample all of them: it samples the answer and derives one hole from it,
+which is the answer-first strategy. Inference has to find that
+reparameterization.
+
+For equations, the existing solver can do it. Replace the holes with symbols
+`a`, `b`, `c` and solve the template for one of them, treating `x` as a known
+value: `solveLinear` already solves for one variable and leaves the others in
+the answer, so solving `a(x + b) = c` for `c` gives `c = a(x + b)`. The tool
+tries each hole and prefers one that:
+
+- appears alone, as a constant term (it's easy to derive and to read)
+- has the widest observed range, since it absorbs the variation of the others
+- maps every original's other holes and answer back to its observed value
+
+For problems that aren't equations, the answer-first form depends on the kind
+of problem. For a polynomial in standard form, the tool calls `factor` on each
+original; if every original factors into linear factors, the params become the
+roots and their multiplicities. Kinds the tool doesn't know about keep their
+surface holes as params, and the draft says so.
+
+### Choosing domains
+
+For each sampled param, the tool looks at the observed values:
+
+- **Kind:** all integers gives `int`; any fraction gives `rational`, with the
+  observed denominators.
+- **Sign:** all positive or all negative gives a one-signed domain, unless the
+  sign is what separates two variants.
+- **Exclusions:** values on the degenerate list (`0`, and `±1` for a
+  coefficient) that never appear are excluded.
+- **Distinctness:** values that are never equal within a problem (roots,
+  usually) become `distinct`.
+- **Range:** the observed range is widened, because a set of eight problems
+  rarely shows the full range its author had in mind.
+
+Widening is the most arbitrary step. The proposal is to extend each end by the
+average gap between observed values, `(max − min) / (n − 1)`, round to the
+nearest of 5, 6, 8, 10, 12, 15, 20, 25, 30, 50, 100, and make the range
+symmetric when both signs appear. The leave-one-out test below is how to tune
+this rule: widen too little and held-out problems fall outside; widen too much
+and generated problems stop resembling the set.
+
+Derived holes get ranges too. Their limits become predicates on params, such as
+`|a(x + b)| ≤ 25`, because sampling the free params from widened domains can
+otherwise produce derived values far larger than any in the set.
+
+### Variants
+
+After solving every original, the tool has a feature table: one row per
+problem, one column per feature. Each feature falls into one of three groups:
+
+- **Constant across the set**: a candidate predicate (next section).
+- **Takes a few values, each seen more than once**: a candidate variant
+  feature. Examples: `answer.kind`, the multiplicity pattern,
+  `distributesNegative`, `numberOfSolutions`, which template was used.
+- **Takes many values**: a range, not a variant (step count, answer value).
+
+Variants are the combinations of variant features that actually occur, with
+weights from their counts. The tool doesn't take the full cross product: with
+three binary features it would propose eight variants for a set that shows
+three of them. A feature seen only once is reported as a possible outlier, not
+made into its own variant (see "Hard cases").
+
+### Predicates, and telling intent from coincidence
+
+A small set has many properties that hold by accident. If every answer in a set
+of eight happens to be nonzero, that might be a rule or might be chance. The
+tool shouldn't turn every accident into a rule, or the generator will be
+needlessly narrow; it shouldn't drop real rules either.
+
+The test is how surprising the property is. For each candidate predicate, the
+tool estimates how often it holds for problems from the draft generator
+*without* that predicate, by sampling. If it holds with probability `p` for
+one problem, then it holds for all `n` originals by chance with probability
+about `pⁿ`. A small `pⁿ` means the author probably intended it.
+
+- In a set of eight, "the answer is nonzero" holds by chance with probability
+  about (20/21)⁸ ≈ 0.68. Not surprising; the tool leaves it out and mentions it.
+- If the template's holes were sampled independently, "the answer is an
+  integer" would hold about one time in four, so for eight problems about one
+  time in 65,000. Very surprising; this is the evidence that the set is built
+  answer-first, and it confirms the reparameterization above.
+
+Candidate predicates come from a curated list rather than being invented: the
+degenerate-case checks, "answer is an integer", "answer is not in the
+problem", "coefficients share no common factor" (so a student can't divide
+through first), "no term cancels", limits on derived values, and each step
+feature. A curated list keeps the draft readable and stops the tool from
+fitting rules like "`b` is never 6".
+
+### Worked example
+
+Eight originals for "solve using the distributive property":
+
+| #   | Problem            | Answer | Distributes a negative |
+| --- | ------------------ | ------ | ---------------------- |
+| 1   | `3(x + 2) = 15`    | 3      | no                     |
+| 2   | `5(x − 4) = 10`    | 6      | no                     |
+| 3   | `−2(x + 7) = 6`    | −10    | yes                    |
+| 4   | `4(x + 1) = −20`   | −6     | no                     |
+| 5   | `21 = 7(x − 1)`    | 4      | no                     |
+| 6   | `−3(x − 5) = −9`   | 8      | yes                    |
+| 7   | `6(x + 3) = 12`    | −1     | no                     |
+| 8   | `−4(x − 2) = 20`   | −3     | yes                    |
+
+What the tool finds:
+
+- **Skeleton:** all eight are `□(x + □) = □` once signs go into holes; #5 is
+  flipped, so `side` is a param (7 left, 1 right).
+- **Params:** solving for the constant gives `c = a(x + b)`, so the sampled
+  params are `a`, `b` and `x`, and `c` is derived.
+- **Domains:**
+  - `x` observed from −10 to 8; widened to `int(-12, 12)`.
+  - `|a|` observed from 2 to 7, never ±1 or 0; widened to `|a|` from 2 to 8.
+  - `b` observed from −5 to 7, never 0, but ±1 do appear; widened to
+    `int(-8, 8, { exclude: [0] })`.
+  - `c` observed from −20 to 21; this becomes the predicate `|c| ≤ 25`.
+- **Variants:** `distributesNegative` splits the set 5 to 3, and lines up
+  exactly with the sign of `a`. Two variants, `pos` (weight 5) and `neg`
+  (weight 3).
+- **Predicates:** integer answers are very surprising under independent holes
+  and are already guaranteed by construction. A nonzero answer is not
+  surprising and is left out, with a note.
+
+The emitted draft:
+
+```ts
+// Drafted from 8 problems. Review before use.
+export const draft = defineGenerator({
+  id: 'draft/distribute',
+  version: 1,
+  params: {
+    x: int(-12, 12), // observed −10…8, widened
+    a: int(-8, 8, { exclude: [-1, 0, 1] }), // |a| observed 2…7; ±1 never seen
+    b: int(-8, 8, { exclude: [0] }), // observed −5…7; ±1 seen, 0 never
+    side: oneOf(['left', 'right'] as const), // 7 left, 1 right
+  },
+  variants: {
+    pos: { weight: 5, where: (p) => p.a > 0 }, // #1 #2 #4 #5 #7
+    neg: { weight: 3, where: (p) => p.a < 0 }, // #3 #6 #8: distributes a negative
+  },
+  template: tmpl`${'a'}(x + ${'b'}) = ${(p) => p.a * (p.x + p.b)}`,
+  where: (p) => Math.abs(p.a * (p.x + p.b)) <= 25, // c observed −20…21
+  // Not added: answer ≠ 0 (holds by chance with p ≈ 0.68 for 8 problems).
+});
+```
+
+The `side` weights are a question for the reviewer: one flipped problem out of
+eight could mean "flip one in eight" or "flipping happens sometimes".
+
+### Hard cases
+
+- **Very small sets.** Four problems pin down almost nothing. The tool should
+  still draft a spec, but mark weak evidence: a range from four values, a
+  variant seen once, a predicate whose `pⁿ` isn't small.
+- **The challenge problem.** Sets often end with one harder problem. It shows
+  up as a single-member variant, or as a skeleton nothing else shares. The
+  tool reports it as a possible outlier and lets the reviewer choose between a
+  low-weight variant and leaving it out.
+- **Mixed structure.** "Solve these linear equations" may mix
+  `ax + b = c`, `ax + b = cx + d` and `a(x + b) = c`. Anti-unification may
+  give one template with optional parts, or several templates; the tool
+  proposes both and the reviewer picks.
+- **Rules the features can't see.** An author may avoid coefficients that
+  share a factor, or keep every intermediate number small. These are only
+  inferred if they are on the curated predicate list, so the list should grow
+  as real sets turn up new rules.
+- **Writing conventions.** Some sets always write `x` first, or never write a
+  leading negative. These become presentation params or predicates; they
+  matter for whether generated problems look like the set.
+- **Kinds the tool doesn't understand.** If there is no answer-first form, the
+  draft samples surface holes with rejection sampling. It works, but may be
+  slow, and the tool reports the acceptance rate.
+
+### Where a language model fits
+
+The numeric steps (domains, variants, predicates, surprise) are deterministic
+and should stay that way: they are easy to test, and their evidence is exact.
+The structural steps are where a language model helps:
+
+- generalizing skeletons that anti-unification can't, such as mixed structure
+- proposing the answer-first form for a kind of problem the tool doesn't know
+- naming variants (`neg` is less helpful than `distributesNegative`)
+- suggesting predicates that aren't on the curated list, for a person to accept
+
+The model writes its proposal in the spec language, and the deterministic
+checks verify it: `roundTrip` must match every original, and leave-one-out must
+pass. Failures go back to the model with the unmatched problems. The model
+never has the last word; the round-trip check does, and a person reviews the
+result.
+
+### Measuring the tool
+
+Two tests tell whether inference works, without needing anyone to rate
+problems by hand:
+
+- **Leave-one-out.** Draft a spec from all but one original, then check whether
+  the held-out problem is in the draft's support. The share of held-out
+  problems that are matched measures whether the tool widens enough.
+- **Recovery.** Take a hand-written generator, sample `n` problems from it,
+  draft a spec from them, and compare the draft with the real generator: does
+  it find the same template, similar domains, the same variants with similar
+  weights, and the same predicates? Running this for `n` = 5, 10, 20 shows how
+  many problems the tool needs.
+
+Recovery also measures over-widening, which leave-one-out can't: the overlap
+between the draft's domains and the true ones, in both directions.
+
 ## Examples
 
 ### Solving linear equations with the distributive property
@@ -506,7 +781,9 @@ problem from an ID in the URL.
 3. Systems of equations, rational-answer domains, and more generators.
 4. A demo page, "Infinite practice", that generates a set, shows each
    problem's ID, and loads a problem from an ID.
-5. Future work: drafting a spec from example problems.
+5. Drafting specs from examples (see "Drafting a spec from examples"):
+   skeletons and domains first, then variants and predicates, then the
+   language-model step for sets whose structure varies.
 
 ## Open questions
 
@@ -525,7 +802,6 @@ problem from an ID in the URL.
 5. **Should a set mix generators?** A review set might draw from several
    exercises. That fits the design (a set seed and an index per generator),
    but the ID format would need to name the mix.
-6. **Drafting specs from examples.** Extracting features from a problem set
-   and proposing domains and variant weights is straightforward for numbers.
-   Proposing the template is harder, and might be a job for a language model
-   with a person reviewing the result.
+6. **How much should inference widen ranges?** Too little, and the generator
+   only repeats the originals' numbers; too much, and the problems stop
+   resembling the set. See "Choosing domains" under inference.
