@@ -107,10 +107,10 @@ describe('quadratic', () => {
     expect(steps).toMatchInlineSnapshot(`
       [
         "3x^{2}+11x-4",
-        "3x^{2}+12x-x-4",
-        "(3x)(x+4)-x-4",
-        "(3x)(x+4)-(x+4)",
-        "(3x-1)(x+4)",
+        "3x^{2}-x+12x-4",
+        "x(3x-1)+12x-4",
+        "x(3x-1)+4(3x-1)",
+        "(x+4)(3x-1)",
       ]
     `);
   });
@@ -125,14 +125,160 @@ describe('quadratic', () => {
       ...result.substeps.map((step) => print(step.after)),
     ];
 
-    // TODO: factor out a `-1` from `(-3x - 1)`
+    // TODO: factor out a `-1` so the leading coefficient is positive
     expect(steps).toMatchInlineSnapshot(`
       [
         "-3x^{2}+11x+4",
-        "-3x^{2}+12x-x+4",
-        "-(3x)(x-4)-x+4",
-        "-(3x)(x-4)-(x-4)",
-        "(-3x-1)(x-4)",
+        "-3x^{2}-x+12x+4",
+        "-x(3x+1)+12x+4",
+        "-x(3x+1)+4(3x+1)",
+        "(-x+4)(3x+1)",
+      ]
+    `);
+  });
+
+  test('6x^2+5x+1', () => {
+    const poly = parsePolynomial('6x^2+5x+1');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "6x^{2}+5x+1",
+        "6x^{2}+2x+3x+1",
+        "2x(3x+1)+3x+1",
+        "2x(3x+1)+1(3x+1)",
+        "(2x+1)(3x+1)",
+      ]
+    `);
+  });
+
+  test('6x^2-x-2', () => {
+    const poly = parsePolynomial('6x^2-x-2');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "6x^{2}-x-2",
+        "6x^{2}-4x+3x-2",
+        "2x(3x-2)+3x-2",
+        "2x(3x-2)+1(3x-2)",
+        "(2x+1)(3x-2)",
+      ]
+    `);
+  });
+
+  test('6x^2+x-2', () => {
+    const poly = parsePolynomial('6x^2+x-2');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "6x^{2}+x-2",
+        "6x^{2}+4x-3x-2",
+        "2x(3x+2)-3x-2",
+        "2x(3x+2)-(3x+2)",
+        "(2x-1)(3x+2)",
+      ]
+    `);
+  });
+
+  test('2x^2+10x+12', () => {
+    const poly = parsePolynomial('2x^2+10x+12');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "2x^{2}+10x+12",
+        "2(x^{2}+5x+6)",
+        "2(x^{2}+3x+2x+6)",
+        "2(x(x+3)+2x+6)",
+        "2(x(x+3)+2(x+3))",
+        "2(x+2)(x+3)",
+      ]
+    `);
+  });
+
+  test('10x+2x^2+12', () => {
+    const poly = parsePolynomial('10x+2x^2+12');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "10x+2x^{2}+12",
+        "2(5x+x^{2}+6)",
+        "2(x^{2}+3x+2x+6)",
+        "2(x(x+3)+2x+6)",
+        "2(x(x+3)+2(x+3))",
+        "2(x+2)(x+3)",
+      ]
+    `);
+  });
+
+  test('4x^2-9', () => {
+    const poly = parsePolynomial('4x^2-9');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "4x^{2}-9",
+        "(2x)^{2}-3^{2}",
+        "(2x+3)(2x-3)",
+      ]
+    `);
+  });
+
+  test('2x^2-18', () => {
+    const poly = parsePolynomial('2x^2-18');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "2x^{2}-18",
+        "2(x^{2}-9)",
+        "2(x^{2}-3^{2})",
+        "2(x+3)(x-3)",
       ]
     `);
   });
@@ -148,6 +294,30 @@ describe('quadratic', () => {
 
     test('x^3+2x+1 (not quadratic)', () => {
       const poly = parsePolynomial('x^3+2x+1');
+
+      const result = factorQuadratic(poly);
+
+      expect(result).toBe(undefined);
+    });
+
+    test('x^2+x-1 (no integer factors)', () => {
+      const poly = parsePolynomial('x^2+x-1');
+
+      const result = factorQuadratic(poly);
+
+      expect(result).toBe(undefined);
+    });
+
+    test('x^2+9 (sum of squares)', () => {
+      const poly = parsePolynomial('x^2+9');
+
+      const result = factorQuadratic(poly);
+
+      expect(result).toBe(undefined);
+    });
+
+    test('x^2-8 (not a difference of squares)', () => {
+      const poly = parsePolynomial('x^2-8');
 
       const result = factorQuadratic(poly);
 

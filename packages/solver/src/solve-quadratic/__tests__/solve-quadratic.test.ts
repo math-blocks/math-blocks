@@ -74,16 +74,34 @@ describe('solveQuadtratic', () => {
     const ident = builders.identifier('x');
     const result = transform(before, ident);
 
-    // TODO: '(-3x-1)(x-4)=0' should be '(-3x-1)(x-4)\\lt0'
+    // TODO: '(-x+4)(3x+1)=0' should be '(-x+4)(3x+1)\\lt0'
     expect(result.message).toEqual('solve quadratic');
     expect(printSteps(result)).toMatchInlineSnapshot(`
       [
         "-3x^{2}+11x+4\\lt0",
-        "-3x^{2}+11x+4 => (-3x-1)(x-4)",
-        "(-3x-1)(x-4)=0 => -3x-1\\lt0, x-4\\lt0",
-        "-3x-1\\lt0 => x\\gt-\\frac{1}{3}",
-        "x-4\\lt0 => x\\lt4",
-        "x\\gt-\\frac{1}{3}, x\\lt4",
+        "-3x^{2}+11x+4 => (-x+4)(3x+1)",
+        "(-x+4)(3x+1)=0 => -x+4\\lt0, 3x+1\\lt0",
+        "-x+4\\lt0 => x\\gt4",
+        "3x+1\\lt0 => x\\lt-\\frac{1}{3}",
+        "x\\gt4, x\\lt-\\frac{1}{3}",
+      ]
+    `);
+  });
+
+  it('2x^2 + 10x + 12 = 0', () => {
+    const before = parseNumRel('2x^2 + 10x + 12 = 0');
+    const ident = builders.identifier('x');
+    const result = transform(before, ident);
+
+    expect(result.message).toEqual('solve quadratic');
+    expect(printSteps(result)).toMatchInlineSnapshot(`
+      [
+        "2x^{2}+10x+12=0",
+        "2x^{2}+10x+12 => 2(x+2)(x+3)",
+        "2(x+2)(x+3)=0 => x+2=0, x+3=0",
+        "x+2=0 => x=-2",
+        "x+3=0 => x=-3",
+        "x=-2, x=-3",
       ]
     `);
   });
