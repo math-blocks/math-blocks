@@ -23,6 +23,8 @@
   --kbd: #fafaf8;
   --error: #b42318;
   --success: #2e7a37;
+  --success-tint: #e6f2e8;
+  --band: #fafaf7;
 
   color-scheme: light;
 }
@@ -55,6 +57,8 @@
   --kbd: #262623;
   --error: #f07466;
   --success: #6cc17a;
+  --success-tint: #1f3323;
+  --band: #232321;
 
   color-scheme: dark;
 }
