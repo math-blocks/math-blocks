@@ -1,7 +1,7 @@
 import { builders, types, util } from '@math-blocks/semantic';
 import type { Mutable } from 'utility-types';
 
-import { type Step } from '../types';
+import { NumberOfSolutions, type Step } from '../types';
 import { solveLinear, isLinear } from '../solve-linear/solve-linear';
 import { simplify } from '../simplify/simplify';
 
@@ -127,7 +127,14 @@ export function solveSystem(
   return {
     message: 'solve system',
     before: builders.sequence([eqn1, eqn2]),
-    after: builders.sequence([sol2, sol3]),
+    // With one solution, list the answers in the sorted order of the
+    // variables. Otherwise `sol2` is a relation between numbers, e.g. `0 = -6`
+    // (no solutions) or `1 = 1` (infinitely many), which answers the system,
+    // so it goes first.
+    after:
+      numberOfSolutions === NumberOfSolutions.One
+        ? builders.sequence([sol3, sol2])
+        : builders.sequence([sol2, sol3]),
     substeps: substeps,
     numberOfSolutions,
   };
