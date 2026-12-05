@@ -25,6 +25,9 @@
   --success: #2e7a37;
   --success-tint: #e6f2e8;
   --band: #fafaf7;
+  --band-1: #f4f4f0;
+  --band-2: #eaeae5;
+  --band-3: #dfdfd9;
 
   color-scheme: light;
 }
@@ -59,6 +62,9 @@
   --success: #6cc17a;
   --success-tint: #1f3323;
   --band: #232321;
+  --band-1: #262624;
+  --band-2: #30302d;
+  --band-3: #3a3a36;
 
   color-scheme: dark;
 }

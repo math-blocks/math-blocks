@@ -10,6 +10,15 @@ import type { Solution, StepView } from './solution-lines';
 import { describeStepOnSide } from './step-description';
 import styles from './solution.module.css';
 
+// Design exploration: ?layout=compact|leaders|rules and ?repeat=recalled|full
+// pick how the All steps view lays out notes and expanded steps.
+const params =
+  typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search)
+    : new URLSearchParams();
+const layout = params.get('layout') ?? 'current';
+const repeat = params.get('repeat') ?? 'none';
+
 const relationSymbols: Partial<Record<Semantic.types.Node['type'], string>> = {
   [Semantic.NodeType.Equals]: '=',
   [Semantic.NodeType.NotEquals]: '≠',
@@ -196,9 +205,11 @@ const Step = ({
 
   // The last substep ends on the step's `after`, so it isn't shown again.
   return (
-    <div className={styles.band}>
-      {recall ? (
+    <div className={styles.band} data-depth={depth}>
+      {recall || repeat === 'recalled' ? (
         <Line node={view.before} recalled note={note} />
+      ) : repeat === 'full' ? (
+        <Line node={view.before} note={note} />
       ) : (
         <div className={classNames(styles.row, styles.header)}>
           <div className={styles.note}>{note}</div>
@@ -260,7 +271,7 @@ const SolutionSteps = ({
   expanded,
   onToggle,
 }: Props): React.ReactElement => (
-  <div className={styles.solution}>
+  <div className={styles.solution} data-layout={layout}>
     <Line
       node={solution.given}
       first
