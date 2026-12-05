@@ -24,7 +24,7 @@ export function solveLinear(
   }
 
   // Checks if the equation is already solved for the variable.
-  if (isIdentifier(node.args[0]) && util.isNumber(node.args[1])) {
+  if (isSolvedFor(node, ident) && util.isNumber(node.args[1])) {
     return {
       message: 'solve for variable',
       before: node,
@@ -35,7 +35,7 @@ export function solveLinear(
   }
 
   // Checks if the equation is already solved for the variable.
-  if (isIdentifier(node.args[1]) && util.isNumber(node.args[0])) {
+  if (isSolvedFor(node, ident) && util.isNumber(node.args[0])) {
     return {
       message: 'solve for variable',
       before: node,
