@@ -1,0 +1,66 @@
+.snippet {
+  margin: 0;
+  padding: 16px 20px;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.editor {
+  max-width: 100%;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.count {
+  margin-left: 6px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The calls that ran and run next, and the math as TeX. */
+.calls {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 16px;
+  align-items: baseline;
+}
+
+.calls dt {
+  font-weight: 600;
+}
+
+.calls dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.calls code,
+.calls output {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+
+/* The step that just ran. */
+.current {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #fff6d6;
+}
+
+:global(html[data-demo-theme='dark']) .current {
+  background: #4a3f16;
+}
+
+/* What each step does, beside its code. */
+.note {
+  color: var(--muted);
+}

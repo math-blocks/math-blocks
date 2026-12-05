@@ -16,7 +16,7 @@ describe('frac', () => {
       // Arrange
       const state: State = {
         row: b.row([b.char('x'), b.char('+'), b.char('y')]),
-        selection: SelectionUtils.makeSelection2([], 0, [], 3),
+        selection: SelectionUtils.makeRangeSelection([], 0, [], 3),
         selecting: false,
       };
       const action: Action = { type: 'Parens', char: '(' };
@@ -43,7 +43,7 @@ describe('frac', () => {
       // Arrange
       const state: State = {
         row: b.row([b.char('x'), b.char('+'), b.char('y')]),
-        selection: SelectionUtils.makeSelection2([], 0, [], 3),
+        selection: SelectionUtils.makeRangeSelection([], 0, [], 3),
         selecting: false,
       };
       const action: Action = { type: 'Parens', char: ')' };
@@ -183,6 +183,94 @@ describe('frac', () => {
       // cursor is inside the delimited at the start of the row
       expect(newState.selection).toEqual(
         SelectionUtils.makeSelection([2, 0], 0),
+      );
+    });
+
+    it('should complete a pending right paren when nodes follow the delimited', () => {
+      const state: State = {
+        row: b.row([
+          b.char('a'),
+          b.delimited(
+            [b.char('x'), b.char('+'), b.char('y')],
+            b.char('(', false),
+            b.char(')', true),
+          ),
+          b.char('z'),
+        ]),
+        selection: SelectionUtils.makeSelection([1, 0], 1),
+        selecting: false,
+      };
+
+      const newState = reducer(state, { type: 'Parens', char: ')' });
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([
+          b.char('a'),
+          b.delimited([b.char('x')], b.char('(', false), b.char(')', false)),
+          b.char('+'),
+          b.char('y'),
+          b.char('z'),
+        ]),
+      );
+      // cursor is just after the completed delimited
+      expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 2));
+    });
+
+    it('should complete a pending left paren when nodes come before the delimited', () => {
+      const state: State = {
+        row: b.row([
+          b.char('a'),
+          b.delimited(
+            [b.char('x'), b.char('+'), b.char('y')],
+            b.char('(', true),
+            b.char(')', false),
+          ),
+        ]),
+        selection: SelectionUtils.makeSelection([1, 0], 2),
+        selecting: false,
+      };
+
+      const newState = reducer(state, { type: 'Parens', char: '(' });
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([
+          b.char('a'),
+          b.char('x'),
+          b.char('+'),
+          b.delimited([b.char('y')], b.char('(', false), b.char(')', false)),
+        ]),
+      );
+      // cursor is at the start of the completed delimited's contents
+      expect(newState.selection).toEqual(
+        SelectionUtils.makeSelection([3, 0], 0),
+      );
+    });
+
+    it('should complete a pending left paren after typing before the delimited', () => {
+      // a ) → (a), then type b before it, move into it and type (
+      const actions: readonly Action[] = [
+        { type: 'Parens', char: ')' },
+        { type: 'MoveToStart', scope: 'top' },
+        { type: 'InsertChar', char: 'b' },
+        { type: 'ArrowRight' },
+        { type: 'Parens', char: '(' },
+      ];
+      const start: State = {
+        row: b.row([b.char('a')]),
+        selection: SelectionUtils.makeSelection([], 1),
+        selecting: false,
+      };
+
+      const newState = actions.reduce(reducer, start);
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([
+          b.char('b'),
+          b.delimited([b.char('a')], b.char('(', false), b.char(')', false)),
+        ]),
+      );
+      expect(newState.selection).toEqual(
+        SelectionUtils.makeSelection([1, 0], 0),
       );
     });
   });

@@ -1,10 +1,12 @@
+import { UnreachableCaseError } from '@math-blocks/core';
 import * as Editor from '@math-blocks/editor';
 import type { Mutable } from 'utility-types';
 
 import * as Layout from '../layout';
-import { MathStyle, RadicalDegreeAlgorithm } from '../enums';
+import { MathStyle, RadicalDegreeAlgorithm, RenderMode } from '../enums';
+import { degreeClearance } from './root-clearance';
 
-import type { Context, HBox } from '../types';
+import type { Context, HBox, Kern } from '../types';
 
 export const typesetRoot = (
   typesetChild: (index: number, context: Context) => HBox | null,
@@ -26,14 +28,21 @@ export const typesetRoot = (
     throw new Error('Radicand must be defined');
   }
 
-  const multiplier = Layout.multiplierForContext(context);
+  const fontSize = Layout.fontSizeForContext(context);
 
-  // Give the radicand a minimal width in case it's empty
-  radicand.width = Math.max(radicand.width, 30 * multiplier);
+  // Give an empty radicand some width, so the rule has something to cover.
+  // It's in ems, 30px at the default font size of 64px, so it's the same at
+  // every font size. A radicand with content is as wide as its content, so
+  // the rule ends where the content does. With placeholders, an empty radicand
+  // is as wide as its placeholder, and the rule covers that.
+  if (node.children[1].children.length === 0 && !context.emptyRowPlaceholders) {
+    radicand.width = Math.max(radicand.width, (30 / 64) * fontSize);
+  }
 
   const thresholdOptions = {
     value: 'sum' as const,
     strict: true,
+    radical: true,
   };
 
   const surd = Layout.makeStaticHBox(
@@ -41,16 +50,49 @@ export const typesetRoot = (
     context,
   ) as Mutable<HBox>;
 
-  const fontSize = Layout.fontSizeForContext(context);
   const { constants } = context.fontData.font.math;
-  const thickness = fontSize * constants.radicalRuleThickness;
-  const endPadding = thickness; // Add extra space at the end of the radicand
+  const thickness = Layout.ruleThickness(
+    constants.radicalRuleThickness,
+    context,
+  );
+  // Add extra space at the end of the radicand
+  const endPadding = fontSize * constants.radicalRuleThickness;
   const stroke = Layout.makeHRule(thickness, radicand.width + endPadding);
+
+  // The gap between the radicand and the rule. The surd is at least as tall
+  // as the radicand, the minimum gap and the rule together, and exactly that
+  // tall when its size variants can be interpolated. When they can't, or when
+  // the radicand is shorter than the smallest variant, the surd is taller than
+  // it needs to be, and the excess goes into the gap and below the radicand.
+  //
+  // A glyph stroke adds its width to the surd, the radicand and the rule, so
+  // add it back once to keep the gap the same with and without a stroke.
+  const minGap = fontSize * constants.radicalVerticalGap;
+  const excess = Math.max(
+    0,
+    Layout.vsize(surd) -
+      (radicand.height + radicand.depth + minGap + thickness) +
+      Layout.glyphStrokeForContext(context),
+  );
+  const gap =
+    context.renderMode === RenderMode.Dynamic
+      ? // In dynamic mode, the radicand is padded to the cursor's height and
+        // depth, so its bottom is about as deep as a descender, whether or not
+        // it has one. Put all of the excess in the gap so the bottom of the
+        // surd lines up with the bottom of the radicand. Nested roots then all
+        // end at the same depth, and typing a letter with a descender doesn't
+        // move the surd.
+        minGap + excess
+      : // In static mode, split the excess evenly between the gap and the
+        // space below the radicand, as TeX does (The TeXbook, Appendix G,
+        // Rule 11) and MathML Core does
+        // (https://w3c.github.io/mathml-core/#radicals-msqrt-mroot).
+        minGap + excess / 2;
 
   const radicalWithRule = Layout.makeVBox(
     radicand.width,
     radicand,
-    [Layout.makeKern(6), stroke],
+    [Layout.makeKern(gap), stroke],
     [],
     context,
   );
@@ -66,43 +108,78 @@ export const typesetRoot = (
       fontSize * constants.radicalKernAfterDegree,
     );
 
-    // TODO: take into account constants.radicalKernBeforeDegree
-    const beforeDegreeKern = Layout.makeKern(
-      Math.max(0, -afterDegreeKern.size - degree.width),
-    );
-
-    // This follows the instructions from 3.3.3.3 describing the alphabetic
-    // baseline of the index.
-    // https://mathml-refresh.github.io/mathml-core/#root-with-index
-    //
-    // NOTE: This doesn't account for an index with a large descender, but
-    // neither does TeX's layout algorithm.  Most of the the time the index
-    // is a single number or `n`, neither of whcih have a descender.
     const degreeBottomRaisePercent =
       constants.radicalDegreeBottomRaisePercent / 100;
 
-    // We default to MathML/Word beahavior since that's what most fonts
-    // seem to use.
+    // OpenType follows TeX and is the default. MathML follows MathML Core.
     const algorithm =
-      context.radicalDegreeAlgorithm ?? RadicalDegreeAlgorithm.MathML;
+      context.radicalDegreeAlgorithm ?? RadicalDegreeAlgorithm.OpenType;
 
+    let beforeDegreeKern: Kern;
     switch (algorithm) {
-      case RadicalDegreeAlgorithm.OpenType:
-        degree.shift =
-          shift - // match shift of surdHBox
-          // The OpenType spec says `radicalDegreeBottomRaisePercent` is
-          // with respect to the ascender of the radical glyph.
-          degreeBottomRaisePercent * surd.height;
+      case RadicalDegreeAlgorithm.OpenType: {
+        // Plain TeX's \root macro, as quoted in Ulrik Vieth's "OpenType Math
+        // Illuminated", which maps its hard-coded values to the OpenType
+        // constants:
+        //
+        //   \dimen@=\ht\z@ \advance\dimen@-\dp\z@
+        //   \mkern5mu\raise.6\dimen@\copy\rootbox \mkern-10mu\box\z@
+        //
+        // \z@ is the whole radical box (surd, rule and radicand). The
+        // degree's baseline is raised from the baseline by
+        // RadicalDegreeBottomRaisePercent of the box's height minus its
+        // depth, so the deeper the radicand, the lower the degree sits on the
+        // surd.
+        //
+        // NOTE: This places the degree's baseline, not its bottom, so it
+        // doesn't account for an index with a descender, but neither does TeX.
+        const boxHeight = Math.max(
+          Layout.getHeight(surd),
+          radicalWithRule.height,
+        );
+        const boxDepth = Math.max(Layout.getDepth(surd), radicalWithRule.depth);
+        degree.shift = -degreeBottomRaisePercent * (boxHeight - boxDepth);
+        // \mkern5mu before the degree, i.e. RadicalKernBeforeDegree, but don't
+        // let the degree stick out past the start of the root.
+        beforeDegreeKern = Layout.makeKern(
+          Math.max(
+            fontSize * constants.radicalKernBeforeDegree,
+            -afterDegreeKern.size - degree.width,
+          ),
+        );
         break;
-      case RadicalDegreeAlgorithm.MathML:
+      }
+      case RadicalDegreeAlgorithm.MathML: {
+        // MathML Core: raise the degree's baseline from the surd's bottom by
+        // RadicalDegreeBottomRaisePercent of the surd's height plus depth.
+        // https://w3c.github.io/mathml-core/#root-with-index
         degree.shift =
-          shift + // match shift of surdHBox
-          surd.depth - // align the index to the bottom of surdHBox
-          // The MathML Core spec says `radicalDegreeBottomRaisePercent`
-          // is with respect to the height of the radical glyph.
-          degreeBottomRaisePercent * Layout.vsize(surd);
+          shift + surd.depth - degreeBottomRaisePercent * Layout.vsize(surd);
+        beforeDegreeKern = Layout.makeKern(
+          Math.max(0, -afterDegreeKern.size - degree.width),
+        );
         break;
+      }
+      default:
+        throw new UnreachableCaseError(algorithm);
     }
+
+    // The raise above can leave the degree's ink overlapping the surd's,
+    // mostly on small surds: for example the tick on STIX Two Math's surd, or
+    // the diagonal of Latin Modern Math's under a wide degree like "123".
+    // Raise the degree just enough to leave half a rule thickness between it
+    // and the surd's outline beneath it. Degrees that already clear the surd,
+    // as on most large surds, don't move, and nothing moves horizontally.
+    const clearance = degreeClearance(
+      degree,
+      beforeDegreeKern.size,
+      degree.shift,
+      surd,
+      beforeDegreeKern.size + degree.width + afterDegreeKern.size,
+      surd.shift,
+      thickness / 2,
+    );
+    degree.shift -= clearance;
 
     root = Layout.makeStaticHBox(
       [beforeDegreeKern, degree, afterDegreeKern, surd, radicalWithRule],

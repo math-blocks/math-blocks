@@ -10,7 +10,11 @@ import { macros } from '@math-blocks/tex';
 
 import { useFont } from '../shared/fonts';
 
+import DemoPage, { DemoContent } from '../components/demo-page';
+import pageStyles from '../components/demo-page.module.css';
+
 import Substeps from './substeps';
+import styles from './solver-page.module.css';
 
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
 
@@ -42,8 +46,6 @@ const SolverPage: React.FunctionComponent = () => {
 
   const ast = React.useMemo(() => safeParse(input), [input]);
 
-  console.log(ast);
-
   const handleGo = React.useCallback(() => {
     if (!ast) {
       setError("Couldn't parse input");
@@ -61,7 +63,6 @@ const SolverPage: React.FunctionComponent = () => {
         };
         const result = Solver.solveProblem(problem);
         if (result) {
-          console.log(result);
           setAnswer(Editor.print(result.answer));
           setStep(result.steps[0]);
           setError(null);
@@ -179,69 +180,89 @@ const SolverPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={context.fontData}>
-      <div style={styles.outer}>
-        <div style={styles.inner}>
-          <h1 style={{ fontFamily: 'sans-serif' }}>Math Blocks: Solver</h1>
-          <div>
+      <DemoPage title="Solver" route="/solver">
+        <DemoContent
+          heading="Step-by-step solutions"
+          lede={
+            <>
+              <code>@math-blocks/solver</code> works on the semantic tree that{' '}
+              <code>parse</code> reads from the editor. It factors and
+              simplifies expressions, and solves linear and quadratic equations
+              and systems of equations, keeping each step so that it can be
+              shown. Click a step with substeps to expand it.
+            </>
+          }
+        >
+          <section className={pageStyles.panel} aria-labelledby="problem-title">
+            <h3 id="problem-title" className={pageStyles.kicker}>
+              Problem
+            </h3>
             <MathEditor
               readonly={false}
               row={initialInput}
               onChange={(state) => setInput(state.row)}
-              style={{ minWidth: '100%' }}
-              fontSize={24}
+              className={styles.editor}
+              fontSize={28}
             />
-          </div>
-          <div style={{ marginTop: 8 }}>
-            <select
-              style={{ marginRight: 8 }}
-              value={action}
-              onChange={(event) =>
-                setAction(event.target.value as Solver.Problem['type'])
-              }
+            <div className={styles.controls}>
+              <select
+                className={pageStyles.select}
+                aria-label="Problem type"
+                value={action}
+                onChange={(event) =>
+                  setAction(event.target.value as Solver.Problem['type'])
+                }
+              >
+                <option value="Factor">Factor</option>
+                <option value="SimplifyExpression">Simplify expression</option>
+                <option value="SolveLinearRelation">
+                  Solve linear relation
+                </option>
+                <option value="SolveQuadraticEquation">
+                  Solve quadratic equation
+                </option>
+                <option value="SolveSystemOfEquations">
+                  Solve system of equations
+                </option>
+              </select>
+              <button
+                type="button"
+                className={pageStyles.primary}
+                onClick={handleGo}
+              >
+                Solve
+              </button>
+            </div>
+            {error && (
+              <p className={pageStyles.error} role="alert">
+                {error}
+              </p>
+            )}
+          </section>
+
+          {showSolution && (
+            <section
+              className={pageStyles.panel}
+              aria-labelledby="solution-title"
             >
-              <option value="Factor">Factor</option>
-              <option value="SimplifyExpression">Simplify Expression</option>
-              <option value="SolveLinearRelation">Solve Linear Relation</option>
-              <option value="SolveQuadraticEquation">
-                Solve Quadratic Equation
-              </option>
-              <option value="SolveSystemOfEquations">
-                Solve System of Equations
-              </option>
-            </select>
-            <button onClick={handleGo}>Go</button>
-          </div>
-          <div style={styles.gap}></div>
-          {error && <h1>Error</h1>}
-          {error && <h1>{error}</h1>}
-          {showSolution && <div style={styles.label}>Steps:</div>}
-          {showSolution && step && <Substeps start={step.before} step={step} />}
-          {showSolution && <div style={styles.label}>Answer:</div>}
-          {showSolution && maybeRenderSolution()}
-        </div>
-      </div>
+              <h3 id="solution-title" className={pageStyles.kicker}>
+                Solution
+              </h3>
+              {step && (
+                <div className={styles.steps}>
+                  <Substeps start={step.before} step={step} />
+                </div>
+              )}
+              <div className={styles.answer}>
+                <span className={styles.answerLabel}>Answer</span>
+                {maybeRenderSolution()}
+              </div>
+            </section>
+          )}
+        </DemoContent>
+      </DemoPage>
     </FontDataContext.Provider>
   );
-};
-
-const styles: Record<string, React.CSSProperties> = {
-  outer: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-  },
-  inner: {
-    width: 800,
-  },
-  label: {
-    paddingTop: 16,
-    paddingBottom: 12,
-    fontSize: 32,
-    fontFamily: 'sans-serif',
-  },
-  gap: {
-    height: 32,
-  },
 };
 
 export default SolverPage;

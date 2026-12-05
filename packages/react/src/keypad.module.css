@@ -1,86 +1,272 @@
-.container {
-  display: grid;
-  grid-template-columns: auto auto auto auto;
-  grid-auto-rows: 60px;
-  font-family: comic sans ms;
-  font-size: 28px;
-  grid-column-gap: 1px;
-  grid-row-gap: 1px;
-  background-color: #e0e0e0;
-  border: solid 1px #e0e0e0;
-  width: 240px;
-  margin-top: 32px;
+/*
+ * MathKeypad follows the system's light or dark setting. An element around it
+ * with data-theme="light" or data-theme="dark" overrides that.
+ */
+.keypad {
+  --keypad-surface: #ffffff;
+  --keypad-border: #e3e3de;
+  --keypad-track: #f1f1ee;
+  --keypad-ring: #dcdcd6;
+  --keypad-text: #1c1c1a;
+  --keypad-muted: #5f5f5a;
+  --keypad-accent: #2b59c3;
+  --keypad-key: #f4f4f1;
+  --keypad-key-line: #e2e2dc;
+  --keypad-key-hover: #e9e9e4;
+  --keypad-key-active: #dfdfd9;
+  --keypad-dash: #b9b9b2;
+  --keypad-add: #2b59c3;
+  --keypad-remove: #b42318;
+  --keypad-cancel: #d03b2f;
+  --keypad-default-swatch: #1c1c1a;
 }
 
-.container2 {
-  display: grid;
-  grid-template-columns: auto auto;
-  grid-auto-rows: 60px;
-  font-family: comic sans ms;
-  font-size: 28px;
-  grid-column-gap: 1px;
-  grid-row-gap: 1px;
-  background-color: #e0e0e0;
-  border: solid 1px #e0e0e0;
-  margin-top: 32px;
+@media (prefers-color-scheme: dark) {
+  .keypad {
+    --keypad-surface: #1e1e1c;
+    --keypad-border: #34342f;
+    --keypad-track: #2a2a27;
+    --keypad-ring: #45453f;
+    --keypad-text: #ecece7;
+    --keypad-muted: #a3a39c;
+    --keypad-accent: #7c9cf0;
+    --keypad-key: #262623;
+    --keypad-key-line: #3a3a35;
+    --keypad-key-hover: #30302d;
+    --keypad-key-active: #383834;
+    --keypad-dash: #5a5a54;
+    --keypad-add: #3f66cf;
+    --keypad-remove: #c4372b;
+    --keypad-cancel: #e5675c;
+    --keypad-default-swatch: #ecece7;
+  }
 }
 
-.item {
-  text-align: center;
-  vertical-align: middle;
-  background-color: #ccc;
-  line-height: 60px;
+:global([data-theme='light']) .keypad {
+  --keypad-surface: #ffffff;
+  --keypad-border: #e3e3de;
+  --keypad-track: #f1f1ee;
+  --keypad-ring: #dcdcd6;
+  --keypad-text: #1c1c1a;
+  --keypad-muted: #5f5f5a;
+  --keypad-accent: #2b59c3;
+  --keypad-key: #f4f4f1;
+  --keypad-key-line: #e2e2dc;
+  --keypad-key-hover: #e9e9e4;
+  --keypad-key-active: #dfdfd9;
+  --keypad-dash: #b9b9b2;
+  --keypad-add: #2b59c3;
+  --keypad-remove: #b42318;
+  --keypad-cancel: #d03b2f;
+  --keypad-default-swatch: #1c1c1a;
+}
+
+:global([data-theme='dark']) .keypad {
+  --keypad-surface: #1e1e1c;
+  --keypad-border: #34342f;
+  --keypad-track: #2a2a27;
+  --keypad-ring: #45453f;
+  --keypad-text: #ecece7;
+  --keypad-muted: #a3a39c;
+  --keypad-accent: #7c9cf0;
+  --keypad-key: #262623;
+  --keypad-key-line: #3a3a35;
+  --keypad-key-hover: #30302d;
+  --keypad-key-active: #383834;
+  --keypad-dash: #5a5a54;
+  --keypad-add: #3f66cf;
+  --keypad-remove: #c4372b;
+  --keypad-cancel: #e5675c;
+  --keypad-default-swatch: #ecece7;
+}
+
+.keypad {
+  width: 320px;
+  box-sizing: border-box;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--keypad-surface);
+  border: 1px solid var(--keypad-border);
+  border-radius: 16px;
+  color: var(--keypad-text);
+  font-family: system-ui, sans-serif;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  background: var(--keypad-track);
+  border-radius: 12px;
+}
+
+.tab {
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--keypad-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  background: var(--keypad-surface);
+  color: var(--keypad-accent);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    0 0 0 1px var(--keypad-ring);
+}
+
+.tab:focus-visible,
+.key:focus-visible,
+.customColor:focus-within {
+  outline: 2px solid var(--keypad-accent);
+  outline-offset: 2px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hint {
+  font-size: 11px;
+  color: var(--keypad-muted);
+  text-align: right;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sectionLabel {
+  font-size: 11px;
+  color: var(--keypad-muted);
+  padding-left: 2px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.key {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--keypad-key-line);
+  border-radius: 12px;
+  background: var(--keypad-key);
+  color: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   cursor: pointer;
   user-select: none;
-  overflow: hidden;
+  transition: background-color 0.12s;
 }
 
-.item2 {
-  text-align: left;
-  vertical-align: middle;
-  background-color: #ccc;
-  line-height: 60px;
+.key:hover {
+  background: var(--keypad-key-hover);
+}
+
+.key:active {
+  background: var(--keypad-key-active);
+}
+
+/* The symbol on a key when there's no math font from FontDataContext. */
+.glyph {
+  font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', serif;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.cancel {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cancelOverlay {
+  position: absolute;
+  inset: 0;
+}
+
+.delimiters {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.slot {
+  width: 10px;
+  height: 14px;
+  border: 1.5px dashed currentColor;
+  border-radius: 2px;
+}
+
+.swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--keypad-default-swatch);
+}
+
+.customColor {
+  position: relative;
+  border-style: dashed;
+  border-color: var(--keypad-dash);
+  background: var(--keypad-surface);
+  color: var(--keypad-muted);
+}
+
+.customColor input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  opacity: 0;
   cursor: pointer;
-  user-select: none;
-  overflow: hidden;
-  padding-left: 8px;
-  padding-right: 8px;
 }
 
-.item:hover {
-  background-color: #aaa;
+.addBar {
+  fill: var(--keypad-add);
 }
 
-.item2:hover {
-  background-color: #aaa;
+.removeBar {
+  fill: var(--keypad-remove);
 }
 
-@media screen and (prefers-color-scheme: dark) {
-  .item {
-    background-color: #333;
-    color: #ccc;
-  }
-
-  .item2 {
-    background-color: #333;
-    color: #ccc;
-  }
-
-  .item:hover {
-    background-color: #272727;
-  }
-
-  .item2:hover {
-    background-color: #272727;
-  }
-
-  .container {
-    background-color: #1f1f1f;
-    border: solid 1px #1f1f1f;
-  }
-
-  .container2 {
-    background-color: #1f1f1f;
-    border: solid 1px #1f1f1f;
-  }
+.cancelStroke {
+  stroke: var(--keypad-cancel);
 }

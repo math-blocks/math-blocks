@@ -4,6 +4,7 @@ import * as t from '../../char/types';
 import * as b from '../../char/builders';
 import { NodeType } from '../../shared-types';
 
+import * as PathUtils from '../path-utils';
 import * as SelectionUtils from '../selection-utils';
 
 import type { State, Path, Action } from '../types';
@@ -74,21 +75,37 @@ const getChildrenFromCells = (
   return children;
 };
 
+// The most rows or columns InsertMatrix inserts.
+const MAX_MATRIX_SIZE = 100;
+
+// The number of rows or columns for InsertMatrix: 2 when it's left out or
+// isn't a finite number, such as NaN, and otherwise a whole number from 1 to
+// MAX_MATRIX_SIZE. So a bad size can't build a matrix with no cells, the
+// wrong number of cells, or so many that building it hangs the editor.
+const matrixSize = (size: number | undefined): number =>
+  size === undefined || !Number.isFinite(size)
+    ? 2
+    : Math.min(MAX_MATRIX_SIZE, Math.max(1, Math.floor(size)));
+
 export const matrix = (state: State, action: Action): State => {
   if (action.type === 'InsertMatrix') {
+    const rowCount = matrixSize(action.rows);
+    const colCount = matrixSize(action.columns);
+    // An identity matrix: 1 on the diagonal and 0 everywhere else.
+    const cells: t.CharRow[] = [];
+    for (let row = 0; row < rowCount; row++) {
+      for (let col = 0; col < colCount; col++) {
+        cells.push(b.row([b.char(row === col ? '1' : '0')]));
+      }
+    }
     const newRoot = SelectionUtils.replaceSelection(
       state.row,
       state.selection,
       () =>
         b.matrix(
-          [
-            b.row([b.char('1')]),
-            b.row([b.char('0')]),
-            b.row([b.char('0')]),
-            b.row([b.char('1')]),
-          ],
-          2,
-          2,
+          cells,
+          colCount,
+          rowCount,
           action.delimiters === 'brackets'
             ? {
                 left: b.char('['),
@@ -137,10 +154,15 @@ export const matrix = (state: State, action: Action): State => {
 
   const matrixOffset = path[matrixPathIndex];
   const matrixParentPath = path.slice(0, matrixPathIndex);
-  const selection = SelectionUtils.makeSelection(
-    matrixParentPath,
-    matrixOffset,
-  );
+  // Replaces the matrix with `newMatrix`, leaving the rest of its row alone.
+  const replaceMatrix = (newMatrix: t.CharTable): t.CharRow =>
+    PathUtils.spliceRowAtPath(
+      state.row,
+      matrixParentPath,
+      matrixOffset,
+      matrixOffset + 1,
+      () => [newMatrix],
+    );
 
   if (action.type === 'AddRow') {
     const cells = getCellsFromTable(matrix) as Mutable<Cell>[];
@@ -159,15 +181,11 @@ export const matrix = (state: State, action: Action): State => {
       });
     }
 
-    const newRoot = SelectionUtils.replaceSelection(
-      state.row,
-      selection,
-      () => ({
-        ...matrix,
-        children: getChildrenFromCells(cells, matrix.colCount),
-        rowCount: matrix.rowCount + 1,
-      }),
-    );
+    const newRoot = replaceMatrix({
+      ...matrix,
+      children: getChildrenFromCells(cells, matrix.colCount),
+      rowCount: matrix.rowCount + 1,
+    });
 
     if (newRoot === state.row) {
       return state;
@@ -200,15 +218,11 @@ export const matrix = (state: State, action: Action): State => {
       }
     }
 
-    const newRoot = SelectionUtils.replaceSelection(
-      state.row,
-      selection,
-      () => ({
-        ...matrix,
-        children: getChildrenFromCells(cells, matrix.colCount),
-        rowCount: matrix.rowCount - 1,
-      }),
-    );
+    const newRoot = replaceMatrix({
+      ...matrix,
+      children: getChildrenFromCells(cells, matrix.colCount),
+      rowCount: matrix.rowCount - 1,
+    });
 
     if (newRoot === state.row) {
       return state;
@@ -252,15 +266,11 @@ export const matrix = (state: State, action: Action): State => {
       });
     }
 
-    const newRoot = SelectionUtils.replaceSelection(
-      state.row,
-      selection,
-      () => ({
-        ...matrix,
-        children: getChildrenFromCells(cells, matrix.colCount + 1),
-        colCount: matrix.colCount + 1,
-      }),
-    );
+    const newRoot = replaceMatrix({
+      ...matrix,
+      children: getChildrenFromCells(cells, matrix.colCount + 1),
+      colCount: matrix.colCount + 1,
+    });
 
     if (newRoot === state.row) {
       return state;
@@ -294,15 +304,11 @@ export const matrix = (state: State, action: Action): State => {
       }
     }
 
-    const newRoot = SelectionUtils.replaceSelection(
-      state.row,
-      selection,
-      () => ({
-        ...matrix,
-        children: getChildrenFromCells(cells, matrix.colCount - 1),
-        colCount: matrix.colCount - 1,
-      }),
-    );
+    const newRoot = replaceMatrix({
+      ...matrix,
+      children: getChildrenFromCells(cells, matrix.colCount - 1),
+      colCount: matrix.colCount - 1,
+    });
 
     if (newRoot === state.row) {
       return state;

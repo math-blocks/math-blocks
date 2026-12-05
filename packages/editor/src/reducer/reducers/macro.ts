@@ -2,6 +2,8 @@ import * as b from '../../char/builders';
 import * as t from '../../char/types';
 import { isAccentType } from '../../shared-types';
 
+import { isBigOperatorChar, makeBigOperator } from '../big-operators';
+
 import * as PathUtils from '../path-utils';
 import * as SelectionUtils from '../selection-utils';
 
@@ -25,14 +27,9 @@ export const startMacro = (state: State): State => {
   const { focus } = selection;
   const { start, end } = SelectionUtils.getPathAndRange(selection);
 
-  const newRow = PathUtils.updateRowAtPath(row, focus.path, (node) => {
-    const beforeSelection = node.children.slice(0, start);
-    const afterSelection = node.children.slice(end);
-    return {
-      ...node,
-      children: [...beforeSelection, newNode, ...afterSelection],
-    };
-  });
+  const newRow = PathUtils.spliceRowAtPath(row, focus.path, start, end, () => [
+    newNode,
+  ]);
 
   if (newRow === row) {
     return state;
@@ -91,32 +88,35 @@ export const completeMacro = (
           return state;
         }
 
-        const newRow = PathUtils.updateRowAtPath(
+        // An accent and a big operator, such as `\sum`, put the cursor in
+        // the node they insert: an accent's base or a big operator's lower
+        // limit.
+        const isAccent = isAccentType(macroString);
+        const isBigOperator = !isAccent && isBigOperatorChar(macroValue);
+        const newNode = isAccent
+          ? b.accent([], macroString)
+          : isBigOperator
+            ? makeBigOperator(macroValue)
+            : b.char(macroValue);
+        const newRow = PathUtils.spliceRowAtPath(
           state.row,
           grandparentPath,
-          (node) => {
-            const newNode = isAccentType(macroString)
-              ? b.accent([], macroString)
-              : b.char(macroValue);
-            const beforeMacro = node.children.slice(0, index);
-            const afterMacro = node.children.slice(index + 1);
-            return {
-              ...node,
-              children: [...beforeMacro, newNode, ...afterMacro],
-            };
-          },
+          index,
+          index + 1,
+          () => [newNode],
         );
 
         if (newRow !== state.row) {
-          const newFocus = isAccentType(macroString)
-            ? {
-                path: [...grandparentPath, index, 0],
-                offset: 0,
-              }
-            : {
-                path: grandparentPath,
-                offset: index + 1,
-              };
+          const newFocus =
+            isAccent || isBigOperator
+              ? {
+                  path: [...grandparentPath, index, 0],
+                  offset: 0,
+                }
+              : {
+                  path: grandparentPath,
+                  offset: index + 1,
+                };
 
           return {
             ...state,

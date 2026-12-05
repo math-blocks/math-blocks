@@ -9,4 +9,5 @@ export const FONT_FOLDERS = [
   'tex-gyre-pagella-math',
   'tex-gyre-schola-math',
   'tex-gyre-termes-math',
+  'pennstander-math',
 ] as const;

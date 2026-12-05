@@ -2,11 +2,11 @@ import * as Editor from '@math-blocks/editor';
 import type { Mutable } from 'utility-types';
 
 import * as Layout from '../layout';
-import { MathStyle } from '../enums';
+import { MathStyle, RenderMode } from '../enums';
 import { typesetSubsup } from './subsup';
 
 import type { Path } from '@math-blocks/editor';
-import type { Context, HBox, VBox, Node } from '../types';
+import type { Context, Glyph, HBox, VBox, Node } from '../types';
 
 const childContextForLimits = (context: Context): Context => {
   const { mathStyle } = context;
@@ -27,7 +27,45 @@ const childContextForLimits = (context: Context): Context => {
   return childContext;
 };
 
-// TODO: render as a subsup if context.mathStyle isn't MathStyle.Display
+/**
+ * The glyph for a large operator, such as ∑ or ∫, in display style. It's the
+ * smallest of the operator's size variants that's at least the font's
+ * DisplayOperatorMinHeight tall, or its largest variant if none is, as the
+ * OpenType MATH spec says. A character without size variants keeps its base
+ * glyph.
+ */
+const makeDisplayOperator = (
+  atom: Editor.types.CharAtom,
+  context: Context,
+): Mutable<Glyph> => {
+  const char = atom.value;
+  const glyphID = Layout.lookupGlyphID(char, context);
+  let glyph: Mutable<Glyph>;
+  if (glyphID === null) {
+    glyph = Layout.makePlaceholderGlyph(char, context, true);
+  } else {
+    const { font } = context.fontData;
+    const records =
+      font.math.variants.getVertGlyphConstruction(glyphID)
+        ?.mathGlyphVariantRecords ?? [];
+    const minHeight =
+      font.math.constants.displayOperatorMinHeight * font.head.unitsPerEm;
+    const record =
+      records.find((r) => r.advanceMeasurement >= minHeight) ??
+      records[records.length - 1];
+    glyph = Layout.makeGlyph(
+      char,
+      record?.variantGlyph ?? glyphID,
+      context,
+      true,
+    );
+  }
+  glyph.id = atom.id;
+  glyph.style = atom.style;
+  glyph.pending = atom.pending;
+  return glyph;
+};
+
 export const typesetLimits = (
   typesetChild: (index: number, context: Context) => HBox | null,
   node: Editor.types.CharLimits,
@@ -51,7 +89,10 @@ export const typesetLimits = (
       ...context,
       operator: true,
     });
-    const output = [inner, typesetSubsup(typesetChild, subsup, context, inner)];
+    const output = [
+      inner,
+      typesetSubsup(typesetChild, subsup, context, inner, true),
+    ];
 
     return Layout.makeStaticHBox(output, context);
   }
@@ -73,23 +114,7 @@ export const typesetLimits = (
     node.inner.type === 'char' &&
     node.inner.value === '\u222B'
   ) {
-    const { font } = context.fontData;
-
-    const char = node.inner.value;
-    const glyphID = Layout.lookupGlyphID(char, context);
-    if (glyphID === null) {
-      inner = Layout.makePlaceholderGlyph(char, context, true);
-    } else {
-      // The integral's second size variant suits inline limits. Fall back to
-      // the base glyph when the font has fewer than two variants.
-      const construction = font.math.variants.getVertGlyphConstruction(glyphID);
-      inner = Layout.makeGlyph(
-        char,
-        construction?.mathGlyphVariantRecords[1]?.variantGlyph ?? glyphID,
-        context,
-        true,
-      );
-    }
+    inner = makeDisplayOperator(node.inner, context);
 
     const subsup: Editor.types.CharSubSup = {
       type: Editor.NodeType.SubSup,
@@ -98,9 +123,14 @@ export const typesetLimits = (
       style: node.style,
     };
 
-    const output = [inner, typesetSubsup(typesetChild, subsup, context, inner)];
+    const output = [
+      inner,
+      typesetSubsup(typesetChild, subsup, context, inner, true),
+    ];
 
     return Layout.makeStaticHBox(output, context);
+  } else if (node.inner.type === 'char') {
+    inner = makeDisplayOperator(node.inner, context);
   } else {
     // TODO: figure out what the path should be for `inner`
     inner = typesetNode(node.inner, path, {
@@ -136,11 +166,79 @@ export const typesetLimits = (
     upperBox.shift = (width - upperBox.width) / 2;
   }
 
+  // The limits are placed with the font's limit constants, as the OpenType
+  // MATH spec and MathML Core say. An upper limit's baseline is at least
+  // UpperLimitBaselineRiseMin above the top of the operator, and its bottom
+  // at least UpperLimitGapMin above it. A lower limit's baseline is at least
+  // LowerLimitBaselineDropMin below the bottom of the operator, and its top at
+  // least LowerLimitGapMin below it.
+  //
+  // In dynamic mode, every row is at least as tall and as deep as the cursor,
+  // so the gaps are measured from the rows' ink, as typeset in static mode.
+  // That way the limits are in the same place in both modes.
+  const { constants } = context.fontData.font.math;
+  // The height and depth of a limit's ink. `shift` centers the limits
+  // horizontally here, so this uses the boxes' own height and depth, which
+  // getHeight and getDepth would shift.
+  const ink = (
+    box: HBox,
+    measure: () => HBox | null,
+  ): { height: number; depth: number } => {
+    const measured =
+      context.renderMode === RenderMode.Dynamic ? measure() : null;
+    return measured ?? box;
+  };
+  const staticContext = (ctx: Context): Context => ({
+    ...ctx,
+    renderMode: RenderMode.Static,
+  });
+
+  const innerInk =
+    context.renderMode === RenderMode.Dynamic && node.inner.type !== 'char'
+      ? typesetNode(node.inner, path, {
+          ...staticContext(context),
+          operator: true,
+        })
+      : inner;
+
+  const lowerInk = ink(lowerBox, () =>
+    typesetChild(0, staticContext(childContext)),
+  );
+  const lowerShift = Math.max(
+    Layout.getConstantValue(constants.lowerLimitBaselineDropMin, context),
+    Layout.getConstantValue(constants.lowerLimitGapMin, context) +
+      lowerInk.height,
+  );
+  // From the bottom of the operator's box to the top of the lower limit's.
+  const lowerGap =
+    Layout.getDepth(innerInk) +
+    lowerShift -
+    Layout.getDepth(inner) -
+    lowerBox.height;
+
+  let upperGap = 0;
+  if (upperBox) {
+    const upperInk = ink(upperBox, () =>
+      typesetChild(1, staticContext(childContext)),
+    );
+    const upperShift = Math.max(
+      Layout.getConstantValue(constants.upperLimitBaselineRiseMin, context),
+      Layout.getConstantValue(constants.upperLimitGapMin, context) +
+        upperInk.depth,
+    );
+    // From the top of the operator's box to the bottom of the upper limit's.
+    upperGap =
+      Layout.getHeight(innerInk) +
+      upperShift -
+      Layout.getHeight(inner) -
+      upperBox.depth;
+  }
+
   const limits = Layout.makeVBox(
     width,
     newInner,
-    upperBox ? [Layout.makeKern(6), upperBox] : [],
-    [Layout.makeKern(4), lowerBox],
+    upperBox ? [Layout.makeKern(upperGap), upperBox] : [],
+    [Layout.makeKern(lowerGap), lowerBox],
     context,
   ) as Mutable<VBox>;
 

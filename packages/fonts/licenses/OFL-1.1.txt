@@ -1,3 +1,5 @@
+STIX Two Math:
+
 Copyright (c) 2001-2016 by the STI Pub Companies, consisting of the American
 Chemical Society, the American Institute of Physics, the American Mathematical
 Society, the American Physical Society, Elsevier, Inc., and The Institute of
@@ -8,6 +10,11 @@ Incorporated.
 
 STIX Fonts(TM) is a trademark of The Institute of Electrical and Electronics
 Engineers, Inc.
+
+Pennstander Math:
+
+Copyright 2020 The Grandstander Project Authors (https://github.com/Etcetera-Type-Co/Grandstander)
+Copyright 2024 Julius Ross
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

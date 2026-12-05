@@ -4,7 +4,8 @@ import type { State } from '../types';
 import { isPrefix } from '../path-utils';
 import { getPathAndRange } from '../selection-utils';
 
-export const color = (state: State, color: string): State => {
+// Sets the color of the selection, or removes it when `color` is null.
+export const color = (state: State, color: string | null): State => {
   const { selection } = state;
   const { path, start, end } = getPathAndRange(selection);
 
@@ -17,6 +18,10 @@ export const color = (state: State, color: string): State => {
             const remainder = nodePath.slice(path.length);
             const head = remainder[0];
             if (head >= start && head < end) {
+              if (color === null) {
+                const { color: _removed, ...style } = node.style;
+                return { ...node, style };
+              }
               return {
                 ...node,
                 style: {

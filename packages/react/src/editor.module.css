@@ -11,6 +11,38 @@
   border: solid 1px rgb(50, 50, 50);
 }
 
+/*
+ * The editor is no wider than its container (counting its border and
+ * padding), and can shrink below its math's width in a flex or grid layout.
+ * The math scrolls inside .scroller.
+ *
+ * :where() gives these rules no specificity, so that a class passed in
+ * `className`, e.g. one that sets `max-width: 300px`, overrides them whether
+ * its stylesheet loads before or after this one.
+ */
+:where(.scroll) {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/*
+ * A text cursor over the editor, as over a text field: clicking puts the
+ * cursor there, and dragging selects. Read-only editors get it too, since
+ * their math can still be selected. :where() lets a class in `className`
+ * change it.
+ */
+:where(.scroll) {
+  cursor: text;
+}
+
+.scroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* Keep the scrollbar small where it takes up space, e.g. on Windows. */
+  scrollbar-width: thin;
+}
+
 @media screen and (prefers-color-scheme: dark) {
   .container {
     border: solid 1px rgb(87, 87, 87);

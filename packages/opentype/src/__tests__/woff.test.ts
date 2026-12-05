@@ -120,8 +120,10 @@ describe.each(FONTS)('$subset', ({ subset }) => {
       const tables = await readTables(await woffToSfnt(woff));
 
       expect(Object.keys(tables)).toEqual(
-        expect.arrayContaining(['head', 'cmap', 'MATH', 'CFF ']),
+        expect.arrayContaining(['head', 'cmap', 'MATH']),
       );
+      // Static fonts have CFF outlines; variable fonts have TrueType ones.
+      expect('CFF ' in tables || 'glyf' in tables).toBe(true);
       for (const [tag, { checksum, bytes }] of Object.entries(tables)) {
         expect([tag, tableChecksum(tag, bytes)]).toEqual([tag, checksum]);
       }
@@ -141,7 +143,7 @@ describe('parse', () => {
     const woff = await parse(readFile('stix-two-math', 'base.woff'));
 
     // The subset is renamed (see scripts/subset-fonts.py).
-    expect(woff.cff.name).toEqual('MathBlocksMathA-Base');
+    expect(woff.cff?.name).toEqual('MathBlocksMathA-Base');
     expect(woff.head.unitsPerEm).toEqual(otf.head.unitsPerEm);
     expect(woff.math.constants).toEqual(otf.math.constants);
     for (const char of ['x', '2', '+', '(', '=']) {

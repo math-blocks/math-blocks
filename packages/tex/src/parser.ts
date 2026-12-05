@@ -1,6 +1,7 @@
 import { types, builders, isAccentType } from '@math-blocks/editor';
 
 import { macros } from './macros';
+import { MATRIX_ENVIRONMENTS } from './matrix-environments';
 
 class Parser {
   index: number;
@@ -159,6 +160,22 @@ class Parser {
     return null;
   }
 
+  /**
+   * Parses the delimiter after `\\left` or `\\right`: a char such as `(`, or
+   * `\\{`, `\\}` or `\\|`, which is a double bar.
+   */
+  parseDelimiter(): string {
+    if (this.peek() === '\\') {
+      this.consume(); // '\\'
+      const char = this.peek();
+      this.consume(); // char
+      return char === '|' ? '\u2016' : char;
+    }
+    const char = this.peek();
+    this.consume(); // char
+    return char;
+  }
+
   parseIdentifier(): string {
     let ident = '';
     while (this.index < this.input.length) {
@@ -198,8 +215,7 @@ class Parser {
       }
       case 'left': {
         // TODO: check if it's a valid delimiter
-        const leftDelim = this.peek();
-        this.consume(); // left delimiter
+        const leftDelim = this.parseDelimiter();
         const [inner, rightDelim] = this.parseRow(['right']);
         if (!rightDelim) {
           throw new Error('no right delimiter');
@@ -221,18 +237,42 @@ class Parser {
         }
         this.consume(); // '}'
 
+        const delims = MATRIX_ENVIRONMENTS.get(startName);
+        if (delims === undefined) {
+          throw new Error('unknown matrix type');
+        }
+
         let cell: types.CharRow;
         let terminator: string | undefined;
 
         const cells: types.CharRow[] = [];
 
-        // TODO: report an error if the number of columns is inconsistent
         let currentCol = 0;
         let colCount = 0;
         let rowCount = 0;
 
         while (terminator !== 'end' && this.index < this.input.length) {
           [cell, terminator] = this.parseRow(['&', '\\', 'end']);
+          // An empty cell can be written as `{}`, e.g. at the bottom of a
+          // one-column matrix, where nothing at all would read as a `\\`
+          // that ends the last row.
+          const isEmptyGroup =
+            cell.children.length === 1 &&
+            cell.children[0].type === 'row' &&
+            cell.children[0].children.length === 0;
+          if (
+            terminator === 'end' &&
+            rowCount > 0 &&
+            currentCol === 0 &&
+            cell.children.length === 0
+          ) {
+            // A `\\` right before `\end` ends the last row rather than
+            // starting a new one, as it does in TeX.
+            break;
+          }
+          if (isEmptyGroup) {
+            cell = builders.row([]);
+          }
           if (terminator === '&') {
             currentCol += 1;
             cells.push(cell);
@@ -240,16 +280,14 @@ class Parser {
           if (terminator === '\\' || terminator === 'end') {
             cells.push(cell);
             currentCol += 1;
-            if (terminator === '\\' && rowCount === 0) {
+            if (rowCount === 0) {
               colCount = currentCol;
             }
             if (currentCol !== colCount) {
               throw new Error('inconsistent number of columns');
             }
             rowCount += 1;
-            if (terminator === '\\') {
-              currentCol = 0;
-            }
+            currentCol = 0;
           }
         }
 
@@ -271,25 +309,17 @@ class Parser {
           throw new Error('mismatched begin/end');
         }
 
-        let delimeters = undefined;
-        if (startName === 'bmatrix' && endName === 'bmatrix') {
-          delimeters = {
-            left: builders.char('['),
-            right: builders.char(']'),
-          };
-        } else if (startName === 'pmatrix' && endName === 'pmatrix') {
-          delimeters = {
-            left: builders.char('('),
-            right: builders.char(')'),
-          };
-        }
-
-        if (!matrixTypes.includes(startName)) {
-          throw new Error('unknown matrix type');
-        }
-
-        colCount; //
-        return builders.matrix(cells, rowCount, colCount, delimeters);
+        return builders.matrix(
+          cells,
+          colCount,
+          rowCount,
+          delims
+            ? {
+                left: builders.char(delims[0]),
+                right: builders.char(delims[1]),
+              }
+            : undefined,
+        );
       }
       default:
         if (isAccentType(name)) {
@@ -298,6 +328,9 @@ class Parser {
             inner.type === 'row' ? inner.children : [inner],
             name,
           );
+        }
+        if (BIG_OPERATORS.includes(name)) {
+          return this.parseBigOperator(name);
         }
         if (macros[name]) {
           return builders.char(macros[name]);
@@ -313,6 +346,39 @@ class Parser {
         }
         throw new Error(`unknown command: ${name}`);
     }
+  }
+
+  /**
+   * Parses a big operator, such as `\\sum`, and the `_` and `^` after it into
+   * a 'limits' node, which is what the editor inserts for `\\sum`.  The
+   * limits can come in either order, and either can be left out.
+   */
+  parseBigOperator(name: string): types.CharLimits {
+    let lower: types.CharNode[] | undefined;
+    let upper: types.CharNode[] | undefined;
+    for (;;) {
+      while (this.peek() === ' ') {
+        this.consume();
+      }
+      if (this.peek() === '_' && !lower) {
+        this.consume(); // '_'
+        lower = this.parseScript();
+      } else if (this.peek() === '^' && !upper) {
+        this.consume(); // '^'
+        upper = this.parseScript();
+      } else {
+        break;
+      }
+    }
+    // `lim` is a row of the letters l, i and m, and it only has an upper
+    // limit when one is written.
+    return name === 'lim'
+      ? builders.limits(
+          builders.row([...'lim'].map((char) => builders.char(char))),
+          lower ?? [],
+          upper,
+        )
+      : builders.limits(builders.char(macros[name]), lower ?? [], upper ?? []);
   }
 
   // TODO: ensure there are no unclosed braces
@@ -338,8 +404,7 @@ class Parser {
           this.lastTerminator = name;
           if (name === 'right') {
             // TODO: check if it's a valid delimiter
-            const rightDelim = this.input[this.index];
-            this.consume(); // right delimiter
+            const rightDelim = this.parseDelimiter();
             return [builders.row(nodes), rightDelim];
           } else if (name === 'end' || name === '\\') {
             return [builders.row(nodes), name];
@@ -390,7 +455,9 @@ class Parser {
   }
 }
 
-const matrixTypes = ['bmatrix', 'pmatrix'];
+// The commands for big operators, which become a 'limits' node with the
+// limits written after them.  The editor inserts the same node for them.
+const BIG_OPERATORS = ['sum', 'prod', 'int', 'lim'];
 
 type Terminator = '&' | '\\' | '}' | ']' | ')' | '|' | 'right' | 'end';
 

@@ -223,15 +223,55 @@ const accents = builders.row([
   builders.accent([builders.char('k')], AccentType.Vec),
 ]);
 
-export const examples = [
-  simpleRow,
-  quadraticEquation,
-  addingFractions,
-  allNodeTypes,
-  delimiters,
-  nestedFractions,
-  matrix,
-  subsups,
-  integral,
-  accents,
+// A continued fraction, `depth` levels deep: 1/(1 + 1/(1 + … x)).
+const continuedFraction = (depth: number): ReturnType<typeof builders.frac>[] =>
+  depth === 0
+    ? []
+    : [
+        builders.frac(
+          [builders.char('1')],
+          [
+            builders.char('1'),
+            builders.char('+'),
+            ...(depth === 1
+              ? [builders.char('x')]
+              : continuedFraction(depth - 1)),
+          ],
+        ),
+      ];
+
+// A root, parentheses and brackets around content taller than most fonts'
+// largest size variants, so they're built from glyph assemblies.
+const glyphAssemblies = builders.row([
+  builders.root([builders.char('n')], continuedFraction(4)),
+  builders.char('+'),
+  builders.delimited(
+    continuedFraction(4),
+    builders.char('('),
+    builders.char(')'),
+  ),
+  builders.char('+'),
+  builders.delimited(
+    continuedFraction(5),
+    builders.char('['),
+    builders.char(']'),
+  ),
+]);
+
+// Each example and the name the demo's Example menu shows for it.
+export const examples: readonly {
+  readonly name: string;
+  readonly row: typeof simpleRow;
+}[] = [
+  { name: 'Simple Equation', row: simpleRow },
+  { name: 'Quadratic Equation', row: quadraticEquation },
+  { name: 'Adding Fractions', row: addingFractions },
+  { name: 'All Node Types', row: allNodeTypes },
+  { name: 'Tall Delimiters', row: delimiters },
+  { name: 'Nested Fractions', row: nestedFractions },
+  { name: 'Matrix', row: matrix },
+  { name: 'Superscripts & Subscripts', row: subsups },
+  { name: 'Integral', row: integral },
+  { name: 'Accents', row: accents },
+  { name: 'Glyph Assemblies', row: glyphAssemblies },
 ];

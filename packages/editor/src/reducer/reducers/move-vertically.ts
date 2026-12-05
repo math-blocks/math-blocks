@@ -123,8 +123,28 @@ const getNewSelection = (
       };
     }
     case 'limits': {
-      /* istanbul ignore next */
-      throw new Error('Move Vertically - subsup - Not implemented');
+      // The lower limit, children[0], is drawn below the operator and the
+      // upper limit, children[1], above it.
+      const newParentOffset =
+        parentOffset === 0 && action.type === 'ArrowUp'
+          ? 1
+          : parentOffset === 1 && action.type === 'ArrowDown'
+            ? 0
+            : parentOffset;
+      const newElement = parent.children[newParentOffset];
+      if (newParentOffset === parentOffset || !newElement) {
+        break;
+      }
+
+      const newFocus = {
+        path: [...path.slice(0, -1), newParentOffset],
+        offset: Math.min(offset, newElement.children.length),
+      };
+
+      return {
+        anchor: newFocus,
+        focus: newFocus,
+      };
     }
     default:
       // Other parents can't be navigated vertically, so look further up.

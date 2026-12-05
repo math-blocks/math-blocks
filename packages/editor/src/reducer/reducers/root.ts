@@ -10,26 +10,29 @@ export const root = (state: State, withIndex: boolean): State => {
 
   const { start, end } = SelectionUtils.getPathAndRange(selection);
 
-  const newRow = PathUtils.updateRowAtPath(row, focus.path, (node) => {
-    const beforeSelection = node.children.slice(0, start);
-    const afterSelection = node.children.slice(end);
-    const root = b.root(withIndex ? [] : null, node.children.slice(start, end));
-    return {
-      ...node,
-      children: [...beforeSelection, root, ...afterSelection],
-    };
-  });
+  const newRow = PathUtils.spliceRowAtPath(
+    row,
+    focus.path,
+    start,
+    end,
+    (radicand) => [b.root(withIndex ? [] : null, radicand)],
+  );
 
   if (newRow !== row) {
-    const newFocus = !SelectionUtils.isCollapsed(selection)
-      ? {
-          path: focus.path,
-          offset: start + 1,
-        }
-      : {
-          path: [...focus.path, focus.offset, 1],
-          offset: 0,
-        };
+    // With an index, the cursor goes into the empty index. Otherwise it goes
+    // into the empty radicand, or after the root when the selection became
+    // the radicand.
+    const newFocus = withIndex
+      ? { path: [...focus.path, start, 0], offset: 0 }
+      : !SelectionUtils.isCollapsed(selection)
+        ? {
+            path: focus.path,
+            offset: start + 1,
+          }
+        : {
+            path: [...focus.path, focus.offset, 1],
+            offset: 0,
+          };
 
     return {
       ...state,

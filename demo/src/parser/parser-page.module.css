@@ -1,36 +1,43 @@
-body {
-  margin: 0;
-}
-
-.tabButton {
-  background: transparent;
-  border: none;
-  color: black;
-  text-align: center;
-  text-decoration: none;
-  display: inline-block;
-  font-size: 16px;
-  font-family: sans-serif;
-  cursor: pointer;
-  padding: 8px 16px;
-  border-radius: 5px;
-  margin: 2px;
-  color: #ccc;
-  border: solid 1px #ccc;
-}
-
-.tabButton:hover {
-  background-color: #333;
-}
-
-.selected {
-  background-color: #555;
-}
-
-.selected:hover {
-  background-color: #555;
-}
-
+/* The editor's card and the keypad, side by side. */
 .input {
-  margin: 4px 2px;
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+@media (max-width: 900px) {
+  .input {
+    flex-direction: column;
+  }
+}
+
+/* The editor's card fills the row beside the keypad. */
+.editorCard {
+  flex-grow: 1;
+  align-self: stretch;
+}
+
+/* The card is the editor's frame. */
+.editor {
+  max-width: 100%;
+}
+
+.treeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* The segmented control's label sits beside it here, not above it. */
+.treeHeader > div:last-child {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+
+.treeHeader button {
+  white-space: nowrap;
 }

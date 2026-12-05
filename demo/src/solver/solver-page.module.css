@@ -1,0 +1,27 @@
+.editor {
+  max-width: 100%;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.steps {
+  overflow-x: auto;
+  line-height: 1.5;
+}
+
+.answer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--divider);
+}
+
+.answerLabel {
+  font-weight: 600;
+}
