@@ -81,7 +81,7 @@ const getCandidates = (
   if (util.isNumeric(node)) {
     const candidates: Problem[] = [];
     if (node.type === 'Add') {
-      candidates.push({ type: 'Factor', expression: node });
+      candidates.push({ type: 'FactorPolynomial', expression: node });
     }
     candidates.push({ type: 'SimplifyExpression', expression: node });
     return candidates;

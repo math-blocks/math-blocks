@@ -21,7 +21,7 @@ const summarize = (
 describe('getApplicableProblems', () => {
   it.each`
     input                 | kind                            | variables     | problems
-    ${'x^2+5x+6'}         | ${'expression'}                 | ${['x']}      | ${['Factor']}
+    ${'x^2+5x+6'}         | ${'expression'}                 | ${['x']}      | ${['FactorPolynomial']}
     ${'3x-2x'}            | ${'expression'}                 | ${['x']}      | ${['SimplifyExpression']}
     ${'2(x+3)-4x'}        | ${'expression'}                 | ${['x']}      | ${['SimplifyExpression']}
     ${'x+1'}              | ${'expression'}                 | ${['x']}      | ${[]}
