@@ -39,7 +39,10 @@ export const solve = (
       if (ast.type !== 'Add') {
         return error('ast is not an Add node');
       }
-      const result = Solver.solveProblem({ type: 'FactorPolynomial', expression: ast });
+      const result = Solver.solveProblem({
+        type: 'FactorPolynomial',
+        expression: ast,
+      });
       return result
         ? solved(result)
         : error('Expression could not be factored');
