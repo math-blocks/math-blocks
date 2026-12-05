@@ -193,7 +193,9 @@ function factorTrinomial(node: types.Add, terms: readonly Term[]): Step | void {
   const innerVarTerms = innerTerms.filter((term) => term.vars.length > 0);
   const quadraticTerm = innerVarTerms[quadraticIndex];
   const constTerm = innerTerms.find((term) => term.vars.length === 0)!;
-  const [qa, qb, qc] = [a / gcf, b / gcf, c / gcf];
+  // The coefficients of the trinomial left after taking out the GCF.  Its
+  // constant term, c / gcf, is called qc below.
+  const [qa, qb] = [a / gcf, b / gcf];
   const variable = varTerms[linearIndex].vars;
 
   // m + n = qb and mn = qa * qc.  b and the square root of the discriminant
@@ -213,13 +215,10 @@ function factorTrinomial(node: types.Add, terms: readonly Term[]): Step | void {
   // qa*x^2 + m*x = g1*x(p*x + q)
   const g1 = gcd(qa, m) * Math.sign(qa);
   const [p, q] = [qa / g1, m / g1];
-  // n*x + qc = g2(p*x + q)
-  const g2 = gcd(n, qc) * Math.sign(n);
-  if (n / g2 !== p || qc / g2 !== q) {
-    // This can't happen when gcd(qa, qb, qc) is 1, which it is after taking
-    // out the GCF.
-    return;
-  }
+  // n*x + qc = g2(p*x + q).  mn = qa*qc gives g1*q*n = g1*p*qc, so
+  // q*n = p*qc.  p and q have no common factor, so p divides n, and with
+  // g2 = n/p, qc = g2*q.
+  const g2 = n / p;
 
   const binomial = (): types.Node =>
     add([monomial(p, variable), monomial(q, [])]);

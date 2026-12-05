@@ -536,6 +536,46 @@ describe('quadratic', () => {
       expect(result).toBe(undefined);
     });
 
+    test('0.5x^2+x+1 (coefficient is not an integer)', () => {
+      const poly = parsePolynomial('0.5x^2+x+1');
+
+      const result = factorQuadratic(poly);
+
+      expect(result).toBe(undefined);
+    });
+
+    test('x^3+x^2+x+1 (more than three terms)', () => {
+      const poly = parsePolynomial('x^3+x^2+x+1');
+
+      const result = factorQuadratic(poly);
+
+      expect(result).toBe(undefined);
+    });
+
+    test('x^4+x^2+x (no constant term)', () => {
+      const poly = parsePolynomial('x^4+x^2+x');
+
+      const result = factorQuadratic(poly);
+
+      expect(result).toBe(undefined);
+    });
+
+    test('x^y-1 (exponent is not a number)', () => {
+      const poly = parsePolynomial('x^y-1');
+
+      const result = factorQuadratic(poly);
+
+      expect(result).toBe(undefined);
+    });
+
+    test('4-9 (no variables)', () => {
+      const poly = parsePolynomial('4-9');
+
+      const result = factorQuadratic(poly);
+
+      expect(result).toBe(undefined);
+    });
+
     test('x^2+x+1 (no real answers)', () => {
       const poly = parsePolynomial('x^2+x+1');
 
