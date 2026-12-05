@@ -1,4 +1,3 @@
-import { traverseNode } from '../char/transforms';
 import { CharNode, CharRow } from '../char/types';
 
 import * as PathUtils from './path-utils';
@@ -75,7 +74,11 @@ export const makeSelection = (path: Path, offset: number): Selection => {
   };
 };
 
-export const makeSelection2 = (
+/**
+ * A selection from the anchor, where it starts, to the focus, where it ends.
+ * The focus can come before the anchor, for a selection made backwards.
+ */
+export const makeRangeSelection = (
   anchorPath: Path,
   anchorOffset: number,
   focusPath: Path,
@@ -87,15 +90,14 @@ export const makeSelection2 = (
   };
 };
 
-const replaceElements = <T>(
-  inArray: readonly T[],
-  from: number,
-  to: number,
-  withElement: T,
-): readonly T[] => {
-  return [...inArray.slice(0, from), withElement, ...inArray.slice(to + 1)];
-};
+/** A selection of everything in `row`, the top-level row. */
+export const selectAll = (row: CharRow): Selection =>
+  makeRangeSelection([], 0, [], row.children.length);
 
+/**
+ * Replaces the selection, or inserts at the cursor when the selection is
+ * collapsed, with the node `callback` returns.
+ */
 export const replaceSelection = (
   root: CharRow,
   selection: Selection,
@@ -103,21 +105,5 @@ export const replaceSelection = (
 ): CharRow => {
   const { start, end, path } = getPathAndRange(selection);
 
-  return traverseNode(
-    root,
-    {
-      exit: (node, currentPath) => {
-        if (PathUtils.equals(currentPath, path) && node.type === 'row') {
-          const newNode = callback();
-
-          return {
-            ...node,
-            children: replaceElements(node.children, start, end, newNode),
-          };
-        }
-        return undefined;
-      },
-    },
-    [],
-  );
+  return PathUtils.spliceRowAtPath(root, path, start, end, () => [callback()]);
 };

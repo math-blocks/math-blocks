@@ -1,5 +1,71 @@
 # @math-blocks/typesetter
 
+## 0.2.0
+
+### Minor Changes
+
+- d72f506: Breaking: the package only ships ES modules, and its `package.json` sets `"type": "module"`. The CommonJS build and the `require` condition in `exports` are gone. `dist/index.js` and `dist/index.d.ts` are now the ES module build and its types; the separate `dist/index.mjs` and `dist/index.d.mts` files are gone. Import the package with `import`, or with `require` on Node 20.19 or later, where `require` can load ES modules.
+
+### Patch Changes
+
+- 91b674d: Only blend a delimiter's size variants when their outlines correspond, so that TeX Gyre Termes Math's and TeX Gyre Bonum Math's `[`, among others, are no longer drawn with a short stem.
+- 2323242: Place a root's surd the same way at every font size. The gap between the radicand and the rule was a fixed 6 pixels, so the bottom of the surd sat higher than the descenders at small font sizes and well below them at large ones. The gap now comes from the font's `RadicalVerticalGap`.
+
+  When the surd is taller than the radicand needs, because its size variants can't be interpolated or the radicand is shorter than the smallest one, the excess is split evenly between the gap and the space below the radicand in static mode, as TeX and MathML Core do. In dynamic mode, all of the excess goes into the gap, so the bottom of the surd lines up with the bottom of the cursor, about as deep as a descender, and nested roots all end at the same depth.
+
+  A root's rule now ends where its radicand does. A radicand narrower than 30 pixels, such as `1` or `x` at small font sizes, used to be widened to 30 pixels, which left a gap after it. Only an empty radicand gets a minimum width now, and it's in ems, so it scales with the font size.
+
+- 3e308b8: When a radical's size variants can't be blended, pick a surd tall enough to cover the radical's vertical gap and rule as well as the radicand, so that its top meets the rule without its foot floating above the radicand's bottom. This shows in Pennstander Math, whose variable font's surds can't be blended, and in Latin Modern Math.
+- acb4919: Add `fontVariations` to `Context`: `typeset` draws a variable font at that location, so glyphs, metrics and `MATH` values all come from there.
+- 9b2bf09: Build delimiters and radical signs from the font's glyph assembly when content is taller than their largest size variant, following the OpenType MATH spec. Before, they stopped at the largest variant, so a tall radicand stuck out below its radical sign (most noticeably in Pennstander Math) and tall content stuck out of its parentheses, brackets and matrix delimiters. A root's degree is also kept clear of an assembled radical sign. A pending assembled delimiter is marked pending as a whole: `VBox` and the scene graph's `Group` have a new optional `pending` field. Matrix delimiters are no longer sized with the radical sign's allowance for the gap and rule above a radicand, so they're as tall as the matrix instead of slightly taller.
+- 49036b3: `Context` has a new `glyphStrokeWidth` option, the width of a stroke drawn around each glyph's outline as a fraction of the em, to make thin fonts such as Latin Modern Math look bolder. The layout makes room for the stroke: each glyph's advance and ink width grow by the stroke, its height and depth grow by half of it, and fraction bars, radical overbars, table rules and cancel lines thicken by it to match. The cursor, and the minimum height of rows while editing, grow by half the stroke at the top and at the bottom. `SceneGraph.processBox` takes a matching `glyphStrokeWidth` option. Glyphs that get a stroke have a new `strokeWidth` field. It defaults to 0, which changes nothing.
+
+  A cancel line that ends partway through a row is now as thick as a fraction bar, like one that runs to the end of the row, instead of a fixed 5px.
+
+- 53e54ca: The placeholder box drawn for a character the font can't draw is centred on the math axis, like operators and delimiters, instead of sitting on the baseline. It's the same size as before.
+- 50c12a7: Fix the placement of a root's degree, which was too high. `RadicalDegreeAlgorithm.OpenType`, now the default, follows plain TeX's `\root` macro: it raises the degree's baseline by `RadicalDegreeBottomRaisePercent` of the whole radical's height minus its depth, and adds `RadicalKernBeforeDegree` before the degree. Before, it measured from the surd's baseline by a percentage of the surd's height alone. `RadicalDegreeAlgorithm.MathML` raises the degree from the bottom of the surd by that percentage of the surd's height plus depth, as MathML Core does. If the degree's ink would still overlap the surd, as on small surds in STIX Two Math, the degree is raised just enough to clear the surd's outline.
+- 7fae544: A typeset `Scene` has a new `cursor` field, a `SceneGraph.CursorBox` (`x`, `y`, `width` and `height`, in the scene's coordinates). It's the cursor's box, or for a selection, a cursor-sized box at its focus, the end that moves when the selection is extended. It's set whenever the context has a `selection`, whether or not the cursor is drawn, and is `null` otherwise. `MathEditor` uses it to scroll to the cursor.
+- 17d6cbd: In dynamic render mode, which the editor uses, put superscripts and subscripts on a single-character base at the same height whatever the character, as TeX does. A superscript sits at the font's `superscriptShiftUp` and a subscript at `subscriptShiftDown`, so `a²` and `b²`, and `a₁` and `g₁`, line up, and typing a different letter no longer moves the script or changes the height of the math. Before, a letter's ascender pushed its superscript up and a descender pushed its subscript down. Static render mode keeps doing that, and in both modes scripts on other bases, such as fractions, delimited groups and large operators like `∫` and `∑`, still clear the base's height and depth.
+- 69d1dba: `typeset` takes a `selectionColor` option, the color a selection is highlighted with. It defaults to the system's `Highlight` color, as before.
+- ac7566b: Draw the selection highlight in `scene.selection` as a single rectangle per selected row, instead of one rectangle per selected node. The rectangle covers every selected node, including sub/superscripts and fractions, and is never shorter than the cursor. This removes the gaps between the old rectangles and fixes the highlight not covering subscripts and superscripts.
+- 7e96d00: `processBox` and `typeset` skip building the selection layer when there's no selection and no cursor to show. `scene.selection` is then an empty group, positioned like `scene.content`, instead of an empty copy of the content's groups.
+- c00d518: Measure glyphs where the font is drawn, not where its `MATH` table describes them. In a variable font drawn away from its default location, accents pick size variants by their real width, and stretched delimiters place their parts by their real height, so that their joints overlap as the font intends. Static fonts are typeset as before.
+- Updated dependencies [05ae668]
+- Updated dependencies [e97146e]
+- Updated dependencies [b52755d]
+- Updated dependencies [4aba637]
+- Updated dependencies [41bb9a4]
+- Updated dependencies [5e3fbdf]
+- Updated dependencies [fee5f77]
+- Updated dependencies [154cf95]
+- Updated dependencies [354b145]
+- Updated dependencies [2878dfb]
+- Updated dependencies [412f655]
+- Updated dependencies [19e59c2]
+- Updated dependencies [c22faa8]
+- Updated dependencies [c38c6e0]
+- Updated dependencies [4037cd2]
+- Updated dependencies [fee5f77]
+- Updated dependencies [d72f506]
+- Updated dependencies [d72f506]
+- Updated dependencies [d72f506]
+- Updated dependencies [06758bc]
+- Updated dependencies [67d7fca]
+- Updated dependencies [b8bc53d]
+- Updated dependencies [3c87314]
+- Updated dependencies [bf18d7a]
+- Updated dependencies [f2a0b0a]
+- Updated dependencies [93aa67e]
+- Updated dependencies [7f7c611]
+- Updated dependencies [7c7bcdc]
+- Updated dependencies [d6c04d0]
+- Updated dependencies [5e7d637]
+- Updated dependencies [0b6402e]
+- Updated dependencies [86aca5f]
+  - @math-blocks/editor@0.2.0
+  - @math-blocks/core@0.2.0
+  - @math-blocks/opentype@0.3.0
+
 ## 0.1.1
 
 ### Patch Changes

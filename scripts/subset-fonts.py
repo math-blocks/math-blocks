@@ -19,6 +19,16 @@ Usage:
     pip install -r scripts/requirements.txt
     python3 scripts/subset-fonts.py          # rebuild the subsets and fonts.generated.ts
     python3 scripts/subset-fonts.py --check  # fail if either is stale
+    python3 scripts/subset-fonts.py --font assets/SomervilleMathVF.ttf --out /tmp/out
+        # subset one font file into a folder, without touching fonts.json's subsets
+
+Variable fonts (those with an fvar table) keep everything that varies their
+glyphs and MATH values: fvar, avar, gvar, HVAR and STAT, GDEF (whose item
+variation store holds the MATH value deltas), and GSUB with only the rvrn
+feature, whose feature variations swap glyph designs over parts of the axes.
+Every font drops GPOS and BASE, which math-blocks doesn't read, and static fonts
+also drop GSUB and GDEF. scripts/subset_fonts_test.py checks the variable fonts'
+subsets against the originals.
 
 The subsets are modified versions of the original fonts, so they're renamed
 (STIX's license requires a modified version to carry a different name, and the
@@ -64,8 +74,9 @@ def load_fonts():
 
 
 # Name table entries that identify the font. They're all replaced; everything
-# else (copyright, trademark, license, version, ...) is kept as is.
-NAME_IDS_TO_REPLACE = {1, 2, 3, 4, 6, 16, 17, 18, 21, 22}
+# else (copyright, trademark, license, version, ...) is kept as is. 25 is a
+# variable font's PostScript name prefix for its named instances.
+NAME_IDS_TO_REPLACE = {1, 2, 3, 4, 6, 16, 17, 18, 21, 22, 25}
 
 CODE_POINT = re.compile(r'^U\+([0-9A-F]{4,6})(?:-U\+([0-9A-F]{4,6}))?$')
 
@@ -114,16 +125,85 @@ def load_groups():
     return groups
 
 
-def subset_options():
+def subset_options(variable=False):
     options = subset.Options()
-    options.layout_features = []  # math-blocks doesn't read GSUB/GPOS
+    # math-blocks reads neither GPOS nor BASE: the typesetter takes its
+    # baselines and shifts from MATH. (fontTools also can't read Somerville
+    # Math's BASE, whose horizontal axis's base script list is truncated.)
     # FFTM is FontForge's timestamp table, which fontTools can't subset.
-    options.drop_tables += ['GSUB', 'GPOS', 'GDEF', 'FFTM']
+    options.drop_tables += ['GPOS', 'BASE', 'FFTM']
+    if variable:
+        # Keep GSUB's rvrn feature, with its feature variations, and GDEF,
+        # whose item variation store the MATH table's device tables point into.
+        # fontTools keeps the glyphs rvrn substitutes, and remaps the MATH
+        # table's variation indices when it prunes the store.
+        options.layout_features = ['rvrn']
+    else:
+        options.layout_features = []  # math-blocks doesn't read GSUB
+        options.drop_tables += ['GSUB', 'GDEF']
     options.notdef_outline = True  # keep the .notdef glyph's outline
     options.name_IDs = ['*']  # keep every name record; identifying ones are replaced below
     options.name_languages = ['*']
     options.ignore_missing_unicodes = True  # not every font has every character
     return options
+
+
+def name_references(font):
+    """Return (object, attribute) for each name ID that fvar and STAT refer to:
+    axis names, named instances' subfamily and PostScript names, and STAT's
+    axis and value names."""
+    refs = []
+    if 'fvar' in font:
+        fvar = font['fvar']
+        refs += [(axis, 'axisNameID') for axis in fvar.axes]
+        for instance in fvar.instances:
+            refs.append((instance, 'subfamilyNameID'))
+            refs.append((instance, 'postscriptNameID'))
+    if 'STAT' in font:
+        stat = font['STAT'].table
+        refs.append((stat, 'ElidedFallbackNameID'))
+        if stat.DesignAxisRecord:
+            refs += [(axis, 'AxisNameID') for axis in stat.DesignAxisRecord.Axis]
+        if stat.AxisValueArray:
+            refs += [(value, 'ValueNameID') for value in stat.AxisValueArray.AxisValue]
+    return refs
+
+
+def prepare_variable_names(font):
+    """Keep fvar's and STAT's names readable after rename() replaces the
+    identifying name IDs.
+
+    A named instance or STAT entry can point at name ID 2 or 17, as both
+    fonts' Regular instances do. rename() replaces those with the subset's
+    group name, so copy them to new IDs first. The instances' PostScript names
+    are dropped: they're optional, and they start with the source font's
+    name."""
+    name = font['name']
+    refs = name_references(font)
+    instance_ps_ids = set()
+    for obj, attr in refs:
+        if attr == 'postscriptNameID':
+            if getattr(obj, attr) not in (None, 0xFFFF):
+                instance_ps_ids.add(getattr(obj, attr))
+            setattr(obj, attr, 0xFFFF)
+
+    moved = {}
+    next_id = max([255] + [r.nameID for r in name.names]) + 1
+    for obj, attr in refs:
+        old = getattr(obj, attr)
+        if old not in NAME_IDS_TO_REPLACE | {10}:
+            continue
+        if old not in moved:
+            moved[old] = next_id
+            for record in [r for r in name.names if r.nameID == old]:
+                name.setName(record.toUnicode(), next_id,
+                             record.platformID, record.platEncID, record.langID)
+            next_id += 1
+        setattr(obj, attr, moved[old])
+
+    still_used = {getattr(obj, attr) for obj, attr in refs}
+    name.names = [r for r in name.names
+                  if r.nameID not in instance_ps_ids - still_used]
 
 
 def rename(font, letter, group, source_name):
@@ -148,7 +228,14 @@ def rename(font, letter, group, source_name):
     ):
         name.setName(value, name_id, 3, 1, 0x409)  # Windows, Unicode BMP, en-US
         name.setName(value, name_id, 1, 0, 0)  # Macintosh, Roman, English
+    if 'fvar' in font:
+        prefix = ps_name.split('-')[0]
+        name.setName(prefix, 25, 3, 1, 0x409)
+        name.setName(prefix, 25, 1, 0, 0)
 
+    # A TrueType font is named only by its name table.
+    if 'CFF ' not in font:
+        return
     cff = font['CFF '].cff
     cff.fontNames = [ps_name]
     top_dict = cff.topDictIndex[0]
@@ -156,23 +243,42 @@ def rename(font, letter, group, source_name):
     top_dict.FamilyName = family
 
 
+def subset_font(source_path, code_points, letter, group, source_name):
+    """Return the subset of the font at source_path holding code_points (and
+    every glyph they need), renamed for group. It isn't saved."""
+    # recalcTimestamp=False keeps head.modified, so rebuilds are identical.
+    font = TTFont(source_path, recalcTimestamp=False)
+    variable = 'fvar' in font
+    subsetter = subset.Subsetter(subset_options(variable))
+    subsetter.populate(unicodes=code_points)
+    subsetter.subset(font)
+    if variable:
+        prepare_variable_names(font)
+    rename(font, letter, group, source_name)
+    return font
+
+
+def build_font(source_path, font_dir, letter, source_name, groups):
+    """Write one WOFF subset per group of the font at source_path into
+    font_dir, and return their paths."""
+    os.makedirs(font_dir, exist_ok=True)
+    written = []
+    for group, code_points in groups:
+        font = subset_font(source_path, code_points, letter, group, source_name)
+        font.flavor = 'woff'
+        path = os.path.join(font_dir, f'{group}.woff')
+        font.save(path)
+        written.append(path)
+    return written
+
+
 def build(out_dir):
     groups = load_groups()
-    options = subset_options()
     written = []
     for source, (folder, letter, source_name) in load_fonts().items():
         font_dir = os.path.join(out_dir, folder)
-        os.makedirs(font_dir, exist_ok=True)
-        for group, code_points in groups:
-            # recalcTimestamp=False keeps head.modified, so rebuilds are identical.
-            font = TTFont(os.path.join(ASSETS, source), recalcTimestamp=False)
-            subsetter = subset.Subsetter(options)
-            subsetter.populate(unicodes=code_points)
-            subsetter.subset(font)
-            rename(font, letter, group, source_name)
-            font.flavor = 'woff'
-            path = os.path.join(font_dir, f'{group}.woff')
-            font.save(path)
+        for path in build_font(os.path.join(ASSETS, source), font_dir, letter,
+                               source_name, groups):
             written.append(os.path.relpath(path, out_dir))
     return written
 
@@ -199,7 +305,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--check', action='store_true',
                         help='rebuild into a temporary folder and fail if the subsets differ')
+    parser.add_argument('--font', metavar='PATH',
+                        help='subset only this font file, into --out, for trying out a font '
+                             'before adding it to fonts.json')
+    parser.add_argument('--out', metavar='DIR', help='the folder for --font\'s subsets')
+    parser.add_argument('--letter',
+                        help='the letter in --font\'s subsets\' names (default: Z)')
     args = parser.parse_args()
+
+    if not args.font and (args.out or args.letter):
+        parser.error('--out and --letter only work with --font')
+    if args.font:
+        if not args.out or args.check:
+            parser.error('--font needs --out, and can\'t be used with --check')
+        source_name = TTFont(args.font, lazy=True)['name'].getBestFamilyName()
+        total = 0
+        for path in build_font(args.font, args.out, args.letter or 'Z', source_name, load_groups()):
+            size = os.path.getsize(path)
+            total += size
+            print(f'{path} ({size:,} bytes)')
+        print(f'total: {total:,} bytes')
+        return
 
     if not args.check:
         for path in build(OUT_DIR):

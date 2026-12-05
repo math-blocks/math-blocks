@@ -1,80 +1,32 @@
-import { traverseNode } from '../../char/transforms';
+import * as PathUtils from '../path-utils';
 
-import type { State, Intersection, Path } from '../types';
+import type { State, Selection } from '../types';
 
-export const setSelection = (
+// Whether `caret` is a place the cursor can be: an offset within a row.
+const isValidCaret = (
   state: State,
-  intersections: readonly Intersection[],
-  selecting: boolean,
-): State => {
-  const lastInt = intersections[intersections.length - 1];
-  const secondLastInt = intersections[intersections.length - 2];
+  caret: Selection['anchor'] | Selection['focus'],
+): boolean => {
+  const node = PathUtils.getNodeAtPath(state.row, caret.path);
+  return (
+    node?.type === 'row' &&
+    Number.isInteger(caret.offset) &&
+    caret.offset >= 0 &&
+    caret.offset <= node.children.length
+  );
+};
 
-  if (lastInt?.type === 'content') {
-    let newFocus: { path: Path; offset: number } | null = null;
-    traverseNode(
-      state.row,
-      {
-        exit(node, path) {
-          if (node.id === lastInt.id) {
-            newFocus = {
-              path: path.slice(0, -1),
-              offset: path[path.length - 1],
-            };
-            if (lastInt.side === 'right') {
-              newFocus.offset += 1;
-            }
-          }
-        },
-      },
-      [],
-    );
-    if (newFocus) {
-      return {
-        ...state,
-        selection: selecting
-          ? {
-              anchor: state.selection.anchor,
-              focus: newFocus,
-            }
-          : {
-              anchor: newFocus,
-              focus: newFocus,
-            },
-      };
-    }
-  } else if (lastInt?.type === 'padding' && secondLastInt?.type === 'content') {
-    let newFocus: { path: Path; offset: number } | null = null;
-    traverseNode(
-      state.row,
-      {
-        exit(node, path) {
-          if (node.id === secondLastInt.id && 'children' in node) {
-            newFocus = {
-              path: path,
-              // TODO: make the Intersection type more consistent
-              offset: lastInt.flag === 'start' ? 0 : node.children.length,
-            };
-          }
-        },
-      },
-      [],
-    );
-    if (newFocus) {
-      return {
-        ...state,
-        selection: selecting
-          ? {
-              anchor: state.selection.anchor,
-              focus: newFocus,
-            }
-          : {
-              anchor: newFocus,
-              focus: newFocus,
-            },
-      };
-    }
+/**
+ * Sets the selection to `selection`, e.g. one an app builds with
+ * `SelectionUtils.makeRangeSelection`. Returns `state` itself when either end
+ * isn't a valid cursor position.
+ */
+export const setSelection = (state: State, selection: Selection): State => {
+  if (!isValidCaret(state, selection.anchor)) {
+    return state;
   }
-
-  return state;
+  if (!isValidCaret(state, selection.focus)) {
+    return state;
+  }
+  return { ...state, selection };
 };

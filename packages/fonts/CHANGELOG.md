@@ -1,5 +1,17 @@
 # @math-blocks/fonts
 
+## 0.1.0
+
+### Minor Changes
+
+- d72f506: Breaking: the package only ships ES modules, and its `package.json` sets `"type": "module"`. The CommonJS build and the `require` condition in `exports` are gone. `dist/index.js` and `dist/index.d.ts` are now the ES module build and its types; the separate `dist/index.mjs` and `dist/index.d.mts` files are gone. Import the package with `import`, or with `require` on Node 20.19 or later, where `require` can load ES modules.
+- 203258b: Pennstander Math now ships as its variable font, with weight (`wght`), math weight (`MWGT`) and math slant (`MLNT`) axes. Its folder (`pennstander-math`) and family name ("MathBlocks Math G") are unchanged, and `@math-blocks/opentype` draws it at its Regular instance by default, with the same advances as before. But its subsets now have TrueType outlines and variation data, they're about twice the size (130 KB in all, up from 66 KB), some glyphs' outlines differ slightly from the old static build's, and its `source` is now `PennstanderMathVF.ttf`.
+
+### Patch Changes
+
+- 7bf8233: Pennstander Math's subsets no longer include the `BASE` table, which math-blocks doesn't read. Each subset is 112 bytes smaller, and nothing renders differently.
+- 26ad15e: Add Pennstander Math, a rounded, handwriting-style math font by Julius Ross, based on Grandstander by Etcetera Type Co. Its subsets are in `subsets/pennstander-math/` with the family name "MathBlocks Math G", and it's in `fonts`, `FONT_FOLDERS` and the `FontFolder` type as `'pennstander-math'`. It's under the SIL Open Font License 1.1.
+
 ## 0.0.1
 
 ### Patch Changes

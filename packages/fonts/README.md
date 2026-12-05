@@ -53,9 +53,18 @@ subsets/
   tex-gyre-pagella-math/
   tex-gyre-schola-math/
   tex-gyre-termes-math/
+  pennstander-math/
 licenses/
   OFL-1.1.txt  GUST-FONT-LICENSE.txt  LPPL-1.3c.txt
 ```
+
+### Variable fonts
+
+`pennstander-math` is a variable font, with weight (`wght`), math weight
+(`MWGT`) and math slant (`MLNT`) axes. Its subsets keep the variation data, so
+they're about twice the size of a static font's. `@math-blocks/opentype`
+draws it at its Regular instance by default, and `font.atLocation(...)` gives
+any other weight or slant.
 
 ## Exports
 
@@ -74,8 +83,8 @@ licenses/
 ## Licences
 
 The JavaScript is MIT-licensed. The fonts keep their original licences:
-STIX Two Math is under the SIL Open Font License 1.1, and Latin Modern Math
-and the TeX Gyre fonts are under the GUST Font License. See
+STIX Two Math and Pennstander Math are under the SIL Open Font License 1.1,
+and Latin Modern Math and the TeX Gyre fonts are under the GUST Font License. See
 [LICENSE.md](LICENSE.md) for details and copyright notices.
 
 ## Updating the subsets

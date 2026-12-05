@@ -8,6 +8,7 @@ import type { FontData } from '@math-blocks/opentype';
 import { macros } from '@math-blocks/tex';
 
 import MathRenderer from '../math-renderer';
+import SceneRenderer from '../scene-renderer';
 import { FontDataContext } from '../font-data-context';
 
 const { row, char: glyph, frac, limits, root, subsup, macro } = Editor.builders;
@@ -205,7 +206,7 @@ export const Summation = ({ fontData }: FixtureProps): React.ReactElement => {
   const fontSize = 60;
   const math = row([
     limits(
-      glyph('\u03a3'),
+      glyph('\u2211'), // \sum
       [glyph('i'), glyph('='), glyph('0')],
       [glyph('\u221e')],
     ),
@@ -225,7 +226,7 @@ export const InlineSummation = ({
   const fontSize = 60;
   const math = row([
     limits(
-      glyph('\u03a3'),
+      glyph('\u2211'), // \sum
       [glyph('i'), glyph('='), glyph('0')],
       [glyph('\u221e')],
     ),
@@ -459,6 +460,35 @@ export const RadicalWithLargeDegreeDynamic = ({
   );
 };
 
+// Nested square roots after "yg", so the bottoms of the surds can be compared
+// with the descenders. Rendered at several font sizes, the surds should sit
+// in the same place relative to the text at each size.
+export const NestedRadicals = ({
+  fontData,
+  fontSize,
+  renderMode,
+}: FixtureProps & {
+  readonly fontSize: number;
+  readonly renderMode: Typesetter.RenderMode;
+}): React.ReactElement => {
+  const nest = (depth: number): Editor.types.CharNode[] =>
+    depth === 0
+      ? [glyph('1')]
+      : [glyph('1'), glyph('+'), root(null, nest(depth - 1))];
+  const editNode = row([glyph('y'), glyph('g'), root(null, nest(3))]);
+
+  return (
+    <FontDataContext.Provider value={fontData}>
+      <MathRenderer
+        row={editNode}
+        style={style}
+        fontSize={fontSize}
+        renderMode={renderMode}
+      />
+    </FontDataContext.Provider>
+  );
+};
+
 export const SubscriptSuperscriptStressTest = ({
   fontData,
 }: FixtureProps): React.ReactElement => {
@@ -629,3 +659,129 @@ export const InProgressMacro = ({
     </FontDataContext.Provider>
   );
 };
+
+// A continued fraction, `depth` levels deep: 1/(1 + 1/(1 + … x)).
+const continuedFraction = (depth: number): Editor.types.CharNode[] =>
+  depth === 0
+    ? [glyph('x')]
+    : [
+        frac(
+          [glyph('1')],
+          [glyph('1'), glyph('+'), ...continuedFraction(depth - 1)],
+        ),
+      ];
+
+// A root and parentheses around content taller than the fonts' largest size
+// variants, so that they're built from glyph assemblies.
+export const GlyphAssemblies = ({
+  fontData,
+}: FixtureProps): React.ReactElement => {
+  const editNode = Editor.builders.row([
+    root([glyph('n')], continuedFraction(4)),
+    glyph('+'),
+    Editor.builders.delimited(continuedFraction(4), glyph('('), glyph(')')),
+  ]);
+
+  return (
+    <FontDataContext.Provider value={fontData}>
+      <MathRenderer
+        row={editNode}
+        style={style}
+        fontSize={40}
+        mathStyle={Typesetter.MathStyle.Display}
+        renderMode={Typesetter.RenderMode.Static}
+      />
+    </FontDataContext.Provider>
+  );
+};
+
+// An expression with an empty row of each kind that gets a placeholder: a
+// superscript, a numerator and denominator, a radicand, the limits of a sum,
+// and the cells of a matrix: x^□ + □/□ + √□ + ∑ i + (□ □ / □ □).
+const emptyRows = (): Editor.types.CharRow =>
+  row([
+    glyph('x'),
+    subsup(undefined, []),
+    glyph('+'),
+    frac([], []),
+    glyph('+'),
+    root(null, []),
+    glyph('+'),
+    limits(glyph('∑'), [], []),
+    glyph('i'),
+    glyph('+'),
+    Editor.builders.matrix([row([]), row([]), row([]), row([])], 2, 2, {
+      left: glyph('('),
+      right: glyph(')'),
+    }),
+  ]);
+
+// The empty rows as MathRenderer draws them, with none of them active.
+const renderEmptyRows = (
+  fontData: FontData,
+  emptyRowPlaceholders: 'solid' | 'dashed',
+  mathStyle = Typesetter.MathStyle.Display,
+): React.ReactElement => (
+  <FontDataContext.Provider value={fontData}>
+    <MathRenderer
+      row={emptyRows()}
+      style={style}
+      fontSize={60}
+      mathStyle={mathStyle}
+      emptyRowPlaceholders={emptyRowPlaceholders}
+    />
+  </FontDataContext.Provider>
+);
+
+export const SolidEmptyRows = ({
+  fontData,
+}: FixtureProps): React.ReactElement => renderEmptyRows(fontData, 'solid');
+
+export const DashedEmptyRows = ({
+  fontData,
+}: FixtureProps): React.ReactElement => renderEmptyRows(fontData, 'dashed');
+
+export const InlineSolidEmptyRows = ({
+  fontData,
+}: FixtureProps): React.ReactElement =>
+  renderEmptyRows(fontData, 'solid', Typesetter.MathStyle.Text);
+
+// The empty rows as a focused MathEditor draws them, with the cursor in the
+// numerator, which makes its placeholder active. MathRenderer never draws an
+// active placeholder, so this typesets the scene and draws it directly.
+const renderActiveEmptyRows = (
+  fontData: FontData,
+  placeholders: 'solid' | 'dashed',
+): React.ReactElement => {
+  const context: Typesetter.Context = {
+    fontData,
+    baseFontSize: 60,
+    mathStyle: Typesetter.MathStyle.Display,
+    cramped: false,
+    renderMode: Typesetter.RenderMode.Dynamic,
+    // The fraction is the fourth node, and its numerator is its first row.
+    selection: {
+      anchor: { path: [3, 0], offset: 0 },
+      focus: { path: [3, 0], offset: 0 },
+    },
+    emptyRowPlaceholders: true,
+    operators: Object.keys(macros).filter((key) => key === macros[key]),
+  };
+  const scene = Typesetter.typeset(emptyRows(), context, {
+    showCursor: true,
+    showActivePlaceholder: true,
+  });
+  return (
+    <SceneRenderer scene={scene} style={style} placeholders={placeholders} />
+  );
+};
+
+export const ActiveSolidEmptyRows = ({
+  fontData,
+}: FixtureProps): React.ReactElement =>
+  renderActiveEmptyRows(fontData, 'solid');
+
+export const ActiveDashedEmptyRows = ({
+  fontData,
+}: FixtureProps): React.ReactElement =>
+  renderActiveEmptyRows(fontData, 'dashed');

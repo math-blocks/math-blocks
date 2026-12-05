@@ -10,7 +10,7 @@ The JavaScript in `dist/` is released under the MIT License, like the rest of
 ## Fonts
 
 The files in `subsets/` are subsets of the fonts below, renamed to
-"MathBlocks Math A" to "MathBlocks Math F". The fonts' licences require or ask
+"MathBlocks Math A" to "MathBlocks Math G". The fonts' licences require or ask
 for modified versions to be renamed. Each subset keeps its original font's
 copyright, trademark and licence entries in its `name` table.
 
@@ -22,6 +22,7 @@ copyright, trademark and licence entries in its `name` table.
 | `tex-gyre-pagella-math` | MathBlocks Math D | TeX Gyre Pagella Math 1.632 | [GUST Font License](licenses/GUST-FONT-LICENSE.txt) |
 | `tex-gyre-schola-math` | MathBlocks Math E | TeX Gyre Schola Math 1.533 | [GUST Font License](licenses/GUST-FONT-LICENSE.txt) |
 | `tex-gyre-termes-math` | MathBlocks Math F | TeX Gyre Termes Math 1.543 | [GUST Font License](licenses/GUST-FONT-LICENSE.txt) |
+| `pennstander-math` | MathBlocks Math G | Pennstander Math 0.001 (variable: `wght`, `MWGT`, `MLNT`) | [SIL Open Font License 1.1](licenses/OFL-1.1.txt) |
 
 The GUST Font License is the [LaTeX Project Public License 1.3c](licenses/LPPL-1.3c.txt)
 plus a request to rename modified versions.
@@ -48,3 +49,9 @@ plus a request to rename modified versions.
 - **TeX Gyre Termes Math:** Copyright 2012--2014 for Tex Gyre Termes Math OTF
   by B. Jackowski, P. Strzelczyk and P. Pianowski (on behalf of TeX users
   groups).
+- **Pennstander Math:** Copyright 2020 The Grandstander Project Authors
+  (https://github.com/Etcetera-Type-Co/Grandstander). Copyright 2024 Julius
+  Ross. Pennstander Math is by Julius Ross
+  (https://github.com/juliusross1/Pennstander), based on Grandstander by
+  Etcetera Type Co. (https://etceteratype.co/grandstander). It has no Reserved
+  Font Name.

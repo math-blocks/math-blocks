@@ -1,13 +1,13 @@
 import { defineConfig } from 'tsdown';
 
 // Builds every package in packages/* from src/index.ts into dist/:
-//   index.mjs + index.d.mts  (ESM)
-//   index.js  + index.d.ts   (CJS)
+//   index.js  + index.d.ts   (ESM: each package.json sets "type": "module",
+//                             and there's no CommonJS build)
 //   index.css                (packages/react only, extracted CSS modules)
 export default defineConfig({
   workspace: 'packages/*',
   entry: ['src/index.ts'],
-  format: ['esm', 'cjs'],
+  format: ['esm'],
   platform: 'neutral',
   target: 'es2018',
   // rolldown-plugin-dts generates the declarations with TypeScript 7 (the
@@ -24,6 +24,8 @@ export default defineConfig({
       'classnames',
       'fraction.js',
       /^react(-dom)?(\/|$)/,
+      // packages/react's keyboard shortcuts.
+      /^@tanstack\/(react-)?hotkeys$/,
     ],
     // Fail the build if anything from node_modules would be inlined.
     onlyBundle: [],

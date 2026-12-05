@@ -37,19 +37,19 @@ export const parens = (
     // Replaces the selection with a parens node.
     const { start, end } = SelectionUtils.getPathAndRange(selection);
 
-    const newRow = PathUtils.updateRowAtPath(row, focus.path, (node) => {
-      const beforeSelection = node.children.slice(0, start);
-      const afterSelection = node.children.slice(end);
-      const parens = b.delimited(
-        node.children.slice(start, end),
-        b.char(leftGlyphMap[char]),
-        b.char(rightGlyphMap[char]),
-      );
-      return {
-        ...node,
-        children: [...beforeSelection, parens, ...afterSelection],
-      };
-    });
+    const newRow = PathUtils.spliceRowAtPath(
+      row,
+      focus.path,
+      start,
+      end,
+      (selected) => [
+        b.delimited(
+          selected,
+          b.char(leftGlyphMap[char]),
+          b.char(rightGlyphMap[char]),
+        ),
+      ],
+    );
 
     if (newRow !== row) {
       const newFocus =
@@ -81,35 +81,37 @@ export const parens = (
       if (parentNode?.type === 'delimited') {
         const grandparentPath = focus.path.slice(0, -2);
         const grandparentIndex = focus.path[focus.path.length - 2];
+        // The delimited's contents before the cursor (for a pending left
+        // paren) or after it (for a pending right paren) move out into the
+        // row around it.
+        const inner = parentNode.children[0];
+        const beforeCursor = inner.children.slice(0, focus.offset);
+        const afterCursor = inner.children.slice(focus.offset);
+
         if (parentNode.leftDelim.pending && leftGlyphMap[char] === char) {
-          const newRow = PathUtils.updateRowAtPath(
+          const newParens: CharDelimited = {
+            ...parentNode,
+            children: [b.row(afterCursor)],
+            leftDelim: {
+              ...parentNode.leftDelim,
+              pending: false,
+            },
+          };
+          const newRow = PathUtils.spliceRowAtPath(
             row,
             grandparentPath,
-            (node) => {
-              const inner = parentNode.children[0];
-              const beforeLeftParen = inner.children.slice(0, focus.offset);
-              const afterLeftParen = inner.children.slice(focus.offset);
-              const newParens: CharDelimited = {
-                ...parentNode,
-                children: [b.row(afterLeftParen)],
-                leftDelim: {
-                  ...parentNode.leftDelim,
-                  pending: false,
-                },
-              };
-              return {
-                ...node,
-                children: [
-                  ...beforeLeftParen,
-                  newParens,
-                  ...node.children.slice(1),
-                ],
-              };
-            },
+            grandparentIndex,
+            grandparentIndex + 1,
+            () => [...beforeCursor, newParens],
           );
 
+          // Moves the cursor to the start of the delimited's contents.
           const newFocus = {
-            path: [...grandparentPath, focus.offset, 0],
+            path: [
+              ...grandparentPath,
+              grandparentIndex + beforeCursor.length,
+              0,
+            ],
             offset: 0,
           };
 
@@ -120,34 +122,25 @@ export const parens = (
           };
         }
         if (parentNode.rightDelim.pending && rightGlyphMap[char] === char) {
-          const newRow = PathUtils.updateRowAtPath(
+          const newParens: CharDelimited = {
+            ...parentNode,
+            children: [b.row(beforeCursor)],
+            rightDelim: {
+              ...parentNode.rightDelim,
+              pending: false,
+            },
+          };
+          const newRow = PathUtils.spliceRowAtPath(
             row,
             grandparentPath,
-            (node) => {
-              const inner = parentNode.children[0];
-              const beforeRightParen = inner.children.slice(0, focus.offset);
-              const afterRightParen = inner.children.slice(focus.offset);
-              const newParens: CharDelimited = {
-                ...parentNode,
-                children: [b.row(beforeRightParen)],
-                rightDelim: {
-                  ...parentNode.rightDelim,
-                  pending: false,
-                },
-              };
-              return {
-                ...node,
-                children: [
-                  ...node.children.slice(0, -1),
-                  newParens,
-                  ...afterRightParen,
-                ],
-              };
-            },
+            grandparentIndex,
+            grandparentIndex + 1,
+            () => [newParens, ...afterCursor],
           );
 
+          // Moves the cursor to just after the delimited.
           const newFocus = {
-            path: [...grandparentPath],
+            path: grandparentPath,
             offset: grandparentIndex + 1,
           };
 
@@ -160,22 +153,26 @@ export const parens = (
       }
     }
 
-    const newRow = PathUtils.updateRowAtPath(row, focus.path, (node) => {
-      const beforeSelection = node.children.slice(0, focus.offset);
-      const afterSelection = node.children.slice(focus.offset);
-      const parens = b.delimited(
-        rightGlyphMap[char] === char ? beforeSelection : afterSelection,
-        b.char(leftGlyphMap[char], rightGlyphMap[char] === char),
-        b.char(rightGlyphMap[char], leftGlyphMap[char] === char),
-      );
-      return {
-        ...node,
-        children:
-          rightGlyphMap[char] === char
-            ? [parens, ...afterSelection]
-            : [...beforeSelection, parens],
-      };
-    });
+    // A closing paren wraps everything before the cursor, with a pending
+    // opening paren. An opening paren wraps everything after it, with a
+    // pending closing paren.
+    const isRight = rightGlyphMap[char] === char;
+    const [start, end] = isRight
+      ? [0, focus.offset]
+      : [focus.offset, focusRow.children.length];
+    const newRow = PathUtils.spliceRowAtPath(
+      row,
+      focus.path,
+      start,
+      end,
+      (wrapped) => [
+        b.delimited(
+          wrapped,
+          b.char(leftGlyphMap[char], isRight),
+          b.char(rightGlyphMap[char], leftGlyphMap[char] === char),
+        ),
+      ],
+    );
 
     if (newRow !== row) {
       const newFocus =

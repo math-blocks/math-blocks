@@ -49,7 +49,7 @@ describe('insertChar', () => {
     // Arrange
     const state: State = {
       row: b.row([b.char('x'), b.char('y'), b.char('z')]),
-      selection: SelectionUtils.makeSelection2([], 1, [], 2),
+      selection: SelectionUtils.makeRangeSelection([], 1, [], 2),
       selecting: false,
     };
     const action: Action = { type: 'InsertChar', char: '+' };
@@ -67,7 +67,7 @@ describe('insertChar', () => {
     // Arrange
     const state: State = {
       row: b.row([b.char('x'), b.char('y'), b.char('z')]),
-      selection: SelectionUtils.makeSelection2([], 1, [], 2),
+      selection: SelectionUtils.makeRangeSelection([], 1, [], 2),
       selecting: false,
     };
     const action: Action = { type: 'InsertChar', char: '+' };

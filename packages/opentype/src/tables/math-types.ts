@@ -1,9 +1,18 @@
 // FWORD - int16 that describes a quantity in font design units
 // UFWORD - uint16 that describes a quantity in font design units
+import type { DeltaSetIndex } from './item-variation-store';
 
 export type MathValueRecord = {
   readonly value: number; // FWORD
   readonly deviceOffset: number; // Offset16
+  /**
+   * In a variable font, where the value's deltas are in `GDEF`'s item
+   * variation store: the indices from the VariationIndex table that
+   * `deviceOffset` points to. Missing when the value doesn't vary, or when
+   * `deviceOffset` points to a classic Device table, which only adjusts
+   * values for particular pixel sizes and is ignored.
+   */
+  readonly variationIndex?: DeltaSetIndex;
 };
 
 export type MathConstants = {
@@ -100,4 +109,22 @@ export type MathVariants = {
   readonly getHorizGlyphConstruction: (
     glyphID: number,
   ) => GlyphConstruction | null;
+};
+
+/**
+ * Kerning for one corner of a glyph. `kernValues` has one more entry than
+ * `correctionHeights`: `kernValues[i]` applies below `correctionHeights[i]`
+ * and above the height before it, and the last applies above the highest.
+ */
+export type MathKern = {
+  readonly correctionHeights: readonly MathValueRecord[];
+  readonly kernValues: readonly MathValueRecord[];
+};
+
+/** A glyph's kerning at each of its four corners, where the font gives it. */
+export type MathKernInfo = {
+  readonly topRight: MathKern | null;
+  readonly topLeft: MathKern | null;
+  readonly bottomRight: MathKern | null;
+  readonly bottomLeft: MathKern | null;
 };

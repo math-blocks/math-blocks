@@ -1,6 +1,6 @@
 // A consumer of the published packages. check.mjs links each package into
 // ./node_modules, so these resolve through each package's "exports" to its
-// built dist/index.d.mts, as they would for a project that installs them.
+// built dist/index.d.ts, as they would for a project that installs them.
 // The .mts extension keeps this an ES module whatever the nearest package.json
 // says.
 export * as Core from '@math-blocks/core';

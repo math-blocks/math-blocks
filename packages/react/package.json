@@ -1,6 +1,7 @@
 {
     "name": "@math-blocks/react",
-    "version": "0.2.0",
+    "version": "0.3.0",
+    "description": "React components for rendering and editing math",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/math-blocks/math-blocks.git",
@@ -8,19 +9,13 @@
     },
     "bugs": "https://github.com/math-blocks/math-blocks/issues",
     "homepage": "https://github.com/math-blocks/math-blocks/tree/main/packages/react#readme",
+    "type": "module",
     "main": "./dist/index.js",
-    "module": "./dist/index.mjs",
     "types": "./dist/index.d.ts",
     "exports": {
         ".": {
-            "import": {
-                "types": "./dist/index.d.mts",
-                "default": "./dist/index.mjs"
-            },
-            "require": {
-                "types": "./dist/index.d.ts",
-                "default": "./dist/index.js"
-            }
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
         },
         "./index.css": "./dist/index.css",
         "./package.json": "./package.json"
@@ -38,7 +33,10 @@
         "@math-blocks/semantic": "workspace:^",
         "@math-blocks/tex": "workspace:^",
         "@math-blocks/typesetter": "workspace:^",
-        "classnames": "^2.3.1"
+        "@tanstack/hotkeys": "0.33.1",
+        "@tanstack/react-hotkeys": "0.27.2",
+        "classnames": "^2.3.1",
+        "style-observer": "0.1.2"
     },
     "peerDependencies": {
         "react": "^18.0.0"

@@ -26,6 +26,9 @@ export type Group = {
   // the bounding box of the group in `findIntersections`.
   readonly bounds: types.Dim;
   readonly children: readonly Node[];
+  // Dims the whole group, as for a pending delimiter built from a glyph
+  // assembly.
+  readonly pending?: boolean;
 } & Common;
 
 export type Glyph = {
@@ -63,6 +66,11 @@ export type Rect = {
   readonly fill?: string;
   readonly stroke?: string;
   readonly flag?: 'start' | 'end';
+  // Set on the placeholder drawn in an empty row (see the typesetter Context's
+  // emptyRowPlaceholders). It's 'active' in the row the cursor is in, when
+  // the active placeholder is shown, and 'idle' otherwise. The renderer picks
+  // how to draw it, so the rect has no fill or stroke of its own.
+  readonly placeholder?: 'idle' | 'active';
 } & Common;
 
 export type Node = Group | Glyph | InterpolatedGlyph | Line | Rect;
@@ -120,6 +128,21 @@ const processInterpolatedGlyph = (
   };
 };
 
+/**
+ * Where the cursor is, in the scene's coordinates (the same ones as its
+ * layers, with y pointing down from the top of the scene).
+ *
+ * For a collapsed selection it's the caret. For a selection that spans some
+ * nodes it's a caret-sized box at the selection's focus, the end that moves
+ * when the selection is extended, so that it can be scrolled into view.
+ */
+export type CursorBox = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
+
 export type LayoutCursor = {
   readonly parent: number;
   readonly prev: number;
@@ -129,10 +152,85 @@ export type LayoutCursor = {
 
 const CURSOR_WIDTH = 1;
 
+// The cursor in an empty row with a placeholder is drawn inside the
+// placeholder, near its left edge, and is shorter than the placeholder, so
+// that it doesn't touch its outline. These are the gaps between the cursor and
+// the placeholder's edges, as fractions of its width and height, with
+// minimums in pixels for small placeholders, e.g. in a subscript.
+const PLACEHOLDER_CURSOR_INSET_X = 0.15;
+const PLACEHOLDER_CURSOR_MIN_INSET_X = 3;
+const PLACEHOLDER_CURSOR_INSET_Y = 0.12;
+const PLACEHOLDER_CURSOR_MIN_INSET_Y = 2;
+
+type Box = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+// The cursor inside the placeholder `rect`.
+const getPlaceholderCursor = (rect: Box): Box => {
+  const insetX = Math.max(
+    PLACEHOLDER_CURSOR_MIN_INSET_X,
+    rect.width * PLACEHOLDER_CURSOR_INSET_X,
+  );
+  const insetY = Math.max(
+    PLACEHOLDER_CURSOR_MIN_INSET_Y,
+    rect.height * PLACEHOLDER_CURSOR_INSET_Y,
+  );
+  return {
+    x: rect.x + insetX - CURSOR_WIDTH / 2,
+    y: rect.y + insetY,
+    width: CURSOR_WIDTH,
+    height: rect.height - 2 * insetY,
+  };
+};
+
+type PlaceholderBox = types.HBox & {
+  readonly emptyRowPlaceholder: types.EmptyRowPlaceholder;
+};
+
+const isPlaceholderBox = (node: types.Node): node is PlaceholderBox =>
+  node.type === 'HBox' && node.emptyRowPlaceholder !== undefined;
+
+// Returns the selection highlight for a row whose `selected` nodes follow its
+// `left` nodes. It's one rectangle covering all of the selected nodes, in the
+// row's coordinates with its origin on the baseline. It's never shorter than
+// the cursor, which spans `ascent` above the baseline and `cursorHeight` in
+// all, so that short content, e.g. a '-', still gets a full-height highlight.
+// It's filled with `color`.
+const makeSelectionRect = (
+  left: readonly types.Node[],
+  selected: readonly types.Node[],
+  ascent: number,
+  cursorHeight: number,
+  color: string,
+): Rect => {
+  // `getHeight` and `getDepth` include each node's shift, e.g. the
+  // axis-height shift of a fraction.
+  const top = Math.min(
+    -ascent,
+    ...selected.map((node) => -Layout.getHeight(node)),
+  );
+  const bottom = Math.max(
+    cursorHeight - ascent,
+    ...selected.map((node) => Layout.getDepth(node)),
+  );
+  return {
+    type: 'rect',
+    x: Layout.hlistWidth(left),
+    y: top,
+    width: Layout.hlistWidth(selected),
+    height: bottom - top,
+    fill: color,
+    stroke: 'none',
+    style: {},
+  };
+};
+
 const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   const pen = { x: 0, y: 0 };
-
-  const selectionBoxes: Rect[] = [];
 
   const children: Node[] = [];
 
@@ -147,8 +245,19 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   // This assumes that parenMetrics.height < font.head.unitsPerEm
   const overshoot = (font.head.unitsPerEm - parenMetrics.height) / 2;
 
+  // The cursor spans `ascent` above the baseline and `cursorHeight` in all. A
+  // glyph stroke makes glyphs taller by half the stroke at the top and at the
+  // bottom, so the cursor grows by the same amount.
+  const stroke = context.glyphStrokeWidth * fontSize;
   const ascent =
-    ((parenMetrics.bearingY + overshoot) * fontSize) / font.head.unitsPerEm;
+    ((parenMetrics.bearingY + overshoot) * fontSize) / font.head.unitsPerEm +
+    stroke / 2;
+  const cursorHeight = fontSize + stroke;
+  // Cancel lines are rules, as thick as a fraction bar: the font's rule
+  // thickness, plus the glyph stroke to match the stroked glyphs they cross.
+  // See Layout.ruleThickness.
+  const cancelThickness =
+    fontSize * font.math.constants.fractionRuleThickness + stroke;
 
   const debugStyle = {
     fill: 'none',
@@ -179,8 +288,38 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
     sections.push(box.content.right);
   }
 
+  // Records where the cursor is, or the selection's focus. It's recorded on
+  // the content layer, whether or not the cursor is drawn, so that the editor
+  // can scroll to it.
+  const recordCursor = (x: number): void => {
+    context.cursor?.record({
+      x: context.origin.x + x - CURSOR_WIDTH / 2,
+      y: context.origin.y + pen.y - ascent,
+      width: CURSOR_WIDTH,
+      height: cursorHeight,
+    });
+  };
+
+  // Whether the cursor is in an empty row with a placeholder. The cursor is
+  // then drawn inside the placeholder, on the content layer, so that it's in
+  // front of the placeholder's fill.
+  const cursorInPlaceholder =
+    box.content.type === 'cursor' &&
+    !context.inSelection &&
+    sections.some((section) => section.some(isPlaceholderBox));
+
   sections.forEach((section, index) => {
-    const isSelection = hasSelection && index === 1;
+    if (layer === 'content' && !context.inSelection && !cursorInPlaceholder) {
+      if (box.content.type === 'cursor' && index === 1) {
+        recordCursor(pen.x);
+      } else if (hasSelection) {
+        // The selection is sections[1]. Its focus is at its start or its end.
+        const focusIndex = context.selectionFocus === 'start' ? 1 : 2;
+        if (index === focusIndex) {
+          recordCursor(pen.x);
+        }
+      }
+    }
 
     // There should only be two sections max.  If there are two sections
     // then we should draw a cursor in between the two of them.
@@ -188,6 +327,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
       index === 1 &&
       !hasSelection &&
       !context.inSelection &&
+      !cursorInPlaceholder &&
       context.showCursor &&
       layer === 'selection'
     ) {
@@ -197,7 +337,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
         x: pen.x - CURSOR_WIDTH / 2,
         y: pen.y - ascent,
         width: CURSOR_WIDTH,
-        height: fontSize,
+        height: cursorHeight,
         style: {},
         className: 'blink',
         // We give the cursor rect a unique key whenever we re-render
@@ -221,7 +361,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
           y1: cancelRegion.yMax,
           x2: cancelRegion.xMax,
           y2: cancelRegion.yMin,
-          thickness: 5,
+          thickness: cancelThickness,
           style: {},
         });
         cancelRegion = null;
@@ -232,7 +372,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
         const yMin = -Math.max(Layout.getHeight(node), ascent);
         const height = Math.max(
           Layout.getHeight(node) + Layout.getDepth(node),
-          fontSize,
+          cursorHeight,
         );
         const yMax = yMin + height;
 
@@ -250,28 +390,72 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
         }
       }
 
-      if (isSelection && layer === 'selection') {
-        const yMin = -Math.max(Layout.getHeight(node), ascent);
-
-        const height = Math.max(
-          Layout.getHeight(node) + Layout.getDepth(node),
-          fontSize,
-        );
-
-        // Draw the cursor.
-        selectionBoxes.push({
-          type: 'rect',
-          x: pen.x,
-          y: yMin,
-          width: Layout.getWidth(node),
-          height: height,
-          style: {},
-        });
-      }
-
       const advance = Layout.getWidth(node);
       const height = Layout.getHeight(node);
       const depth = Layout.getDepth(node);
+
+      if (isPlaceholderBox(node)) {
+        const { margin } = node.emptyRowPlaceholder;
+        const rect: Box = {
+          x: pen.x + margin,
+          y: pen.y + node.shift - node.height,
+          width: advance - 2 * margin,
+          height: node.height + node.depth,
+        };
+        const cursor = cursorInPlaceholder ? getPlaceholderCursor(rect) : null;
+        if (layer === 'content') {
+          children.push({
+            type: 'rect',
+            ...rect,
+            placeholder:
+              cursor && context.showActivePlaceholder ? 'active' : 'idle',
+            style: {},
+          });
+          if (cursor) {
+            context.cursor?.record({
+              ...cursor,
+              x: context.origin.x + cursor.x,
+              y: context.origin.y + cursor.y,
+            });
+            if (context.showCursor) {
+              children.push({
+                type: 'rect',
+                ...cursor,
+                style: {},
+                className: 'blink',
+                // See the cursor drawn on the selection layer.
+                key: Math.random().toString(),
+              });
+            }
+          }
+        }
+        if (layer === 'debug') {
+          children.push({
+            type: 'rect',
+            x: pen.x,
+            y: pen.y - height,
+            width: advance,
+            height: depth + height,
+            style: debugStyle,
+          });
+        }
+        if (layer === 'hitboxes') {
+          // A click anywhere in the placeholder's box, from the top of the
+          // row to its bottom, puts the cursor at the start of the row, as a
+          // click on the padding at the start of a numerator does.
+          children.push({
+            type: 'rect',
+            flag: 'start',
+            x: pen.x,
+            y: pen.y - box.height,
+            width: advance,
+            height: box.depth + box.height,
+            style: debugStyle,
+          });
+        }
+        pen.x += advance;
+        return;
+      }
 
       switch (node.type) {
         case 'HBox':
@@ -416,28 +600,34 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   // it narrows `cancelRegion` to `null` here. Widen it again.
   const lastCancelRegion = cancelRegion as CancelRegion | null;
   if (lastCancelRegion !== null && layer === 'content') {
-    const thickness = fontSize * font.math.constants.fractionRuleThickness;
     children.push({
       type: 'line',
       x1: lastCancelRegion.xMin,
       y1: lastCancelRegion.yMax,
       x2: lastCancelRegion.xMax,
       y2: lastCancelRegion.yMin,
-      thickness: thickness,
+      thickness: cancelThickness,
       style: {},
     });
     cancelRegion = null;
   }
 
-  // Draw the selection.
-  if (layer === 'selection') {
-    for (const selectionBox of selectionBoxes) {
-      children.unshift({
-        ...selectionBox,
-        fill: 'Highlight',
-        stroke: 'none',
-      });
-    }
+  // Draw the selection behind the content of this row, as one rectangle.
+  if (
+    hasSelection &&
+    layer === 'selection' &&
+    box.content.type === 'selection'
+  ) {
+    const { left, selection } = box.content;
+    children.unshift(
+      makeSelectionRect(
+        left,
+        selection,
+        ascent,
+        cursorHeight,
+        context.selectionColor,
+      ),
+    );
   }
 
   return {
@@ -631,18 +821,42 @@ const processVBox = (box: types.VBox, loc: Point, context: Context): Group => {
           }
         : {},
     id: box.id,
+    pending: box.pending,
   };
 };
 
 type Options = {
   readonly showCursor?: boolean;
+  // The color a selection is highlighted with. Defaults to the system's
+  // Highlight color.
+  readonly selectionColor?: string;
   readonly debug?: boolean;
+  // Which end of a selection that spans some nodes is its focus. Defaults to
+  // 'end'.
+  readonly selectionFocus?: 'start' | 'end';
+  // The width of the stroke around each glyph's outline, as a fraction of the
+  // em, which makes the cursor taller. See the typesetter Context's
+  // glyphStrokeWidth. Defaults to 0.
+  readonly glyphStrokeWidth?: number;
+  // Whether the placeholder in the empty row the cursor is in is drawn as
+  // active (see Rect's placeholder). Defaults to showCursor.
+  readonly showActivePlaceholder?: boolean;
 };
 
 type Context = {
   readonly fontData: FontData;
+  // See Options.
+  readonly glyphStrokeWidth: number;
   readonly showCursor: boolean;
+  readonly showActivePlaceholder: boolean;
+  readonly selectionColor: string;
   readonly inSelection: boolean;
+  readonly selectionFocus: 'start' | 'end';
+  // The position of the current box's origin in the scene. Groups are
+  // positioned within their parent, so this adds up their positions.
+  readonly origin: Point;
+  // Collects the position of the cursor, on the selection layer.
+  readonly cursor?: { readonly record: (box: CursorBox) => void };
   // When computing "hitboxes", only Groups and Rect and returned.  Groups
   // remain unchanged from other layers, but Rects and the bounding boxes of
   // Glyphs and horizontal Kerns.
@@ -654,11 +868,15 @@ const _processBox = (
   loc: Point,
   context: Context,
 ): Group => {
+  const boxContext: Context = {
+    ...context,
+    origin: { x: context.origin.x + loc.x, y: context.origin.y + loc.y },
+  };
   switch (box.type) {
     case 'HBox':
-      return processHBox(box, loc, context);
+      return processHBox(box, loc, boxContext);
     case 'VBox':
-      return processVBox(box, loc, context);
+      return processVBox(box, loc, boxContext);
   }
 };
 
@@ -670,7 +888,57 @@ export type Scene = {
   readonly selection: Group;
   readonly hitboxes: Group;
   readonly debug: Group;
+  // Where the cursor, or the focus of the selection, is. It's null when the
+  // scene was typeset without a selection.
+  readonly cursor: CursorBox | null;
 };
+
+// Returns true if `box` or a box inside it has a selection to highlight, or a
+// cursor to draw when `showCursor` is set.
+const hasSelectionOrCursor = (
+  box: types.HBox | types.VBox,
+  showCursor: boolean,
+): boolean => {
+  if (box.type === 'VBox') {
+    return box.content.some(
+      (node) =>
+        (node.type === 'HBox' || node.type === 'VBox') &&
+        hasSelectionOrCursor(node, showCursor),
+    );
+  }
+  const { content } = box;
+  switch (content.type) {
+    case 'selection':
+      return true;
+    case 'cursor':
+      if (showCursor) {
+        return true;
+      }
+      return [...content.left, ...content.right].some(
+        (node) =>
+          (node.type === 'HBox' || node.type === 'VBox') &&
+          hasSelectionOrCursor(node, showCursor),
+      );
+    case 'static':
+      return content.nodes.some(
+        (node) =>
+          (node.type === 'HBox' || node.type === 'VBox') &&
+          hasSelectionOrCursor(node, showCursor),
+      );
+    default:
+      throw new UnreachableCaseError(content);
+  }
+};
+
+const emptyGroup = (box: types.HBox, loc: Point): Group => ({
+  type: 'group',
+  x: loc.x,
+  y: loc.y,
+  bounds: box,
+  children: [],
+  style: {},
+  id: box.id,
+});
 
 export const processBox = (
   box: types.HBox,
@@ -680,15 +948,33 @@ export const processBox = (
   const loc = { x: 0, y: Layout.getHeight(box) };
   const context: Context = {
     showCursor: !!options.showCursor,
+    showActivePlaceholder:
+      options.showActivePlaceholder ?? !!options.showCursor,
+    selectionColor: options.selectionColor ?? 'Highlight',
     inSelection: false,
+    selectionFocus: options.selectionFocus ?? 'end',
+    glyphStrokeWidth: options.glyphStrokeWidth ?? 0,
+    origin: { x: 0, y: 0 },
     fontData: fontData,
     layer: 'content',
   };
-  const contentLayer = _processBox(box, loc, context);
-  const selectionLayer = _processBox(box, loc, {
+  let cursor: CursorBox | null = null;
+  // The cursor's position is recorded while building the content layer, which
+  // is always built, unlike the selection layer.
+  const contentLayer = _processBox(box, loc, {
     ...context,
-    layer: 'selection',
+    cursor: {
+      record: (box) => {
+        cursor = box;
+      },
+    },
   });
+  // The selection layer only holds the selection highlight and the cursor.
+  // When there's neither, it would be an empty copy of the content's groups,
+  // so leave it empty instead.
+  const selectionLayer = hasSelectionOrCursor(box, context.showCursor)
+    ? _processBox(box, loc, { ...context, layer: 'selection' })
+    : emptyGroup(box, loc);
   const debugLayer = _processBox(box, loc, { ...context, layer: 'debug' });
   const hitboxes = _processBox(box, loc, { ...context, layer: 'hitboxes' });
 
@@ -699,6 +985,7 @@ export const processBox = (
     selection: selectionLayer,
     debug: debugLayer,
     hitboxes: hitboxes,
+    cursor: cursor,
   };
 
   return scene;
