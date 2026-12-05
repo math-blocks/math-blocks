@@ -13,14 +13,17 @@ import { useFont } from '../shared/fonts';
 import DemoPage, { DemoContent } from '../components/demo-page';
 import pageStyles from '../components/demo-page.module.css';
 
+import ExamplesMenu from './examples-menu';
+import { EXAMPLE_GROUPS } from './examples';
+import type { Example } from './examples';
+import { solve } from './solve';
+import type { Action } from './solve';
 import Substeps from './substeps';
 import styles from './solver-page.module.css';
 
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
 
-// const initialInput = Tex.parse('x^2 + 5x + 6 = 0');
-// const initialInput = Tex.parse('2x + 3y \u2212 7 = x \u2212 y + 1');
-const initialInput = Tex.parse('3x \u2212 y = 6, x + 2y = \u22121');
+const initialInput = Tex.parse(EXAMPLE_GROUPS[0].examples[0].tex);
 
 const safeParse = (input: Editor.types.CharRow): Semantic.types.Node | null => {
   try {
@@ -35,122 +38,67 @@ const safeParse = (input: Editor.types.CharRow): Semantic.types.Node | null => {
 // - use the colorMap option to highlight related nodes between steps
 //   e.g. 2(x + y) -> 2x + 2y the 2s would be the same color, etc.
 
+// The examples by their problems as TeX, as Tex.print writes them. The math
+// field's row is compared with them as TeX, so that an example the user has
+// typed out counts too.
+const examplesByTex = new Map(
+  EXAMPLE_GROUPS.flatMap((group) => group.examples).map((example) => [
+    Tex.print(Tex.parse(example.tex)),
+    example,
+  ]),
+);
+
 const SolverPage: React.FunctionComponent = () => {
+  // The row the math field starts from, which an example replaces.
+  const [editorRow, setEditorRow] = React.useState(initialInput);
   const [input, setInput] = React.useState(initialInput);
   const [answer, setAnswer] = React.useState<Editor.types.CharRow | null>(null);
   const [step, setStep] = React.useState<Solver.Step | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [action, setAction] = React.useState<Solver.Problem['type']>(
-    'SolveSystemOfEquations',
-  );
+  const [action, setAction] = React.useState<Action>('SolveSystemOfEquations');
 
   const ast = React.useMemo(() => safeParse(input), [input]);
+  const currentExample = React.useMemo(
+    () => examplesByTex.get(Tex.print(input)) ?? null,
+    [input],
+  );
 
-  const handleGo = React.useCallback(() => {
-    if (!ast) {
-      setError("Couldn't parse input");
-      return;
-    }
-    switch (action) {
-      case 'Factor': {
-        if (ast.type !== 'Add') {
-          setError('ast is not an Add node');
-          return;
-        }
-        const problem: Solver.Problem = {
-          type: 'Factor',
-          expression: ast,
-        };
-        const result = Solver.solveProblem(problem);
-        if (result) {
-          setAnswer(Editor.print(result.answer));
-          setStep(result.steps[0]);
-          setError(null);
-        } else {
-          setError('Expression could not be factored');
-        }
-        break;
+  const showResult = React.useCallback(
+    (node: Semantic.types.Node | null, problemAction: Action) => {
+      if (!node) {
+        setError("Couldn't parse input");
+        return;
       }
-      case 'SimplifyExpression': {
-        if (!Semantic.util.isNumeric(ast)) {
-          setError('ast is not a NumericNode');
-          return;
-        }
-        const problem: Solver.Problem = {
-          type: 'SimplifyExpression',
-          expression: ast,
-        };
-        const result = Solver.solveProblem(problem);
-        if (!result) {
-          setError('no solution found');
-          return;
-        }
-        setAnswer(Editor.print(result.answer));
-        setStep(result.steps[0]);
-        setError(null);
-        break;
+      const result = solve(node, problemAction);
+      if (result.kind === 'error') {
+        setError(result.error);
+        return;
       }
-      case 'SolveLinearRelation': {
-        if (!Semantic.util.isNumericRelation(ast)) {
-          setError("can't solve something that isn't an relation");
-          return;
-        }
-        const problem: Solver.Problem = {
-          type: 'SolveLinearRelation',
-          relation: ast,
-          variable: Semantic.builders.identifier('x'),
-        };
-        const result = Solver.solveProblem(problem);
-        if (!result) {
-          setError('no solution found');
-          return;
-        }
-        setAnswer(Editor.print(result.answer));
-        setStep(result.steps[0]);
-        setError(null);
-        break;
-      }
-      case 'SolveQuadraticEquation': {
-        if (ast.type !== 'Equals') {
-          setError("can't solve something that isn't an equation");
-          return;
-        }
-        const problem: Solver.Problem = {
-          type: 'SolveQuadraticEquation',
-          relation: ast,
-          variable: Semantic.builders.identifier('x'),
-        };
-        const result = Solver.solveProblem(problem);
-        if (!result) {
-          setError('no solution found');
-          return;
-        }
-        setAnswer(Editor.print(result.answer));
-        setStep(result.steps[0]);
-        setError(null);
-        break;
-      }
-      case 'SolveSystemOfEquations': {
-        if (ast.type !== 'Sequence') {
-          setError("can't solve something that isn't a sequence");
-          return;
-        }
-        const problem: Solver.Problem = {
-          type: 'SolveSystemOfEquations',
-          equations: ast,
-        };
-        const result = Solver.solveProblem(problem);
-        if (!result) {
-          setError('no solution found');
-          return;
-        }
-        setAnswer(Editor.print(result.answer));
-        setStep(result.steps[0]);
-        setError(null);
-        break;
-      }
-    }
-  }, [action, ast]);
+      setAnswer(Editor.print(result.answer));
+      setStep(result.step);
+      setError(null);
+    },
+    [],
+  );
+
+  const handleGo = React.useCallback(
+    () => showResult(ast, action),
+    [action, ast, showResult],
+  );
+
+  // Picking an example fills the math field with it and solves it.
+  const handleExample = React.useCallback(
+    (example: Example) => {
+      // A new row each time, so that the field starts again from the example
+      // even when it was picked last time too and has been edited since.
+      const row = Tex.parse(example.tex);
+      setEditorRow(row);
+      setInput(row);
+      setAction(example.action);
+      showResult(safeParse(row), example.action);
+    },
+    [showResult],
+  );
 
   const fontData = useFont('stix-two-math');
 
@@ -194,24 +142,33 @@ const SolverPage: React.FunctionComponent = () => {
           }
         >
           <section className={pageStyles.panel} aria-labelledby="problem-title">
-            <h3 id="problem-title" className={pageStyles.kicker}>
-              Problem
-            </h3>
-            <MathEditor
-              readonly={false}
-              row={initialInput}
-              onChange={(state) => setInput(state.row)}
-              className={styles.editor}
-              fontSize={28}
-            />
+            <div className={styles.problem}>
+              <h3
+                id="problem-title"
+                className={`${pageStyles.kicker} ${styles.problemTitle}`}
+              >
+                Problem
+              </h3>
+              <MathEditor
+                readonly={false}
+                row={editorRow}
+                onChange={(state) => setInput(state.row)}
+                className={styles.editor}
+                fontSize={28}
+              />
+              <ExamplesMenu
+                groups={EXAMPLE_GROUPS}
+                current={currentExample}
+                onSelect={handleExample}
+                className={styles.examples}
+              />
+            </div>
             <div className={styles.controls}>
               <select
                 className={pageStyles.select}
                 aria-label="Problem type"
                 value={action}
-                onChange={(event) =>
-                  setAction(event.target.value as Solver.Problem['type'])
-                }
+                onChange={(event) => setAction(event.target.value as Action)}
               >
                 <option value="Factor">Factor</option>
                 <option value="SimplifyExpression">Simplify expression</option>
