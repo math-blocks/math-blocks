@@ -272,9 +272,50 @@ function factorTrinomial(node: types.Add, terms: readonly Term[]): Step | void {
   return {
     message: 'factor quadratic', // TODO: include variable in message
     before: node,
-    after,
+    after: factorEachFactor(after as types.Mul, substeps),
     substeps,
   };
+}
+
+// Factors each factor of `product` that factors further, such as x^2 - 1 in
+// (x^2 - 1)(x^2 - 4).  The substeps of each factor are pushed to `substeps`,
+// with the whole product as their `before` and `after`.  Returns the fully
+// factored product.
+function factorEachFactor(product: types.Mul, substeps: Step[]): types.Node {
+  let factors: readonly types.Node[] = product.args;
+  let current: types.Node = product;
+
+  // Copy the factors since the loop replaces them as it goes.
+  for (const factor of [...product.args]) {
+    if (factor.type !== 'Add') {
+      continue;
+    }
+    const step = factorQuadratic(factor);
+    if (!step) {
+      continue;
+    }
+
+    // `factor` occupies factors[start, start + count).  Each substep replaces
+    // them with the factors of its own `after`.
+    const start = factors.indexOf(factor);
+    let count = 1;
+    for (const substep of step.substeps) {
+      const replacement =
+        substep.after.type === 'Mul' ? substep.after.args : [substep.after];
+      factors = [
+        ...factors.slice(0, start),
+        ...replacement,
+        ...factors.slice(start + count),
+      ];
+      count = replacement.length;
+
+      const after = builders.mul(factors, true);
+      substeps.push({ ...substep, before: current, after });
+      current = after;
+    }
+  }
+
+  return current;
 }
 
 // Returns the square root of a term with a positive coefficient, e.g. 2x for

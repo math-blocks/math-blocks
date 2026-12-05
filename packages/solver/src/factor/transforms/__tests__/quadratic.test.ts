@@ -389,6 +389,153 @@ describe('quadratic', () => {
     `);
   });
 
+  test('x^4-5x^2+4', () => {
+    const poly = parsePolynomial('x^4-5x^2+4');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "x^{4}-5x^{2}+4",
+        "x^{4}-x^{2}-4x^{2}+4",
+        "x^{2}(x^{2}-1)-4x^{2}+4",
+        "x^{2}(x^{2}-1)-4(x^{2}-1)",
+        "(x^{2}-4)(x^{2}-1)",
+        "(x^{2}-2^{2})(x^{2}-1)",
+        "(x+2)(x-2)(x^{2}-1)",
+        "(x+2)(x-2)(x^{2}-1^{2})",
+        "(x+2)(x-2)(x+1)(x-1)",
+      ]
+    `);
+  });
+
+  test('2x^4-10x^2+8', () => {
+    const poly = parsePolynomial('2x^4-10x^2+8');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "2x^{4}-10x^{2}+8",
+        "2(x^{4}-5x^{2}+4)",
+        "2(x^{4}-x^{2}-4x^{2}+4)",
+        "2(x^{2}(x^{2}-1)-4x^{2}+4)",
+        "2(x^{2}(x^{2}-1)-4(x^{2}-1))",
+        "2(x^{2}-4)(x^{2}-1)",
+        "2(x^{2}-2^{2})(x^{2}-1)",
+        "2(x+2)(x-2)(x^{2}-1)",
+        "2(x+2)(x-2)(x^{2}-1^{2})",
+        "2(x+2)(x-2)(x+1)(x-1)",
+      ]
+    `);
+  });
+
+  test('4x^4-37x^2+9', () => {
+    const poly = parsePolynomial('4x^4-37x^2+9');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "4x^{4}-37x^{2}+9",
+        "4x^{4}-x^{2}-36x^{2}+9",
+        "x^{2}(4x^{2}-1)-36x^{2}+9",
+        "x^{2}(4x^{2}-1)-9(4x^{2}-1)",
+        "(x^{2}-9)(4x^{2}-1)",
+        "(x^{2}-3^{2})(4x^{2}-1)",
+        "(x+3)(x-3)(4x^{2}-1)",
+        "(x+3)(x-3)((2x)^{2}-1^{2})",
+        "(x+3)(x-3)(2x+1)(2x-1)",
+      ]
+    `);
+  });
+
+  test('x^4-13x^2+36', () => {
+    const poly = parsePolynomial('x^4-13x^2+36');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "x^{4}-13x^{2}+36",
+        "x^{4}-4x^{2}-9x^{2}+36",
+        "x^{2}(x^{2}-4)-9x^{2}+36",
+        "x^{2}(x^{2}-4)-9(x^{2}-4)",
+        "(x^{2}-9)(x^{2}-4)",
+        "(x^{2}-3^{2})(x^{2}-4)",
+        "(x+3)(x-3)(x^{2}-4)",
+        "(x+3)(x-3)(x^{2}-2^{2})",
+        "(x+3)(x-3)(x+2)(x-2)",
+      ]
+    `);
+  });
+
+  test('x^4+3x^2-4', () => {
+    const poly = parsePolynomial('x^4+3x^2-4');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "x^{4}+3x^{2}-4",
+        "x^{4}+4x^{2}-x^{2}-4",
+        "x^{2}(x^{2}+4)-x^{2}-4",
+        "x^{2}(x^{2}+4)-(x^{2}+4)",
+        "(x^{2}-1)(x^{2}+4)",
+        "(x^{2}-1^{2})(x^{2}+4)",
+        "(x+1)(x-1)(x^{2}+4)",
+      ]
+    `);
+  });
+
+  test('x^4-7x^2+12', () => {
+    const poly = parsePolynomial('x^4-7x^2+12');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "x^{4}-7x^{2}+12",
+        "x^{4}-3x^{2}-4x^{2}+12",
+        "x^{2}(x^{2}-3)-4x^{2}+12",
+        "x^{2}(x^{2}-3)-4(x^{2}-3)",
+        "(x^{2}-4)(x^{2}-3)",
+        "(x^{2}-2^{2})(x^{2}-3)",
+        "(x+2)(x-2)(x^{2}-3)",
+      ]
+    `);
+  });
+
   describe('bail-out modes', () => {
     test('x^2+2x (not a trinomial)', () => {
       const poly = parsePolynomial('x^2+2x');

@@ -106,6 +106,25 @@ describe('solveQuadtratic', () => {
     `);
   });
 
+  it('x^4 - 5x^2 + 4 = 0', () => {
+    const before = parseNumRel('x^4 - 5x^2 + 4 = 0');
+    const ident = builders.identifier('x');
+    const result = transform(before, ident);
+
+    expect(printSteps(result)).toMatchInlineSnapshot(`
+      [
+        "x^{4}-5x^{2}+4=0",
+        "x^{4}-5x^{2}+4 => (x+2)(x-2)(x+1)(x-1)",
+        "(x+2)(x-2)(x+1)(x-1)=0 => x+2=0, x-2=0, x+1=0, x-1=0",
+        "x+2=0 => x=-2",
+        "x-2=0 => x=2",
+        "x+1=0 => x=-1",
+        "x-1=0 => x=1",
+        "x=-2, x=2, x=-1, x=1",
+      ]
+    `);
+  });
+
   describe('bail-out cases', () => {
     it('5x = 0', () => {
       const node = parseNumRel('5x = 0');
