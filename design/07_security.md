@@ -11,19 +11,27 @@ about what that means for grading generated problems in
 [practice and assessments](06_infinite_practice.md), and how to stop cheating
 scripts that can be shared widely without giving up offline use.
 
-The design rests on four layers, each covering what the others can't:
+The design rests on five layers, each covering what the others can't:
 
 | Layer                                  | Protects                         | Against                                                   |
 | -------------------------------------- | -------------------------------- | --------------------------------------------------------- |
 | Checking answers instead of storing them | Answers                        | Scripts that read answers from memory, the page or storage |
+| A solver that lives only in the service worker | Hints                   | Hints taken without a record, and hints where they aren't allowed |
 | Code integrity checks in the service worker | The app's code              | Scripts that swap cached code, from the PWA or a browser tab |
 | Signed assignments                     | Data downloaded from the server  | Scripts that edit an assignment to make it easier          |
 | Re-checking the attempt log at sync    | The record of what was done      | Scripts that forge scores                                  |
 
+Hints cost points and can be turned off, so they need the most care. A hint
+from math-blocks is always recorded before it is shown, and a teacher can turn
+hints off across the whole app. The one thing an offline device can't
+guarantee is that a hint record survives until the next sync; for that, hint
+records go to the server whenever there is a connection, and an assignment can
+require a connection for hints.
+
 What stays out of reach is code running in the page itself: browser extensions
 and DevTools on desktop computers. Against those, the design makes sure there
-is nothing stored to read and nothing in assessments that computes answers, and
-it relies on managed devices where the stakes are high.
+is nothing stored to read and no solver a page can reach outside the hint
+rules, and it relies on managed devices where the stakes are high.
 
 ## What this guards against
 
@@ -45,9 +53,12 @@ it relies on managed devices where the stakes are high.
 - **A server is optional.** When the device is online it can download
   assignments and sync attempts, and the design uses that when it's
   available, but nothing depends on it.
-- **Hints need the solver.** Wherever hints are on, the solver is loaded and
-  can be called. The design accepts that, and keeps the solver out only where
-  hints are off.
+- **Hints need the solver.** Wherever hints are on, the solver has to be on
+  the device. The design keeps it out of pages, in the service worker, so that
+  it can only be reached through rules.
+- **Hints are recorded and cost points.** Every hint a student sees is
+  recorded, and hint use lowers the score.
+- **Hints can be turned off.** Some assessments allow no hints at all.
 - **Accessibility comes first.** Nothing here may remove the accessible MathML
   or lock out assistive tools.
 
@@ -64,6 +75,8 @@ has no stable hooks to use.
 | Reference       | A params ID encrypted with a teacher's or server's public key; what students see in assessments.         |
 | Attempt log     | The record of an attempt: problems, entries, timestamps and input sources. Scores come from it.          |
 | Root of trust   | Something page scripts can't change, which the other checks start from. In a PWA, the service worker script. |
+| Hint record     | The attempt-log entry the service worker writes before it shows a hint.                                  |
+| Hint lock       | The service worker refusing every hint request, from any page, while an assessment with hints off is active. |
 
 ## Check answers instead of storing them
 
@@ -84,8 +97,8 @@ belong in `@math-blocks/grader` as `verify(problem, answer)`, next to
 
 1. **No answer is stored anywhere**: not in memory, not in the page, not in
    storage. A script can't read an answer that doesn't exist.
-2. **Assessments don't need the solver** when hints are off (see "Leaving the
-   solver out of assessments").
+2. **Assessments don't need the solver** when hints are off (see "Keeping the
+   solver out of pages").
 3. **Grading doesn't depend on solver bugs.** The factoring cases the solver
    gets wrong today (see the factoring example in
    [06 Infinite Practice](06_infinite_practice.md)) would still be graded
@@ -103,7 +116,7 @@ The two uses of generated problems need different amounts of care:
 | Where problems come from | Generated on the device, as many as wanted | Generated per student from an assignment, fixed once generated   |
 | Grading                  | `verify` on the device, instant feedback   | `verify` on the device; re-checked from the attempt log at sync  |
 | Step feedback            | Live, with `checkStep`                     | Steps recorded, and checked at sync                              |
-| Hints                    | Yes, so the solver is loaded               | Off by default; when a teacher turns them on, the solver loads and hint use is logged |
+| Hints                    | From the service worker, recorded          | Off, or on and costing points, as the signed assignment says; when off, the hint lock covers the whole app |
 | IDs the student sees     | Seed ID, so problems can be shared         | An encrypted reference only                                      |
 | Editor input             | Anything                                   | Untrusted and programmatic input and pastes are recorded, and can be blocked |
 
@@ -163,8 +176,9 @@ code), these are its options:
 
 The first approach is the one that matters. The solver is public, so a script
 doesn't need our copy, and nothing the app hides changes that. The second is
-sanctioned use where hints are on. The rest depend on how the app is built, and
-"What this adds" below lists what reduces each.
+sanctioned use where hints are on. The rest depend on how the app is built.
+Keeping the solver in the service worker (see "Hints from the service worker")
+closes the third to sixth for our copy.
 
 ## Scripts and their guards
 
@@ -172,12 +186,14 @@ sanctioned use where hints are on. The rest depend on how the app is built, and
 | ------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Answer reader       | Reads `answer`, `params` or `solution` from component state, the page or storage.                    | `verify` instead of stored answers. Student-facing state holds only the problem; params are discarded after generating; params IDs never go in URLs, the page or storage.              | Nothing to read.                                                                                                |
 | Seed replayer       | Reads the seed ID and calls the published `fromId` to recompute the params, and so the answer.       | Students see an encrypted reference, not a seed ID. The saved state is the problem itself, so a reload doesn't need the seed.                                                         | Capturing the seed at the moment of generation, which means hooking a minified bundle that changes every build. |
-| Auto-solver         | Reads the problem from the page, solves it, and shows or fills in the answer.                        | No solver in assessments with hints off, and no globals to call.                                                                                                                       | A script can bundle its own solver and read the accessible MathML. That is Photomath with less friction; accepted. The accessibility tree stays. |
+| Auto-solver         | Reads the problem from the page, solves it, and shows or fills in the answer.                        | The solver lives only in the service worker, which answers only within the hint rules; no globals to call.                                                                          | A script can bundle its own solver and read the accessible MathML. That is Photomath with less friction; accepted. The accessibility tree stays. |
 | Auto-filler         | Types the answer with synthetic events, or calls the editor's imperative API.                        | In assessment mode the editor records events whose `isTrusted` is false, programmatic input and pastes in the attempt log, and can ignore them (see the accessibility note below).  | Extensions using `chrome.debugger` can send trusted events, but the browser shows a warning bar while they do.   |
 | Reroller            | Changes the seed or reloads until it gets an easy problem.                                           | The seed comes from the assignment, not from the URL or storage. Problems are saved when first generated, so a reload gives the same set; any regeneration is logged.                 | Nothing useful.                                                                                                 |
 | Answer sharing      | A posted list of answers for an assignment.                                                          | Each student gets different numbers, with the same variant at each index, so the set stays fair and a shared list doesn't apply.                                                       | Nothing useful.                                                                                                 |
 | Cache poisoner      | Replaces a cached chunk or page in Cache Storage, from the PWA or a browser tab, so the app loads modified code from then on. | The service worker checks every cached response against hashes built into its own script before serving it.                                                     | Code changed in memory by an extension with `chrome.debugger`; out of scope.                                    |
 | Assignment tamperer | Edits a downloaded assignment in IndexedDB: easier variants, smaller ranges, or the same salt for every student. | Assignments are signed on the server; the app checks the signature before using one.                                                                              | Nothing, while the checking code is protected by the service worker.                                            |
+| Hint launderer      | Deletes or replaces hint records in storage, so hints don't cost points.                            | Hint records go to the server whenever there's a connection; an assignment can require a connection for hints; records are encrypted and padded so a generic script can't pick them out. | Hints taken offline and hidden before the next sync, by a script written for one build.                         |
+| Practice-mode oracle | Needs no script: the student opens practice mode, or a page that solves typed-in problems, and enters the assessment problem. | The hint lock: while an assessment with hints off is active, the service worker refuses every hint request, from any page.                                                   | Other apps and devices; accepted.                                                                               |
 | Score forger        | Edits the score or progress in storage.                                                              | Store the attempt log, not a score; the score is computed from it. When the device syncs, the server or the teacher's app re-checks the log with `verify`.                            | With no sync at all, a forged local score. Its stakes are low because nobody else relies on it.                 |
 
 **Accessibility comes first.** Some assistive tools, such as switch access
@@ -187,15 +203,15 @@ log rather than block it, unless a teacher turns blocking on, and an
 accommodation setting turns blocking off for a student. The accessible MathML
 stays in every mode.
 
-## Leaving the solver out of assessments
+## Keeping the solver out of pages
 
-Hints need the solver, so practice always loads it. Assessments with hints off
-don't need it, and leaving it out means nothing on the page computes answers.
-Today that isn't possible: `@math-blocks/grader` depends on
+The solver lives only in the service worker (see "Hints from the service
+worker"), so no page loads it. That also means the page can't use the solver
+for grading. Today the page would need it: `@math-blocks/grader` depends on
 `@math-blocks/solver`, and `checkStep` solves both steps and compares the
 results. Its result even includes the answers (`answer`, or `prevAnswer` and
 `nextAnswer`), so `checkStep(problem, problem)` returns the problem's answer.
-Four changes make it possible.
+Four changes remove that need.
 
 ### Answer checks without the solver
 
@@ -226,7 +242,10 @@ which needs something that can find solutions. The options:
 - **A lightweight equivalence check.** For linear equations, evaluating
   `lhs − rhs` at two points gives the coefficients exactly. It's small, but it
   computes answers, so it's an answer oracle in miniature.
-- **Keep live step checking**, and accept the solver in assessments.
+- **Live step checking in the service worker.** The page sends a step and
+  gets back only "equivalent" or not, and the service worker counts and
+  records each check. This gives live feedback, but each check is a small
+  answer oracle, so it suits assessments where that's acceptable.
 
 ### The generator's runtime and authoring parts
 
@@ -246,26 +265,152 @@ turned into predicates on params at authoring time. The runtime spec says
 can't be turned into param predicates has its assessment problems generated at
 download time instead (see "Seeds for assessments").
 
-### Code splitting, and enforcing it
+### Enforcing it
 
-- The assessment route never imports the solver; practice loads it with a
-  dynamic `import()` when a hint is asked for.
-- In an offline PWA that offers hints, the service worker caches the solver's
-  chunk, so it is on the device, and any page of the site can import it by its
-  URL. "Out of the bundle" then means "not loaded on the assessment page". A
-  separate assessment build, without the solver in its precache, is the only
-  way to keep it off the device entirely.
-- A CI test bundles the assessment entry point (an esbuild metafile is enough)
-  and fails if any module from `packages/solver` appears in it.
+- No page imports the solver. The service worker's own bundle includes it.
+- A CI test bundles each page entry point (an esbuild metafile is enough) and
+  fails if any module from `packages/solver` appears in it.
   `no-restricted-imports` lint rules cover `packages/grader/src/verify/` and the
   generator's runtime files. Without these, one stray import brings the solver
-  back.
+  back into a page.
 
 This doesn't stop a script that brings its own copy of the solver. It means a
-script can't use one that's already loaded, and it keeps the assessment bundle
+script can't use ours outside the hint rules, and it keeps the pages' bundles
 small. For simple problems it barely matters, since solving `a(x + b) = c`
 takes a few lines; it matters more for factoring, systems and simplifying, and
 for keeping worked solutions out of reach.
+
+The same goes for guessing. `verify` runs on the device, and answer domains are
+small, so a script could try every answer with its own substitution. Checks made
+through the app go through the service worker, which counts attempts and
+records them; a script doing its own substitution is the bring-its-own-solver
+case.
+
+## Hints from the service worker
+
+The solver, and the generator, live only in the service worker's code. Pages
+ask for hints, and the service worker decides what to give back.
+
+### How it works
+
+- The page asks for a hint with `postMessage` to the service worker, or a
+  `fetch` to a URL such as `/hints/…` that the service worker answers itself.
+- The service worker generates assigned problems itself, so it knows which
+  problems are real. The page asks for "a hint for problem 3", not "solve this
+  tree".
+- Hints depend on the student's current step, which comes from the page. The
+  service worker runs `checkStep` and only gives a hint when the step is
+  equivalent to the assigned problem. Otherwise a script could pass any
+  equation off as its current step and use the service worker as a general
+  solver.
+- Hints are revealed one step at a time, and only when the signed assignment
+  allows them.
+- The service worker writes the hint record before it returns the hint (see
+  "Hint records and scoring").
+- Requests that pages make for the solver's own files (`fetch`, `new Worker()`)
+  go through the service worker, which refuses them.
+
+A dedicated Web Worker gives none of these guarantees: a page script can start
+its own copy from the same URL and talk to it directly.
+
+### Against each approach
+
+| Approach                | Effect                                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| Bring its own copy      | No change: the solver is public on npm.                                                                   |
+| Use the hint UI         | No change: sanctioned use, now with rules a script can't skip by calling the solver directly.            |
+| Load our chunk          | Mostly closed: the service worker refuses to serve it to pages. A page that bypasses the service worker can still fetch it from the server. |
+| React internals         | Closed for the solver: component state only holds hints that were shown.                                 |
+| Bundler registry        | Closed for the solver: it isn't among the page's modules.                                                |
+| Patch built-ins         | Only captures hint messages, which the rules already limit.                                              |
+| Rewrite the code        | Covered by the code integrity checks.                                                                    |
+
+A script can still send the same messages the app sends; the rules limit what
+that gets it to what the hint button would give.
+
+### Limits
+
+- **The code is still public.** A hard reload (Shift+Reload) loads a page
+  without the service worker, and its requests then go straight to the server,
+  which serves the solver like any other file. Userscript managers can also
+  fetch files from other sites, and the solver is on npm.
+- **Sometimes there is no service worker:** on the first load, after a hard
+  reload, and in some private browsing modes. Assessment mode only runs while
+  the service worker is in control, and shows "reload to continue" otherwise.
+  Practice can fall back to "hints unavailable"; it must not fall back to
+  loading the solver in the page, or a script could force that fallback.
+- **Slower first hints.** The browser stops an idle service worker after about
+  30 seconds, and the next hint starts it and loads the solver again.
+- **More complexity:** service worker updates and lifecycle, module support in
+  service workers (not universal), and harder debugging.
+
+A side benefit: the solver runs off the main thread, so a long simplification
+doesn't freeze the editor.
+
+## Hint records and scoring
+
+Hints cost points, so getting a hint without a record is worth a script's
+effort.
+
+**The record comes first.** If showing a hint and recording it were separate
+steps, a script could call the first and skip the second. The service worker
+writes the hint record, then returns the hint. Our solver has no other way out,
+so a hint from our code always leaves a record.
+
+**The record is data the device creates.** Every storage location the service
+worker can use, page scripts can use too. A non-extractable WebCrypto key stored
+in IndexedDB can't be exported, but page code can still use it to sign a forged
+log. Any structure built only from data on the device (sequence numbers, hash
+chains, signatures) can be rebuilt by a script on that device. Re-checking at
+sync verifies answers, but it can't prove that a hint wasn't taken.
+
+What helps, from most to least effective:
+
+1. **Send hint records to the server whenever there's a connection.** Once the
+   server has a record, the device can't take it back. Only hints taken
+   offline and hidden before the next sync can be lost. School devices are
+   often online, which keeps that window small.
+2. **Let an assignment require a connection for hints.** The service worker
+   asks the server first; the server records the hint, then the service worker
+   reveals it. Teachers choose per assignment, in the signed packet: hints
+   that work offline with weaker guarantees, or hints that need a connection
+   with strong ones.
+3. **Make hint records impossible to pick out.** Only the service worker
+   writes the log. Each record is encrypted to a server public key (as
+   references are) and padded to a fixed size, so a script can't tell hint
+   records from steps and answers by their content. Records are written in
+   batches on a timer, with dummy records filling each batch, so a script
+   can't tell them apart by timing either: asking for a hint doesn't produce a
+   write of its own. A script can then only delete records blindly, which
+   loses the student's answers along with any hint. Deleting the whole attempt
+   and redoing it is still possible offline; only the first two measures
+   cover that.
+4. **Look for signals at sync.** For example, a student enters exactly the
+   step a hint would have suggested, right after asking for a hint, with no
+   hint recorded. This flags a case for a teacher; it proves nothing.
+
+**The hint penalty is computed from the log**, at sync and together with the
+records the server already has, like the rest of the score.
+
+## When hints aren't allowed
+
+The layers that enforce it:
+
+- The signed assignment says hints are off, and signing stops a script from
+  turning them back on.
+- The service worker refuses hint requests while that assignment is active.
+- Assessment mode only runs while the service worker is in control.
+
+**The gap that needs no script is practice mode.** If practice mode with hints,
+or a page that solves typed-in problems (such as the demo's solver page), works
+on the same device during an assessment with hints off, a student can open it
+and enter the assessment problem. The fix is the **hint lock**: while such an
+assessment is active, the service worker refuses every hint request, from any
+page. This only works because the solver lives in the service worker; a solver
+loaded in a page can't be turned off centrally.
+
+What's left: other apps such as Photomath, other devices, and scripts that
+bring their own solver, all of which are out of scope.
 
 ## Seeds for assessments
 
@@ -358,6 +503,43 @@ little.
 Integrity checks don't help against the other approaches in "Reaching the
 solver": those don't change any file.
 
+### What a service worker can't block
+
+A service worker only sees network requests that its pages make. Most ways of
+running a script never make one:
+
+| How the script runs                                                  | Does the service worker see it?                                             | Can it stop it?                          |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------- |
+| Extension content scripts and userscript managers                   | No: the browser injects them, and files they `@require` are fetched by the extension | No                               |
+| DevTools console                                                     | No                                                                          | No                                       |
+| A bookmarklet with all its code inline                               | No: a `javascript:` URL runs without a fetch                                | No                                       |
+| A bookmarklet that loads its code from elsewhere (`<script src>`, or `fetch` and `eval`) | Yes: requests from a page it controls go through it, including ones to other sites | Yes, but a Content Security Policy does this better |
+| A script in a browser tab replacing cached files                     | Not the script, but the swapped files when they're served                  | Yes, with the integrity checks           |
+
+### Content Security Policy
+
+A strict CSP on every page blocks loader bookmarklets more reliably than the
+service worker can, and helps against cross-site scripting in general:
+
+- `script-src 'self'`, with hashes for any inline scripts, blocks scripts from
+  other sites.
+- No `'unsafe-eval'`, so code fetched as text can't be run with `eval` or
+  `new Function`.
+- `connect-src` limited to the app's own servers, so page code can't fetch
+  anything else.
+- Trusted Types, so injected HTML can't become script.
+
+As far as we know, browsers run a bookmarklet's own code regardless of the CSP,
+but the script elements, fetches and `eval` calls it makes are still checked.
+That needs confirming in Chrome, Safari and Firefox. Extension scripts and the
+DevTools console bypass the CSP.
+
+The service worker's job here is to keep the CSP in place offline. Cached
+responses keep the headers they were cached with, and the integrity checks stop
+a script from swapping in a page without the header. Any response the service
+worker builds itself, such as an offline fallback page, must add the CSP
+header, or that page has none.
+
 ## Making scripts fragile
 
 A script that works for everyone depends on things that are the same for
@@ -372,8 +554,8 @@ everyone and stay the same across builds. Assessment mode removes those:
 - ES module output with no runtime module registry. Vite and Rollup produce
   this; webpack's `webpackChunk…` global gives a script every module. Apps
   built on math-blocks choose their own bundler, so this is advice in the docs.
-- solver results kept only as long as they're shown: when a hint is shown, the
-  app keeps the steps revealed so far, not the whole solution
+- hint results kept only as long as they're shown: the page holds the steps
+  revealed so far, never a whole solution
 
 None of these stop a person with dev tools. They stop a script from being
 written once and working for long.
@@ -386,15 +568,19 @@ The record of an attempt is a log, not a score:
 - each step and answer the student entered, with timestamps
 - how each entry arrived: typed with trusted events, pasted, or set
   programmatically
-- each hint shown; hints are revealed one step at a time
+- each hint shown, written by the service worker before the hint is revealed
 - focus changes and time per problem
 
-The score is computed from the log with `verify` and, at sync, `checkStep`.
+Records are encrypted to a server public key, padded to a fixed size, and sent
+to the server whenever there is a connection (see "Hint records and scoring").
+
+The score, including the hint penalty, is computed from the log with `verify`
+and, at sync, `checkStep`.
 On sync, the server or the teacher's app runs the same checks on the same log,
 which catches forged scores without needing a server to grade in the moment.
 The input, hint and timing details are signals for a teacher to read, not
-automatic penalties. A script that brings its own solver never shows up in the
-hint log; logging hints records honest use, which is still most use.
+automatic penalties. The hint penalty is the exception: it is part of the
+score. A script that brings its own solver never shows up in the hint log.
 
 Hashing or signing the log on the device was considered and left out: the
 device holds any key it would sign with, so a script can re-sign a forged log.
@@ -414,6 +600,8 @@ people deploying it should say:
   PWA windows. It can also be spoofed, so it's an extra hurdle, not a
   guarantee.
 - Prefer bundlers that emit ES modules with no global module registry.
+- Serve every page with a strict Content Security Policy (see "Content
+  Security Policy").
 
 ## What this adds to the packages
 
@@ -431,8 +619,12 @@ people deploying it should say:
 - `@math-blocks/react`: an assessment mode for the editor that records
   untrusted and programmatic input and pastes in the attempt log, and can
   ignore them when a teacher turns that on.
+- A service worker entry point, `@math-blocks/generator/service-worker`, that
+  hosts the solver and generator and answers hint and check requests within the
+  rules: assigned problems only, equivalent steps only, one step at a time,
+  hints only when allowed, the record before the hint, and the hint lock.
 - Apps and the demo: a service worker plugin that checks cached responses
-  against hashes built into the service worker.
+  against hashes built into the service worker, and a strict CSP.
 
 ```ts
 // @math-blocks/grader/verify
@@ -445,6 +637,10 @@ reference(generated, publicKey): string;
 fromReference(reference, privateKey): Generated;
 signAssignment(packet, privateKey): SignedAssignment; // on the server
 openAssignment(signed, publicKey): Assignment; // throws if the signature fails
+
+// @math-blocks/generator/service-worker
+handleHintRequest({ assignment, problemIndex, currentStep }): Promise<Hint | Refusal>;
+handleCheckRequest({ assignment, problemIndex, answer }): Promise<boolean>;
 ```
 
 ## Considered: WASM
@@ -476,11 +672,13 @@ example if `checkStep`'s search gets slow on long problems.
    generators produce, so grading never needs a stored answer.
 2. The generator's runtime and authoring entry points, with the CI test and
    lint rules that keep the solver out of the runtime.
-3. The service worker integrity plugin, used by the demo.
-4. Assessment support: salted seeds, `redact`, references, signed assignment
-   packets, and the attempt log.
-5. The editor's assessment mode in `@math-blocks/react`.
-6. Deployment docs.
+3. The service worker integrity plugin and a strict CSP, used by the demo.
+4. The service worker entry point: hints and checks within the rules, hint
+   records, and the hint lock.
+5. Assessment support: salted seeds, `redact`, references, signed assignment
+   packets, the attempt log, and sending records to the server when online.
+6. The editor's assessment mode in `@math-blocks/react`.
+7. Deployment docs.
 
 ## Open questions
 
@@ -498,3 +696,10 @@ example if `checkStep`'s search gets slow on long problems.
    devices.
 5. **Is import-map `integrity` supported widely enough** to use as the second
    layer, or should the service worker check be the only one?
+6. **Should hints that cost points require a connection by default?** It is the
+   only way to be sure hint records reach the server, but it means no hints
+   offline.
+7. **Will math-blocks have a free-form "type any problem" mode** beyond the
+   demo's solver page? The hint lock has to cover it.
+8. **Is module support in service workers good enough** in the browsers that
+   matter, and is the cold start on the first hint acceptable?
