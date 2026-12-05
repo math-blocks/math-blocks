@@ -669,6 +669,11 @@ describe('solveLinear', () => {
     const result = solveLinear(parseNumRel(input), builders.identifier('x'))!;
     expect(print(result.after)).toEqual(expected);
   });
+
+  it("doesn't treat y = 3 as already solved for x", () => {
+    const result = solveLinear(parseNumRel('y = 3'), builders.identifier('x'));
+    expect(result?.numberOfSolutions).not.toEqual(NumberOfSolutions.One);
+  });
 });
 
 describe('isSolvedFor', () => {

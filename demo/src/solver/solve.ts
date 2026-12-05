@@ -35,11 +35,14 @@ export const solve = (
   action: Action,
 ): SolveResult => {
   switch (action) {
-    case 'Factor': {
+    case 'FactorPolynomial': {
       if (ast.type !== 'Add') {
         return error('ast is not an Add node');
       }
-      const result = Solver.solveProblem({ type: 'Factor', expression: ast });
+      const result = Solver.solveProblem({
+        type: 'FactorPolynomial',
+        expression: ast,
+      });
       return result
         ? solved(result)
         : error('Expression could not be factored');

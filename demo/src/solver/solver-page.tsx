@@ -170,7 +170,7 @@ const SolverPage: React.FunctionComponent = () => {
                 value={action}
                 onChange={(event) => setAction(event.target.value as Action)}
               >
-                <option value="Factor">Factor</option>
+                <option value="FactorPolynomial">Factor</option>
                 <option value="SimplifyExpression">Simplify expression</option>
                 <option value="SolveLinearRelation">
                   Solve linear relation

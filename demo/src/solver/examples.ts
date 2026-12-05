@@ -93,7 +93,7 @@ export const EXAMPLE_GROUPS: readonly ExampleGroup[] = [
       {
         tex: 'x^2 + 5x + 6',
         label: 'x² + 5x + 6',
-        action: 'Factor',
+        action: 'FactorPolynomial',
         note: 'factor',
       },
     ],
