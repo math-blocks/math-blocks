@@ -1,4 +1,4 @@
-import { builders, types } from '@math-blocks/semantic';
+import { builders, types, util } from '@math-blocks/semantic';
 
 import type { Step } from '../types';
 import { factor } from '../factor/factor';
@@ -32,7 +32,9 @@ export function solveQuadratic(
   substeps.push({ ...factorStep, section: true });
 
   const factoredLeft = factorStep.after as types.Mul;
-  const factors = factoredLeft.args;
+  // A constant factor, such as a common factor taken out of all the terms,
+  // doesn't give a solution.
+  const factors = factoredLeft.args.filter((factor) => !util.isNumber(factor));
   const relType = before.type;
 
   const relations = factors.map((factor) => {

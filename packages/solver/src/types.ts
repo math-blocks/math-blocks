@@ -84,6 +84,10 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<'simplify the left hand side', TNode>
   | StepType<'simplify the right hand side', TNode>
   | StepType<'factor quadratic', TNode>
+  | StepType<'factor trinomial', TNode>
+  | StepType<'factor difference of squares', TNode>
+  | StepType<'factor out greatest common factor', TNode>
+  | StepType<'write as a difference of squares', TNode>
   | StepType<'solve quadratic', TNode>
   | StepType<
       'solve system',
