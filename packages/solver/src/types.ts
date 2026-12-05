@@ -109,6 +109,13 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
 export type Solution<T extends Semantic.types.Node = Semantic.types.Node> = {
   readonly steps: readonly Step[];
   readonly answer: T;
+  /**
+   * How many solutions a linear relation or a system of equations has. With
+   * none or infinitely many, `answer` is the relation between numbers that
+   * the variables cancelled out to, e.g. `0 = -6` or `1 = 1`. Left out for
+   * other problems.
+   */
+  readonly numberOfSolutions?: NumberOfSolutions;
 };
 
 type Factor = {
