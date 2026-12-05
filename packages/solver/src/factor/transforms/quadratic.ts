@@ -303,7 +303,10 @@ function sqrtTerm(term: Term): Term | null {
   return { node: monomial(coeff, vars), coeff, vars };
 }
 
-// Factors a difference of squares P^2 - Q^2 into (P + Q)(P - Q).
+// Factors a difference of squares P^2 - Q^2 into (P + Q)(P - Q).  If P and Q
+// are perfect squares too, P - Q is another difference of squares, so it's
+// factored again, e.g. x^4 - 16 -> (x^2 + 4)(x^2 - 4) -> (x^2 + 4)(x + 2)(x - 2).
+// P + Q is a sum of squares, which doesn't factor over the integers.
 function factorDifferenceOfSquares(
   node: types.Add,
   terms: readonly Term[],
@@ -324,10 +327,6 @@ function factorDifferenceOfSquares(
   if (gcfResult.step) {
     substeps.push(gcfResult.step);
   }
-  const wrap = (inner: types.Node): types.Node =>
-    gcf === 1
-      ? inner
-      : builders.mul([builders.number(gcf.toString()), inner], true);
 
   const roots = gcfResult.terms.map((term) =>
     sqrtTerm({ ...term, coeff: Math.abs(term.coeff) }),
@@ -336,46 +335,68 @@ function factorDifferenceOfSquares(
     return;
   }
 
+  // The factors found so far, starting with the GCF, which come before the
+  // difference that's being factored.
+  const done: types.Node[] = gcf === 1 ? [] : [builders.number(`${gcf}`)];
+  const withDone = (inner: types.Node): types.Node =>
+    done.length === 0 ? inner : builders.mul([...done, inner], true);
+
   const square = (root: Term): types.Node =>
-    builders.pow(root.node, builders.number('2'));
-  const squares = add(
+    builders.pow(monomial(root.coeff, root.vars), builders.number('2'));
+  // The first difference keeps the order of the terms it was given in.
+  let squares = add(
     gcfResult.terms.map((term, index) =>
       term.coeff < 0
         ? builders.neg(square(roots[index]!))
         : square(roots[index]!),
     ),
   );
-  substeps.push({
-    message: 'write as a difference of squares',
-    before: gcfResult.step?.after ?? node,
-    after: wrap(squares),
-    substeps: [],
-  });
+  let before = gcfResult.step?.after ?? node;
 
   const positiveIndex = terms.indexOf(positive);
-  const P = roots[positiveIndex]!;
-  const Q = roots[1 - positiveIndex]!;
-  const factors = [
-    add([monomial(P.coeff, P.vars), monomial(Q.coeff, Q.vars)]),
-    add([monomial(P.coeff, P.vars), monomial(-Q.coeff, Q.vars)]),
-  ];
-  const after = builders.mul(
-    gcf === 1 ? factors : [builders.number(gcf.toString()), ...factors],
-    true,
-  );
-  substeps.push({
-    message: 'factor', // a^2 - b^2 = (a + b)(a - b)
-    before: wrap(squares),
-    after,
-    substeps: [],
-  });
+  let P = roots[positiveIndex]!;
+  let Q = roots[1 - positiveIndex]!;
 
-  return {
-    message: 'factor difference of squares',
-    before: node,
-    after,
-    substeps,
-  };
+  for (;;) {
+    substeps.push({
+      message: 'write as a difference of squares',
+      before,
+      after: withDone(squares),
+      substeps: [],
+    });
+
+    const sum = add([monomial(P.coeff, P.vars), monomial(Q.coeff, Q.vars)]);
+    const difference = add([
+      monomial(P.coeff, P.vars),
+      monomial(-Q.coeff, Q.vars),
+    ]);
+    const factoredBefore = withDone(squares);
+    done.push(sum);
+    const after = builders.mul([...done, difference], true);
+    substeps.push({
+      message: 'factor', // a^2 - b^2 = (a + b)(a - b)
+      before: factoredBefore,
+      after,
+      substeps: [],
+    });
+
+    const sqrtP = sqrtTerm(P);
+    const sqrtQ = sqrtTerm(Q);
+    if (!sqrtP || !sqrtQ) {
+      return {
+        message: 'factor difference of squares',
+        before: node,
+        after,
+        substeps,
+      };
+    }
+
+    // Each pass halves the exponents of the variables, which must stay even
+    // integers to continue, so this loop ends.
+    [P, Q] = [sqrtP, sqrtQ];
+    squares = add([square(P), builders.neg(square(Q))]);
+    before = after;
+  }
 }
 
 export function factorQuadratic(node: types.Add): Step | void {

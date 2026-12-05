@@ -283,6 +283,112 @@ describe('quadratic', () => {
     `);
   });
 
+  test('x^4-16', () => {
+    const poly = parsePolynomial('x^4-16');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "x^{4}-16",
+        "(x^{2})^{2}-4^{2}",
+        "(x^{2}+4)(x^{2}-4)",
+        "(x^{2}+4)(x^{2}-2^{2})",
+        "(x^{2}+4)(x+2)(x-2)",
+      ]
+    `);
+  });
+
+  test('x^8-1', () => {
+    const poly = parsePolynomial('x^8-1');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "x^{8}-1",
+        "(x^{4})^{2}-1^{2}",
+        "(x^{4}+1)(x^{4}-1)",
+        "(x^{4}+1)((x^{2})^{2}-1^{2})",
+        "(x^{4}+1)(x^{2}+1)(x^{2}-1)",
+        "(x^{4}+1)(x^{2}+1)(x^{2}-1^{2})",
+        "(x^{4}+1)(x^{2}+1)(x+1)(x-1)",
+      ]
+    `);
+  });
+
+  test('3x^4-48', () => {
+    const poly = parsePolynomial('3x^4-48');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "3x^{4}-48",
+        "3(x^{4}-16)",
+        "3((x^{2})^{2}-4^{2})",
+        "3(x^{2}+4)(x^{2}-4)",
+        "3(x^{2}+4)(x^{2}-2^{2})",
+        "3(x^{2}+4)(x+2)(x-2)",
+      ]
+    `);
+  });
+
+  test('81-x^4', () => {
+    const poly = parsePolynomial('81-x^4');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "81-x^{4}",
+        "9^{2}-(x^{2})^{2}",
+        "(9+x^{2})(9-x^{2})",
+        "(9+x^{2})(3^{2}-x^{2})",
+        "(9+x^{2})(3+x)(3-x)",
+      ]
+    `);
+  });
+
+  test('x^4-9', () => {
+    const poly = parsePolynomial('x^4-9');
+
+    const result = factorQuadratic(poly)!;
+
+    const steps = [
+      print(result.before),
+      ...result.substeps.map((step) => print(step.after)),
+    ];
+
+    expect(steps).toMatchInlineSnapshot(`
+      [
+        "x^{4}-9",
+        "(x^{2})^{2}-3^{2}",
+        "(x^{2}+3)(x^{2}-3)",
+      ]
+    `);
+  });
+
   describe('bail-out modes', () => {
     test('x^2+2x (not a trinomial)', () => {
       const poly = parsePolynomial('x^2+2x');
