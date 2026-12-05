@@ -1,0 +1,206 @@
+import * as React from 'react';
+
+import * as Editor from '@math-blocks/editor';
+import * as Semantic from '@math-blocks/semantic';
+import * as Solver from '@math-blocks/solver';
+import { MathRenderer } from '@math-blocks/react';
+import { MathStyle } from '@math-blocks/typesetter';
+
+import type { Side } from './solution-lines';
+import styles from './solution.module.css';
+
+const InlineMath = ({
+  node,
+}: {
+  readonly node: Semantic.types.Node;
+}): React.ReactElement => (
+  <span className={styles.inlineMath}>
+    <MathRenderer
+      row={Editor.print(node)}
+      fontSize={17}
+      mathStyle={MathStyle.Text}
+    />
+  </span>
+);
+
+// The variable a 'solve for variable' or 'isolate variable' step solves for:
+// the left side of the equation it ends with.
+const solvedVariable = (after: Semantic.types.Node): React.ReactNode => {
+  if (
+    Semantic.util.isNumericRelation(after) &&
+    after.args[0].type === Semantic.NodeType.Identifier
+  ) {
+    return <InlineMath node={after.args[0]} />;
+  }
+  return null;
+};
+
+const sideText = (side: Side): string =>
+  side === 'left' ? 'the left' : 'the right';
+
+/**
+ * What a step does, as a sentence. The demo owns this text: it maps each
+ * `StepKind` to its own wording instead of showing the solver's debug
+ * `message`, as a real app would to translate it.
+ */
+export const describeStep = (
+  step: Solver.Step,
+  after: Semantic.types.Node,
+): React.ReactNode => {
+  switch (step.kind) {
+    // simplify
+    case Solver.StepKind.SimplifyExpression:
+      return 'Simplify';
+    case Solver.StepKind.AddingInverseIsSubtraction:
+      return 'Write adding a negative as subtraction';
+    case Solver.StepKind.CollectLikeTerms:
+      return 'Collect like terms';
+    case Solver.StepKind.SubtractionIsAddingInverse:
+      return 'Write subtraction as adding a negative';
+    case Solver.StepKind.ReorderLikeTerms:
+      return 'Move like terms next to each other';
+    case Solver.StepKind.FactorVariablePartOfLikeTerms:
+      return 'Factor out the variable part of like terms';
+    case Solver.StepKind.ComputeNewCoefficients:
+      return 'Compute the new coefficients';
+    case Solver.StepKind.SimplifyTerms:
+      return 'Simplify the terms';
+    case Solver.StepKind.DistributeDivision:
+      return 'Split the fraction over each term';
+    case Solver.StepKind.NegationIsMultiplyingByNegativeOne:
+      return 'Write negation as multiplying by −1';
+    case Solver.StepKind.MultiplyEachTerm:
+      return 'Multiply each term';
+    case Solver.StepKind.Distribute:
+      return 'Distribute';
+    case Solver.StepKind.DropAddingZero:
+      return 'Drop adding zero';
+    case Solver.StepKind.DropPowerOfOne:
+      return 'Drop the power of one';
+    case Solver.StepKind.DropParentheses:
+      return 'Drop the parentheses';
+    case Solver.StepKind.EvaluateMultiplication:
+      return 'Multiply the numbers';
+    case Solver.StepKind.EvaluateAddition:
+      return 'Add the numbers';
+    case Solver.StepKind.EvaluateDivision:
+      return 'Divide the numbers';
+    case Solver.StepKind.DividingByFractionIsMultiplyingByReciprocal:
+      return 'Multiply by the reciprocal instead of dividing by a fraction';
+    case Solver.StepKind.MultiplyingByZeroIsZero:
+      return 'Multiplying by zero gives zero';
+    case Solver.StepKind.MultiplyingTwoNegativesIsPositive:
+      return 'A negative times a negative is positive';
+    case Solver.StepKind.MultiplyingNegativeByPositiveIsNegative:
+      return 'A negative times a positive is negative';
+    case Solver.StepKind.MultiplyFractions:
+      return 'Multiply the fractions';
+    case Solver.StepKind.MultiplyMonomials:
+      return 'Multiply the monomials';
+    case Solver.StepKind.MultiplyPowers:
+      return 'Add the exponents';
+    case Solver.StepKind.DividePowers:
+      return 'Subtract the exponents';
+    case Solver.StepKind.RepeatedMultiplicationIsPower:
+      return 'Write repeated multiplication as a power';
+    case Solver.StepKind.PowerIsRepeatedMultiplication:
+      return 'Write the power as repeated multiplication';
+    case Solver.StepKind.ExpandPower:
+      return 'Expand the power';
+    case Solver.StepKind.ReduceFraction:
+      return 'Reduce the fraction';
+    case Solver.StepKind.SimplifyMultiplication:
+      return 'Simplify the multiplication';
+
+    // linear equations
+    case Solver.StepKind.SolveForVariable: {
+      const variable = solvedVariable(after);
+      return variable ? <>Solve for {variable}</> : 'Solve for the variable';
+    }
+    case Solver.StepKind.DoSameOperationToBothSides: {
+      const value = <InlineMath node={step.value} />;
+      switch (step.operation) {
+        case 'add':
+          return <>Add {value} to both sides</>;
+        case 'sub':
+          return <>Subtract {value} from both sides</>;
+        case 'mul':
+          return <>Multiply both sides by {value}</>;
+        case 'div':
+          return <>Divide both sides by {value}</>;
+      }
+      break;
+    }
+    case Solver.StepKind.MoveTermsToOneSide:
+      return 'Move the variable terms to one side';
+    case Solver.StepKind.MoveMatchingVariableTermsToOneSide:
+      return `Move the matching variable terms to ${sideText(step.side)}`;
+    case Solver.StepKind.MoveOtherTermsToOtherSide:
+      return `Move the other terms to ${sideText(step.side)}`;
+    case Solver.StepKind.SimplifyBothSides:
+      return 'Simplify both sides';
+    case Solver.StepKind.SimplifyLeftHandSide:
+      return 'Simplify the left side';
+    case Solver.StepKind.SimplifyRightHandSide:
+      return 'Simplify the right side';
+    case Solver.StepKind.IsolateVariable: {
+      const variable = solvedVariable(after);
+      return variable ? <>Isolate {variable}</> : 'Isolate the variable';
+    }
+
+    // quadratics and factoring
+    case Solver.StepKind.FactorQuadratic:
+      return 'Factor the quadratic';
+    case Solver.StepKind.SolveQuadratic:
+      return 'Solve the quadratic';
+    case Solver.StepKind.SplitFactoredEquation:
+      return 'Set each factor equal to zero';
+    case Solver.StepKind.SplitLinearTerm:
+      return 'Split the middle term';
+    case Solver.StepKind.Factor:
+      return 'Factor';
+
+    // systems of equations
+    case Solver.StepKind.SolveSystem:
+      return 'Solve the system';
+    case Solver.StepKind.Substitute:
+      return (
+        <>
+          Replace <InlineMath node={step.original} /> with{' '}
+          <InlineMath node={step.substitution} />
+        </>
+      );
+
+    // differentiation
+    case Solver.StepKind.Differentiate:
+      return 'Differentiate';
+    case Solver.StepKind.PowerRule:
+      return 'Use the power rule';
+    case Solver.StepKind.ProductRule:
+      return 'Use the product rule';
+    case Solver.StepKind.QuotientRule:
+      return 'Use the quotient rule';
+    case Solver.StepKind.ChainRule:
+      return 'Use the chain rule';
+  }
+};
+
+/**
+ * A step's description, with the side it's on for a step that the view
+ * shows in place of the 'simplify the left/right hand side' step around it,
+ * e.g. "Collect like terms on the left".
+ */
+export const describeStepOnSide = (
+  step: Solver.Step,
+  after: Semantic.types.Node,
+  side?: Side,
+): React.ReactNode => {
+  const description = describeStep(step, after);
+  return side ? (
+    <>
+      {description} on {sideText(side)}
+    </>
+  ) : (
+    description
+  );
+};

@@ -7,7 +7,7 @@ export type SolveResult =
   | {
       readonly kind: 'solved';
       readonly answer: Semantic.types.Node;
-      readonly step: Solver.Step;
+      readonly steps: readonly Solver.Step[];
     }
   | { readonly kind: 'error'; readonly error: string };
 
@@ -17,7 +17,7 @@ const solved = (solution: {
 }): SolveResult => ({
   kind: 'solved',
   answer: solution.answer,
-  step: solution.steps[0],
+  steps: solution.steps,
 });
 
 const error = (message: string): SolveResult => ({
@@ -27,7 +27,7 @@ const error = (message: string): SolveResult => ({
 
 /**
  * Builds the problem that `action` makes of `ast` and solves it, returning
- * the answer and the top-level step, or the message to show when `ast` isn't
+ * the answer and the steps, or the message to show when `ast` isn't
  * the kind of node the action works on or the solver can't do it.
  */
 export const solve = (
