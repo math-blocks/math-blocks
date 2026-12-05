@@ -18,7 +18,7 @@ import type { ExamplesMenuHandle } from './examples-menu';
 import { EXAMPLE_GROUPS } from './examples';
 import type { Example } from './examples';
 import ProblemActions from './problem-actions';
-import { getProblemState } from './problem-state';
+import { getExampleProblem, getProblemState } from './problem-state';
 import Substeps from './substeps';
 import styles from './solver-page.module.css';
 
@@ -86,13 +86,15 @@ const SolverPage: React.FunctionComponent = () => {
       const row = Tex.parse(example.tex);
       setEditorRow(row);
       setInput(row);
-      const state = getProblemState(safeParse(row));
-      const action =
-        state.type === 'actions'
-          ? state.actions.find(({ problem }) => problem.type === example.action)
-          : undefined;
-      if (action) {
-        showResult(action.problem);
+      const problem = getExampleProblem(safeParse(row), example.action);
+      if (problem) {
+        showResult(problem);
+      } else {
+        // Every example solves (examples.test.ts checks), but if one stops,
+        // don't leave another problem's solution up.
+        setAnswer(null);
+        setStep(null);
+        setError(null);
       }
     },
     [showResult],

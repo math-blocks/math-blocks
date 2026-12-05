@@ -1,7 +1,14 @@
 import * as Editor from '@math-blocks/editor';
+import * as Semantic from '@math-blocks/semantic';
+import type * as Solver from '@math-blocks/solver';
 import * as Tex from '@math-blocks/tex';
 
-import { getProblemState, labelText } from '../problem-state';
+import {
+  getExampleProblem,
+  getProblemState,
+  labelText,
+  uniqueActions,
+} from '../problem-state';
 import type { ProblemState } from '../problem-state';
 
 const stateOf = (tex: string): ProblemState =>
@@ -95,5 +102,57 @@ describe('getProblemState', () => {
 
   test('input that does not parse is still being typed', () => {
     expect(getProblemState(null)).toEqual({ type: 'typing' });
+  });
+});
+
+describe('uniqueActions', () => {
+  const relation = Editor.parse(
+    Tex.parse('x^2 = 2x'),
+  ) as Semantic.types.NumericRelation;
+  const x = Semantic.builders.identifier('x');
+  const linear: Solver.Problem = {
+    type: 'SolveLinearRelation',
+    relation,
+    variable: x,
+  };
+  const quadratic: Solver.Problem = {
+    type: 'SolveQuadraticEquation',
+    relation,
+    variable: x,
+  };
+
+  test('offers to solve for a variable once', () => {
+    const actions = uniqueActions([linear, quadratic], 'linear equation');
+    expect(actions.map((action) => action.problem)).toEqual([linear]);
+  });
+
+  test('solves a quadratic equation as one when it could be both', () => {
+    const actions = uniqueActions([linear, quadratic], 'quadratic equation');
+    expect(actions.map((action) => action.problem)).toEqual([quadratic]);
+    expect(labelText(actions[0].label)).toBe('Solve for x');
+  });
+});
+
+describe('getExampleProblem', () => {
+  const parse = (tex: string): Semantic.types.Node =>
+    Editor.parse(Tex.parse(tex));
+
+  test("is the example's own action", () => {
+    expect(
+      getExampleProblem(parse('x^2 + 5x + 6 = 0'), 'SolveQuadraticEquation'),
+    ).toMatchObject({ type: 'SolveQuadraticEquation' });
+  });
+
+  test("falls back to the main action when the example's doesn't fit", () => {
+    expect(
+      getExampleProblem(parse('2x + 6 = 10'), 'SolveQuadraticEquation'),
+    ).toMatchObject({ type: 'SolveLinearRelation' });
+  });
+
+  test('is undefined when nothing fits', () => {
+    expect(
+      getExampleProblem(parse('x^2 + y^2 = 1'), 'SolveQuadraticEquation'),
+    ).toBeUndefined();
+    expect(getExampleProblem(null, 'SolveLinearRelation')).toBeUndefined();
   });
 });

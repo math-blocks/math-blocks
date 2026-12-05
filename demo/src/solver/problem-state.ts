@@ -181,6 +181,54 @@ export const labelText = (label: readonly LabelPart[]): string =>
   label.map((part) => (part.type === 'text' ? part.text : part.name)).join('');
 
 /**
+ * A button for each of `problems`, with one "Solve for x" for each variable.
+ * The solver could take an equation in x as both linear and quadratic, and
+ * then the problem that fits what the equation is called wins, so that a
+ * quadratic equation is solved as one.
+ */
+export const uniqueActions = (
+  problems: readonly Solver.Problem[],
+  kind: Solver.NodeKind,
+): ProblemAction[] => {
+  const actions: ProblemAction[] = [];
+  const indexByLabel = new Map<string, number>();
+  for (const problem of problems) {
+    const label = actionLabel(problem);
+    const key = labelText(label);
+    const index = indexByLabel.get(key);
+    if (index === undefined) {
+      indexByLabel.set(key, actions.length);
+      actions.push({ label, problem });
+    } else if (
+      kind === 'quadratic equation' &&
+      problem.type === 'SolveQuadraticEquation'
+    ) {
+      actions[index] = { label, problem };
+    }
+  }
+  return actions;
+};
+
+/**
+ * The problem to solve when an example is picked: the one of its action, else
+ * the panel's main action, or undefined when nothing fits.
+ */
+export const getExampleProblem = (
+  node: Semantic.types.Node | null,
+  action: Solver.Problem['type'],
+): Solver.Problem | undefined => {
+  if (!node) {
+    return undefined;
+  }
+  const { problems } = Solver.getApplicableProblems(node);
+  const state = getProblemState(node);
+  return (
+    problems.find((problem) => problem.type === action) ??
+    (state.type === 'actions' ? state.actions[0].problem : undefined)
+  );
+};
+
+/**
  * What the Problem panel offers for `node`, the math field's input as parsed,
  * or null when it doesn't parse.
  */
@@ -193,18 +241,7 @@ export const getProblemState = (
 
   const applicable = Solver.getApplicableProblems(node);
 
-  // A relation in a variable could be both linear and quadratic as far as the
-  // solver is concerned. Offer to solve for each variable once.
-  const seen = new Set<string>();
-  const actions: ProblemAction[] = [];
-  for (const problem of applicable.problems) {
-    const label = actionLabel(problem);
-    const key = labelText(label);
-    if (!seen.has(key)) {
-      seen.add(key);
-      actions.push({ label, problem });
-    }
-  }
+  const actions = uniqueActions(applicable.problems, applicable.kind);
 
   if (actions.length === 0) {
     return { type: 'none' };
