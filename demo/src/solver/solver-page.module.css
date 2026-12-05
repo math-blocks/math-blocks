@@ -9,19 +9,22 @@
   gap: 10px;
 }
 
-.steps {
-  overflow-x: auto;
-  line-height: 1.5;
-}
-
-.answer {
+.solutionHeader {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--divider);
 }
 
-.answerLabel {
-  font-weight: 600;
+.expandAll {
+  background: none;
+  border: 0;
+  padding: 6px 4px;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.expandAll:hover {
+  text-decoration: underline;
 }

@@ -1,0 +1,169 @@
+import * as Editor from '@math-blocks/editor';
+import * as Semantic from '@math-blocks/semantic';
+import * as Solver from '@math-blocks/solver';
+import * as Tex from '@math-blocks/tex';
+
+import { buildSolution, expandableNums, printLine } from '../solution-lines';
+import type { StepView } from '../solution-lines';
+
+const parse = (tex: string): Semantic.types.Node =>
+  Editor.parse(Tex.parse(tex));
+
+const solve = (
+  problem: Solver.Problem,
+): { readonly steps: readonly Solver.Step[] } => {
+  const result = Solver.solveProblem(problem);
+  if (!result) {
+    throw new Error('no solution');
+  }
+  return result;
+};
+
+// Each step as `num kind: before -> after`, indented by depth.
+const outline = (steps: readonly StepView[], depth = 0): string[] =>
+  steps.flatMap((view) => [
+    `${'  '.repeat(depth)}${view.num} ${view.step.kind}${view.side ? ` (${view.side})` : ''}: ${printLine(view.before)} -> ${printLine(view.after)}`,
+    ...outline(view.substeps, depth + 1),
+  ]);
+
+describe('buildSolution', () => {
+  test('a system: the top-level step’s substeps are the numbered steps', () => {
+    const given = parse('3x − y = 6, x + 2y = −1');
+    const result = solve({
+      type: 'SolveSystemOfEquations',
+      equations: given as Semantic.types.Sequence,
+    });
+    const solution = buildSolution(given, result.steps);
+
+    expect(printLine(solution.given)).toEqual('3x-y=6, x+2y=-1');
+    expect(outline(solution.steps).filter((line) => !line.startsWith(' ')))
+      .toMatchInlineSnapshot(`
+        [
+          "1 solve-for-variable: 3x-y=6 -> x=2+\\frac{y}{3}",
+          "2 substitute: x+2y=-1 -> \\left(2+\\frac{y}{3}\\right)+2y=-1",
+          "3 solve-for-variable: \\left(2+\\frac{y}{3}\\right)+2y=-1 -> y=-\\frac{9}{7}",
+          "4 substitute: x=2+\\frac{y}{3} -> x=2+\\frac{-\\frac{9}{7}}{3}",
+          "5 simplify-expression: x=2+\\frac{-\\frac{9}{7}}{3} -> x=\\frac{11}{7}",
+        ]
+      `);
+  });
+
+  test('every line is the whole equation, not the part a substep changes', () => {
+    const given = parse('2x + 3 = x − 4');
+    const result = solve({
+      type: 'SolveLinearRelation',
+      relation: given as Semantic.types.NumericRelation,
+      variable: Semantic.builders.identifier('x'),
+    });
+    const solution = buildSolution(given, result.steps);
+
+    expect(outline(solution.steps)).toMatchInlineSnapshot(`
+      [
+        "1 move-terms-to-one-side: 2x+3=x-4 -> x=-7",
+        "  1.1 do-same-operation-to-both-sides: 2x+3=x-4 -> 2x+3-3=x-4-3",
+        "  1.2 simplify-both-sides: 2x+3-3=x-4-3 -> 2x=x-7",
+        "    1.2.1 collect-like-terms (left): 2x+3-3=x-4-3 -> 2x=x-4-3",
+        "      1.2.1.1 subtraction-is-adding-inverse: 2x+3-3=x-4-3 -> 2x+3+-3=x-4-3",
+        "      1.2.1.2 factor-variable-part-of-like-terms: 2x+3+-3=x-4-3 -> 2x+\\left(3+-3\\right)=x-4-3",
+        "      1.2.1.3 compute-new-coefficients: 2x+\\left(3+-3\\right)=x-4-3 -> 2x+0=x-4-3",
+        "      1.2.1.4 drop-adding-zero: 2x+0=x-4-3 -> 2x=x-4-3",
+        "    1.2.2 collect-like-terms (right): 2x=x-4-3 -> 2x=x-7",
+        "      1.2.2.1 subtraction-is-adding-inverse: 2x=x-4-3 -> 2x=x+-4+-3",
+        "      1.2.2.2 factor-variable-part-of-like-terms: 2x=x+-4+-3 -> 2x=x+\\left(-4+-3\\right)",
+        "      1.2.2.3 compute-new-coefficients: 2x=x+\\left(-4+-3\\right) -> 2x=x+-7",
+        "      1.2.2.4 adding-inverse-is-subtraction: 2x=x+-7 -> 2x=x-7",
+        "  1.3 do-same-operation-to-both-sides: 2x=x-7 -> 2x-x=x-x-7",
+        "  1.4 simplify-both-sides: 2x-x=x-x-7 -> x=-7",
+        "    1.4.1 collect-like-terms (left): 2x-x=x-x-7 -> x=x-x-7",
+        "      1.4.1.1 subtraction-is-adding-inverse: 2x-x=x-x-7 -> 2x+-x=x-x-7",
+        "      1.4.1.2 factor-variable-part-of-like-terms: 2x+-x=x-x-7 -> \\left(2+-1\\right)x=x-x-7",
+        "      1.4.1.3 compute-new-coefficients: \\left(2+-1\\right)x=x-x-7 -> 1x=x-x-7",
+        "      1.4.1.4 simplify-terms: 1x=x-x-7 -> x=x-x-7",
+        "    1.4.2 collect-like-terms (right): x=x-x-7 -> x=-7",
+        "      1.4.2.1 subtraction-is-adding-inverse: x=x-x-7 -> x=x+-x+-7",
+        "      1.4.2.2 factor-variable-part-of-like-terms: x=x+-x+-7 -> x=0+-7",
+        "      1.4.2.3 adding-inverse-is-subtraction: x=0+-7 -> x=0-7",
+        "      1.4.2.4 drop-adding-zero: x=0-7 -> x=-7",
+      ]
+    `);
+  });
+
+  test('substeps chain: each starts where the one before ended', () => {
+    const given = parse('3x − y = 6, x + 2y = −1');
+    const result = solve({
+      type: 'SolveSystemOfEquations',
+      equations: given as Semantic.types.Sequence,
+    });
+    const check = (view: StepView): void => {
+      view.substeps.forEach((substep, index) => {
+        const start =
+          index === 0 ? view.before : view.substeps[index - 1].after;
+        expect(printLine(substep.before)).toEqual(printLine(start));
+        check(substep);
+      });
+      const last = view.substeps.at(-1);
+      if (last) {
+        expect(printLine(last.after)).toEqual(printLine(view.after));
+      }
+    };
+    buildSolution(given, result.steps).steps.forEach(check);
+  });
+
+  test('skips steps whose line prints the same before and after', () => {
+    const given = parse('3x − y = 6, x + 2y = −1');
+    const result = solve({
+      type: 'SolveSystemOfEquations',
+      equations: given as Semantic.types.Sequence,
+    });
+    const all = (steps: readonly StepView[]): StepView[] =>
+      steps.flatMap((view) => [view, ...all(view.substeps)]);
+
+    // The solver computes the coefficients of `3x + 0` without changing it.
+    for (const view of all(buildSolution(given, result.steps).steps)) {
+      expect(printLine(view.before)).not.toEqual(printLine(view.after));
+    }
+  });
+
+  test('an expression is simplified one whole expression at a time', () => {
+    const given = parse('2(x + 3) − x');
+    const result = solve({
+      type: 'SimplifyExpression',
+      expression: given,
+    });
+
+    expect(outline(buildSolution(given, result.steps).steps))
+      .toMatchInlineSnapshot(`
+      [
+        "1 distribute: 2\\left(x+3\\right)-x -> 2x+6-x",
+        "  1.1 multiply-each-term: 2\\left(x+3\\right)-x -> 2x+\\left(2\\right)\\left(3\\right)-x",
+        "  1.2 multiply-monomials: 2x+\\left(2\\right)\\left(3\\right)-x -> 2x+6-x",
+        "2 collect-like-terms: 2x+6-x -> x+6",
+        "  2.1 subtraction-is-adding-inverse: 2x+6-x -> 2x+6+-x",
+        "  2.2 reorder-like-terms: 2x+6+-x -> 2x+-x+6",
+        "  2.3 factor-variable-part-of-like-terms: 2x+-x+6 -> \\left(2+-1\\right)x+6",
+        "  2.4 compute-new-coefficients: \\left(2+-1\\right)x+6 -> 1x+6",
+        "  2.5 simplify-terms: 1x+6 -> x+6",
+      ]
+    `);
+  });
+
+  test('expandableNums lists every step with substeps, at any depth', () => {
+    const given = parse('2x + 3 = x − 4');
+    const result = solve({
+      type: 'SolveLinearRelation',
+      relation: given as Semantic.types.NumericRelation,
+      variable: Semantic.builders.identifier('x'),
+    });
+    const { steps } = buildSolution(given, result.steps);
+
+    expect(expandableNums(steps)).toEqual([
+      '1',
+      '1.2',
+      '1.2.1',
+      '1.2.2',
+      '1.4',
+      '1.4.1',
+      '1.4.2',
+    ]);
+  });
+});
