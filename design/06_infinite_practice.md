@@ -218,6 +218,18 @@ is a predicate on params:
 where: (p) => Math.abs(p.a * (p.x + p.b)) <= 100,
 ```
 
+A variant can also tie some params to others with `derive`. A difference of
+squares `(px + q)(rx + s)` needs `r = p` and `s = −q`; sampling `r` and `s`
+and rejecting mismatches would throw away almost every sample, so the variant
+computes them instead:
+
+```ts
+diffSquares: { params: { p: int(1, 4), q: int(1, 9) }, derive: (p) => ({ r: p.p, s: -p.q }) },
+```
+
+Derived params count as params: they appear in the params ID, and `match`
+recovers them like any other.
+
 ### Variants
 
 A variant is a weighted subset of the param space, defined by a predicate. A
@@ -234,6 +246,33 @@ variants: {
   repeated: { weight: 1, params: { roots: multiset(int(-6, 6), [2, 1]) } },
 },
 ```
+
+### Known answers
+
+An answer-first generator already knows the answer, so the spec says what it is
+with `answer: (params, builders) → node`. This gives two things:
+
+- Grading has an answer even for problems the solver can't solve.
+- `accept` can compare the solver's answer with the known one, which is how a
+  generator notices when the solver is wrong (see the factoring example).
+
+`answer` is optional. A generator built by forward sampling, with no answer
+built in, relies on the solver alone.
+
+### Canonical params
+
+Some problems can be built from more than one set of params. `(x + 2)(x + 3)`
+and `(x + 3)(x + 2)` multiply out to the same trinomial, as do
+`(−x − 2)(x + 3)` and `−(x + 2)(x + 3)`. Without a single choice of params,
+the same problem gets two params IDs, and the duplicate check, which compares
+problems, still catches it but wastes the sample.
+
+`canonical: (params) → params` maps every set of params to one chosen
+representative, such as factors in a fixed order with positive leading
+coefficients. Generation applies it after sampling, so both orders stay
+equally likely and no samples are rejected for being in the wrong order.
+`match` returns canonical params, and the round-trip check compares params
+after `canonical`.
 
 ### Features
 
@@ -303,6 +342,13 @@ holes. Matching unifies the tree with a problem, binding each hole to a number,
 then uses `solveFor` to recover the sampled params. Matching handles the
 presentation params (side, term order) by trying each combination; there are
 only a few.
+
+Templates don't fit every generator. For a factoring problem, the template is
+the factored form `k(px + q)(rx + s)`, but the problem is its expansion: the
+holes aren't visible in the problem at all. Matching it means factoring the
+problem. So a generator can give `match` as a plain function instead of a
+template; for factoring, a small routine that factors integer quadratics (see
+the factoring example).
 
 Structural equality ignores node `id`s, since `getId()` gives different ids
 each time, and compares numbers by value.
@@ -790,6 +836,149 @@ a generator for cubics verifies its answer by substituting each root and by
 checking that the expanded form has the right degree. A `FindZeros` problem
 type is an open question below.
 
+### Factoring quadratics
+
+Every problem is a factored form `k(px + q)(rx + s)`, multiplied out into
+`ax² + bx + c`:
+
+- `a = k·p·r`
+- `b = k(p·s + q·r)`
+- `c = k·q·s`
+
+The params are `k`, `p`, `q`, `r` and `s`; `a`, `b` and `c` are derived, so
+they can't be sampled out of range. The kinds of problem a factoring set
+usually mixes become variants, mostly by fixing or tying some of the five
+params:
+
+| Variant         | Factored form                       | Example                              |
+| --------------- | ----------------------------------- | ------------------------------------ |
+| `monic`         | `(x + q)(x + s)`                    | `x² + 5x + 6 = (x + 2)(x + 3)`       |
+| `nonMonic`      | `(px + q)(rx + s)`, with `p·r > 1`  | `6x² + 5x + 1 = (2x + 1)(3x + 1)`    |
+| `gcf`           | `k(…)`, with `k > 1`                | `2x² + 10x + 12 = 2(x + 2)(x + 3)`   |
+| `diffSquares`   | `(px + q)(px − q)`                  | `4x² − 9 = (2x + 3)(2x − 3)`         |
+| `perfectSquare` | `(px + q)²`                         | `x² − 6x + 9 = (x − 3)²`             |
+
+```ts
+const primitive = (m: number, n: number) => gcd(m, Math.abs(n)) === 1;
+
+export const factorQuadratic = defineGenerator({
+  id: 'factor/quadratic',
+  version: 1,
+
+  // k(px + q)(rx + s), multiplied out.
+  params: {
+    k: int(1, 1),
+    p: int(1, 1),
+    q: int(-9, 9, { exclude: [0] }),
+    r: int(1, 1),
+    s: int(-9, 9, { exclude: [0] }),
+    v: oneOf(['x'] as const),
+  },
+
+  variants: {
+    monic: {
+      weight: 4,
+      // Keep variants disjoint: q = −s is a difference of squares, q = s a
+      // perfect square.
+      where: (p) => p.q !== p.s && p.q !== -p.s,
+    },
+    nonMonic: {
+      weight: 3,
+      params: { p: int(1, 4), r: int(2, 5) },
+      where: (p) =>
+        primitive(p.p, p.q) && // no hidden common factor
+        primitive(p.r, p.s) &&
+        !(p.p === p.r && Math.abs(p.q) === Math.abs(p.s)),
+    },
+    gcf: {
+      weight: 2,
+      params: { k: int(2, 6), p: int(1, 2), r: int(1, 3) },
+      where: (p) => primitive(p.p, p.q) && primitive(p.r, p.s) && p.q !== -p.s,
+    },
+    diffSquares: {
+      weight: 1,
+      params: { p: int(1, 4), q: int(1, 9) },
+      derive: (p) => ({ r: p.p, s: -p.q }),
+      where: (p) => primitive(p.p, p.q),
+    },
+    perfectSquare: {
+      weight: 1,
+      params: { p: int(1, 3) },
+      derive: (p) => ({ r: p.p, s: p.q }),
+      where: (p) => primitive(p.p, p.q),
+    },
+  },
+
+  // Factors in a fixed order, so each problem has one set of params.
+  canonical: (p) =>
+    p.p > p.r || (p.p === p.r && p.q > p.s)
+      ? { ...p, p: p.r, q: p.s, r: p.p, s: p.q }
+      : p,
+
+  build: (p, b) =>
+    b.poly(p.v, [p.k * p.p * p.r, p.k * (p.p * p.s + p.q * p.r), p.k * p.q * p.s]),
+  answer: (p, b) => b.factored(p.k, [[p.p, p.q], [p.r, p.s]], p.v),
+  problem: (node) => ({ type: 'Factor', expression: node }),
+  match: matchFactorable, // factors the problem; see below
+
+  where: (p) =>
+    Math.abs(p.k * (p.p * p.s + p.q * p.r)) <= 40 &&
+    Math.abs(p.k * p.q * p.s) <= 72,
+  accept: (f, p) => sameFactorization(f.answer, p),
+});
+```
+
+`b.poly` writes a polynomial in standard form, leaving out zero terms and unit
+coefficients and turning negative terms into subtraction. `b.factored` writes
+a factored form, collapsing equal factors into a square. `sameFactorization`
+compares two factored forms up to the order of the factors and moving a sign
+between factors.
+
+IDs look like `factor/quadratic@1:nonMonic#0k2f9qd` and
+`factor/quadratic@1:nonMonic?k=1&p=2&q=1&r=3&s=1&v=x`.
+
+Things to note:
+
+- **"No hidden common factor" is the important predicate.** Without
+  `gcd(p, q) = 1`, `nonMonic` would produce `(2x + 4)(x + 3)`, which is a `gcf`
+  problem in disguise.
+- **Negative leading coefficients go into `k`.** With `p` and `r` kept
+  positive by `canonical`, a "factor out −1" variant is just `k: oneOf([-1])`.
+- **Matching runs the other way.** `matchFactorable` reads `a`, `b` and `c`
+  (sorting terms by degree first), takes `k` as their greatest common divisor,
+  with the sign of `a`, and checks whether the discriminant of the rest is a
+  perfect square. If it is, the factors follow from the two roots, and the
+  result goes through `canonical`. A problem whose discriminant isn't a perfect
+  square doesn't match this generator.
+- **"Doesn't factor" is a separate generator.** Sets often include a trinomial
+  that doesn't factor over the integers. That can't be built from factors: it's
+  a different param space (`a`, `b`, `c` with a discriminant that isn't a
+  perfect square), sampled forward. It belongs in its own generator,
+  `factor/quadratic-prime`, mixed into the set (open question 5).
+- **The data form needs `gcd` and `isSquare`** to express these predicates
+  (open question 7).
+
+#### What the solver can check today
+
+`factor` in `@math-blocks/solver` handles trinomials by splitting the linear
+term. At the time of writing it gives:
+
+| Input            | Solver gives                         | Expected            |
+| ---------------- | ------------------------------------ | ------------------- |
+| `x² + 5x + 6`    | `(x + 2)(x + 3)`                     | same                |
+| `x² − 6x + 9`    | `(x − 3)(x − 3)`                     | same, as a product  |
+| `6x² + 5x + 1`   | `(6x + 2)(x + 0.5)`                  | `(2x + 1)(3x + 1)`  |
+| `6x² + x − 2`    | `(6x − 3)(x + 0.(6))`                | `(2x − 1)(3x + 2)`  |
+| `2x² + 10x + 12` | `(2x + 4)(x + 3)`                    | `2(x + 2)(x + 3)`   |
+| `4x² − 9`        | no step (it only handles trinomials) | `(2x + 3)(2x − 3)`  |
+| `x² + x − 1`     | throws "Parameters must be integer"  | no step             |
+
+So only `monic` and `perfectSquare` pass `accept` today. That is the verifier
+working as intended: a generator is a cheap way to find solver gaps, since it
+produces every kind of problem in a set. Until `factor` handles the other
+cases, those variants rely on `answer` and skip the solver check, and their
+step features (such as `'split linear term'`) aren't available.
+
 ### Systems of two linear equations
 
 Choose `(x, y)` and a matrix `[[a, b], [c, d]]` with `ad − bc ≠ 0`, then
@@ -811,6 +1000,7 @@ variants.
 defineGenerator(spec): Generator;
 int, nonzero, rational, oneOf, distinct, multiset; // domains
 tmpl; // bidirectional templates
+gcd, isSquare, sameFactorization; // helpers for predicates and accept
 
 // Generating
 generate(gen, { seed, variant? }): Generated;
@@ -823,7 +1013,8 @@ type Generated = {
   readonly variant: string;
   readonly params: Readonly<Record<string, Value>>;
   readonly problem: Problem;  // from @math-blocks/solver
-  readonly solution: Solution;
+  readonly answer?: Node;     // from the spec's answer, when it has one
+  readonly solution?: Solution; // absent when the solver can't solve it
   readonly features: Features;
 };
 
@@ -884,12 +1075,14 @@ problem from an ID in the URL.
    generator is simple but grows forever. Params IDs make it cheaper, since
    they survive most changes.
 5. **Should a set mix generators?** A review set might draw from several
-   exercises. That fits the design (a set seed and an index per generator),
-   but the ID format would need to name the mix.
+   exercises, and a factoring set needs `factor/quadratic` and
+   `factor/quadratic-prime` together. That fits the design (a set seed and an
+   index per generator), but the ID format would need to name the mix.
 6. **How much should inference widen ranges?** Too little, and the generator
    only repeats the originals' numbers; too much, and the problems stop
    resembling the set. See "Choosing domains" under inference.
 7. **How expressive is the spec's data form?** Arithmetic, comparisons, `abs`,
-   `gcd` and `sign` cover the examples here. Whether real problem sets need
+   `gcd`, `sign` and `isSquare` cover the examples here, though factoring's
+   `match` is a function that the data form can't express. Whether real problem sets need
    more (loops over roots, conditions on intermediate steps) decides how many
    generators stay in TypeScript.
