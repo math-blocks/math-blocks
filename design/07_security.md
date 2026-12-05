@@ -77,6 +77,7 @@ has no stable hooks to use.
 | Root of trust   | Something page scripts can't change, which the other checks start from. In a PWA, the service worker script. |
 | Hint record     | The attempt-log entry the service worker writes before it shows a hint.                                  |
 | Hint lock       | The service worker refusing every hint request, from any page, while an assessment with hints off is active. |
+| Witness         | Someone the student doesn't control who sees a record when it is made: the server, or a teacher's device. |
 
 ## Check answers instead of storing them
 
@@ -192,7 +193,8 @@ closes the third to sixth for our copy.
 | Answer sharing      | A posted list of answers for an assignment.                                                          | Each student gets different numbers, with the same variant at each index, so the set stays fair and a shared list doesn't apply.                                                       | Nothing useful.                                                                                                 |
 | Cache poisoner      | Replaces a cached chunk or page in Cache Storage, from the PWA or a browser tab, so the app loads modified code from then on. | The service worker checks every cached response against hashes built into its own script before serving it.                                                     | Code changed in memory by an extension with `chrome.debugger`; out of scope.                                    |
 | Assignment tamperer | Edits a downloaded assignment in IndexedDB: easier variants, smaller ranges, or the same salt for every student. | Assignments are signed on the server; the app checks the signature before using one.                                                                              | Nothing, while the checking code is protected by the service worker.                                            |
-| Hint launderer      | Deletes or replaces hint records in storage, so hints don't cost points.                            | Hint records go to the server whenever there's a connection; an assignment can require a connection for hints; records are encrypted and padded so a generic script can't pick them out. | Hints taken offline and hidden before the next sync, by a script written for one build.                         |
+| Hint launderer      | Deletes or replaces hint records in storage, so hints don't cost points.                            | Every record carries the running hint count and the previous record's hash, encrypted, so removing a hint breaks every later record. Records go to the server whenever there's a connection, and an assignment can require a connection for hints. | Rebuilding the whole log, which means reverse engineering one build.                                            |
+| Attempt reset       | Needs no script: the student clears the site's data in the browser settings, which removes the whole log, and redoes the attempt. | Clearing site data also removes the assignment, so redoing it needs a new download, and a connection. The server continues the existing attempt across downloads, keeping the records it already has. | Hints taken offline since the last sync. Hints that need a connection, or a check-in with a teacher's device, close this. |
 | Practice-mode oracle | Needs no script: the student opens practice mode, or a page that solves typed-in problems, and enters the assessment problem. | The hint lock: while an assessment with hints off is active, the service worker refuses every hint request, from any page.                                                   | Other apps and devices; accepted.                                                                               |
 | Score forger        | Edits the score or progress in storage.                                                              | Store the attempt log, not a score; the score is computed from it. When the device syncs, the server or the teacher's app re-checks the log with `verify`.                            | With no sync at all, a forged local score. Its stakes are low because nobody else relies on it.                 |
 
@@ -339,6 +341,12 @@ that gets it to what the hint button would give.
   the service worker is in control, and shows "reload to continue" otherwise.
   Practice can fall back to "hints unavailable"; it must not fall back to
   loading the solver in the page, or a script could force that fallback.
+- **Students can turn it off.** DevTools can bypass or unregister the service
+  worker, clearing site data removes it, and browser settings can stop a site
+  from storing data at all, which also blocks IndexedDB. The same rule covers
+  all of these: without the service worker or storage, features become
+  unavailable (hints, assessments); nothing falls back to a weaker mode. The
+  app checks both before starting an assessment, and says what to change.
 - **Slower first hints.** The browser stops an idle service worker after about
   30 seconds, and the next hint starts it and loads the solver again.
 - **More complexity:** service worker updates and lifecycle, module support in
@@ -357,40 +365,50 @@ steps, a script could call the first and skip the second. The service worker
 writes the hint record, then returns the hint. Our solver has no other way out,
 so a hint from our code always leaves a record.
 
-**The record is data the device creates.** Every storage location the service
-worker can use, page scripts can use too. A non-extractable WebCrypto key stored
-in IndexedDB can't be exported, but page code can still use it to sign a forged
-log. Any structure built only from data on the device (sequence numbers, hash
-chains, signatures) can be rebuilt by a script on that device. Re-checking at
-sync verifies answers, but it can't prove that a hint wasn't taken.
+**Only a witness makes a record fully trustworthy.** Every storage location the
+service worker can use, page scripts can use too. A non-extractable WebCrypto
+key stored in IndexedDB can't be exported, but page code can still use it.
+Anything the device makes by itself, a script on the device can remake.
+Re-checking at sync verifies answers, but on its own it can't prove that a hint
+wasn't taken. A record can only be fully trusted if someone the student
+doesn't control saw it when it was made.
 
 What helps, from most to least effective:
 
-1. **Send hint records to the server whenever there's a connection.** Once the
-   server has a record, the device can't take it back. Only hints taken
-   offline and hidden before the next sync can be lost. School devices are
-   often online, which keeps that window small.
+1. **Send records to the server whenever there's a connection.** Once the
+   server has a record, the device can't take it back. School devices are
+   often online, which keeps the window for hiding hints small.
 2. **Let an assignment require a connection for hints.** The service worker
    asks the server first; the server records the hint, then the service worker
    reveals it. Teachers choose per assignment, in the signed packet: hints
    that work offline with weaker guarantees, or hints that need a connection
    with strong ones.
-3. **Make hint records impossible to pick out.** Only the service worker
-   writes the log. Each record is encrypted to a server public key (as
-   references are) and padded to a fixed size, so a script can't tell hint
-   records from steps and answers by their content. Records are written in
-   batches on a timer, with dummy records filling each batch, so a script
-   can't tell them apart by timing either: asking for a hint doesn't produce a
-   write of its own. A script can then only delete records blindly, which
-   loses the student's answers along with any hint. Deleting the whole attempt
-   and redoing it is still possible offline; only the first two measures
-   cover that.
-4. **Look for signals at sync.** For example, a student enters exactly the
+3. **Track attempts on the server across downloads.** Clearing the site's data
+   removes the whole log, but also the downloaded assignment, so redoing the
+   attempt needs a new download, which needs a connection. The server doesn't
+   start a fresh attempt: it continues the existing one, marked "local data
+   lost after download N", and keeps every record it already has.
+4. **Optionally, check in with a teacher's device.** For classrooms without a
+   connection, each student's screen shows a QR code at the end of a session
+   with the current hash of their log and their hint count, and the teacher's
+   app scans them. At sync, the server checks that the log continues from that
+   hash. QR codes work offline in both directions, so the teacher's device is
+   a witness without a network.
+5. **Carry the hint count in every record** (see "The attempt log"). This
+   doesn't need a witness, but it turns hiding a hint from a short generic
+   script into rebuilding the whole log for one build.
+6. **Look for signals at sync.** For example, a student enters exactly the
    step a hint would have suggested, right after asking for a hint, with no
    hint recorded. This flags a case for a teacher; it proves nothing.
 
+What remains is hints taken offline, with no check-in, and hidden before the
+next sync by clearing the site's data and redoing the attempt. The first,
+second and fourth measures are the ones that cover it.
+
 **The hint penalty is computed from the log**, at sync and together with the
-records the server already has, like the rest of the score.
+records the server already has, like the rest of the score. Because step
+records carry per-problem hint counts, the penalty can be per problem, and
+teachers can see where in a problem a student needed help.
 
 ## When hints aren't allowed
 
@@ -562,29 +580,79 @@ written once and working for long.
 
 ## The attempt log
 
-The record of an attempt is a log, not a score:
+The record of an attempt is a log, not a score. Only the service worker writes
+it, and it holds:
 
 - each problem, as a Semantic tree
-- each step and answer the student entered, with timestamps
-- how each entry arrived: typed with trusted events, pasted, or set
-  programmatically
-- each hint shown, written by the service worker before the hint is revealed
-- focus changes and time per problem
+- each step and answer the student entered, so `checkStep` and `verify` can
+  re-check them at sync
+- each hint shown, written before the hint is revealed
+- focus changes, time per problem, and dummy records
 
-Records are encrypted to a server public key, padded to a fixed size, and sent
-to the server whenever there is a connection (see "Hint records and scoring").
+### What each record holds
+
+Every record, whatever its kind, has the same structure, inside the
+encryption:
+
+- the kind of record, the problem index, and its content (a step or answer as
+  a Semantic tree, a hint, a focus change)
+- a timestamp, and how the entry arrived: typed with trusted events, pasted, or
+  set programmatically
+- **the hints used so far on this problem, and in the whole attempt**
+- a sequence number, and **the hash of the previous record's encrypted bytes**
+
+So the log is one chain, and every step after a hint confirms it.
+
+### Encryption and batches
+
+- Records are encrypted to a server public key (as references are). The device
+  can write records but never read them back.
+- Records are written in batches on a timer. Each batch is encrypted as one
+  block of fixed size, holding several records, and dummy blocks fill quiet
+  periods. A script sees identical blocks at regular intervals: not which
+  records are hints, not their sizes (hint records are much smaller than most
+  steps), and not when a hint was asked for.
+- A side benefit: the log holds a student's work, and encryption keeps it
+  private from anyone else who uses the same device.
+
+### Why the chain holds
+
+The service worker keeps the running hint count between records in IndexedDB,
+which page scripts can edit too. It doesn't need protecting on its own,
+because any change to it shows up at sync:
+
+- **Lower the counter and leave the hint record:** the hint record says "hint
+  3", and the next step says "0 hints". The server sees the mismatch.
+- **Delete the block with the hint record as well:** the previous-record hash
+  inside the next block no longer matches. Every later block is encrypted, so
+  the script can't fix those hashes without re-creating each record.
+- **Re-create everything after the gap:** the script can't decrypt the old
+  records, so it would have to rebuild every later step from what it saw the
+  student type, in the right format, for that build. That is reverse
+  engineering one build, not a script that works for everyone.
+
+This differs from signing the log on the device, which was left out: the chain
+lives inside records the device can't read, so a script can't recompute it,
+only replace everything after a point.
+
+### Scoring and sync
 
 The score, including the hint penalty, is computed from the log with `verify`
-and, at sync, `checkStep`.
-On sync, the server or the teacher's app runs the same checks on the same log,
-which catches forged scores without needing a server to grade in the moment.
-The input, hint and timing details are signals for a teacher to read, not
+and, at sync, `checkStep`. On sync, the server or the teacher's app runs the
+same checks on the same log, which catches forged scores without needing a
+server to grade in the moment, and checks the chain for gaps and mismatched
+counts. The input and timing details are signals for a teacher to read, not
 automatic penalties. The hint penalty is the exception: it is part of the
 score. A script that brings its own solver never shows up in the hint log.
 
-Hashing or signing the log on the device was considered and left out: the
-device holds any key it would sign with, so a script can re-sign a forged log.
-Re-checking at sync is what actually catches forgery.
+### Accidental loss
+
+Browsers can delete a site's storage on their own when the device runs low on
+space, which would lose an honest student's offline work. The app calls
+`navigator.storage.persist()` to ask the browser not to. Chrome grants it to
+installed PWAs; Safari has its own rules, including removing data from sites
+that haven't been used for a while. This doesn't stop a student clearing data,
+but it makes a lost log more likely to be deliberate.
 
 ## Deployment advice
 
@@ -622,7 +690,12 @@ people deploying it should say:
 - A service worker entry point, `@math-blocks/generator/service-worker`, that
   hosts the solver and generator and answers hint and check requests within the
   rules: assigned problems only, equivalent steps only, one step at a time,
-  hints only when allowed, the record before the hint, and the hint lock.
+  hints only when allowed, the record before the hint, and the hint lock. It
+  also writes the attempt log: chained records in fixed-size encrypted blocks.
+- A server, where there is one: attempts tracked across downloads, records
+  merged as they arrive, and checks of the chain at sync.
+- Optionally, a check-in QR code on the student's screen, and a scanner in the
+  teacher's app.
 - Apps and the demo: a service worker plugin that checks cached responses
   against hashes built into the service worker, and a strict CSP.
 
@@ -643,7 +716,9 @@ handleHintRequest({ assignment, problemIndex, currentStep }): Promise<Hint | Ref
 handleCheckRequest({ assignment, problemIndex, answer }): Promise<boolean>;
 ```
 
-## Considered: WASM
+## Considered and left out
+
+### WASM
 
 Moving the generator, solver or grader into a WASM bundle doesn't help with
 any of the scripts above:
@@ -666,6 +741,40 @@ trees at the boundary, a larger bundle, harder debugging, and a second language
 for contributors. Speed, not security, would be the reason to revisit WASM, for
 example if `checkStep`'s search gets slow on long problems.
 
+### Patching the IndexedDB API
+
+The app could replace `delete`, `clear`, `deleteDatabase` and the cursor
+methods, wrap `put` so it can't overwrite records, and freeze the prototypes.
+That only changes the app's own copies, and a script can get untouched ones in
+a few lines:
+
+- a same-origin `about:blank` iframe, whose `indexedDB` reaches the same
+  databases
+- a page on the same site that doesn't run the app's code, such as an image or
+  a 404 page opened in a tab
+- a worker started from a `blob:` URL (a CSP with `worker-src 'self'` blocks
+  this one)
+- an extension that saves the originals before the app patches them
+- DevTools' Application panel, which needs no code
+
+It would also get in the app's way, since migrations and dummy-record cleanup
+need to delete. The chain inside the records covers what this was meant to.
+
+### A separate checksum record
+
+A record holding a checksum of the log, or the number of hints, is built from
+data the device has, so a script that deletes a hint record rewrites the
+checksum too, and clearing site data removes both. Carrying the hint count and
+the previous hash inside every encrypted record (see "The attempt log") is the
+version that works.
+
+### WebAuthn signature counters
+
+Authenticators keep a signature counter that page code can't reset, which
+could witness each hint. But synced passkeys (Apple, Google) usually report the
+counter as always 0, and a passkey prompt for every hint would be bad for
+students.
+
 ## Plan
 
 1. `verify` in `@math-blocks/grader/verify` for each kind of problem the
@@ -676,9 +785,13 @@ example if `checkStep`'s search gets slow on long problems.
 4. The service worker entry point: hints and checks within the rules, hint
    records, and the hint lock.
 5. Assessment support: salted seeds, `redact`, references, signed assignment
-   packets, the attempt log, and sending records to the server when online.
+   packets, the chained and encrypted attempt log, sending records to the
+   server when online, attempts tracked across downloads, and
+   `navigator.storage.persist()`.
 6. The editor's assessment mode in `@math-blocks/react`.
 7. Deployment docs.
+8. Optionally, the check-in with a teacher's device, if classes without a
+   connection are common.
 
 ## Open questions
 
@@ -703,3 +816,7 @@ example if `checkStep`'s search gets slow on long problems.
    demo's solver page? The hint lock has to cover it.
 8. **Is module support in service workers good enough** in the browsers that
    matter, and is the cold start on the first hint acceptable?
+9. **How often are classes fully offline?** That decides whether the check-in
+   with a teacher's device is worth its routine.
+10. **How big are log blocks, and how often are they written?** Bigger and more
+    frequent blocks hide more, at the cost of storage and battery.
