@@ -1,3 +1,5 @@
+import { builders } from '@math-blocks/semantic';
+
 import { parse } from '../test-util';
 import { getApplicableProblems } from '../applicable-problems';
 
@@ -47,5 +49,13 @@ describe('getApplicableProblems', () => {
         variable: expect.objectContaining({ type: 'Identifier', name: 'x' }),
       },
     ]);
+  });
+
+  it("offers nothing for a node that isn't numeric", () => {
+    expect(getApplicableProblems(builders.true())).toEqual({
+      kind: 'other',
+      variables: [],
+      problems: [],
+    });
   });
 });
