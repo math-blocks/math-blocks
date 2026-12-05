@@ -13,7 +13,7 @@ const parseNumRel = (input: string): Semantic.types.NumericRelation => {
 describe('solveProblem', () => {
   it('should factor expressions', () => {
     const problem: Problem = {
-      type: 'Factor',
+      type: 'FactorPolynomial',
       expression: parse('x^2+5x+6') as Semantic.types.Add,
     };
     const result = solveProblem(problem)!;
@@ -148,7 +148,7 @@ describe('solveProblem', () => {
 
     it('Factor: an expression that is not a sum', () => {
       const problem = {
-        type: 'Factor',
+        type: 'FactorPolynomial',
         expression: parse('x^2=4'),
       } as Problem;
 

@@ -36,7 +36,7 @@ const isNumberRelation = (node: types.Node): node is types.NumericRelation => {
 };
 
 export function solveProblem(problem: Problem): Solution | void {
-  if (problem.type === 'Factor') {
+  if (problem.type === 'FactorPolynomial') {
     if (problem.expression.type !== 'Add') {
       return;
     }
