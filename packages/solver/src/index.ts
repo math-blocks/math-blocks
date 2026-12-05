@@ -5,6 +5,6 @@ export { solveProblem } from './solve-problem';
 export { getApplicableProblems } from './applicable-problems';
 
 export { applyStep, applySteps } from './apply';
-export { NumberOfSolutions } from './types';
+export { NumberOfSolutions, StepKind } from './types';
 export type { Problem, Solution, Step } from './types';
 export type { ApplicableProblems, NodeKind } from './applicable-problems';

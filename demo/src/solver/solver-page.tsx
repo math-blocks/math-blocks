@@ -5,7 +5,7 @@ import * as Semantic from '@math-blocks/semantic';
 import * as Solver from '@math-blocks/solver';
 import * as Typesetter from '@math-blocks/typesetter';
 import * as Tex from '@math-blocks/tex';
-import { MathEditor, MathRenderer, FontDataContext } from '@math-blocks/react';
+import { MathEditor, FontDataContext } from '@math-blocks/react';
 import { macros } from '@math-blocks/tex';
 
 import { useFont } from '../shared/fonts';
@@ -19,7 +19,9 @@ import { EXAMPLE_GROUPS } from './examples';
 import type { Example } from './examples';
 import ProblemActions from './problem-actions';
 import { getExampleProblem, getProblemState } from './problem-state';
-import Substeps from './substeps';
+import SolutionSteps from './solution';
+import { buildSolution, expandableNums } from './solution-lines';
+import type { Solution } from './solution-lines';
 import styles from './solver-page.module.css';
 
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
@@ -49,12 +51,30 @@ const examplesByTex = new Map(
   ]),
 );
 
+// What a problem starts from, which the solution's first line shows.
+const problemNode = (problem: Solver.Problem): Semantic.types.Node => {
+  switch (problem.type) {
+    case 'FactorPolynomial':
+    case 'SimplifyExpression':
+      return problem.expression;
+    case 'SolveLinearRelation':
+    case 'SolveQuadraticEquation':
+      return problem.relation;
+    case 'SolveSystemOfEquations':
+      return problem.equations;
+  }
+};
+
 const SolverPage: React.FunctionComponent = () => {
   // The row the math field starts from, which an example replaces.
   const [editorRow, setEditorRow] = React.useState(initialInput);
   const [input, setInput] = React.useState(initialInput);
   const [answer, setAnswer] = React.useState<Editor.types.CharRow | null>(null);
-  const [step, setStep] = React.useState<Solver.Step | null>(null);
+  const [solution, setSolution] = React.useState<Solution | null>(null);
+  // The numbers of the steps whose substeps are showing.
+  const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [error, setError] = React.useState<string | null>(null);
   const examplesMenuRef = React.useRef<ExamplesMenuHandle>(null);
 
@@ -65,18 +85,39 @@ const SolverPage: React.FunctionComponent = () => {
     [input],
   );
 
-  const showResult = React.useCallback((problem: Solver.Problem) => {
-    const solution = Solver.solveProblem(problem);
-    if (!solution) {
-      // getApplicableProblems only offers problems that solve, so this
-      // shouldn't happen.
-      setError('The solver couldn’t solve this.');
-      return;
-    }
-    setAnswer(Editor.print(solution.answer));
-    setStep(solution.steps[0]);
-    setError(null);
+  const showSteps = React.useCallback(
+    (given: Semantic.types.Node, steps: readonly Solver.Step[]) => {
+      setSolution(buildSolution(given, steps));
+      setExpanded(new Set());
+    },
+    [],
+  );
+
+  const handleToggle = React.useCallback((num: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(num)) {
+        next.add(num);
+      }
+      return next;
+    });
   }, []);
+
+  const showResult = React.useCallback(
+    (problem: Solver.Problem) => {
+      const result = Solver.solveProblem(problem);
+      if (!result) {
+        // getApplicableProblems only offers problems that solve, so this
+        // shouldn't happen.
+        setError('The solver couldn’t solve this.');
+        return;
+      }
+      setAnswer(Editor.print(result.answer));
+      showSteps(problemNode(problem), result.steps);
+      setError(null);
+    },
+    [showSteps],
+  );
 
   // Picking an example fills the math field with it and solves it.
   const handleExample = React.useCallback(
@@ -93,7 +134,7 @@ const SolverPage: React.FunctionComponent = () => {
         // Every example solves (examples.test.ts checks), but if one stops,
         // don't leave another problem's solution up.
         setAnswer(null);
-        setStep(null);
+        setSolution(null);
         setError(null);
       }
     },
@@ -117,14 +158,10 @@ const SolverPage: React.FunctionComponent = () => {
     // colorMap: props.colorMap,
   };
 
-  const maybeRenderSolution = (): React.ReactNode => {
-    if (answer != null) {
-      return <MathRenderer row={answer} fontSize={24} />;
-    }
-    return null;
-  };
-
-  const showSolution = answer != null && !error;
+  const showSolution = answer != null && solution != null && !error;
+  const expandable = solution ? expandableNums(solution.steps) : [];
+  const allExpanded =
+    expandable.length > 0 && expandable.every((num) => expanded.has(num));
 
   return (
     <FontDataContext.Provider value={context.fontData}>
@@ -137,7 +174,7 @@ const SolverPage: React.FunctionComponent = () => {
               <code>parse</code> reads from the editor. It factors and
               simplifies expressions, and solves linear and quadratic equations
               and systems of equations, keeping each step so that it can be
-              shown. Click a step with substeps to expand it.
+              shown. Expand a step to see its substeps.
             </>
           }
         >
@@ -181,18 +218,28 @@ const SolverPage: React.FunctionComponent = () => {
               className={pageStyles.panel}
               aria-labelledby="solution-title"
             >
-              <h3 id="solution-title" className={pageStyles.kicker}>
-                Solution
-              </h3>
-              {step && (
-                <div className={styles.steps}>
-                  <Substeps start={step.before} step={step} />
-                </div>
-              )}
-              <div className={styles.answer}>
-                <span className={styles.answerLabel}>Answer</span>
-                {maybeRenderSolution()}
+              <div className={styles.solutionHeader}>
+                <h3 id="solution-title" className={pageStyles.kicker}>
+                  Solution
+                </h3>
+                {expandable.length > 0 && (
+                  <button
+                    type="button"
+                    className={styles.expandAll}
+                    onClick={() =>
+                      setExpanded(allExpanded ? new Set() : new Set(expandable))
+                    }
+                  >
+                    {allExpanded ? 'Collapse all' : 'Expand all'}
+                  </button>
+                )}
               </div>
+              <SolutionSteps
+                solution={solution}
+                answer={answer}
+                expanded={expanded}
+                onToggle={handleToggle}
+              />
             </section>
           )}
         </DemoContent>

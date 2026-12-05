@@ -1,0 +1,162 @@
+/*
+ * The All steps view: each line of the solution is a grid row with the left
+ * side, the relation symbol, the right side and a margin note. The left side
+ * is right-aligned and the right side left-aligned, so every line lines up
+ * on its relation symbol.
+ */
+.solution {
+  display: grid;
+  grid-template-columns:
+    minmax(max-content, 1fr) 44px minmax(max-content, 1fr)
+    minmax(280px, 42%);
+  overflow-x: auto;
+}
+
+/* Rows, and the bands around expanded steps, share the solution's columns,
+   so that lines line up however wide each side is. */
+.row,
+.band {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.row {
+  min-height: 58px;
+}
+
+.left {
+  justify-self: end;
+}
+
+.relation {
+  justify-self: center;
+}
+
+.right {
+  justify-self: start;
+}
+
+.left,
+.relation,
+.right {
+  display: flex;
+  align-items: center;
+}
+
+/* A line recalled from further up: smaller and grey. */
+.recalled {
+  min-height: 48px;
+  color: var(--muted);
+}
+
+/* An expanded step without a recalled line puts its note on a slim line of
+   its own. */
+.header {
+  min-height: 40px;
+}
+
+.header > .note {
+  grid-column: 4;
+}
+
+.note {
+  align-self: stretch;
+  border-left: 1px solid var(--border);
+  padding: 8px 0 8px 24px;
+  margin-left: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.noteTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.num {
+  min-width: 22px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.given {
+  font-weight: 600;
+}
+
+.inlineMath {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.expand {
+  height: 26px;
+  padding: 0 9px 0 5px;
+  border-radius: 7px;
+  border: 1px solid var(--field);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+
+.expand:hover {
+  background: var(--chip);
+}
+
+.chevron {
+  color: var(--muted);
+  transition: transform 120ms ease;
+}
+
+.expand[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+/* The substeps of an expanded step, on a tinted band. */
+.band {
+  border-radius: 12px;
+  background: var(--band);
+  margin: 4px -12px;
+  padding: 0 12px;
+}
+
+.divider {
+  grid-column: 1 / -1;
+  height: 1px;
+  background: var(--divider);
+  margin: 6px 0;
+}
+
+.answer {
+  grid-column: 1 / -1;
+  margin-top: 14px;
+  padding: 14px 20px;
+  border-radius: 12px;
+  background: var(--success-tint);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+}
+
+.answerLabel {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--success);
+}
