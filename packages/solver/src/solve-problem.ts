@@ -2,28 +2,16 @@ import { types, util } from '@math-blocks/semantic';
 
 import { factor } from './factor/factor';
 import { simplify } from './simplify/simplify';
-import { isSolvedFor, solveLinear } from './solve-linear/solve-linear';
+import {
+  containsIdentifier,
+  isSolvedFor,
+  solveLinear,
+} from './solve-linear/solve-linear';
 import { solveQuadratic } from './solve-quadratic/solve-quadratic';
 import { solveSystem } from './solve-system/solve-system';
 
 import { NumberOfSolutions } from './types';
 import type { Problem, Solution } from './types';
-
-/**
- * Whether `node` contains an identifier named `name`, or any identifier when
- * `name` is left out.
- */
-const containsIdentifier = (node: types.Node, name?: string): boolean => {
-  let found = false;
-  util.traverse(node, {
-    enter: (n) => {
-      if (n.type === 'Identifier' && (name === undefined || n.name === name)) {
-        found = true;
-      }
-    },
-  });
-  return found;
-};
 
 /**
  * Whether `relation` can be solved for `variable` at all: it has to be a
