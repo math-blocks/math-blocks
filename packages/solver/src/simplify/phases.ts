@@ -146,13 +146,26 @@ export const denominatorNotFraction: RuleGuard = {
  * `\frac{x}{x}` are reduced to `2` and `1`, not evaluated or written as
  * `x^{1-1}`. The rules with this guard handle the fractions it can't.
  */
+let reduceFraction: SimplifyRule | undefined;
+// Whether reduce-fraction applies at each node it's been tried at. Both
+// eval-div and divide-powers ask at the same Div nodes, and nodes aren't
+// changed in place, so each node only needs trying once.
+const reduceFractionApplies = new WeakMap<Node, boolean>();
+
 export const reduceFractionDoesNotApply: RuleGuard = {
   name: 'reduce-fraction-does-not-apply',
   allows: (node, context) => {
-    for (const _ of ruleById('reduce-fraction')?.apply(node, context) ?? []) {
-      return false;
+    let applies = reduceFractionApplies.get(node);
+    if (applies === undefined) {
+      // Looked up on first use: `rules.ts` and `simplify.ts` import each
+      // other, so the rules may not exist yet when this module loads.
+      reduceFraction ??= ruleById('reduce-fraction');
+      const steps = reduceFraction?.apply(node, context)[Symbol.iterator]();
+      applies = steps ? !steps.next().done : false;
+      steps?.return?.();
+      reduceFractionApplies.set(node, applies);
     }
-    return true;
+    return !applies;
   },
 };
 
@@ -198,7 +211,8 @@ export const blockingGuards = (
  *
  * - 'attached': as part of the step that made the mess. The tidy steps
  *   become substeps of that step, so `2(x + 1) -> 2x + 2` shows `(2)(1) -> 2`
- *   inside the distribute step rather than as a step of its own.
+ *   inside the distribute step rather than as a step of its own. Mess that
+ *   no step made, such as `x + 0` in the input, is tidied as if deferred.
  * - 'immediate': as its own step, as soon as it can. At each node it's tried
  *   before any other rule, and `simplify` searches the expression from the
  *   bottom up after every step, so it tidies the first mess it finds.
@@ -297,8 +311,9 @@ const PHASES: readonly {
 /**
  * The phases `simplify` tries at each node, first to last. Immediate tidy
  * rules make up the first phase, and deferred ones the phase after the
- * arithmetic. Attached tidy rules aren't in any phase: see
- * `attachedTidyRules`.
+ * arithmetic. Attached tidy rules run as part of other rules' steps (see
+ * `attachedTidyRules`), and are also in the deferred phase, so that mess no
+ * step made still gets tidied.
  *
  * This is a function because `rules.ts` and `simplify.ts` import each other,
  * so `simplifyRules` may not be initialized when this module is evaluated.
@@ -318,9 +333,15 @@ export const simplifyPhases = (
     deferred: ids === 'deferred',
     rules:
       typeof ids === 'string'
-        ? simplifyRules.filter(
-            (rule) => rule.group === group && timingOf(rule, timings) === ids,
-          )
+        ? simplifyRules.filter((rule) => {
+            if (rule.group !== group) {
+              return false;
+            }
+            const timing = timingOf(rule, timings);
+            return (
+              timing === ids || (ids === 'deferred' && timing === 'attached')
+            );
+          })
         : ids.map((id) => {
             const rule = ruleById(id);
             if (!rule || rule.group !== group) {
@@ -358,9 +379,10 @@ const guardedRule = (rule: SimplifyRule): Strategy => {
 };
 
 // How many tidy steps can be attached to one step. Each tidy rule makes the
-// expression smaller, so this is only reached if two of them undo each
-// other.
-const MAX_ATTACHED_STEPS = 10;
+// expression smaller, so this is only reached by a step that leaves a great
+// deal to tidy, or by two tidy rules that undo each other. Whatever is left
+// is tidied afterwards as deferred steps of its own.
+const MAX_ATTACHED_STEPS = 100;
 
 /**
  * Like `strategy`, a strategy built from one rule, but each of its steps also

@@ -8,8 +8,9 @@
  * guards on its rules (see `phases.ts`).  The report says how each pair is
  * decided, and the test fails if two rules of the same phase both apply at a
  * node with no guard to decide between them, because then the order of the
- * rules within the phase would matter.  It's written to `__snapshots__/rule-conflicts.md`, so a change to the rules
- * that adds or removes a conflict shows up in review.  Update it with
+ * rules within the phase would matter.  It's written to
+ * `__snapshots__/rule-conflicts.md`, so a change to the rules that adds or
+ * removes a conflict shows up in review.  Update it with
  * `pnpm vitest run packages/solver/src/simplify/__tests__/rule-conflicts.test.ts -u`.
  *
  * The oracle also checks each rule's step against the node it rewrote, and
