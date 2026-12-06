@@ -3,7 +3,8 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { getCoeff, isTermOfIdent } from '../util';
 
-import { StepKind, type DraftStep } from '../../types';
+import { cloneNode, getNodes } from '../../node-utils';
+import { StepKind, type DraftStep, type NodeLink } from '../../types';
 
 const { NodeType } = Semantic;
 
@@ -72,9 +73,19 @@ export const divByCoeff = (
     }
   }
 
+  // Each side gets its own copy of the coefficient, so that no two nodes in
+  // the result share an id.
+  const links: NodeLink[] = [];
+  const beforeIds = new Set(getNodes(before).map((node) => node.id));
+
   const after = Semantic.builders.numRel(
     args.map((arg) => {
-      const result = Semantic.builders.div(arg, coeff);
+      const copy = cloneNode(
+        coeff,
+        links,
+        (original) => beforeIds.has(original.id) || original.id === coeff.id,
+      );
+      const result = Semantic.builders.div(arg, copy);
       result.source = 'divBothSides';
       return result;
     }) as unknown as TwoOrMore<Semantic.types.Node>,
@@ -89,5 +100,6 @@ export const divByCoeff = (
     substeps: [],
     operation: 'div',
     value: coeff,
+    links,
   };
 };

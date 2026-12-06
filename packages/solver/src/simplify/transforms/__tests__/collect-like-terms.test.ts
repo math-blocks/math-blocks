@@ -25,6 +25,20 @@ const collectLikeTerms = (node: Semantic.types.Node): DraftStep => {
 };
 
 describe('collect like terms', () => {
+  test('computes a numeric coefficient that isn’t a sum', () => {
+    const ast = parse('(2·3)x + y + y');
+
+    const step = collectLikeTerms(ast);
+
+    expect(printSubsteps(step)).toMatchInlineSnapshot(`
+      [
+        "(2*3)(x)+y+y",
+        "(2*3)(x)+(1+1)y",
+        "6x+2y",
+      ]
+    `);
+  });
+
   test('2x + 3x -> 5x', () => {
     const ast = parse('2x + 3x');
 
@@ -475,7 +489,6 @@ describe('collect like terms', () => {
       expect(step.substeps.map((substep) => substep.message)).toEqual([
         'subtraction is the same as adding the inverse',
         'factor variable part of like terms', // substeps
-        'compute new coefficients', // substeps
         'drop adding zero',
       ]);
 
@@ -488,7 +501,6 @@ describe('collect like terms', () => {
         [
           "8+2x-2x",
           "8+2x+-2x",
-          "8+0",
           "8+0",
           "8",
         ]
@@ -506,7 +518,6 @@ describe('collect like terms', () => {
       expect(step.substeps.map((substep) => substep.message)).toEqual([
         'subtraction is the same as adding the inverse',
         'factor variable part of like terms', // substeps
-        'compute new coefficients', // substeps
         'adding the inverse is the same as subtraction',
         'drop adding zero',
       ]);
@@ -520,7 +531,6 @@ describe('collect like terms', () => {
         [
           "2x-2x-8",
           "2x+-2x+-8",
-          "0+-8",
           "0+-8",
           "0-8",
           "-8",

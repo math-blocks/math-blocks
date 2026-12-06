@@ -1,6 +1,7 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type DraftStep } from '../../types';
+import { cloneNode, getNodes } from '../../node-utils';
+import { StepKind, type DraftStep, type NodeLink } from '../../types';
 
 const { NodeType } = Semantic;
 
@@ -10,15 +11,18 @@ export function distributeDiv(node: Semantic.types.Node): DraftStep | void {
     return undefined;
   }
 
-  const [numerator, denominator] = node.args;
+  const [numerator] = node.args;
 
   if (numerator.type !== NodeType.Add) {
     return undefined;
   }
 
+  // Each term gets its own copy of the denominator, so that no two nodes in
+  // the result share an id.
+  const links: NodeLink[] = [];
   const after = Semantic.builders.add(
     numerator.args.map((term, index) => {
-      // TODO: clone denominator
+      const denominator = cloneNode(node.args[1], links);
       if (term.type === NodeType.Neg && denominator.type === NodeType.Neg) {
         // TODO: add a substep going from -a / -b -> a / b
         // We don't need the whole proof for each of these substeps, but
@@ -46,11 +50,15 @@ export function distributeDiv(node: Semantic.types.Node): DraftStep | void {
     }),
   );
 
+  const afterIds = new Set(getNodes(after).map((n) => n.id));
   return {
     kind: StepKind.DistributeDivision,
     message: 'distribute division',
     before: node,
     after,
     substeps: [],
+    // A negative denominator's copy loses its negation, so leave out links
+    // to nodes that didn't make it into `after`.
+    links: links.filter(([, newId]) => afterIds.has(newId as number)),
   };
 }

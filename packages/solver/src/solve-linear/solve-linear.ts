@@ -3,7 +3,8 @@ import Fraction from 'fraction.js';
 import type { OneOrMore } from '@math-blocks/core';
 import { builders, types, util } from '@math-blocks/semantic';
 
-import { StepKind, DraftStep, NumberOfSolutions } from '../types';
+import { cloneNode, getNodes } from '../node-utils';
+import { StepKind, DraftStep, NumberOfSolutions, NodeLink } from '../types';
 
 import { divByCoeff } from './transforms/div-both-sides';
 import { mulByNumber } from './transforms/mul-both-sides';
@@ -366,8 +367,23 @@ const moveTerm = (
   const newTerm =
     leftTerm.type === 'Neg' ? leftTerm.arg : builders.neg(leftTerm, true);
 
-  const newLeftTerms = insert(leftTerms, leftIndex + 1, newTerm);
-  const newRightTerms = insert(rightTerms, rightIndex + 1, newTerm);
+  // Each side gets its own copy of the term, so that no two nodes in the
+  // result share an id.
+  const value = newTerm.type === 'Neg' ? newTerm.arg : newTerm;
+  const links: NodeLink[] = [];
+  const beforeIds = new Set(getNodes(node).map((n) => n.id));
+  const copyTerm = (): types.Node => {
+    const copy = cloneNode(newTerm, links, (original) =>
+      beforeIds.has(original.id),
+    );
+    if (!beforeIds.has(newTerm.id)) {
+      // The term is the value wrapped in a new negation.
+      links.push([value.id, copy.id]);
+    }
+    return copy;
+  };
+  const newLeftTerms = insert(leftTerms, leftIndex + 1, copyTerm());
+  const newRightTerms = insert(rightTerms, rightIndex + 1, copyTerm());
 
   const newLeft = builders.add(newLeftTerms);
   const newRight = builders.add(newRightTerms);
@@ -378,10 +394,11 @@ const moveTerm = (
     kind: StepKind.DoSameOperationToBothSides,
     message: 'do the same operation to both sides',
     operation: leftTerm.type === 'Neg' ? 'add' : 'sub',
-    value: newTerm.type === 'Neg' ? newTerm.arg : newTerm,
+    value,
     before: node,
     after: rel2,
     substeps: [],
+    links,
   };
 };
 
