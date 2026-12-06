@@ -23,18 +23,24 @@ const str = (p: P.Poly): string => p.map(String).join(' ');
 
 describe('Rational', () => {
   test('keeps lowest terms and a positive denominator', () => {
+    // 6/-4 reduces to 3/2, and the sign moves to the numerator.
     expect(String(Rational.of(6, -4))).toBe('-3/2');
+    // Decimals parse exactly: 2.50 is 250/100, and -0.125 is -1/8.
     expect(String(Rational.parse('2.50'))).toBe('5/2');
     expect(String(Rational.parse('-0.125'))).toBe('-1/8');
+    // Only plain decimals parse, not exponent notation.
     expect(Rational.parse('1e3')).toBeUndefined();
   });
 
   test('stays exact past 2^53', () => {
+    // 3^40 is about 1.2e19.  With floats, adding 1 to it would be lost to
+    // rounding; with bigints, adding 1 and taking 3^40 away leaves exactly 1.
     const big = Rational.of(3).pow(BigInt(40));
     expect(String(big.add(Rational.ONE).sub(big))).toBe('1');
   });
 
   test('throws on division by zero', () => {
+    // 1/0, and 0^-1 (which is also 1/0).
     expect(() => Rational.ONE.div(Rational.ZERO)).toThrow(RangeError);
     expect(() => Rational.ZERO.pow(BigInt(-1))).toThrow(RangeError);
   });
@@ -47,31 +53,41 @@ describe('evaluate', () => {
   ]);
   const value = (s: string): string => String(evaluate(parse(s), env));
 
+  // With x = 3 and y = 1/2:
   test('evaluates exactly', () => {
-    expect(value('2x + y')).toBe('13/2');
-    expect(value('\\frac{x}{y}')).toBe('6');
-    expect(value('-(x - y)^2')).toBe('-25/4');
-    expect(value('y^{-2}')).toBe('4');
+    expect(value('2x + y')).toBe('13/2'); // 6 + 1/2
+    expect(value('\\frac{x}{y}')).toBe('6'); // 3 / (1/2)
+    expect(value('-(x - y)^2')).toBe('-25/4'); // -(5/2)^2
+    expect(value('y^{-2}')).toBe('4'); // (1/2)^-2 = 2^2
   });
 
   test('returns UNDEFINED where the expression has no value', () => {
+    // x - 3 is 0, so these divide by zero.
     expect(evaluate(parse('\\frac{1}{x - 3}'), env)).toBe(UNDEFINED);
     expect(evaluate(parse('(x - 3)^{-1}'), env)).toBe(UNDEFINED);
+    // 3^(1/2) isn't rational, and the evaluator only gives rational values.
     expect(evaluate(parse('x^{y}'), env)).toBe(UNDEFINED);
+    // An undefined part makes the whole sum undefined.
     expect(evaluate(parse('\\frac{1}{x - 3} + 1'), env)).toBe(UNDEFINED);
   });
 
   test('throws UnsupportedError for nodes it can’t evaluate', () => {
+    // Roots aren't handled.
     expect(() => evaluate(parse('\\sqrt{x}'), env)).toThrow(UnsupportedError);
+    // `env` has no value for z.
     expect(() => evaluate(parse('z'), env)).toThrow(UnsupportedError);
+    // Exponents above 64 are refused, to keep the numbers small.
     expect(() => evaluate(parse('x^{100}'), env)).toThrow(UnsupportedError);
   });
 
   test('unknownIfUnsupported', () => {
+    // A check that succeeds passes its result through.
     expect(unknownIfUnsupported(() => 'ok')).toBe('ok');
+    // UnsupportedError becomes 'unknown'.
     expect(unknownIfUnsupported(() => evaluate(parse('\\sqrt{x}'), env))).toBe(
       'unknown',
     );
+    // Any other error is a real bug, so it's rethrown.
     expect(() =>
       unknownIfUnsupported(() => {
         throw new TypeError('boom');
@@ -80,50 +96,56 @@ describe('evaluate', () => {
   });
 
   test('getVariables', () => {
+    // Each name once, sorted.
     expect(getVariables(parse('y + 2x + y'))).toEqual(['x', 'y']);
   });
 });
 
 describe('Poly', () => {
   test('arithmetic', () => {
-    // (x + 1)(x - 1) = x^2 - 1
+    // (x + 1)(x - 1) = x^2 - 1, whose coefficients are -1, 0 and 1.
     expect(str(P.mul(poly(1, 1), poly(-1, 1)))).toBe('-1 0 1');
+    // Dividing x^2 - 1 by x - 1 gives x + 1 with nothing left over.
     const { quotient, remainder } = P.divmod(poly(-1, 0, 1), poly(-1, 1));
     expect(str(quotient)).toBe('1 1');
     expect(P.isZero(remainder)).toBe(true);
   });
 
   test('gcd and square-free part', () => {
-    // gcd((x - 1)^2 (x + 2), (x - 1)(x + 3)) = x - 1
-    const a = P.mul(P.pow(poly(-1, 1), 2), poly(2, 1));
-    const b = P.mul(poly(-1, 1), poly(3, 1));
+    const a = P.mul(P.pow(poly(-1, 1), 2), poly(2, 1)); // (x - 1)^2 (x + 2)
+    const b = P.mul(poly(-1, 1), poly(3, 1)); // (x - 1)(x + 3)
+    // The only factor they share is x - 1.
     expect(str(P.gcd(a, b))).toBe('-1 1');
-    // squareFree((x - 1)^2 (x + 2)) = (x - 1)(x + 2) = x^2 + x - 2
+    // Dropping the repeated factor of `a` gives (x - 1)(x + 2) = x^2 + x - 2.
     expect(str(P.squareFree(a))).toBe('-2 1 1');
   });
 
+  // Each root is counted once, however often it repeats.
   test.each([
-    [poly(5), 0],
-    [poly(-2, 1), 1],
-    [poly(-2, 0, 1), 2], // x^2 - 2
-    [poly(1, 0, 1), 0], // x^2 + 1
-    [P.pow(poly(-1, 1), 3), 1], // (x - 1)^3
-    [P.mul(poly(-2, 0, 1), poly(1, 0, 1)), 2], // (x^2 - 2)(x^2 + 1)
-    [poly(0, -1, 0, 1), 3], // x^3 - x
+    [poly(5), 0], // a non-zero constant has no roots
+    [poly(-2, 1), 1], // x - 2: the root 2
+    [poly(-2, 0, 1), 2], // x^2 - 2: the irrational roots ±√2
+    [poly(1, 0, 1), 0], // x^2 + 1: no real roots
+    [P.pow(poly(-1, 1), 3), 1], // (x - 1)^3: the root 1, three times over
+    [P.mul(poly(-2, 0, 1), poly(1, 0, 1)), 2], // (x^2 - 2)(x^2 + 1): ±√2
+    [poly(0, -1, 0, 1), 3], // x^3 - x: the roots -1, 0 and 1
   ])('countRealRoots(%#)', (p, count) => {
     expect(P.countRealRoots(p)).toBe(count);
   });
 
   test('toRationalFunction needs a constant exponent', () => {
+    // 2^x isn't a polynomial in x, so it can't be converted.
     expect(() => P.toRationalFunction(parse('2^x'), 'x', new Map())).toThrow(
       UnsupportedError,
     );
   });
 
   test('toRationalFunction needs a value for every other variable', () => {
+    // Without a value for y, x + y isn't a polynomial in x alone.
     expect(() => P.toRationalFunction(parse('x + y'), 'x', new Map())).toThrow(
       UnsupportedError,
     );
+    // With y = 2 it's x + 2.
     const f = P.toRationalFunction(
       parse('x + y'),
       'x',
@@ -133,6 +155,9 @@ describe('Poly', () => {
   });
 
   test('toRationalFunction keeps the points where it is undefined', () => {
+    // x/x is 1 everywhere except x = 0, where it's undefined, and
+    // 1/(x - 2) is undefined at x = 2.  `undefinedAt` records both
+    // denominators, x and x - 2, in the order it meets them.
     const f = P.toRationalFunction(
       parse('\\frac{x}{x} + \\frac{1}{x - 2}'),
       'x',
