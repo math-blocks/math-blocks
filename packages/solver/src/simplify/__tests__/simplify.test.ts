@@ -1208,5 +1208,24 @@ describe('simplify', () => {
 
       expect(result).toMatchObject({ substeps: { length: 1_001 } });
     }, 60_000);
+
+    // Traversals recurse once per level of the expression. Chrome and Node
+    // manage about 1,350 levels of this and SpiderMonkey (Firefox's engine)
+    // about 850, so this fails if each level starts to use much more stack.
+    test('2(2(…(x + 1))) 500 levels deep finishes without overflowing', () => {
+      let ast: Semantic.types.Node = Semantic.builders.add([
+        Semantic.builders.identifier('x'),
+        Semantic.builders.number('1'),
+      ]);
+      for (let i = 0; i < 500; i++) {
+        ast = Semantic.builders.mul([Semantic.builders.number('2'), ast], true);
+      }
+
+      expect(() =>
+        withBudget({ steps: 10_000, size: 100_000, time: 60_000 }, () =>
+          simplify(ast),
+        ),
+      ).not.toThrow();
+    }, 60_000);
   });
 });
