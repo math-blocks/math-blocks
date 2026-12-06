@@ -17,9 +17,16 @@ describe('areEquivalent', () => {
     ['x^{-2}', '\\frac{1}{x^2}'],
     ['2.5x', '\\frac{5}{2}x'],
     ['\\frac{6}{4}', '\\frac{3}{2}'],
-    // Undefined at x = 0 on one side only; that point is skipped.
-    ['\\frac{x}{x}', '1'],
-    ['\\frac{x^2 - 1}{x - 1}', 'x + 1'],
+    // The same domain: both are undefined at x = 0, or at x = 1.
+    ['\\frac{x}{x}', '\\frac{2x}{2x}'],
+    ['\\frac{x^2 - 1}{x - 1}', '\\frac{(x + 1)(x - 1)}{x - 1}'],
+    ['\\frac{1}{x} \\cdot x', 'x^{-1} \\cdot x'],
+    // Undefined at x = 2 and x = -2 on both sides, written differently.
+    ['\\frac{1}{x^2 - 4}', '\\frac{1}{(x - 2)(x + 2)}'],
+    // x^2 + 1 is never zero, so dividing by it doesn't change the domain.
+    ['\\frac{x^2 + 1}{x^2 + 1}', '1'],
+    // Both undefined where y = 0.
+    ['\\frac{xy}{y}', '\\frac{2x}{2} \\cdot \\frac{y}{y}'],
     // Big values stay exact.  (The parser reads `(x + 1)^{10}(x + 1)^{10}`
     // as `((x + 1)^{10}(x + 1))^{10}`, hence the `\cdot`.)
     ['(x + 1)^{20}', '(x + 1)^{10} \\cdot (x + 1)^{10}'],
@@ -39,6 +46,20 @@ describe('areEquivalent', () => {
     ['\\frac{x}{2}', '\\frac{x}{3}'],
     ['2', '3'],
     ['(x + 1)^{20}', '(x + 1)^{10} \\cdot (x + 1)^{10} + 1'],
+    // Equal wherever both are defined, but only the first is undefined at
+    // x = 0, at x = 1, or at x = 5.
+    ['\\frac{x}{x}', '1'],
+    ['\\frac{x^2 - 1}{x - 1}', 'x + 1'],
+    ['\\frac{x(x - 5)}{x - 5}', 'x'],
+    ['x^{-1} \\cdot x', '1'],
+    // Undefined at x = 1 and at x = 2.
+    ['\\frac{x - 1}{x - 1}', '\\frac{x - 2}{x - 2}'],
+    // Only the first is undefined where y = 0.  The check has to vary x
+    // with y fixed, and also y with x fixed, to see it.
+    ['\\frac{xy}{y}', 'x'],
+    // Undefined everywhere, while 1 is defined everywhere.
+    ['\\frac{x}{0}', '1'],
+    ['\\frac{1}{0}', '1'],
   ])('%s != %s', (a, b) => {
     expect(areEquivalent(parse(a), parse(b))).toBe('not-equivalent');
   });
@@ -46,8 +67,8 @@ describe('areEquivalent', () => {
   test.each([
     // Roots aren't supported yet.
     ['\\sqrt{x^2}', 'x'],
-    // Undefined everywhere, so there's nothing to compare.
-    ['\\frac{x}{0}', '1'],
+    // Undefined everywhere, so there's no value to compare.
+    ['\\frac{x}{0}', '\\frac{2x}{0}'],
     // A non-integer exponent is undefined at every point.
     ['x^{\\frac{1}{2}}', 'x'],
   ])('%s vs %s is unknown', (a, b) => {
