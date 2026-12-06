@@ -139,13 +139,26 @@ export const denominatorNotFraction: RuleGuard = {
  * `\frac{x}{x}` are reduced to `2` and `1`, not evaluated or written as
  * `x^{1-1}`. The rules with this guard handle the fractions it can't.
  */
+let reduceFraction: SimplifyRule | undefined;
+// Whether reduce-fraction applies at each node it's been tried at. Both
+// eval-div and divide-powers ask at the same Div nodes, and nodes aren't
+// changed in place, so each node only needs trying once.
+const reduceFractionApplies = new WeakMap<Node, boolean>();
+
 export const reduceFractionDoesNotApply: RuleGuard = {
   name: 'reduce-fraction-does-not-apply',
   allows: (node, context) => {
-    for (const _ of ruleById('reduce-fraction')?.apply(node, context) ?? []) {
-      return false;
+    let applies = reduceFractionApplies.get(node);
+    if (applies === undefined) {
+      // Looked up on first use: `rules.ts` and `simplify.ts` import each
+      // other, so the rules may not exist yet when this module loads.
+      reduceFraction ??= ruleById('reduce-fraction');
+      const steps = reduceFraction?.apply(node, context)[Symbol.iterator]();
+      applies = steps ? !steps.next().done : false;
+      steps?.return?.();
+      reduceFractionApplies.set(node, applies);
     }
-    return true;
+    return !applies;
   },
 };
 
