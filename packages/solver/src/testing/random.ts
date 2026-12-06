@@ -46,6 +46,19 @@ const weighted = <K extends string>(
   return entries[entries.length - 1][0];
 };
 
+/**
+ * The operators the generator can use.  They match what `simplify`'s rules
+ * work on.  Roots, `abs`, trig functions and logs can be added once the solver
+ * handles them.
+ *
+ * Leave a new operator out of `ALL_OPERATORS`, and have tests opt in with
+ * `operators`.  Adding it there changes what every seed makes, which breaks
+ * the examples in `random.test.ts` and every known-bug list keyed by seed.
+ *
+ * The oracle needs to learn it too.  `evaluate` in `oracle/evaluate.ts`
+ * handles only +, -, *, / and integer powers, and anything else makes the
+ * oracle's checks say `unknown`.
+ */
 export type Operator = 'add' | 'sub' | 'mul' | 'neg' | 'div' | 'pow';
 
 export const ALL_OPERATORS: readonly Operator[] = [
