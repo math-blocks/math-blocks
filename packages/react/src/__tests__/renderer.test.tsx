@@ -1840,3 +1840,56 @@ describe('operator names', () => {
     ).toMatchSVGSnapshot();
   });
 });
+
+// Unicode spacing code points, such as U+2009 thin space, which are drawn as
+// empty space of a fixed width, not as glyphs from the font.
+describe('spacing', () => {
+  beforeEach(() => {
+    // Mock getId() so that we can have stable ids between tests.
+    let i = 0;
+    vi.spyOn(Core, 'getId').mockImplementation(() => {
+      return i++;
+    });
+  });
+
+  test('thin space before dx and an em space before a condition (static)', async () => {
+    const fontData = await stixFontLoader();
+    // ∫f(x)\,dx\quad x>0
+    const math = row([
+      glyph('∫'),
+      glyph('f'),
+      glyph('('),
+      glyph('x'),
+      glyph(')'),
+      glyph(' '),
+      glyph('d'),
+      glyph('x'),
+      glyph(' '),
+      glyph('x'),
+      glyph('>'),
+      glyph('0'),
+    ]);
+    expect(
+      <FontDataContext.Provider value={fontData}>
+        <MathRenderer row={math} fontSize={60} />
+      </FontDataContext.Provider>,
+    ).toMatchSVGSnapshot();
+  });
+
+  test('a selected em space is highlighted (dynamic)', async () => {
+    const fontData = await stixFontLoader();
+    const math = row([glyph('a'), glyph(' '), glyph('b')]);
+    const selection = Editor.SelectionUtils.makeRangeSelection([], 1, [], 2);
+    expect(
+      <FontDataContext.Provider value={fontData}>
+        <MathRenderer
+          row={math}
+          selection={selection}
+          showCursor={true}
+          fontSize={60}
+          renderMode={Typesetter.RenderMode.Dynamic}
+        />
+      </FontDataContext.Provider>,
+    ).toMatchSVGSnapshot();
+  });
+});

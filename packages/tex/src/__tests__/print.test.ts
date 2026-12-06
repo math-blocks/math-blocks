@@ -652,3 +652,31 @@ describe('root index', () => {
     expect(strip(parse(tex))).toEqual(strip(node));
   });
 });
+
+describe('spacing', () => {
+  const printChars = (...chars: string[]): string =>
+    print(builders.row(chars.map((char) => builders.char(char))));
+
+  test.each([
+    [' ', 'thin space', '\\,'],
+    [' ', 'medium mathematical space', '\\:'],
+    [' ', 'en space', '\\enspace '],
+    [' ', 'em space', '\\quad '],
+    [' ', 'no-break space', '~'],
+  ])('%s (%s) prints as %s', (char, _name, tex) => {
+    expect(printChars('a', char, 'b')).toEqual(`a${tex}b`);
+  });
+
+  test.each([
+    [' ', 'hair space', '0.0417em'],
+    [' ', 'three-per-em space', '0.3333em'],
+    [' ', 'four-per-em space', '0.25em'],
+    [' ', 'six-per-em space', '0.1667em'],
+  ])('%s (%s) prints as an \\hspace of %s', (char, _name, width) => {
+    expect(printChars('a', char, 'b')).toEqual(`a\\hspace{${width}}b`);
+  });
+
+  test('a letter after \\quad is kept apart from the command name', () => {
+    expect(printChars('a', ' ', 'b', ' ', '1')).toEqual('a\\quad b\\quad1');
+  });
+});

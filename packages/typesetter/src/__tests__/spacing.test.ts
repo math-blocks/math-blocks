@@ -1,0 +1,157 @@
+// Unicode spacing code points in a row, such as U+2009 thin space.
+import fs from 'fs';
+import path from 'path';
+import { Blob } from 'buffer';
+
+import * as Editor from '@math-blocks/editor';
+import { getFontData, parse } from '@math-blocks/opentype';
+
+import { typeset } from '../typeset';
+import { glyphGroupsForRow } from '../glyph-groups';
+import { findIntersections } from '../scene-graph';
+import { getMathItalicChar } from '../typesetters/atom';
+import { MathStyle, RenderMode } from '../enums';
+
+import type { FontData } from '@math-blocks/opentype';
+import type { Context } from '../types';
+import type { Node as SceneNode } from '../scene-graph';
+
+const b = Editor.builders;
+
+const FONT_SIZE = 64;
+
+let fontData: FontData;
+
+beforeAll(async () => {
+  const fontPath = path.join(__dirname, '../../../../assets/STIX2Math.otf');
+  const font = await parse(new Blob([fs.readFileSync(fontPath)]));
+  fontData = getFontData(font, 'STIX2');
+});
+
+const makeContext = (): Context => ({
+  fontData,
+  baseFontSize: FONT_SIZE,
+  mathStyle: MathStyle.Display,
+  cramped: false,
+  renderMode: RenderMode.Static,
+  operators: [],
+});
+
+// The x of each glyph in the scene, from the left edge of the scene, in the
+// order they're drawn.
+const glyphXs = (
+  node: SceneNode,
+  offset = 0,
+): { char: string | undefined; x: number }[] => {
+  switch (node.type) {
+    case 'group':
+      return node.children.flatMap((child) => glyphXs(child, offset + node.x));
+    case 'char':
+      return [{ char: node.glyph.char, x: offset + node.x }];
+    default:
+      return [];
+  }
+};
+
+// The x of the last glyph for `char` in the scene for a row of `chars`.
+const xOf = (chars: readonly string[], char: string): number => {
+  const scene = typeset(b.row(chars.map((c) => b.char(c))), makeContext());
+  const glyph = glyphXs(scene.content)
+    .reverse()
+    .find((g) => g.char === char);
+  if (!glyph) {
+    throw new Error(`No glyph for ${char}`);
+  }
+  return glyph.x;
+};
+
+const A = getMathItalicChar('a');
+const B = getMathItalicChar('b');
+
+describe('Unicode spacing', () => {
+  test.each([
+    [' ', 'hair space', 1 / 24],
+    [' ', 'thin space', 3 / 18],
+    [' ', 'medium mathematical space', 4 / 18],
+    [' ', 'three-per-em space', 1 / 3],
+    [' ', 'four-per-em space', 1 / 4],
+    [' ', 'six-per-em space', 1 / 6],
+    [' ', 'en space', 1 / 2],
+    [' ', 'em space', 1],
+  ])('%s (%s) is %s em wide', (char, _name, width) => {
+    const spaced = xOf(['a', char, 'b'], B) - xOf(['a', char, 'b'], A);
+    const unspaced = xOf(['a', 'b'], B) - xOf(['a', 'b'], A);
+    expect(spaced - unspaced).toBeCloseTo(width * FONT_SIZE, 6);
+  });
+
+  test("a no-break space is as wide as the font's space", () => {
+    const { font } = fontData;
+    const space = font.getGlyphMetrics(font.getGlyphID(' '));
+    const spaced = xOf(['a', ' ', 'b'], B) - xOf(['a', ' ', 'b'], A);
+    const unspaced = xOf(['a', 'b'], B) - xOf(['a', 'b'], A);
+    expect(spaced - unspaced).toBeCloseTo(
+      (space.advance / font.head.unitsPerEm) * FONT_SIZE,
+      6,
+    );
+  });
+
+  test('a space draws no glyph', () => {
+    const scene = typeset(
+      b.row([b.char('a'), b.char(' '), b.char('b')]),
+      makeContext(),
+    );
+    expect(glyphXs(scene.content).map((g) => g.char)).toEqual([A, B]);
+  });
+
+  test("the space's box takes the char's id", () => {
+    const space = b.char(' ');
+    const box = typeset(b.row([b.char('a'), space]), makeContext(), {
+      showCursor: false,
+    });
+    const ids: number[] = [];
+    const visit = (node: SceneNode): void => {
+      if (node.type === 'group') {
+        if (node.id !== undefined) {
+          ids.push(node.id);
+        }
+        node.children.forEach(visit);
+      }
+    };
+    visit(box.hitboxes);
+    expect(ids).toContain(space.id);
+  });
+
+  test('a click in the middle of a space lands on it', () => {
+    const space = b.char('\u2003');
+    const scene = typeset(
+      b.row([b.char('a'), space, b.char('b')]),
+      makeContext(),
+    );
+    const aEnd = xOf(['a', '\u2003', 'b'], A);
+    const bStart = xOf(['a', '\u2003', 'b'], B);
+    // Halfway across the space, on the baseline.
+    const point = {
+      x: (aEnd + bStart) / 2 + FONT_SIZE / 4,
+      y: scene.content.y,
+    };
+    const intersections = findIntersections(point, scene.hitboxes);
+    expect(intersections).toContainEqual(
+      expect.objectContaining({ type: 'content', id: space.id }),
+    );
+  });
+
+  test("a space doesn't make a minus after a relation binary", () => {
+    // In `x=\,-1` the minus is still unary, so it gets no space around it.
+    const minus = '−';
+    const withSpace =
+      xOf(['x', '=', ' ', minus, '1'], '1') -
+      xOf(['x', '=', ' ', minus, '1'], '=');
+    const without =
+      xOf(['x', '=', minus, '1'], '1') - xOf(['x', '=', minus, '1'], '=');
+    expect(withSpace - without).toBeCloseTo((3 / 18) * FONT_SIZE, 6);
+  });
+
+  test('a space needs no glyph groups', () => {
+    expect(glyphGroupsForRow(b.row([b.char(' ')]))).toEqual([]);
+  });
+});

@@ -10,6 +10,10 @@ const { NodeType } = Editor;
 const extraChars = (node: Editor.types.CharNode): string[] => {
   switch (node.type) {
     case 'char':
+      // A space is drawn as empty space, not a glyph.
+      if (Editor.spacing.isSpace(node.value)) {
+        return [];
+      }
       // Latin lowercase letters are drawn in math italic outside of named
       // operators and macros, which use the letter itself.
       return /^[a-z]$/.test(node.value)

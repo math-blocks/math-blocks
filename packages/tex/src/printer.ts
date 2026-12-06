@@ -1,4 +1,4 @@
-import { types, NodeType } from '@math-blocks/editor';
+import { types, NodeType, spacing } from '@math-blocks/editor';
 import { UnreachableCaseError } from '@math-blocks/core';
 
 import { ESCAPED_CHARS } from './escaped-chars';
@@ -40,6 +40,20 @@ const PRINT_AS: Record<string, string> = {
   '\u211d': '\\mathbb{R}', // ℝ
   '\u2124': '\\mathbb{Z}', // ℤ
 };
+
+// The TeX command for each Unicode spacing code point that has one. The
+// others are printed as `\\hspace` with their width.
+const SPACE_COMMANDS: Record<string, string> = {
+  '\u2009': '\\,', // thin space
+  '\u205F': '\\:', // medium mathematical space
+  '\u2002': '\\enspace', // en space
+  '\u2003': '\\quad', // em space
+  [spacing.NO_BREAK_SPACE]: '~',
+};
+
+const printSpace = (char: string): string =>
+  SPACE_COMMANDS[char] ??
+  `\\hspace{${Number(spacing.SPACE_WIDTHS[char].toFixed(4))}em}`;
 
 // The function names that LaTeX (with amsmath) has a command for.  Other names
 // in `macros`, such as `rank` and `sech`, are printed with `\\operatorname`.
@@ -190,6 +204,9 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         }
         // Chars that are special in TeX are escaped, e.g. `&` would split a
         // matrix cell, and `%` would start a comment.
+        if (spacing.isSpace(node.value)) {
+          return printSpace(node.value);
+        }
         if (ESCAPED_CHARS.includes(node.value)) {
           return `\\${node.value}`;
         }
