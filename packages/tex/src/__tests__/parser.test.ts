@@ -20,7 +20,7 @@ describe('Parser', () => {
     ).toBe(true);
   });
 
-  test('asterisk becomes a middle dot, the char typing `*` inserts', () => {
+  test('asterisk stays an asterisk, as in TeX', () => {
     const row = parse('a*b');
 
     expect(
@@ -28,7 +28,7 @@ describe('Parser', () => {
         row,
         builders.row([
           builders.char('a'),
-          builders.char('·'),
+          builders.char('*'),
           builders.char('b'),
         ]),
       ),
@@ -50,10 +50,30 @@ describe('Parser', () => {
     ).toBe(true);
   });
 
-  test.each(['·', '⋅'])('a%sb round-trips through print and parse', (dot) => {
+  test('a typed middle dot prints as \\cdot and reads back as a dot operator', () => {
     const row = builders.row([
       builders.char('a'),
-      builders.char(dot),
+      builders.char('·'),
+      builders.char('b'),
+    ]);
+
+    expect(print(row)).toBe('a\\cdot b');
+    expect(
+      util.isEqual(
+        parse(print(row)),
+        builders.row([
+          builders.char('a'),
+          builders.char('⋅'),
+          builders.char('b'),
+        ]),
+      ),
+    ).toBe(true);
+  });
+
+  test.each(['*', '⋅'])('a%sb round-trips through print and parse', (op) => {
+    const row = builders.row([
+      builders.char('a'),
+      builders.char(op),
       builders.char('b'),
     ]);
 

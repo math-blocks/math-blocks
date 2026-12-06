@@ -186,7 +186,10 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
           return '-';
         }
         if (node.value === '\u00b7') {
-          return '*';
+          // Typing `*` inserts a middle dot (U+00B7).  TeX reads `*` as an
+          // asterisk, so the dot is printed as `\\cdot`, which reads back as
+          // the dot operator (U+22C5).
+          return '\\cdot';
         }
         // Chars that are special in TeX are escaped, e.g. `&` would split a
         // matrix cell, and `%` would start a comment.
