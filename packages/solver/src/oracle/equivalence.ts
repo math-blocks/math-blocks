@@ -10,6 +10,7 @@ import {
   evaluate,
   getVariables,
   UNDEFINED,
+  UnsupportedError,
   unknownIfUnsupported,
 } from './evaluate';
 import * as P from './poly';
@@ -43,7 +44,11 @@ const randomEnv = (
 const union = (a: Node, b: Node): string[] =>
   [...new Set([...getVariables(a), ...getVariables(b)])].sort();
 
-export type Equivalence = 'equivalent' | 'not-equivalent' | 'unknown';
+export type Equivalence =
+  | 'equivalent'
+  | 'not-equivalent'
+  | 'different-domain'
+  | 'unknown';
 
 // How many sample points `areEquivalent` wants where both sides are defined,
 // how few it accepts, and how many it tries before giving up.
@@ -52,22 +57,32 @@ const MIN_POINTS = 3;
 const MAX_TRIES = 50;
 
 /**
- * Whether expressions `a` and `b` are equal at every point where both are
- * defined.  It evaluates both exactly at random rational points.
+ * Whether expressions `a` and `b` have the same domain and are equal at
+ * every point in it.
  *
- * - Points where either side is undefined, e.g. `x = 0` for `\frac{x}{x}`
- *   and `1`, are skipped rather than counted as a mismatch.
- * - It returns 'unknown' when either side has a node it can't evaluate yet
- *   (see `evaluate`), or when too few points are defined on both sides.
+ * - It evaluates both exactly at random rational points.  Points where
+ *   either side is undefined are skipped, since a value there can't be
+ *   compared.
+ * - Then it compares the domains exactly: where each side divides by zero
+ *   or raises zero to a negative power.  If they differ, it returns
+ *   'different-domain'.  So `\frac{x}{x}` and `1` are 'different-domain',
+ *   because only one is defined at `x = 0`, while `\frac{x}{x}` and
+ *   `\frac{2x}{2x}` are 'equivalent'.  Cancelling a factor gives this, so a
+ *   caller can decide whether to allow it.  See `sameDomain`.
+ * - It returns 'unknown' when either side has a node it can't handle yet
+ *   (see `evaluate` and `P.toRationalFunction`), or when too few points are
+ *   defined on both sides and the domains match.
  *
  * Two different polynomials agree at a random point only rarely, so 8
  * agreeing points make a false 'equivalent' very unlikely.  'not-equivalent'
  * is always right: the point where they differ proves it.
+ * 'different-domain' is always right too: it's exact for one variable, and
+ * with more it found values where the domains differ.
  *
  * @param a The first expression.
  * @param b The second expression.
  * @param options `seed` picks the sample points.  It defaults to 1.
- * @returns 'equivalent', 'not-equivalent' or 'unknown'.
+ * @returns 'equivalent', 'not-equivalent', 'different-domain' or 'unknown'.
  */
 export const areEquivalent = (
   a: Node,
@@ -91,10 +106,15 @@ export const areEquivalent = (
       defined++;
       if (variables.length === 0) {
         // Every point gives the same values.
-        return 'equivalent';
+        break;
       }
     }
-    return defined >= MIN_POINTS ? 'equivalent' : 'unknown';
+    if (!sameDomain(a, b, variables, rng)) {
+      return 'different-domain';
+    }
+    return defined >= MIN_POINTS || (variables.length === 0 && defined > 0)
+      ? 'equivalent'
+      : 'unknown';
   });
 };
 
@@ -174,11 +194,128 @@ const sameSolutionSet = (a: SolutionSet, b: SolutionSet): boolean => {
   return false;
 };
 
-export type SameSolutions = 'same' | 'different' | 'unknown';
-
-// How many random values `haveSameSolutions` tries for the other variables
-// of an equation in more than one variable.
+// How many sets of random values `sameDomain` and `haveSameSolutions` try
+// for the other variables when there's more than one.
 const SAMPLES = 4;
+
+/**
+ * The polynomials in `variable` whose real roots are the points where `node`
+ * is undefined, with every other variable given a value: the numerator of
+ * each divisor, and of each base raised to a negative power.  A zero
+ * polynomial means `node` is undefined everywhere.
+ *
+ * Unlike `P.toRationalFunction` on the whole of `node`, it only converts
+ * divisors and the bases of negative powers to polynomials, so a large
+ * positive power such as `(x + 1)^{20}` doesn't need expanding.
+ *
+ * @param node The expression to check.
+ * @param variable The variable to find the undefined points of.
+ * @param env A value for every other variable in `node`.
+ * @returns The polynomials, with repeats.
+ * @throws UnsupportedError for nodes it can't handle: the ones that
+ *   `P.toRationalFunction` can't, and powers whose exponent isn't a constant
+ *   integer.
+ */
+const undefinedAt = (
+  node: Node,
+  variable: string,
+  env: ReadonlyMap<string, Rational>,
+): P.Poly[] => {
+  const walk = (n: Node): P.Poly[] => {
+    switch (n.type) {
+      case 'Number':
+        return [];
+      case 'Identifier':
+        if (n.subscript || (n.name !== variable && !env.has(n.name))) {
+          throw new UnsupportedError(n);
+        }
+        return [];
+      case 'Add':
+      case 'Mul':
+        return n.args.flatMap(walk);
+      case 'Parens':
+      case 'Neg':
+        return walk(n.arg);
+      case 'Div': {
+        const divisor = P.toRationalFunction(n.args[1], variable, env);
+        return [...walk(n.args[0]), ...divisor.undefinedAt, divisor.num];
+      }
+      case 'Power': {
+        const exp = P.toRationalFunction(n.exp, variable, env);
+        if (P.degree(exp.num) > 0 || P.degree(exp.den) > 0) {
+          throw new UnsupportedError(n);
+        }
+        const value = (exp.num[0] ?? Rational.ZERO).div(exp.den[0]);
+        if (!value.isInteger()) {
+          throw new UnsupportedError(n);
+        }
+        if (value.sign() >= 0) {
+          return [...walk(n.base), ...exp.undefinedAt];
+        }
+        const base = P.toRationalFunction(n.base, variable, env);
+        return [...base.undefinedAt, ...exp.undefinedAt, base.num];
+      }
+      default:
+        throw new UnsupportedError(n);
+    }
+  };
+  return walk(node);
+};
+
+/**
+ * Whether `a` and `b` are undefined at the same real points.
+ *
+ * It takes each variable in turn and gives the others random values, 4
+ * times each, then compares the points where each side is undefined with
+ * `sameRealRoots`.  So it's exact for one variable.  With more, a difference
+ * that only shows up at other values of the other variables could in theory
+ * be missed, but a difference it finds is always real.
+ *
+ * Domains here only come from division and negative powers, because those
+ * are the only ways to be undefined that `evaluate` supports.  Roots, such
+ * as `\sqrt{5 - x}`, throw `UnsupportedError` for now.
+ *
+ * @param a The first expression.
+ * @param b The second expression.
+ * @param variables Every variable in `a` and `b`.
+ * @param rng Picks the values of the other variables.
+ * @returns Whether the domains are the same.
+ * @throws UnsupportedError when `undefinedAt` does.
+ */
+const sameDomain = (
+  a: Node,
+  b: Node,
+  variables: readonly string[],
+  rng: Rng,
+): boolean => {
+  const domain = (
+    node: Node,
+    variable: string,
+    env: ReadonlyMap<string, Rational>,
+  ): P.Poly | 'nowhere' => {
+    const polys = undefinedAt(node, variable, env);
+    return polys.some(P.isZero) ? 'nowhere' : product(polys);
+  };
+  // With no variables, any name works: every polynomial is a constant.
+  for (const variable of variables.length > 0 ? variables : ['x']) {
+    const others = variables.filter((v) => v !== variable);
+    for (let i = 0; i < (others.length > 0 ? SAMPLES : 1); i++) {
+      const env = randomEnv(rng, others);
+      const left = domain(a, variable, env);
+      const right = domain(b, variable, env);
+      if (left === 'nowhere' || right === 'nowhere') {
+        if (left !== right) {
+          return false;
+        }
+      } else if (!sameRealRoots(left, right)) {
+        return false;
+      }
+    }
+  }
+  return true;
+};
+
+export type SameSolutions = 'same' | 'different' | 'unknown';
 
 const isEquation = (node: Node): node is Semantic.types.Eq =>
   node.type === 'Equals' && node.args.length === 2;
