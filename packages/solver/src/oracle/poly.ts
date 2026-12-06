@@ -163,6 +163,17 @@ const MAX_EXPONENT = 12;
  * every other variable replaced by its value in `env`.  Throws
  * `UnsupportedError` for nodes it can't convert, and for a power whose
  * exponent isn't a constant integer.
+ *
+ * Coefficients are listed constant term first, as in `Poly`.  For example,
+ * with `variable` `x` and `y = 3` in `env`, `1/x + y` becomes `(3x + 1) / x`,
+ * which is undefined where `x = 0`:
+ *
+ *     { num: [1, 3], den: [0, 1], undefinedAt: [[0, 1]] }
+ *
+ * The result isn't reduced, so `x^2 / x` stays `x^2 / x` and is still
+ * undefined at 0:
+ *
+ *     { num: [0, 0, 1], den: [0, 1], undefinedAt: [[0, 1]] }
  */
 export const toRationalFunction = (
   node: Semantic.types.Node,
