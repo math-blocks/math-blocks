@@ -9,8 +9,9 @@ import { UnsupportedError } from './evaluate';
 import { Rational } from './rational';
 
 /**
- * Coefficients from the constant term up, with no trailing zeros, so the
- * zero polynomial is `[]`.
+ * Coefficients from the constant term up: `[c0, c1, c2]` is
+ * `c0 + c1*x + c2*x^2`.  There are no trailing zeros, so the zero polynomial
+ * is `[]`.
  */
 export type Poly = readonly Rational[];
 
