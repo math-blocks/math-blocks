@@ -900,6 +900,37 @@ export type Scene = {
   // Where the cursor, or the focus of the selection, is. It's null when the
   // scene was typeset without a selection.
   readonly cursor: CursorBox | null;
+  // How far the content reaches past the top and the bottom of the scene, in
+  // whole pixels, so that a renderer can make room for it without changing
+  // the scene's size in the layout. Cancel lines reach a little past the
+  // glyphs they strike out, so a cancelled glyph at the top or the bottom of
+  // the scene can reach past its edge.
+  readonly overflow: { readonly top: number; readonly bottom: number };
+};
+
+// How far the lines in `group` reach above `top` and below `bottom`, which
+// are in the coordinates that `group` is positioned in.
+const getLineOverflow = (
+  group: Group,
+  top: number,
+  bottom: number,
+): { top: number; bottom: number } => {
+  let minY = Infinity;
+  let maxY = -Infinity;
+  const visit = (node: Node, y: number): void => {
+    if (node.type === 'group') {
+      node.children.forEach((child) => visit(child, y + node.y));
+    } else if (node.type === 'line') {
+      const half = node.thickness / 2;
+      minY = Math.min(minY, y + Math.min(node.y1, node.y2) - half);
+      maxY = Math.max(maxY, y + Math.max(node.y1, node.y2) + half);
+    }
+  };
+  visit(group, 0);
+  return {
+    top: Math.max(0, top - minY),
+    bottom: Math.max(0, maxY - bottom),
+  };
 };
 
 // Returns true if `box` or a box inside it has a selection to highlight, or a
@@ -987,9 +1018,26 @@ export const processBox = (
   const debugLayer = _processBox(box, loc, { ...context, layer: 'debug' });
   const hitboxes = _processBox(box, loc, { ...context, layer: 'hitboxes' });
 
+  const height = Math.ceil(
+    contentLayer.bounds.height + contentLayer.bounds.depth,
+  );
+  // A renderer draws the content `height - (bounds.height + bounds.depth)`
+  // below the top of the scene, which is where the scene's top is in the
+  // content's coordinates.
+  const top = contentLayer.bounds.height + contentLayer.bounds.depth - height;
+  const overflow = getLineOverflow(
+    contentLayer,
+    top,
+    contentLayer.bounds.height + contentLayer.bounds.depth,
+  );
+
   const scene: Scene = {
     width: Math.ceil(contentLayer.bounds.width),
-    height: Math.ceil(contentLayer.bounds.height + contentLayer.bounds.depth),
+    height,
+    overflow: {
+      top: Math.ceil(overflow.top),
+      bottom: Math.ceil(overflow.bottom),
+    },
     content: contentLayer,
     selection: selectionLayer,
     debug: debugLayer,

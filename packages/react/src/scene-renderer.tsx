@@ -505,7 +505,9 @@ export const getSceneOffset = (
     // The viewBox starts half a cursor's width to the left of the scene, so
     // that a cursor at its start isn't cut off.
     x: CURSOR_WIDTH / 2,
-    y: scene.height - (bounds.depth + bounds.height),
+    // The SVG starts above the scene by as much as the content reaches past
+    // its top (see SceneGraph.Scene.overflow).
+    y: scene.overflow.top + scene.height - (bounds.depth + bounds.height),
   };
 };
 
@@ -542,9 +544,22 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
     onMouseDown,
     onDoubleClick,
   } = props;
-  const { width, height } = scene;
+  const { width, overflow } = scene;
+  // The SVG makes room for content that reaches past the top or the bottom
+  // of the scene, such as the end of a cancel line, and its negative margins
+  // keep it the scene's size in the layout, so that the room it adds
+  // overlaps what's around it and the baseline stays where it was.
+  const height = scene.height + overflow.top + overflow.bottom;
   const { x: padding, y: yAdjust } = getSceneOffset(scene);
   const viewBox = `-${padding} 0 ${width + CURSOR_WIDTH} ${height}`;
+  const svgStyle =
+    overflow.top > 0 || overflow.bottom > 0
+      ? {
+          ...style,
+          marginTop: -overflow.top,
+          marginBottom: -overflow.bottom,
+        }
+      : style;
 
   // useId() returns IDs like ':r0:'. Colons are valid in XML IDs but awkward
   // in URL fragments and CSS selectors, so they're dropped.
@@ -587,7 +602,7 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
       viewBox={viewBox}
       width={width + CURSOR_WIDTH}
       height={height}
-      style={style}
+      style={svgStyle}
       className={placeholders ? styles.placeholders : undefined}
       ref={ref}
       aria-hidden={accessibilityHidden ? true : undefined}
