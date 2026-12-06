@@ -64,6 +64,31 @@ describe('solveSystem', () => {
     ]);
   });
 
+  it('says which equations each step reads', () => {
+    const eqn1 = parseEqn('3x - y = 6');
+    const eqn2 = parseEqn('x + 2y = -1');
+    const result = solveSystem(builders.sequence([eqn1, eqn2]))!;
+
+    expect(result.substeps.map((step) => step.inputs)).toEqual([
+      // Solve the first equation for x.
+      [{ kind: 'given', index: 0 }],
+      // Substitute step 0's x = 2 + y/3 into the second equation.
+      [
+        { kind: 'given', index: 1 },
+        { kind: 'step', index: 0 },
+      ],
+      // Solve the line above for y.
+      [{ kind: 'step', index: 1 }],
+      // Substitute step 2's y = -9/7 into step 0's x = 2 + y/3.
+      [
+        { kind: 'step', index: 0 },
+        { kind: 'step', index: 2 },
+      ],
+      // Simplify the line above.
+      [{ kind: 'step', index: 3 }],
+    ]);
+  });
+
   it('3u - v = 6, u + 2v = -1 (different identifiers)', () => {
     const eqn1 = parseEqn('3u - v = 6');
     const eqn2 = parseEqn('u + 2v = -1');

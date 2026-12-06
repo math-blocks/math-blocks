@@ -5,6 +5,7 @@ export { getApplicableProblems } from './applicable-problems';
 export { applyStep, applySteps } from './apply';
 export { NumberOfSolutions, SectionKind, StepKind } from './types';
 export type {
+  EquationRef,
   NodeId,
   NodeLink,
   Problem,
