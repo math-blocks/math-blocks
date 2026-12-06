@@ -273,3 +273,9 @@
 .dimmed:hover {
   opacity: 0.7;
 }
+
+/* The focused step's own line is as dark as its substeps, even when it's a
+   recalled line. */
+.recalled.focused {
+  color: var(--text);
+}

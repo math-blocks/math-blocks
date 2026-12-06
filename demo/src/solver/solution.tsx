@@ -95,6 +95,8 @@ type RowProps = {
   readonly depth?: number;
   // Outside the focused step, so greyed out.
   readonly dimmed?: boolean;
+  // The focused step's own line, which is never grey, even when recalled.
+  readonly focused?: boolean;
 };
 
 /**
@@ -109,6 +111,7 @@ const Line = ({
   note,
   depth = 0,
   dimmed = false,
+  focused = false,
 }: RowProps): React.ReactElement => {
   const rows = node.type === 'Sequence' ? [...node.args] : [node];
 
@@ -147,6 +150,7 @@ const Line = ({
           styles.row,
           recalled && styles.recalled,
           dimmed && styles.dimmed,
+          focused && styles.focused,
         )}
         data-testid="solution-line"
         data-recalled={recalled || undefined}
@@ -269,6 +273,7 @@ const Step = ({
         note={note}
         depth={depth}
         dimmed={dimmed}
+        focused={view.num === focus}
       />
     ) : repeat === 'full' ? (
       <Line node={view.before} note={note} depth={depth} dimmed={dimmed} />
