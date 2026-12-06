@@ -10,7 +10,6 @@ import {
   evaluate,
   getVariables,
   UNDEFINED,
-  UnsupportedError,
   unknownIfUnsupported,
 } from './evaluate';
 import * as P from './poly';
@@ -199,75 +198,11 @@ const sameSolutionSet = (a: SolutionSet, b: SolutionSet): boolean => {
 const SAMPLES = 4;
 
 /**
- * The polynomials in `variable` whose real roots are the points where `node`
- * is undefined, with every other variable given a value: the numerator of
- * each divisor, and of each base raised to a negative power.  A zero
- * polynomial means `node` is undefined everywhere.
- *
- * Unlike `P.toRationalFunction` on the whole of `node`, it only converts
- * divisors and the bases of negative powers to polynomials, so a large
- * positive power such as `(x + 1)^{20}` doesn't need expanding.
- *
- * @param node The expression to check.
- * @param variable The variable to find the undefined points of.
- * @param env A value for every other variable in `node`.
- * @returns The polynomials, with repeats.
- * @throws UnsupportedError for nodes it can't handle: the ones that
- *   `P.toRationalFunction` can't, and powers whose exponent isn't a constant
- *   integer.
- */
-const undefinedAt = (
-  node: Node,
-  variable: string,
-  env: ReadonlyMap<string, Rational>,
-): P.Poly[] => {
-  const walk = (n: Node): P.Poly[] => {
-    switch (n.type) {
-      case 'Number':
-        return [];
-      case 'Identifier':
-        if (n.subscript || (n.name !== variable && !env.has(n.name))) {
-          throw new UnsupportedError(n);
-        }
-        return [];
-      case 'Add':
-      case 'Mul':
-        return n.args.flatMap(walk);
-      case 'Parens':
-      case 'Neg':
-        return walk(n.arg);
-      case 'Div': {
-        const divisor = P.toRationalFunction(n.args[1], variable, env);
-        return [...walk(n.args[0]), ...divisor.undefinedAt, divisor.num];
-      }
-      case 'Power': {
-        const exp = P.toRationalFunction(n.exp, variable, env);
-        if (P.degree(exp.num) > 0 || P.degree(exp.den) > 0) {
-          throw new UnsupportedError(n);
-        }
-        const value = (exp.num[0] ?? Rational.ZERO).div(exp.den[0]);
-        if (!value.isInteger()) {
-          throw new UnsupportedError(n);
-        }
-        if (value.sign() >= 0) {
-          return [...walk(n.base), ...exp.undefinedAt];
-        }
-        const base = P.toRationalFunction(n.base, variable, env);
-        return [...base.undefinedAt, ...exp.undefinedAt, base.num];
-      }
-      default:
-        throw new UnsupportedError(n);
-    }
-  };
-  return walk(node);
-};
-
-/**
  * Whether `a` and `b` are undefined at the same real points.
  *
  * It takes each variable in turn and gives the others random values, 4
- * times each, then compares the points where each side is undefined with
- * `sameRealRoots`.  So it's exact for one variable.  With more, a difference
+ * times each, then compares the points where each side is undefined (see
+ * `P.undefinedAt`) with `sameRealRoots`.  So it's exact for one variable.  With more, a difference
  * that only shows up at other values of the other variables could in theory
  * be missed, but a difference it finds is always real.
  *
@@ -280,7 +215,7 @@ const undefinedAt = (
  * @param variables Every variable in `a` and `b`.
  * @param rng Picks the values of the other variables.
  * @returns Whether the domains are the same.
- * @throws UnsupportedError when `undefinedAt` does.
+ * @throws UnsupportedError when `P.undefinedAt` does.
  */
 const sameDomain = (
   a: Node,
@@ -293,7 +228,7 @@ const sameDomain = (
     variable: string,
     env: ReadonlyMap<string, Rational>,
   ): P.Poly | 'nowhere' => {
-    const polys = undefinedAt(node, variable, env);
+    const polys = P.undefinedAt(node, variable, env);
     return polys.some(P.isZero) ? 'nowhere' : product(polys);
   };
   // With no variables, any name works: every polynomial is a constant.
