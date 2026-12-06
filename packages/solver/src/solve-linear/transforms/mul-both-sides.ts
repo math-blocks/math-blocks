@@ -38,9 +38,14 @@ export function mulBothSides(
   return;
 }
 
+/**
+ * Multiplies both sides of `before` by `num`.  `placement` says whether `num`
+ * goes after each side, e.g. `7y/3 * 3`, or before it, e.g. `3/7 * 7y/3`.
+ */
 export const mulByNumber = (
   before: Semantic.types.NumericRelation,
   num: Semantic.types.Node,
+  placement: 'before' | 'after' = 'after',
 ): DraftStep<Semantic.types.NumericRelation> | void => {
   const [left, right] = before.args as readonly Semantic.types.Node[];
 
@@ -55,14 +60,17 @@ export const mulByNumber = (
       (original) => beforeIds.has(original.id) || original.id === num.id,
     );
 
-  const newLeft = Semantic.builders.mul(
-    [...Semantic.util.getFactors(left), copyNum()],
-    false,
-  );
-  const newRight = Semantic.builders.mul(
-    [...Semantic.util.getFactors(right), copyNum()],
-    false,
-  );
+  const multiply = (side: Semantic.types.Node): Semantic.types.Node => {
+    const factors = Semantic.util.getFactors(side);
+    return Semantic.builders.mul(
+      placement === 'before'
+        ? [copyNum(), ...factors]
+        : [...factors, copyNum()],
+      false,
+    );
+  };
+  const newLeft = multiply(left);
+  const newRight = multiply(right);
 
   newLeft.source = 'mulBothSides';
   newRight.source = 'mulBothSides';

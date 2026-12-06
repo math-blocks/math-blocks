@@ -190,7 +190,21 @@ export function solveLinear(
     const isolateBefore = rel;
 
     if (coeff.d !== 1) {
-      const step = mulByNumber(rel, builders.number(coeff.d.toString()));
+      // A fractional coefficient, e.g. `7y/3 = -3`: multiply both sides by
+      // its reciprocal, `3/7 * 7y/3 = 3/7 * -3`, in one step.  The reciprocal
+      // goes in front, so it reads as "3/7 of each side".
+      const reciprocal =
+        coeff.n === 1
+          ? builders.number(coeff.d.toString())
+          : builders.div(
+              builders.number(coeff.d.toString()),
+              builders.number(coeff.n.toString()),
+            );
+      const step = mulByNumber(
+        rel,
+        coeff.s === -1 ? builders.neg(reciprocal) : reciprocal,
+        'before',
+      );
       if (!step) {
         return;
       }
@@ -202,12 +216,11 @@ export function solveLinear(
         isolateSteps.push(simpStep);
         rel = simpStep.after as types.NumericRelation;
       }
-    }
-    // fraction.js keeps the sign in `s` and an unsigned numerator in `n`, so
-    // a coefficient of -1 (e.g. `-x`) has `n === 1` and still needs removing.
-    // We multiply both sides by -1 rather than dividing by it, since that's
-    // the more natural step.
-    if (coeff.n !== 1 || coeff.s === -1) {
+    } else if (coeff.n !== 1 || coeff.s === -1) {
+      // fraction.js keeps the sign in `s` and an unsigned numerator in `n`, so
+      // a coefficient of -1 (e.g. `-x`) has `n === 1` and still needs
+      // removing.  We multiply both sides by -1 rather than dividing by it,
+      // since that's the more natural step.
       let step: DraftStep<types.NumericRelation> | void;
       if (coeff.n === 1) {
         // A coefficient of -1, e.g. `-x > 2` -> `-x*-1 < 2*-1`
