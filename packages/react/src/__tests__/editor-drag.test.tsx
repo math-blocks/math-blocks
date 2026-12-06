@@ -129,6 +129,23 @@ test('dragging from past the end of the math selects from its end', () => {
   });
 });
 
+test('dragging from before the start of the math selects from its start', () => {
+  // E.g. from the editor's padding, left of the math.
+  const { textbox, handle } = setup();
+  act(() => {
+    handle.run('moveToEnd');
+  });
+  const BEFORE_THE_START = { clientX: -3, clientY: 30 };
+  fireEvent.mouseDown(textbox, BEFORE_THE_START);
+  fireEvent.mouseMove(textbox, { ...PAST_THE_END, buttons: 1 });
+  fireEvent.mouseUp(textbox, PAST_THE_END);
+
+  expect(handle.getState().selection).toEqual({
+    anchor: { path: [], offset: 0 },
+    focus: { path: [], offset: 3 },
+  });
+});
+
 test('letting go outside the editor ends the drag', () => {
   const { textbox, handle } = setup();
   fireEvent.mouseDown(textbox, START);
