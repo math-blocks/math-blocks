@@ -223,8 +223,10 @@ describe('repeat', () => {
     expect(stepsOf(repeat(fork, { max: 2 }), 0)).toEqual([1, 2]);
   });
 
-  // The call stack must not grow with the number of steps. Node's default
-  // stack overflowed at around 1,300 steps when it did.
+  // The call stack must not grow with the number of steps. When it did,
+  // this overflowed after about 2,350 steps in Chrome and Node, and after
+  // about 550 in SpiderMonkey (Firefox's engine). See "Call stack" in the
+  // README.
   test('takes 10,000 steps without overflowing the stack', () => {
     const strategy = repeat(inc, { max: 10_000 });
 
