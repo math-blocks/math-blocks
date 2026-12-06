@@ -169,10 +169,13 @@ expect.extend({
     // MathRenderer renders hidden MathML for screen readers after its SVG.
     // The snapshots are SVG images, so they only hold the SVG; the MathML is
     // checked in editor-mathml.test.tsx and accessibility.test.tsx.
-    const output = ReactDOMServer.renderToStaticMarkup(element).replace(
-      /<span [^>]*><math [\s\S]*<\/math><\/span>$/,
-      '',
-    );
+    // An SVG whose content reaches past the scene, like a cancel line, has
+    // negative margins that keep it the scene's size in a page. In an SVG
+    // file they'd move the image within its own frame instead, cutting off
+    // its top, so the snapshots leave them out.
+    const output = ReactDOMServer.renderToStaticMarkup(element)
+      .replace(/<span [^>]*><math [\s\S]*<\/math><\/span>$/, '')
+      .replace(/;?margin-(?:top|bottom):-\d+(?:\.\d+)?px/g, '');
 
     // Some snapshots, like the comparisons of static and dynamic mode, are
     // put together from math typeset before this matcher is called, so this

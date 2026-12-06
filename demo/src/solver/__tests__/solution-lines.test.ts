@@ -5,6 +5,8 @@ import * as Tex from '@math-blocks/tex';
 
 import {
   buildSolution,
+  cancelledNodes,
+  colourNodes,
   focusedStep,
   printLine,
   toggleStep,
@@ -305,5 +307,84 @@ describe('focusedStep', () => {
 
   test('is null when nothing is expanded', () => {
     expect(focusedStep(new Set())).toBeNull();
+  });
+});
+
+describe('cancelling factors', () => {
+  // The step that reduces 3x/3 to x when solving 3x = 6 + y for x.
+  const reduceStep = (): StepView => {
+    const given = parse('3x = 6 + y');
+    const result = solve({
+      type: 'SolveLinearRelation',
+      relation: given as Semantic.types.NumericRelation,
+      variable: Semantic.builders.identifier('x'),
+    });
+    const find = (views: readonly StepView[]): StepView | undefined => {
+      for (const view of views) {
+        const found =
+          view.step.kind === Solver.StepKind.ReduceFraction
+            ? view
+            : find(view.substeps);
+        if (found) {
+          return found;
+        }
+      }
+      return undefined;
+    };
+    const view = find(buildSolution(given, result.steps).steps);
+    if (!view) {
+      throw new Error('no reduce step');
+    }
+    return view;
+  };
+
+  // The chars of the line before the step, with the step's colours and
+  // cancels, as `value colour cancelled`.
+  const printBefore = (view: StepView): string[] => {
+    const line = colourNodes(
+      view.before,
+      view.colours,
+      cancelledNodes(view.step),
+    );
+    const chars: string[] = [];
+    const visit = (node: Editor.types.CharNode): void => {
+      if (node.type === 'char') {
+        chars.push(
+          `${node.value} ${node.style.color ?? '-'}${node.style.cancel != null ? ' cancelled' : ''}`,
+        );
+      } else if (node.type !== 'row') {
+        node.children.forEach((row) => row?.children.forEach(visit));
+      } else {
+        node.children.forEach(visit);
+      }
+    };
+    Editor.print(line).children.forEach(visit);
+    return chars;
+  };
+
+  test('the line before a reduce step strikes out the factors that cancel, in one colour', () => {
+    const view = reduceStep();
+    expect(printLine(view.before)).toEqual('\\frac{3x}{3}=\\frac{6+y}{3}');
+    expect(printBefore(view)).toEqual([
+      '3 var(--link-a) cancelled',
+      'x -',
+      '3 var(--link-a) cancelled',
+      '= -',
+      '6 -',
+      '+ -',
+      'y -',
+      '3 -',
+    ]);
+  });
+
+  test('only reduce steps cancel anything', () => {
+    const view = reduceStep();
+    expect(cancelledNodes(view.step).size).toBe(2);
+    const given = parse('2x + 3x');
+    expect(
+      cancelledNodes(
+        solve({ type: 'SimplifyExpression', expression: given }).steps[0],
+      ).size,
+    ).toBe(0);
   });
 });

@@ -60,6 +60,50 @@ const ONE_OPERATION_KINDS: ReadonlySet<Solver.Step['kind']> = new Set([
 ]);
 
 /**
+ * The nodes that a step strikes out in the line before it: the factors that
+ * cancel when it reduces a fraction, e.g. both `3`s in `3x/3 -> x`.
+ */
+export const cancelledNodes = (step: Solver.Step): ReadonlySet<number> =>
+  new Set(cancelledPairs(step).flat());
+
+// The pairs of factors that a step cancels, as in `cancelled` on the
+// solver's 'reduce fraction' and 'cancel the common factors' steps.
+const cancelledPairs = (
+  step: Solver.Step,
+): readonly (readonly [number, number])[] =>
+  step.kind === Solver.StepKind.ReduceFraction ||
+  step.kind === Solver.StepKind.CancelCommonFactors
+    ? step.cancelled
+    : [];
+
+/**
+ * Puts each pair of factors that cancel in one group, so that they share a
+ * colour. Each factor is a group of its own otherwise, since the step
+ * removes both.
+ */
+const joinCancelled = (
+  step: Solver.Step,
+  groups: readonly Solver.LinkGroup[],
+): readonly Solver.LinkGroup[] => {
+  let result = [...groups];
+  for (const [num, den] of cancelledPairs(step)) {
+    const first = result.findIndex((group) => group.before.includes(num));
+    const second = result.findIndex((group) => group.before.includes(den));
+    if (first === -1 || second === -1 || first === second) {
+      continue;
+    }
+    const joined: Solver.LinkGroup = {
+      before: [...result[first].before, ...result[second].before],
+      after: [...result[first].after, ...result[second].after],
+    };
+    result = result.flatMap((group, index) =>
+      index === first ? [joined] : index === second ? [] : [group],
+    );
+  }
+  return result;
+};
+
+/**
  * Gives each of a step's first three groups of matching nodes its own colour,
  * so that the parts of the line before it and of its own line that match
  * share a colour. Later groups stay in the text colour. A step that chains
@@ -73,7 +117,7 @@ export const linkColours = (step: Solver.Step, offset = 0): LinkColours => {
   if (step.substeps.length > 0 && !ONE_OPERATION_KINDS.has(step.kind)) {
     return colours;
   }
-  Solver.groupLinks(step)
+  joinCancelled(step, Solver.groupLinks(step))
     .slice(0, LINK_COLOURS.length)
     .forEach((group, index) => {
       for (const id of [...group.before, ...group.after]) {
@@ -85,20 +129,29 @@ export const linkColours = (step: Solver.Step, offset = 0): LinkColours => {
 
 /**
  * A copy of `node` with each node that has a colour in `colours` drawn in
- * that colour. `Editor.print` passes a node's colour on to the chars it
- * prints.
+ * that colour, and each node in `cancelled` struck out. `Editor.print`
+ * passes a node's colour and cancel on to the chars it prints.
  */
 export const colourNodes = (
   node: Semantic.types.Node,
   colours: LinkColours,
+  cancelled: ReadonlySet<number> = new Set(),
 ): Semantic.types.Node =>
-  colours.size === 0
+  colours.size === 0 && cancelled.size === 0
     ? node
     : Semantic.util.traverse(node, {
         exit: (current) => {
           const color = colours.get(current.id);
-          return color
-            ? { ...current, style: { ...current.style, color } }
+          const cancel = cancelled.has(current.id);
+          return color || cancel
+            ? {
+                ...current,
+                style: {
+                  ...current.style,
+                  ...(color && { color }),
+                  ...(cancel && { cancel }),
+                },
+              }
             : undefined;
         },
       });

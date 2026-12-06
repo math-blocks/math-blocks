@@ -438,6 +438,31 @@ describe('glyphStrokeWidth', () => {
       },
     );
 
+    test("the scene's overflow makes room for a cancel line's ends", () => {
+      const row = b.row([...cancelled('2', 1), ...chars('+a')]);
+      const scene = typesetWith(row);
+      const [line] = linesOf(scene);
+      const { bounds } = scene.content;
+      // The scene's top, in the content's coordinates (see getSceneOffset).
+      const top = bounds.height + bounds.depth - scene.height;
+      const lineTop = Math.min(line.y1, line.y2) + line.absY;
+      const lineBottom = Math.max(line.y1, line.y2) + line.absY;
+      expect(scene.overflow.top).toBeGreaterThan(0);
+      expect(top - scene.overflow.top).toBeLessThanOrEqual(
+        lineTop - line.thickness / 2,
+      );
+      expect(
+        bounds.height + bounds.depth + scene.overflow.bottom,
+      ).toBeGreaterThanOrEqual(lineBottom + line.thickness / 2);
+    });
+
+    test('a scene without lines has no overflow', () => {
+      expect(typesetWith(b.row(chars('2+a'))).overflow).toEqual({
+        top: 0,
+        bottom: 0,
+      });
+    });
+
     test('a cancel line at the end of a row thickens by the stroke', () => {
       const row = b.row([...chars('a+'), ...cancelled('x', 1)]);
       const [plain] = linesOf(typesetWith(row));

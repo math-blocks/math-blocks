@@ -189,6 +189,16 @@ export const describeStep = (
       return 'Expand the power';
     case Solver.StepKind.ReduceFraction:
       return 'Reduce the fraction';
+    case Solver.StepKind.WriteCommonFactor:
+      return (
+        <>
+          Show the common factor <InlineMath node={step.factor} />
+        </>
+      );
+    case Solver.StepKind.CancelCommonFactors:
+      return step.cancelled.length === 1
+        ? 'Cancel the common factor'
+        : 'Cancel the common factors';
     case Solver.StepKind.WriteWithCommonDenominator:
       return 'Write the fractions with a common denominator';
     case Solver.StepKind.AddNumerators:

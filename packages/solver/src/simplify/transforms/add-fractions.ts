@@ -2,6 +2,8 @@ import { types, builders, NodeType } from '@math-blocks/semantic';
 
 import { StepKind, type DraftStep, type NodeLink } from '../../types';
 
+import { cancelledFactors } from './reduce-fraction';
+
 /**
  * The parts of adding a sum of numbers that has fractions in it, e.g.
  * `1/3 + 2 -> 1/3 + 6/3 -> 7/3`.
@@ -205,6 +207,7 @@ export const addFractionsSteps = (
       after: reduced.after,
       substeps: [],
       links: [[combined.placed[0].id, reduced.placed[0].id]],
+      cancelled: cancelledFactors(sum.combined),
     });
     current = reduced.after;
   }

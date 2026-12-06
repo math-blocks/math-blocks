@@ -577,6 +577,27 @@ describe('adding fractions', () => {
     `);
   });
 
+  test('reducing a sum like 3/3 cancels its numerator and denominator', () => {
+    const ast = parse('\\frac{1}{3}x + \\frac{2}{3}x');
+    const step = collectLikeTerms(ast);
+    const compute = step.substeps.find(
+      (substep) => substep.kind === 'compute-new-coefficients',
+    );
+    const reduce = compute?.substeps.find(
+      (substep) => substep.kind === 'reduce-fraction',
+    );
+    if (reduce?.kind !== 'reduce-fraction') {
+      throw new Error('no reduce step');
+    }
+    expect(printSteps(compute!.before, compute!.substeps).at(-1)).toBe(
+      '1x - reduce fraction',
+    );
+    const [frac] = Semantic.util.getTerms(reduce.before);
+    expect(frac.type).toBe('Mul');
+    const div = (frac as Semantic.types.Mul).args[0] as Semantic.types.Div;
+    expect(reduce.cancelled).toEqual([[div.args[0].id, div.args[1].id]]);
+  });
+
   test('every coefficient gets a substep if one of them adds fractions', () => {
     expect(computeSteps('\\frac{1}{2}x + 2y + \\frac{1}{3}x + 3y'))
       .toMatchInlineSnapshot(`

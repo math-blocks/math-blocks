@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 182 108" width="182" height="108" style="background:white;vertical-align:-39px" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 182 119" width="182" height="119" style="background:white;vertical-align:-39px" aria-hidden="true">
     <defs>
         <path id="mbR1-MathBlocks_Math_D-18" d="M 468,-3 C 466,18 466,28 466,42C 466,55 466,65 468,87L 122,77 L 304,270 C 401,373 431,428 431,503C 431,618 353,689 226,689C 154,689 105,669 56,619L 39,483 L 68,483 L 81,529 C 97,587 133,612 200,612C 286,612 341,558 341,473C 341,398 299,324 186,204L 16,23 L 16,-3 L 239,0 Z"></path>
         <path id="mbR1-MathBlocks_Math_D-144" d="M 484,472 C 472,479 463,482 454,482C 414,482 374,446 312,354L 275,299 L 269,347 C 257,446 230,482 171,482C 145,482 123,474 114,461L 56,378 L 73,368 C 103,402 123,416 142,416C 175,416 197,375 214,277L 225,215 L 185,153 C 142,86 108,54 80,54C 65,54 54,58 52,63L 41,91 L 21,88 C 21,68 19,55 13,23C 11,11 10,8 9,1C 24,-7 40,-11 52,-11C 85,-11 124,18 155,65L 231,182 L 242,113 C 256,28 278,-11 314,-11C 336,-11 368,6 400,35L 449,79 L 440,98 C 404,68 379,53 363,53C 348,53 335,63 325,83C 316,102 305,139 300,168L 282,269 L 317,318 C 364,383 391,406 422,406C 438,406 450,398 455,383L 469,387 Z"></path>
@@ -7,13 +7,13 @@
         <path id="mbR1-MathBlocks_Math_D-29" d="M 680,330 C 678,340 677,350 677,360C 677,370 678,380 680,390L 80,390 C 82,380 83,370 83,360C 83,350 82,340 80,330ZM 680,110 C 678,120 677,130 677,140C 677,150 678,160 680,170L 80,170 C 82,160 83,150 83,140C 83,130 82,120 80,110Z"></path>
         <path id="mbR1-MathBlocks_Math_D-17" d="M 418,-3 L 418,27 L 366,30 C 311,33 301,44 301,96L 301,689 L 287,694 C 222,660 151,630 60,598L 67,555 L 77,555 L 206,613 L 209,614 C 215,614 217,605 217,581L 217,96 C 217,44 206,33 152,30L 96,27 L 96,-3 L 261,0 Z"></path>
     </defs>
-    <g fill="currentColor" stroke="none" transform="translate(0,0.9)">
+    <g fill="currentColor" stroke="none" transform="translate(0,5.9)">
         <g transform="translate(0,68.4)" id="13">
             <g transform="translate(0,-15)" id="4">
                 <g transform="translate(0,-12.06)" id="5">
                     <use id="0" aria-hidden="true" href="#mbR1-MathBlocks_Math_D-18" transform="translate(3.6,0) scale(0.06,-0.06)"></use>
                     <use id="1" aria-hidden="true" href="#mbR1-MathBlocks_Math_D-144" transform="translate(33.6,0) scale(0.06,-0.06)"></use>
-                    <line x1="33.6" y1="15" x2="63.6" y2="-45" stroke="currentColor" stroke-width="3.5999999999999996" stroke-linecap="butt"></line>
+                    <line x1="33.6" y1="4.26" x2="63.6" y2="-44.94" stroke="currentColor" stroke-width="3.5999999999999996" stroke-linecap="butt"></line>
                 </g>
                 <g transform="translate(0,0)">
                     <line x1="0" y1="0" x2="67.2" y2="0" stroke="currentColor" stroke-width="3.5999999999999996" stroke-linecap="butt"></line>
@@ -21,7 +21,7 @@
                 <g transform="translate(0,53.04)" id="6">
                     <use id="2" aria-hidden="true" href="#mbR1-MathBlocks_Math_D-20" transform="translate(3.6,0) scale(0.06,-0.06)"></use>
                     <use id="3" aria-hidden="true" href="#mbR1-MathBlocks_Math_D-144" transform="translate(33.6,0) scale(0.06,-0.06)"></use>
-                    <line x1="33.6" y1="15" x2="63.6" y2="-45" stroke="currentColor" stroke-width="3.5999999999999996" stroke-linecap="butt"></line>
+                    <line x1="33.6" y1="4.26" x2="63.6" y2="-44.94" stroke="currentColor" stroke-width="3.5999999999999996" stroke-linecap="butt"></line>
                 </g>
             </g>
             <g transform="translate(67.2,0)" id="7">
