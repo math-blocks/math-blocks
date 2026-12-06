@@ -6,6 +6,11 @@ import * as Semantic from '@math-blocks/semantic';
 import { FontDataContext, MathRenderer } from '@math-blocks/react';
 import * as Solver from '@math-blocks/solver';
 
+import {
+  ActiveStepContext,
+  activationHandlers,
+  useActiveStep,
+} from './active-step';
 import { measureRowAxis } from './line-axis';
 import { colourNodes, focusedStep, printLine } from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
@@ -24,58 +29,6 @@ const relationSymbols: Partial<Record<Semantic.types.Node['type'], string>> = {
   [Semantic.NodeType.GreaterThan]: '>',
   [Semantic.NodeType.GreaterThanOrEquals]: '≥',
 };
-
-/**
- * How a step was made active: by hovering over or tapping its line, or by
- * focusing its note.
- */
-type ActivationSource = 'pointer' | 'focus';
-
-/**
- * The step whose line is hovered over, tapped or focused. Its line and the
- * line before it show the colours that link the parts that change, so the
- * rest of the solution stays calm. A hovered or tapped step wins over a
- * focused one, and moving off it shows the focused step again.
- */
-type ActiveStep = {
-  readonly active: StepView | null;
-  // Whether the active step shows its start as a recalled line, so that
-  // the line above it isn't its start.
-  readonly recalls: boolean;
-  readonly activate: (
-    view: StepView,
-    recalls: boolean,
-    source: ActivationSource,
-  ) => void;
-  readonly deactivate: (view: StepView, source: ActivationSource) => void;
-};
-
-const ActiveStepContext = React.createContext<ActiveStep>({
-  active: null,
-  recalls: false,
-  activate: () => {},
-  deactivate: () => {},
-});
-
-// Hovering shows a step's colours while the pointer is over it. A tap, which
-// has no hover, shows them until another step is tapped.
-const activationHandlers = (
-  view: StepView,
-  recalls: boolean,
-  { activate, deactivate }: ActiveStep,
-): React.HTMLAttributes<HTMLElement> => ({
-  onPointerEnter: (event) => {
-    if (event.pointerType !== 'touch') {
-      activate(view, recalls, 'pointer');
-    }
-  },
-  onPointerLeave: (event) => {
-    if (event.pointerType !== 'touch') {
-      deactivate(view, 'pointer');
-    }
-  },
-  onClick: () => activate(view, recalls, 'pointer'),
-});
 
 type LineMathProps = {
   readonly node: Semantic.types.Node;
@@ -564,29 +517,7 @@ const SolutionSteps = ({
   onToggle,
 }: Props): React.ReactElement => {
   const focus = focusedStep(expanded);
-  const [slots, setSlots] = React.useState<
-    Partial<
-      Record<
-        ActivationSource,
-        { readonly view: StepView; readonly recalls: boolean }
-      >
-    >
-  >({});
-  const activeStep = React.useMemo<ActiveStep>(() => {
-    const slot = slots.pointer ?? slots.focus;
-    return {
-      active: slot?.view ?? null,
-      recalls: slot?.recalls ?? false,
-      activate: (view, recalls, source) =>
-        setSlots((current) => ({ ...current, [source]: { view, recalls } })),
-      deactivate: (view, source) =>
-        setSlots((current) =>
-          current[source]?.view === view
-            ? { ...current, [source]: undefined }
-            : current,
-        ),
-    };
-  }, [slots]);
+  const activeStep = useActiveStep();
   return (
     <ActiveStepContext.Provider value={activeStep}>
       <FocusContext.Provider value={focus}>
