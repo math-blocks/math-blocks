@@ -3,7 +3,12 @@ import * as Semantic from '@math-blocks/semantic';
 import * as Solver from '@math-blocks/solver';
 import * as Tex from '@math-blocks/tex';
 
-import { buildSolution, expandableNums, printLine } from '../solution-lines';
+import {
+  buildSolution,
+  focusedStep,
+  printLine,
+  toggleStep,
+} from '../solution-lines';
 import type { StepView } from '../solution-lines';
 
 const parse = (tex: string): Semantic.types.Node =>
@@ -172,24 +177,41 @@ describe('buildSolution', () => {
         ]
       `);
   });
+});
 
-  test('expandableNums lists every step with substeps, at any depth', () => {
-    const given = parse('2x + 3 = x − 4');
-    const result = solve({
-      type: 'SolveLinearRelation',
-      relation: given as Semantic.types.NumericRelation,
-      variable: Semantic.builders.identifier('x'),
-    });
-    const { steps } = buildSolution(given, result.steps);
+describe('toggleStep', () => {
+  test('expands and collapses a step', () => {
+    const open = toggleStep(new Set(), '1');
+    expect([...open]).toEqual(['1']);
+    expect([...toggleStep(open, '1')]).toEqual([]);
+  });
 
-    expect(expandableNums(steps)).toEqual([
-      '1',
-      '1.2',
-      '1.2.1',
-      '1.2.2',
-      '1.4',
-      '1.4.1',
-      '1.4.2',
-    ]);
+  test('expanding a step collapses its siblings and their substeps', () => {
+    const open = new Set(['1', '1.2', '1.2.1', '2']);
+    expect([...toggleStep(open, '1.1')].sort()).toEqual(['1', '1.1', '2']);
+  });
+
+  test('expanding a top-level step collapses the others', () => {
+    const open = new Set(['1', '1.2']);
+    expect([...toggleStep(open, '2')]).toEqual(['2']);
+  });
+
+  test('collapsing a step collapses its substeps', () => {
+    const open = new Set(['1', '1.2', '1.2.1', '10']);
+    expect([...toggleStep(open, '1')]).toEqual(['10']);
+  });
+});
+
+describe('focusedStep', () => {
+  test('is the deepest expanded step that is showing', () => {
+    expect(focusedStep(new Set(['1', '1.2', '1.2.1']))).toBe('1.2.1');
+  });
+
+  test('skips a step whose parent is collapsed', () => {
+    expect(focusedStep(new Set(['1', '2.1']))).toBe('1');
+  });
+
+  test('is null when nothing is expanded', () => {
+    expect(focusedStep(new Set())).toBeNull();
   });
 });
