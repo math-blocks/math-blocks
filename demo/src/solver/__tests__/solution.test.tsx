@@ -132,27 +132,30 @@ describe('SolutionSteps', () => {
   test('hovering over a step colours its line and the line before it', () => {
     render(<SystemSolution />);
 
-    const linked = (): string[] =>
+    const linkedLines = (): HTMLElement[] =>
       screen
         .getAllByTestId('solution-line')
-        .filter((line) => line.hasAttribute('data-linked'))
-        .map((line) => line.textContent ?? '');
-    expect(linked()).toEqual([]);
+        .filter((line) => line.hasAttribute('data-linked'));
+    expect(linkedLines()).toEqual([]);
 
-    // Step 3 starts from the line above it, step 2's line.
+    // Step 2 replaces x in the recalled second equation.
     const lines = screen.getAllByTestId('solution-line');
+    const step2Line = lines[2 + 2 + 1];
+    fireEvent.pointerOver(step2Line);
+
+    expect(linkedLines()).toEqual([lines[2 + 2], step2Line]);
+    // The parts that change are drawn in the link colours.
+    expect(step2Line.querySelector('[style*="--link-a"]')).not.toBeNull();
+
+    fireEvent.pointerOut(step2Line);
+    expect(linkedLines()).toEqual([]);
+
+    // Step 3, solving for y, chains several operations, so its lines are
+    // linked but not coloured.
     const step3Line = lines[2 + 2 + 2];
     fireEvent.pointerOver(step3Line);
-
-    const linkedLines = screen
-      .getAllByTestId('solution-line')
-      .filter((line) => line.hasAttribute('data-linked'));
-    expect(linkedLines).toEqual([lines[2 + 2 + 1], step3Line]);
-    // The parts that change are drawn in the link colours.
-    expect(step3Line.querySelector('[style*="--link-a"]')).not.toBeNull();
-
-    fireEvent.pointerOut(step3Line);
-    expect(linked()).toEqual([]);
+    expect(linkedLines()).toEqual([step2Line, step3Line]);
+    expect(step3Line.querySelector('[style*="--link-"]')).toBeNull();
   });
 
   test('tapping a step colours it until another step is tapped', () => {

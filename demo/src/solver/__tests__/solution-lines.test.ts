@@ -109,6 +109,37 @@ describe('buildSolution', () => {
     buildSolution(given, result.steps).steps.forEach(check);
   });
 
+  test('only steps that are one operation get link colours', () => {
+    const given = parse('5(x − 2) = 3x + 4');
+    const result = solve({
+      type: 'SolveLinearRelation',
+      relation: given as Semantic.types.NumericRelation,
+      variable: Semantic.builders.identifier('x'),
+    });
+    const coloured = (views: readonly StepView[], depth = 0): string[] =>
+      views.flatMap((view) => [
+        `${'  '.repeat(depth)}${view.num} ${view.step.kind}: ${view.colours.size > 0}`,
+        ...coloured(view.substeps, depth + 1),
+      ]);
+    const lines = coloured(buildSolution(given, result.steps).steps);
+
+    // Distributing and collecting like terms are coloured, though they have
+    // substeps; strategy steps like moving terms aren't, but their own
+    // substeps are.
+    expect(lines).toContain('1 distribute: true');
+    expect(lines).toContain('2 move-terms-to-one-side: false');
+    expect(lines).toContain('  2.1 do-same-operation-to-both-sides: true');
+    expect(lines).toContain('3 isolate-variable: false');
+    expect(
+      lines.filter((line) => line.includes('collect-like-terms')),
+    ).not.toEqual([]);
+    for (const line of lines.filter((line) =>
+      line.includes('collect-like-terms'),
+    )) {
+      expect(line).toMatch(/: true$/);
+    }
+  });
+
   test('skips steps whose line prints the same before and after', () => {
     const given = parse('3x − y = 6, x + 2y = −1');
     const result = solve({

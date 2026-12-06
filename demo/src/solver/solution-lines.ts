@@ -38,13 +38,28 @@ export type LinkColours = ReadonlyMap<number, string>;
 // `demo-page.module.css`.
 const LINK_COLOURS = ['var(--link-a)', 'var(--link-b)', 'var(--link-c)'];
 
+// The steps with substeps whose links are worth colouring, because they're
+// one operation on the terms they change. Other steps with substeps, such as
+// 'solve for variable' or 'simplify both sides', chain several operations,
+// so their links join terms that only end up in the same place, e.g. every
+// term of the line before with the solution. Their substeps get colours of
+// their own when the step is expanded.
+const ONE_OPERATION_KINDS: ReadonlySet<Solver.Step['kind']> = new Set([
+  Solver.StepKind.CollectLikeTerms,
+  Solver.StepKind.Distribute,
+]);
+
 /**
  * Gives each of a step's first three groups of matching nodes its own colour,
  * so that the parts of the line before it and of its own line that match
- * share a colour. Later groups stay in the text colour.
+ * share a colour. Later groups stay in the text colour. A step that chains
+ * several operations gets no colours (see `ONE_OPERATION_KINDS`).
  */
 export const linkColours = (step: Solver.Step): LinkColours => {
   const colours = new Map<number, string>();
+  if (step.substeps.length > 0 && !ONE_OPERATION_KINDS.has(step.kind)) {
+    return colours;
+  }
   Solver.groupLinks(step)
     .slice(0, LINK_COLOURS.length)
     .forEach((group, index) => {
