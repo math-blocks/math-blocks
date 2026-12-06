@@ -1,7 +1,8 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import type { Step, Transform } from '../../types';
-import { parse, print } from '../../test-util';
+import { StepKind, type DraftStep, type Transform } from '../../types';
+import { finishStep } from '../../links';
+import { parse, print, printLinks } from '../../test-util';
 import { fromRule, rootContext, run } from '../../rewrite/trace';
 import type { Context, Rule } from '../../rewrite/types';
 
@@ -67,7 +68,16 @@ const ruleFor = (id: string): Rule => {
   return rule;
 };
 
-const stepsOf = (rule: Rule, node: Node, context: Context): Step[] => [
+// A step and its substeps without their links. Links hold node ids, which
+// differ between two calls that build the same nodes, so tests compare them
+// separately with `printLinks`.
+const withoutLinks = (step: DraftStep): unknown => ({
+  ...step,
+  links: undefined,
+  substeps: step.substeps.map(withoutLinks),
+});
+
+const stepsOf = (rule: Rule, node: Node, context: Context): DraftStep[] => [
   ...rule.apply(node, context),
 ];
 
@@ -113,11 +123,19 @@ describe('each rule', () => {
         throw new Error(`${id} doesn't rewrite ${input}`);
       }
       expect(steps).toHaveLength(1);
-      expect(steps[0].message).toEqual(expected.message);
+      expect(steps[0].kind).toEqual(expected.kind);
       expect(steps[0].before).toBe(node);
       expect(print(steps[0].after)).toEqual(print(expected.after));
       // Each call builds new nodes with new ids, so compare ignoring ids.
-      expect(Semantic.util.deepEquals(steps[0], expected)).toBe(true);
+      expect(
+        Semantic.util.deepEquals(
+          withoutLinks(steps[0]),
+          withoutLinks(expected),
+        ),
+      ).toBe(true);
+      expect(printLinks(finishStep(steps[0]))).toEqual(
+        printLinks(finishStep(expected)),
+      );
     },
   );
 
@@ -137,8 +155,8 @@ describe('dropAddIdentityRule', () => {
   test('rewrites x + 0 to x', () => {
     const result = run(fromRule(dropAddIdentityRule), parse('x + 0'));
 
-    expect(result?.steps.map((step) => step.message)).toEqual([
-      'drop adding zero',
+    expect(result?.steps.map((step) => step.kind)).toEqual([
+      StepKind.DropAddingZero,
     ]);
     expect(result && print(result.node)).toEqual('x');
   });
@@ -160,7 +178,7 @@ describe('distributeRule', () => {
   test('distributes a product with no parent', () => {
     const [step] = stepsOf(distributeRule, node, rootContext());
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toEqual('2x+2');
   });
 
@@ -187,7 +205,7 @@ describe('expandPowRule', () => {
   test('expands a power with no fraction around it', () => {
     const [step] = stepsOf(expandPowRule, node, rootContext());
 
-    expect(step.message).toEqual('expand power');
+    expect(step.kind).toEqual(StepKind.ExpandPower);
   });
 
   test('declines a power inside a fraction', () => {
