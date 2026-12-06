@@ -96,7 +96,7 @@ const KNOWN_ERRORS: readonly RegExp[] = [
 const SEEDS = seeds({ runs: 300 });
 // A problem takes about 0.1 s on CI.  Allow 2 s each, and at least 10 minutes,
 // so that a large `FUZZ_RUNS` doesn't hit the timeout.
-const TIMEOUT = Math.max(600_000, SEEDS.length * 2_000);
+const timeout = Math.max(600_000, SEEDS.length * 2_000);
 
 /** Asks SymPy each distinct query once. */
 class Oracle {
@@ -205,7 +205,7 @@ const increment = (map: Map<string, number>, key: string): void => {
 const list = (map: ReadonlyMap<string, number>): string =>
   [...map.entries()].map(([key, n]) => `${key} ${n}`).join(', ') || 'none';
 
-test('the solver and checkStep agree with SymPy', async () => {
+test('the solver and checkStep agree with SymPy', { timeout }, async () => {
   const checks: Check[] = [];
   const unsolved = new Map<string, number>();
   const unreplayable = new Map<string, number>();
@@ -459,4 +459,4 @@ test('the solver and checkStep agree with SymPy', async () => {
     (_, i) => known[i].wrong === 0 && known[i].agree > 0,
   ).map((k) => k.reason);
   expect(fixed).toEqual([]);
-}, TIMEOUT);
+});
