@@ -14,33 +14,13 @@ import * as Semantic from '@math-blocks/semantic';
 import type { TwoOrMore } from '@math-blocks/core';
 
 import { getNodes } from '../node-utils';
+import { mulberry32, type Rng } from '../oracle/prng';
 import { parse, print } from '../test-util';
 
 const { builders } = Semantic;
 type Node = Semantic.types.Node;
 
-/** Returns a number in [0, 1). */
-export type Rng = () => number;
-
-/**
- * The mulberry32 PRNG.  A plain linear congruential generator isn't good
- * enough here: its low bits cycle quickly, which skews choices such as
- * "leaf or operator" when they're taken modulo a small number.
- *
- * @param seed Any integer.  The same seed always gives the same sequence.
- * @returns A function that returns the next number in [0, 1) each time it's
- *   called.
- */
-export const mulberry32 = (seed: number): Rng => {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-};
+export { mulberry32, type Rng };
 
 /**
  * @param rng The random number generator to draw from.
@@ -84,6 +64,10 @@ const weighted = <K extends string>(
  * Leave a new operator out of `ALL_OPERATORS`, and have tests opt in with
  * `operators`.  Adding it there changes what every seed makes, which breaks
  * the examples in `random.test.ts` and every known-bug list keyed by seed.
+ *
+ * The oracle needs to learn it too.  `evaluate` in `oracle/evaluate.ts`
+ * handles only +, -, *, / and integer powers, and anything else makes the
+ * oracle's checks say `unknown`.
  */
 export type Operator = 'add' | 'sub' | 'mul' | 'neg' | 'div' | 'pow';
 
