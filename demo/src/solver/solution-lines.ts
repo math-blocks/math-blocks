@@ -54,8 +54,11 @@ const ONE_OPERATION_KINDS: ReadonlySet<Solver.Step['kind']> = new Set([
  * so that the parts of the line before it and of its own line that match
  * share a colour. Later groups stay in the text colour. A step that chains
  * several operations gets no colours (see `ONE_OPERATION_KINDS`).
+ *
+ * The colours start at `offset` in `LINK_COLOURS` and wrap around, so that
+ * neighbouring steps can start on different colours.
  */
-export const linkColours = (step: Solver.Step): LinkColours => {
+export const linkColours = (step: Solver.Step, offset = 0): LinkColours => {
   const colours = new Map<number, string>();
   if (step.substeps.length > 0 && !ONE_OPERATION_KINDS.has(step.kind)) {
     return colours;
@@ -64,7 +67,7 @@ export const linkColours = (step: Solver.Step): LinkColours => {
     .slice(0, LINK_COLOURS.length)
     .forEach((group, index) => {
       for (const id of [...group.before, ...group.after]) {
-        colours.set(id, LINK_COLOURS[index]);
+        colours.set(id, LINK_COLOURS[(offset + index) % LINK_COLOURS.length]);
       }
     });
   return colours;
@@ -124,13 +127,21 @@ const unwrap = (
   }
 };
 
+/**
+ * Builds the views of `steps`. Each step that gets colours starts them one
+ * colour after the coloured step before it, and a step's substeps start one
+ * colour after the step itself, so that hovering one step after another
+ * doesn't show unrelated groups in the same colour.
+ */
 const buildSteps = (
   steps: readonly Solver.Step[],
   start: Semantic.types.Node,
   prefix: string,
+  firstOffset = 0,
 ): StepView[] => {
   const views: StepView[] = [];
   let current = start;
+  let offset = firstOffset;
 
   for (const step of steps) {
     // A section starts from a line of its own, e.g. one equation of a
@@ -152,15 +163,19 @@ const buildSteps = (
       : `${views.length + 1}`;
     const { step: shown, side } = unwrap(step);
 
+    const colours = linkColours(shown, offset);
     views.push({
       num,
       step: shown,
       side,
       before,
       after,
-      colours: linkColours(shown),
-      substeps: buildSteps(shown.substeps, before, num),
+      colours,
+      substeps: buildSteps(shown.substeps, before, num, offset + 1),
     });
+    if (colours.size > 0) {
+      offset++;
+    }
   }
 
   return views;

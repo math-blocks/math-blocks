@@ -109,6 +109,53 @@ describe('buildSolution', () => {
     buildSolution(given, result.steps).steps.forEach(check);
   });
 
+  test('neighbouring steps start their link colours on different colours', () => {
+    const given = parse('5(x − 2) = 3x + 4');
+    const result = solve({
+      type: 'SolveLinearRelation',
+      relation: given as Semantic.types.NumericRelation,
+      variable: Semantic.builders.identifier('x'),
+    });
+    // Each coloured step's first colour, in the order the steps are shown.
+    const firstColours = (views: readonly StepView[], depth = 0): string[] =>
+      views.flatMap((view) => [
+        ...(view.colours.size > 0
+          ? [
+              `${'  '.repeat(depth)}${view.num} ${[...view.colours.values()][0]}`,
+            ]
+          : []),
+        ...firstColours(view.substeps, depth + 1),
+      ]);
+
+    expect(firstColours(buildSolution(given, result.steps).steps))
+      .toMatchInlineSnapshot(`
+        [
+          "1 var(--link-a)",
+          "  1.1 var(--link-b)",
+          "  1.2 var(--link-c)",
+          "  1.3 var(--link-a)",
+          "  1.4 var(--link-b)",
+          "  2.1 var(--link-c)",
+          "    2.2.1 var(--link-b)",
+          "      2.2.1.1 var(--link-c)",
+          "      2.2.1.2 var(--link-a)",
+          "    2.2.2 var(--link-c)",
+          "      2.2.2.1 var(--link-a)",
+          "  2.3 var(--link-a)",
+          "    2.4.1 var(--link-c)",
+          "      2.4.1.1 var(--link-a)",
+          "      2.4.1.2 var(--link-b)",
+          "    2.4.2 var(--link-a)",
+          "      2.4.2.1 var(--link-b)",
+          "      2.4.2.2 var(--link-c)",
+          "      2.4.2.3 var(--link-a)",
+          "  3.1 var(--link-c)",
+          "    3.2.1 var(--link-b)",
+          "    3.2.2 var(--link-c)",
+        ]
+      `);
+  });
+
   test('only steps that are one operation get link colours', () => {
     const given = parse('5(x − 2) = 3x + 4');
     const result = solve({
