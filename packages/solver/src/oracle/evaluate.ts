@@ -17,7 +17,11 @@ export class UnsupportedError extends Error {
 }
 
 /**
- * Returns what `check` returns, or 'unknown' if it throws `UnsupportedError`.
+ * Runs a check, turning an unsupported node into an 'unknown' result.
+ *
+ * @param check The check to run.
+ * @returns What `check` returns, or 'unknown' if it throws
+ *   `UnsupportedError`.  Any other error is rethrown.
  */
 export const unknownIfUnsupported = <T>(check: () => T): T | 'unknown' => {
   try {
@@ -40,12 +44,15 @@ export type Value = Rational | typeof UNDEFINED;
 const MAX_EXPONENT = BigInt(64);
 
 /**
- * Evaluates `node` exactly with each variable set to its value in `env`.
+ * Evaluates an expression exactly at one point.
  *
- * Returns `UNDEFINED` where the expression has no value: dividing by zero,
- * `0` to a negative power, or a power whose exponent isn't an integer (so
- * that every result stays rational).  Throws `UnsupportedError` for nodes it
- * doesn't handle, and for variables missing from `env`.
+ * @param node The expression to evaluate.
+ * @param env The value of each variable in `node`.
+ * @returns The exact value of `node`, or `UNDEFINED` where it has no value:
+ *   dividing by zero, `0` to a negative power, or a power whose exponent
+ *   isn't an integer (so that every result stays rational).
+ * @throws UnsupportedError for nodes it doesn't handle, for variables
+ *   missing from `env`, and for exponents larger than 64.
  */
 export const evaluate = (
   node: Node,
@@ -113,7 +120,10 @@ export const evaluate = (
   }
 };
 
-/** The names of the variables in `node`, sorted. */
+/**
+ * @param node The expression to search.
+ * @returns The names of the variables in `node`, each once, sorted.
+ */
 export const getVariables = (node: Node): string[] => {
   const names = new Set<string>();
   for (const n of getNodes(node)) {
