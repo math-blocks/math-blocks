@@ -73,6 +73,15 @@ const fraction = (num: number, den: number): types.Node => {
 };
 
 /**
+ * Puts `abs` inside the same signs as `node`, e.g. `-(-2)` with `6/3` gives
+ * `-(-6/3)`.
+ */
+const withSigns = (node: types.Node, abs: types.Node): types.Node =>
+  node.type === NodeType.Neg
+    ? builders.neg(withSigns(node.arg, abs), node.subtraction)
+    : abs;
+
+/**
  * Works out the parts of adding `terms` when at least one of them is a
  * fraction: writing them with a common denominator, adding the numerators,
  * and reducing the result.  Returns `undefined` if none of the terms is a
@@ -108,9 +117,7 @@ export const addFractions = (
         builders.number(String((term.num * den) / term.den)),
         builders.number(String(den)),
       );
-      return node.type === NodeType.Neg
-        ? builders.neg(abs, node.subtraction)
-        : abs;
+      return withSigns(node, abs);
     });
   }
 

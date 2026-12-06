@@ -944,6 +944,22 @@ describe('simplify', () => {
       `);
     });
 
+    test('\\frac{1}{3} - -2 keeps both signs on the rewritten 2', () => {
+      const ast = parse('\\frac{1}{3} - -2');
+
+      const step = simplify(ast);
+
+      expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{7}{3}"`);
+      const [add] = step.substeps;
+      expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
+        [
+          "\\frac{1}{3}--2",
+          "\\frac{1}{3}--\\frac{6}{3} - write the fractions with a common denominator",
+          "\\frac{7}{3} - add the numerators",
+        ]
+      `);
+    });
+
     test('\\frac{2}{7} + \\frac{3}{7} has no common denominator step', () => {
       const ast = parse('\\frac{2}{7} + \\frac{3}{7}');
 
