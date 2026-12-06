@@ -3,7 +3,7 @@ import { parse, print } from '../../../test-util';
 import { getNodes } from '../../../node-utils';
 import { StepKind } from '../../../types';
 
-import { reduceFraction } from '../reduce-fraction';
+import { cancelledFactors, reduceFraction } from '../reduce-fraction';
 
 // The factors a reduce step cancels, printed as `[numerator, denominator]`.
 const printCancelled = (input: string): [string, string][] => {
@@ -65,5 +65,24 @@ describe('reduce fraction', () => {
     ${'\\frac{10x}{6}'}         | ${[]}
   `('$input cancels $cancelled', ({ input, cancelled }) => {
     expect(printCancelled(input)).toEqual(cancelled);
+  });
+
+  describe('cancelledFactors', () => {
+    test('pairs the factors of a negative fraction', () => {
+      const node = parse('-\\frac{3x}{3}');
+      if (node.type !== 'Neg' || node.arg.type !== 'Div') {
+        throw new Error('expected a negative fraction');
+      }
+      const [num, den] = node.arg.args;
+      if (num.type !== 'Mul') {
+        throw new Error('expected a product');
+      }
+      expect(cancelledFactors(node)).toEqual([[num.args[0].id, den.id]]);
+    });
+
+    test('is empty for a node that isn’t a fraction', () => {
+      expect(cancelledFactors(parse('3x'))).toEqual([]);
+      expect(cancelledFactors(parse('-3'))).toEqual([]);
+    });
   });
 });
