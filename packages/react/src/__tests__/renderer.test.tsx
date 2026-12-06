@@ -1694,6 +1694,45 @@ describe('formula specimens', () => {
   );
 });
 
+// TeX as MathJax, KaTeX and Wikipedia write it, which Tex.parse reads into the
+// nearest nodes the editor has.  These show how the result is laid out, e.g.
+// that `\begin{cases}` becomes a brace before a matrix.
+describe('TeX from other tools', () => {
+  beforeEach(() => {
+    // Mock getId() so that we can have stable ids between tests.
+    let i = 0;
+    vi.spyOn(Core, 'getId').mockImplementation(() => {
+      return i++;
+    });
+  });
+
+  test.each([
+    ['cases', 'f(x)=\\begin{cases}1&x>0\\\\0&x\\le0\\end{cases}'],
+    ['aligned', '\\begin{aligned}x+y&=1\\\\x-y&=3\\end{aligned}'],
+    ['binomial', '\\binom{n}{k}+{n \\choose k}'],
+    ['fraction variants', '\\dfrac{1}{2}+\\tfrac{a}{b}+{x \\over y}'],
+    [
+      'named delimiters',
+      '\\left\\langle u,v\\right\\rangle+\\lfloor x\\rfloor',
+    ],
+    ['empty left delimiter', '\\left.\\frac{dy}{dx}\\right|_{x=0}'],
+    ['text and fonts', 'x\\text{ if }\\mathbf{v}\\cdot\\mathrm{d}x>0'],
+    ['overline and pmod', '\\overline{z}\\equiv a\\pmod{n}'],
+    ['coloured runs', '\\textcolor{red}{x+1}=\\textcolor{blue}{y}'],
+    ['colour on a fraction', '\\textcolor{#0a0}{\\frac{1}{2}}+x'],
+    ['colour switch', 'a+\\color{red}b+c'],
+    ['cancel strikes', '\\frac{\\cancel{2}x}{\\bcancel{2}}=\\xcancel{y}'],
+    ['coloured cancel', '\\textcolor{red}{\\cancel{x}}+x'],
+  ])('%s (static)', async (_name, tex) => {
+    const fontData = await stixFontLoader();
+    expect(
+      <FontDataContext.Provider value={fontData}>
+        <MathRenderer row={Tex.parse(tex)} fontSize={60} />
+      </FontDataContext.Provider>,
+    ).toMatchSVGSnapshot();
+  });
+});
+
 // max and min as the editor inserts them: their letters, which the typesetter
 // sets upright with space around them, followed by their arguments in parens,
 // on their own, or after a subscript holding a condition.
