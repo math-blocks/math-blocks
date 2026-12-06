@@ -2,6 +2,8 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { StepKind, type DraftStep } from '../../types';
 
+import { addFractionsSteps } from './add-fractions';
+
 const { NodeType } = Semantic;
 
 // TODO: backport this to @math-blocks/semantic
@@ -70,6 +72,23 @@ export function evalAdd(node: Semantic.types.Node): DraftStep | void {
   const nonNumericTerms = terms.filter((f) => !Semantic.util.isNumber(f));
 
   if (numericTerms.length > 1) {
+    if (nonNumericTerms.length === 0) {
+      // Adding fractions gets substeps, e.g. 1/3 + 2 -> 1/3 + 6/3 -> 7/3.
+      const fractionSteps = addFractionsSteps(node, terms, (terms) => {
+        const after = Semantic.builders.add(terms);
+        return { after, placed: terms.length === 1 ? [after] : terms };
+      });
+      if (fractionSteps) {
+        return {
+          kind: StepKind.EvaluateAddition,
+          message: 'evaluate addition',
+          before: node,
+          after: fractionSteps.after,
+          substeps: fractionSteps.steps,
+        };
+      }
+    }
+
     const sum = evalNode(Semantic.builders.add(numericTerms));
 
     return {

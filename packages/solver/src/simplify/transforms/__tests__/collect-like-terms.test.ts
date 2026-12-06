@@ -518,3 +518,129 @@ describe('collect like terms', () => {
     });
   });
 });
+
+describe('adding fractions', () => {
+  const computeSteps = (input: string): string[] => {
+    const ast = parse(input);
+    const step = collectLikeTerms(ast);
+    const compute = step.substeps.find(
+      (substep) =>
+        substep.kind === 'compute-new-coefficients' ||
+        substep.kind === 'evaluate-addition',
+    );
+    if (!compute) {
+      throw new Error('no compute step');
+    }
+    return printSteps(compute.before, compute.substeps);
+  };
+
+  test('2 + \\frac{1}{3}y + 2y -> 2 + \\frac{7}{3}y', () => {
+    expect(computeSteps('2 + \\frac{y}{3} + 2y')).toMatchInlineSnapshot(`
+      [
+        "2+(\\frac{1}{3}+2)y",
+        "2+(\\frac{1}{3}+\\frac{6}{3})y - write the fractions with a common denominator",
+        "2+\\frac{7}{3}y - add the numerators",
+      ]
+    `);
+  });
+
+  test('\\frac{1}{2}x + \\frac{1}{3}x -> \\frac{5}{6}x', () => {
+    expect(computeSteps('\\frac{1}{2}x + \\frac{1}{3}x'))
+      .toMatchInlineSnapshot(`
+      [
+        "(\\frac{1}{2}+\\frac{1}{3})x",
+        "(\\frac{3}{6}+\\frac{2}{6})x - write the fractions with a common denominator",
+        "\\frac{5}{6}x - add the numerators",
+      ]
+    `);
+  });
+
+  test('a + \\frac{x}{2} - x -> a - \\frac{1}{2}x', () => {
+    expect(computeSteps('a + \\frac{x}{2} - x')).toMatchInlineSnapshot(`
+      [
+        "a+(\\frac{1}{2}-1)x",
+        "a+(\\frac{1}{2}-\\frac{2}{2})x - write the fractions with a common denominator",
+        "a-\\frac{1}{2}x - add the numerators",
+      ]
+    `);
+  });
+
+  test('\\frac{1}{6}x + \\frac{1}{3}x reduces the sum', () => {
+    expect(computeSteps('\\frac{1}{6}x + \\frac{1}{3}x'))
+      .toMatchInlineSnapshot(`
+      [
+        "(\\frac{1}{6}+\\frac{1}{3})x",
+        "(\\frac{1}{6}+\\frac{2}{6})x - write the fractions with a common denominator",
+        "\\frac{3}{6}x - add the numerators",
+        "\\frac{1}{2}x - reduce fraction",
+      ]
+    `);
+  });
+
+  test('every coefficient gets a substep if one of them adds fractions', () => {
+    expect(computeSteps('\\frac{1}{2}x + 2y + \\frac{1}{3}x + 3y'))
+      .toMatchInlineSnapshot(`
+      [
+        "(\\frac{1}{2}+\\frac{1}{3})x+(2+3)y",
+        "(\\frac{3}{6}+\\frac{2}{6})x+(2+3)y - write the fractions with a common denominator",
+        "\\frac{5}{6}x+(2+3)y - add the numerators",
+        "\\frac{5}{6}x+5y - evaluate addition",
+      ]
+    `);
+  });
+
+  test('adding whole numbers has no substeps', () => {
+    expect(computeSteps('2x + 3x')).toMatchInlineSnapshot(`
+      [
+        "(2+3)x",
+      ]
+    `);
+  });
+
+  test('x + \\frac{1}{2} - \\frac{1}{3} -> x + \\frac{1}{6}', () => {
+    expect(computeSteps('x + \\frac{1}{2} - \\frac{1}{3}'))
+      .toMatchInlineSnapshot(`
+      [
+        "x+\\frac{1}{2}-\\frac{1}{3}",
+        "x+\\frac{3}{6}-\\frac{2}{6} - write the fractions with a common denominator",
+        "x+\\frac{1}{6} - add the numerators",
+      ]
+    `);
+  });
+});
+
+describe('adding fractions with other coefficients', () => {
+  test('a product coefficient gets an evaluate multiplication substep', () => {
+    const ast = parse('(2·3)x + \\frac{1}{2}y + \\frac{1}{3}y');
+    const step = collectLikeTerms(ast);
+    const compute = step.substeps.find(
+      (substep) => substep.kind === 'compute-new-coefficients',
+    )!;
+
+    expect(printSteps(compute.before, compute.substeps)).toMatchInlineSnapshot(`
+      [
+        "(2*3)(x)+(\\frac{1}{2}+\\frac{1}{3})y",
+        "6x+(\\frac{1}{2}+\\frac{1}{3})y - evaluate multiplication",
+        "6x+(\\frac{3}{6}+\\frac{2}{6})y - write the fractions with a common denominator",
+        "6x+\\frac{5}{6}y - add the numerators",
+      ]
+    `);
+  });
+
+  test('a quotient coefficient gets an evaluate division substep', () => {
+    const ast = parse('\\frac{4}{2}x + \\frac{1}{2}y + \\frac{1}{3}y');
+    const step = collectLikeTerms(ast);
+    const compute = step.substeps.find(
+      (substep) => substep.kind === 'compute-new-coefficients',
+    )!;
+
+    expect(printSteps(compute.before, compute.substeps)).toMatchInlineSnapshot(`
+      [
+        "\\frac{4}{2}x+(\\frac{1}{2}+\\frac{1}{3})y",
+        "2x+(\\frac{1}{2}+\\frac{1}{3})y - evaluate division",
+        "2x+(\\frac{3}{6}+\\frac{2}{6})y - write the fractions with a common denominator",
+        "2x+\\frac{5}{6}y - add the numerators",
+      ]
+    `);
+  });
+});

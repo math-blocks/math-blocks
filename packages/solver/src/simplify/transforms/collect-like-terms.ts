@@ -4,6 +4,8 @@ import { types, builders, util, NodeType } from '@math-blocks/semantic';
 import { getCoeff } from '../../solve-linear/util';
 import { StepKind, type DraftStep, type NodeLink } from '../../types';
 
+import { addFractionsSteps } from './add-fractions';
+
 export function collectLikeTerms(node: types.Node): DraftStep | void {
   if (node.type !== NodeType.Add) {
     return;
@@ -157,10 +159,20 @@ const evalSum = (
   sum: types.Node,
   rest: readonly types.Node[],
   first: boolean,
+): types.Node => placeValue(evalNode(sum), rest, first);
+
+/**
+ * Puts a number in place as a term of a larger sum, e.g. `-1/2` with `x` after
+ * the first term as `- 1/2 x`.
+ */
+const placeValue = (
+  value: types.Node,
+  rest: readonly types.Node[],
+  first: boolean,
 ): types.Node => {
-  const { sign, abs } = splitSign(evalNode(sum));
-  const value = builders.mul([abs, ...rest], true);
-  return sign === 'plus' ? value : builders.neg(value, !first);
+  const { sign, abs } = splitSign(value);
+  const term = builders.mul([abs, ...rest], true);
+  return sign === 'plus' ? term : builders.neg(term, !first);
 };
 
 /**
@@ -178,23 +190,34 @@ const addNumbers = (node: types.Add, substeps: DraftStep[]): types.Node => {
   }
 
   const firstIndex = node.args.indexOf(numbers[0]);
+  const first = firstIndex === 0;
   const coeffs = numbers.map((term, index) =>
     getSignedCoeff(term, index === 0),
   );
-  const value = evalSum(builders.add(coeffs), [], firstIndex === 0);
-  const newTerms = [
-    ...node.args.slice(0, firstIndex),
-    value,
-    ...node.args.slice(firstIndex + numbers.length),
-  ];
+  const prefix = node.args.slice(0, firstIndex);
+  const suffix = node.args.slice(firstIndex + numbers.length);
 
-  const newNode = builders.add(newTerms);
+  // Adding fractions gets substeps, e.g. 1/3 + 2 -> 1/3 + 6/3 -> 7/3.
+  const fractionSteps = addFractionsSteps(node, numbers, (terms) => {
+    const placed =
+      terms.length === 1 ? [placeValue(terms[0], [], first)] : terms;
+    return {
+      after: builders.add([...prefix, ...placed, ...suffix]),
+      placed,
+    };
+  });
+
+  const value = fractionSteps
+    ? util.getTerms(fractionSteps.after)[firstIndex]
+    : evalSum(builders.add(coeffs), [], first);
+  const newNode =
+    fractionSteps?.after ?? builders.add([...prefix, value, ...suffix]);
   substeps.push({
     kind: StepKind.EvaluateAddition,
     message: 'evaluate addition',
     before: node,
     after: newNode,
-    substeps: [],
+    substeps: fractionSteps?.steps ?? [],
     links: numbers.map((term) => [term.id, value.id] as const),
   });
   return newNode;
@@ -341,6 +364,9 @@ const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
   // `groupTerms` or a product like (2·3), is linked to the term with the
   // coefficient's value.
   const links: NodeLink[] = [];
+  // The substeps of each coefficient, e.g. the steps of adding fractions.
+  const termSteps: DraftStep[][] = [];
+  let hasFractions = false;
   const newTerms = util.getTerms(node).map((term, index) => {
     if (
       term.type !== NodeType.Mul ||
@@ -353,7 +379,49 @@ const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
     }
 
     const [sum, ...rest] = term.args;
-    const newTerm = evalSum(sum, rest, index === 0);
+    const first = index === 0;
+    const fractionSteps =
+      sum.type === NodeType.Add
+        ? addFractionsSteps(term, sum.args, (terms) => {
+            if (terms.length === 1) {
+              const placed = placeValue(terms[0], rest, first);
+              return { after: placed, placed: [placed] };
+            }
+            return {
+              after: builders.mul([builders.add(terms), ...rest], true),
+              placed: terms,
+            };
+          })
+        : undefined;
+
+    let newTerm: types.Node;
+    if (fractionSteps) {
+      hasFractions = true;
+      newTerm = fractionSteps.after;
+      termSteps.push(fractionSteps.steps);
+    } else {
+      newTerm = evalSum(sum, rest, first);
+      const common = { before: term, after: newTerm, substeps: [] } as const;
+      termSteps.push([
+        sum.type === NodeType.Mul
+          ? {
+              kind: StepKind.EvaluateMultiplication,
+              message: 'evaluate multiplication',
+              ...common,
+            }
+          : sum.type === NodeType.Div
+            ? {
+                kind: StepKind.EvaluateDivision,
+                message: 'evaluate division',
+                ...common,
+              }
+            : {
+                kind: StepKind.EvaluateAddition,
+                message: 'evaluate addition',
+                ...common,
+              },
+      ]);
+    }
     links.push([term.id, newTerm.id]);
     return newTerm;
   });
@@ -368,7 +436,9 @@ const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
     message: 'compute new coefficients',
     before: node,
     after: newNode,
-    substeps: [],
+    // Only show how each coefficient was computed if some of them added
+    // fractions.  Adding whole numbers needs no substeps.
+    substeps: hasFractions ? termSteps.flat() : [],
     links,
   });
 

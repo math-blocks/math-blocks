@@ -55,6 +55,8 @@ export enum StepKind {
   PowerIsRepeatedMultiplication = 'power-is-repeated-multiplication',
   ExpandPower = 'expand-power',
   ReduceFraction = 'reduce-fraction',
+  WriteWithCommonDenominator = 'write-with-common-denominator',
+  AddNumerators = 'add-numerators',
   SimplifyMultiplication = 'simplify-multiplication',
 
   // linear equations
@@ -243,6 +245,12 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
     >
   | StepType<StepKind.ExpandPower, 'expand power', TNode>
   | StepType<StepKind.ReduceFraction, 'reduce fraction', TNode>
+  | StepType<
+      StepKind.WriteWithCommonDenominator,
+      'write the fractions with a common denominator',
+      TNode
+    >
+  | StepType<StepKind.AddNumerators, 'add the numerators', TNode>
   | StepType<StepKind.SimplifyMultiplication, 'simplify multiplication', TNode>
   | StepType<
       StepKind.SolveForVariable,
