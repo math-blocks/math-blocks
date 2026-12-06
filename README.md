@@ -57,10 +57,21 @@ pnpm start
 | --------------------------- | --------------------------------------- |
 | `pnpm test`                 | Runs the unit tests (Vitest).           |
 | `pnpm e2e`                  | Runs the end-to-end tests (Playwright). |
+| `pnpm test:oracle`          | Compares the solver with SymPy (below). |
 | `pnpm typecheck`            | Typechecks every package with `tsc -b`. |
 | `pnpm lint` / `pnpm format` | Lints with oxlint / formats with oxfmt. |
 | `pnpm build`                | Builds the packages with tsdown.        |
 | `pnpm build-docs`           | Generates the API docs with TypeDoc.    |
+
+`pnpm test:oracle` checks the solver's answers and `checkStep`'s verdicts
+against [SymPy](https://www.sympy.org) on random problems. It needs Python
+with SymPy:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r oracle/requirements.txt
+ORACLE_PYTHON=.venv/bin/python pnpm test:oracle
+```
 
 ## Releasing
 
