@@ -9,7 +9,7 @@
   gap: 16px;
 }
 
-.expandAll {
+.collapseAll {
   background: none;
   border: 0;
   padding: 6px 4px;
@@ -18,7 +18,7 @@
   cursor: pointer;
 }
 
-.expandAll:hover {
+.collapseAll:hover {
   text-decoration: underline;
 }
 
@@ -55,4 +55,13 @@
       'title examples'
       'field field';
   }
+}
+
+/* The solution's notes are short, so on a wide window the Problem and
+   Solution panels stop growing before the notes leave a wide gap on the
+   right. */
+.narrowPanel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 880px;
 }
