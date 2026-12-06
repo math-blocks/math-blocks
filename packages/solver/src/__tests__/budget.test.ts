@@ -6,8 +6,10 @@
  * harness tests (`testing/corpus.ts`) don't pick them up: several harnesses
  * run the solver without a budget, and these inputs take thousands of steps.
  */
+import * as Semantic from '@math-blocks/semantic';
+
 import { getApplicableProblems } from '../applicable-problems';
-import { simplify } from '../public';
+import { simplify, solveLinear, solveQuadratic } from '../public';
 import { solveProblem } from '../solve-problem';
 import { parse } from '../test-util';
 
@@ -64,6 +66,29 @@ describe('the solve budget', () => {
 
   test('callers can lower the limits', () => {
     expect(simplify(parse('2x+3x'), { limits: { steps: 0 } })).toEqual({
+      kind: 'gave-up',
+      reason: 'steps',
+    });
+  });
+
+  test('solveLinear and solveQuadratic take limits too', () => {
+    const x = Semantic.builders.identifier('x');
+    const linear = parse('2x + 3 = 7') as Semantic.types.NumericRelation;
+    const quadratic = parse(
+      'x^2 + 5x + 6 = 0',
+    ) as Semantic.types.NumericRelation;
+
+    expect(solveLinear(linear, x)).toMatchObject({
+      kind: 'solve-for-variable',
+    });
+    expect(solveLinear(linear, x, { limits: { steps: 0 } })).toEqual({
+      kind: 'gave-up',
+      reason: 'steps',
+    });
+    expect(solveQuadratic(quadratic, x)).toMatchObject({
+      kind: 'solve-quadratic',
+    });
+    expect(solveQuadratic(quadratic, x, { limits: { steps: 0 } })).toEqual({
       kind: 'gave-up',
       reason: 'steps',
     });
