@@ -20,9 +20,9 @@ import { parse, print } from '../test-util';
 const { builders } = Semantic;
 type Node = Semantic.types.Node;
 
-/** An integer in [min, max]. */
 export { mulberry32, type Rng };
 
+/** An integer in [min, max]. */
 export const randomInt = (rng: Rng, min: number, max: number): number =>
   min + Math.floor(rng() * (max - min + 1));
 
