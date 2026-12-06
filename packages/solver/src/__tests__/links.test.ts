@@ -281,7 +281,7 @@ describe('links in solutions', () => {
     expect(print(step.after)).toMatchInlineSnapshot(`"2+\\frac{7y}{3}"`);
     expect(printLinks(step)).toMatchInlineSnapshot(`
       [
-        "\\frac{y}{3}, y, 2, y -> \\frac{7y}{3}",
+        "\\frac{y}{3}, 2y -> \\frac{7y}{3}",
       ]
     `);
   });
@@ -310,8 +310,8 @@ describe('links in solutions', () => {
     expect(print(step.after)).toMatchInlineSnapshot(`"4x+3y"`);
     expect(printLinks(step)).toMatchInlineSnapshot(`
       [
-        "3, x, x -> 4x",
-        "2, y, y -> 3y",
+        "3x, x -> 4x",
+        "2y, y -> 3y",
       ]
     `);
   });

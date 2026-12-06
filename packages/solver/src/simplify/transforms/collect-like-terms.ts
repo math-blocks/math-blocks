@@ -1,9 +1,15 @@
 import type { OneOrMore } from '@math-blocks/core';
 import { types, builders, util, NodeType } from '@math-blocks/semantic';
 
-import { cloneNode, getNodes } from '../../node-utils';
+import { composeLinks, finishStep } from '../../links';
+import { cloneNode, getIds, getNodes } from '../../node-utils';
 import { getCoeff } from '../../solve-linear/util';
-import { StepKind, type DraftStep, type NodeLink } from '../../types';
+import {
+  StepKind,
+  type DraftStep,
+  type NodeId,
+  type NodeLink,
+} from '../../types';
 
 import { addFractionsSteps } from './add-fractions';
 
@@ -34,14 +40,49 @@ export function collectLikeTerms(node: types.Node): DraftStep | void {
   newNode = dropZeroTerms(newNode, substeps);
   newNode = simplifyTerms(newNode, substeps);
 
+  const finished = substeps.map((substep) => finishStep(substep));
+
   return {
     kind: StepKind.CollectLikeTerms,
     message: 'collect like terms',
     before: node,
     after: newNode,
-    substeps,
+    substeps: finished,
+    links: linkWholeTerms(node, newNode, composeLinks(node, newNode, finished)),
   };
 }
+
+/**
+ * Widens each link to the whole terms its nodes are part of, e.g. `3x, x ->
+ * 4x` rather than `3, x, x -> 4x`.  The substeps follow each coefficient and
+ * variable part on its own, but the step as a whole collects terms.
+ */
+const linkWholeTerms = (
+  before: types.Add,
+  after: types.Node,
+  links: readonly NodeLink[],
+): readonly NodeLink[] => {
+  const termOf = (terms: readonly types.Node[], id: NodeId): NodeId =>
+    terms.find((term) => getIds(term).has(id))?.id ?? id;
+  const afterTerms = after.type === NodeType.Add ? after.args : [after];
+  const seen = new Set<string>();
+  const result: NodeLink[] = [];
+  for (const [from, to] of links) {
+    const link: NodeLink =
+      from === undefined
+        ? [undefined, termOf(afterTerms, to)]
+        : [
+            termOf(before.args, from),
+            to === undefined ? undefined : termOf(afterTerms, to),
+          ];
+    const key = `${link[0]}:${link[1]}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(link);
+    }
+  }
+  return result;
+};
 
 type Groups = ReadonlyMap<types.Node | null, readonly types.Node[]>;
 
