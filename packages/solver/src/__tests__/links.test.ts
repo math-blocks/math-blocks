@@ -269,7 +269,7 @@ describe('links in solutions', () => {
 
     expect(printLinks(step)).toMatchInlineSnapshot(`
       [
-        "10, 6, 2 -> 2",
+        "10, value 6, value 2 -> 2",
         "2 -> -",
         "6 -> -",
       ]
@@ -322,7 +322,7 @@ describe('links in solutions', () => {
     expect(print(addToBothSides.after)).toMatchInlineSnapshot(`"2x+6-6=10-6"`);
     expect(printLinks(addToBothSides)).toMatchInlineSnapshot(`
       [
-        "6 -> -6, -6",
+        "value 6 -> -6, -6",
       ]
     `);
   });
@@ -335,7 +335,7 @@ describe('links in solutions', () => {
     expect(print(addToBothSides.after)).toMatchInlineSnapshot(`"3x-y+y=6+y"`);
     expect(printLinks(addToBothSides)).toMatchInlineSnapshot(`
       [
-        "y -> y, y",
+        "value y -> y, y",
       ]
     `);
   });
@@ -350,7 +350,7 @@ describe('links in solutions', () => {
     expect(print(subtract.after)).toMatchInlineSnapshot(`"5x-2x=2x-2x+9"`);
     expect(printLinks(subtract)).toMatchInlineSnapshot(`
       [
-        "2x -> -2x, -2x",
+        "value 2x -> -2x, -2x",
       ]
     `);
   });
