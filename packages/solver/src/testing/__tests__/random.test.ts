@@ -44,21 +44,19 @@ describe('randomExpression', () => {
     }
   });
 
-  test('examples', () => {
-    expect(
-      [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => print(randomExpression(seed))),
-    ).toMatchInlineSnapshot(`
-      [
-        "y^{1}+xx",
-        "((5+\\frac{7}{3}+x)(1+0+-6))^{2}-6-12",
-        "x+\\frac{4}{9}*8*y-11+-10",
-        "6--8",
-        "\\frac{x}{\\frac{y^{2}}{x}}",
-        "x+-12",
-        "12",
-        "-\\frac{x*7*12}{x+\\frac{5}{6}}",
-      ]
-    `);
+  // Pins the output for a few seeds, so that a seed recorded in a failure or
+  // a known-bug list still names the same expression after a change.
+  test.each([
+    [1, 'y^{1}+xx'],
+    [2, '((5+\\frac{7}{3}+x)(1+0+-6))^{2}-6-12'],
+    [3, 'x+\\frac{4}{9}*8*y-11+-10'],
+    [4, '6--8'],
+    [5, '\\frac{x}{\\frac{y^{2}}{x}}'],
+    [6, 'x+-12'],
+    [7, '12'],
+    [8, '-\\frac{x*7*12}{x+\\frac{5}{6}}'],
+  ])('seed %i makes %s', (seed, expected) => {
+    expect(print(randomExpression(seed))).toBe(expected);
   });
 
   test('stays within the size limit', () => {
