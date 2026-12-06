@@ -498,28 +498,28 @@ class Parser {
 
 // The double-struck chars that `\\mathbb` gives for each letter.
 const DOUBLE_STRUCK: Record<string, string> = {
-  C: '\u2102',
-  H: '\u210d',
-  N: '\u2115',
-  P: '\u2119',
-  Q: '\u211a',
-  R: '\u211d',
-  Z: '\u2124',
+  C: '\u2102', // C → ℂ
+  H: '\u210d', // H → ℍ
+  N: '\u2115', // N → ℕ
+  P: '\u2119', // P → ℙ
+  Q: '\u211a', // Q → ℚ
+  R: '\u211d', // R → ℝ
+  Z: '\u2124', // Z → ℤ
 };
 
 // The negated relation that `\\not` gives for each relation.
 const NEGATIONS: Record<string, string> = {
-  '=': '\u2260',
-  '<': '\u226e',
-  '>': '\u226f',
-  '\u2264': '\u2270',
-  '\u2265': '\u2271',
-  '\u2208': '\u2209',
-  '\u220b': '\u220c',
-  '\u2282': '\u2284',
-  '\u2283': '\u2285',
-  '\u2286': '\u2288',
-  '\u2287': '\u2289',
+  '=': '\u2260', // = → ≠
+  '<': '\u226e', // < → ≮
+  '>': '\u226f', // > → ≯
+  '\u2264': '\u2270', // ≤ → ≰
+  '\u2265': '\u2271', // ≥ → ≱
+  '\u2208': '\u2209', // ∈ → ∉
+  '\u220b': '\u220c', // ∋ → ∌
+  '\u2282': '\u2284', // ⊂ → ⊄
+  '\u2283': '\u2285', // ⊃ → ⊅
+  '\u2286': '\u2288', // ⊆ → ⊈
+  '\u2287': '\u2289', // ⊇ → ⊉
 };
 
 // The commands for big operators, which become a 'limits' node with the
