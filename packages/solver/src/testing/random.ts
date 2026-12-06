@@ -1,0 +1,302 @@
+/**
+ * Seeded random expressions for property tests.
+ *
+ * Every case is built from a single integer seed, so a failing case can be
+ * re-created with `randomExpression(seed, options)`.  `forEachRandomExpression`
+ * runs a check over many seeds and, when it fails, reports the seed and the
+ * printed expression.
+ *
+ * The defaults keep expressions in the range a tutor would see: at most 4
+ * levels deep and 30 nodes, with small integers and the variables `x` and
+ * `y`.
+ */
+import * as Semantic from '@math-blocks/semantic';
+import type { TwoOrMore } from '@math-blocks/core';
+
+import { getNodes } from '../node-utils';
+import { parse, print } from '../test-util';
+
+const { builders } = Semantic;
+type Node = Semantic.types.Node;
+
+/** Returns a number in [0, 1). */
+export type Rng = () => number;
+
+/**
+ * The mulberry32 PRNG.  A plain linear congruential generator isn't good
+ * enough here: its low bits cycle quickly, which skews choices such as
+ * "leaf or operator" when they're taken modulo a small number.
+ */
+export const mulberry32 = (seed: number): Rng => {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+
+/** An integer in [min, max]. */
+export const randomInt = (rng: Rng, min: number, max: number): number =>
+  min + Math.floor(rng() * (max - min + 1));
+
+export const pick = <T>(rng: Rng, items: readonly T[]): T =>
+  items[Math.floor(rng() * items.length)];
+
+/** Picks a key of `weights` with probability proportional to its weight. */
+const weighted = <K extends string>(
+  rng: Rng,
+  weights: Readonly<Record<K, number>>,
+): K => {
+  const entries = Object.entries(weights) as [K, number][];
+  const total = entries.reduce((sum, [, w]) => sum + w, 0);
+  let r = rng() * total;
+  for (const [key, w] of entries) {
+    r -= w;
+    if (r < 0) {
+      return key;
+    }
+  }
+  return entries[entries.length - 1][0];
+};
+
+export type Operator = 'add' | 'sub' | 'mul' | 'neg' | 'div' | 'pow';
+
+export const ALL_OPERATORS: readonly Operator[] = [
+  'add',
+  'sub',
+  'mul',
+  'neg',
+  'div',
+  'pow',
+];
+
+export type ExpressionOptions = {
+  /** Variable names to use.  Pass `[]` for numeric expressions. */
+  readonly variables?: readonly string[];
+  /** The deepest an operator can be nested.  0 gives a single leaf. */
+  readonly maxDepth?: number;
+  /** The most nodes an expression can have. */
+  readonly maxNodes?: number;
+  /** Integers are picked from 0 to `maxInt`. */
+  readonly maxInt?: number;
+  /** The largest exponent of a power.  Exponents start at 0. */
+  readonly maxExponent?: number;
+  /** The operators to use.  `sub` is an `Add` with a subtracted term. */
+  readonly operators?: readonly Operator[];
+};
+
+const DEFAULTS: Required<ExpressionOptions> = {
+  variables: ['x', 'y'],
+  maxDepth: 4,
+  maxNodes: 30,
+  maxInt: 12,
+  maxExponent: 3,
+  operators: ALL_OPERATORS,
+};
+
+const integer = (rng: Rng, min: number, max: number): Node =>
+  builders.number(String(randomInt(rng, min, max)));
+
+const leaf = (rng: Rng, opts: Required<ExpressionOptions>): Node => {
+  const kind = weighted(rng, {
+    integer: 4,
+    variable: opts.variables.length > 0 ? 4 : 0,
+    fraction: opts.operators.includes('div') ? 1 : 0,
+    negative: opts.operators.includes('neg') ? 1 : 0,
+  });
+  switch (kind) {
+    case 'integer':
+      return integer(rng, 0, opts.maxInt);
+    case 'variable':
+      return builders.identifier(pick(rng, opts.variables));
+    case 'fraction':
+      return builders.div(
+        integer(rng, 1, opts.maxInt),
+        integer(rng, 2, opts.maxInt),
+      );
+    case 'negative':
+      return builders.neg(integer(rng, 1, opts.maxInt));
+  }
+};
+
+// The parser makes a product implicit when its factors are written side by
+// side, as in `2x`, `2(x + 1)` and `xy`.  It can't do that when a later
+// factor starts with a digit or a minus sign, as in `2 \cdot 3` or
+// `x \cdot -2`.  `-2x` would also parse as `-(2x)`, so a product that starts
+// with a negative is written `-2 \cdot x`.  And `x(y + 1)` and `x^2(y + 1)`
+// can read as function calls, which the parser doesn't always handle, so a
+// parenthesized factor is only implicit after a number or another
+// parenthesized factor.
+const canBeImplicit = (factors: readonly Node[]): boolean =>
+  factors[0].type !== 'Neg' &&
+  factors.slice(1).every((factor, i) => {
+    const prev = factors[i];
+    return (
+      factor.type === 'Identifier' ||
+      (factor.type === 'Add' &&
+        (prev.type === 'Number' || prev.type === 'Add')) ||
+      (factor.type === 'Power' && factor.base.type === 'Identifier')
+    );
+  });
+
+// The parser flattens `a + b + c` and `a \cdot b \cdot c` into one node, and
+// the printer leaves out the parentheses in `a \cdot (b \cdot c)`, so an
+// `Add` or `Mul` operand of the same type is spliced into its parent.
+const operands = (
+  rng: Rng,
+  depth: number,
+  opts: Required<ExpressionOptions>,
+  type: 'Add' | 'Mul',
+): TwoOrMore<Node> => {
+  const count = rng() < 0.75 ? 2 : 3;
+  const args: Node[] = [];
+  for (let i = 0; i < count; i++) {
+    const arg = expression(rng, depth - 1, opts);
+    if (arg.type === type) {
+      args.push(...arg.args);
+    } else {
+      args.push(arg);
+    }
+  }
+  return args as unknown as TwoOrMore<Node>;
+};
+
+const expression = (
+  rng: Rng,
+  depth: number,
+  opts: Required<ExpressionOptions>,
+): Node => {
+  // Leaves get more likely further down, so that trees vary in shape.
+  if (
+    depth <= 0 ||
+    opts.operators.length === 0 ||
+    rng() < 0.15 + 0.15 * (opts.maxDepth - depth)
+  ) {
+    return leaf(rng, opts);
+  }
+
+  switch (pick(rng, opts.operators)) {
+    case 'add':
+      return builders.add(operands(rng, depth, opts, 'Add'));
+    case 'sub': {
+      // A subtraction is an `Add` whose later terms can be `Neg` nodes with
+      // `subtraction` set, e.g. `x - 3` is `Add(x, Neg(3, subtraction))`.
+      const [first, ...rest] = operands(rng, depth, opts, 'Add');
+      return builders.add([
+        first,
+        ...rest.map((term, i) =>
+          // A term spliced in from an operand may already be subtracted.
+          Semantic.util.isSubtraction(term) || (i > 0 && rng() < 0.5)
+            ? term
+            : builders.neg(term, true),
+        ),
+      ]);
+    }
+    case 'mul': {
+      const factors = operands(rng, depth, opts, 'Mul');
+      return builders.mul(factors, canBeImplicit(factors));
+    }
+    case 'neg':
+      return builders.neg(expression(rng, depth - 1, opts));
+    case 'div':
+      return builders.div(
+        expression(rng, depth - 1, opts),
+        expression(rng, depth - 1, opts),
+      );
+    case 'pow':
+      return builders.pow(
+        expression(rng, depth - 1, opts),
+        integer(rng, 0, opts.maxExponent),
+      );
+  }
+};
+
+/**
+ * Prints `node` and parses it again, so that it has the shape the parser
+ * gives for what a student would type.  The generator already avoids most
+ * differences (see the comments above), but the parser has quirks that aren't
+ * worth copying, e.g. `y(x + 1)z` is parsed as `(y(x + 1))z`.
+ */
+const asParsed = (node: Node): Node => parse(print(node));
+
+/**
+ * Returns the random expression for `seed`.  The same seed and options always
+ * give the same expression (apart from node ids).
+ */
+export const randomExpression = (
+  seed: number,
+  options: ExpressionOptions = {},
+): Node => {
+  const opts = { ...DEFAULTS, ...options };
+  const rng = mulberry32(seed);
+  // Draw again until the expression is small enough.  The depth limit keeps
+  // most draws under the limit, so this rarely takes more than a few tries.
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const node = asParsed(expression(rng, opts.maxDepth, opts));
+    if (getNodes(node).length <= opts.maxNodes) {
+      return node;
+    }
+  }
+  return asParsed(leaf(rng, opts));
+};
+
+export type RunOptions = ExpressionOptions & {
+  /** How many expressions to check.  `FUZZ_RUNS` overrides it. */
+  readonly runs?: number;
+  /** The seed of the first expression.  `FUZZ_SEED` overrides it. */
+  readonly seed?: number;
+};
+
+const envNumber = (name: string): number | undefined => {
+  const value = process.env[name];
+  return value === undefined || value === '' ? undefined : Number(value);
+};
+
+/**
+ * The seeds `forEachRandomExpression` uses: `runs` consecutive seeds starting
+ * at `seed`.  Set `FUZZ_SEED` to start somewhere else, and `FUZZ_RUNS` to
+ * check more (or fewer) cases, e.g. `FUZZ_RUNS=100000 pnpm vitest run ...`.
+ */
+export const seeds = ({ runs = 500, seed = 1 }: RunOptions = {}): number[] => {
+  const first = envNumber('FUZZ_SEED') ?? seed;
+  const count = envNumber('FUZZ_RUNS') ?? runs;
+  return Array.from({ length: count }, (_, i) => first + i);
+};
+
+/**
+ * Prints `node` for a failure message, falling back to JSON if the printer
+ * can't handle it.
+ */
+export const printForFailure = (node: Node): string => {
+  try {
+    return print(node);
+  } catch {
+    return JSON.stringify(node);
+  }
+};
+
+/**
+ * Calls `check` with a random expression for each seed from `seeds(options)`.
+ * If `check` throws, rethrows with the seed and the printed expression, so
+ * that the case can be re-created with `randomExpression(seed, options)`.
+ */
+export const forEachRandomExpression = (
+  options: RunOptions,
+  check: (node: Node, seed: number) => void,
+): void => {
+  for (const seed of seeds(options)) {
+    const node = randomExpression(seed, options);
+    try {
+      check(node, seed);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      throw new Error(
+        `Failed for randomExpression(${seed}): ${printForFailure(node)}\n${message}`,
+        { cause: e },
+      );
+    }
+  }
+};
