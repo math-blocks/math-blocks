@@ -123,6 +123,13 @@ const getKind = (
   return 'other';
 };
 
+// The time each candidate problem may take to solve here. Editors may call
+// `getApplicableProblems` whenever the selection changes, so a problem the
+// solver would give up on shouldn't hold it up for the whole default time
+// limit. A problem that runs out of time is still offered (see below), so a
+// lower limit only skips the check that its answer differs from the input.
+const PROBE_TIME_LIMIT = 200;
+
 /**
  * Returns each problem that `solveProblem` can solve for `node`, and what kind
  * of thing `node` is.
@@ -132,13 +139,6 @@ const getKind = (
  * solved for x or for y. A problem is only offered when its answer differs from
  * `node`, so `x + 1` can't be simplified and `x = 3` can't be solved for x.
  */
-// The time each candidate problem may take to solve here. Editors may call
-// `getApplicableProblems` whenever the selection changes, so a problem the
-// solver would give up on shouldn't hold it up for the whole default time
-// limit. A problem that runs out of time is still offered (see below), so a
-// lower limit only skips the check that its answer differs from the input.
-const PROBE_TIME_LIMIT = 200;
-
 export function getApplicableProblems(node: types.Node): ApplicableProblems {
   const variables = getVariables(node);
 
