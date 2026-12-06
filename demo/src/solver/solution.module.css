@@ -15,7 +15,8 @@
 /* Rows, and the bands around expanded steps, share the solution's columns,
    so that lines line up however wide each side is. */
 .row,
-.band {
+.band,
+.group {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: subgrid;
@@ -222,11 +223,15 @@
    pointer is highlighted with its note. The hairline is a tint of the text
    colour, so it shows on every shade. */
 .solution[data-rules='on'] .row:not(:first-child, .divider + .row),
-.solution[data-rules='on'] .band {
+.solution[data-rules='on'] .band,
+.solution[data-rules='on'] .group:not(:first-child, .divider + .group) {
   border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
 }
 
-.solution[data-rules='on'] .row:hover {
+/* A step's rows, such as its recalled line and the line it makes, or the
+   equations of a system, highlight together. */
+.solution[data-rules='on'] .row:not(.group .row):hover,
+.solution[data-rules='on'] .group:not(.group .group):hover {
   background: color-mix(in srgb, var(--text) 5%, transparent);
 }
 
@@ -242,4 +247,15 @@
 
 .solution[data-separators='indent'] .row > .right {
   margin-left: calc(var(--depth) * 16px);
+}
+
+/* No hairline inside a step: the rules separate steps. */
+.solution[data-rules='on'] .group > .row + .row {
+  border-top: 0;
+}
+
+/* The divider under the problem is a rule too, with no gap around it, so the
+   first step's highlight reaches it. */
+.solution[data-rules='on'] .divider {
+  margin: 0;
 }

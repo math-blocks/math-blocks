@@ -99,50 +99,53 @@ const Line = ({
 }: RowProps): React.ReactElement => {
   const rows = node.type === 'Sequence' ? [...node.args] : [node];
 
-  return (
-    <>
-      {rows.map((row, index) => {
-        const symbol = relationSymbols[row.type];
-        const cells =
-          symbol && 'args' in row && row.args.length === 2 ? (
-            <>
-              <span className={styles.left}>
-                <LineMath node={row.args[0]} recalled={recalled} />
-              </span>
-              <span className={styles.relation}>
-                <RelationSymbol symbol={symbol} recalled={recalled} />
-              </span>
-              <span className={styles.right}>
-                <LineMath node={row.args[1]} recalled={recalled} />
-              </span>
-            </>
-          ) : (
-            <>
-              <span className={styles.left} />
-              <span className={styles.relation}>
-                {!first && !symbol && (
-                  <RelationSymbol symbol="=" recalled={recalled} />
-                )}
-              </span>
-              <span className={styles.right}>
-                <LineMath node={row} recalled={recalled} />
-              </span>
-            </>
-          );
-        return (
-          <div
-            key={index}
-            className={classNames(styles.row, recalled && styles.recalled)}
-            data-testid="solution-line"
-            data-recalled={recalled || undefined}
-            style={{ '--depth': depth } as React.CSSProperties}
-          >
-            {cells}
-            <div className={styles.note}>{index === 0 && note}</div>
-          </div>
-        );
-      })}
-    </>
+  const lines = rows.map((row, index) => {
+    const symbol = relationSymbols[row.type];
+    const cells =
+      symbol && 'args' in row && row.args.length === 2 ? (
+        <>
+          <span className={styles.left}>
+            <LineMath node={row.args[0]} recalled={recalled} />
+          </span>
+          <span className={styles.relation}>
+            <RelationSymbol symbol={symbol} recalled={recalled} />
+          </span>
+          <span className={styles.right}>
+            <LineMath node={row.args[1]} recalled={recalled} />
+          </span>
+        </>
+      ) : (
+        <>
+          <span className={styles.left} />
+          <span className={styles.relation}>
+            {!first && !symbol && (
+              <RelationSymbol symbol="=" recalled={recalled} />
+            )}
+          </span>
+          <span className={styles.right}>
+            <LineMath node={row} recalled={recalled} />
+          </span>
+        </>
+      );
+    return (
+      <div
+        key={index}
+        className={classNames(styles.row, recalled && styles.recalled)}
+        data-testid="solution-line"
+        data-recalled={recalled || undefined}
+        style={{ '--depth': depth } as React.CSSProperties}
+      >
+        {cells}
+        <div className={styles.note}>{index === 0 && note}</div>
+      </div>
+    );
+  });
+
+  // The equations of a system share one note, so they hover as one.
+  return rows.length > 1 ? (
+    <div className={styles.group}>{lines}</div>
+  ) : (
+    <>{lines}</>
   );
 };
 
@@ -219,11 +222,13 @@ const Step = ({
   );
 
   if (!isExpanded) {
+    // The recalled line and the line the step makes are one step, so they
+    // hover as one.
     return recall ? (
-      <>
+      <div className={styles.group}>
         <Line node={view.before} recalled note={note} depth={depth} />
         <Line node={view.after} depth={depth} />
-      </>
+      </div>
     ) : (
       <Line node={view.after} note={note} depth={depth} />
     );
