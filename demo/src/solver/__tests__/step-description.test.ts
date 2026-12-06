@@ -1,0 +1,49 @@
+import * as Editor from '@math-blocks/editor';
+import * as Semantic from '@math-blocks/semantic';
+import * as Solver from '@math-blocks/solver';
+import * as Tex from '@math-blocks/tex';
+
+import { describeStep } from '../step-description';
+
+const parse = (tex: string): Semantic.types.Node =>
+  Editor.parse(Tex.parse(tex));
+
+// The description of each 'evaluate addition' step in simplifying `tex`.
+const evaluateAdditionTexts = (tex: string): unknown[] => {
+  const result = Solver.solveProblem({
+    type: 'SimplifyExpression',
+    expression: parse(tex),
+  });
+  if (!result) {
+    throw new Error('no solution');
+  }
+  const walk = (steps: readonly Solver.Step[]): Solver.Step[] =>
+    steps.flatMap((step) => [step, ...walk(step.substeps)]);
+  return walk(result.steps)
+    .filter((step) => step.kind === Solver.StepKind.EvaluateAddition)
+    .map((step) => describeStep(step, step.after));
+};
+
+describe('describeStep', () => {
+  test('evaluate addition reads as subtraction when every number after the first is subtracted', () => {
+    expect(evaluateAdditionTexts('2x + 3 - 3')).toEqual([
+      'Subtract the numbers',
+    ]);
+    expect(evaluateAdditionTexts('x - 4 - 3')).toEqual([
+      'Subtract the numbers',
+    ]);
+    expect(evaluateAdditionTexts('-4 - 3')).toEqual(['Subtract the numbers']);
+  });
+
+  test('evaluate addition reads as adding when nothing is subtracted', () => {
+    expect(evaluateAdditionTexts('x + 4 + 3')).toEqual(['Add the numbers']);
+    // Adding a negative is still adding.
+    expect(evaluateAdditionTexts('x + 4 + -3')).toEqual(['Add the numbers']);
+  });
+
+  test('evaluate addition reads as both when some numbers are subtracted', () => {
+    expect(evaluateAdditionTexts('x + 5 - 2 + 1')).toEqual([
+      'Add and subtract the numbers',
+    ]);
+  });
+});
