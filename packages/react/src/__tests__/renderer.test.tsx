@@ -1718,6 +1718,11 @@ describe('TeX from other tools', () => {
     ['empty left delimiter', '\\left.\\frac{dy}{dx}\\right|_{x=0}'],
     ['text and fonts', 'x\\text{ if }\\mathbf{v}\\cdot\\mathrm{d}x>0'],
     ['overline and pmod', '\\overline{z}\\equiv a\\pmod{n}'],
+    ['coloured runs', '\\textcolor{red}{x+1}=\\textcolor{blue}{y}'],
+    ['colour on a fraction', '\\textcolor{#0a0}{\\frac{1}{2}}+x'],
+    ['colour switch', 'a+\\color{red}b+c'],
+    ['cancel strikes', '\\frac{\\cancel{2}x}{\\bcancel{2}}=\\xcancel{y}'],
+    ['coloured cancel', '\\textcolor{red}{\\cancel{x}}+x'],
   ])('%s (static)', async (_name, tex) => {
     const fontData = await stixFontLoader();
     expect(
