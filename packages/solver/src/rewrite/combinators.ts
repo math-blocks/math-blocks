@@ -16,7 +16,8 @@ type BaseStepField =
   | 'after'
   | 'substeps'
   | 'links'
-  | 'section';
+  | 'section'
+  | 'inputs';
 
 /**
  * The step kinds that need no fields beyond `kind`, `message`, `before`,

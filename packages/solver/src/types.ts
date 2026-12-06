@@ -148,7 +148,32 @@ type StepType<
    * that has a `section`.
    */
   readonly section?: Section;
+  /**
+   * The equations this step reads, set on each substep of a system's
+   * solution (`StepKind.SolveSystem`).  The first is the equation the step
+   * starts from, i.e. its `before`.  Any others are equations it uses, e.g.
+   * the equation a 'substitute' step takes its `substitution` from.
+   *
+   * For `3x - y = 6, x + 2y = -1`, substituting `x = 2 + y/3` (the result of
+   * the first substep) into the second equation reads
+   * `[{ kind: 'given', index: 1 }, { kind: 'step', index: 0 }]`.
+   *
+   * A step's `after` is an equation that a later step refers back to when
+   * that step lists it here other than as the first input of the very next
+   * step, which only continues from the line above.
+   */
+  readonly inputs?: readonly EquationRef[];
 } & Options;
+
+/**
+ * An equation that a step of a system's solution reads (see `Step.inputs`):
+ * one of the given equations, by its index in the system, or the `after` of
+ * an earlier sibling step, by its index in the parent's `substeps`.
+ */
+export type EquationRef = {
+  readonly kind: 'given' | 'step';
+  readonly index: number;
+};
 
 /**
  * What a part of a solution sets out to do (see `Step.section`).
