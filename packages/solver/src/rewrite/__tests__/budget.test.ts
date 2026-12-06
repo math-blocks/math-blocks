@@ -91,6 +91,35 @@ describe('withBudget', () => {
     ).toEqual(5);
   });
 
+  test('gives up when an expression is nested more deeply than the limit', () => {
+    // Each step nests the expression one level deeper, so the fourth step
+    // makes 5 levels: the sum at the top, three more sums, then 0.
+    expect(
+      withBudget({ depth: 4 }, () => stepCount(repeat(grow, { max: 100 }))),
+    ).toEqual({ kind: 'gave-up', reason: 'depth' });
+    expect(
+      withBudget({ depth: 4 }, () => stepCount(repeat(grow, { max: 3 }))),
+    ).toEqual(3);
+  });
+
+  test('checks the expression run starts from, before the strategy runs', () => {
+    let deep: Node = num(0);
+    for (let i = 0; i < 10; i++) {
+      deep = Semantic.builders.add([deep, num(1)]);
+    }
+    const strategy = vi.fn(inc);
+
+    expect(withBudget({ depth: 10 }, () => run(strategy, deep))).toEqual({
+      kind: 'gave-up',
+      reason: 'depth',
+    });
+    expect(strategy).not.toHaveBeenCalled();
+    expect(isGaveUp(withBudget({ depth: 11 }, () => run(strategy, deep)))).toBe(
+      false,
+    );
+    expect(strategy).toHaveBeenCalled();
+  });
+
   test('gives up when the solve runs past its time limit', () => {
     let now = 0;
     const spy = vi.spyOn(performance, 'now').mockImplementation(() => now);
