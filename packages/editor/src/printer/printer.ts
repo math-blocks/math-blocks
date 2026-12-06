@@ -27,13 +27,17 @@ export const print = (
   expr: Semantic.types.Node,
   oneToOne = false,
 ): types.CharRow => {
-  // TODO: handle canceling of terms
   const _print = (
     style: types.Style,
     expr: Semantic.types.Node,
   ): types.CharNode => {
     if (expr.style) {
       style = { ...style, color: expr.style.color };
+      // Each cancelled node gets a cancel notation of its own, so that the
+      // typesetter strikes it out with one line of its own.
+      if (expr.style.cancel) {
+        style = { ...style, cancel: getId() };
+      }
     }
 
     const makeChar = (value: string): types.CharAtom => {

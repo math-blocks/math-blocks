@@ -1,6 +1,23 @@
 import { parse, print } from '../../../test-util';
 
+import { getNodes } from '../../../node-utils';
+import { StepKind } from '../../../types';
+
 import { reduceFraction } from '../reduce-fraction';
+
+// The factors a reduce step cancels, printed as `[numerator, denominator]`.
+const printCancelled = (input: string): [string, string][] => {
+  const before = parse(input);
+  const step = reduceFraction(before);
+  if (step?.kind !== StepKind.ReduceFraction) {
+    throw new Error(`${input} doesn't reduce`);
+  }
+  const nodes = new Map(getNodes(before).map((node) => [node.id, node]));
+  return step.cancelled.map(([num, den]) => [
+    print(nodes.get(num)!),
+    print(nodes.get(den)!),
+  ]);
+};
 
 describe('reduce fraction', () => {
   test.each`
@@ -35,4 +52,18 @@ describe('reduce fraction', () => {
       expect(reduceFraction(parse(input))).toBeUndefined();
     },
   );
+
+  test.each`
+    input                       | cancelled
+    ${'\\frac{3x}{3}'}          | ${[['3', '3']]}
+    ${'\\frac{-3x}{3}'}         | ${[['3', '3']]}
+    ${'\\frac{3x}{-3}'}         | ${[['3', '3']]}
+    ${'\\frac{xyz}{xy}'}        | ${[['x', 'x'], ['y', 'y']]}
+    ${'\\frac{xx}{x}'}          | ${[['x', 'x']]}
+    ${'\\frac{3(x+1)}{(x+1)y}'} | ${[['x+1', 'x+1']]}
+    ${'\\frac{6x}{2}'}          | ${[]}
+    ${'\\frac{10x}{6}'}         | ${[]}
+  `('$input cancels $cancelled', ({ input, cancelled }) => {
+    expect(printCancelled(input)).toEqual(cancelled);
+  });
 });

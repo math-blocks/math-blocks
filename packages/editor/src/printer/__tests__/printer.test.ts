@@ -723,6 +723,39 @@ describe('print', () => {
       });
     });
 
+    test('each cancelled node gets a cancel notation of its own', () => {
+      // 12x/12: the 12s cancel.
+      const top = Semantic.builders.number('12');
+      top.style = { color: 'orange', cancel: true };
+      const bottom = Semantic.builders.number('12');
+      bottom.style = { cancel: true };
+      const node = print(
+        Semantic.builders.div(
+          Semantic.builders.mul([top, Semantic.builders.identifier('x')], true),
+          bottom,
+        ),
+      );
+
+      const frac = node.children[0];
+      if (frac.type !== 'frac') {
+        throw new Error('expected a fraction');
+      }
+      const [num, den] = frac.children;
+      // Both chars of the numerator's 12 share one cancel notation, and keep
+      // their colour. The x isn't cancelled.
+      expect(num.children[0].style).toEqual({
+        color: 'orange',
+        cancel: expect.any(Number),
+      });
+      expect(num.children[1].style.cancel).toBe(num.children[0].style.cancel);
+      expect(num.children[2].style.cancel).toBeUndefined();
+      // The denominator's 12 has a notation of its own.
+      expect(den.children[0].style.cancel).toEqual(expect.any(Number));
+      expect(den.children[0].style.cancel).not.toBe(
+        num.children[0].style.cancel,
+      );
+    });
+
     test('1+2+3', () => {
       const two = Semantic.builders.number('2');
       two.style = {

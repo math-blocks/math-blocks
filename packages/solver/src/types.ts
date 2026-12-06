@@ -313,7 +313,20 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
       TNode
     >
   | StepType<StepKind.ExpandPower, 'expand power', TNode>
-  | StepType<StepKind.ReduceFraction, 'reduce fraction', TNode>
+  | StepType<
+      StepKind.ReduceFraction,
+      'reduce fraction',
+      TNode,
+      {
+        /**
+         * The factors that cancel, as pairs of node ids in `before`: a factor
+         * of the numerator, then the same factor in the denominator.  In
+         * `3x/3 -> x` it's the two `3`s.  Numbers that only share a divisor,
+         * like the `6` and `4` in `6x/4 -> 3x/2`, aren't listed.
+         */
+        readonly cancelled: readonly (readonly [NodeId, NodeId])[];
+      }
+    >
   | StepType<
       StepKind.WriteWithCommonDenominator,
       'write the fractions with a common denominator',

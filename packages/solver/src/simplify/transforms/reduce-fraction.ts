@@ -2,9 +2,43 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { isNegative } from '../util';
 
-import { StepKind, type DraftStep } from '../../types';
+import { StepKind, type DraftStep, type NodeId } from '../../types';
 
 const { NodeType } = Semantic;
+
+// The factors of a fraction's numerator or denominator, leaving out its sign.
+const getUnsignedFactors = (
+  node: Semantic.types.Node,
+): readonly Semantic.types.Node[] =>
+  Semantic.util.getFactors(node.type === NodeType.Neg ? node.arg : node);
+
+/**
+ * The factors that cancel when reducing the fraction `node` (see
+ * `StepKind.ReduceFraction`'s `cancelled`): each factor of the numerator that
+ * the denominator has too, e.g. the `3`s in `3x/3`, paired with the
+ * denominator's factor. Each factor is in at most one pair, so `xx/x` pairs
+ * only the first `x` of the numerator. `node` may be a negative fraction.
+ */
+export const cancelledFactors = (
+  node: Semantic.types.Node,
+): (readonly [NodeId, NodeId])[] => {
+  const div = node.type === NodeType.Neg ? node.arg : node;
+  if (div.type !== NodeType.Div) {
+    return [];
+  }
+  const pairs: (readonly [NodeId, NodeId])[] = [];
+  let unpaired = getUnsignedFactors(div.args[1]);
+  for (const factor of getUnsignedFactors(div.args[0])) {
+    const index = unpaired.findIndex((other) =>
+      Semantic.util.deepEquals(factor, other),
+    );
+    if (index !== -1) {
+      pairs.push([factor.id, unpaired[index].id]);
+      unpaired = [...unpaired.slice(0, index), ...unpaired.slice(index + 1)];
+    }
+  }
+  return pairs;
+};
 
 // TODO:
 // - powers
@@ -24,14 +58,8 @@ export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
     return;
   }
 
-  let numFactors: readonly Semantic.types.Node[] =
-    node.args[0].type === NodeType.Neg
-      ? Semantic.util.getFactors(node.args[0].arg)
-      : Semantic.util.getFactors(node.args[0]);
-  let denFactors: readonly Semantic.types.Node[] =
-    node.args[1].type === NodeType.Neg
-      ? Semantic.util.getFactors(node.args[1].arg)
-      : Semantic.util.getFactors(node.args[1]);
+  let numFactors = getUnsignedFactors(node.args[0]);
+  let denFactors = getUnsignedFactors(node.args[1]);
 
   const resultIsNegative =
     isNegative(node.args[0]) !== isNegative(node.args[1]);
@@ -99,5 +127,6 @@ export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
     before: node,
     after,
     substeps: [],
+    cancelled: cancelledFactors(node),
   };
 }

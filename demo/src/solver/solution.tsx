@@ -12,7 +12,12 @@ import {
   useActiveStep,
 } from './active-step';
 import { measureRowAxis } from './line-axis';
-import { colourNodes, focusedStep, printLine } from './solution-lines';
+import {
+  cancelledNodes,
+  colourNodes,
+  focusedStep,
+  printLine,
+} from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
 import {
   EquationNumber,
@@ -202,7 +207,10 @@ const Line = ({
   // differ, e.g. when a step between them was skipped for printing the
   // same. Draw the step's `before` there so that its colours match.
   const shown = isStart ? active.before : node;
-  const coloured = isLinked ? colourNodes(shown, active.colours) : shown;
+  // The step's start also strikes out what the step cancels.
+  const coloured = isLinked
+    ? colourNodes(shown, active.colours, cancelledNodes(active.step))
+    : shown;
   const rows = coloured.type === 'Sequence' ? [...coloured.args] : [coloured];
 
   const lines = rows.map((row, index) => (
