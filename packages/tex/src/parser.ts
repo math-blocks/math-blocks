@@ -1,3 +1,4 @@
+import { getId } from '@math-blocks/core';
 import { types, builders, isAccentType, AccentType } from '@math-blocks/editor';
 
 import { ESCAPED_CHARS } from './escaped-chars';
@@ -209,6 +210,38 @@ class Parser {
     return char;
   }
 
+  /**
+   * Parses the colour argument of `\\textcolor` or `\\color`, e.g. `{red}`,
+   * and returns it as a CSS colour.  A colour model before it is converted,
+   * e.g. `[HTML]{FF0000}` gives `#FF0000` and `[rgb]{1,0,0}` gives
+   * `rgb(255, 0, 0)`.  Returns undefined for a model it doesn't know, such as
+   * `cmyk`, so that the chars keep their own colour.
+   */
+  parseColor(): string | undefined {
+    let model = '';
+    if (this.peek() === '[') {
+      const end = this.input.indexOf(']', this.index);
+      if (end === -1) {
+        throw new Error('expected ]');
+      }
+      model = this.input.slice(this.index + 1, end).trim();
+      this.index = end + 1;
+    }
+    while (this.peek() === ' ') {
+      this.consume();
+    }
+    if (this.peek() !== '{') {
+      throw new Error('expected {');
+    }
+    const end = this.input.indexOf('}', this.index);
+    if (end === -1) {
+      throw new Error('expected }');
+    }
+    const color = this.input.slice(this.index + 1, end).trim();
+    this.index = end + 1;
+    return model === '' ? color : convertColor(model, color);
+  }
+
   /** Parses an environment's name, e.g. `matrix` or `align*`. */
   parseEnvironmentName(): string {
     const name = this.parseIdentifier();
@@ -268,6 +301,24 @@ class Parser {
           indexChildren ?? null,
           radicand.type === 'row' ? radicand.children : [radicand],
         );
+      }
+      case 'textcolor':
+      case 'color': {
+        // `\\textcolor{red}{x}`.  In a row, `\\color{red}` colours the rest of
+        // the row and is handled by parseRow().  Anywhere else, e.g. in
+        // `x^\\color{red}y`, it colours the node after it.
+        const color = this.parseColor();
+        const arg = this.parseNode();
+        return color === undefined ? arg : withStyle(arg, { color });
+      }
+      case 'cancel':
+      case 'bcancel':
+      case 'xcancel': {
+        // TODO(#1307): `\\cancel` strikes with a slash, `\\bcancel` with a
+        // backslash and `\\xcancel` with both, an X.  The editor draws only the
+        // slash, so all three are read as `\\cancel` for now.
+        const arg = this.parseNode();
+        return withStyle(arg, { cancel: getId() });
       }
       case 'mathbb': {
         // Double-struck letters, e.g. `\\mathbb{R}` for the reals.  A letter
@@ -687,7 +738,16 @@ class Parser {
    * Makes a row of the nodes, or a fraction or binomial of them if there was
    * an infix `\\over` or `\\choose` among them, e.g. `{a \\over b}`.
    */
-  finishRow(nodes: types.CharNode[], over: Over | undefined): types.CharRow {
+  finishRow(
+    parsed: types.CharNode[],
+    over: Over | undefined,
+    colors: readonly ColorSwitch[],
+  ): types.CharRow {
+    // Each node takes the colour of the last `\\color` before it.
+    const nodes = parsed.map((node, i) => {
+      const color = colors.filter((c) => c.index <= i).pop()?.color;
+      return color === undefined ? node : withStyle(node, { color });
+    });
     if (!over) {
       return builders.row(nodes);
     }
@@ -708,6 +768,9 @@ class Parser {
     const nodes: types.CharNode[] = [];
     // Where an infix `\\over` or `\\choose` was, if there was one.
     let over: Over | undefined;
+    // Where each `\\color{…}` without an argument was, which colours the
+    // nodes after it.
+    const colors: ColorSwitch[] = [];
     this.lastTerminator = undefined;
     while (this.index < this.input.length) {
       const char = this.input[this.index];
@@ -725,13 +788,18 @@ class Parser {
           this.lastTerminator = name;
           if (name === 'right') {
             const rightDelim = this.parseDelimiter();
-            return [this.finishRow(nodes, over), rightDelim];
+            return [this.finishRow(nodes, over, colors), rightDelim];
           } else if (name === 'end' || name === '\\') {
-            return [this.finishRow(nodes, over), name];
+            return [this.finishRow(nodes, over, colors), name];
           } else {
             const rightDelim = this.input[this.index];
-            return [this.finishRow(nodes, over), rightDelim];
+            return [this.finishRow(nodes, over, colors), rightDelim];
           }
+        } else if (name === 'color') {
+          // `\\color{red}` colours the rest of its group, as in LaTeX, KaTeX
+          // and MathJax, even when a group follows it, e.g. `\\color{red}{a}+b`.
+          colors.push({ index: nodes.length, color: this.parseColor() });
+          continue;
         } else if (name === 'over' || name === 'choose') {
           over = { index: nodes.length, name };
           continue;
@@ -766,7 +834,7 @@ class Parser {
       ) {
         this.consume(); // terminator
         this.lastTerminator = char;
-        return [this.finishRow(nodes, over), char];
+        return [this.finishRow(nodes, over, colors), char];
       }
 
       if (char === '(' || char === '|') {
@@ -780,9 +848,57 @@ class Parser {
       nodes.push(this.parseNode());
     }
     this.lastTerminator = undefined;
-    return [this.finishRow(nodes, over), undefined];
+    return [this.finishRow(nodes, over, colors), undefined];
   }
 }
+
+/**
+ * Adds to the style of a node, or of each node in a group, e.g. the `2x` in
+ * `\\textcolor{red}{2x}`.  An inner style wins, e.g. a colour set inside the
+ * group.
+ */
+const withStyle = (
+  node: types.CharNode,
+  style: types.Style,
+): types.CharNode => {
+  if (node.type === 'row') {
+    const children = node.children.map((child) => withStyle(child, style));
+    return children.length === 1 ? children[0] : builders.row(children);
+  }
+  return { ...node, style: { ...style, ...node.style } };
+};
+
+// A `\\color{…}` without an argument, before the node at `index`.
+type ColorSwitch = {
+  readonly index: number;
+  readonly color: string | undefined;
+};
+
+/**
+ * Converts a colour written in an `xcolor` model, e.g. `[RGB]{255,0,0}`, to
+ * a CSS colour, or returns undefined if the model or value isn't understood.
+ */
+const convertColor = (model: string, value: string): string | undefined => {
+  if (model === 'HTML') {
+    return /^[0-9a-fA-F]{6}$/.test(value) ? `#${value}` : undefined;
+  }
+  const parts = value.split(',').map((part) => Number(part.trim()));
+  if (parts.some((part) => !Number.isFinite(part))) {
+    return undefined;
+  }
+  const rgb = (r: number, g: number, b: number): string =>
+    `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+  if (model === 'RGB' && parts.length === 3) {
+    return rgb(parts[0], parts[1], parts[2]);
+  }
+  if (model === 'rgb' && parts.length === 3) {
+    return rgb(parts[0] * 255, parts[1] * 255, parts[2] * 255);
+  }
+  if (model === 'gray' && parts.length === 1) {
+    return rgb(parts[0] * 255, parts[0] * 255, parts[0] * 255);
+  }
+  return undefined;
+};
 
 type Over = { readonly index: number; readonly name: 'over' | 'choose' };
 
@@ -869,9 +985,8 @@ const SPACING_SYMBOLS = [',', ';', ':', '!', ' '];
 
 // Font commands, whose argument is kept as it is.
 // Commands whose one argument is a setting rather than math, which the editor
-// has nowhere to keep.
+// has nowhere to keep.  `\\color` is read as a colour instead.
 const SETTING_COMMANDS = [
-  'color',
   'hspace',
   'vspace',
   'phantom',
