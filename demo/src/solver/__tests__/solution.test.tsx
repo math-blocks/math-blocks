@@ -17,7 +17,8 @@ import { getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
 import { FontDataContext } from '@math-blocks/react';
 
-import SolutionSteps from '../solution';
+import SolutionSteps, { defaultLayoutSettings } from '../solution';
+import type { LayoutSettings } from '../solution';
 import { buildSolution } from '../solution-lines';
 
 let fontData: FontData;
@@ -30,8 +31,10 @@ beforeAll(async () => {
 
 const SystemSolution = ({
   initialExpanded = [],
+  settings = defaultLayoutSettings,
 }: {
   readonly initialExpanded?: readonly string[];
+  readonly settings?: LayoutSettings;
 }): React.ReactElement => {
   const given = Editor.parse(Tex.parse('3x − y = 6, x + 2y = −1'));
   const result = Solver.solveProblem({
@@ -50,6 +53,7 @@ const SystemSolution = ({
         solution={buildSolution(given, result.steps)}
         answer={Editor.print(result.answer)}
         expanded={expanded}
+        settings={settings}
         onToggle={(num) =>
           setExpanded((prev) => {
             const next = new Set(prev);
@@ -121,11 +125,26 @@ describe('SolutionSteps', () => {
   });
 
   test('an expanded step with no recalled line puts its note on a line of its own', () => {
-    render(<SystemSolution initialExpanded={['3']} />);
+    render(
+      <SystemSolution
+        initialExpanded={['3']}
+        settings={{ ...defaultLayoutSettings, repeat: 'none' }}
+      />,
+    );
 
     const step3 = screen
       .getAllByTestId('step-note')
       .find((note) => note.textContent?.startsWith('3'));
     expect(step3?.closest('[data-testid="solution-line"]')).toBeNull();
+  });
+
+  test('an expanded step repeats the line it starts from, in grey', () => {
+    render(<SystemSolution initialExpanded={['3']} />);
+
+    const step3 = screen
+      .getAllByTestId('step-note')
+      .find((note) => note.textContent?.startsWith('3'));
+    const line = step3?.closest('[data-testid="solution-line"]');
+    expect(line).toHaveAttribute('data-recalled', 'true');
   });
 });
