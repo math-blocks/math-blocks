@@ -20,8 +20,6 @@ import type { Example } from './examples';
 import ProblemActions from './problem-actions';
 import { getExampleProblem, getProblemState } from './problem-state';
 import SolutionSteps, { defaultLayoutSettings } from './solution';
-import type { LayoutSettings } from './solution';
-import LayoutSettingsPanel from './layout-settings';
 import { buildSolution, expandableNums, toggleStep } from './solution-lines';
 import type { Solution } from './solution-lines';
 import styles from './solver-page.module.css';
@@ -78,9 +76,7 @@ const SolverPage: React.FunctionComponent = () => {
     () => new Set(),
   );
   const [error, setError] = React.useState<string | null>(null);
-  const [layoutSettings, setLayoutSettings] = React.useState<LayoutSettings>(
-    defaultLayoutSettings,
-  );
+  const layoutSettings = defaultLayoutSettings;
   const examplesMenuRef = React.useRef<ExamplesMenuHandle>(null);
 
   const ast = React.useMemo(() => safeParse(input), [input]);
@@ -185,7 +181,10 @@ const SolverPage: React.FunctionComponent = () => {
             </>
           }
         >
-          <section className={pageStyles.panel} aria-labelledby="problem-title">
+          <section
+            className={`${pageStyles.panel} ${styles.narrowPanel}`}
+            aria-labelledby="problem-title"
+          >
             <div className={styles.problem}>
               <h3
                 id="problem-title"
@@ -221,15 +220,8 @@ const SolverPage: React.FunctionComponent = () => {
           </section>
 
           {showSolution && (
-            <LayoutSettingsPanel
-              settings={layoutSettings}
-              onChange={setLayoutSettings}
-            />
-          )}
-
-          {showSolution && (
             <section
-              className={`${pageStyles.panel} ${styles.solutionPanel}`}
+              className={`${pageStyles.panel} ${styles.narrowPanel}`}
               aria-labelledby="solution-title"
             >
               <div className={styles.solutionHeader}>

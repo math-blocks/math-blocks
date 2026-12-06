@@ -171,16 +171,16 @@
   color: var(--success);
 }
 
-/* ---- Design exploration: the Layout settings panel ---- */
+/* ---- Layout options (the defaults in solution.tsx are the chosen ones) ---- */
 
-/* Compact: the notes take two thirds of the width and the math the other
-   third. The right side takes only the width it needs and the left side the
-   rest, so the math sits right next to the notes. A line too wide for its
-   third takes the room it needs from the notes, down to 280px. */
+/* Compact: the notes take 60% of the width and the math the other 40%.
+   The right side takes only the width it needs and the left side the rest,
+   so the math sits right next to the notes. A line too wide for its 40%
+   takes the room it needs from the notes, down to 280px. */
 .solution[data-columns='compact'] {
   grid-template-columns:
     minmax(max-content, 1fr) 44px max-content
-    minmax(280px, calc(200% / 3));
+    minmax(280px, 60%);
 }
 
 /* Nested bands: each level of substeps is a shade darker (light) or

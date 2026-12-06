@@ -57,9 +57,10 @@
   }
 }
 
-/* The solution's notes are short, so on a wide window the panel stops
-   growing before they leave a wide gap on the right. */
-.solutionPanel {
+/* The solution's notes are short, so on a wide window the Problem and
+   Solution panels stop growing before the notes leave a wide gap on the
+   right. */
+.narrowPanel {
   box-sizing: border-box;
   width: 100%;
   max-width: 880px;
