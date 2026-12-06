@@ -12,6 +12,7 @@ import {
   UNDEFINED,
   unknownIfUnsupported,
 } from './evaluate';
+import { canonicalForm, printCanonical } from './canonical';
 import * as P from './poly';
 import { mulberry32, type Rng } from './prng';
 import { Rational } from './rational';
@@ -45,6 +46,25 @@ const union = (a: Node, b: Node): string[] =>
 
 export type Equivalence = 'equivalent' | 'not-equivalent' | 'unknown';
 
+/**
+ * Compares the canonical forms of `a` and `b` (see `canonicalForm`), or
+ * returns `undefined` if either isn't a polynomial that `canonicalForm`
+ * handles.
+ */
+export const compareCanonicalForms = (
+  a: Node,
+  b: Node,
+): 'equivalent' | 'not-equivalent' | undefined => {
+  const canonicalA = canonicalForm(a);
+  const canonicalB = canonicalForm(b);
+  if (!canonicalA || !canonicalB) {
+    return undefined;
+  }
+  return printCanonical(canonicalA) === printCanonical(canonicalB)
+    ? 'equivalent'
+    : 'not-equivalent';
+};
+
 // How many sample points `areEquivalent` wants where both sides are defined,
 // how few it accepts, and how many it tries before giving up.
 const WANTED_POINTS = 8;
@@ -53,7 +73,11 @@ const MAX_TRIES = 50;
 
 /**
  * Whether expressions `a` and `b` are equal at every point where both are
- * defined.  It evaluates both exactly at random rational points.
+ * defined.
+ *
+ * When both are polynomials (see `canonicalForm`), it compares their
+ * canonical forms, which is exact.  Otherwise it evaluates both exactly at
+ * random rational points:
  *
  * - Points where either side is undefined, e.g. `x = 0` for `\frac{x}{x}`
  *   and `1`, are skipped rather than counted as a mismatch.
@@ -69,6 +93,10 @@ export const areEquivalent = (
   b: Node,
   { seed = 1 }: Options = {},
 ): Equivalence => {
+  const exact = compareCanonicalForms(a, b);
+  if (exact) {
+    return exact;
+  }
   const rng = mulberry32(seed);
   const variables = union(a, b);
   return unknownIfUnsupported((): Equivalence => {
