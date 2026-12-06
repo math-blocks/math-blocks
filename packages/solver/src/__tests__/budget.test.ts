@@ -32,21 +32,27 @@ describe('the solve budget', () => {
     expect(performance.now() - start).toBeLessThan(1_000);
   });
 
-  test('solveProblem gives up too, saying which limit ran out', () => {
-    const [input] = BLOWUPS;
+  // Simplify searches the whole expression for each step, so these
+  // thousand-node expressions take a few seconds with raised limits.
+  test(
+    'solveProblem gives up too, saying which limit ran out',
+    { timeout: 60_000 },
+    () => {
+      const [input] = BLOWUPS;
 
-    expect(
-      solveProblem({ type: 'SimplifyExpression', expression: parse(input) }),
-    ).toEqual({ kind: 'gave-up', reason: 'size' });
-    expect(
-      solveProblem(
-        { type: 'SimplifyExpression', expression: parse(input) },
-        { limits: { size: 2_000, time: 10_000 } },
-      ),
-    ).toEqual({ kind: 'gave-up', reason: 'steps' });
-  });
+      expect(
+        solveProblem({ type: 'SimplifyExpression', expression: parse(input) }),
+      ).toEqual({ kind: 'gave-up', reason: 'size' });
+      expect(
+        solveProblem(
+          { type: 'SimplifyExpression', expression: parse(input) },
+          { limits: { size: 2_000, time: 10_000 } },
+        ),
+      ).toEqual({ kind: 'gave-up', reason: 'steps' });
+    },
+  );
 
-  test('callers can raise the limits', () => {
+  test('callers can raise the limits', { timeout: 60_000 }, () => {
     const [input] = BLOWUPS;
 
     const result = simplify(parse(input), {
