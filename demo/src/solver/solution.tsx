@@ -3,8 +3,9 @@ import classNames from 'classnames';
 
 import * as Editor from '@math-blocks/editor';
 import * as Semantic from '@math-blocks/semantic';
-import { MathRenderer } from '@math-blocks/react';
+import { FontDataContext, MathRenderer } from '@math-blocks/react';
 
+import { measureRowAxis } from './line-axis';
 import { printLine } from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
 import { describeStepOnSide } from './step-description';
@@ -19,28 +20,83 @@ const relationSymbols: Partial<Record<Semantic.types.Node['type'], string>> = {
   [Semantic.NodeType.GreaterThanOrEquals]: '≥',
 };
 
+type LineMathProps = {
+  readonly node: Semantic.types.Node;
+  readonly recalled: boolean;
+  // The first line of a solution, which isn't a continuation of the line
+  // above, so an expression on its own isn't written as `= …`.
+  readonly first: boolean;
+};
+
+/**
+ * One row of a line, typeset as a whole so that both sides of an equation
+ * share a baseline, and placed so that its relation symbol is on the axis
+ * between the grid's first two columns.
+ *
+ * The SVG goes in the second column, pulled left by the width of the part
+ * before the axis, and a spacer as wide as that part goes in the first
+ * column. Each column is then as wide as the widest part on its side, so
+ * every line's relation symbol is on the same axis.
+ *
+ * An expression on the first line has no symbol. It's placed where the right
+ * side of an equation would start, by measuring it after an `=`.
+ */
 const LineMath = ({
   node,
   recalled,
-}: {
-  readonly node: Semantic.types.Node;
-  readonly recalled: boolean;
-}): React.ReactElement => (
-  <MathRenderer row={Editor.print(node)} fontSize={recalled ? 21 : 24} />
-);
+  first,
+}: LineMathProps): React.ReactElement => {
+  const fontData = React.useContext(FontDataContext);
+  const fontSize = recalled ? 21 : 24;
 
-const RelationSymbol = ({
-  symbol,
-  recalled,
-}: {
-  readonly symbol: string;
-  readonly recalled: boolean;
-}): React.ReactElement => (
-  <MathRenderer
-    row={Editor.builders.row([Editor.builders.char(symbol)])}
-    fontSize={recalled ? 21 : 24}
-  />
-);
+  const { row, axis } = React.useMemo(() => {
+    const symbol = relationSymbols[node.type];
+    if (symbol) {
+      const printed = Editor.print(node);
+      const anchor = printed.children.find(
+        (child) => child.type === 'char' && child.value === symbol,
+      );
+      if (anchor) {
+        return {
+          row: printed,
+          axis: measureRowAxis(printed, anchor, fontData, fontSize),
+        };
+      }
+      return { row: printed, axis: { left: 0, right: 0 } };
+    }
+
+    const expression = Editor.print(node);
+    const equals = Editor.builders.char('=');
+    const continued = Editor.builders.row([equals, ...expression.children]);
+    const continuedAxis = measureRowAxis(continued, equals, fontData, fontSize);
+    if (!first) {
+      return { row: continued, axis: continuedAxis };
+    }
+    return {
+      row: expression,
+      axis: {
+        ...continuedAxis,
+        left: continuedAxis.after - continuedAxis.right,
+      },
+    };
+  }, [node, first, fontData, fontSize]);
+
+  return (
+    <>
+      <span
+        className={styles.before}
+        style={{ width: Math.max(0, axis.left) }}
+      />
+      <span className={styles.math}>
+        <MathRenderer
+          row={row}
+          fontSize={fontSize}
+          style={{ marginLeft: -axis.left }}
+        />
+      </span>
+    </>
+  );
+};
 
 type RowProps = {
   readonly node: Semantic.types.Node;
@@ -56,7 +112,7 @@ type RowProps = {
 /**
  * A line of the solution: one row for an equation or expression, or one row
  * for each equation of a system. Equations line up on their relation
- * symbol: the left side is right-aligned and the right side left-aligned.
+ * symbol, and an expression continues the line above as `= …`.
  */
 const Line = ({
   node,
@@ -68,46 +124,17 @@ const Line = ({
 
   return (
     <>
-      {rows.map((row, index) => {
-        const symbol = relationSymbols[row.type];
-        const cells =
-          symbol && 'args' in row && row.args.length === 2 ? (
-            <>
-              <span className={styles.left}>
-                <LineMath node={row.args[0]} recalled={recalled} />
-              </span>
-              <span className={styles.relation}>
-                <RelationSymbol symbol={symbol} recalled={recalled} />
-              </span>
-              <span className={styles.right}>
-                <LineMath node={row.args[1]} recalled={recalled} />
-              </span>
-            </>
-          ) : (
-            <>
-              <span className={styles.left} />
-              <span className={styles.relation}>
-                {!first && !symbol && (
-                  <RelationSymbol symbol="=" recalled={recalled} />
-                )}
-              </span>
-              <span className={styles.right}>
-                <LineMath node={row} recalled={recalled} />
-              </span>
-            </>
-          );
-        return (
-          <div
-            key={index}
-            className={classNames(styles.row, recalled && styles.recalled)}
-            data-testid="solution-line"
-            data-recalled={recalled || undefined}
-          >
-            {cells}
-            <div className={styles.note}>{index === 0 && note}</div>
-          </div>
-        );
-      })}
+      {rows.map((row, index) => (
+        <div
+          key={index}
+          className={classNames(styles.row, recalled && styles.recalled)}
+          data-testid="solution-line"
+          data-recalled={recalled || undefined}
+        >
+          <LineMath node={row} recalled={recalled} first={first} />
+          <div className={styles.note}>{index === 0 && note}</div>
+        </div>
+      ))}
     </>
   );
 };
