@@ -74,6 +74,9 @@ describe('TeX from other tools', () => {
     ['\\foo{a}{b}', 'ab'],
     ['\\aleph+1', 'aleph+1'],
     ['\\foo {a} {b}', 'ab'],
+    // Names on `Object.prototype` aren't commands either.
+    ['\\toString', 'toString'],
+    ['\\constructor{a}', 'a'],
     // More of the above, written in other ways.
     ['a\\bmod n', 'a\\mod n'],
     ['\\mathrm{dx}', 'dx'],
@@ -92,6 +95,7 @@ describe('TeX from other tools', () => {
     ['\\~', 'unknown command: \\~'],
     ['\\text{abc', 'expected }'],
     ['\\left', 'expected a delimiter'],
+    ['\\left\\constructor x\\right)', 'unknown delimiter: \\constructor'],
   ])('%s throws', (tex, message) => {
     expect(() => parse(tex)).toThrow(message);
   });
