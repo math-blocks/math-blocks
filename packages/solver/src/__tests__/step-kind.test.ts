@@ -41,6 +41,8 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.PowerIsRepeatedMultiplication:
     case StepKind.ExpandPower:
     case StepKind.ReduceFraction:
+    case StepKind.WriteWithCommonDenominator:
+    case StepKind.AddNumerators:
     case StepKind.SimplifyMultiplication:
     case StepKind.MoveTermsToOneSide:
     case StepKind.SimplifyBothSides:

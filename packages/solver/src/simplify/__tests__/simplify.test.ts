@@ -910,6 +910,63 @@ describe('simplify', () => {
     });
   });
 
+  describe('adding fractions', () => {
+    test('2 + -\\frac{3}{7} -> \\frac{11}{7}', () => {
+      const ast = parse('2 + -\\frac{3}{7}');
+
+      const step = simplify(ast);
+
+      expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{11}{7}"`);
+      const [add] = step.substeps;
+      expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
+        [
+          "2+-\\frac{3}{7}",
+          "\\frac{14}{7}+-\\frac{3}{7} - write the fractions with a common denominator",
+          "\\frac{11}{7} - add the numerators",
+        ]
+      `);
+    });
+
+    test('\\frac{1}{6} + \\frac{1}{3} -> \\frac{1}{2}', () => {
+      const ast = parse('\\frac{1}{6} + \\frac{1}{3}');
+
+      const step = simplify(ast);
+
+      expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{1}{2}"`);
+      const [add] = step.substeps;
+      expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
+        [
+          "\\frac{1}{6}+\\frac{1}{3}",
+          "\\frac{1}{6}+\\frac{2}{6} - write the fractions with a common denominator",
+          "\\frac{3}{6} - add the numerators",
+          "\\frac{1}{2} - reduce fraction",
+        ]
+      `);
+    });
+
+    test('\\frac{2}{7} + \\frac{3}{7} has no common denominator step', () => {
+      const ast = parse('\\frac{2}{7} + \\frac{3}{7}');
+
+      const step = simplify(ast);
+
+      const [add] = step.substeps;
+      expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
+        [
+          "\\frac{2}{7}+\\frac{3}{7}",
+          "\\frac{5}{7} - add the numerators",
+        ]
+      `);
+    });
+
+    test('adding whole numbers has no substeps', () => {
+      const ast = parse('1 - 3');
+
+      const step = simplify(ast);
+
+      expect(step.substeps[0].substeps).toEqual([]);
+    });
+  });
+
   describe('evaluate division', () => {
     test('\\frac{4}{6} -> \\frac{2}{3}', () => {
       const ast = parse('\\frac{4}{6}');

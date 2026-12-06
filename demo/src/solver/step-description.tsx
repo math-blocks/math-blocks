@@ -119,6 +119,10 @@ export const describeStep = (
       return 'Expand the power';
     case Solver.StepKind.ReduceFraction:
       return 'Reduce the fraction';
+    case Solver.StepKind.WriteWithCommonDenominator:
+      return 'Write the fractions with a common denominator';
+    case Solver.StepKind.AddNumerators:
+      return 'Add the numerators';
     case Solver.StepKind.SimplifyMultiplication:
       return 'Simplify the multiplication';
 
