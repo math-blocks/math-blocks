@@ -18,6 +18,21 @@ const collectLikeTerms = (node: Semantic.types.Node): DraftStep => {
 };
 
 describe('collect like terms', () => {
+  test('computes a numeric coefficient that isn’t a sum', () => {
+    const ast = parse('(2·3)x + y + y');
+
+    const step = collectLikeTerms(ast);
+
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+      [
+        "(2*3)(x)+y+y",
+        "(2*3)(x)+1y+1y - write the coefficients",
+        "(2*3)(x)+(1+1)y - factor variable part of like terms",
+        "6x+2y - compute new coefficients",
+      ]
+    `);
+  });
+
   test('2x + 3x -> 5x', () => {
     const ast = parse('2x + 3x');
 
@@ -589,6 +604,25 @@ describe('adding fractions', () => {
         "x+\\frac{1}{2}-\\frac{1}{3}",
         "x+\\frac{3}{6}-\\frac{2}{6} - write the fractions with a common denominator",
         "x+\\frac{1}{6} - add the numerators",
+      ]
+    `);
+  });
+});
+
+describe('adding fractions with other coefficients', () => {
+  test('a product coefficient gets an evaluate multiplication substep', () => {
+    const ast = parse('(2·3)x + \\frac{1}{2}y + \\frac{1}{3}y');
+    const step = collectLikeTerms(ast);
+    const compute = step.substeps.find(
+      (substep) => substep.kind === 'compute-new-coefficients',
+    )!;
+
+    expect(printSteps(compute.before, compute.substeps)).toMatchInlineSnapshot(`
+      [
+        "(2*3)(x)+(\\frac{1}{2}+\\frac{1}{3})y",
+        "6x+(\\frac{1}{2}+\\frac{1}{3})y - evaluate multiplication",
+        "6x+(\\frac{3}{6}+\\frac{2}{6})y - write the fractions with a common denominator",
+        "6x+\\frac{5}{6}y - add the numerators",
       ]
     `);
   });
