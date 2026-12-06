@@ -1210,8 +1210,9 @@ describe('simplify', () => {
     }, 60_000);
 
     // Traversals recurse once per level of the expression. Chrome and Node
-    // manage about 1,350 levels of this and SpiderMonkey (Firefox's engine)
-    // about 850, so this fails if each level starts to use much more stack.
+    // manage about 1,000 to 1,350 levels of this and SpiderMonkey (Firefox's
+    // engine) about 850, so this fails if each level starts to use much more
+    // stack. See "Call stack" in the rewrite engine's README.
     test('2(2(…(x + 1))) 500 levels deep finishes without overflowing', () => {
       let ast: Semantic.types.Node = Semantic.builders.add([
         Semantic.builders.identifier('x'),
