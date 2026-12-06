@@ -239,9 +239,8 @@ export type TidyTimings = {
 /**
  * The timings that reproduce what `simplify` has always done: `x + 0`, `1x`
  * and negative factors are tidied first, and repeated factors and powers of
- * one once the arithmetic is done. Tidying that's part of another step, such
- * as `(2)(1) -> 2` inside a distribute step, is done by those steps'
- * transforms themselves.
+ * one once the arithmetic is done. No rule is attached, so distributing
+ * `x(x + 1)` gives `xx + x`, and `xx -> x^2` is a step of its own after it.
  */
 export const DEFAULT_TIDY_TIMINGS: TidyTimings = {
   rules: {
