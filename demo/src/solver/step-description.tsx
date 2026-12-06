@@ -40,6 +40,25 @@ const solvedVariable = (after: Semantic.types.Node): React.ReactNode => {
   return null;
 };
 
+// How an 'evaluate addition' step reads to a student. `3 - 3` and `-4 - 3`
+// look like subtraction, so name them that way: look at the numbers the step
+// combines and whether each one after the first is subtracted.
+const evaluateAdditionText = (before: Semantic.types.Node): string => {
+  const numbers = Semantic.util
+    .getTerms(before)
+    .filter((term) => Semantic.util.isNumber(term));
+  const rest = numbers.slice(1);
+  const isSubtraction = (term: Semantic.types.Node): boolean =>
+    term.type === Semantic.NodeType.Neg && term.subtraction;
+  if (rest.length > 0 && rest.every(isSubtraction)) {
+    return 'Subtract the numbers';
+  }
+  if (rest.some(isSubtraction)) {
+    return 'Add and subtract the numbers';
+  }
+  return 'Add the numbers';
+};
+
 const sideText = (side: Side): string =>
   side === 'left' ? 'the left' : 'the right';
 
@@ -92,7 +111,7 @@ export const describeStep = (
     case Solver.StepKind.EvaluateMultiplication:
       return 'Multiply the numbers';
     case Solver.StepKind.EvaluateAddition:
-      return 'Add the numbers';
+      return evaluateAdditionText(step.before);
     case Solver.StepKind.EvaluateDivision:
       return 'Divide the numbers';
     case Solver.StepKind.DividingByFractionIsMultiplyingByReciprocal:

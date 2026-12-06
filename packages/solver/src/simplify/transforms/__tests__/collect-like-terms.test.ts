@@ -211,7 +211,8 @@ describe('collect like terms', () => {
       [
         "5x+1-3x-7",
         "5x-3x+1-7 - reorder terms so that like terms are beside each other",
-        "(5-3)x+(1-7) - factor variable part of like terms",
+        "5x-3x-6 - evaluate addition",
+        "(5-3)x-6 - factor variable part of like terms",
         "2x-6 - compute new coefficients",
       ]
     `);
@@ -482,11 +483,15 @@ describe('collect like terms', () => {
       expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "2-2+\\frac{7y}{3}",
-          "(2-2)+\\frac{7y}{3} - factor variable part of like terms",
-          "0+\\frac{7y}{3} - compute new coefficients",
+          "0+\\frac{7y}{3} - evaluate addition",
           "\\frac{7y}{3} - drop adding zero",
         ]
       `);
+      // There are no variable terms to factor, so no coefficients to compute.
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        'evaluate-addition',
+        'drop-adding-zero',
+      ]);
     });
 
     test('never adds a negative', () => {
@@ -498,8 +503,9 @@ describe('collect like terms', () => {
         [
           "2x-1+3x-x-4",
           "2x+3x-x-1-4 - reorder terms so that like terms are beside each other",
-          "2x+3x-1x-1-4 - write the coefficients",
-          "(2+3-1)x+(-1-4) - factor variable part of like terms",
+          "2x+3x-x-5 - evaluate addition",
+          "2x+3x-1x-5 - write the coefficients",
+          "(2+3-1)x-5 - factor variable part of like terms",
           "4x-5 - compute new coefficients",
         ]
       `);
