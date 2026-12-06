@@ -26,17 +26,28 @@ const relationSymbols: Partial<Record<Semantic.types.Node['type'], string>> = {
 };
 
 /**
+ * How a step was made active: by hovering over or tapping its line, or by
+ * focusing its note.
+ */
+type ActivationSource = 'pointer' | 'focus';
+
+/**
  * The step whose line is hovered over, tapped or focused. Its line and the
  * line before it show the colours that link the parts that change, so the
- * rest of the solution stays calm.
+ * rest of the solution stays calm. A hovered or tapped step wins over a
+ * focused one, and moving off it shows the focused step again.
  */
 type ActiveStep = {
   readonly active: StepView | null;
   // Whether the active step shows its start as a recalled line, so that
   // the line above it isn't its start.
   readonly recalls: boolean;
-  readonly activate: (view: StepView, recalls: boolean) => void;
-  readonly deactivate: (view: StepView) => void;
+  readonly activate: (
+    view: StepView,
+    recalls: boolean,
+    source: ActivationSource,
+  ) => void;
+  readonly deactivate: (view: StepView, source: ActivationSource) => void;
 };
 
 const ActiveStepContext = React.createContext<ActiveStep>({
@@ -55,15 +66,15 @@ const activationHandlers = (
 ): React.HTMLAttributes<HTMLElement> => ({
   onPointerEnter: (event) => {
     if (event.pointerType !== 'touch') {
-      activate(view, recalls);
+      activate(view, recalls, 'pointer');
     }
   },
   onPointerLeave: (event) => {
     if (event.pointerType !== 'touch') {
-      deactivate(view);
+      deactivate(view, 'pointer');
     }
   },
-  onClick: () => activate(view, recalls),
+  onClick: () => activate(view, recalls, 'pointer'),
 });
 
 type LineMathProps = {
@@ -296,8 +307,8 @@ const Step = ({
       style={{ paddingLeft: depth * 16 }}
       data-testid="step-note"
       tabIndex={0}
-      onFocus={() => activeStep.activate(view, recall)}
-      onBlur={() => activeStep.deactivate(view)}
+      onFocus={() => activeStep.activate(view, recall, 'focus')}
+      onBlur={() => activeStep.deactivate(view, 'focus')}
     >
       <span className={styles.num}>{view.num}</span>
       <span>
@@ -553,21 +564,29 @@ const SolutionSteps = ({
   onToggle,
 }: Props): React.ReactElement => {
   const focus = focusedStep(expanded);
-  const [state, setState] = React.useState<{
-    readonly active: StepView | null;
-    readonly recalls: boolean;
-  }>({ active: null, recalls: false });
-  const activeStep = React.useMemo<ActiveStep>(
-    () => ({
-      ...state,
-      activate: (view, recalls) => setState({ active: view, recalls }),
-      deactivate: (view) =>
-        setState((current) =>
-          current.active === view ? { active: null, recalls: false } : current,
+  const [slots, setSlots] = React.useState<
+    Partial<
+      Record<
+        ActivationSource,
+        { readonly view: StepView; readonly recalls: boolean }
+      >
+    >
+  >({});
+  const activeStep = React.useMemo<ActiveStep>(() => {
+    const slot = slots.pointer ?? slots.focus;
+    return {
+      active: slot?.view ?? null,
+      recalls: slot?.recalls ?? false,
+      activate: (view, recalls, source) =>
+        setSlots((current) => ({ ...current, [source]: { view, recalls } })),
+      deactivate: (view, source) =>
+        setSlots((current) =>
+          current[source]?.view === view
+            ? { ...current, [source]: undefined }
+            : current,
         ),
-    }),
-    [state],
-  );
+    };
+  }, [slots]);
   return (
     <ActiveStepContext.Provider value={activeStep}>
       <FocusContext.Provider value={focus}>

@@ -287,4 +287,30 @@ describe('SolutionSteps', () => {
     fireEvent.blur(note);
     expect(note.querySelector('[style*="--link-"]')).toBeNull();
   });
+
+  test('moving off a hovered step shows the focused note’s colours again', () => {
+    render(<SystemSolution />);
+
+    const linkedLines = (): HTMLElement[] =>
+      screen
+        .getAllByTestId('solution-line')
+        .filter((line) => line.hasAttribute('data-linked'));
+    const lines = screen.getAllByTestId('solution-line');
+    const step2Line = lines[2 + 1];
+    const step3Line = lines[2 + 2];
+    const note = screen.getAllByTestId('step-note')[1];
+
+    fireEvent.focus(note);
+    expect(linkedLines()).toEqual([step2Line]);
+
+    // Hovering another step shows that step instead.
+    fireEvent.pointerOver(step3Line);
+    expect(linkedLines()).toEqual([step2Line, step3Line]);
+    expect(note.querySelector('[style*="--link-"]')).toBeNull();
+
+    // Moving off it goes back to the focused note's step.
+    fireEvent.pointerOut(step3Line);
+    expect(linkedLines()).toEqual([step2Line]);
+    expect(note.querySelector('[style*="--link-a"]')).not.toBeNull();
+  });
 });
