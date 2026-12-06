@@ -6,14 +6,17 @@ import { print } from '../printer';
 
 describe('TeX from other tools', () => {
   test.each([
-    // Spacing, which the editor does itself.
-    ['\\int_0^1 f(x)\\,dx', '\\int_{0}^{1}f\\left(x\\right)dx'],
-    ['a\\;b', 'ab'],
-    ['a\\:b', 'ab'],
+    // Spacing is read as the Unicode space of the same width, or the closest
+    // one, and printed back as TeX. A negative space and a line break are
+    // left out.
+    ['\\int_0^1 f(x)\\,dx', '\\int_{0}^{1}f\\left(x\\right)\\,dx'],
+    ['a\\thinspace b', 'a\\,b'],
+    ['a\\>b', 'a\\:b'],
+    ['a\\medspace b', 'a\\:b'],
+    ['a\\thickspace b', 'a\\;b'],
+    ['a\\qquad b', 'a\\quad\\quad b'],
+    ['a\\ b', 'a~b'],
     ['a\\!b', 'ab'],
-    ['a\\quad b', 'ab'],
-    ['a\\qquad b', 'ab'],
-    ['a\\ b', 'ab'],
     ['a\\\\b', 'ab'],
     // Fonts and text.
     ['\\mathrm{d}x', 'dx'],
@@ -79,8 +82,13 @@ describe('TeX from other tools', () => {
     ['\\colorbox{red}{x}+1', 'x+1'],
     ['\\href{http://a.b}{x}', 'x'],
     ['\\foo{}x', 'x'],
+    // An `\\hspace` is the space of that width, if there is one.
+    ['a\\hspace{1em}b', 'a\\quad b'],
+    ['a\\hspace{ 0.3333em }b', 'a\\hspace{0.3333em}b'],
+    ['a\\hspace*{.25em}b', 'a\\;b'],
+    ['a\\hspace{2em}b', 'ab'],
+    ['a\\hspace{3mu}b', 'ab'],
     // Commands whose argument is a setting are left out with it.
-    ['a\\hspace{1em}b', 'ab'],
     ['x\\phantom{0}', 'x'],
     ['x=1\\tag{a{b}\\}}', 'x=1'],
     ['\\aleph+1', 'aleph+1'],
@@ -98,11 +106,14 @@ describe('TeX from other tools', () => {
     ['\\text{x\\alpha}', 'x\\alpha'],
     ['\\text{\\foo}', 'foo'],
     ['\\text{a\\\\b}', 'ab'],
-    // A space with nothing after it.
-    ['x^\\,', 'x^{}'],
-    ['\\sqrt\\, x', '\\sqrt{x}'],
-    ['{\\sqrt\\,}', '\\sqrt{}'],
-    ['a\\frac\\quad{1}{2}', 'a\\frac{1}{2}'],
+    // A command that gives nothing, with nothing after it.
+    ['x^\\!', 'x^{}'],
+    ['\\sqrt\\! x', '\\sqrt{x}'],
+    ['{\\sqrt\\!}', '\\sqrt{}'],
+    ['a\\frac\\displaystyle{1}{2}', 'a\\frac{1}{2}'],
+    // A space is an argument, as it is in TeX.
+    ['x^\\,', 'x^{\\,}'],
+    ['\\sqrt\\, x', '\\sqrt{\\,}x'],
     ['\\left \\langle u\\right \\rangle', '\\left\\langle u\\right\\rangle'],
   ])('%s', (tex, expected) => {
     expect(print(parse(tex))).toBe(expected);

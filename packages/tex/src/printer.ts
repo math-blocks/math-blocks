@@ -46,6 +46,9 @@ const PRINT_AS: Record<string, string> = {
 const SPACE_COMMANDS: Record<string, string> = {
   '\u2009': '\\,', // thin space
   '\u205F': '\\:', // medium mathematical space
+  // TeX's `\\;` is 5/18 em, and `Tex.parse` reads it as this space, the
+  // closest code point, so it's printed back as `\\;`.
+  '\u2005': '\\;', // four-per-em space
   '\u2002': '\\enspace', // en space
   '\u2003': '\\quad', // em space
   [spacing.NO_BREAK_SPACE]: '~',

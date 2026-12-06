@@ -1,5 +1,11 @@
 import { getId } from '@math-blocks/core';
-import { types, builders, isAccentType, AccentType } from '@math-blocks/editor';
+import {
+  types,
+  builders,
+  isAccentType,
+  AccentType,
+  spacing,
+} from '@math-blocks/editor';
 
 import { ESCAPED_CHARS } from './escaped-chars';
 import { macros } from './macros';
@@ -106,6 +112,10 @@ class Parser {
       case ' ': {
         this.consume(); // ' '
         return this.parseNode();
+      }
+      case '~': {
+        this.consume(); // '~'
+        return builders.char(spacing.NO_BREAK_SPACE);
       }
       case '-': {
         this.consume(); // '-'
@@ -269,7 +279,8 @@ class Parser {
   /**
    * Parses the command with the given name, whose backslash and name have
    * been read, and the arguments after it.  Returns null for a command that
-   * gives nothing, such as `\\quad`: the editor does its own spacing.
+   * gives nothing, such as `\\displaystyle`, which only says how TeX should
+   * draw the math.
    */
   parseCommand(name: string): types.CharNode | null {
     switch (name) {
@@ -284,6 +295,14 @@ class Parser {
           num.type === 'row' ? num.children : [num],
           den.type === 'row' ? den.children : [den],
         );
+      }
+      case 'qquad': {
+        // Two em spaces, since no code point is 2 em wide. parseRow puts
+        // them in the row it's parsing, rather than as a row inside it.
+        return builders.row([builders.char(EM_SPACE), builders.char(EM_SPACE)]);
+      }
+      case 'hspace': {
+        return this.parseHspace();
       }
       case 'sqrt': {
         let index: types.CharNode | null = null;
@@ -529,11 +548,15 @@ class Parser {
             ? builders.operatorName(name)
             : builders.char(value);
         }
+        const space = lookup(SPACING_COMMANDS, name);
+        if (space !== undefined) {
+          return builders.char(space);
+        }
         if (IGNORED_COMMANDS.includes(name)) {
           return null;
         }
         if (SETTING_COMMANDS.includes(name)) {
-          // Its argument is a setting, such as the length in `\\hspace{1em}`,
+          // Its argument is a setting, such as the length in `\\vspace{1em}`,
           // and not math, so it's skipped along with the command.
           this.skipBracedArgument();
           return null;
@@ -575,24 +598,51 @@ class Parser {
       this.consume(); // '|'
       return builders.char('\u2016');
     }
-    // Spacing, which the editor does itself.
-    if (SPACING_SYMBOLS.includes(char)) {
+    // Spacing, such as `\\,`, is the code point of the same width. A
+    // negative space, `\\!`, has none, so it's left out.
+    if (isSpacingSymbol(char)) {
       this.consume(); // char
-      return null;
+      const space = SPACING_SYMBOLS[char];
+      return space === null ? null : builders.char(space);
     }
     throw new Error(`unknown command: \\${char}`);
   }
 
   /**
-   * Skips a braced argument, e.g. `{1em}`, without parsing what's in it.
+   * Parses the length after `\\hspace`, e.g. `{0.25em}`, into the spacing
+   * code point of that width, which is how `print` writes the spaces that
+   * have no command of their own. Any other length is left out, as is
+   * `\\hspace*`, the space TeX keeps at the start of a line.
    */
-  skipBracedArgument(): void {
+  parseHspace(): types.CharNode | null {
+    if (this.peek() === '*') {
+      this.consume(); // '*'
+    }
+    const length = this.skipBracedArgument().trim();
+    const match = /^(\d*\.?\d+)\s*em$/.exec(length);
+    if (!match) {
+      return null;
+    }
+    const width = Number(match[1]);
+    const space = Object.keys(spacing.SPACE_WIDTHS).find(
+      // `print` rounds the width to 4 decimal places.
+      (char) => Math.abs(spacing.SPACE_WIDTHS[char] - width) < 0.00005,
+    );
+    return space === undefined ? null : builders.char(space);
+  }
+
+  /**
+   * Skips a braced argument, e.g. `{1em}`, without parsing what's in it, and
+   * returns what's inside the braces.
+   */
+  skipBracedArgument(): string {
     while (this.peek() === ' ') {
       this.consume();
     }
     if (this.peek() !== '{') {
       throw new Error('expected {');
     }
+    const start = this.index + 1;
     let depth = 0;
     while (this.index < this.input.length) {
       const char = this.peek();
@@ -604,7 +654,7 @@ class Parser {
       } else if (char === '}') {
         depth -= 1;
         if (depth === 0) {
-          return;
+          return this.input.slice(start, this.index - 1);
         }
       }
     }
@@ -687,7 +737,7 @@ class Parser {
       return [builders.char(char)];
     }
     // Spacing, and the line break `\\\\`, are left out.
-    if (SPACING_SYMBOLS.includes(char) || char === '\\') {
+    if (isSpacingSymbol(char) || char === '\\') {
       this.consume(); // char
       return [];
     }
@@ -820,7 +870,9 @@ class Parser {
           continue;
         } else {
           const node = this.parseCommand(name);
-          if (node) {
+          if (node && name === 'qquad' && node.type === 'row') {
+            nodes.push(...node.children);
+          } else if (node) {
             nodes.push(node);
           }
           continue;
@@ -981,8 +1033,6 @@ const PARSE_ONLY_MACROS: Record<string, string> = {
 // Commands that only change how TeX draws math, which the editor decides
 // for itself.
 const IGNORED_COMMANDS = [
-  'quad',
-  'qquad',
   'displaystyle',
   'textstyle',
   'scriptstyle',
@@ -992,14 +1042,44 @@ const IGNORED_COMMANDS = [
   'displaylimits',
 ];
 
-// The spacing commands whose name is a symbol, e.g. `\\,`.
-const SPACING_SYMBOLS = [',', ';', ':', '!', ' '];
+const THIN_SPACE = '\u2009';
+const MEDIUM_SPACE = '\u205F';
+// TeX's thick space, `\\;`, is 5mu (5/18 em). No code point is that wide, so
+// it's read as the four-per-em space (1/4 em), the closest, and `print`
+// prints that back as `\\;`.
+const THICK_SPACE = '\u2005';
+const EN_SPACE = '\u2002';
+const EM_SPACE = '\u2003';
+
+// The spacing commands whose name is a symbol, e.g. `\\,`, and the code point
+// of the same width that each is read as. `\\!` is a negative thin space,
+// which no code point stands for, so it's left out.
+const SPACING_SYMBOLS: Record<string, string | null> = {
+  ',': THIN_SPACE,
+  ':': MEDIUM_SPACE,
+  '>': MEDIUM_SPACE,
+  ';': THICK_SPACE,
+  ' ': spacing.NO_BREAK_SPACE,
+  '!': null,
+};
+
+const isSpacingSymbol = (char: string): boolean =>
+  Object.prototype.hasOwnProperty.call(SPACING_SYMBOLS, char);
+
+// The spacing commands whose name is letters, and the code point each is
+// read as. `\\qquad` is two em spaces; see parseCommand.
+const SPACING_COMMANDS: Record<string, string> = {
+  thinspace: THIN_SPACE,
+  medspace: MEDIUM_SPACE,
+  thickspace: THICK_SPACE,
+  enspace: EN_SPACE,
+  quad: EM_SPACE,
+};
 
 // Font commands, whose argument is kept as it is.
 // Commands whose one argument is a setting rather than math, which the editor
 // has nowhere to keep.  `\\color` is read as a colour instead.
 const SETTING_COMMANDS = [
-  'hspace',
   'vspace',
   'phantom',
   'hphantom',
