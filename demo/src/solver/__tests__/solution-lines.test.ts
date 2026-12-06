@@ -169,6 +169,11 @@ describe('toggleStep', () => {
     const open = new Set(['1', '1.2']);
     expect([...toggleStep(open, '2')]).toEqual(['2']);
   });
+
+  test('collapsing a step collapses its substeps', () => {
+    const open = new Set(['1', '1.2', '1.2.1', '10']);
+    expect([...toggleStep(open, '1')]).toEqual(['10']);
+  });
 });
 
 describe('focusedStep', () => {

@@ -243,13 +243,7 @@ const Step = ({
     // hover as one.
     return recall ? (
       <div className={styles.group}>
-        <Line
-          node={view.before}
-          recalled
-          note={note}
-
-          dimmed={dimmed}
-        />
+        <Line node={view.before} recalled note={note} dimmed={dimmed} />
         <Line node={view.after} dimmed={dimmed} />
       </div>
     ) : (

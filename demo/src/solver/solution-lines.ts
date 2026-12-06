@@ -122,7 +122,7 @@ export const buildSolution = (
 /**
  * Expands or collapses the step `num`. Only one step is open at each level,
  * so expanding a step collapses any other step at its level, along with that
- * step's substeps.
+ * step's substeps. Collapsing a step also collapses its substeps.
  */
 export const toggleStep = (
   expanded: ReadonlySet<string>,
@@ -130,6 +130,12 @@ export const toggleStep = (
 ): ReadonlySet<string> => {
   const next = new Set(expanded);
   if (next.delete(num)) {
+    // Its substeps close with it, so it opens fresh next time.
+    for (const other of expanded) {
+      if (other.startsWith(`${num}.`)) {
+        next.delete(other);
+      }
+    }
     return next;
   }
   const parts = num.split('.');
