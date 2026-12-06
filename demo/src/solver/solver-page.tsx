@@ -5,7 +5,7 @@ import * as Semantic from '@math-blocks/semantic';
 import * as Solver from '@math-blocks/solver';
 import * as Typesetter from '@math-blocks/typesetter';
 import * as Tex from '@math-blocks/tex';
-import { MathEditor, FontDataContext } from '@math-blocks/react';
+import { MathInput, FontDataContext } from '@math-blocks/react';
 import { macros } from '@math-blocks/tex';
 
 import { useFont } from '../shared/fonts';
@@ -186,9 +186,9 @@ const SolverPage: React.FunctionComponent = () => {
               >
                 Problem
               </h3>
-              <MathEditor
-                readonly={false}
+              <MathInput
                 row={editorRow}
+                aria-labelledby="problem-title"
                 onChange={(state) => setInput(state.row)}
                 className={styles.editor}
                 fontSize={28}
