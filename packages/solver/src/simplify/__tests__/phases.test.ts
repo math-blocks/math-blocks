@@ -70,10 +70,10 @@ describe('simplifyPhases', () => {
           `${phase.name} (${phase.group}): ${phase.rules.map((r) => r.id).join(', ')}`,
       ),
     ).toEqual([
-      'tidy first (tidy): drop-add-identity, simplify-mul',
+      'tidy first (tidy): drop-add-identity, simplify-mul, remove-pow-one',
       'expand (expand): simplify-div-by-frac, expand-pow, distribute, distribute-div',
       'evaluate (evaluate): mul-by-zero-is-zero, collect-like-terms, eval-mul, eval-add, reduce-fraction, mul-fraction, eval-div, multiply-powers, divide-powers',
-      'tidy last (tidy): mul-to-pow, remove-pow-one',
+      'tidy last (tidy): mul-to-pow',
       'cosmetic (cosmetic): drop-parens, add-neg-to-sub',
     ]);
   });
@@ -162,6 +162,43 @@ describe('phases', () => {
   });
 
   test('moving a phase changes which rule goes first', () => {
+    // Phases only order rules that apply at the same node: steps still go
+    // bottom-up.  At `\\frac{2x+4}{-2}` both distribute-division (expand)
+    // and reduce-fraction (evaluate) apply.
+    const phases = simplifyPhases();
+    const evaluate = phases.findIndex((phase) => phase.name === 'evaluate');
+    const evaluateFirst = [
+      phases[evaluate],
+      ...phases.filter((_, i) => i !== evaluate),
+    ];
+    const firstStep = (order: readonly SimplifyPhase[]): string | undefined => {
+      const step = run(simplifyStrategy(order), parse('\\frac{2x+4}{-2}'))
+        ?.steps[0]?.substeps[0];
+      return (
+        step && `${step.kind}: ${print(step.before)} -> ${print(step.after)}`
+      );
+    };
+
+    expect(firstStep(phases)).toEqual(
+      'distribute-division: \\frac{2x+4}{-2} -> -\\frac{2x}{2}-\\frac{4}{2}',
+    );
+    expect(firstStep(evaluateFirst)).toEqual(
+      'reduce-fraction: \\frac{2x+4}{-2} -> -\\frac{2x+4}{2}',
+    );
+  });
+
+  test('takes one step at a time, up to `max` steps', () => {
+    const steps = (max: number) =>
+      run(simplifyStrategy(simplifyPhases(), [], max), parse('2(3 + 4)'))
+        ?.steps[0]?.substeps.length;
+
+    expect(steps(100)).toEqual(2);
+    expect(steps(1)).toEqual(1);
+  });
+
+  test('tidy last always waits until no other rule applies anywhere', () => {
+    // It isn't ordered by its place in the list: moving it first changes
+    // nothing.
     const phases = simplifyPhases();
     const tidyLast = phases.findIndex((phase) => phase.name === 'tidy last');
     const tidyLastFirst = [
@@ -171,7 +208,7 @@ describe('phases', () => {
 
     const result = run(simplifyStrategy(tidyLastFirst), parse('(3)(3)'));
 
-    expect(result && print(result.node)).toEqual('3^{2}');
+    expect(result && print(result.node)).toEqual('9');
   });
 });
 
@@ -216,7 +253,7 @@ describe('guards', () => {
       noFractionFactor,
       [
         'multiply-fractions: \\frac{1}{3}xx^{2} -> \\frac{1xx^{2}}{3}',
-        'reduce-fraction: \\frac{1xx^{2}}{3} -> \\frac{xx^{2}}{3}',
+        'simplify-multiplication: 1xx^{2} -> xx^{2}',
         'multiply-powers: xx^{2} -> x^{1+2}',
         'evaluate-addition: 1+2 -> 3',
       ],

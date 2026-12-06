@@ -38,6 +38,11 @@ export type SimplifyPhase = {
   /** The group every rule of the phase belongs to. */
   readonly group: SimplifyGroup;
   readonly rules: readonly SimplifyRule[];
+  /**
+   * Whether the phase holds the deferred tidy rules, which `simplify` only
+   * tries once no other rule applies anywhere in the expression.
+   */
+  readonly deferred: boolean;
 };
 
 const isZero = (node: Node): boolean =>
@@ -195,15 +200,12 @@ export const blockingGuards = (
  *   become substeps of that step, so `2(x + 1) -> 2x + 2` shows `(2)(1) -> 2`
  *   inside the distribute step rather than as a step of its own.
  * - 'immediate': as its own step, as soon as it can. At each node it's tried
- *   before any other rule.
- * - 'deferred': as its own step, once nothing else can be done. At each node
- *   it's tried only when no expand or evaluate rule applies there, so `(3)(3)`
- *   is evaluated to `9` rather than written as `3^2`.
- *
- * `simplify` applies rules node by node, so "as soon as it can" and "once
- * nothing else can be done" are decided at each node. A strategy that takes
- * one step at a time over the whole expression decides them over the whole
- * expression instead.
+ *   before any other rule, and `simplify` searches the expression from the
+ *   bottom up after every step, so it tidies the first mess it finds.
+ * - 'deferred': as its own step, once nothing else can be done: only when no
+ *   other rule applies anywhere in the expression. So `(3)(3)` is evaluated
+ *   to `9` rather than written as `3^2`, and `(x + 1)(x + 3)` shows
+ *   `xx + 4x + 3` before `x^2 + 4x + 3`.
  */
 export type TidyTiming = 'attached' | 'immediate' | 'deferred';
 
@@ -216,18 +218,21 @@ export type TidyTimings = {
 };
 
 /**
- * The timings that reproduce what `simplify` has always done: `x + 0`, `1x`
- * and negative factors are tidied first, and repeated factors and powers of
- * one once the arithmetic is done. Tidying that's part of another step, such
- * as `(2)(1) -> 2` inside a distribute step, is done by those steps'
- * transforms themselves.
+ * The timings `simplify` uses: `x + 0`, `1x`, negative factors and powers of
+ * one are tidied first, and repeated factors once the arithmetic is done.
+ * Tidying that's part of another step, such as `(2)(1) -> 2` inside a
+ * distribute step, is done by those steps' transforms themselves.
+ *
+ * Powers of one are tidied first because the arithmetic rules can't evaluate
+ * a power: `3^1 + 12` would throw if `3^1` were still there when the sum is
+ * evaluated.
  */
 export const DEFAULT_TIDY_TIMINGS: TidyTimings = {
   rules: {
     'drop-add-identity': 'immediate',
     'simplify-mul': 'immediate',
     'mul-to-pow': 'deferred',
-    'remove-pow-one': 'deferred',
+    'remove-pow-one': 'immediate',
   },
 };
 
@@ -310,6 +315,7 @@ export const simplifyPhases = (
   PHASES.map(({ name, group, ids }) => ({
     name,
     group,
+    deferred: ids === 'deferred',
     rules:
       typeof ids === 'string'
         ? simplifyRules.filter(

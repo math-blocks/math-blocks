@@ -21,12 +21,12 @@ differently.
 | drop-add-identity | distribute | 1 | phase: tidy first | `0-(2x+5)` at `0-(2x+5)`: `-2x-5` vs. `-2x-5` |
 | drop-add-identity | collect-like-terms | 1 | phase: tidy first | `-(0-y--10)` at `0-y--10`: `y-10` vs. `-10+y` |
 | drop-add-identity | add-neg-to-sub | 1 | phase: tidy first | `--(-0+-9)` at `-0+-9`: `---9` vs. `--(-9)` |
-| simplify-div-by-frac | distribute-div | 2 | guard on distribute-div: denominator-not-fraction | `11-\frac{6+x}{\frac{\frac{8}{x}}{x}}` at `\frac{6+x}{\frac{\frac{8}{x}}{x}}`: `11-\frac{3x^{2}}{4}-\frac{x^{3}}{8}` vs. `11-\frac{(6x)(x)}{8}-\frac{x^{3}}{8}` |
-| simplify-mul | eval-mul | 2 | phase: tidy first | `\frac{1}{12*1*y}` at `12*1*y`: `\frac{1}{12*y}` vs. `\frac{1}{12y}` |
+| simplify-div-by-frac | distribute-div | 1 | guard on distribute-div: denominator-not-fraction | `-\frac{12-\frac{2}{11}+x*11}{\frac{10}{x}}` at `\frac{12-\frac{2}{11}+x*11}{\frac{10}{x}}`: `-\frac{13x}{11}-\frac{11x^{2}}{10}` vs. `-\frac{13x}{11}-\frac{(x*11)(x)}{10}` |
+| simplify-mul | eval-mul | 1 | phase: tidy first | `\frac{1}{12*1*y}` at `12*1*y`: `\frac{1}{12*y}` vs. `\frac{1}{12y}` |
 | simplify-mul | mul-fraction | 10 | phase: tidy first | `(\frac{1}{x})(-\frac{y}{1})` at `(\frac{1}{x})(-\frac{y}{1})`: `-\frac{y}{x}` vs. `\frac{-y}{x}` |
 | distribute-div | reduce-fraction | 2 | phase: expand | `(\frac{4-\frac{12}{11}+3-x}{-12})^{0}` at `\frac{4-\frac{12}{11}+3-x}{-12}`: `(-\frac{65}{132}+\frac{x}{12})^{0}` vs. `(-0.49(24)+\frac{x}{12})^{0}` |
 | collect-like-terms | eval-add | 22 | guard on eval-add: only-number-terms | `6+4+x` at `6+4+x`: `10+x` vs. `x+10` |
-| eval-mul | mul-fraction | 2 | guard on mul-fraction: fewer-than-two-number-factors | `x^{1}*10*\frac{5}{\frac{2}{12}}` at `x^{1}*10*\frac{5}{\frac{2}{12}}`: `300x` vs. `(6)(50x)` |
+| eval-mul | mul-fraction | 2 | guard on mul-fraction: fewer-than-two-number-factors | `x^{1}*10*\frac{5}{\frac{2}{12}}` at `x^{1}*10*\frac{5}{\frac{2}{12}}`: `300x` vs. `(50x)(6)` |
 | eval-mul | mul-to-pow | 3 | phase: evaluate | `(3)(3)` at `(3)(3)`: `9` vs. `3^{2}` |
 | eval-mul | multiply-powers | 3 | guard on multiply-powers: fewer-than-two-number-factors, no-repeated-factor | `(3)(3)` at `(3)(3)`: `9` vs. `3^{2}` |
 | eval-add | add-neg-to-sub | 2 | guard on eval-add: only-number-terms<br>phase: evaluate | `--(-0+-9)` at `-0+-9`: `---9` vs. `--(-9)` |

@@ -41,7 +41,7 @@ describe('the solve budget', () => {
     expect(
       solveProblem(
         { type: 'SimplifyExpression', expression: parse(input) },
-        { limits: { size: 2_000 } },
+        { limits: { size: 2_000, time: 10_000 } },
       ),
     ).toEqual({ kind: 'gave-up', reason: 'steps' });
   });

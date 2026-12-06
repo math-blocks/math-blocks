@@ -128,6 +128,11 @@ export const withBudget = <T>(
 };
 
 /**
+ * @returns Whether a solve with a budget is running.
+ */
+export const hasActiveBudget = (): boolean => active !== undefined;
+
+/**
  * Counts one rewrite step against the active budget. Does nothing when no
  * budget is active.
  *

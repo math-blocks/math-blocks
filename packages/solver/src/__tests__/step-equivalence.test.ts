@@ -49,11 +49,7 @@ const KNOWN_WRONG: ReadonlySet<string> = new Set([
   'randomEquation(129): SolveLinearRelation for x',
   'randomEquation(149): SolveLinearRelation for x',
   'randomExpression(231): SimplifyExpression',
-  'randomExpression(275): SimplifyExpression',
   'randomExpression(282): SimplifyExpression',
-
-  // TODO(#1251): reduce-fraction flips the sign of a fraction repeatedly.
-  'randomExpression(136): SimplifyExpression',
 
   // TODO(#1252): distributing a fraction writes a repeating decimal.
   'randomEquation(56): SolveLinearRelation for x',
@@ -77,6 +73,15 @@ const KNOWN_ERRORS: readonly RegExp[] = [
   // TODO(#1250): dividing by zero throws.
   /Division by Zero/,
 ];
+
+/**
+ * Cases the solver is known to give up on because its rules loop, so the
+ * solve runs until the budget is spent.  Any other give-up fails the test.
+ */
+const KNOWN_GAVE_UP: ReadonlySet<string> = new Set([
+  // TODO(#1251): reduce-fraction flips the sign of a fraction repeatedly.
+  'randomExpression(136): SimplifyExpression',
+]);
 
 const RELATIONS = [
   'Equals',
@@ -197,7 +202,10 @@ test('every step keeps the meaning of what it rewrites', { timeout }, () => {
       ran.add(label);
       if (!steps) {
         const message = String(error);
-        if (KNOWN_ERRORS.some((re) => re.test(message))) {
+        if (
+          KNOWN_ERRORS.some((re) => re.test(message)) ||
+          (KNOWN_GAVE_UP.has(label) && message.includes('gave up'))
+        ) {
           knownErrors++;
         } else {
           unexpectedErrors.push(`${label}: ${message}`);

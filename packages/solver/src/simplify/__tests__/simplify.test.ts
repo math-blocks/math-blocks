@@ -199,7 +199,7 @@ describe('simplify', () => {
       expect(step.substeps.map((substep) => substep.message)).toEqual([
         'collect like terms',
         'multiply fraction(s)',
-        'reduce fraction',
+        'simplify multiplication',
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{x}{6}"`);
     });
@@ -214,7 +214,7 @@ describe('simplify', () => {
         'reduce fraction',
         'collect like terms',
         'multiply fraction(s)',
-        'reduce fraction',
+        'simplify multiplication',
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{x}{6}"`);
     });
@@ -229,7 +229,7 @@ describe('simplify', () => {
         'reduce fraction',
         'collect like terms',
         'multiply fraction(s)',
-        'reduce fraction',
+        'simplify multiplication',
       ]);
       expect(print(result.after)).toMatchInlineSnapshot(`"-\\frac{x}{6}"`);
 
@@ -248,7 +248,7 @@ describe('simplify', () => {
           "\\frac{x}{-2} => -\\frac{x}{2}",
           "-\\frac{x}{2}+\\frac{x}{3} => -\\frac{1}{6}x",
           "\\frac{1}{6}x => \\frac{1x}{6}",
-          "\\frac{1x}{6} => \\frac{x}{6}",
+          "1x => x",
         ]
       `);
     });
