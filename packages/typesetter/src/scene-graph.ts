@@ -261,7 +261,11 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   // How far a cancel line reaches past the top and bottom of what it
   // strikes out.
   const cancelOvershoot = 0.06 * fontSize;
-  const digitHeight = Layout.getDigitMetrics(font).top * fontSize + stroke / 2;
+  // Only rows with cancel lines need it, so it's looked up the first time
+  // one is drawn.
+  let digitHeight: number | undefined;
+  const getDigitHeight = (): number =>
+    (digitHeight ??= Layout.getDigitMetrics(font).top * fontSize + stroke / 2);
 
   const debugStyle = {
     fill: 'none',
@@ -378,7 +382,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
         // little more at each end. It crosses the glyphs without reaching a
         // fraction bar or the row above or below.
         const yMin =
-          -Math.max(Layout.getHeight(node), digitHeight) - cancelOvershoot;
+          -Math.max(Layout.getHeight(node), getDigitHeight()) - cancelOvershoot;
         const yMax = Layout.getDepth(node) + cancelOvershoot;
 
         if (!cancelRegion) {
