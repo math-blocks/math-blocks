@@ -18,6 +18,21 @@ const collectLikeTerms = (node: Semantic.types.Node): DraftStep => {
 };
 
 describe('collect like terms', () => {
+  test('computes a numeric coefficient that isn’t a sum', () => {
+    const ast = parse('(2·3)x + y + y');
+
+    const step = collectLikeTerms(ast);
+
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+      [
+        "(2*3)(x)+y+y",
+        "(2*3)(x)+1y+1y - write the coefficients",
+        "(2*3)(x)+(1+1)y - factor variable part of like terms",
+        "6x+2y - compute new coefficients",
+      ]
+    `);
+  });
+
   test('2x + 3x -> 5x', () => {
     const ast = parse('2x + 3x');
 
