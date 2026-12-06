@@ -96,6 +96,7 @@ const checkTime = (budget: Budget): void => {
  *
  * If a budget is already active, `solve` shares it instead of getting its
  * own, so one budget bounds a whole solve however its parts call each other.
+ * `limits` is then ignored.
  *
  * @param limits Overrides for some or all of `DEFAULT_SOLVE_LIMITS`.
  * @param solve The solve to run.

@@ -386,7 +386,6 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.QuotientRule, 'quotient rule', TNode>
   | StepType<StepKind.ChainRule, 'chain rule', TNode>;
 
-// TODO: update to support multiple parts
 /**
  * Options for a solve: `simplify`, `solveLinear`, `solveQuadratic` or
  * `solveProblem`.
@@ -396,10 +395,15 @@ export type SolveOptions = {
    * Overrides for some or all of the limits on how much work the solve may
    * do. When it reaches one, it stops and returns a `GaveUp` result instead
    * of its steps. The defaults are `DEFAULT_SOLVE_LIMITS`.
+   *
+   * Only the outermost solve's limits count: a solve called from inside
+   * another one, such as a transform calling `simplify`, shares the outer
+   * solve's budget and ignores its own `limits`.
    */
   readonly limits?: Partial<SolveLimits>;
 };
 
+// TODO: update to support multiple parts
 export type Solution<T extends Semantic.types.Node = Semantic.types.Node> = {
   readonly steps: readonly Step[];
   readonly answer: T;
