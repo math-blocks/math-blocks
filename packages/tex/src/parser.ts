@@ -325,6 +325,9 @@ class Parser {
       case 'cancel':
       case 'bcancel':
       case 'xcancel': {
+        // TODO(#1307): `\\cancel` strikes with a slash, `\\bcancel` with a
+        // backslash and `\\xcancel` with both, an X.  The editor draws only the
+        // slash, so all three are read as `\\cancel` for now.
         const arg = this.parseNode();
         return withStyle(arg, { cancel: getId() });
       }
