@@ -3,7 +3,7 @@ import type { Mutable } from 'utility-types';
 
 import { simplifyMul } from '../util';
 
-import { cloneNode } from '../../links';
+import { cloneNode } from '../../node-utils';
 import { StepKind, type DraftStep, type NodeLink } from '../../types';
 
 const { NodeType } = Semantic;
