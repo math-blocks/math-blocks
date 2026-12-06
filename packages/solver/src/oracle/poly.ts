@@ -23,18 +23,34 @@ const trim = (coeffs: Rational[]): Poly => {
   return coeffs.slice(0, end);
 };
 
+/**
+ * @param value The constant.
+ * @returns The constant polynomial `value`, which is `[]` when `value` is 0.
+ */
 export const constant = (value: Rational): Poly => trim([value]);
 
 /** The polynomial `x`. */
 export const X: Poly = [Rational.ZERO, Rational.ONE];
 
+/**
+ * @param p The polynomial to test.
+ * @returns Whether `p` is the zero polynomial.
+ */
 export const isZero = (p: Poly): boolean => p.length === 0;
 
-/** The degree, with -1 for the zero polynomial. */
+/**
+ * @param p The polynomial.
+ * @returns The degree of `p`, or -1 for the zero polynomial.
+ */
 export const degree = (p: Poly): number => p.length - 1;
 
 const lead = (p: Poly): Rational => p[p.length - 1];
 
+/**
+ * @param a The first term.
+ * @param b The second term.
+ * @returns `a + b`.
+ */
 export const add = (a: Poly, b: Poly): Poly => {
   const result: Rational[] = [];
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
@@ -43,13 +59,32 @@ export const add = (a: Poly, b: Poly): Poly => {
   return trim(result);
 };
 
+/**
+ * @param p The polynomial to scale.
+ * @param k The factor to multiply every coefficient by.
+ * @returns `k * p`.
+ */
 export const scale = (p: Poly, k: Rational): Poly =>
   trim(p.map((c) => c.mul(k)));
 
+/**
+ * @param p The polynomial to negate.
+ * @returns `-p`.
+ */
 export const neg = (p: Poly): Poly => scale(p, Rational.ONE.neg());
 
+/**
+ * @param a The polynomial to subtract from.
+ * @param b The polynomial to subtract.
+ * @returns `a - b`.
+ */
 export const sub = (a: Poly, b: Poly): Poly => add(a, neg(b));
 
+/**
+ * @param a The first factor.
+ * @param b The second factor.
+ * @returns `a * b`.
+ */
 export const mul = (a: Poly, b: Poly): Poly => {
   if (isZero(a) || isZero(b)) {
     return [];
@@ -66,6 +101,11 @@ export const mul = (a: Poly, b: Poly): Poly => {
   return trim(result);
 };
 
+/**
+ * @param p The base.
+ * @param exp The exponent, a non-negative integer.
+ * @returns `p^exp`, which is 1 when `exp` is 0.
+ */
 export const pow = (p: Poly, exp: number): Poly => {
   let result = constant(Rational.ONE);
   for (let i = 0; i < exp; i++) {
@@ -74,7 +114,14 @@ export const pow = (p: Poly, exp: number): Poly => {
   return result;
 };
 
-/** Polynomial long division.  `b` must not be zero. */
+/**
+ * Polynomial long division.
+ *
+ * @param a The dividend.
+ * @param b The divisor.  It must not be zero.
+ * @returns The quotient `q` and remainder `r` with `a = q * b + r`, where
+ *   `r` has a lower degree than `b`.
+ */
 export const divmod = (
   a: Poly,
   b: Poly,
@@ -94,11 +141,20 @@ export const divmod = (
   return { quotient, remainder };
 };
 
-/** Scales `p` so that its leading coefficient is 1. */
+/**
+ * @param p The polynomial to scale.
+ * @returns `p` scaled so that its leading coefficient is 1, or `p` itself
+ *   when it's zero.
+ */
 export const monic = (p: Poly): Poly =>
   isZero(p) ? p : scale(p, Rational.ONE.div(lead(p)));
 
-/** The monic greatest common divisor. */
+/**
+ * @param a The first polynomial.
+ * @param b The second polynomial.
+ * @returns The monic greatest common divisor of `a` and `b`, e.g. `x - 1`
+ *   for `(x - 1)^2` and `(x - 1)(x + 3)`.
+ */
 export const gcd = (a: Poly, b: Poly): Poly => {
   while (!isZero(b)) {
     [a, b] = [b, divmod(a, b).remainder];
@@ -106,19 +162,26 @@ export const gcd = (a: Poly, b: Poly): Poly => {
   return monic(a);
 };
 
+/**
+ * @param p The polynomial to differentiate.
+ * @returns The derivative of `p`.
+ */
 export const derivative = (p: Poly): Poly =>
   trim(p.slice(1).map((c, i) => c.mul(Rational.of(i + 1))));
 
 /**
- * The monic polynomial with the same roots as `p`, each once.  `p` must not
- * be zero.
+ * @param p The polynomial.  It must not be zero.
+ * @returns The monic polynomial with the same roots as `p`, each once, e.g.
+ *   `(x - 1)(x + 2)` for `(x - 1)^2 (x + 2)`.
  */
 export const squareFree = (p: Poly): Poly =>
   monic(divmod(p, gcd(p, derivative(p))).quotient);
 
 /**
- * How many distinct real roots `p` has, counted with a Sturm sequence.  `p`
- * must not be zero.
+ * Counts real roots with a Sturm sequence, without finding them.
+ *
+ * @param p The polynomial.  It must not be zero.
+ * @returns How many distinct real roots `p` has, e.g. 2 for `x^2 - 2`.
  */
 export const countRealRoots = (p: Poly): number => {
   const sequence: Poly[] = [p, derivative(p)];
@@ -159,10 +222,7 @@ export type RationalFunction = {
 const MAX_EXPONENT = 12;
 
 /**
- * Converts `node` to a rational function of the variable `variable`, with
- * every other variable replaced by its value in `env`.  Throws
- * `UnsupportedError` for nodes it can't convert, and for a power whose
- * exponent isn't a constant integer.
+ * Converts an expression to a rational function of one variable.
  *
  * Coefficients are listed constant term first, as in `Poly`.  For example,
  * with `variable` `x` and `y = 3` in `env`, `1/x + y` becomes `(3x + 1) / x`,
@@ -174,6 +234,15 @@ const MAX_EXPONENT = 12;
  * undefined at 0:
  *
  *     { num: [0, 0, 1], den: [0, 1], undefinedAt: [[0, 1]] }
+ *
+ * @param node The expression to convert.
+ * @param variable The variable to keep.
+ * @param env A value for every other variable in `node`.
+ * @returns `node` as `num / den`, with the polynomials whose roots are
+ *   points where `node` is undefined.
+ * @throws UnsupportedError for nodes it can't convert, for a variable
+ *   missing from `env`, and for a power whose exponent isn't a constant
+ *   integer or is larger than 12.
  */
 export const toRationalFunction = (
   node: Semantic.types.Node,
