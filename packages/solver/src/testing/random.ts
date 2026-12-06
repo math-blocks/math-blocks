@@ -16,6 +16,7 @@ import type { TwoOrMore } from '@math-blocks/core';
 import { getNodes } from '../node-utils';
 import { mulberry32, type Rng } from '../oracle/prng';
 import { parse, print } from '../test-util';
+import { shrinkExpression } from './shrink-expression';
 
 const { builders } = Semantic;
 type Node = Semantic.types.Node;
@@ -320,11 +321,12 @@ export const printForFailure = (node: Node): string => {
  * Calls `check` with a random expression for each seed from `seeds(options)`.
  * If `check` throws, rethrows with the seed and the printed expression, so
  * that the case can be re-created with `randomExpression(seed, options)`.
+ * The message also gives the smallest expression that `shrinkExpression`
+ * finds that `check` still throws on, if it's smaller.
  *
- * @param options Which seeds to use, as for `seeds`, and the options for
- *   `randomExpression`.
- * @param check Gets each expression and its seed, and throws if the
- *   expression fails.
+ * @param options Which seeds to use, as for `seeds`, and the options for the
+ *   random expressions.
+ * @param check Throws if the expression fails the check.
  */
 export const forEachRandomExpression = (
   options: RunOptions,
@@ -336,8 +338,20 @@ export const forEachRandomExpression = (
       check(node, seed);
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
+      const shrunk = shrinkExpression(node, (candidate) => {
+        try {
+          check(candidate, seed);
+          return false;
+        } catch {
+          return true;
+        }
+      });
+      const smallest =
+        shrunk === node
+          ? ''
+          : `\nSmallest failing expression found: ${printForFailure(shrunk)}`;
       throw new Error(
-        `Failed for randomExpression(${seed}): ${printForFailure(node)}\n${message}`,
+        `Failed for randomExpression(${seed}): ${printForFailure(node)}${smallest}\n${message}`,
         { cause: e },
       );
     }

@@ -13,6 +13,7 @@ import type { Rule } from '../../rewrite/types';
 import { compareWeights, weight } from '../../rewrite/weight';
 import { inputsFromTests } from '../../testing/corpus';
 import { printForFailure, randomExpression, seeds } from '../../testing/random';
+import { shrinkExpression } from '../../testing/shrink-expression';
 import { parse } from '../../test-util';
 import { simplifyRules } from '../rules';
 
@@ -114,42 +115,86 @@ test('every rule has a purpose', () => {
   `);
 });
 
+/**
+ * Describes the first step that `rule` takes at a numeric node of `root`
+ * that makes it bigger, or returns `undefined` if there's none.
+ *
+ * @param rule The rule to apply.
+ * @param root The expression to apply it at every numeric node of.
+ * @param onError Gets each error the rule throws.  The rule is still
+ *   applied at the other nodes, so that every error is reported.
+ * @returns A description of the step, with the weights before and after.
+ */
+const growthIn = (
+  rule: Rule,
+  root: Node,
+  onError: (e: unknown) => void = () => {},
+): string | undefined => {
+  let example: string | undefined;
+  forEachNumericNode(root, (node, path) => {
+    try {
+      for (const step of rule.apply(node, { path })) {
+        if (
+          !example &&
+          compareWeights(weight(step.after), weight(step.before)) > 0
+        ) {
+          example = `${printForFailure(step.before)} (${weight(step.before).join(', ')}) -> ${printForFailure(step.after)} (${weight(step.after).join(', ')})`;
+          break;
+        }
+      }
+    } catch (e) {
+      onError(e);
+    }
+  });
+  return example;
+};
+
 test("rules tagged 'simplify' never make an expression bigger", () => {
   const rules: readonly Rule[] = simplifyRules.filter(
     (rule) => rule.purpose === 'simplify',
   );
   // The first example of each rule growing an expression.
-  const growth = new Map<string, string>();
+  const growth = new Map<
+    string,
+    { label: string; root: Node; example: string }
+  >();
   const unexpectedErrors: string[] = [];
 
   for (const { label, node: root } of cases()) {
-    forEachNumericNode(root, (node, path) => {
-      for (const rule of rules) {
-        try {
-          for (const step of rule.apply(node, { path })) {
-            if (
-              compareWeights(weight(step.after), weight(step.before)) > 0 &&
-              !growth.has(rule.id)
-            ) {
-              growth.set(
-                rule.id,
-                `${label}: ${printForFailure(step.before)} (${weight(step.before).join(', ')}) -> ${printForFailure(step.after)} (${weight(step.after).join(', ')})`,
-              );
-            }
-          }
-        } catch (e) {
-          if (!KNOWN_ERRORS.some((re) => re.test(String(e)))) {
-            unexpectedErrors.push(`${rule.id} on ${label}: ${String(e)}`);
-          }
+    for (const rule of rules) {
+      const example = growthIn(rule, root, (e) => {
+        if (!KNOWN_ERRORS.some((re) => re.test(String(e)))) {
+          unexpectedErrors.push(`${rule.id} on ${label}: ${String(e)}`);
         }
+      });
+      if (example && !growth.has(rule.id)) {
+        growth.set(rule.id, { label, root, example });
       }
-    });
+    }
   }
+
+  // Only new growth is shrunk, since shrinking applies the rule many times.
+  const describeSmallest = (id: string, root: Node): string => {
+    const rule = rules.find((r) => r.id === id);
+    if (!rule) {
+      return '';
+    }
+    const shrunk = shrinkExpression(
+      root,
+      (candidate) => growthIn(rule, candidate) !== undefined,
+    );
+    return shrunk === root
+      ? ''
+      : `\n  Smallest input found: ${printForFailure(shrunk)}: ${growthIn(rule, shrunk)}`;
+  };
 
   expect(
     [...growth.entries()]
       .filter(([id]) => !KNOWN_GROWTH.has(id))
-      .map(([id, example]) => `${id}: ${example}`),
+      .map(
+        ([id, { label, root, example }]) =>
+          `${id}: ${label}: ${example}${describeSmallest(id, root)}`,
+      ),
   ).toEqual([]);
   expect(unexpectedErrors).toEqual([]);
   expect([...KNOWN_GROWTH].filter((id) => !growth.has(id))).toEqual([]);

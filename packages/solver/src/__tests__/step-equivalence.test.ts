@@ -21,6 +21,7 @@ import { getNodes } from '../node-utils';
 import { areEquivalent, haveSameSolutions } from '../oracle/equivalence';
 import { harnessCases, solveCases, walkSteps } from '../testing/corpus';
 import { printForFailure } from '../testing/random';
+import { shrinkExpression } from '../testing/shrink-expression';
 import { StepKind, type Step } from '../types';
 
 type Node = Semantic.types.Node;
@@ -139,42 +140,84 @@ const check = (step: Step): Verdict => {
 // under coverage on CI, which is past Vitest's 5 s default.
 const timeout = 60_000;
 
+type WrongStep = {
+  /** The kinds of the step and the steps it's nested in, outermost first. */
+  readonly kinds: string;
+  readonly step: Step;
+};
+
+const describeWrongStep = ({ kinds, step }: WrongStep): string =>
+  `  ${kinds}\n    ${printForFailure(step.before)}  ->  ${printForFailure(step.after)}`;
+
+/** The wrong steps the solver takes on every problem `node` offers. */
+const wrongSteps = (node: Node): WrongStep[] => {
+  const wrong: WrongStep[] = [];
+  for (const { steps } of solveCases([{ label: '', node }])) {
+    walkSteps(steps ?? [], (step, parents) => {
+      if (check(step) === 'wrong') {
+        const kinds = [...parents, step].map((s) => s.kind).join(' > ');
+        wrong.push({ kinds, step });
+      }
+    });
+  }
+  return wrong;
+};
+
+const depth = ({ kinds }: WrongStep): number => kinds.split(' > ').length;
+
+/**
+ * Describes the smallest input `shrinkExpression` finds on which the solver
+ * still takes a wrong step of the same kind as the most deeply nested of
+ * `steps`.  That's the step that went wrong; the steps it's nested in are
+ * only wrong because it is.
+ */
+const describeSmallest = (node: Node, steps: readonly WrongStep[]): string => {
+  const deepest = steps.reduce((a, b) => (depth(b) > depth(a) ? b : a));
+  const kind = deepest.step.kind;
+  const hasSameKind = (candidate: Node): boolean =>
+    wrongSteps(candidate).some(({ step }) => step.kind === kind);
+  const shrunk = shrinkExpression(node, hasSameKind);
+  if (shrunk === node) {
+    return '';
+  }
+  const found = wrongSteps(shrunk).filter(({ step }) => step.kind === kind);
+  return `\n  Smallest input found with a wrong ${kind} step: ${printForFailure(shrunk)}\n${found.map(describeWrongStep).join('\n')}`;
+};
+
 test('every step keeps the meaning of what it rewrites', { timeout }, () => {
-  const wrong = new Map<string, string[]>();
+  const wrong = new Map<string, { node: Node; steps: WrongStep[] }>();
   const ran = new Set<string>();
   const unexpectedErrors: string[] = [];
   const unchecked = new Map<string, number>();
   let checked = 0;
   let knownErrors = 0;
 
-  for (const { label, steps, error } of solveCases(
-    harnessCases({ runs: 300 }),
-  )) {
-    ran.add(label);
-    if (!steps) {
-      const message = String(error);
-      if (KNOWN_ERRORS.some((re) => re.test(message))) {
-        knownErrors++;
-      } else {
-        unexpectedErrors.push(`${label}: ${message}`);
+  for (const testCase of harnessCases({ runs: 300 })) {
+    for (const { label, steps, error } of solveCases([testCase])) {
+      ran.add(label);
+      if (!steps) {
+        const message = String(error);
+        if (KNOWN_ERRORS.some((re) => re.test(message))) {
+          knownErrors++;
+        } else {
+          unexpectedErrors.push(`${label}: ${message}`);
+        }
+        continue;
       }
-      continue;
+      walkSteps(steps, (step, parents) => {
+        const verdict = check(step);
+        if (verdict === 'ok') {
+          checked++;
+        } else if (verdict === 'unchecked') {
+          unchecked.set(step.kind, (unchecked.get(step.kind) ?? 0) + 1);
+        } else {
+          const kinds = [...parents, step].map((s) => s.kind).join(' > ');
+          const entry = wrong.get(label) ?? { node: testCase.node, steps: [] };
+          entry.steps.push({ kinds, step });
+          wrong.set(label, entry);
+        }
+      });
     }
-    walkSteps(steps, (step, parents) => {
-      const verdict = check(step);
-      if (verdict === 'ok') {
-        checked++;
-      } else if (verdict === 'unchecked') {
-        unchecked.set(step.kind, (unchecked.get(step.kind) ?? 0) + 1);
-      } else {
-        const kinds = [...parents, step].map((s) => s.kind).join(' > ');
-        const details = wrong.get(label) ?? [];
-        details.push(
-          `  ${kinds}\n    ${printForFailure(step.before)}  ->  ${printForFailure(step.after)}`,
-        );
-        wrong.set(label, details);
-      }
-    });
   }
 
   const report = [...unchecked.entries()]
@@ -190,9 +233,13 @@ test('every step keeps the meaning of what it rewrites', { timeout }, () => {
     ].join('\n'),
   );
 
+  // Only new failures are shrunk, since shrinking takes many solver runs.
   const newlyWrong = [...wrong.entries()]
     .filter(([label]) => !KNOWN_WRONG.has(label))
-    .map(([label, details]) => `${label}\n${details.join('\n')}`);
+    .map(
+      ([label, { node, steps }]) =>
+        `${label}\n${steps.map(describeWrongStep).join('\n')}${describeSmallest(node, steps)}`,
+    );
   // Most steps can be checked.  If far fewer are, the oracle or the corpus
   // has broken, and the test would otherwise pass without checking much.
   expect(checked).toBeGreaterThan(

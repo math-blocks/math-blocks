@@ -24,6 +24,7 @@ import * as Semantic from '@math-blocks/semantic';
 import { inputsFromTests } from '../../testing/corpus';
 import { replaceNode, treeKey } from '../../testing/replace';
 import { printForFailure, randomExpression, seeds } from '../../testing/random';
+import { shrinkExpression } from '../../testing/shrink-expression';
 import { parse } from '../../test-util';
 import { StepKind, type DraftStep } from '../../types';
 import { simplify } from '../simplify';
@@ -113,6 +114,29 @@ const KNOWN_ERRORS: readonly RegExp[] = [
   /Division by Zero/,
 ];
 
+/**
+ * What kind of problem `problem` is: the start of its description, without
+ * the expressions, e.g. `came back to` or `stopped before it finished`.
+ */
+const problemKind = (problem: string): string =>
+  /^(stopped before it finished|rewrote the same node|came back to|step)/.exec(
+    problem,
+  )?.[1] ?? problem;
+
+/**
+ * Describes the smallest input `shrinkExpression` finds that still has a
+ * problem of the same kind as `first`.
+ */
+const describeSmallest = (node: Node, first: string): string => {
+  const kind = problemKind(first);
+  const sameKind = (candidate: Node): string[] =>
+    problems(candidate).filter((p) => problemKind(p) === kind);
+  const shrunk = shrinkExpression(node, (n) => sameKind(n).length > 0);
+  return shrunk === node
+    ? ''
+    : `\n  Smallest input found: ${printForFailure(shrunk)}\n    ${sameKind(shrunk).join('\n    ')}`;
+};
+
 test('simplify finishes without hitting a cap or repeating itself', () => {
   const cases: { label: string; node: Node }[] = [];
   for (const input of inputsFromTests()) {
@@ -129,7 +153,7 @@ test('simplify finishes without hitting a cap or repeating itself', () => {
     });
   }
 
-  const found = new Map<string, string[]>();
+  const found = new Map<string, { node: Node; problems: string[] }>();
   // Cases that finished with no problems.  A case that threw isn't one, so a
   // known case that starts throwing isn't mistaken for a fixed one.
   const passed = new Set<string>();
@@ -138,7 +162,7 @@ test('simplify finishes without hitting a cap or repeating itself', () => {
     try {
       const p = problems(node);
       if (p.length > 0) {
-        found.set(label, p);
+        found.set(label, { node, problems: p });
       } else {
         passed.add(label);
       }
@@ -152,7 +176,11 @@ test('simplify finishes without hitting a cap or repeating itself', () => {
   expect(
     [...found.entries()]
       .filter(([label]) => !KNOWN.has(label))
-      .map(([label, p]) => `${label}\n  ${p.join('\n  ')}`),
+      // Only new problems are shrunk, since shrinking runs simplify many times.
+      .map(
+        ([label, { node, problems: p }]) =>
+          `${label}\n  ${p.join('\n  ')}${describeSmallest(node, p[0])}`,
+      ),
   ).toEqual([]);
   expect(unexpectedErrors).toEqual([]);
   expect([...KNOWN].filter((label) => passed.has(label))).toEqual([]);

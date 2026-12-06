@@ -24,7 +24,7 @@ differently.
 | simplify-mul | eval-mul | 2 | `\frac{1}{12*1*y}` at `12*1*y`: `\frac{1}{12*y}` vs. `\frac{1}{12y}` |
 | simplify-mul | mul-fraction | 10 | `(\frac{1}{x})(-\frac{y}{1})` at `(\frac{1}{x})(-\frac{y}{1})`: `-\frac{y}{x}` vs. `\frac{-y}{x}` |
 | distribute-div | reduce-fraction | 2 | `(\frac{4-\frac{12}{11}+3-x}{-12})^{0}` at `\frac{4-\frac{12}{11}+3-x}{-12}`: `(-\frac{65}{132}+\frac{x}{12})^{0}` vs. `(-0.49(24)+\frac{x}{12})^{0}` |
-| collect-like-terms | eval-add | 21 | `6+4+x` at `6+4+x`: `10+x` vs. `x+10` |
+| collect-like-terms | eval-add | 22 | `6+4+x` at `6+4+x`: `10+x` vs. `x+10` |
 | eval-mul | mul-fraction | 2 | `x^{1}*10*\frac{5}{\frac{2}{12}}` at `x^{1}*10*\frac{5}{\frac{2}{12}}`: `300x` vs. `(6)(50x)` |
 | eval-mul | mul-to-pow | 3 | `(3)(3)` at `(3)(3)`: `9` vs. `3^{2}` |
 | eval-mul | multiply-powers | 3 | `(3)(3)` at `(3)(3)`: `9` vs. `3^{2}` |

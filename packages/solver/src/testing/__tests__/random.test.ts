@@ -132,7 +132,24 @@ describe('forEachRandomExpression', () => {
         }
       }),
     ).toThrow(
-      `Failed for randomExpression(7): ${print(randomExpression(7))}\nboom`,
+      `Failed for randomExpression(7): ${print(randomExpression(7))}\nSmallest failing expression found: 0\nboom`,
+    );
+  });
+
+  test('reports a smaller expression that still fails', () => {
+    const hasFraction = (node: Semantic.types.Node): boolean =>
+      getNodes(node).some((n) => n.type === 'Div');
+    const seed = seeds({ runs: 100 }).find((s) =>
+      hasFraction(randomExpression(s)),
+    );
+    expect(() =>
+      forEachRandomExpression({ runs: 1, seed }, (node) => {
+        if (hasFraction(node)) {
+          throw new Error('has a fraction');
+        }
+      }),
+    ).toThrow(
+      `Failed for randomExpression(${seed}): ${print(randomExpression(seed!))}\nSmallest failing expression found: \\frac{0}{0}\nhas a fraction`,
     );
   });
 });
