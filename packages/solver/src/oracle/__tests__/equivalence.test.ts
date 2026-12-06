@@ -48,6 +48,8 @@ describe('areEquivalent', () => {
     ['(x + 1)^{20}', '(x + 1)^{10} \\cdot (x + 1)^{10} + 1'],
     // Different values count first, even where the domains differ too.
     ['\\frac{x}{x}', '2'],
+    // Points where `nm` is too large an exponent to compute are skipped.
+    ['x^{-1 + n - m}', 'x^{nm}'],
   ])('%s != %s', (a, b) => {
     expect(areEquivalent(parse(a), parse(b))).toBe('not-equivalent');
   });

@@ -22,6 +22,7 @@
 import * as Semantic from '@math-blocks/semantic';
 
 import { inputsFromTests } from '../../testing/corpus';
+import { replaceNode, treeKey } from '../../testing/replace';
 import { printForFailure, randomExpression, seeds } from '../../testing/random';
 import { parse } from '../../test-util';
 import { StepKind, type DraftStep } from '../../types';
@@ -31,32 +32,6 @@ type Node = Semantic.types.Node;
 
 // The cap on retrying the rules at one node.
 const INNER_CAP = 10;
-
-/** A string that's the same for two trees that differ only in node ids. */
-const key = (node: Node): string =>
-  JSON.stringify(node, (k, value: unknown) =>
-    k === 'id' || k === 'loc' ? undefined : value,
-  );
-
-/**
- * Replaces the node with `step.before`'s id by `step.after`.  Unlike
- * `applyStep`, it never splices a sum into its parent sum, so a later step
- * whose `before` is that sum can still find it.
- * TODO(#1255): use `applyStep` once it handles this.
- */
-const replace = (root: Node, step: DraftStep): Node | undefined => {
-  let found = false;
-  const result = Semantic.util.traverse(root, {
-    exit: (n) => {
-      if (n.id === step.before.id) {
-        found = true;
-        return step.after;
-      }
-      return undefined;
-    },
-  });
-  return found ? result : undefined;
-};
 
 /** Returns a description of each problem with `simplify(node)`. */
 const problems = (
@@ -79,7 +54,10 @@ const problems = (
   const substeps: readonly DraftStep[] = step.substeps;
   let run = 1;
   for (let i = 1; i < substeps.length; i++) {
-    run = key(substeps[i].before) === key(substeps[i - 1].after) ? run + 1 : 1;
+    run =
+      treeKey(substeps[i].before) === treeKey(substeps[i - 1].after)
+        ? run + 1
+        : 1;
     if (run === INNER_CAP) {
       found.push(
         `rewrote the same node ${INNER_CAP} times in a row, ending with ${substeps[i].kind}: ${printForFailure(substeps[i].before)} -> ${printForFailure(substeps[i].after)}`,
@@ -88,10 +66,10 @@ const problems = (
     }
   }
 
-  const seen = new Map<string, number>([[key(node), 0]]);
+  const seen = new Map<string, number>([[treeKey(node), 0]]);
   let current = node;
   for (const [i, substep] of substeps.entries()) {
-    const next = replace(current, substep);
+    const next = replaceNode(current, substep);
     if (!next) {
       found.push(
         `step ${i + 1} (${substep.kind}) rewrites ${printForFailure(substep.before)}, which isn't in ${printForFailure(current)}`,
@@ -99,7 +77,7 @@ const problems = (
       break;
     }
     current = next;
-    const k = key(current);
+    const k = treeKey(current);
     const first = seen.get(k);
     if (first !== undefined) {
       found.push(
@@ -186,7 +164,7 @@ describe('the checks', () => {
   const fake =
     (done: Node, ...afters: Node[]) =>
     (node: Node): DraftStep | void => {
-      if (key(node) === key(done)) {
+      if (treeKey(node) === treeKey(done)) {
         return undefined;
       }
       let before = node;
