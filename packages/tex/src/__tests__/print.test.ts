@@ -465,3 +465,38 @@ describe('greek letters', () => {
     );
   });
 });
+
+describe('chars with several names', () => {
+  test.each([
+    ['∈', '\\in'],
+    ['∋', '\\ni'],
+    ['∌', '\\not\\ni'],
+    ['⊃', '\\supset'],
+    ['⊂', '\\subset'],
+    ['≠', '\\neq'],
+    ['ℂ', '\\mathbb{C}'],
+    ['ℍ', '\\mathbb{H}'],
+    ['ℕ', '\\mathbb{N}'],
+    ['ℙ', '\\mathbb{P}'],
+    ['ℚ', '\\mathbb{Q}'],
+    ['ℝ', '\\mathbb{R}'],
+    ['ℤ', '\\mathbb{Z}'],
+  ])('%s prints as the standard command %s and parses back', (value, tex) => {
+    const node = builders.row([builders.char(value)]);
+
+    expect(print(node)).toBe(tex);
+    expect(strip(parse(tex))).toEqual(strip(node));
+  });
+
+  test('a letter after \\not\\ni is separated from it', () => {
+    const node = builders.row([
+      builders.char('A'),
+      builders.char('∌'),
+      builders.char('x'),
+    ]);
+    const tex = print(node);
+
+    expect(tex).toBe('A\\not\\ni x');
+    expect(strip(parse(tex))).toEqual(strip(node));
+  });
+});
