@@ -273,9 +273,20 @@ const parseListOperator = (
 };
 
 /**
- * Parses a sum or product, e.g. `\sum_{i=0}^{n} i`, whose operator and
- * limits have already been consumed.  The lower limit must be of the form
- * `i=…`, where `i` is the bound variable.
+ * Parses a sum or product whose operator and limits have already been
+ * consumed.  Which form it is depends on its limits:
+ *
+ * - `\sum_{i=1}^{n} a_i`: a lower limit of the form `i=…` and an upper
+ *   limit give the bound variable and its range.
+ * - `\sum_i a_i`: a lone variable as the lower limit is the bound variable,
+ *   with its range implied.
+ * - `\sum_{x \in S} x`, `\sum_{i<j} a_i a_j`: any other lower limit, without
+ *   an upper one, is a condition.  That includes `\sum_{i=1} i`, a lower bound
+ *   with no upper one, whose condition is `i = 1`.
+ * - `\sum x`: no limits at all, e.g. the sum over all data values in
+ *   statistics.
+ *
+ * An upper limit needs a lower limit of the form `i=…`.
  */
 const parseBigOperator = (
   parser: EditorParser,
@@ -285,32 +296,50 @@ const parseBigOperator = (
   loc: SourceLocation,
 ): Semantic.types.Node => {
   const symbol = kind === TokenKind.SummationOperator ? '\u2211' : '\u220F';
-  if (
-    !lower ||
-    !upper ||
-    lower.children.length === 0 ||
-    upper.children.length === 0
-  ) {
-    throw new Error(`'${symbol}' needs a lower and an upper limit`);
-  }
-  const lowerNode = editorParser.parse(lower.children);
-  if (
-    lowerNode.type !== Semantic.NodeType.Equals ||
-    lowerNode.args.length !== 2 ||
-    lowerNode.args[0].type !== Semantic.NodeType.Identifier
-  ) {
-    throw new Error(
-      `The lower limit of '${symbol}' must be of the form 'i=…', where 'i' is a variable`,
-    );
-  }
-  const [bvar, start] = lowerNode.args;
-  const end = editorParser.parse(upper.children);
-  const arg = parseBigOperatorArg(parser, symbol);
   const builder =
     kind === TokenKind.SummationOperator
       ? Semantic.builders.sum
       : Semantic.builders.product;
-  return builder(arg, bvar, start, end, locFromRange(loc, arg.loc));
+  const lowerNode =
+    lower && lower.children.length > 0
+      ? editorParser.parse(lower.children)
+      : undefined;
+  const upperNode =
+    upper && upper.children.length > 0
+      ? editorParser.parse(upper.children)
+      : undefined;
+
+  if (upperNode) {
+    if (
+      lowerNode?.type !== Semantic.NodeType.Equals ||
+      lowerNode.args.length !== 2 ||
+      lowerNode.args[0].type !== Semantic.NodeType.Identifier
+    ) {
+      throw new Error(
+        `The lower limit of '${symbol}' must be of the form 'i=…', where 'i' is a variable`,
+      );
+    }
+    const [bvar, start] = lowerNode.args;
+    const arg = parseBigOperatorArg(parser, symbol);
+    return builder(
+      arg,
+      bvar,
+      start,
+      upperNode,
+      undefined,
+      locFromRange(loc, arg.loc),
+    );
+  }
+
+  const arg = parseBigOperatorArg(parser, symbol);
+  const range = locFromRange(loc, arg.loc);
+  if (!lowerNode) {
+    return builder(arg, undefined, undefined, undefined, undefined, range);
+  }
+  if (lowerNode.type === Semantic.NodeType.Identifier) {
+    return builder(arg, lowerNode, undefined, undefined, undefined, range);
+  }
+  return builder(arg, undefined, undefined, undefined, lowerNode, range);
 };
 
 /**

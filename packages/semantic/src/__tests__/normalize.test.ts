@@ -403,6 +403,24 @@ describe('normalize node types', () => {
     });
   });
 
+  describe('sums and products', () => {
+    test.each([
+      ['sum', 'Sum'],
+      ['product', 'Product'],
+    ] as const)('%s prints only the parts it has', (name, type) => {
+      const build = builders[name];
+      expect(print(build(x, x, one, n))).toEqual(
+        `(${type} x :bvar x :lower 1 :upper n)`,
+      );
+      expect(print(build(x))).toEqual(`(${type} x)`);
+      expect(print(build(x, x))).toEqual(`(${type} x :bvar x)`);
+      const cond = builders.in(x, builders.reals());
+      expect(print(build(x, undefined, undefined, undefined, cond))).toEqual(
+        `(${type} x :condition (ElementOf x Reals))`,
+      );
+    });
+  });
+
   test('indefinite integral', () => {
     expect(print(builders.integral(builders.pow(x, one), x))).toEqual(
       '(Integral (Power :base x :exp 1) :bvar x)',

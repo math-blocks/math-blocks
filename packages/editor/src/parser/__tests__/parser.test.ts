@@ -1325,25 +1325,47 @@ describe('EditorParser', () => {
           [char('2'), char('∑'), subsup(lower, upper), char('i')],
           b.mul([num('2'), b.sum(i, i, num('1'), n)], true),
         ],
+        ['no limits', [char('∑'), char('i')], b.sum(i)],
+        [
+          'empty limits, as the editor creates them',
+          [limits(char('∑'), [], []), char('i')],
+          b.sum(i),
+        ],
+        [
+          'a lone variable as the lower limit is the bound variable',
+          [limits(char('∑'), [char('i')], []), char('a'), subsup([char('i')])],
+          b.sum(b.identifier('a', i), i),
+        ],
+        [
+          'a lone variable in a subsup after the ∏ char',
+          [char('∏'), subsup([char('i')]), char('i')],
+          b.product(i, i),
+        ],
+        [
+          'any other lower limit is a condition',
+          [limits(char('∑'), util.row('i<j').children, []), char('i')],
+          b.sum(
+            i,
+            undefined,
+            undefined,
+            undefined,
+            b.lt([i, b.identifier('j')]),
+          ),
+        ],
+        [
+          'a lower bound without an upper one is a condition',
+          [char('∏'), subsup(lower), char('i')],
+          b.product(i, undefined, undefined, undefined, b.eq([i, num('1')])),
+        ],
       ])('%s', (_, children, expected) => {
         expect(strip(parser.parse(row(children)))).toEqual(strip(expected));
       });
 
       test.each([
         [
-          'no limits',
-          [char('∑'), char('i')],
-          "'∑' needs a lower and an upper limit",
-        ],
-        [
-          'empty limits, as the editor creates them',
-          [limits(char('∑'), [], []), char('i')],
-          "'∑' needs a lower and an upper limit",
-        ],
-        [
-          'no upper limit',
-          [char('∏'), subsup(lower), char('i')],
-          "'∏' needs a lower and an upper limit",
+          'an upper limit without a lower one',
+          [limits(char('∑'), [], upper), char('i')],
+          "The lower limit of '∑' must be of the form 'i=…', where 'i' is a variable",
         ],
         [
           'a lower limit without a variable',
