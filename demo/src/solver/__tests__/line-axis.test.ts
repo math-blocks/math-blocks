@@ -7,7 +7,8 @@ import * as Tex from '@math-blocks/tex';
 import { getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
 
-import { measureRowAxis, measureRowWidth } from '../line-axis';
+import { measureRowAxis } from '../line-axis';
+import type { RowAxis } from '../line-axis';
 
 let fontData: FontData;
 
@@ -18,7 +19,7 @@ beforeAll(async () => {
 });
 
 // Measures an equation on each side of the middle of its `=`.
-const measure = (tex: string): { left: number; right: number } => {
+const measure = (tex: string): RowAxis => {
   const row = Tex.parse(tex);
   const equals = row.children.find(
     (child) => child.type === 'char' && child.value === '=',
@@ -47,11 +48,14 @@ describe('measureRowAxis', () => {
     expect(tall.left).toBeCloseTo(flat.left);
   });
 
-  test('left and right add up to the width of the row', () => {
-    const row = Tex.parse('x=2+\\frac{1}{3}');
-    const { left, right } = measure('x=2+\\frac{1}{3}');
+  test('measures the part after the relation symbol and its space', () => {
+    const short = measure('x=2+\\frac{1}{3}');
+    const long = measure('2x+3=2+\\frac{1}{3}');
 
-    expect(left + right).toBeCloseTo(measureRowWidth(row, fontData, 24));
+    expect(long.after).toBeCloseTo(short.after);
+    // From the middle of the `=` to the end of the space after it.
+    expect(short.right - short.after).toBeGreaterThan(0);
+    expect(short.right - short.after).toBeLessThan(short.left);
   });
 
   test('fails when the row doesn’t draw the anchor', () => {

@@ -5,7 +5,7 @@ import * as Editor from '@math-blocks/editor';
 import * as Semantic from '@math-blocks/semantic';
 import { FontDataContext, MathRenderer } from '@math-blocks/react';
 
-import { measureRowAxis, measureRowWidth } from './line-axis';
+import { measureRowAxis } from './line-axis';
 import { printLine } from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
 import { describeStepOnSide } from './step-description';
@@ -72,10 +72,12 @@ const LineMath = ({
     if (!first) {
       return { row: continued, axis: continuedAxis };
     }
-    const width = measureRowWidth(expression, fontData, fontSize);
     return {
       row: expression,
-      axis: { left: width - continuedAxis.right, right: continuedAxis.right },
+      axis: {
+        ...continuedAxis,
+        left: continuedAxis.after - continuedAxis.right,
+      },
     };
   }, [node, first, fontData, fontSize]);
 
