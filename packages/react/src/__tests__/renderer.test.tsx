@@ -1693,3 +1693,71 @@ describe('formula specimens', () => {
     },
   );
 });
+
+// max and min as the editor inserts them: their letters, which the typesetter
+// sets upright with space around them, followed by their arguments in parens,
+// on their own, or after a subscript holding a condition.
+describe('max and min', () => {
+  beforeEach(() => {
+    // Mock getId() so that we can have stable ids between tests.
+    let i = 0;
+    vi.spyOn(Core, 'getId').mockImplementation(() => {
+      return i++;
+    });
+  });
+
+  const letters = (text: string): Editor.types.CharNode[] =>
+    [...text].map((c) => glyph(c));
+  const parens = (text: string): Editor.types.CharNode =>
+    Editor.builders.delimited(letters(text), glyph('('), glyph(')'));
+
+  test.each([
+    ['list of arguments', () => row([...letters('max'), parens('a,b,c')])],
+    [
+      'single argument',
+      () => row([...letters('min'), glyph('S'), glyph('+'), glyph('1')]),
+    ],
+    [
+      'difference with a power',
+      () =>
+        row([
+          ...letters('max'),
+          parens('a,x'),
+          subsup(undefined, [glyph('2')]),
+          glyph('−'),
+          ...letters('min'),
+          parens('a,x'),
+        ]),
+    ],
+    [
+      'condition in a subscript',
+      () =>
+        row([
+          ...letters('max'),
+          subsup(letters('x∈S')),
+          glyph('x'),
+          subsup(undefined, [glyph('2')]),
+        ]),
+    ],
+    [
+      'nested',
+      () =>
+        row([
+          glyph('2'),
+          ...letters('max'),
+          Editor.builders.delimited(
+            [...letters('min'), parens('a,x'), glyph(','), glyph('y')],
+            glyph('('),
+            glyph(')'),
+          ),
+        ]),
+    ],
+  ])('%s (static)', async (_name, node) => {
+    const fontData = await stixFontLoader();
+    expect(
+      <FontDataContext.Provider value={fontData}>
+        <MathRenderer row={node()} fontSize={60} />
+      </FontDataContext.Provider>,
+    ).toMatchSVGSnapshot();
+  });
+});
