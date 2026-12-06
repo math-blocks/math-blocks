@@ -9,11 +9,16 @@ import {
 import * as P from '../poly';
 import { Rational } from '../rational';
 
+/**
+ * Builds a polynomial from its coefficients, constant term first, as `Poly`
+ * stores them: `poly(-1, 0, 1)` is `x^2 - 1`, and `poly(2, 1)` is `x + 2`.
+ */
 const poly = (...coeffs: number[]): P.Poly =>
   P.add(
     [],
     coeffs.map((c) => Rational.of(c)),
   );
+/** Prints the coefficients in the same order, e.g. `-1 0 1` for `x^2 - 1`. */
 const str = (p: P.Poly): string => p.map(String).join(' ');
 
 describe('Rational', () => {
