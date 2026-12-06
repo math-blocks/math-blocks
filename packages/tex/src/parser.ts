@@ -213,6 +213,27 @@ class Parser {
           radicand.type === 'row' ? radicand.children : [radicand],
         );
       }
+      case 'mathbb': {
+        // Double-struck letters, e.g. `\\mathbb{R}` for the reals.  A letter
+        // that the editor has no double-struck char for is kept as it is.
+        const arg = this.parseNode();
+        const chars = (arg.type === 'row' ? arg.children : [arg]).map((node) =>
+          node.type === 'char' && node.value in DOUBLE_STRUCK
+            ? builders.char(DOUBLE_STRUCK[node.value])
+            : node,
+        );
+        return chars.length === 1 ? chars[0] : builders.row(chars);
+      }
+      case 'not': {
+        // A negated relation, e.g. `\\not\\ni` for ∌ or `\\not=` for ≠.
+        const relation = this.parseNode();
+        const negated =
+          relation.type === 'char' ? NEGATIONS[relation.value] : undefined;
+        if (!negated) {
+          throw new Error("\\not isn't followed by a relation it can negate");
+        }
+        return builders.char(negated);
+      }
       case 'left': {
         // TODO: check if it's a valid delimiter
         const leftDelim = this.parseDelimiter();
@@ -454,6 +475,32 @@ class Parser {
     return [builders.row(nodes), undefined];
   }
 }
+
+// The double-struck chars that `\\mathbb` gives for each letter.
+const DOUBLE_STRUCK: Record<string, string> = {
+  C: '\u2102', // C → ℂ
+  H: '\u210d', // H → ℍ
+  N: '\u2115', // N → ℕ
+  P: '\u2119', // P → ℙ
+  Q: '\u211a', // Q → ℚ
+  R: '\u211d', // R → ℝ
+  Z: '\u2124', // Z → ℤ
+};
+
+// The negated relation that `\\not` gives for each relation.
+const NEGATIONS: Record<string, string> = {
+  '=': '\u2260', // = → ≠
+  '<': '\u226e', // < → ≮
+  '>': '\u226f', // > → ≯
+  '\u2264': '\u2270', // ≤ → ≰
+  '\u2265': '\u2271', // ≥ → ≱
+  '\u2208': '\u2209', // ∈ → ∉
+  '\u220b': '\u220c', // ∋ → ∌
+  '\u2282': '\u2284', // ⊂ → ⊄
+  '\u2283': '\u2285', // ⊃ → ⊅
+  '\u2286': '\u2288', // ⊆ → ⊈
+  '\u2287': '\u2289', // ⊇ → ⊉
+};
 
 // The commands for big operators, which become a 'limits' node with the
 // limits written after them.  The editor inserts the same node for them.

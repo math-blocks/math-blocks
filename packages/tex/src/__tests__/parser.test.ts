@@ -662,3 +662,28 @@ describe('Parser', () => {
     ).toBe(true);
   });
 });
+
+describe('\\mathbb and \\not', () => {
+  const chars = (row: types.CharRow): string[] =>
+    row.children.map((node) => (node.type === 'char' ? node.value : node.type));
+
+  test.each([
+    ['\\mathbb{R}', ['ℝ']],
+    ['\\mathbb R', ['ℝ']],
+    ['x\\in\\mathbb{Z}', ['x', '∈', 'ℤ']],
+    // There's no double-struck char for A, so it's kept as it is.
+    ['\\mathbb{A}', ['A']],
+    ['\\not\\in', ['∉']],
+    ['\\not\\ni', ['∌']],
+    ['a\\not=b', ['a', '≠', 'b']],
+    ['A\\not\\subset B', ['A', '⊄', 'B']],
+  ])('%s', (tex, expected) => {
+    expect(chars(parse(tex))).toEqual(expected);
+  });
+
+  test('\\not before something that is not a relation throws', () => {
+    expect(() => parse('\\not x')).toThrow(
+      "\\not isn't followed by a relation it can negate",
+    );
+  });
+});
