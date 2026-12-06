@@ -34,6 +34,7 @@ const numberRule = (
 ): Strategy => {
   const rule: Rule = {
     id,
+    purpose: 'transform',
     *apply(node) {
       for (const n of rewrite(valueOf(node))) {
         const step: DraftStep = {

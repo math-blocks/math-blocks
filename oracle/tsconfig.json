@@ -1,0 +1,13 @@
+{
+  "extends": "../packages/tsconfig-base.json",
+  "include": ["./**/*.ts"],
+  "compilerOptions": {
+    "rootDir": "..",
+    "composite": false,
+    "incremental": false,
+    "declaration": false,
+    "noEmit": true,
+    "lib": ["esnext"],
+    "types": ["vitest/globals", "node"],
+  },
+}
