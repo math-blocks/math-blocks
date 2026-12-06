@@ -298,13 +298,16 @@ describe('links in solutions', () => {
     `);
   });
 
-  it('links a distributed factor to each of its copies', () => {
-    const step = simplify(parse('2(x+y)'))!;
+  it('links a distributed factor to each copy, and each term to itself', () => {
+    // a(b+c) -> ab+ac: three groups, so three colours.
+    const step = simplify(parse('a(b+c)'))!;
 
-    expect(print(step.after)).toMatchInlineSnapshot(`"2x+2y"`);
+    expect(print(step.after)).toMatchInlineSnapshot(`"ab+ac"`);
     expect(printLinks(step)).toMatchInlineSnapshot(`
       [
-        "2 -> 2, 2",
+        "a -> a, a",
+        "b -> b",
+        "c -> c",
       ]
     `);
   });
