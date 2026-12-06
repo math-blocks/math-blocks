@@ -85,6 +85,28 @@ for (const [name, value] of Object.entries(macros)) {
   }
 }
 
+/**
+ * Prints a colour as the argument of `\\textcolor`.  A hex colour, e.g.
+ * `#ff0000`, is printed in xcolor's HTML model and an `rgb()` colour in its
+ * RGB model, since LaTeX reads neither form as a colour name.  Any other
+ * colour, such as `red`, is printed as its name.
+ */
+const printColor = (color: string): string => {
+  const hex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(color);
+  if (hex) {
+    const digits =
+      hex[1].length === 3
+        ? [...hex[1]].map((digit) => digit + digit).join('')
+        : hex[1];
+    return `[HTML]{${digits}}`;
+  }
+  const rgb = /^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/.exec(color);
+  if (rgb) {
+    return `[RGB]{${rgb[1]},${rgb[2]},${rgb[3]}}`;
+  }
+  return `{${color}}`;
+};
+
 // Maps each char to the name of the command that prints it.  When a char has
 // several names in `macros`, the last one wins.
 const invertedMacros: Record<string, string> = {};
@@ -136,6 +158,15 @@ const printTable = (
   return `\\left${left}\\begin{matrix}${body}\\end{matrix}\\right${right}`;
 };
 
+/**
+ * Whether a letter after `prev` needs a space before it.  A letter right after
+ * a command name would become part of the name, e.g. `\\gt` followed by `y`
+ * would be read as `\\gty`.  Callers pass the last child's TeX, not all of
+ * the row's so far, so that printing a row stays linear in its length.
+ */
+const needsSpace = (prev: string, next: string): boolean =>
+  /\\[a-zA-Z]+$/.test(prev) && /^[a-zA-Z]/.test(next);
+
 type Options = {
   // Use simple delimiters like (, ), [, ], {, }, etc.
   // This is primarily used it testing.
@@ -143,10 +174,10 @@ type Options = {
 };
 
 export const print = (node: types.CharNode, options: Options = {}): string => {
-  // A delimiter after `\\left` or `\\right`, e.g. `\\{` or `\\|` for a double
-  // bar.
+  // A delimiter after `\\left` or `\\right`, e.g. `\\{`, `\\|` for a double
+  // bar, or `.` for an empty one.
   const printDelimiter = (delim: types.CharAtom): string =>
-    delim.value === '\u2016' ? '\\|' : _print(delim);
+    delim.value === '\u2016' ? '\\|' : delim.value === '' ? '.' : _print(delim);
 
   const _print = (node: types.CharNode): string => {
     switch (node.type) {
@@ -162,6 +193,9 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         if (ESCAPED_CHARS.includes(node.value)) {
           return `\\${node.value}`;
         }
+        if (node.value === '\u2016') {
+          return '\\|';
+        }
         if (node.value in PRINT_AS) {
           return PRINT_AS[node.value];
         }
@@ -171,19 +205,36 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         return node.value;
       }
       case NodeType.Row: {
+        // Consecutive children with the same colour and cancel strike are
+        // printed as one group, e.g. `\\textcolor{red}{2x}` or `\\cancel{2}`.
+        type Run = { style: types.Style; tex: string; last: string };
+        const runs: Run[] = [];
+        for (const child of node.children) {
+          const run = runs[runs.length - 1];
+          const tex = _print(child);
+          if (
+            run &&
+            run.style.color === child.style.color &&
+            run.style.cancel === child.style.cancel
+          ) {
+            run.tex += (needsSpace(run.last, tex) ? ' ' : '') + tex;
+            run.last = tex;
+          } else {
+            runs.push({ style: child.style, tex, last: tex });
+          }
+        }
         let result = '';
         let prev = '';
-        for (const child of node.children) {
-          const str = _print(child);
-          // A letter right after a command name would become part of the
-          // name, e.g. `\gt` followed by `y` would be read as `\gty`.  Only
-          // the previous child's output is checked, so that this stays
-          // linear in the length of the row.
-          if (/\\[a-zA-Z]+$/.test(prev) && /^[a-zA-Z]/.test(str)) {
+        for (const { style, tex, last } of runs) {
+          let str = style.cancel !== undefined ? `\\cancel{${tex}}` : tex;
+          if (style.color) {
+            str = `\\textcolor${printColor(style.color)}{${str}}`;
+          }
+          if (needsSpace(prev, str)) {
             result += ' ';
           }
           result += str;
-          prev = str;
+          prev = str === tex ? last : str;
         }
         return result;
       }
@@ -195,7 +246,10 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
           ? _print(node.rightDelim)
           : `\\right${printDelimiter(node.rightDelim)}`;
         const inner = _print(node.children[0]);
-        return `${left}${inner}${right}`;
+        // A letter after a named delimiter, e.g. `\\langle`, would become part
+        // of its name.
+        const space = /\\[a-zA-Z]+$/.test(left) && /^[a-zA-Z]/.test(inner);
+        return `${left}${space ? ' ' : ''}${inner}${right}`;
       }
       case NodeType.Accent: {
         return `\\${node.accent}{${_print(node.children[0])}}`;
