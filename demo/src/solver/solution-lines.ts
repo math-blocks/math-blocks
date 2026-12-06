@@ -153,6 +153,8 @@ const buildSteps = (
   prefix: string,
   firstOffset = 0,
   numbers?: EquationNumbers,
+  show?: Solver.ShowSubsteps,
+  depth = 0,
 ): StepView[] => {
   const views: StepView[] = [];
   let current = start;
@@ -191,7 +193,20 @@ const buildSteps = (
       before,
       after,
       colours,
-      substeps: buildSteps(shown.substeps, before, num, offset + 1),
+      // `show` is asked about the step the view shows, not a wrapper around
+      // it like 'simplify the left hand side'.
+      substeps:
+        !show || show(shown, depth)
+          ? buildSteps(
+              shown.substeps,
+              before,
+              num,
+              offset + 1,
+              undefined,
+              show,
+              depth + 1,
+            )
+          : [],
       ...(section && { section }),
       ...(numbers && { inputs: numbers.inputs(step) }),
       ...(tag != null && { tag }),
@@ -254,10 +269,17 @@ export const numberEquations = (
  * 'solve system', its substeps are the numbered steps, since the step itself
  * is the whole problem. A system's equations are numbered (see
  * `numberEquations`).
+ *
+ * @param given The problem's expression, equation or system.
+ * @param steps The solution's steps.
+ * @param show Which steps' substeps to show, counting the numbered steps
+ *   as depth 0, as `Solver.collapseSubsteps` would. All of them when unset.
+ * @returns The lines of the view.
  */
 export const buildSolution = (
   given: Semantic.types.Node,
   steps: readonly Solver.Step[],
+  show?: Solver.ShowSubsteps,
 ): Solution => {
   if (steps.length === 1 && steps[0].substeps.length > 0) {
     const [root] = steps;
@@ -268,11 +290,15 @@ export const buildSolution = (
         : undefined;
     return {
       given,
-      steps: buildSteps(root.substeps, root.before, '', 0, numbers),
+      steps: buildSteps(root.substeps, root.before, '', 0, numbers, show),
       numbered: numbers != null,
     };
   }
-  return { given, steps: buildSteps(steps, given, ''), numbered: false };
+  return {
+    given,
+    steps: buildSteps(steps, given, '', 0, undefined, show),
+    numbered: false,
+  };
 };
 
 /**

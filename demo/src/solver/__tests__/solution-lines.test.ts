@@ -83,6 +83,36 @@ describe('buildSolution', () => {
     expect(solution.steps[0].substeps.every((view) => !view.inputs)).toBe(true);
   });
 
+  test('shows only the substeps `show` asks for, from the numbered steps down', () => {
+    const given = parse('2x + 3 = x − 4');
+    const result = solve({
+      type: 'SolveLinearRelation',
+      relation: given as Semantic.types.NumericRelation,
+      variable: Semantic.builders.identifier('x'),
+    });
+    const depth = (steps: readonly StepView[]): number =>
+      Math.max(0, ...steps.map((view) => 1 + depth(view.substeps)));
+
+    const full = buildSolution(given, result.steps);
+    const oneLevel = buildSolution(given, result.steps, Solver.byDepth(1));
+    const none = buildSolution(given, result.steps, Solver.byDepth(0));
+
+    expect(depth(full.steps)).toBeGreaterThan(2);
+    expect(depth(oneLevel.steps)).toEqual(2);
+    expect(depth(none.steps)).toEqual(1);
+    // Hiding substeps doesn't change the steps that are shown, including
+    // a step shown in place of a wrapper like 'simplify the left hand side',
+    // e.g. 1.2.1 'collect like terms (left)'.
+    const twoLevels = buildSolution(given, result.steps, Solver.byDepth(2));
+    expect(depth(twoLevels.steps)).toEqual(3);
+    expect(outline(twoLevels.steps)).toEqual(
+      outline(full.steps).filter((line) => !line.startsWith('      ')),
+    );
+    expect(outline(twoLevels.steps)).toContain(
+      '    1.2.1 collect-like-terms (left): 2x+3-3=x-4-3 -> 2x=x-4-3',
+    );
+  });
+
   test('a single equation has no numbers', () => {
     const given = parse('2x + 3 = x − 4');
     const result = solve({

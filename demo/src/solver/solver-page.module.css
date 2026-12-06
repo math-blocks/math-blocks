@@ -9,6 +9,12 @@
   gap: 16px;
 }
 
+.detail {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .collapseAll {
   background: none;
   border: 0;

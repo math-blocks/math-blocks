@@ -51,6 +51,28 @@ const examplesByTex = new Map(
   ]),
 );
 
+// How much detail the solution shows: which steps' substeps can be
+// expanded. The solver always gives every substep; these hide some of them.
+const DETAIL_LEVELS: readonly {
+  readonly label: string;
+  readonly show?: Solver.ShowSubsteps;
+}[] = [
+  { label: 'All substeps' },
+  { label: 'One level of substeps', show: Solver.byDepth(1) },
+  {
+    label: 'Hide arithmetic',
+    show: Solver.byCategory([
+      'like-terms',
+      'expand',
+      'inverse-operation',
+      'factor',
+      'derivative',
+      'strategy',
+    ]),
+  },
+  { label: 'No substeps', show: Solver.byDepth(0) },
+];
+
 // What a problem starts from, which the solution's first line shows.
 const problemNode = (problem: Solver.Problem): Semantic.types.Node => {
   switch (problem.type) {
@@ -70,13 +92,25 @@ const SolverPage: React.FunctionComponent = () => {
   const [editorRow, setEditorRow] = React.useState(initialInput);
   const [input, setInput] = React.useState(initialInput);
   const [answer, setAnswer] = React.useState<Editor.types.CharRow | null>(null);
-  const [solution, setSolution] = React.useState<Solution | null>(null);
+  // The problem and the steps that solve it, in full detail.
+  const [solved, setSolved] = React.useState<{
+    readonly given: Semantic.types.Node;
+    readonly steps: readonly Solver.Step[];
+  } | null>(null);
+  const [detail, setDetail] = React.useState(0);
   // The numbers of the steps whose substeps are showing.
   const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(
     () => new Set(),
   );
   const [error, setError] = React.useState<string | null>(null);
   const examplesMenuRef = React.useRef<ExamplesMenuHandle>(null);
+
+  const solution = React.useMemo<Solution | null>(
+    () =>
+      solved &&
+      buildSolution(solved.given, solved.steps, DETAIL_LEVELS[detail].show),
+    [solved, detail],
+  );
 
   const ast = React.useMemo(() => safeParse(input), [input]);
   const problemState = React.useMemo(() => getProblemState(ast), [ast]);
@@ -87,7 +121,7 @@ const SolverPage: React.FunctionComponent = () => {
 
   const showSteps = React.useCallback(
     (given: Semantic.types.Node, steps: readonly Solver.Step[]) => {
-      setSolution(buildSolution(given, steps));
+      setSolved({ given, steps });
       setExpanded(new Set());
     },
     [],
@@ -128,7 +162,7 @@ const SolverPage: React.FunctionComponent = () => {
         // Every example solves (examples.test.ts checks), but if one stops,
         // don't leave another problem's solution up.
         setAnswer(null);
-        setSolution(null);
+        setSolved(null);
         setError(null);
       }
     },
@@ -216,6 +250,22 @@ const SolverPage: React.FunctionComponent = () => {
                 <h3 id="solution-title" className={pageStyles.kicker}>
                   Solution
                 </h3>
+                <label className={styles.detail}>
+                  Detail{' '}
+                  <select
+                    value={detail}
+                    onChange={(event) => {
+                      setDetail(Number(event.target.value));
+                      setExpanded(new Set());
+                    }}
+                  >
+                    {DETAIL_LEVELS.map(({ label }, index) => (
+                      <option key={label} value={index}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 {/* Only one step is open at each level, so there's no
                     Expand all, only Collapse all once something is open. */}
                 {expanded.size > 0 && (

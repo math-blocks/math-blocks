@@ -3,6 +3,14 @@ export { solveProblem } from './solve-problem';
 export { getApplicableProblems } from './applicable-problems';
 
 export { applyStep, applySteps } from './apply';
+export {
+  byCategory,
+  byDepth,
+  byKind,
+  collapseSubsteps,
+  stepCategory,
+} from './collapse';
+export type { ShowSubsteps, StepCategory } from './collapse';
 export { NumberOfSolutions, SectionKind, StepKind } from './types';
 export type {
   EquationRef,
