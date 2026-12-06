@@ -9,6 +9,19 @@ import { MathStyle } from '@math-blocks/typesetter';
 import type { LinkColours, Side } from './solution-lines';
 import styles from './solution.module.css';
 
+/**
+ * A reference to a numbered equation of a system, e.g. (3), as a small chip.
+ */
+export const EquationNumber = ({
+  number,
+}: {
+  readonly number: number;
+}): React.ReactElement => (
+  <span className={styles.equationNumber} data-testid="equation-number">
+    ({number})
+  </span>
+);
+
 const InlineMath = ({
   node,
   color,
@@ -59,6 +72,24 @@ const evaluateAdditionText = (before: Semantic.types.Node): string => {
   return 'Add the numbers';
 };
 
+/**
+ * What a 'substitute' step replaces, e.g. "Replace x with 2 + y/3". The
+ * variable that's replaced is linked to the expression that replaces it, so
+ * both share the expression's colour.
+ */
+export const describeReplacement = (
+  step: Extract<Solver.Step, { kind: Solver.StepKind.Substitute }>,
+  colours: LinkColours = new Map(),
+): React.ReactNode => {
+  const color = colours.get(step.substitution.id);
+  return (
+    <>
+      Replace <InlineMath node={step.original} color={color} /> with{' '}
+      <InlineMath node={step.substitution} color={color} />
+    </>
+  );
+};
+
 const sideText = (side: Side): string =>
   side === 'left' ? 'the left' : 'the right';
 
@@ -73,6 +104,9 @@ export const describeStep = (
   // The colours of the parts the step changes, when they're showing, so that
   // a term the description names shares its part's colour.
   colours: LinkColours = new Map(),
+  // In a system, the numbers of the equations the step reads (see
+  // `StepView.inputs`), so that the description can refer to them.
+  inputs: readonly (number | null)[] = [],
 ): React.ReactNode => {
   switch (step.kind) {
     // simplify
@@ -199,15 +233,18 @@ export const describeStep = (
     case Solver.StepKind.SolveSystem:
       return 'Solve the system';
     case Solver.StepKind.Substitute: {
-      // The variable that's replaced is linked to the expression that
-      // replaces it, so both share the expression's colour.
-      const color = colours.get(step.substitution.id);
-      return (
-        <>
-          Replace <InlineMath node={step.original} color={color} /> with{' '}
-          <InlineMath node={step.substitution} color={color} />
-        </>
-      );
+      // Between numbered equations, the step names them, and
+      // `describeReplacement` says what's replaced.
+      const [into, from] = inputs;
+      if (into != null && from != null) {
+        return (
+          <>
+            Substitute <EquationNumber number={from} /> into{' '}
+            <EquationNumber number={into} />
+          </>
+        );
+      }
+      return describeReplacement(step, colours);
     }
 
     // differentiation
@@ -234,8 +271,9 @@ export const describeStepOnSide = (
   after: Semantic.types.Node,
   side?: Side,
   colours?: LinkColours,
+  inputs?: readonly (number | null)[],
 ): React.ReactNode => {
-  const description = describeStep(step, after, colours);
+  const description = describeStep(step, after, colours, inputs);
   return side ? (
     <>
       {description} on {sideText(side)}

@@ -14,12 +14,50 @@ import {
 import { measureRowAxis } from './line-axis';
 import { colourNodes, focusedStep, printLine } from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
-import { describeStepOnSide } from './step-description';
+import {
+  EquationNumber,
+  describeReplacement,
+  describeStepOnSide,
+} from './step-description';
 import styles from './solution.module.css';
 
 // The number of the step to focus on, the deepest one that's expanded: its
 // lines aren't greyed out. Null to grey out nothing.
 const FocusContext = React.createContext<string | null>(null);
+
+// Whether the solution's equations are numbered, so that every row has a
+// cell for its number.
+const NumberedContext = React.createContext(false);
+
+/**
+ * A line's equation number, e.g. (2), in the column between the math and
+ * the notes. It lights up while the active step reads that equation.
+ */
+const Tag = ({
+  number,
+}: {
+  readonly number?: number;
+}): React.ReactElement | null => {
+  const numbered = React.useContext(NumberedContext);
+  const { active } = React.useContext(ActiveStepContext);
+  if (!numbered) {
+    return null;
+  }
+  const lit = number != null && active?.inputs?.includes(number) === true;
+  return (
+    <span className={styles.tag}>
+      {number != null && (
+        <span
+          className={styles.tagNumber}
+          data-testid="equation-tag"
+          data-lit={lit || undefined}
+        >
+          ({number})
+        </span>
+      )}
+    </span>
+  );
+};
 
 const relationSymbols: Partial<Record<Semantic.types.Node['type'], string>> = {
   [Semantic.NodeType.Equals]: '=',
@@ -128,6 +166,9 @@ type RowProps = {
   // The step that starts from this line, when it's the line just above that
   // step's own line, so that the step's colours show here too.
   readonly startOf?: StepView;
+  // The equation number of each row, in a system whose equations are
+  // numbered.
+  readonly tags?: readonly (number | undefined)[];
 };
 
 /**
@@ -145,6 +186,7 @@ const Line = ({
   view,
   viewRecalls = false,
   startOf,
+  tags = [],
 }: RowProps): React.ReactElement => {
   const activeStep = React.useContext(ActiveStepContext);
   const { active, recalls } = activeStep;
@@ -174,6 +216,7 @@ const Line = ({
       {...(view ? activationHandlers(view, viewRecalls, activeStep) : {})}
     >
       <LineMath node={row} recalled={recalled} first={first} />
+      <Tag number={tags[index]} />
       <div className={styles.note}>{index === 0 && note}</div>
     </div>
   ));
@@ -234,6 +277,9 @@ type StepProps = {
   readonly depth: number;
   readonly expanded: ReadonlySet<string>;
   readonly onToggle: (num: string) => void;
+  // The equation number of the step's last line, when it's the last substep
+  // of a step whose `after` has a number.
+  readonly tag?: number;
 };
 
 const Step = ({
@@ -243,6 +289,7 @@ const Step = ({
   depth,
   expanded,
   onToggle,
+  tag,
 }: StepProps): React.ReactElement => {
   const focus = React.useContext(FocusContext);
   const activeStep = React.useContext(ActiveStepContext);
@@ -252,6 +299,17 @@ const Step = ({
   const recall = printLine(view.before) !== above;
   const canExpand = view.substeps.length > 0;
   const isExpanded = canExpand && expanded.has(view.num);
+  const afterTag = view.tag ?? tag;
+  // A recalled line shows the number of the equation the step starts from.
+  const beforeTag = view.inputs?.[0] ?? undefined;
+  // Between numbered equations, a substitution's note names them, and says
+  // what it replaces underneath.
+  const replacement =
+    view.step.kind === Solver.StepKind.Substitute &&
+    view.inputs?.[0] != null &&
+    view.inputs[1] != null
+      ? describeReplacement(view.step, isActive ? view.colours : undefined)
+      : null;
 
   // The note can be focused, which shows the step's colours too.
   const note = (
@@ -270,6 +328,7 @@ const Step = ({
           view.after,
           view.side,
           isActive ? view.colours : undefined,
+          view.inputs,
         )}
       </span>
       {canExpand && (
@@ -280,6 +339,7 @@ const Step = ({
           />
         </span>
       )}
+      {replacement && <span className={styles.noteDetail}>{replacement}</span>}
     </div>
   );
 
@@ -295,6 +355,7 @@ const Step = ({
           dimmed={dimmed}
           view={view}
           viewRecalls
+          tags={[beforeTag]}
         />
         <Line
           node={view.after}
@@ -302,6 +363,7 @@ const Step = ({
           view={view}
           viewRecalls
           startOf={next}
+          tags={[afterTag]}
         />
       </div>
     ) : (
@@ -311,6 +373,7 @@ const Step = ({
         dimmed={dimmed}
         view={view}
         startOf={next}
+        tags={[afterTag]}
       />
     );
   }
@@ -330,6 +393,7 @@ const Step = ({
         view={view}
         viewRecalls
         startOf={view.substeps[0]}
+        tags={[beforeTag]}
       />
       <div className={styles.band}>
         <Steps
@@ -339,6 +403,7 @@ const Step = ({
           depth={depth + 1}
           expanded={expanded}
           onToggle={onToggle}
+          tag={afterTag}
         />
       </div>
     </>
@@ -352,6 +417,7 @@ const Steps = ({
   depth,
   expanded,
   onToggle,
+  tag,
 }: {
   readonly steps: readonly StepView[];
   readonly above: string;
@@ -360,6 +426,8 @@ const Steps = ({
   readonly depth: number;
   readonly expanded: ReadonlySet<string>;
   readonly onToggle: (num: string) => void;
+  // The equation number of the last of these steps' lines, if any.
+  readonly tag?: number;
 }): React.ReactElement => (
   <>
     {steps.map((view, index) => (
@@ -371,6 +439,7 @@ const Steps = ({
         depth={depth}
         expanded={expanded}
         onToggle={onToggle}
+        tag={index === steps.length - 1 ? tag : undefined}
       />
     ))}
   </>
@@ -396,19 +465,30 @@ const SectionGoal = ({
   readonly view: StepView;
 }): React.ReactElement | null => {
   const { section, before } = view;
+  // In a system, the number of the equation the section starts from goes in
+  // front of it, e.g. "Solve (1) 3x − y = 6 for x".
+  const start = view.inputs?.[0];
+  const line = (
+    <>
+      {start != null && (
+        <>
+          <EquationNumber number={start} />{' '}
+        </>
+      )}
+      <InlineMath node={before} />
+    </>
+  );
   switch (section?.kind) {
     case Solver.SectionKind.SolveFor:
       return (
         <>
-          Solve <InlineMath node={before} /> for{' '}
-          <InlineMath node={section.variable} />
+          Solve {line} for <InlineMath node={section.variable} />
         </>
       );
     case Solver.SectionKind.SubstituteBack:
       return (
         <>
-          Substitute <InlineMath node={section.variable} /> back into{' '}
-          <InlineMath node={before} />
+          Substitute <InlineMath node={section.variable} /> back into {line}
         </>
       );
     case Solver.SectionKind.Factor:
@@ -521,46 +601,58 @@ const SolutionSteps = ({
   return (
     <ActiveStepContext.Provider value={activeStep}>
       <FocusContext.Provider value={focus}>
-        <div className={styles.container}>
-          <div className={styles.solution}>
-            <Line
-              node={solution.given}
-              first
-              note={<span className={styles.given}>Given</span>}
-              dimmed={focus != null}
-              startOf={
-                solution.given.type === 'Sequence'
-                  ? undefined
-                  : solution.steps[0]
-              }
-            />
-            <div className={styles.divider} />
-            {solution.steps.some((view) => view.section) ? (
-              <Sections
-                solution={solution}
-                expanded={expanded}
-                onToggle={onToggle}
-              />
-            ) : (
-              <Steps
-                steps={solution.steps}
-                above={printLine(solution.given)}
-                depth={0}
-                expanded={expanded}
-                onToggle={onToggle}
-              />
-            )}
+        <NumberedContext.Provider value={solution.numbered}>
+          <div className={styles.container}>
             <div
               className={classNames(
-                styles.answer,
-                focus != null && styles.dimmed,
+                styles.solution,
+                solution.numbered && styles.numbered,
               )}
             >
-              <span className={styles.answerLabel}>Answer</span>
-              <MathRenderer row={answer} fontSize={26} />
+              <Line
+                node={solution.given}
+                first
+                note={<span className={styles.given}>Given</span>}
+                tags={
+                  solution.numbered && solution.given.type === 'Sequence'
+                    ? solution.given.args.map((_, index) => index + 1)
+                    : undefined
+                }
+                dimmed={focus != null}
+                startOf={
+                  solution.given.type === 'Sequence'
+                    ? undefined
+                    : solution.steps[0]
+                }
+              />
+              <div className={styles.divider} />
+              {solution.steps.some((view) => view.section) ? (
+                <Sections
+                  solution={solution}
+                  expanded={expanded}
+                  onToggle={onToggle}
+                />
+              ) : (
+                <Steps
+                  steps={solution.steps}
+                  above={printLine(solution.given)}
+                  depth={0}
+                  expanded={expanded}
+                  onToggle={onToggle}
+                />
+              )}
+              <div
+                className={classNames(
+                  styles.answer,
+                  focus != null && styles.dimmed,
+                )}
+              >
+                <span className={styles.answerLabel}>Answer</span>
+                <MathRenderer row={answer} fontSize={26} />
+              </div>
             </div>
           </div>
-        </div>
+        </NumberedContext.Provider>
       </FocusContext.Provider>
     </ActiveStepContext.Provider>
   );
