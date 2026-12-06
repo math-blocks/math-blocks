@@ -2,7 +2,12 @@ import { builders, types, util } from '@math-blocks/semantic';
 import type { Mutable } from 'utility-types';
 
 import { substitute } from '../node-utils';
-import { NumberOfSolutions, StepKind, type DraftStep } from '../types';
+import {
+  NumberOfSolutions,
+  SectionKind,
+  StepKind,
+  type DraftStep,
+} from '../types';
 import { solveLinear, isLinear } from '../solve-linear/solve-linear';
 import { simplify } from '../simplify/simplify';
 
@@ -52,7 +57,10 @@ export function solveSystem(
     return;
   }
 
-  step1.section = true;
+  step1.section = {
+    kind: SectionKind.SolveFor,
+    variable: builders.identifier(var1),
+  };
   substeps.push(step1);
 
   const [ident1, expr1] =
@@ -69,7 +77,11 @@ export function solveSystem(
     after: eqn2Subbed,
     substeps: [],
     links: links1,
-    section: true,
+    // Substituting starts the work on the second equation.
+    section: {
+      kind: SectionKind.SolveFor,
+      variable: builders.identifier(var2),
+    },
     original: ident1,
     substitution: expr1,
   });
@@ -86,7 +98,6 @@ export function solveSystem(
     return;
   }
 
-  step2.section = true;
   substeps.push(step2);
 
   const numberOfSolutions = step2.numberOfSolutions;
@@ -105,14 +116,13 @@ export function solveSystem(
     after: sol1Subbed,
     substeps: [],
     links: links2,
-    section: true,
+    section: { kind: SectionKind.SubstituteBack, variable: ident2 },
     original: ident2,
     substitution: expr2,
   });
 
   const step3: Mutable<DraftStep> | void = simplify(sol1Subbed);
   if (step3) {
-    step3.section = true;
     substeps.push(step3);
   }
   const sol3 = step3 ? step3.after : sol1Subbed;

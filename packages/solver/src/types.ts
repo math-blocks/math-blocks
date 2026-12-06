@@ -141,8 +141,46 @@ type StepType<
    * groups of matching nodes, e.g. to give each group its own colour.
    */
   readonly links: readonly NodeLink[];
-  readonly section?: boolean;
+  /**
+   * Set on a step that starts a new part of its parent's solution, e.g. each
+   * equation of a system.  It says what that part sets out to do, starting
+   * from this step's `before`.  The part runs until the next sibling step
+   * that has a `section`.
+   */
+  readonly section?: Section;
 } & Options;
+
+/**
+ * What a part of a solution sets out to do (see `Step.section`).
+ *
+ * Stability promise: like `StepKind`, new values may be added in any release,
+ * but existing ones will never be renamed, removed or reused.
+ */
+export enum SectionKind {
+  /** Solve the section's starting relation for `variable`. */
+  SolveFor = 'solve-for',
+  /**
+   * Substitute the value found for `variable` back into the section's
+   * starting relation, e.g. `y = 2` into `x = 2 + y/3`.
+   */
+  SubstituteBack = 'substitute-back',
+  /** Factor the section's starting expression. */
+  Factor = 'factor',
+  /**
+   * Split a factored equation, e.g. `(x + 2)(x + 3) = 0`, into one equation
+   * per factor.
+   */
+  SplitIntoCases = 'split-into-cases',
+}
+
+export type Section =
+  | {
+      readonly kind: SectionKind.SolveFor | SectionKind.SubstituteBack;
+      readonly variable: Semantic.types.Identifier;
+    }
+  | {
+      readonly kind: SectionKind.Factor | SectionKind.SplitIntoCases;
+    };
 
 export type Side = 'left' | 'right';
 

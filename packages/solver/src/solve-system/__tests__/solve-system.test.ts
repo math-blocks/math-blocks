@@ -1,7 +1,7 @@
 import { builders, types } from '@math-blocks/semantic';
 
 import { parse, print } from '../../test-util';
-import { NumberOfSolutions, DraftStep } from '../../types';
+import { NumberOfSolutions, SectionKind, DraftStep } from '../../types';
 
 import { solveSystem } from '../solve-system';
 
@@ -39,6 +39,29 @@ describe('solveSystem', () => {
         "x=\\frac{11}{7}, y=-\\frac{9}{7}",
       ]
     `);
+  });
+
+  it('marks where each equation, and substituting back, starts', () => {
+    const eqn1 = parseEqn('3x - y = 6');
+    const eqn2 = parseEqn('x + 2y = -1');
+    const result = solveSystem(builders.sequence([eqn1, eqn2]))!;
+
+    const sections = result.substeps.map((step) =>
+      step.section
+        ? [
+            step.section.kind,
+            'variable' in step.section ? step.section.variable.name : null,
+            print(step.before),
+          ]
+        : null,
+    );
+    expect(sections).toEqual([
+      [SectionKind.SolveFor, 'x', '3x-y=6'],
+      [SectionKind.SolveFor, 'y', 'x+2y=-1'],
+      null,
+      [SectionKind.SubstituteBack, 'y', 'x=2+\\frac{y}{3}'],
+      null,
+    ]);
   });
 
   it('3u - v = 6, u + 2v = -1 (different identifiers)', () => {
