@@ -77,7 +77,6 @@ describe('TeX from other tools', () => {
     ['\\foo{}x', 'x'],
     // Commands whose argument is a setting are left out with it.
     ['a\\hspace{1em}b', 'ab'],
-    ['\\color{red}x', 'x'],
     ['x\\phantom{0}', 'x'],
     ['x=1\\tag{a{b}\\}}', 'x=1'],
     ['\\aleph+1', 'aleph+1'],

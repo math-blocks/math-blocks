@@ -1004,9 +1004,8 @@ const SPACING_SYMBOLS = [',', ';', ':', '!', ' '];
 
 // Font commands, whose argument is kept as it is.
 // Commands whose one argument is a setting rather than math, which the editor
-// has nowhere to keep.
+// has nowhere to keep.  `\\color` is read as a colour instead.
 const SETTING_COMMANDS = [
-  'color',
   'hspace',
   'vspace',
   'phantom',
