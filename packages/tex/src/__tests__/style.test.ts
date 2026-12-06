@@ -112,6 +112,24 @@ describe('colours', () => {
     expect(styles(parse(tex))).toEqual([{ value: 'x', color }]);
   });
 
+  test('\\color colours the rest of its group even when a group follows it', () => {
+    expect(styles(parse('\\color{red}{a}+b'))).toEqual([
+      { value: 'a', color: 'red' },
+      { value: '+', color: 'red' },
+      { value: 'b', color: 'red' },
+    ]);
+  });
+
+  test('\\color in a script colours the node after it', () => {
+    const [, script] = parse('x^\\color{red}y').children;
+    expect(script.type).toBe('subsup');
+    if (script.type === 'subsup') {
+      expect(styles(script.children[1] ?? row([]))).toEqual([
+        { value: 'y', color: 'red' },
+      ]);
+    }
+  });
+
   test('\\color without an argument colours the rest of its group', () => {
     expect(styles(parse('a{b\\color{red}cd}e'))).toEqual([
       { value: 'a' },

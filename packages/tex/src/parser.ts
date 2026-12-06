@@ -242,17 +242,6 @@ class Parser {
     return model === '' ? color : convertColor(model, color);
   }
 
-  /**
-   * Whether the `\\color{…}` at the index is followed by a braced argument,
-   * as in `\\color{red}{x}`, rather than colouring the rest of its group.
-   */
-  hasColorArgument(): boolean {
-    const match = /^\s*(\[[^\]]*\])?\s*\{[^}]*\}\s*\{/.exec(
-      this.input.slice(this.index),
-    );
-    return match !== null;
-  }
-
   /** Parses an environment's name, e.g. `matrix` or `align*`. */
   parseEnvironmentName(): string {
     const name = this.parseIdentifier();
@@ -315,9 +304,9 @@ class Parser {
       }
       case 'textcolor':
       case 'color': {
-        // `\\textcolor{red}{x}`, or `\\color{red}{x}` as MathJax 2 and KaTeX
-        // write it.  `\\color{red}` without an argument after it colours the
-        // rest of its group and is handled by parseRow().
+        // `\\textcolor{red}{x}`.  In a row, `\\color{red}` colours the rest of
+        // the row and is handled by parseRow().  Anywhere else, e.g. in
+        // `x^\\color{red}y`, it colours the node after it.
         const color = this.parseColor();
         const arg = this.parseNode();
         return color === undefined ? arg : withStyle(arg, { color });
@@ -818,8 +807,9 @@ class Parser {
             const rightDelim = this.input[this.index];
             return [this.finishRow(nodes, over, colors), rightDelim];
           }
-        } else if (name === 'color' && !this.hasColorArgument()) {
-          // `\\color{red}` colours the rest of its group.
+        } else if (name === 'color') {
+          // `\\color{red}` colours the rest of its group, as in LaTeX, KaTeX
+          // and MathJax, even when a group follows it, e.g. `\\color{red}{a}+b`.
           colors.push({ index: nodes.length, color: this.parseColor() });
           continue;
         } else if (name === 'over' || name === 'choose') {
