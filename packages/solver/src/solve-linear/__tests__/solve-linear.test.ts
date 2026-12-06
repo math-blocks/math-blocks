@@ -1,6 +1,6 @@
 import { types, builders } from '@math-blocks/semantic';
 
-import { parse, print } from '../../test-util';
+import { parse, print, printSteps } from '../../test-util';
 import { isSolvedFor, solveLinear } from '../solve-linear';
 import { NumberOfSolutions, StepKind } from '../../types';
 import type { DraftStep } from '../../types';
@@ -361,9 +361,7 @@ describe('solveLinear', () => {
         "\\frac{x}{2}=\\frac{2x}{3}-\\frac{1}{6}",
         "\\frac{x}{2}-\\frac{2x}{3}=\\frac{2x}{3}-\\frac{2x}{3}-\\frac{1}{6}",
         "-\\frac{x}{6}=-\\frac{1}{6}",
-        "-\\frac{x}{6}*6=-\\frac{1}{6}*6",
-        "-x=-1",
-        "-x*-1=-1*-1",
+        "-6*-\\frac{x}{6}=-6*-\\frac{1}{6}",
         "x=1",
       ]
     `);
@@ -387,7 +385,7 @@ describe('solveLinear', () => {
     expect(steps).toMatchInlineSnapshot(`
       [
         "\\frac{x}{2}=5",
-        "\\frac{x}{2}*2=5*2",
+        "2*\\frac{x}{2}=2*5",
         "x=10",
       ]
     `);
@@ -413,7 +411,7 @@ describe('solveLinear', () => {
       [
         "\\frac{1}{2}x=5",
         "\\frac{x}{2}=5",
-        "\\frac{x}{2}*2=5*2",
+        "2*\\frac{x}{2}=2*5",
         "x=10",
       ]
     `);
@@ -446,9 +444,7 @@ describe('solveLinear', () => {
         "-n=\\frac{3n}{2}+\\frac{15}{2}",
         "-n-\\frac{3n}{2}=\\frac{3n}{2}-\\frac{3n}{2}+\\frac{15}{2}",
         "-\\frac{5n}{2}=\\frac{15}{2}",
-        "-\\frac{5n}{2}*2=\\frac{15}{2}*2",
-        "-5n=15",
-        "\\frac{-5n}{-5}=\\frac{15}{-5}",
+        "-\\frac{2}{5}*-\\frac{5n}{2}=-\\frac{2}{5}*\\frac{15}{2}",
         "n=-3",
       ]
     `);
@@ -475,9 +471,7 @@ describe('solveLinear', () => {
         "2+\\frac{7y}{3}=-1",
         "2-2+\\frac{7y}{3}=-1-2",
         "\\frac{7y}{3}=-3",
-        "\\frac{7y}{3}*3=-3*3",
-        "7y=-9",
-        "\\frac{7y}{7}=\\frac{-9}{7}",
+        "\\frac{3}{7}*\\frac{7y}{3}=\\frac{3}{7}*-3",
         "y=-\\frac{9}{7}",
       ]
     `);
@@ -642,9 +636,7 @@ describe('solveLinear', () => {
     expect(steps).toMatchInlineSnapshot(`
       [
         "-\\frac{x}{2}=3",
-        "-\\frac{x}{2}*2=3*2",
-        "-x=6",
-        "-x*-1=6*-1",
+        "-2*-\\frac{x}{2}=-2*3",
         "x=-6",
       ]
     `);
@@ -805,11 +797,46 @@ describe('solveLinear strategies', () => {
     `);
   });
 
-  it('wraps multiplying and dividing in a single "isolate the variable" step', () => {
+  it('multiplies both sides by the reciprocal of a fractional coefficient', () => {
     expect(describeStrategies(solve('\\frac{2x}{3} = 5')))
       .toMatchInlineSnapshot(`
+        [
+          "isolate-variable: mul \\frac{3}{2}, simplify-both-sides",
+        ]
+      `);
+  });
+
+  it('puts the reciprocal in front and simplifies in one step', () => {
+    const result = solve('\\frac{7x}{3} = -3');
+    const isolate = result.substeps[0];
+
+    expect(
+      printSteps(isolate.before, isolate.substeps),
+    ).toMatchInlineSnapshot(`
       [
-        "isolate-variable: mul 3, simplify-both-sides, div 2, simplify-left-hand-side",
+        "\\frac{7x}{3}=-3",
+        "\\frac{3}{7}*\\frac{7x}{3}=\\frac{3}{7}*-3 - do the same operation to both sides",
+        "x=-\\frac{9}{7} - simplify both sides",
+      ]
+    `);
+    expect(print(result.after)).toMatchInlineSnapshot(`"x=-\\frac{9}{7}"`);
+  });
+
+  it('flips an inequality when multiplying by a negative reciprocal', () => {
+    const result = solve('-\\frac{7x}{3} < 6');
+
+    expect(describeStrategies(result)).toMatchInlineSnapshot(`
+      [
+        "isolate-variable: mul -\\frac{3}{7}, simplify-both-sides",
+      ]
+    `);
+    expect(print(result.after)).toMatchInlineSnapshot(`"x\\gt-\\frac{18}{7}"`);
+  });
+
+  it('divides both sides by an integer coefficient', () => {
+    expect(describeStrategies(solve('2x = 5'))).toMatchInlineSnapshot(`
+      [
+        "isolate-variable: div 2, simplify-left-hand-side",
       ]
     `);
   });
