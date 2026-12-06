@@ -152,12 +152,17 @@ test('simplify finishes without hitting a cap or repeating itself', () => {
   }
 
   const found = new Map<string, string[]>();
+  // Cases that finished with no problems.  A case that threw isn't one, so a
+  // known case that starts throwing isn't mistaken for a fixed one.
+  const passed = new Set<string>();
   const unexpectedErrors: string[] = [];
   for (const { label, node } of cases) {
     try {
       const p = problems(node);
       if (p.length > 0) {
         found.set(label, p);
+      } else {
+        passed.add(label);
       }
     } catch (e) {
       if (!KNOWN_ERRORS.some((re) => re.test(String(e)))) {
@@ -172,11 +177,7 @@ test('simplify finishes without hitting a cap or repeating itself', () => {
       .map(([label, p]) => `${label}\n  ${p.join('\n  ')}`),
   ).toEqual([]);
   expect(unexpectedErrors).toEqual([]);
-  expect(
-    [...KNOWN].filter(
-      (label) => cases.some((c) => c.label === label) && !found.has(label),
-    ),
-  ).toEqual([]);
+  expect([...KNOWN].filter((label) => passed.has(label))).toEqual([]);
 });
 
 describe('the checks', () => {
