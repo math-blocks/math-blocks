@@ -115,9 +115,6 @@ export const derivative = (p: Poly): Poly =>
 export const squareFree = (p: Poly): Poly =>
   monic(divmod(p, gcd(p, derivative(p))).quotient);
 
-export const equals = (a: Poly, b: Poly): boolean =>
-  a.length === b.length && a.every((c, i) => c.equals(b[i]));
-
 /**
  * How many distinct real roots `p` has, counted with a Sturm sequence.  `p`
  * must not be zero.

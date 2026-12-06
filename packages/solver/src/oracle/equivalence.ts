@@ -10,7 +10,7 @@ import {
   evaluate,
   getVariables,
   UNDEFINED,
-  UnsupportedError,
+  unknownIfUnsupported,
 } from './evaluate';
 import * as P from './poly';
 import { mulberry32, type Rng } from './prng';
@@ -71,8 +71,8 @@ export const areEquivalent = (
 ): Equivalence => {
   const rng = mulberry32(seed);
   const variables = union(a, b);
-  let defined = 0;
-  try {
+  return unknownIfUnsupported((): Equivalence => {
+    let defined = 0;
     for (let i = 0; i < MAX_TRIES && defined < WANTED_POINTS; i++) {
       const env = randomEnv(rng, variables);
       const left = evaluate(a, env);
@@ -89,13 +89,8 @@ export const areEquivalent = (
         return 'equivalent';
       }
     }
-  } catch (e) {
-    if (e instanceof UnsupportedError) {
-      return 'unknown';
-    }
-    throw e;
-  }
-  return defined >= MIN_POINTS ? 'equivalent' : 'unknown';
+    return defined >= MIN_POINTS ? 'equivalent' : 'unknown';
+  });
 };
 
 /**
@@ -212,7 +207,7 @@ export const haveSameSolutions = (
   }
   const [variable = 'x', ...others] = union(a, b);
   const rng = mulberry32(seed);
-  try {
+  return unknownIfUnsupported((): SameSolutions => {
     for (let i = 0; i < (others.length > 0 ? SAMPLES : 1); i++) {
       const env = randomEnv(rng, others);
       if (
@@ -224,11 +219,6 @@ export const haveSameSolutions = (
         return 'different';
       }
     }
-  } catch (e) {
-    if (e instanceof UnsupportedError) {
-      return 'unknown';
-    }
-    throw e;
-  }
-  return 'same';
+    return 'same';
+  });
 };

@@ -1,3 +1,5 @@
+import { builders } from '@math-blocks/semantic';
+
 import { parse } from '../../test-util';
 import { areEquivalent, haveSameSolutions } from '../equivalence';
 
@@ -52,6 +54,21 @@ describe('areEquivalent', () => {
     expect(areEquivalent(parse(a), parse(b))).toBe('unknown');
   });
 
+  test('is unknown for malformed numbers', () => {
+    const malformed = builders.number('0.(6)');
+    expect(areEquivalent(malformed, parse('\\frac{2}{3}'))).toBe('unknown');
+    expect(
+      haveSameSolutions(
+        builders.eq([parse('x'), malformed]),
+        parse('x = \\frac{2}{3}'),
+      ),
+    ).toBe('unknown');
+  });
+
+  test('is unknown for subscripted variables', () => {
+    expect(areEquivalent(parse('x_1 + x_1'), parse('2x_1'))).toBe('unknown');
+  });
+
   test('is reproducible for a seed', () => {
     const a = parse('x^2 + 1');
     const b = parse('x^2 + 1');
@@ -99,6 +116,12 @@ describe('haveSameSolutions', () => {
     ['\\frac{1}{x} + 1 = 2', '1 + x = 2x', 'same'],
     ['\\frac{x}{x - 1} = \\frac{1}{x - 1}', 'x = 1', 'different'],
 
+    // Undefined everywhere, so neither has solutions.
+    ['\\frac{x}{0} = 1', 'x + 1 = x', 'same'],
+    ['0^{-1} = x', 'x = 0', 'different'],
+    // Negative exponents.
+    ['x^{-1} = 2', 'x = \\frac{1}{2}', 'same'],
+
     // More than one variable.
     ['2x + 3y = 7', '2x = 7 - 3y', 'same'],
     ['2x + 3y = 7', '2x = 7 + 3y', 'different'],
@@ -115,6 +138,11 @@ describe('haveSameSolutions', () => {
     ['\\sqrt{x} = 2', 'x = 4'],
     // A variable exponent.
     ['2^x = 8', 'x = 3'],
+    // Exponents that aren't integers, or are too big.
+    ['x^{\\frac{1}{2}} = 2', 'x = 4'],
+    ['x^{20} = 1', 'x = 1'],
+    // Subscripted variables.
+    ['x_1 = 2', 'x_1 + 1 = 3'],
   ])('%s and %s: unknown', (a, b) => {
     expect(haveSameSolutions(parse(a), parse(b))).toBe('unknown');
   });
