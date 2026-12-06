@@ -2,7 +2,8 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { isTermOfIdent } from '../util';
 
-import { cloneNode, getNodes } from '../../links';
+import { cloneNode } from '../../links';
+import { getNodes } from '../../node-utils';
 import { StepKind, type DraftStep, type NodeLink } from '../../types';
 
 const { NodeType } = Semantic;
