@@ -1485,6 +1485,12 @@ describe('EditorParser', () => {
         );
       const sub = (...chars: string[]): types.CharNode =>
         subsup(chars.map((c) => char(c)));
+      // the limits node for `max`, with the given chars in its lower limit
+      const maxLimits = (...chars: string[]): types.CharNode =>
+        limits(
+          util.row('max'),
+          chars.map((c) => char(c)),
+        );
 
       test.each([
         // a list of arguments
@@ -1586,6 +1592,32 @@ describe('EditorParser', () => {
           [char('max'), sub('n'), ...util.row('2n+1').children],
           b.add([b.max([b.mul([num('2'), n], true)], n), num('1')]),
         ],
+        // a limits node, which is what the editor inserts for \max and
+        // \min and what Tex.parse makes for them
+        [
+          'a limits node with a condition',
+          [
+            maxLimits('x', '\u2208', 'S'),
+            char('x'),
+            subsup(undefined, [char('2')]),
+          ],
+          b.max([b.pow(x, num('2'))], b.in(x, S)),
+        ],
+        [
+          'a limits node around min',
+          [limits(util.row('min'), [char('n')]), char('n')],
+          b.min([n], n),
+        ],
+        [
+          'a limits node with an empty lower limit, as the editor creates it',
+          [maxLimits(), parens('a', ',', 'x')],
+          b.max([a, x]),
+        ],
+        [
+          'a limits node with an empty lower limit and one argument',
+          [maxLimits(), char('S')],
+          b.max([S]),
+        ],
         // typed one letter at a time
         ['typed maxx', util.row('maxx').children, b.max([x])],
         ['typed minx', util.row('minx').children, b.min([x])],
@@ -1641,6 +1673,16 @@ describe('EditorParser', () => {
           'a superscript',
           [char('max'), subsup(undefined, [char('2')]), char('x')],
           "'max' can't have a superscript",
+        ],
+        [
+          'a limits node with an upper limit',
+          [limits(util.row('max'), [char('n')], [char('2')]), char('x')],
+          "'max' can't have a superscript",
+        ],
+        [
+          'a limits node with a condition and no expression',
+          [maxLimits('x')],
+          'Missing argument for max',
         ],
       ])('%s throws', (_, children, message) => {
         expect(() => parser.parse(row(children))).toThrow(message);

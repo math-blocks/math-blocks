@@ -232,11 +232,17 @@ const parseBigOperatorArg = (
  */
 const parseListOperator = (
   parser: EditorParser,
-  token: TokenAtom,
+  token: TokenNode,
   name: string,
+  limits?: readonly [TokenRow, TokenRow | null],
 ): Semantic.types.Node => {
   const build = listOperators[name];
-  const [sub, sup] = consumeLimits(parser);
+  // The editor inserts `max` and `min` as a 'limits' node with an empty lower
+  // limit, so an empty lower limit there means there's no condition.  An
+  // empty subscript after a typed `max` is a mistake.
+  const [sub, sup] = limits
+    ? [limits[0].children.length > 0 ? limits[0] : null, limits[1]]
+    : consumeLimits(parser);
   if (sup) {
     throw new Error(`'${name}' can't have a superscript`);
   }
@@ -590,6 +596,13 @@ const getPrefixParselet = (
           const [lower, upper] = node.children;
           if (inner.type === 'token' && inner.name === TokenKind.Lim) {
             return parseLimit(parser, lower, upper, node.loc);
+          }
+          if (
+            inner.type === 'token' &&
+            inner.name === TokenKind.Identifier &&
+            inner.value in listOperators
+          ) {
+            return parseListOperator(parser, node, inner.value, [lower, upper]);
           }
           if (
             inner.type === 'token' &&

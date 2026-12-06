@@ -13,17 +13,24 @@ const BIG_OPERATORS = [
   '∏', // ∏ \prod
   '∫', // ∫ \int
   'lim', // \lim
+  'max', // \max
+  'min', // \min
 ];
+
+// The big operators whose inner node is a row of the letters of their name.
+// Each one only has a lower limit, such as the condition in
+// `\max_{x \in S} f(x)`.
+const WORD_BIG_OPERATORS = ['lim', 'max', 'min'];
 
 export const isBigOperatorChar = (value: string): boolean =>
   BIG_OPERATORS.includes(value);
 
 /**
- * Makes the 'limits' node for a big operator, with empty limits. `lim` only
- * has a lower limit, and its inner node is a row of the letters l, i and m,
- * which is what the lexer reads as `lim`.
+ * Makes the 'limits' node for a big operator, with empty limits. `lim`, `max`
+ * and `min` only have a lower limit, and their inner node is a row of the
+ * letters of their name, which is what the lexer reads as that name.
  */
 export const makeBigOperator = (value: string): CharLimits =>
-  value === 'lim'
-    ? b.limits(b.row([b.char('l'), b.char('i'), b.char('m')]), [])
+  WORD_BIG_OPERATORS.includes(value)
+    ? b.limits(b.row([...value].map((letter) => b.char(letter))), [])
     : b.limits(b.char(value), [], []);

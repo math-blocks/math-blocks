@@ -574,6 +574,8 @@ describe('Editor.parse(Tex.parse(...))', () => {
       ['\\max(A)', b.max([A])],
       ['\\max A', b.max([A])],
       ['\\min A+1', b.add([b.min([A]), num('1')])],
+      // an empty subscript is the same as none, as in TeX
+      ['\\max_{} A', b.max([A])],
       // max and min with a condition in their subscript
       ['\\max_{x\\in A} x^2', b.max([b.pow(x, num('2'))], b.in(x, A))],
       [
@@ -623,7 +625,6 @@ describe('Editor.parse(Tex.parse(...))', () => {
       ['\\max()', 'Missing argument for max'],
       ['\\min_{x}', 'Missing argument for min'],
       ['\\max_{x\\in A}', 'Missing argument for max'],
-      ['\\max_{} x', "The subscript of 'max' can't be empty"],
       ['\\max^2 x', "'max' can't have a superscript"],
 
       // named functions

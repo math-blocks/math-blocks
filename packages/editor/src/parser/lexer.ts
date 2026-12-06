@@ -11,7 +11,7 @@ import type { OneOrMore } from '@math-blocks/core';
 
 import * as types from '../char/types';
 
-import { WORD_OPERATORS } from './functions';
+import { WORD_OPERATORS, listOperators } from './functions';
 
 import { TokenKind } from '../token/types';
 import { NodeType } from '../shared-types';
@@ -542,8 +542,18 @@ const lex = (
       ) {
         inner = product(loc);
       } else if (node.inner.type === 'row') {
-        // TODO: check that the row corresponds to "lim"
-        inner = atom({ type: 'token', name: TokenKind.Lim }, loc);
+        // `lim`, `max` and `min` are inserted as a row of the letters of
+        // their name.
+        const name = node.inner.children
+          .map((child) => (child.type === 'char' ? child.value : ''))
+          .join('');
+        if (name === 'lim') {
+          inner = atom({ type: 'token', name: TokenKind.Lim }, loc);
+        } else if (name in listOperators) {
+          inner = identifier(name, loc);
+        } else {
+          throw new Error('Invalid inner for limits');
+        }
       } else if (
         node.inner.type === 'char' &&
         node.inner.value in UNSUPPORTED_CHARS
