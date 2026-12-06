@@ -66,8 +66,16 @@ const LayoutSettingsPanel = ({
             { value: 'divider', label: 'Divider' },
             { value: 'none', label: 'None' },
             { value: 'leaders', label: 'Leaders' },
-            { value: 'rules', label: 'Rules' },
             { value: 'indent', label: 'Indent math' },
+          ]}
+        />
+        <Segmented
+          label="Hairline rules"
+          value={settings.rules}
+          onChange={(value) => set('rules', value)}
+          options={[
+            { value: 'off', label: 'Off' },
+            { value: 'on', label: 'On' },
           ]}
         />
         <Segmented

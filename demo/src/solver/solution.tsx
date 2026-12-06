@@ -22,7 +22,9 @@ export type LayoutSettings = {
   readonly bands: 'flat' | 'nested';
   // What links a line to its note.
   // Indent: the math moves right with each level, like the notes do.
-  readonly separators: 'divider' | 'none' | 'leaders' | 'rules' | 'indent';
+  readonly separators: 'divider' | 'none' | 'leaders' | 'indent';
+  // A hairline between lines.
+  readonly rules: 'off' | 'on';
   // What an expanded step's first row shows when it starts from the line
   // just above it.
   readonly repeat: 'none' | 'recalled' | 'full';
@@ -32,6 +34,7 @@ export const defaultLayoutSettings: LayoutSettings = {
   columns: 'compact',
   bands: 'nested',
   separators: 'none',
+  rules: 'on',
   repeat: 'recalled',
 };
 
@@ -321,6 +324,7 @@ const SolutionSteps = ({
       data-columns={settings.columns}
       data-bands={settings.bands}
       data-separators={settings.separators}
+      data-rules={settings.rules}
     >
       <Line
         node={solution.given}
