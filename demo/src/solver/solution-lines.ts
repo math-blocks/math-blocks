@@ -24,8 +24,71 @@ export type StepView = {
   readonly side?: Side;
   readonly before: Semantic.types.Node;
   readonly after: Semantic.types.Node;
+  // The colour of each node that the step changes, in `before`, `after` or
+  // the terms its description names (see `linkColours`).
+  readonly colours: LinkColours;
   readonly substeps: readonly StepView[];
 };
+
+/** A colour for each node id, as a CSS color. */
+export type LinkColours = ReadonlyMap<number, string>;
+
+// The link colours, in the order they're given to a step's groups of
+// matching nodes. They're theme variables, set for light and dark mode in
+// `demo-page.module.css`.
+const LINK_COLOURS = ['var(--link-a)', 'var(--link-b)', 'var(--link-c)'];
+
+// The steps with substeps whose links are worth colouring, because they're
+// one operation on the terms they change. Other steps with substeps, such as
+// 'solve for variable' or 'simplify both sides', chain several operations,
+// so their links join terms that only end up in the same place, e.g. every
+// term of the line before with the solution. Their substeps get colours of
+// their own when the step is expanded.
+const ONE_OPERATION_KINDS: ReadonlySet<Solver.Step['kind']> = new Set([
+  Solver.StepKind.CollectLikeTerms,
+  Solver.StepKind.Distribute,
+]);
+
+/**
+ * Gives each of a step's first three groups of matching nodes its own colour,
+ * so that the parts of the line before it and of its own line that match
+ * share a colour. Later groups stay in the text colour. A step that chains
+ * several operations gets no colours (see `ONE_OPERATION_KINDS`).
+ */
+export const linkColours = (step: Solver.Step): LinkColours => {
+  const colours = new Map<number, string>();
+  if (step.substeps.length > 0 && !ONE_OPERATION_KINDS.has(step.kind)) {
+    return colours;
+  }
+  Solver.groupLinks(step)
+    .slice(0, LINK_COLOURS.length)
+    .forEach((group, index) => {
+      for (const id of [...group.before, ...group.after]) {
+        colours.set(id, LINK_COLOURS[index]);
+      }
+    });
+  return colours;
+};
+
+/**
+ * A copy of `node` with each node that has a colour in `colours` drawn in
+ * that colour. `Editor.print` passes a node's colour on to the chars it
+ * prints.
+ */
+export const colourNodes = (
+  node: Semantic.types.Node,
+  colours: LinkColours,
+): Semantic.types.Node =>
+  colours.size === 0
+    ? node
+    : Semantic.util.traverse(node, {
+        exit: (current) => {
+          const color = colours.get(current.id);
+          return color
+            ? { ...current, style: { ...current.style, color } }
+            : undefined;
+        },
+      });
 
 export type Solution = {
   // The problem as it was given.
@@ -77,9 +140,9 @@ const buildSteps = (
     const after = ownLines ? step.after : Solver.applyStep(current, step);
     current = after;
 
-    // Some steps don't change how the line prints, e.g. computing the
-    // coefficient of `3x + 0` when there's nothing to compute.
-    // TODO(#1146): drop this once the solver stops making these steps.
+    // Some steps don't change how the line prints, e.g. 'simplify
+    // multiplication' when it only regroups the factors.
+    // TODO(#906): drop this once the solver stops making these steps.
     if (printLine(before) === printLine(after)) {
       continue;
     }
@@ -95,6 +158,7 @@ const buildSteps = (
       side,
       before,
       after,
+      colours: linkColours(shown),
       substeps: buildSteps(shown.substeps, before, num),
     });
   }

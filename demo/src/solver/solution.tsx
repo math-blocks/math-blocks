@@ -5,8 +5,13 @@ import * as Editor from '@math-blocks/editor';
 import * as Semantic from '@math-blocks/semantic';
 import { FontDataContext, MathRenderer } from '@math-blocks/react';
 
+import {
+  ActiveStepContext,
+  activationHandlers,
+  useActiveStep,
+} from './active-step';
 import { measureRowAxis } from './line-axis';
-import { focusedStep, printLine } from './solution-lines';
+import { colourNodes, focusedStep, printLine } from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
 import { describeStepOnSide } from './step-description';
 import styles from './solution.module.css';
@@ -115,6 +120,13 @@ type RowProps = {
   readonly dimmed?: boolean;
   // The focused step's own line, which is never grey, even when recalled.
   readonly focused?: boolean;
+  // The step this line belongs to, so that hovering over it or tapping it
+  // shows the step's colours, and whether that step recalls its start.
+  readonly view?: StepView;
+  readonly viewRecalls?: boolean;
+  // The step that starts from this line, when it's the line just above that
+  // step's own line, so that the step's colours show here too.
+  readonly startOf?: StepView;
 };
 
 /**
@@ -129,8 +141,22 @@ const Line = ({
   note,
   dimmed = false,
   focused = false,
+  view,
+  viewRecalls = false,
+  startOf,
 }: RowProps): React.ReactElement => {
-  const rows = node.type === 'Sequence' ? [...node.args] : [node];
+  const activeStep = React.useContext(ActiveStepContext);
+  const { active, recalls } = activeStep;
+  // The active step's own lines show its colours, and so does the line above
+  // it, unless the step recalls its start on a line of its own.
+  const isStart = active !== null && startOf === active && !recalls;
+  const isLinked = active !== null && (view === active || isStart);
+  // The line above prints the same as the step's `before`, but its ids can
+  // differ, e.g. when a step between them was skipped for printing the
+  // same. Draw the step's `before` there so that its colours match.
+  const shown = isStart ? active.before : node;
+  const coloured = isLinked ? colourNodes(shown, active.colours) : shown;
+  const rows = coloured.type === 'Sequence' ? [...coloured.args] : [coloured];
 
   const lines = rows.map((row, index) => (
     <div
@@ -143,6 +169,8 @@ const Line = ({
       )}
       data-testid="solution-line"
       data-recalled={recalled || undefined}
+      data-linked={isLinked || undefined}
+      {...(view ? activationHandlers(view, viewRecalls, activeStep) : {})}
     >
       <LineMath node={row} recalled={recalled} first={first} />
       <div className={styles.note}>{index === 0 && note}</div>
@@ -200,6 +228,8 @@ type StepProps = {
   readonly view: StepView;
   // The line just above this step, as TeX.
   readonly above: string;
+  // The step that starts from this step's last line, if any.
+  readonly next?: StepView;
   readonly depth: number;
   readonly expanded: ReadonlySet<string>;
   readonly onToggle: (num: string) => void;
@@ -208,25 +238,39 @@ type StepProps = {
 const Step = ({
   view,
   above,
+  next,
   depth,
   expanded,
   onToggle,
 }: StepProps): React.ReactElement => {
   const focus = React.useContext(FocusContext);
+  const activeStep = React.useContext(ActiveStepContext);
+  const isActive = activeStep.active === view;
   const dimmed =
     focus != null && view.num !== focus && !view.num.startsWith(`${focus}.`);
   const recall = printLine(view.before) !== above;
   const canExpand = view.substeps.length > 0;
   const isExpanded = canExpand && expanded.has(view.num);
 
+  // The note can be focused, which shows the step's colours too.
   const note = (
     <div
       className={styles.noteTitle}
       style={{ paddingLeft: depth * 16 }}
       data-testid="step-note"
+      tabIndex={0}
+      onFocus={() => activeStep.activate(view, recall, 'focus')}
+      onBlur={() => activeStep.deactivate(view, 'focus')}
     >
       <span className={styles.num}>{view.num}</span>
-      <span>{describeStepOnSide(view.step, view.after, view.side)}</span>
+      <span>
+        {describeStepOnSide(
+          view.step,
+          view.after,
+          view.side,
+          isActive ? view.colours : undefined,
+        )}
+      </span>
       {canExpand && (
         <span className={styles.expandSlot}>
           <ExpandButton
@@ -243,11 +287,30 @@ const Step = ({
     // hover as one.
     return recall ? (
       <div className={styles.group}>
-        <Line node={view.before} recalled note={note} dimmed={dimmed} />
-        <Line node={view.after} dimmed={dimmed} />
+        <Line
+          node={view.before}
+          recalled
+          note={note}
+          dimmed={dimmed}
+          view={view}
+          viewRecalls
+        />
+        <Line
+          node={view.after}
+          dimmed={dimmed}
+          view={view}
+          viewRecalls
+          startOf={next}
+        />
       </div>
     ) : (
-      <Line node={view.after} note={note} dimmed={dimmed} />
+      <Line
+        node={view.after}
+        note={note}
+        dimmed={dimmed}
+        view={view}
+        startOf={next}
+      />
     );
   }
 
@@ -263,11 +326,15 @@ const Step = ({
         note={note}
         dimmed={dimmed}
         focused={view.num === focus}
+        view={view}
+        viewRecalls
+        startOf={view.substeps[0]}
       />
       <div className={styles.band}>
         <Steps
           steps={view.substeps}
           above={printLine(view.before)}
+          next={next}
           depth={depth + 1}
           expanded={expanded}
           onToggle={onToggle}
@@ -280,12 +347,15 @@ const Step = ({
 const Steps = ({
   steps,
   above,
+  next,
   depth,
   expanded,
   onToggle,
 }: {
   readonly steps: readonly StepView[];
   readonly above: string;
+  // The step that starts from the last of these steps' lines, if any.
+  readonly next?: StepView;
   readonly depth: number;
   readonly expanded: ReadonlySet<string>;
   readonly onToggle: (num: string) => void;
@@ -296,6 +366,7 @@ const Steps = ({
         key={view.num}
         view={view}
         above={index === 0 ? above : printLine(steps[index - 1].after)}
+        next={steps[index + 1] ?? next}
         depth={depth}
         expanded={expanded}
         onToggle={onToggle}
@@ -428,44 +499,52 @@ const SolutionSteps = ({
   onToggle,
 }: Props): React.ReactElement => {
   const focus = focusedStep(expanded);
+  const activeStep = useActiveStep();
   return (
-    <FocusContext.Provider value={focus}>
-      <div className={styles.container}>
-        <div className={styles.solution}>
-          <Line
-            node={solution.given}
-            first
-            note={<span className={styles.given}>Given</span>}
-            dimmed={focus != null}
-          />
-          <div className={styles.divider} />
-          {solution.given.type === 'Sequence' ? (
-            <Sections
-              solution={solution}
-              expanded={expanded}
-              onToggle={onToggle}
+    <ActiveStepContext.Provider value={activeStep}>
+      <FocusContext.Provider value={focus}>
+        <div className={styles.container}>
+          <div className={styles.solution}>
+            <Line
+              node={solution.given}
+              first
+              note={<span className={styles.given}>Given</span>}
+              dimmed={focus != null}
+              startOf={
+                solution.given.type === 'Sequence'
+                  ? undefined
+                  : solution.steps[0]
+              }
             />
-          ) : (
-            <Steps
-              steps={solution.steps}
-              above={printLine(solution.given)}
-              depth={0}
-              expanded={expanded}
-              onToggle={onToggle}
-            />
-          )}
-          <div
-            className={classNames(
-              styles.answer,
-              focus != null && styles.dimmed,
+            <div className={styles.divider} />
+            {solution.given.type === 'Sequence' ? (
+              <Sections
+                solution={solution}
+                expanded={expanded}
+                onToggle={onToggle}
+              />
+            ) : (
+              <Steps
+                steps={solution.steps}
+                above={printLine(solution.given)}
+                depth={0}
+                expanded={expanded}
+                onToggle={onToggle}
+              />
             )}
-          >
-            <span className={styles.answerLabel}>Answer</span>
-            <MathRenderer row={answer} fontSize={26} />
+            <div
+              className={classNames(
+                styles.answer,
+                focus != null && styles.dimmed,
+              )}
+            >
+              <span className={styles.answerLabel}>Answer</span>
+              <MathRenderer row={answer} fontSize={26} />
+            </div>
           </div>
         </div>
-      </div>
-    </FocusContext.Provider>
+      </FocusContext.Provider>
+    </ActiveStepContext.Provider>
   );
 };
 

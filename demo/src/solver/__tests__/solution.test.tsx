@@ -174,4 +174,109 @@ describe('SolutionSteps', () => {
     expect(parseFloat(spacer.style.width)).toBeGreaterThan(0);
     expect(svgs[0].style.marginLeft).toBe(`-${spacer.style.width}`);
   });
+
+  test('hovering over a step colours its line and the line before it', () => {
+    render(<SystemSolution />);
+
+    const linkedLines = (): HTMLElement[] =>
+      screen
+        .getAllByTestId('solution-line')
+        .filter((line) => line.hasAttribute('data-linked'));
+    expect(linkedLines()).toEqual([]);
+
+    // Step 2 replaces x in the second equation. It starts a section, whose
+    // header shows that equation, so only its own line is linked.
+    const lines = screen.getAllByTestId('solution-line');
+    const step2Line = lines[2 + 1];
+    fireEvent.pointerOver(step2Line);
+
+    expect(linkedLines()).toEqual([step2Line]);
+    // The parts that change are drawn in the link colours.
+    expect(step2Line.querySelector('[style*="--link-a"]')).not.toBeNull();
+
+    fireEvent.pointerOut(step2Line);
+    expect(linkedLines()).toEqual([]);
+
+    // Step 3, solving for y, starts from step 2's line. It chains several
+    // operations, so its lines are linked but not coloured.
+    const step3Line = lines[2 + 2];
+    fireEvent.pointerOver(step3Line);
+    expect(linkedLines()).toEqual([step2Line, step3Line]);
+    expect(step3Line.querySelector('[style*="--link-"]')).toBeNull();
+  });
+
+  test('a first substep is linked to its expanded step’s recalled line', () => {
+    render(<SystemSolution initialExpanded={['3']} />);
+
+    // Step 3 is expanded, so its start is recalled with its note, and its
+    // first substep starts from that line.
+    const lines = screen.getAllByTestId('solution-line');
+    const recalledStart = lines[2 + 2];
+    expect(recalledStart).toHaveAttribute('data-recalled');
+    fireEvent.pointerOver(lines[2 + 3]);
+
+    expect(
+      screen
+        .getAllByTestId('solution-line')
+        .filter((line) => line.hasAttribute('data-linked')),
+    ).toEqual([recalledStart, lines[2 + 3]]);
+  });
+
+  test('tapping a step colours it until another step is tapped', () => {
+    render(<SystemSolution />);
+
+    const linkedLines = (): HTMLElement[] =>
+      screen
+        .getAllByTestId('solution-line')
+        .filter((line) => line.hasAttribute('data-linked'));
+    const lines = screen.getAllByTestId('solution-line');
+    fireEvent.click(lines[2]);
+    expect(linkedLines()).toEqual([lines[2]]);
+
+    // A tap leaves no pointerleave to clear it, but tapping step 3 moves the
+    // colours there.
+    fireEvent.click(lines[2 + 2]);
+    expect(linkedLines()).toEqual([lines[2 + 1], lines[2 + 2]]);
+  });
+
+  test('focusing a step’s note colours the terms it names', () => {
+    render(<SystemSolution />);
+
+    // Step 2 replaces x with the expression step 1 found for it.
+    const note = screen.getAllByTestId('step-note')[1];
+    expect(note).toHaveTextContent('Replace');
+    expect(note.querySelector('[style*="--link-"]')).toBeNull();
+
+    fireEvent.focus(note);
+    expect(note.querySelector('[style*="--link-a"]')).not.toBeNull();
+
+    fireEvent.blur(note);
+    expect(note.querySelector('[style*="--link-"]')).toBeNull();
+  });
+
+  test('moving off a hovered step shows the focused note’s colours again', () => {
+    render(<SystemSolution />);
+
+    const linkedLines = (): HTMLElement[] =>
+      screen
+        .getAllByTestId('solution-line')
+        .filter((line) => line.hasAttribute('data-linked'));
+    const lines = screen.getAllByTestId('solution-line');
+    const step2Line = lines[2 + 1];
+    const step3Line = lines[2 + 2];
+    const note = screen.getAllByTestId('step-note')[1];
+
+    fireEvent.focus(note);
+    expect(linkedLines()).toEqual([step2Line]);
+
+    // Hovering another step shows that step instead.
+    fireEvent.pointerOver(step3Line);
+    expect(linkedLines()).toEqual([step2Line, step3Line]);
+    expect(note.querySelector('[style*="--link-"]')).toBeNull();
+
+    // Moving off it goes back to the focused note's step.
+    fireEvent.pointerOut(step3Line);
+    expect(linkedLines()).toEqual([step2Line]);
+    expect(note.querySelector('[style*="--link-a"]')).not.toBeNull();
+  });
 });
