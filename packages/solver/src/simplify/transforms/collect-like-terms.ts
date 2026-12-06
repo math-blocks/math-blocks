@@ -23,8 +23,10 @@ export function collectLikeTerms(node: types.Node): DraftStep | void {
     return;
   }
 
-  const withCoeffs = writeCoeffs(orderedSum, substeps);
-  let newNode = groupTerms(withCoeffs, substeps);
+  let newNode = addNumbers(orderedSum, substeps);
+  if (newNode.type === NodeType.Add) {
+    newNode = groupTerms(writeCoeffs(newNode, substeps), substeps);
+  }
   newNode = evaluteCoeffs(newNode, substeps);
   newNode = dropZeroTerms(newNode, substeps);
   newNode = simplifyTerms(newNode, substeps);
@@ -148,6 +150,57 @@ const withSign = (sign: 'plus' | 'sub' | 'neg', abs: types.Node): types.Node =>
   sign === 'plus' ? abs : builders.neg(abs, sign === 'sub');
 
 /**
+ * The value of a sum of numbers as a term of a larger sum: a negative value
+ * after the first term is written as a subtraction, e.g. `- 6`.
+ */
+const evalSum = (
+  sum: types.Node,
+  rest: readonly types.Node[],
+  first: boolean,
+): types.Node => {
+  const { sign, abs } = splitSign(evalNode(sum));
+  const value = builders.mul([abs, ...rest], true);
+  return sign === 'plus' ? value : builders.neg(value, !first);
+};
+
+/**
+ * Adds the numbers, e.g. 5x - 3x + 1 - 7 -> 5x - 3x - 6.  The numbers are
+ * beside each other after `orderTerms`.  Returns the same node if there's at
+ * most one number.
+ *
+ * @param node
+ * @param substeps this argument can be mutated by this function.
+ */
+const addNumbers = (node: types.Add, substeps: DraftStep[]): types.Node => {
+  const numbers = node.args.filter((term) => getVarPart(term) === null);
+  if (numbers.length < 2) {
+    return node;
+  }
+
+  const firstIndex = node.args.indexOf(numbers[0]);
+  const coeffs = numbers.map((term, index) =>
+    getSignedCoeff(term, index === 0),
+  );
+  const value = evalSum(builders.add(coeffs), [], firstIndex === 0);
+  const newTerms = [
+    ...node.args.slice(0, firstIndex),
+    value,
+    ...node.args.slice(firstIndex + numbers.length),
+  ];
+
+  const newNode = builders.add(newTerms);
+  substeps.push({
+    kind: StepKind.EvaluateAddition,
+    message: 'evaluate addition',
+    before: node,
+    after: newNode,
+    substeps: [],
+    links: numbers.map((term) => [term.id, value.id] as const),
+  });
+  return newNode;
+};
+
+/**
  * Writes a variable term with its coefficient in front, e.g. `x -> 1x` and
  * `x/3 -> 1/3 x`.  Returns the same node if the coefficient is already in
  * front.
@@ -240,22 +293,27 @@ const groupTerms = (node: types.Add, substeps: DraftStep[]): types.Node => {
   // Each group of like terms is linked to the term it becomes.
   const links: NodeLink[] = [];
   for (const [key, values] of groups.entries()) {
-    if (values.length === 1) {
-      newTerms.push(values[0]);
+    if (key === null || values.length === 1) {
+      // `addNumbers` has already added the numbers.
+      newTerms.push(...values);
       continue;
     }
     const coeffs = values.map((value, index) =>
       getSignedCoeff(value, index === 0),
     );
-    const sum = builders.add(coeffs);
-    // a - b + c -> (a - b + c)
     // ax - bx + cx -> (a - b + c)x
-    const newTerm =
-      key === null ? sum : builders.mul([sum, ...util.getFactors(key)], true);
+    const newTerm = builders.mul(
+      [builders.add(coeffs), ...util.getFactors(key)],
+      true,
+    );
     for (const value of values) {
       links.push([value.id, newTerm.id]);
     }
     newTerms.push(newTerm);
+  }
+
+  if (links.length === 0) {
+    return node;
   }
 
   const newNode = builders.add(newTerms);
@@ -284,25 +342,16 @@ const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
   const links: NodeLink[] = [];
   const newTerms = util.getTerms(node).map((term, index) => {
     // Only process the sums made by `groupTerms`.  Pass other terms through.
-    let sum: types.Node | undefined;
-    let rest: readonly types.Node[] = [];
-    if (term.type === NodeType.Add && term.args.every(util.isNumber)) {
-      // number group
-      sum = term;
-    } else if (
-      term.type === NodeType.Mul &&
-      term.args[0].type === NodeType.Add &&
-      util.isNumber(term.args[0])
+    if (
+      term.type !== NodeType.Mul ||
+      term.args[0].type !== NodeType.Add ||
+      !util.isNumber(term.args[0])
     ) {
-      [sum, ...rest] = term.args;
-    }
-    if (!sum) {
       return term;
     }
 
-    const { sign, abs } = splitSign(evalNode(sum));
-    const value = builders.mul([abs, ...rest], true);
-    const newTerm = sign === 'plus' ? value : builders.neg(value, index > 0);
+    const [sum, ...rest] = term.args;
+    const newTerm = evalSum(sum, rest, index === 0);
     links.push([term.id, newTerm.id]);
     return newTerm;
   });
