@@ -353,29 +353,45 @@
   padding-right: 14px;
 }
 
-.tagNumber {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 18px;
-  color: var(--muted);
-  white-space: nowrap;
-  border-radius: 6px;
-  padding: 2px 6px;
-  margin-right: -6px;
-}
-
-/* The numbers of the equations the active step reads light up. */
-.tagNumber[data-lit] {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-}
-
-/* A reference to a numbered equation in a note or section header, set like
-   the numbers in the tag column. */
+/* An equation's number, in a tinted circle rather than in parentheses, which
+   could be mistaken for part of the math. */
+.tagNumber,
 .equationNumber {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 1.1em;
-  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
   white-space: nowrap;
+}
+
+.tagNumber {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  font-size: 13px;
+}
+
+/* In a note or section header, the circle sits on the text's baseline. */
+.equationNumber {
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  font-size: 11.5px;
+  vertical-align: 0.05em;
+}
+
+/* The numbers of the equations the active step reads light up: a tag in
+   the column, and the references in the step's own note. */
+.tagNumber[data-lit],
+.row[data-linked] .equationNumber {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
 }
 
 /* What a substitution replaces, on a line of its own under its note, lined
