@@ -95,6 +95,30 @@ describe('Unicode spacing', () => {
     );
   });
 
+  test('a no-break space is 1/4 em wide when the font has no space', () => {
+    const { font } = fontData;
+    const fontWithoutSpace = Object.create(font, {
+      getGlyphID: {
+        value: (char: string): number => {
+          if (char === ' ') {
+            throw new Error('No glyph for the space');
+          }
+          return font.getGlyphID(char);
+        },
+      },
+    });
+    const context: Context = {
+      ...makeContext(),
+      fontData: { ...fontData, font: fontWithoutSpace },
+    };
+    const width = (chars: readonly string[]): number =>
+      typeset(b.row(chars.map((c) => b.char(c))), context).content.bounds.width;
+    expect(width(['a', '\u00A0', 'b']) - width(['a', 'b'])).toBeCloseTo(
+      FONT_SIZE / 4,
+      6,
+    );
+  });
+
   test('a space draws no glyph', () => {
     const scene = typeset(
       b.row([b.char('a'), b.char('\u2003'), b.char('b')]),
