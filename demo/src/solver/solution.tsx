@@ -6,10 +6,14 @@ import * as Semantic from '@math-blocks/semantic';
 import { FontDataContext, MathRenderer } from '@math-blocks/react';
 
 import { measureRowAxis } from './line-axis';
-import { printLine } from './solution-lines';
+import { focusedStep, printLine } from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
 import { describeStepOnSide } from './step-description';
 import styles from './solution.module.css';
+
+// The number of the step to focus on, the deepest one that's expanded: its
+// lines aren't greyed out. Null to grey out nothing.
+const FocusContext = React.createContext<string | null>(null);
 
 const relationSymbols: Partial<Record<Semantic.types.Node['type'], string>> = {
   [Semantic.NodeType.Equals]: '=',
@@ -107,6 +111,10 @@ type RowProps = {
   // above, so an expression on its own isn't written as `= …`.
   readonly first?: boolean;
   readonly note?: React.ReactNode;
+  // Outside the focused step, so greyed out.
+  readonly dimmed?: boolean;
+  // The focused step's own line, which is never grey, even when recalled.
+  readonly focused?: boolean;
 };
 
 /**
@@ -119,32 +127,61 @@ const Line = ({
   recalled = false,
   first = false,
   note,
+  dimmed = false,
+  focused = false,
 }: RowProps): React.ReactElement => {
   const rows = node.type === 'Sequence' ? [...node.args] : [node];
 
-  return (
-    <>
-      {rows.map((row, index) => (
-        <div
-          key={index}
-          className={classNames(styles.row, recalled && styles.recalled)}
-          data-testid="solution-line"
-          data-recalled={recalled || undefined}
-        >
-          <LineMath node={row} recalled={recalled} first={first} />
-          <div className={styles.note}>{index === 0 && note}</div>
-        </div>
-      ))}
-    </>
+  const lines = rows.map((row, index) => (
+    <div
+      key={index}
+      className={classNames(
+        styles.row,
+        recalled && styles.recalled,
+        dimmed && styles.dimmed,
+        focused && styles.focused,
+      )}
+      data-testid="solution-line"
+      data-recalled={recalled || undefined}
+    >
+      <LineMath node={row} recalled={recalled} first={first} />
+      <div className={styles.note}>{index === 0 && note}</div>
+    </div>
+  ));
+
+  // The equations of a system share one note, so they hover as one.
+  return rows.length > 1 ? (
+    <div className={styles.group}>{lines}</div>
+  ) : (
+    <>{lines}</>
   );
 };
 
+const Chevron = (): React.ReactElement => (
+  <svg
+    width="15"
+    height="15"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    className={styles.chevron}
+  >
+    <path d="m9 6 6 6-6 6" />
+  </svg>
+);
+
+/**
+ * Shows or hides a step's substeps: a chevron at the end of the step's note,
+ * which turns down while they're showing.
+ */
 const ExpandButton = ({
-  count,
   expanded,
   onClick,
 }: {
-  readonly count: number;
   readonly expanded: boolean;
   readonly onClick: () => void;
 }): React.ReactElement => (
@@ -152,23 +189,10 @@ const ExpandButton = ({
     type="button"
     className={styles.expand}
     aria-expanded={expanded}
+    aria-label={expanded ? 'Hide steps' : 'Show steps'}
     onClick={onClick}
   >
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={styles.chevron}
-    >
-      <path d="m9 6 6 6-6 6" />
-    </svg>
-    {count === 1 ? '1 step' : `${count} steps`}
+    <Chevron />
   </button>
 );
 
@@ -188,6 +212,9 @@ const Step = ({
   expanded,
   onToggle,
 }: StepProps): React.ReactElement => {
+  const focus = React.useContext(FocusContext);
+  const dimmed =
+    focus != null && view.num !== focus && !view.num.startsWith(`${focus}.`);
   const recall = printLine(view.before) !== above;
   const canExpand = view.substeps.length > 0;
   const isExpanded = canExpand && expanded.has(view.num);
@@ -201,44 +228,52 @@ const Step = ({
       <span className={styles.num}>{view.num}</span>
       <span>{describeStepOnSide(view.step, view.after, view.side)}</span>
       {canExpand && (
-        <ExpandButton
-          count={view.substeps.length}
-          expanded={isExpanded}
-          onClick={() => onToggle(view.num)}
-        />
+        <span className={styles.expandSlot}>
+          <ExpandButton
+            expanded={isExpanded}
+            onClick={() => onToggle(view.num)}
+          />
+        </span>
       )}
     </div>
   );
 
   if (!isExpanded) {
+    // The recalled line and the line the step makes are one step, so they
+    // hover as one.
     return recall ? (
-      <>
-        <Line node={view.before} recalled note={note} />
-        <Line node={view.after} />
-      </>
+      <div className={styles.group}>
+        <Line node={view.before} recalled note={note} dimmed={dimmed} />
+        <Line node={view.after} dimmed={dimmed} />
+      </div>
     ) : (
-      <Line node={view.after} note={note} />
+      <Line node={view.after} note={note} dimmed={dimmed} />
     );
   }
 
-  // The last substep ends on the step's `after`, so it isn't shown again.
+  // An expanded step's first row is the line it starts from, in grey, with
+  // its note. Its substeps follow on a band a shade darker than the step's
+  // own, and the last one ends on the step's `after`, so that isn't shown
+  // again.
   return (
-    <div className={styles.band}>
-      {recall ? (
-        <Line node={view.before} recalled note={note} />
-      ) : (
-        <div className={classNames(styles.row, styles.header)}>
-          <div className={styles.note}>{note}</div>
-        </div>
-      )}
-      <Steps
-        steps={view.substeps}
-        above={printLine(view.before)}
-        depth={depth + 1}
-        expanded={expanded}
-        onToggle={onToggle}
+    <>
+      <Line
+        node={view.before}
+        recalled
+        note={note}
+        dimmed={dimmed}
+        focused={view.num === focus}
       />
-    </div>
+      <div className={styles.band}>
+        <Steps
+          steps={view.substeps}
+          above={printLine(view.before)}
+          depth={depth + 1}
+          expanded={expanded}
+          onToggle={onToggle}
+        />
+      </div>
+    </>
   );
 };
 
@@ -269,6 +304,111 @@ const Steps = ({
   </>
 );
 
+// The variable a section solves for: the left side of its last line, when
+// that's a variable on its own, e.g. `x` in `x = 2 + y/3`.
+const solvedVariable = (
+  group: readonly StepView[],
+): Semantic.types.Identifier | null => {
+  const last = group[group.length - 1].after;
+  if (last.type === 'Equals' && last.args[0].type === 'Identifier') {
+    return last.args[0];
+  }
+  return null;
+};
+
+const InlineMath = ({
+  node,
+}: {
+  readonly node: Semantic.types.Node;
+}): React.ReactElement => (
+  <span className={styles.sectionMath}>
+    <MathRenderer row={Editor.print(node)} fontSize={16} />
+  </span>
+);
+
+/**
+ * A system's top-level steps, split into sections wherever a step starts
+ * from a line other than the one just above it, e.g. the next equation, or
+ * the expression for x to substitute back into. Each section has a coloured
+ * rail and a header that says what it sets out to do, with the line it
+ * starts from, so its first step doesn't repeat that line.
+ */
+const Sections = ({
+  solution,
+  expanded,
+  onToggle,
+}: {
+  readonly solution: Solution;
+  readonly expanded: ReadonlySet<string>;
+  readonly onToggle: (num: string) => void;
+}): React.ReactElement => {
+  const equations =
+    solution.given.type === 'Sequence'
+      ? solution.given.args.map((eq) => printLine(eq))
+      : [];
+  const groups: StepView[][] = [];
+  solution.steps.forEach((view, index) => {
+    const prev = solution.steps[index - 1];
+    if (!prev || printLine(view.before) !== printLine(prev.after)) {
+      groups.push([view]);
+    } else {
+      groups[groups.length - 1].push(view);
+    }
+  });
+  return (
+    <>
+      {groups.map((group, index) => {
+        const start = group[0].before;
+        const eq = equations.indexOf(printLine(start));
+        // Picks the rail's colour.
+        const kind = eq >= 0 ? `equation-${eq + 1}` : 'substitute-back';
+        const solved = solvedVariable(group);
+        const substituted =
+          index > 0 ? solvedVariable(groups[index - 1]) : null;
+        // What the section sets out to do, e.g. "Solve 3x − y = 6 for x",
+        // or "Substitute y back into x = 2 + y/3".
+        const goal =
+          eq < 0 && substituted ? (
+            <>
+              Substitute <InlineMath node={substituted} /> back into{' '}
+              <InlineMath node={start} />
+            </>
+          ) : solved ? (
+            <>
+              Solve <InlineMath node={start} /> for <InlineMath node={solved} />
+            </>
+          ) : (
+            <>
+              {eq < 0 ? 'Substitute back into' : 'Solve'}{' '}
+              <InlineMath node={start} />
+            </>
+          );
+        return (
+          <div
+            key={group[0].num}
+            className={styles.section}
+            data-kind={kind}
+            data-testid="solution-section"
+          >
+            <div className={styles.sectionHeader}>
+              <span className={styles.sectionGoal} data-testid="section-goal">
+                {goal}
+              </span>
+            </div>
+            <Steps
+              steps={group}
+              above={printLine(start)}
+              depth={0}
+              expanded={expanded}
+              onToggle={onToggle}
+            />
+          </div>
+        );
+      })}
+    </>
+  );
+};
+
 type Props = {
   readonly solution: Solution;
   readonly answer: Editor.types.CharRow;
@@ -286,28 +426,47 @@ const SolutionSteps = ({
   answer,
   expanded,
   onToggle,
-}: Props): React.ReactElement => (
-  <div className={styles.container}>
-    <div className={styles.solution}>
-      <Line
-        node={solution.given}
-        first
-        note={<span className={styles.given}>Given</span>}
-      />
-      <div className={styles.divider} />
-      <Steps
-        steps={solution.steps}
-        above={printLine(solution.given)}
-        depth={0}
-        expanded={expanded}
-        onToggle={onToggle}
-      />
-      <div className={styles.answer}>
-        <span className={styles.answerLabel}>Answer</span>
-        <MathRenderer row={answer} fontSize={26} />
+}: Props): React.ReactElement => {
+  const focus = focusedStep(expanded);
+  return (
+    <FocusContext.Provider value={focus}>
+      <div className={styles.container}>
+        <div className={styles.solution}>
+          <Line
+            node={solution.given}
+            first
+            note={<span className={styles.given}>Given</span>}
+            dimmed={focus != null}
+          />
+          <div className={styles.divider} />
+          {solution.given.type === 'Sequence' ? (
+            <Sections
+              solution={solution}
+              expanded={expanded}
+              onToggle={onToggle}
+            />
+          ) : (
+            <Steps
+              steps={solution.steps}
+              above={printLine(solution.given)}
+              depth={0}
+              expanded={expanded}
+              onToggle={onToggle}
+            />
+          )}
+          <div
+            className={classNames(
+              styles.answer,
+              focus != null && styles.dimmed,
+            )}
+          >
+            <span className={styles.answerLabel}>Answer</span>
+            <MathRenderer row={answer} fontSize={26} />
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
-);
+    </FocusContext.Provider>
+  );
+};
 
 export default SolutionSteps;

@@ -1175,7 +1175,12 @@ test("the Solver's solution fits its panel without scrolling", async ({
     .getByRole('button', { name: 'Solve' })
     .click();
   const solution = page.getByRole('region', { name: 'Solution' });
-  await solution.getByRole('button', { name: 'Expand all' }).click();
+  // Open a step, then one of its substeps, for two levels of bands.
+  await solution.getByRole('button', { name: 'Show steps' }).first().click();
+  await solution.getByRole('button', { name: 'Show steps' }).first().click();
+  await expect(
+    solution.getByRole('button', { name: 'Hide steps' }),
+  ).toHaveCount(2);
 
   // The grid that holds the lines: it never scrolls, and the bands around
   // expanded steps don't stick out of it.

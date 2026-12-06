@@ -75,21 +75,13 @@ describe('SolutionSteps', () => {
     render(<SystemSolution />);
 
     const lines = screen.getAllByTestId('solution-line');
-    // 2 given lines, then 5 steps with 3 recalled starts.
-    expect(lines).toHaveLength(2 + 5 + 3);
-    // Steps 1, 2 and 4 start from a line further up, so it's recalled.
-    // Steps 3 and 5 start from the line above.
-    const recalled = lines.map((line) =>
-      line.hasAttribute('data-recalled') ? 'recalled' : 'line',
+    // 2 given lines, then 5 steps. Steps 1, 2 and 4 start from a line
+    // further up, but each starts a section whose header shows that line, so
+    // it isn't recalled. Steps 3 and 5 start from the line above.
+    expect(lines).toHaveLength(2 + 5);
+    expect(lines.some((line) => line.hasAttribute('data-recalled'))).toBe(
+      false,
     );
-    expect(recalled).toEqual([
-      ...['line', 'line'], // given
-      ...['recalled', 'line'], // 1
-      ...['recalled', 'line'], // 2
-      'line', // 3
-      ...['recalled', 'line'], // 4
-      'line', // 5
-    ]);
     expect(nums()).toEqual(['1', '2', '3', '4', '5']);
   });
 
@@ -97,7 +89,7 @@ describe('SolutionSteps', () => {
     render(<SystemSolution />);
 
     const step1 = screen.getAllByTestId('step-note')[0];
-    const button = within(step1).getByRole('button', { name: '2 steps' });
+    const button = within(step1).getByRole('button', { name: 'Show steps' });
     expect(button).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(button);
@@ -105,28 +97,58 @@ describe('SolutionSteps', () => {
     // Expanding moves the step into a band, so its button is a new element.
     const step1Button = (): HTMLElement =>
       within(screen.getAllByTestId('step-note')[0]).getByRole('button', {
-        name: '2 steps',
+        name: 'Hide steps',
       });
     expect(step1Button()).toHaveAttribute('aria-expanded', 'true');
     expect(nums().slice(0, 4)).toEqual(['1', '1.1', '1.2', '2']);
     expect(screen.getAllByTestId('step-note')[1]).toHaveTextContent(
       'Move the variable terms to one side',
     );
-    // The recalled start and the two substeps' lines replace the start and
-    // the step's own last line.
-    expect(screen.getAllByTestId('solution-line')).toHaveLength(2 + 5 + 3 + 1);
+    // The repeated start and the two substeps' lines replace the step's own
+    // line.
+    expect(screen.getAllByTestId('solution-line')).toHaveLength(2 + 5 + 2);
 
     fireEvent.click(step1Button());
-    expect(screen.getAllByTestId('solution-line')).toHaveLength(2 + 5 + 3);
+    expect(screen.getAllByTestId('solution-line')).toHaveLength(2 + 5);
   });
 
-  test('an expanded step with no recalled line puts its note on a line of its own', () => {
+  test('an expanded step repeats the line it starts from, in grey', () => {
     render(<SystemSolution initialExpanded={['3']} />);
 
     const step3 = screen
       .getAllByTestId('step-note')
       .find((note) => note.textContent?.startsWith('3'));
-    expect(step3?.closest('[data-testid="solution-line"]')).toBeNull();
+    const line = step3?.closest('[data-testid="solution-line"]');
+    expect(line).toHaveAttribute('data-recalled', 'true');
+  });
+
+  test("a system's steps are split into sections, one per equation and one for substituting back", () => {
+    render(<SystemSolution />);
+
+    const sections = screen.getAllByTestId('solution-section');
+    expect(sections.map((section) => section.dataset.kind)).toEqual([
+      'equation-1',
+      'equation-2',
+      'substitute-back',
+    ]);
+    // The math's text comes from the MathML that's read to screen readers.
+    const goal = (section: HTMLElement): string | null =>
+      section.querySelector('[data-testid="section-goal"]')?.textContent ??
+      null;
+    expect(goal(sections[0])).toBe('Solve 3x−y=6 for x');
+    expect(goal(sections[1])).toBe('Solve x+2y=−1 for y');
+    expect(goal(sections[2])).toBe('Substitute y back into x=2+y3');
+  });
+
+  test("a section's first step doesn't repeat the line its header shows", () => {
+    render(<SystemSolution />);
+
+    const [first] = screen.getAllByTestId('solution-section');
+    expect(
+      within(first)
+        .queryAllByTestId('solution-line')
+        .filter((line) => line.hasAttribute('data-recalled')),
+    ).toHaveLength(0);
   });
 
   test('typesets each equation as one SVG, so both sides share a baseline', () => {
