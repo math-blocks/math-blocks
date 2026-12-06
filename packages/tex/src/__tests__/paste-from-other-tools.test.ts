@@ -54,11 +54,15 @@ describe('TeX from other tools', () => {
     ['\\left\\langle u \\right\\rangle', '\\left\\langle u\\right\\rangle'],
     ['\\left\\lbrace x \\right\\rbrace', '\\left\\{x\\right\\}'],
     ['\\left\\lceil x\\right\\rceil', '\\left\\lceil x\\right\\rceil'],
-    ['\\left.\\frac{dy}{dx}\\right|_{x=0}', '\\frac{dy}{dx}|_{x=0}'],
+    [
+      '\\left.\\frac{dy}{dx}\\right|_{x=0}',
+      '\\left.\\frac{dy}{dx}\\right|_{x=0}',
+    ],
+    ['\\left(x\\right.', '\\left(x\\right.'],
     // Environments.
     [
       '\\begin{cases}1&x>0\\\\0&x\\le0\\end{cases}',
-      '\\{\\begin{matrix}1&x\\gt0\\\\0&x\\leq0\\end{matrix}',
+      '\\begin{cases}1&x\\gt0\\\\0&x\\leq0\\end{cases}',
     ],
     [
       '\\begin{aligned}x&=1\\\\y&=2\\end{aligned}',

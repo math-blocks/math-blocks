@@ -239,13 +239,13 @@ export const typesetTable = (
     return inner;
   }
 
-  const open = Layout.makeDelimiter(
+  const open = Layout.makeOptionalDelimiter(
     node.delimiters.left.value,
     inner,
     thresholdOptions,
     context,
   );
-  const close = Layout.makeDelimiter(
+  const close = Layout.makeOptionalDelimiter(
     node.delimiters.right.value,
     inner,
     thresholdOptions,

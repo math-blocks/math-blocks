@@ -12,4 +12,6 @@ export const MATRIX_ENVIRONMENTS: ReadonlyMap<
   ['Bmatrix', ['{', '}']],
   ['vmatrix', ['|', '|']],
   ['Vmatrix', ['\u2016', '\u2016']],
+  // A `{` before the table and no delimiter after it.
+  ['cases', ['{', '']],
 ]);
