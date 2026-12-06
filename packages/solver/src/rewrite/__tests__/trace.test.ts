@@ -438,16 +438,18 @@ describe('derivationsOf', () => {
   });
 
   test('starts with the derivation firstDerivationOf returns', () => {
+    // The step to 1 is a dead end, so the first complete derivation is the
+    // one through 2. Both functions should find it.
     const tree = [
       { step: '1', next: [] },
       { step: '2', next: [{ done: '2' }] },
     ];
 
-    const [first] = derivationsOf(traceOf(tree));
+    const [first] = afters(derivationsOf(traceOf(tree)));
+    const preferred = firstDerivationOf(traceOf(tree));
 
-    expect(first.steps.map((s) => print(s.after))).toEqual(
-      firstDerivationOf(traceOf(tree))?.steps.map((s) => print(s.after)),
-    );
+    expect(first).toEqual(['2']);
+    expect(preferred?.steps.map((s) => print(s.after))).toEqual(['2']);
   });
 
   test('yields nothing for a trace with no complete derivations', () => {
