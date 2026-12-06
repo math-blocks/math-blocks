@@ -6,6 +6,11 @@
   - `Feature` — new user-facing capability, such as a new editor interaction, a new kind of expression, or a new solver operation.
   - `Task` — internal engineering work with no change to behavior. Refactors, renames, cleanups, performance work, tests, docs, dependency bumps, and milestone plumbing.
 
+## Code comments
+
+- Only put an issue or PR number in a comment that's an explicit `TODO`, in the form `// TODO(#888): min, max, limsup and liminf.` Anywhere else, a ticket number makes readers think there's still work to do. Write the information itself in the comment instead, or put it in a `.md` file in the repo and point the comment at that file.
+- Links to external resources, such as the OpenType spec, are fine.
+
 ## Changesets
 
 - Add a changeset (a Markdown file in `.changeset/`) when a PR changes what a package exports. That includes adding, removing, or changing an export, and changing an existing export so that it uses new code.
@@ -16,7 +21,37 @@
   - `major` — don't use it. It's reserved for a package's 1.0 release, which is the maintainer's call.
 - When a PR changes the exports of several packages, give each package its own changeset with its own bump level.
 
-## Screenshots
+## Stacked PRs
 
-- Post screenshots in the chat, not on GitHub. The maintainer copies them into PRs and issues by hand.
-- Don't upload images to GitHub to link them from a PR or issue. That includes committing them to an orphan or scratch branch for a `raw.githubusercontent.com` URL, and committing them to a PR's branch.
+- Stack PRs whenever a later PR builds on an earlier one that hasn't merged yet. Builds on means it uses the earlier PR's code, edits the same files, or needs the earlier PR's behavior to work or to be tested. Don't open both against `main` and leave the overlap for the reviewer to untangle. PRs that don't depend on each other go off `main` separately.
+- Plan the stack before opening the first PR. If you find out later that an open PR depends on another one, restack: merge the lower branch into the higher one and change the higher PR's base.
+- Stack them in a single chain, `main` ← A ← B ← C, so the maintainer can make one GitHub stack from it. Each PR's base is the branch of the PR below it, and its branch contains that branch. Never base two open PRs on the same branch. If two PRs each depend only on A, still chain them: put the one more likely to merge first lower.
+- Start each PR's description with the whole chain, marking the PR, e.g. `` **Stack:** `main` ← #1 (`a`) ← **#2 (`b`)** ← #3 (`c`) ``, and say that the PRs merge from the bottom up.
+- Each PR's diff and description cover only its own changes, and it adds changesets only for its own changes.
+- When a lower branch changes (a review fix, or `main` merged in), merge it into each branch above it, in order, and run the checks on each before pushing. Merge instead of rebasing, so updating the stack never needs a force-push.
+
+## Tests
+
+- Test behaviour at the lowest level that can see it:
+  - Pure logic, like the reducer, parser, solver and typesetter, gets Vitest unit tests next to the code.
+  - Components get React Testing Library tests in `packages/react/src/__tests__/`. That covers keyboard shortcuts, clicks, focus, the keypad, copying and pasting through `ClipboardEvent`, the selection model, and props and data attributes.
+  - Layout gets SVG snapshot tests (`renderer.test.tsx`).
+- Add an e2e test in `e2e/` only when the behaviour needs a real browser, which jsdom can't fake:
+  - **Real layout and hit-testing:** measured bounding boxes, scrolling, a drag over glyphs at real coordinates, or `elementFromPoint`.
+  - **Native text selection** across HTML and SVG: `caretPositionFromPoint`, the page's selection highlight, or `::selection` colours read from the browser.
+  - **The system clipboard:** a copy that's pasted into another field, or into another editor.
+  - **Fonts and network:** font subsets loading, or a failed load.
+  - **Cross-browser differences,** such as WebKit's Mac user agent changing the editor's Mod key.
+  - **The demo app's own wiring,** such as routing, the table of contents, page controls, and logic that lives only in a demo page.
+- Before adding an e2e test, check whether a unit or React Testing Library test already covers the behaviour. If it does, don't add the e2e test. If the only gap is a real browser, add one e2e test for that gap, not one for each case.
+- Keep e2e tests to a smoke test per real-browser path. Leave the edge cases to the unit and component tests.
+
+## Screenshots and videos
+
+- Attach screenshots and videos to the PR or issue they're for with `gh`'s `--attach` option, which needs `gh` 2.99.0 or later. Attachments are stored by GitHub, not in the repo. Post them in the chat too.
+- If `gh` is older than 2.99.0 or attaching fails, post them in the chat instead, and say so. The maintainer copies them into the PR or issue by hand.
+- Never commit images or videos to the repo to show them on GitHub. That includes a PR's branch and an orphan or scratch branch used for a `raw.githubusercontent.com` URL.
+
+## README
+
+- When you add, rename, or remove a package, update the package tables in `README.md`. `pnpm check-readme` (run in CI's lint job) fails until each package in `packages/` has a row linking its name to its folder, and every `packages/` link points at a package that exists.

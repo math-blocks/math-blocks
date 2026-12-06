@@ -1,11 +1,11 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import type { Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
 
 // TODO: Don't multiply (3/2)(n) to 3n/2
-export function mulFraction(node: Semantic.types.Node): Step | void {
+export function mulFraction(node: Semantic.types.Node): DraftStep | void {
   if (
     node.type === NodeType.Mul &&
     node.args.some((arg) => arg.type === NodeType.Div)
@@ -40,6 +40,7 @@ export function mulFraction(node: Semantic.types.Node): Step | void {
     return {
       // TODO: customize the message depending on whether there are one
       // or more factors that are fractions.
+      kind: StepKind.MultiplyFractions,
       message: 'multiply fraction(s)',
       before: node,
       after,

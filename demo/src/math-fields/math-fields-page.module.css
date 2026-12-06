@@ -1,0 +1,294 @@
+.body {
+  flex-grow: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 32px 24px 48px 48px;
+}
+
+.main {
+  flex: 999 1 640px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* The keypad stays in view while the page scrolls. */
+.keypad {
+  flex: 0 0 auto;
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 860px;
+}
+
+.heading {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.lede {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.example {
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.exampleHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kicker,
+.groupTitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.exampleTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.prompt {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+.primary,
+.secondary {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.primary {
+  border: none;
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.secondary {
+  border: 1px solid var(--field);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.sentence {
+  margin: 0;
+  font-size: 17px;
+  line-height: 2.6;
+}
+
+.note {
+  margin: 0;
+  max-width: 320px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.reference {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 12px;
+}
+
+.referenceTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.groupTitle {
+  margin-top: 16px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 28px 32px;
+  align-items: start;
+}
+
+.specimen {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.specimenTitle {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.caption {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* AnswerField: a label above a MathInput, and help or error text below it. */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.help,
+.error {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.error {
+  color: var(--error);
+}
+
+.fill {
+  width: 100%;
+}
+
+/* A field that's been checked and is right. MathInput has no such state, so
+   the page sets its border colours. */
+.correct {
+  --math-input-border-color: var(--success);
+  --math-input-focus-color: var(--success);
+}
+
+.badge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--success);
+  white-space: nowrap;
+}
+
+/* Restyled with CSS variables alone: a rounded, tinted field. */
+.pill {
+  --math-input-radius: 999px;
+  --math-input-border-width: 2px;
+  --math-input-padding: 8px 22px;
+  --math-input-border-color: color-mix(
+    in srgb,
+    var(--success) 45%,
+    transparent
+  );
+  --math-input-focus-color: var(--success);
+  --math-input-focus-ring: 0 0 0 4px
+    color-mix(in srgb, var(--success) 18%, transparent);
+  --math-input-background: color-mix(
+    in srgb,
+    var(--success) 7%,
+    var(--surface)
+  );
+  --math-input-placeholder-color: var(--success);
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Restyled with `unstyled` and the page's classes: a dashed line to write on,
+   like a blank in a notebook. The states come from the data attributes. */
+.restyled {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.notebook {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-bottom: 2px dashed var(--muted);
+  border-radius: 6px 6px 0 0;
+  cursor: text;
+  transition: background-color 0.12s;
+}
+
+.notebook[data-focused] {
+  border-bottom-style: solid;
+  border-bottom-color: var(--accent);
+  background: var(--focus-glow);
+}
+
+.notebook[data-invalid] {
+  border-bottom-color: var(--error);
+  background: color-mix(in srgb, var(--error) 8%, transparent);
+}
+
+.notebookMath {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.notebookPlaceholder {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-style: italic;
+  color: var(--muted);
+  pointer-events: none;
+}

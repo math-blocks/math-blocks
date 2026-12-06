@@ -1,8 +1,9 @@
 import type * as Semantic from '@math-blocks/semantic';
 
-import type { Step } from '../types';
+import type { DraftStep } from '../types';
 
 import type {
+  Branch,
   Context,
   Derivation,
   Rule,
@@ -28,6 +29,46 @@ export const done = (node: Node): Trace => [{ type: 'done', node }];
 export const fail = (): Trace => [];
 
 /**
+ * Continues every derivation in `trace` with `next`, starting from the node
+ * that derivation finished at. Steps are passed through as they're read, and
+ * `next` only runs when a derivation's `done` branch is reached.
+ */
+export function* bind(
+  trace: Trace,
+  next: (node: Node) => Trace,
+): Generator<Branch> {
+  for (const branch of trace) {
+    if (branch.type === 'done') {
+      yield* next(branch.node);
+    } else {
+      yield { ...branch, next: () => bind(branch.next(), next) };
+    }
+  }
+}
+
+/**
+ * Replaces the `node` of every branch in `trace`, at every depth, with
+ * `f(node)`. Traversals use this to rebuild the enclosing expression around
+ * a subterm that a strategy rewrote. Each step and its `path` are unchanged.
+ */
+export function* mapNode(
+  trace: Trace,
+  f: (node: Node) => Node,
+): Generator<Branch> {
+  for (const branch of trace) {
+    if (branch.type === 'done') {
+      yield { type: 'done', node: f(branch.node) };
+    } else {
+      yield {
+        ...branch,
+        node: f(branch.node),
+        next: () => mapNode(branch.next(), f),
+      };
+    }
+  }
+}
+
+/**
  * A strategy that applies `rule` at the node it's given and then finishes.
  * It has one alternative for each step the rule yields, in the same order.
  */
@@ -48,7 +89,7 @@ export const fromRule = (rule: Rule): Strategy =>
 // across the recursion so that building the result is linear in its length.
 const firstDerivation = (
   trace: Trace,
-  steps: Step[],
+  steps: DraftStep[],
 ): Derivation | undefined => {
   for (const branch of trace) {
     if (branch.type === 'done') {
@@ -64,6 +105,33 @@ const firstDerivation = (
   }
   return undefined;
 };
+
+function* allDerivations(
+  trace: Trace,
+  steps: DraftStep[],
+): Generator<Derivation> {
+  for (const branch of trace) {
+    if (branch.type === 'done') {
+      // Copy, because `steps` keeps changing as the search continues.
+      yield { steps: [...steps], node: branch.node };
+    } else {
+      steps.push(branch.step);
+      yield* allDerivations(branch.next(), steps);
+      steps.pop();
+    }
+  }
+}
+
+/**
+ * Lazily yields every complete derivation in `trace`, preferred first,
+ * skipping dead ends. The first one yielded is `firstDerivationOf(trace)`.
+ *
+ * Only the branches needed for the derivations that are read are computed.
+ * A trace can have very many derivations (or infinitely many), so read only
+ * as many as you need.
+ */
+export const derivationsOf = (trace: Trace): Iterable<Derivation> =>
+  allDerivations(trace, []);
 
 /**
  * Returns the preferred derivation in `trace`: the first alternative at every

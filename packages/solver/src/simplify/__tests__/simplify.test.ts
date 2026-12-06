@@ -1,12 +1,12 @@
 import * as Semantic from '@math-blocks/semantic';
 
 import { applyStep, applySteps } from '../../apply';
-import type { Step } from '../../types';
+import type { DraftStep } from '../../types';
 import { parse, print, printSteps } from '../../test-util';
 
 import { simplify as _simplify } from '../simplify';
 
-const printFullSubsteps = (step: Step): string[] => {
+const printFullSubsteps = (step: DraftStep): string[] => {
   let current = step.before;
   return [
     print(step.before),
@@ -17,7 +17,7 @@ const printFullSubsteps = (step: Step): string[] => {
   ];
 };
 
-const simplify = (node: Semantic.types.Node): Step => {
+const simplify = (node: Semantic.types.Node): DraftStep => {
   if (!Semantic.util.isNumeric(node)) {
     throw new Error('node is not a NumericNode');
   }
@@ -907,6 +907,79 @@ describe('simplify', () => {
           "-ac",
         ]
       `);
+    });
+  });
+
+  describe('adding fractions', () => {
+    test('2 + -\\frac{3}{7} -> \\frac{11}{7}', () => {
+      const ast = parse('2 + -\\frac{3}{7}');
+
+      const step = simplify(ast);
+
+      expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{11}{7}"`);
+      const [add] = step.substeps;
+      expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
+        [
+          "2+-\\frac{3}{7}",
+          "\\frac{14}{7}+-\\frac{3}{7} - write the fractions with a common denominator",
+          "\\frac{11}{7} - add the numerators",
+        ]
+      `);
+    });
+
+    test('\\frac{1}{6} + \\frac{1}{3} -> \\frac{1}{2}', () => {
+      const ast = parse('\\frac{1}{6} + \\frac{1}{3}');
+
+      const step = simplify(ast);
+
+      expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{1}{2}"`);
+      const [add] = step.substeps;
+      expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
+        [
+          "\\frac{1}{6}+\\frac{1}{3}",
+          "\\frac{1}{6}+\\frac{2}{6} - write the fractions with a common denominator",
+          "\\frac{3}{6} - add the numerators",
+          "\\frac{1}{2} - reduce fraction",
+        ]
+      `);
+    });
+
+    test('\\frac{1}{3} - -2 keeps both signs on the rewritten 2', () => {
+      const ast = parse('\\frac{1}{3} - -2');
+
+      const step = simplify(ast);
+
+      expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{7}{3}"`);
+      const [add] = step.substeps;
+      expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
+        [
+          "\\frac{1}{3}--2",
+          "\\frac{1}{3}--\\frac{6}{3} - write the fractions with a common denominator",
+          "\\frac{7}{3} - add the numerators",
+        ]
+      `);
+    });
+
+    test('\\frac{2}{7} + \\frac{3}{7} has no common denominator step', () => {
+      const ast = parse('\\frac{2}{7} + \\frac{3}{7}');
+
+      const step = simplify(ast);
+
+      const [add] = step.substeps;
+      expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
+        [
+          "\\frac{2}{7}+\\frac{3}{7}",
+          "\\frac{5}{7} - add the numerators",
+        ]
+      `);
+    });
+
+    test('adding whole numbers has no substeps', () => {
+      const ast = parse('1 - 3');
+
+      const step = simplify(ast);
+
+      expect(step.substeps[0].substeps).toEqual([]);
     });
   });
 

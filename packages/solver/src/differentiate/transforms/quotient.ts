@@ -1,11 +1,11 @@
 import { types, builders, util } from '@math-blocks/semantic';
 
-import type { Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 export const quotientRule = (
-  differentiate: (node: types.Node) => Step | void,
+  differentiate: (node: types.Node) => DraftStep | void,
   node: types.Div,
-): Step | void => {
+): DraftStep | void => {
   const [num, den] = node.args;
 
   if (util.isNumber(den)) {
@@ -15,6 +15,7 @@ export const quotientRule = (
     }
 
     return {
+      kind: StepKind.Differentiate,
       message: 'differentiate',
       before: node,
       after: builders.div(step.after, den),
@@ -38,6 +39,7 @@ export const quotientRule = (
   );
 
   return {
+    kind: StepKind.QuotientRule,
     message: 'quotient rule',
     before: node,
     after: after,

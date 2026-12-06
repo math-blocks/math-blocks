@@ -24,7 +24,7 @@ jobs:
       - name: Use Node.js 24
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ^24.22.1
+          node-version: '24'
           cache: pnpm
       - name: pnpm install
         run: pnpm install --frozen-lockfile
@@ -50,7 +50,7 @@ jobs:
       - name: Use Node.js 24
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ^24.22.1
+          node-version: '24'
           cache: pnpm
       - name: pnpm install
         run: pnpm install --frozen-lockfile
@@ -58,6 +58,8 @@ jobs:
         run: pnpm lint
       - name: format
         run: pnpm format:check
+      - name: README package list
+        run: pnpm check-readme
 
   build:
     permissions:
@@ -74,7 +76,7 @@ jobs:
       - name: Use Node.js 24
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ^24.22.1
+          node-version: '24'
           cache: pnpm
       - name: pnpm install
         run: pnpm install --frozen-lockfile
@@ -82,6 +84,9 @@ jobs:
         run: pnpm build
       - name: check published types
         run: pnpm check-dist-types
+      - name: build-docs
+        # Catch typedoc failures before the deploy workflow runs on main.
+        run: pnpm build-docs
 
   typecheck:
     permissions:
@@ -98,7 +103,7 @@ jobs:
       - name: Use Node.js 24
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ^24.22.1
+          node-version: '24'
           cache: pnpm
       - name: pnpm install
         run: pnpm install --frozen-lockfile
@@ -111,19 +116,16 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CI: true
-    strategy:
-      matrix:
-        node-version: [^24.22.1]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - name: Use Node.js ${{ matrix.node-version }}
+      - name: Use Node.js 24
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: '24'
           cache: pnpm
       - name: pnpm install
         run: pnpm install --frozen-lockfile
@@ -145,19 +147,29 @@ jobs:
       - name: Use Node.js 24
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ^24.22.1
+          node-version: '24'
           cache: pnpm
       - name: pnpm install
         run: pnpm install --frozen-lockfile
       - name: type coverage
         run: pnpm type-coverage
 
+  # One job per browser, so each installs only its own browser and system
+  # packages, and the three run at the same time.
   e2e:
+    name: e2e (${{ matrix.browser }})
     permissions:
       contents: read
     runs-on: ubuntu-latest
+    strategy:
+      # Finish the other browsers when one fails, to show whether a failure
+      # is in one browser or all of them.
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     env:
       CI: true
+      BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -167,11 +179,11 @@ jobs:
       - name: Use Node.js 24
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ^24.22.1
+          node-version: '24'
           cache: pnpm
       - name: pnpm install
         run: pnpm install --frozen-lockfile
-      - name: Install browsers for Playwright
-        run: pnpm playwright install --with-deps chromium firefox webkit
+      - name: Install the browser for Playwright
+        run: pnpm playwright install --with-deps "$BROWSER"
       - name: e2e
-        run: pnpm e2e
+        run: pnpm e2e --project="$BROWSER"

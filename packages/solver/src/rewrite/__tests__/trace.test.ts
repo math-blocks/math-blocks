@@ -1,10 +1,11 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import type { Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 import { parse, print } from '../../test-util';
 import { dropAddIdentity } from '../../simplify/transforms/drop-add-identity';
 
 import {
+  derivationsOf,
   done,
   fail,
   firstDerivationOf,
@@ -23,8 +24,10 @@ import type {
 
 type Node = Semantic.types.Node;
 
-const step = (before: Node, after: Node): Step => ({
-  message: 'test',
+const step = (before: Node, after: Node): DraftStep => ({
+  // The kind is arbitrary; these tests don't look at it.
+  kind: StepKind.SimplifyExpression,
+  message: 'simplify expression',
   before,
   after,
   substeps: [],
@@ -33,6 +36,7 @@ const step = (before: Node, after: Node): Step => ({
 // Wraps an existing transform as a rule.
 const dropAddIdentityRule: Rule = {
   id: 'drop-add-identity',
+  purpose: 'transform',
   *apply(node) {
     const result = dropAddIdentity(node);
     if (result) {
@@ -44,6 +48,7 @@ const dropAddIdentityRule: Rule = {
 // A rule that can rewrite any node to 1 or to 2, preferring 1.
 const oneOrTwo: Rule = {
   id: 'one-or-two',
+  purpose: 'transform',
   *apply(node) {
     yield step(node, Semantic.builders.number('1'));
     yield step(node, Semantic.builders.number('2'));
@@ -52,6 +57,7 @@ const oneOrTwo: Rule = {
 
 const failing: Rule = {
   id: 'failing',
+  purpose: 'transform',
   *apply() {
     // never applies
   },
@@ -134,6 +140,7 @@ describe('fromRule', () => {
     const seen: Context[] = [];
     const rule: Rule = {
       id: 'spy',
+      purpose: 'transform',
       *apply(node, context) {
         seen.push(context);
         yield step(node, node);
@@ -171,6 +178,7 @@ describe('fromRule', () => {
     let produced = 0;
     const rule: Rule = {
       id: 'counting',
+      purpose: 'transform',
       *apply(node) {
         for (;;) {
           produced++;
@@ -409,6 +417,82 @@ describe('firstDerivationOf', () => {
 
   test('returns undefined for a trace with no alternatives', () => {
     expect(firstDerivationOf(fail())).toBeUndefined();
+  });
+});
+
+describe('derivationsOf', () => {
+  const afters = (
+    derivations: Iterable<{ readonly steps: readonly DraftStep[] }>,
+  ): string[][] =>
+    [...derivations].map((d) => d.steps.map((s) => print(s.after)));
+
+  test('yields every complete derivation in order, skipping dead ends', () => {
+    const trace = traceOf([
+      {
+        step: '1',
+        next: [
+          { step: '2', next: [] },
+          { step: '3', next: [{ done: '3' }] },
+          { done: '1' },
+        ],
+      },
+      { done: '0' },
+    ]);
+
+    expect(afters(derivationsOf(trace))).toEqual([['1', '3'], ['1'], []]);
+  });
+
+  test('starts with the derivation firstDerivationOf returns', () => {
+    // The step to 1 is a dead end, so the first complete derivation is the
+    // one through 2. Both functions should find it.
+    const tree = [
+      { step: '1', next: [] },
+      { step: '2', next: [{ done: '2' }] },
+    ];
+
+    const [first] = afters(derivationsOf(traceOf(tree)));
+    const preferred = firstDerivationOf(traceOf(tree));
+
+    expect(first).toEqual(['2']);
+    expect(preferred?.steps.map((s) => print(s.after))).toEqual(['2']);
+  });
+
+  test('yields nothing for a trace with no complete derivations', () => {
+    expect([...derivationsOf(fail())]).toEqual([]);
+    expect([...derivationsOf(traceOf([{ step: '1', next: [] }]))]).toEqual([]);
+  });
+
+  test('gives each derivation its own steps array', () => {
+    const [a, b] = derivationsOf(
+      traceOf([
+        { step: '1', next: [{ done: '1' }] },
+        { step: '2', next: [{ done: '2' }] },
+      ]),
+    );
+
+    expect(a.steps).not.toBe(b.steps);
+    expect(a.steps.map((s) => print(s.after))).toEqual(['1']);
+  });
+
+  test('only computes the derivations that are read', () => {
+    const called: string[] = [];
+    const branch = (label: string): Branch => ({
+      type: 'step',
+      step: step(parse('x'), Semantic.builders.number(label)),
+      path: [],
+      node: Semantic.builders.number(label),
+      next: () => {
+        called.push(label);
+        return done(Semantic.builders.number(label));
+      },
+    });
+
+    const iterator = derivationsOf([branch('1'), branch('2')])[
+      Symbol.iterator
+    ]();
+    iterator.next();
+
+    expect(called).toEqual(['1']);
   });
 });
 

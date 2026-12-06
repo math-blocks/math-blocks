@@ -1,6 +1,6 @@
 import type * as Semantic from '@math-blocks/semantic';
 
-import type { Step } from '../types';
+import type { DraftStep } from '../types';
 
 type Node = Semantic.types.Node;
 
@@ -19,6 +19,18 @@ export type Context = {
 };
 
 /**
+ * What a rule is for:
+ *
+ * - 'simplify': makes the expression simpler, e.g. `x + 0 -> x` or
+ *   `2 \cdot 3 -> 6`.  It never makes the expression bigger by `weight`
+ *   (see `weight.ts`).  A property test checks this on random expressions.
+ * - 'expand': makes the expression bigger on purpose, so that a later rule
+ *   can simplify it, e.g. `2(x + 1) -> 2x + 2`.
+ * - 'transform': neither, e.g. rewriting an expression in another form.
+ */
+export type RulePurpose = 'simplify' | 'expand' | 'transform';
+
+/**
  * A named local rewrite.
  *
  * A rule looks only at the node it is given (and, through `context.path`, at
@@ -31,6 +43,9 @@ export type Rule = {
   /** Stable identifier, e.g. 'drop-add-identity'. */
   readonly id: string;
 
+  /** What the rule is for.  See `RulePurpose`. */
+  readonly purpose: RulePurpose;
+
   /**
    * Every way this rule can rewrite `node`, most preferred first. Yielding
    * nothing means the rule fails at this node.
@@ -39,7 +54,7 @@ export type Rule = {
    * match. The result is iterated lazily, so a rule should be written as a
    * generator (or otherwise compute later alternatives only on demand).
    */
-  readonly apply: (node: Node, context: Context) => Iterable<Step>;
+  readonly apply: (node: Node, context: Context) => Iterable<DraftStep>;
 };
 
 /**
@@ -58,7 +73,7 @@ export type StepBranch = {
   readonly type: 'step';
 
   /** The step taken. Its `before` and `after` are the rewritten subterm. */
-  readonly step: Step;
+  readonly step: DraftStep;
 
   /**
    * The ancestors of `step.before`, root first. This includes the
@@ -127,6 +142,6 @@ export type Strategy = (node: Node, context: Context) => Trace;
  * Services such as `solveProblem` can turn a `Derivation` into a `Solution`.
  */
 export type Derivation = {
-  readonly steps: readonly Step[];
+  readonly steps: readonly DraftStep[];
   readonly node: Node;
 };

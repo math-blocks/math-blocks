@@ -344,8 +344,44 @@ const printNode = (node: Node): React.ReactElement => {
       );
     }
     case NodeType.Limits: {
-      const [lower, upper] = node.children;
-      const inner = printNode(node.inner);
+      const [lower, maybeUpper] = node.children;
+      // An empty upper limit, such as the one `\sum_{i}` has, is left out.
+      const upper = maybeUpper?.children.length ? maybeUpper : null;
+      // A named operator, such as lim, is a row of its letters. As the base of
+      // a limits node it's an <mo>, as TeX-to-MathML converters print it, so
+      // screen readers recognise "the limit as x approaches 0". An <mi> base
+      // isn't read as an operator with limits. A crossed-out (\cancel) lim
+      // keeps its <mi>, inside the <menclose> that crosses it out.
+      const letters =
+        node.inner.type === NodeType.Row ? node.inner.children : [];
+      const name =
+        letters.length > 0 &&
+        letters.every(
+          (child) => child.type === 'char' && child.style.cancel === undefined,
+        )
+          ? namedOperatorAt(letters, 0)
+          : undefined;
+      const inner =
+        name?.length === letters.length ? (
+          <mo>{name}</mo>
+        ) : (
+          printNode(node.inner)
+        );
+      // An integral's limits go beside it, as the typesetter draws them.
+      if (node.inner.type === 'char' && node.inner.value === '\u222B') {
+        return upper ? (
+          <msubsup>
+            {inner}
+            {printRow(lower)}
+            {printRow(upper)}
+          </msubsup>
+        ) : (
+          <msub>
+            {inner}
+            {printRow(lower)}
+          </msub>
+        );
+      }
       if (upper) {
         return (
           <munderover>
@@ -379,6 +415,12 @@ const printNode = (node: Node): React.ReactElement => {
 // visibility: hidden would hide it from screen readers too. It's set on a
 // <span> around the <math>, since a <math> element has no `style` property in
 // jsdom or in browsers without MathML Core support (Chrome before 109).
+//
+// It also can't be selected, so that a text selection across the math doesn't
+// copy the MathML's text, e.g. "x2+1" for x² + 1. MathRenderer copies TeX in
+// its place (see native-selection.ts); before it hydrates, or without
+// JavaScript, the math is left out of what's copied. This doesn't change what
+// screen readers read.
 const VISUALLY_HIDDEN: React.CSSProperties = {
   position: 'absolute',
   width: 1,
@@ -389,6 +431,8 @@ const VISUALLY_HIDDEN: React.CSSProperties = {
   clipPath: 'inset(50%)',
   whiteSpace: 'nowrap',
   border: 0,
+  userSelect: 'none',
+  WebkitUserSelect: 'none',
 };
 
 type Props = {
@@ -397,13 +441,27 @@ type Props = {
 };
 
 /**
+ * A <math> element for an editor row.
+ */
+export const mathElement = (
+  row: Row,
+  display: 'block' | 'inline',
+): React.ReactElement => (
+  <math xmlns="http://www.w3.org/1998/Math/MathML" display={display}>
+    {printElements(row)}
+  </math>
+);
+
+/**
  * Presentation MathML for an editor row, hidden visually but not from
  * assistive technology. MathRenderer renders it next to its SVG.
  */
-export const HiddenMathml: React.FC<Props> = ({ row, display }) => (
-  <span style={VISUALLY_HIDDEN}>
-    <math xmlns="http://www.w3.org/1998/Math/MathML" display={display}>
-      {printElements(row)}
-    </math>
-  </span>
+export const HiddenMathml = React.forwardRef<HTMLSpanElement, Props>(
+  ({ row, display }, ref) => (
+    <span ref={ref} style={VISUALLY_HIDDEN}>
+      {mathElement(row, display)}
+    </span>
+  ),
 );
+
+HiddenMathml.displayName = 'HiddenMathml';

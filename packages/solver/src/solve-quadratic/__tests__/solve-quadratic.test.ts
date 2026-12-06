@@ -1,7 +1,7 @@
 import { types, builders } from '@math-blocks/semantic';
 
 import { parse, print } from '../../test-util';
-import type { Step } from '../../types';
+import { SectionKind, type DraftStep } from '../../types';
 
 import { solveQuadratic } from '../solve-quadratic';
 
@@ -9,7 +9,7 @@ const parseNumRel = (input: string): types.NumericRelation => {
   return parse(input) as types.NumericRelation;
 };
 
-const printSteps = (result: Step): string[] => {
+const printSteps = (result: DraftStep): string[] => {
   return [
     print(result.before),
     ...result.substeps.map((step) => {
@@ -24,7 +24,7 @@ const printSteps = (result: Step): string[] => {
 const transform = (
   node: types.NumericRelation,
   ident: types.Identifier,
-): Step => {
+): DraftStep => {
   const result = solveQuadratic(node, ident);
   if (!result) {
     throw new Error('no step returned');
@@ -49,6 +49,27 @@ describe('solveQuadtratic', () => {
         "x=-2, x=-3",
       ]
     `);
+  });
+
+  it('marks factoring, splitting, and solving each case as sections', () => {
+    const result = transform(
+      parseNumRel('x^2 + 5x + 6 = 0'),
+      builders.identifier('x'),
+    );
+
+    expect(
+      result.substeps.map((step) => [
+        step.section?.kind,
+        step.section && 'variable' in step.section
+          ? step.section.variable.name
+          : null,
+      ]),
+    ).toEqual([
+      [SectionKind.Factor, null],
+      [SectionKind.SplitIntoCases, null],
+      [SectionKind.SolveFor, 'x'],
+      [SectionKind.SolveFor, 'x'],
+    ]);
   });
 
   it('t^2 + 5t + 6 > 0', () => {

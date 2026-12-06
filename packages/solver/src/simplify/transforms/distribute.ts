@@ -3,14 +3,15 @@ import type { Mutable } from 'utility-types';
 
 import { simplifyMul } from '../util';
 
-import type { Step } from '../../types';
+import { cloneNode } from '../../node-utils';
+import { StepKind, type DraftStep, type NodeLink } from '../../types';
 
 const { NodeType } = Semantic;
 
 // a - (b + c) -> a + -1(b + c)
 const distSub = (
   node: Semantic.types.Neg,
-  substeps: Step[],
+  substeps: DraftStep[],
 ): readonly Semantic.types.Node[] | undefined => {
   const add = node.arg;
   const mulNegOne = Semantic.builders.mul(
@@ -19,6 +20,7 @@ const distSub = (
   ) as Semantic.types.Mul;
   // TODO: return new steps instead of mutating
   substeps.push({
+    kind: StepKind.NegationIsMultiplyingByNegativeOne,
     message: 'negation is the same as multiplying by negative one',
     before: node,
     after: mulNegOne,
@@ -30,12 +32,13 @@ const distSub = (
 // a - b -> a + -b
 const subToNeg = (
   before: Semantic.types.Node,
-  substeps: Step[],
+  substeps: DraftStep[],
 ): Semantic.types.Node => {
   if (Semantic.util.isSubtraction(before)) {
     const after = Semantic.builders.neg(before.arg, false);
     // TODO: return new steps instead of mutating
     substeps.push({
+      kind: StepKind.SubtractionIsAddingInverse,
       message: 'subtraction is the same as adding the inverse',
       before,
       after,
@@ -50,12 +53,13 @@ const subToNeg = (
 const negToSub = (
   before: Semantic.types.Node,
   index: number,
-  substeps: Step[],
+  substeps: DraftStep[],
 ): Semantic.types.Node => {
   if (before.type === NodeType.Neg && !before.subtraction && index > 0) {
     const after = Semantic.builders.neg(before.arg, true);
     // TODO: return new steps instead of mutating
     substeps.push({
+      kind: StepKind.AddingInverseIsSubtraction,
       message: 'adding the inverse is the same as subtraction',
       before,
       after,
@@ -69,7 +73,7 @@ const negToSub = (
 // a(b + c) -> ab + ac
 const distMulRight = (
   node: Semantic.types.Mul,
-  substeps: Step[],
+  substeps: DraftStep[],
 ): readonly Semantic.types.Node[] | undefined => {
   // TODO: handle distribution of more than two polynomials
   if (node.args.length === 2) {
@@ -105,17 +109,29 @@ const distMulRight = (
       // to avoid hard to debut issues.
       before.id = node.id;
 
-      // Finally, multiply each term in `before`
+      // Finally, multiply each term in `before` by its own copy of the
+      // factor, so that no two nodes in the result share an id.  Each term
+      // keeps its id, and is linked to itself so that it gets a colour of its
+      // own, like the factor's copies.
+      const links: NodeLink[] = [];
       const newNode = Semantic.builders.add(
-        terms.map((term) => Semantic.builders.mul([node.args[0], term], true)),
+        terms.map((term) => {
+          links.push([term.id, term.id]);
+          return Semantic.builders.mul(
+            [cloneNode(node.args[0], links), term],
+            true,
+          );
+        }),
       ) as Semantic.types.Add;
 
       // TODO: return new steps instead of mutating
       substeps.push({
+        kind: StepKind.MultiplyEachTerm,
         message: 'multiply each term',
         before,
         after: newNode,
         substeps: [],
+        links,
       });
 
       return newNode.args.map((term) => {
@@ -130,7 +146,7 @@ const distMulRight = (
 // (a + b)c -> ac + bc
 const distMulLeft = (
   node: Semantic.types.Mul,
-  substeps: Step[],
+  substeps: DraftStep[],
 ): readonly Semantic.types.Node[] | undefined => {
   if (node.args.length === 2) {
     if (node.args[0].type === NodeType.Add) {
@@ -165,17 +181,29 @@ const distMulLeft = (
       // to avoid hard to debut issues.
       before.id = node.id;
 
-      // Finally, multiply each term in `before`
+      // Finally, multiply each term in `before` by its own copy of the
+      // factor, so that no two nodes in the result share an id.  Each term
+      // keeps its id, and is linked to itself so that it gets a colour of its
+      // own, like the factor's copies.
+      const links: NodeLink[] = [];
       const newNode = Semantic.builders.add(
-        terms.map((term) => Semantic.builders.mul([term, node.args[1]], true)),
+        terms.map((term) => {
+          links.push([term.id, term.id]);
+          return Semantic.builders.mul(
+            [term, cloneNode(node.args[1], links)],
+            true,
+          );
+        }),
       ) as Semantic.types.Add;
 
       // TODO: return new steps instead of mutating
       substeps.push({
+        kind: StepKind.MultiplyEachTerm,
         message: 'multiply each term',
         before,
         after: newNode,
         substeps: [],
+        links,
       });
 
       return newNode.args.map((term) => {
@@ -192,7 +220,7 @@ const distMulLeft = (
 // how a student would usually write it.
 const distMul = (
   node: Semantic.types.Mul,
-  substeps: Step[],
+  substeps: DraftStep[],
 ): readonly Semantic.types.Node[] | undefined =>
   distMulLeft(node, substeps) ?? distMulRight(node, substeps);
 
@@ -214,7 +242,7 @@ const distMul = (
 export function distribute(
   node: Semantic.types.Node,
   path: readonly Semantic.types.Node[],
-): Step | void {
+): DraftStep | void {
   if (!Semantic.util.isNumeric(node)) {
     return;
   }
@@ -235,7 +263,7 @@ export function distribute(
     return undefined;
   }
 
-  const substeps: Step[] = [];
+  const substeps: DraftStep[] = [];
   const nodes = Semantic.util.getTerms(node);
   let changed = false;
   const newNodes = nodes.flatMap((node, outerIndex) => {
@@ -269,6 +297,7 @@ export function distribute(
   const after = Semantic.builders.add(newNodes);
 
   return {
+    kind: StepKind.Distribute,
     message: 'distribute',
     before: node,
     after,

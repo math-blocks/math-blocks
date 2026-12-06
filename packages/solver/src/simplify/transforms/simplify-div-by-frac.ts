@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import type { Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const getReciprocal = (
   node: Semantic.types.Node,
@@ -15,7 +15,7 @@ const getReciprocal = (
   }
 };
 
-export function simplifyDivByFrac(node: Semantic.types.Node): Step | void {
+export function simplifyDivByFrac(node: Semantic.types.Node): DraftStep | void {
   if (node.type !== Semantic.NodeType.Div) {
     return undefined;
   }
@@ -30,6 +30,7 @@ export function simplifyDivByFrac(node: Semantic.types.Node): Step | void {
   const after = Semantic.builders.mul([num, reciprocal], true /* implicit */);
 
   return {
+    kind: StepKind.DividingByFractionIsMultiplyingByReciprocal,
     message:
       'dividing by a fraction is the same as multiplyin by the reciprocal',
     before: node,

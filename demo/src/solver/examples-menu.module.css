@@ -1,0 +1,125 @@
+/* The Examples button and its menu. The menu opens below the button, lined
+   up with its right edge. */
+.root {
+  position: relative;
+}
+
+.button {
+  height: 44px;
+  padding: 0 12px 0 14px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.button[aria-expanded='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-glow);
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(560px, calc(100vh - 160px));
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+}
+
+.group {
+  padding: 10px 12px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.item {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item[aria-checked='true'] {
+  background: var(--focus-glow);
+}
+
+.item:hover {
+  background: var(--chip);
+}
+
+/* The page's focus ring, drawn inside the item, since the menu's scrolling
+   would clip it outside. */
+.menu .item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The problem is only drawn: a click on it picks the item, and it isn't
+   selectable text. */
+.math {
+  max-width: 100%;
+  overflow-x: auto;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The note and the check mark, at the end of the item's line, or on a line
+   of their own when the problem leaves no room for them. */
+.end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.note {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.check {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+/* On a narrow window the menu takes the width of the nearest positioned
+   ancestor, which the Solver page makes the Problem panel's field and title,
+   so that it opens below the field instead of off the left of the window.
+   The breakpoint matches the one in solver-page.module.css. */
+@media (max-width: 700px) {
+  .root {
+    position: static;
+  }
+
+  .menu {
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+}

@@ -1,0 +1,388 @@
+/* The solution's width, which decides whether notes go beside the lines or
+   above them. */
+.container {
+  container-type: inline-size;
+}
+
+/*
+ * The All steps view: each line of the solution is a grid row with its math
+ * and a margin note. The math is one SVG per line, so that both sides of an
+ * equation share a baseline. The line between the first two columns is the
+ * axis that every line's relation symbol sits on: the SVG starts in the
+ * second column and is pulled left across the axis by the width of the part
+ * before its symbol, and a spacer that wide in the first column makes room
+ * for it (see LineMath in solution.tsx).
+ *
+ * The notes take 60% of the width and the math the other 40%. The second
+ * column is only as wide as the widest right side, so the math sits next to
+ * the notes. A line too wide for its 40% takes room from the notes, down to
+ * 280px.
+ */
+.solution {
+  display: grid;
+  grid-template-columns:
+    minmax(max-content, 1fr) max-content
+    minmax(280px, 60%);
+}
+
+/* Rows, the bands around expanded steps, groups of rows and sections share
+   the solution's columns, so that lines line up however wide each side is. */
+.row,
+.band,
+.group,
+.section {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.row {
+  min-height: 58px;
+}
+
+/* Room above and below the math. A line without tall parts, such as
+   fractions, is shorter than the row's min-height even with it, so only tall
+   lines grow. */
+.before {
+  grid-column: 1;
+  justify-self: end;
+  padding-block: 12px;
+}
+
+.math {
+  grid-column: 2;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  padding-block: 12px;
+}
+
+/* A line recalled from further up: smaller and grey. */
+.recalled {
+  min-height: 48px;
+  color: var(--muted);
+}
+
+/* The focused step's own line is as dark as its substeps, even though it's
+   a recalled line. */
+.recalled.focused {
+  color: var(--text);
+}
+
+.note {
+  align-self: stretch;
+  padding: 8px 12px 8px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.noteTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  border-radius: 4px;
+}
+
+/* Focusing a note shows its step's colours, like hovering over it. */
+.noteTitle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.given {
+  font-weight: 600;
+}
+
+/* Math in a note sits on the text's baseline. MathRenderer lowers its SVG by
+   the math's depth for that, so the wrapper must stay a plain inline box: a
+   flex box would ignore the SVG's vertical-align. */
+.inlineMath {
+  white-space: nowrap;
+}
+
+/* The button that shows a step's substeps sits at the end of its note, so
+   every step's button lines up in one column. */
+.expandSlot {
+  margin-left: auto;
+}
+
+.expand {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid var(--field);
+  background: var(--surface);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.expand:hover {
+  background: var(--chip);
+}
+
+.chevron {
+  color: var(--muted);
+  transition: transform 120ms ease;
+}
+
+.expand[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+/* The substeps of an expanded step, on a band a shade darker (light) or
+   lighter (dark) than the step's own line at each level. The bands are
+   square and span the whole solution, so every level has the same edges. */
+.band {
+  background: var(--band-1);
+}
+
+.band .band {
+  background: var(--band-2);
+}
+
+.band .band .band {
+  background: var(--band-3);
+}
+
+.band .band .band .band {
+  background: var(--band-4);
+}
+
+/* A hairline between steps, and none between the rows of one step. The
+   hairline is a tint of the text colour, so it shows on every shade. */
+.row:not(:first-child, .divider + .row),
+.band,
+.group:not(:first-child, .divider + .group) {
+  border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.group > .row + .row {
+  border-top: 0;
+}
+
+/* The step under the pointer is highlighted with its note: all of its rows,
+   such as its recalled line and the line it makes, or a system's equations. */
+.row:not(.group .row):hover,
+.group:not(.group .group):hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+.divider {
+  grid-column: 1 / -1;
+  height: 1px;
+  background: var(--divider);
+}
+
+/* A solution can be split into sections, e.g. a system's, one for each
+   equation it works on, and one for substituting back. Each has a coloured rail down its
+   left edge and a header that says what it sets out to do. */
+.section {
+  --rail: color-mix(in srgb, var(--accent) 80%, transparent);
+  position: relative;
+  margin-top: 12px;
+}
+
+.section[data-colour='2'] {
+  --rail: color-mix(in srgb, #d08a2c 85%, transparent);
+}
+
+.section[data-colour='3'] {
+  --rail: color-mix(in srgb, #9b6fd6 85%, transparent);
+}
+
+.section[data-colour='back'] {
+  --rail: color-mix(in srgb, var(--success) 85%, transparent);
+}
+
+.section::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--rail);
+}
+
+.sectionHeader {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0 8px 16px;
+}
+
+/* What the section sets out to do, e.g. "Solve 3x − y = 6 for x". */
+.sectionGoal {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sectionMath {
+  white-space: nowrap;
+  font-weight: 400;
+}
+
+.answer {
+  grid-column: 1 / -1;
+  margin-top: 14px;
+  padding: 14px 20px;
+  border-radius: 12px;
+  background: var(--success-tint);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+}
+
+.answerLabel {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--success);
+}
+
+/* Focus: lines outside the deepest expanded step are greyed out, and come
+   back partway under the pointer, so they can still be read and clicked. */
+.row,
+.answer {
+  transition: opacity 150ms ease;
+}
+
+.dimmed {
+  opacity: 0.35;
+}
+
+.dimmed:hover {
+  opacity: 0.7;
+}
+
+/* On a narrow panel, each note goes above its line, across the whole width,
+   so the lines get all of it. */
+@container (max-width: 640px) {
+  .solution {
+    grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1fr);
+  }
+
+  .note {
+    grid-column: 1 / -1;
+    order: -1;
+    padding: 12px 0 0;
+    /* The note wraps to the lines' width instead of widening the columns. */
+    contain: inline-size;
+  }
+
+  /* Clear of a section's rail. */
+  .section .note {
+    padding-left: 16px;
+  }
+
+  .note:empty {
+    display: none;
+  }
+
+  .row:has(> .note:not(:empty)) {
+    row-gap: 4px;
+  }
+}
+
+/* A system's equations are numbered in a column between the math and the
+   notes. */
+.solution.numbered {
+  grid-template-columns:
+    minmax(max-content, 1fr) max-content 56px
+    minmax(280px, 60%);
+}
+
+.tag {
+  grid-column: 3;
+  justify-self: end;
+  padding-right: 14px;
+}
+
+/* An equation's number, in a tinted circle rather than in parentheses, which
+   could be mistaken for part of the math. */
+.tagNumber,
+.equationNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.tagNumber {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  font-size: 13px;
+}
+
+/* The digits are centred on their own height, from the baseline to the top
+   of the figures, rather than on the font's line box, whose space above the
+   figures is taller than the space below them. */
+.digits {
+  display: block;
+  text-box: trim-both cap alphabetic;
+}
+
+/* Without text-box, nudge the digits down by about half that difference. */
+@supports not (text-box: trim-both cap alphabetic) {
+  .digits {
+    position: relative;
+    top: 0.1em;
+  }
+}
+
+/* In a note or section header, the circle sits on the text's baseline. */
+.equationNumber {
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  font-size: 11.5px;
+  vertical-align: 0.05em;
+}
+
+/* The numbers of the equations the active step reads light up: a tag in
+   the column, and the references in the step's own note. */
+.tagNumber[data-lit],
+.row[data-linked] .equationNumber {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+/* What a substitution replaces, on a line of its own under its note, lined
+   up with the description. */
+.noteDetail {
+  flex-basis: 100%;
+  margin-top: -4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+@container (max-width: 640px) {
+  .solution.numbered {
+    grid-template-columns:
+      minmax(max-content, 1fr) minmax(max-content, 1fr)
+      max-content;
+  }
+}

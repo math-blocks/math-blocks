@@ -1,24 +1,85 @@
 # math-blocks
 
-![Node CI](https://github.com/math-blocks/math-blocks/workflows/Node%20CI/badge.svg)
+[![CI](https://github.com/math-blocks/math-blocks/actions/workflows/nodejs.yml/badge.svg)](https://github.com/math-blocks/math-blocks/actions/workflows/nodejs.yml)
 [![codecov](https://codecov.io/gh/math-blocks/math-blocks/graph/badge.svg)](https://codecov.io/gh/math-blocks/math-blocks)
-[![Wallaby.js](https://img.shields.io/badge/wallaby.js-configured-green.svg)](https://wallabyjs.com)
-[![type-coverage](https://img.shields.io/badge/dynamic/json.svg?label=type-coverage&prefix=%E2%89%A5&suffix=%&query=$.typeCoverage.atLeast&uri=https%3A%2F%2Fraw.githubusercontent.com%2Fmath-blocks%2Fmath-blocks%2Fmaster%2Fpackage.json&1)](https://github.com/plantain-00/type-coverage)
 
-A set of tools, components, and libraries for building interactive math
-applications.  For more details see [design/README.md](design/README.md).
+Libraries and React components for building interactive math applications: a
+structural math editor, a typesetter that renders with OpenType MATH fonts, and
+a step-by-step solver and grader for algebra.
+
+**[Live demo](https://math-blocks.github.io/math-blocks/)** ·
+**[API docs](https://math-blocks.github.io/math-blocks/docs/)** ·
+**[Design docs](design/README.md)**
 
 ## Packages
 
-- [@math-blocks/core](package/core/README.md) - A collection of utility
-  functions and types used in most of the other packages. 
-- [@math-blocks/editor](packages/editor/README.md) - Provides a bunch of related
-  parts for building interactive math editors. 
-- [@math-blocks/opentype](packages/opentype/README.md) - Library for parsing
-  OpenType font files that contain a MATH table. 
-- [@math-blocks/parser](packages/parser/README.md) - Provides a `parserFactory`
-  function for creating TDOP parsers and related utils. 
-- [@math-blocks/react](packages/react/README.md) - A set of React components for
-  rendering and editing math expressions. 
-- [@math-blocks/typesetter](packages/typesetter/README.md) – Converts editor
-  tree to a renderer independent scene graph. 
+Each package's README covers how to use it.
+
+### Editing and rendering
+
+| Package                                          | Description                                                      |
+| ------------------------------------------------ | ---------------------------------------------------------------- |
+| [`@math-blocks/react`](packages/react)           | React components for rendering and editing math. Start here.     |
+| [`@math-blocks/editor`](packages/editor)         | Framework-independent editor model and operations.               |
+| [`@math-blocks/typesetter`](packages/typesetter) | Lays out editor trees as renderer-agnostic scene graphs.         |
+| [`@math-blocks/opentype`](packages/opentype)     | Parses OpenType fonts that have a MATH table, and loads subsets. |
+| [`@math-blocks/fonts`](packages/fonts)           | Math font subsets (WOFF) that `@math-blocks/react` renders with. |
+| [`@math-blocks/tex`](packages/tex)               | Converts between TeX and editor trees.                           |
+
+### Math semantics
+
+| Package                                      | Description                                                 |
+| -------------------------------------------- | ----------------------------------------------------------- |
+| [`@math-blocks/semantic`](packages/semantic) | Semantic AST for math expressions and equations.            |
+| [`@math-blocks/solver`](packages/solver)     | Simplifies expressions and solves equations, showing steps. |
+| [`@math-blocks/grader`](packages/grader)     | Checks whether a step a student writes is valid.            |
+
+### Shared
+
+| Package                                  | Description                                         |
+| ---------------------------------------- | --------------------------------------------------- |
+| [`@math-blocks/core`](packages/core)     | Utility functions and types shared by the packages. |
+| [`@math-blocks/parser`](packages/parser) | `parserFactory` for building TDOP/Pratt parsers.    |
+
+## Development
+
+You need Node 24 and pnpm 10. With [mise](https://mise.jdx.dev),
+`mise install` sets up both.
+
+```sh
+pnpm install
+pnpm start
+```
+
+`pnpm start` serves the demo at http://localhost:5173.
+
+| Script                      | What it does                            |
+| --------------------------- | --------------------------------------- |
+| `pnpm test`                 | Runs the unit tests (Vitest).           |
+| `pnpm e2e`                  | Runs the end-to-end tests (Playwright). |
+| `pnpm test:oracle`          | Compares the solver with SymPy (below). |
+| `pnpm typecheck`            | Typechecks every package with `tsc -b`. |
+| `pnpm lint` / `pnpm format` | Lints with oxlint / formats with oxfmt. |
+| `pnpm build`                | Builds the packages with tsdown.        |
+| `pnpm build-docs`           | Generates the API docs with TypeDoc.    |
+
+`pnpm test:oracle` checks the solver's answers and `checkStep`'s verdicts
+against [SymPy](https://www.sympy.org) on random problems. It needs Python
+with SymPy:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r oracle/requirements.txt
+ORACLE_PYTHON=.venv/bin/python pnpm test:oracle
+```
+
+## Releasing
+
+Releases are managed with [changesets](https://github.com/changesets/changesets).
+Add a changeset (`pnpm changeset`) to a PR that changes what a package exports.
+Merging to `main` opens or updates a release PR, and merging that PR publishes
+the packages to npm.
+
+## License
+
+MIT

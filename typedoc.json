@@ -1,4 +1,5 @@
 {
+  "name": "MathBlocks API",
   "entryPoints": ["packages/*"],
   "entryPointStrategy": "packages",
   "packageOptions": {
@@ -7,5 +8,6 @@
   },
   "plugin": ["typedoc-plugin-missing-exports"],
   "readme": "none",
-  "out": "docs"
+  "out": "docs",
+  "treatWarningsAsErrors": true
 }

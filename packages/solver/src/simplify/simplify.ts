@@ -1,117 +1,68 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import type { Step, Transform } from '../types';
+import { choice, guard, named, repeat, tryS } from '../rewrite/combinators';
+import { fromRule, run } from '../rewrite/trace';
+import { bottomup } from '../rewrite/traversals';
+import type { Branch, Strategy } from '../rewrite/types';
+import { StepKind, type DraftStep } from '../types';
 
-import { addNegToSub } from './transforms/add-neg-to-sub';
-import { dropParens } from './transforms/drop-parens';
-import { dropAddIdentity } from './transforms/drop-add-identity';
-import { evalMul, evalAdd, evalDiv } from './transforms/eval';
-import { collectLikeTerms } from './transforms/collect-like-terms';
-import { distribute } from './transforms/distribute';
-import { expandPow } from './transforms/expand-pow';
-import { distributeDiv } from './transforms/distribute-div';
-import { reduceFraction } from './transforms/reduce-fraction';
-import { mulFraction } from './transforms/mul-fraction';
-import { simplifyMul } from './transforms/simplify-mul';
-import { mulByZeroIsZero } from './transforms/mul-by-zero-is-zero';
-import { simplifyDivByFrac } from './transforms/simplify-div-by-frac';
-import { removePowOne } from './transforms/remove-pow-one';
-
-import { mulToPow } from './transforms/mul-to-pow';
-import { multiplyPowers } from './transforms/multiply-powers';
-import { dividePowers } from './transforms/divide-powers';
+import { simplifyRules } from './rules';
 
 // TODO:
 // - negOfNegIsPos
 
-// TODO: Make simplify configurable so that we can get different behaviours.
-// For instance, someetimes we might not want to allow evaluation of expressions.
-export function simplify(node: Semantic.types.Node): Step | void {
-  const tranforms: Transform[] = [
-    dropAddIdentity,
-
-    simplifyDivByFrac,
-    simplifyMul, // We do this first so that we don't repeat what it does in other transforms
-    mulByZeroIsZero,
-
-    expandPow,
-    distribute,
-    distributeDiv,
-    collectLikeTerms,
-    dropParens,
-
-    evalMul, // we want to eval multiplication before mulToPower to avoid (3)(3) -> 3^2
-    evalAdd,
-    reduceFraction,
-    mulFraction,
-    evalDiv,
-    mulToPow,
-    multiplyPowers,
-    dividePowers,
-    removePowOne,
-
-    // We put this last so that we don't covert 3 + -(x + 1) to 3 - (x + 1)
-    // before distributing.
-    addNegToSub,
-  ];
-
-  const substeps: Step[] = [];
-
-  const path: Semantic.types.Node[] = [];
-  const enter = (node: Semantic.types.Node): void => {
-    path.push(node);
-  };
-
-  // The inner loop attempts to apply one or more transforms to nodes in the
-  // AST from the inside out.
-  const exit = (node: Semantic.types.Node): Semantic.types.Node | void => {
-    path.pop();
-    // TODO: get rid of this check so that we can simplify other types of
-    // expressions, e.g. logic expressions.
-    if (Semantic.util.isNumeric(node)) {
-      let current: Semantic.types.Node = node;
-      for (let i = 0; i < 10; i++) {
-        let step: Step | void = undefined;
-        for (const transform of tranforms) {
-          step = transform(current, path, simplify);
-          // Multiple transforms can be applied to the current node.
-          if (step) {
-            break;
-          }
-        }
-
-        // None of the transforms suceeded
-        if (!step) {
-          return current;
-        }
-
-        // Update the current node so that we can attemp to transform
-        // it again.
-        current = step.after;
-        substeps.push(step);
+// Like `strategy`, but fails when `strategy` would finish without taking a
+// step. The outer loop below uses it to stop once a pass changes nothing.
+const progress = (strategy: Strategy): Strategy =>
+  function* (node, context): Generator<Branch> {
+    for (const branch of strategy(node, context)) {
+      if (branch.type === 'step') {
+        yield branch;
       }
     }
   };
 
-  // The outer loop traverses the tree multiple times until the inner loop
-  // is no longer making any changes to the AST.
-  let current = node;
-  for (let i = 0; i < 10; i++) {
-    const next = Semantic.util.traverseNumeric(current, { enter, exit });
-    if (next === current) {
-      break;
-    }
-    current = next;
-  }
+// `simplify()` as a strategy:
+//
+//   named(repeat≤10(bottomup(repeat≤10(choice(rules)) at numeric nodes)))
+//
+// At each numeric node, on the way back up the tree, the first rule that
+// applies wins, and the rules are tried again at the same node up to 10
+// times. A rewritten node's new children aren't simplified until the next
+// pass. The outer loop repeats the pass up to 10 times, until a pass takes
+// no steps.
+//
+// It's built on first use because `rules.ts` imports `simplify` from this
+// module (each rule passes it to its transform), so `simplifyRules` may not
+// be initialized yet when this module is evaluated.
+let simplifyStrategy: Strategy | undefined;
+const getSimplifyStrategy = (): Strategy => {
+  simplifyStrategy ??= named(
+    StepKind.SimplifyExpression,
+    'simplify expression',
+    repeat(
+      progress(
+        bottomup(
+          tryS(
+            guard(
+              // TODO: get rid of this check so that we can simplify other
+              // types of expressions, e.g. logic expressions.
+              Semantic.util.isNumeric,
+              repeat(choice(...simplifyRules.map(fromRule)), { max: 10 }),
+            ),
+          ),
+        ),
+      ),
+      { max: 10 },
+    ),
+  );
+  return simplifyStrategy;
+};
 
-  if (substeps.length > 0) {
-    return {
-      message: 'simplify expression',
-      before: node,
-      after: current,
-      substeps,
-    };
-  }
-
-  return undefined;
+// TODO: Make simplify configurable so that we can get different behaviours.
+// For instance, someetimes we might not want to allow evaluation of expressions.
+export function simplify(node: Semantic.types.Node): DraftStep | void {
+  // `named` groups all the steps into one, or takes no step if there were
+  // none.
+  return run(getSimplifyStrategy(), node)?.steps[0];
 }

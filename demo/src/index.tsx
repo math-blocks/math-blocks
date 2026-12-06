@@ -1,16 +1,18 @@
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
-import { createHashRouter, RouterProvider, Link } from 'react-router-dom';
+import { createHashRouter, Navigate, RouterProvider } from 'react-router-dom';
 
-import BaselinePage from './basline/baseline-page';
+import HomePage from './home/home-page';
 import EditorPage from './editor/editor-page';
+import EditorApiPage from './editor-api/editor-api-page';
+import MathFieldsPage from './math-fields/math-fields-page';
+import MathRendererPage from './math-renderer/math-renderer-page';
+import FontsPage from './fonts/fonts-page';
 import ParserPage from './parser/parser-page';
-import MathmlPage from './mathml/mathml-page';
-import HandwritingPage from './handwriting/handwriting-page';
 import SolverPage from './solver/solver-page';
-import OpenTypeDemo from './opentype/opentype-demo';
-import SvgPage from './svg/svg-page';
+import BaselinePage from './basline/baseline-page';
 import WorksheetPage from './worksheet/worksheet-page';
+import NarrowEditorPage from './narrow-editor/narrow-editor-page';
 
 const container = document.createElement('div');
 
@@ -18,44 +20,7 @@ if (document.body) {
   document.body.appendChild(container);
 }
 
-const Homepage = () => {
-  return (
-    <div>
-      <h1>MathBlocks Demos</h1>
-      <ul>
-        <li>
-          <Link to="/baseline">Baseline</Link>
-        </li>
-        <li>
-          <Link to="/editor">Editor</Link>
-        </li>
-        <li>
-          <Link to="/parser">Parser</Link>
-        </li>
-        <li>
-          <Link to="/mathml">Mathml</Link>
-        </li>
-        <li>
-          <Link to="/handwriting">Handwriting input</Link>
-        </li>
-        <li>
-          <Link to="/auto-solver">Auto-solver</Link>
-        </li>
-        <li>
-          <Link to="/opentype-demo">OpenType Demo</Link>
-        </li>
-        <li>
-          <Link to="/svg">SVG</Link>
-        </li>
-        <li>
-          <Link to="/worksheet">Worksheet (shared glyph definitions)</Link>
-        </li>
-      </ul>
-    </div>
-  );
-};
-
-const NotFound = () => {
+const NotFound = (): React.ReactElement => {
   return (
     <div>
       <h1>404: Not Found</h1>
@@ -64,53 +29,27 @@ const NotFound = () => {
 };
 
 const router = createHashRouter([
-  {
-    path: '/',
-    Component: Homepage,
-  },
-  {
-    path: '/baseline',
-    Component: BaselinePage,
-  },
-  {
-    path: '/editor',
-    Component: EditorPage,
-  },
-  {
-    path: '/parser',
-    Component: ParserPage,
-  },
-  {
-    path: '/mathml',
-    Component: MathmlPage,
-  },
-  {
-    path: '/handwriting',
-    Component: HandwritingPage,
-  },
-  {
-    path: '/auto-solver',
-    Component: SolverPage,
-  },
-  {
-    path: '/opentype-demo',
-    Component: OpenTypeDemo,
-  },
-  {
-    path: '/svg',
-    Component: SvgPage,
-  },
-  {
-    path: '/worksheet',
-    Component: WorksheetPage,
-  },
-  {
-    path: '/*',
-    Component: NotFound,
-  },
+  { path: '/', Component: HomePage },
+  { path: '/editor', Component: EditorPage },
+  { path: '/math-fields', Component: MathFieldsPage },
+  { path: '/math-renderer', Component: MathRendererPage },
+  { path: '/fonts', Component: FontsPage },
+  { path: '/editor-api', Component: EditorApiPage },
+  { path: '/parser', Component: ParserPage },
+  { path: '/solver', Component: SolverPage },
+  // The solver's old route, so that links to it still work.
+  { path: '/auto-solver', element: <Navigate to="/solver" replace /> },
+  // Pages for the e2e tests, which the home page doesn't link to. The
+  // baseline page has math inside lines of text, for the renderer's selection
+  // and copying tests (e2e/demo.spec.ts). The worksheet has enough math on
+  // one page to test shared glyph definitions (e2e/glyph-defs.spec.ts). The
+  // narrow editors test scrolling and focus (e2e/scroll.spec.ts,
+  // e2e/scrollbar.spec.ts and e2e/focus.spec.ts).
+  { path: '/baseline', Component: BaselinePage },
+  { path: '/worksheet', Component: WorksheetPage },
+  { path: '/narrow-editor', Component: NarrowEditorPage },
+  { path: '/*', Component: NotFound },
 ]);
 
 const root = createRoot(container);
 root.render(<RouterProvider router={router} />);
-
-console.log('hello, world!');

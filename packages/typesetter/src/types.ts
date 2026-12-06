@@ -5,6 +5,12 @@ import type { FontData, GlyphMetrics } from '@math-blocks/opentype';
 
 export type Context = {
   readonly fontData: FontData;
+  // Where to draw a variable font: a value for each axis to set, by axis tag,
+  // in the axis's own units, e.g. `{ wght: 600, MLNT: -7.5 }`. `typeset`
+  // draws the font at this location (see `Font.atLocation`): axes left out
+  // keep the font's own location, and unknown axes and static fonts ignore
+  // it.
+  readonly fontVariations?: Readonly<Record<string, number>>;
   readonly baseFontSize: number;
   readonly mathStyle: MathStyle;
   readonly cramped: boolean;
@@ -14,8 +20,23 @@ export type Context = {
   readonly macro?: boolean; // if true, glyphs are rendered upright
   readonly operators: readonly string[]; // named operators, e.g. sin, cos, etc.
   readonly renderMode: RenderMode;
+  // How to place a root's degree: like plain TeX's \root macro (OpenType, the
+  // default) or like MathML Core (MathML). See typesetters/root.ts.
   readonly radicalDegreeAlgorithm?: RadicalDegreeAlgorithm;
+  // The width of the stroke drawn around each glyph's outline, in the glyph's
+  // colour, as a fraction of the em. It makes thin fonts, such as Latin Modern
+  // Math, look bolder. Glyphs take up this much more room in each direction
+  // (half on each side), and rules thicken by the same amount so that they
+  // match. Defaults to 0, which draws glyphs with no stroke.
+  readonly glyphStrokeWidth?: number;
   readonly selection?: Selection;
+  // Whether to draw a placeholder box in each empty row, such as an empty
+  // numerator or subscript, so that the user can see where the row is. The
+  // box is about the size of a digit, and the row is as wide as the box. The
+  // top-level row and the row of a command being typed never get one.
+  // Defaults to false, which leaves empty rows blank, with some width so that
+  // the cursor has somewhere to go.
+  readonly emptyRowPlaceholders?: boolean;
   // Called for each character the font can't draw, which is drawn as a
   // placeholder instead. `group` is set when the character's glyph group
   // isn't loaded. It can be called more than once per character.
@@ -60,11 +81,22 @@ export type Content =
       readonly right: readonly Node[];
     };
 
+// The placeholder drawn in an empty row; see Context's emptyRowPlaceholders.
+// The box it's set on is the space the placeholder takes up, and the
+// placeholder is drawn inside it, `margin` in from its left and right edges,
+// from its height above the baseline to its depth below it.
+export type EmptyRowPlaceholder = {
+  readonly margin: Dist;
+};
+
 export type HBox = {
   readonly type: 'HBox';
   readonly shift: Dist;
   readonly content: Content;
   readonly fontSize: number;
+  // Set on the box that stands in for an empty row's content when the row
+  // gets a placeholder. The box has no content of its own.
+  readonly emptyRowPlaceholder?: EmptyRowPlaceholder;
 } & Common &
   Dim;
 
@@ -73,6 +105,10 @@ export type VBox = {
   readonly shift: Dist;
   readonly content: readonly Node[];
   readonly fontSize: number;
+  // Set on a pending delimiter built from a glyph assembly. The whole box is
+  // dimmed at once, so the overlapping parts don't look darker where they
+  // overlap.
+  readonly pending?: boolean;
 } & Common &
   Dim;
 
@@ -88,6 +124,9 @@ export type Glyph = {
   // isn't loaded. The glyph is then drawn as a placeholder box of this size
   // (in font units), and `glyphID` is the "?" drawn inside it.
   readonly placeholder?: GlyphMetrics;
+  // The width of the stroke around the glyph's outline, as a fraction of the
+  // em; see Context's glyphStrokeWidth. Only set when it isn't 0.
+  readonly strokeWidth?: number;
 } & Common;
 
 export type InterpolatedGlyph = {
@@ -100,6 +139,8 @@ export type InterpolatedGlyph = {
   readonly fontData: FontData;
   readonly pending?: boolean;
   readonly isDelimiter: boolean;
+  // See Glyph's strokeWidth.
+  readonly strokeWidth?: number;
 } & Common;
 
 export type Kern = {

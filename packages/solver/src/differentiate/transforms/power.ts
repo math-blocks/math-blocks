@@ -1,14 +1,15 @@
 import { types, builders } from '@math-blocks/semantic';
 
-import type { Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 export const powerRule = (
-  differentiate: (node: types.Node) => Step | void,
+  differentiate: (node: types.Node) => DraftStep | void,
   node: types.Pow,
-): Step | void => {
+): DraftStep | void => {
   if (node.base.type === 'Identifier') {
     if (node.base.name === 'x') {
       return {
+        kind: StepKind.PowerRule,
         message: 'power rule',
         before: node,
         after: builders.mul(
@@ -33,6 +34,7 @@ export const powerRule = (
       }
 
       return {
+        kind: StepKind.ChainRule,
         message: 'chain rule',
         before: node,
         after: builders.mul([step.after, node], true),

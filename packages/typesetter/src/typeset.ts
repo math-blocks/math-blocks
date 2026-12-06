@@ -4,7 +4,7 @@ import type { Mutable } from 'utility-types';
 
 import * as Layout from './layout';
 import { processBox } from './scene-graph';
-import { RenderMode } from './enums';
+import { MathStyle, RenderMode } from './enums';
 
 import { typesetDelimited } from './typesetters/delimited';
 import { typesetMacro } from './typesetters/macro';
@@ -22,11 +22,14 @@ import { typesetAccent } from './typesetters/accent';
 
 const { NodeType, SelectionUtils, PathUtils } = Editor;
 
+// Typesets a row. `placeholder` says whether the row may get a placeholder
+// when it's empty, if the context asks for them.
 const typesetRow = (
   row: Editor.types.CharRow,
   path: Path,
   context: Context,
   padFirstOperator?: boolean,
+  placeholder = true,
 ): HBox => {
   const output = typesetNodes(
     row.children,
@@ -38,8 +41,11 @@ const typesetRow = (
   ) as Node[];
 
   // If there are no children, then we need to add a box with dimensions so that
-  // the parent node can be typeset correctly.
-  if (output.length === 0) {
+  // the parent node can be typeset correctly. With placeholders, it's the
+  // placeholder's box, which sets the row's width.
+  if (output.length === 0 && placeholder && context.emptyRowPlaceholders) {
+    output.push(Layout.makeEmptyRowPlaceholder(context));
+  } else if (output.length === 0) {
     const box: Mutable<HBox> = Layout.makeStaticHBox([], context);
     ensureMinDepthAndHeight(box, context);
     const fontSize = Layout.fontSizeForContext(context);
@@ -119,22 +125,30 @@ const ensureMinDepthAndHeight = (dim: Mutable<Dim>, context: Context): void => {
 
   // This assumes that parenMetrics.height < font.head.unitsPerEm
   const overshoot = (font.head.unitsPerEm - parenMetrics.height) / 2;
+  // The cursor grows by half the glyph stroke at the top and at the bottom;
+  // see processHBox.
+  const stroke = Layout.glyphStrokeForContext(context);
 
   const depth =
     ((parenMetrics.height - parenMetrics.bearingY + overshoot) * fontSize) /
-    font.head.unitsPerEm;
+      font.head.unitsPerEm +
+    stroke / 2;
   dim.depth = Math.max(dim.depth, depth);
 
   const height =
-    ((parenMetrics.bearingY + overshoot) * fontSize) / font.head.unitsPerEm;
+    ((parenMetrics.bearingY + overshoot) * fontSize) / font.head.unitsPerEm +
+    stroke / 2;
   dim.height = Math.max(dim.height, height);
 };
 
+// `placeholder` says whether the rows may get placeholders when they're empty;
+// see typesetRow.
 const getTypesetChildFromNodes = <
   T extends readonly (Editor.types.CharRow | null)[],
 >(
   children: T,
   path: Path,
+  placeholder = true,
 ): ((index: number, context: Context) => HBox | null) => {
   return (
     index: number,
@@ -143,7 +157,14 @@ const getTypesetChildFromNodes = <
   ): HBox | null => {
     const child = children[index];
     return (
-      child && typesetRow(child, [...path, index], context, padFirstOperator)
+      child &&
+      typesetRow(
+        child,
+        [...path, index],
+        context,
+        padFirstOperator,
+        placeholder,
+      )
     );
   };
 };
@@ -158,8 +179,10 @@ const typesetNode = (
 ): Node => {
   switch (node.type) {
     case NodeType.Row: {
-      // The only time this can happen is if limits.inner is a row
-      return typesetRow(node, path, context);
+      // This is the top-level row, or limits.inner when it's a row, such as
+      // the "lim" of a limit. Neither gets a placeholder: MathInput shows its
+      // own placeholder text when the whole editor is empty.
+      return typesetRow(node, path, context, undefined, false);
     }
     case NodeType.Frac: {
       const typesetChild = getTypesetChildFromNodes(node.children, path);
@@ -190,7 +213,10 @@ const typesetNode = (
       return typesetAccent(typesetChild, node, context);
     }
     case NodeType.Macro: {
-      const typesetChild = getTypesetChildFromNodes(node.children, path);
+      // The name of a command being typed, after a '\'. It's empty right
+      // after the '\' is typed, and a box there would look like a slot to
+      // fill in, so it doesn't get a placeholder.
+      const typesetChild = getTypesetChildFromNodes(node.children, path, false);
       return typesetMacro(typesetChild, node, context);
     }
     case NodeType.Table: {
@@ -296,29 +322,174 @@ const typesetNodes = (
         hbox.push(Layout.makeKern(fontSize / 4));
       }
 
-      const result =
-        hbox.length > 1
-          ? (Layout.makeStaticHBox(hbox, context) as Mutable<HBox>)
-          : glyph;
+      const padded =
+        hbox.length > 1 ? wrapWithKerns(glyph, hbox, context) : glyph;
 
-      if (result !== glyph) {
-        result.id = glyph.id;
-        delete glyph.id;
-        // Move the style to the result so that cancel overlays are
-        // continuous even when they include an operator with padding.
-        result.style = glyph.style;
-        glyph.style = {};
-      }
-
-      prevLayoutNode = result;
+      const spaced = addSpaceAfterLargeOperator(
+        padded,
+        nodes,
+        index,
+        positions,
+        context,
+      );
+      prevLayoutNode = spaced;
       prevChild = child;
-      return result;
+      return spaced;
     }
 
-    prevLayoutNode = result;
+    const spaced = addSpaceAfterLargeOperator(
+      result,
+      nodes,
+      index,
+      positions,
+      context,
+    );
+    prevLayoutNode = spaced;
     prevChild = child;
-    return result;
+    return spaced;
   });
+};
+
+// An HBox of `nodes`, which are `node` and the kerns around it. The box takes
+// over `node`'s id and style, so that cancel overlays are continuous even when
+// they include the kerns.
+const wrapWithKerns = (
+  node: Mutable<Node>,
+  nodes: readonly Node[],
+  context: Context,
+): Mutable<HBox> => {
+  const box = Layout.makeStaticHBox(nodes, context) as Mutable<HBox>;
+  box.id = node.id;
+  delete node.id;
+  box.style = node.style;
+  node.style = {};
+  return box;
+};
+
+// Large operators, which TeX typesets as Op atoms, whether or not they have
+// limits.
+const LARGE_OPERATORS = [
+  '∑', // \sum
+  '∏', // \prod
+  '∐', // \coprod
+  '∫', // \int
+  '∬', // \iint
+  '∭', // \iiint
+  '∮', // \oint
+  '⋀', // \bigwedge
+  '⋁', // \bigvee
+  '⋂', // \bigcap
+  '⋃', // \bigcup
+  '⨀', // \bigodot
+  '⨁', // \bigoplus
+  '⨂', // \bigotimes
+];
+
+const isLargeOperator = (node: Editor.types.CharNode): boolean =>
+  node.type === 'limits' ||
+  (node.type === 'char' && LARGE_OPERATORS.includes(node.value));
+
+// Whether nodes[index] ends an Op atom: a large operator, or the scripts on a
+// large operator that doesn't have limits.
+const endsLargeOperator = (
+  nodes: readonly Editor.types.CharNode[],
+  index: number,
+): boolean => {
+  const node = nodes[index];
+  if (nodes[index + 1]?.type === 'subsup') {
+    // The space goes after the operator's scripts.
+    return false;
+  }
+  if (node.type === 'subsup') {
+    const prev = nodes[index - 1];
+    return prev !== undefined && isLargeOperator(prev);
+  }
+  return isLargeOperator(node);
+};
+
+const OPENING_DELIMITERS = ['(', '[', '{', '⟨'];
+const CLOSING_DELIMITERS = [')', ']', '}', '⟩'];
+const PUNCTUATION = [',', ';'];
+
+/**
+ * The space TeX puts between an Op atom, such as ∑ with or without limits,
+ * and `next`, in mu, as in the table on page 170 of the TeXbook:
+ * - 3mu, a thin space, before an Ord or an Op, in every style. A binary
+ *   operator right after an Op is unary, so it's an Ord.
+ * - 3mu before an Inner, such as a fraction or a delimited group, except in
+ *   script and scriptscript style.
+ * - Nothing before an Open, a Close or a Punct.
+ *
+ * A relation already has space around it, and so does a binary operator
+ * that can't be unary and a named operator, such as sin, so they get nothing
+ * more here.
+ */
+const spaceAfterLargeOperator = (
+  next: Editor.types.CharNode | undefined,
+  nextIsNamedOperator: boolean,
+  context: Context,
+): number => {
+  if (!next || nextIsNamedOperator) {
+    return 0;
+  }
+  const isScriptStyle =
+    context.mathStyle === MathStyle.Script ||
+    context.mathStyle === MathStyle.ScriptScript;
+  switch (next.type) {
+    case NodeType.Frac:
+    case NodeType.Delimited:
+      return isScriptStyle ? 0 : 3;
+    case NodeType.Table:
+      // A table with delimiters is like \left( … \right), an Inner.
+      return next.delimiters && isScriptStyle ? 0 : 3;
+    case NodeType.SubSup:
+      return 0;
+    case 'char': {
+      const char = next.value;
+      if (
+        OPENING_DELIMITERS.includes(char) ||
+        CLOSING_DELIMITERS.includes(char) ||
+        PUNCTUATION.includes(char)
+      ) {
+        return 0;
+      }
+      if (Editor.util.isOperator(next) && !canBeUnary(char)) {
+        return 0;
+      }
+      return 3;
+    }
+    default:
+      return 3;
+  }
+};
+
+// `result`, followed by the space TeX puts after an Op atom if nodes[index]
+// ends one.
+const addSpaceAfterLargeOperator = (
+  result: Mutable<Node>,
+  nodes: readonly Editor.types.CharNode[],
+  index: number,
+  namedOperators: readonly { start: number; end: number }[],
+  context: Context,
+): Mutable<Node> => {
+  if (!endsLargeOperator(nodes, index)) {
+    return result;
+  }
+  const mu = spaceAfterLargeOperator(
+    nodes[index + 1],
+    namedOperators.some((pos) => pos.start === index + 1),
+    context,
+  );
+  if (mu === 0) {
+    return result;
+  }
+  // A mu is 1/18 of an em in the current style. The OpenType MATH table has
+  // no constants for the space between atoms, and the spec leaves it to the
+  // layout engine, so this uses TeX's spacing, in ems as TeX gives it. See
+  // https://learn.microsoft.com/en-us/typography/opentype/spec/math.
+  const fontSize = Layout.fontSizeForContext(context);
+  const kern = Layout.makeKern((mu * fontSize) / 18);
+  return wrapWithKerns(result, [result, kern], context);
 };
 
 const shouldHavePadding = (
@@ -345,7 +516,7 @@ const shouldHavePadding = (
     if (
       !prevNode ||
       (prevNode.type === 'char' && Editor.util.isOperator(prevNode)) ||
-      prevNode.type === 'limits'
+      isLargeOperator(prevNode)
     ) {
       return false;
     }
@@ -368,14 +539,66 @@ const canBeUnary = (char: string): boolean => {
 
 export type Options = {
   readonly showCursor?: boolean;
+  // Whether to draw the placeholder in the empty row the cursor is in as
+  // active, e.g. in a different color, when the context's
+  // emptyRowPlaceholders is on. Defaults to showCursor. Turn it off for a
+  // read-only editor, whose rows can't be filled in.
+  readonly showActivePlaceholder?: boolean;
+  // The color a selection is highlighted with. Defaults to the system's
+  // Highlight color.
+  readonly selectionColor?: string;
+};
+
+// Whether a selection's focus comes before its anchor, i.e. whether the user
+// is selecting backwards.
+const isFocusBeforeAnchor = (selection: Editor.Selection): boolean => {
+  const { anchor, focus } = selection;
+  const prefix = PathUtils.getCommonPrefix(anchor.path, focus.path);
+  const depth = prefix.length;
+  // Where each one leaves the common prefix: the index of the node (or of the
+  // row, within a node) it's in, or its offset if it's in that row itself.
+  const anchorIndex =
+    depth < anchor.path.length ? anchor.path[depth] : anchor.offset;
+  const focusIndex =
+    depth < focus.path.length ? focus.path[depth] : focus.offset;
+  if (focusIndex !== anchorIndex) {
+    return focusIndex < anchorIndex;
+  }
+  // One of them is at offset n of the row and the other is inside node n,
+  // which comes after offset n.
+  return anchor.path.length > focus.path.length;
+};
+
+// The context with its font at `fontVariations`' location. The font caches
+// its recent locations, so typesetting at the same location again reuses the
+// same font, and its glyphs keep the same definitions.
+const locateFont = (context: Context): Context => {
+  const { fontData, fontVariations } = context;
+  if (!fontVariations || fontData.font.variationAxes.length === 0) {
+    return context;
+  }
+  const font = fontData.font.atLocation({
+    ...fontData.font.location,
+    ...fontVariations,
+  });
+  return font === fontData.font
+    ? context
+    : { ...context, fontData: { ...fontData, font } };
 };
 
 export const typeset = (
   node: Editor.types.CharNode,
-  context: Context,
+  originalContext: Context,
   options: Options = {},
 ): Scene => {
+  const context = locateFont(originalContext);
   const path: Path = [];
   const box = typesetNode(node, path, context) as HBox;
-  return processBox(box, context.fontData, options);
+  const { selection } = context;
+  return processBox(box, context.fontData, {
+    ...options,
+    glyphStrokeWidth: context.glyphStrokeWidth,
+    selectionFocus:
+      selection && isFocusBeforeAnchor(selection) ? 'start' : 'end',
+  });
 };

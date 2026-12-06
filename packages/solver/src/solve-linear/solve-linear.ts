@@ -3,29 +3,29 @@ import Fraction from 'fraction.js';
 import type { OneOrMore } from '@math-blocks/core';
 import { builders, types, util } from '@math-blocks/semantic';
 
-import { Step, NumberOfSolutions } from '../types';
+import { cloneNode } from '../node-utils';
+import { StepKind, DraftStep, NumberOfSolutions, NodeLink } from '../types';
 
 import { divByCoeff } from './transforms/div-both-sides';
 import { mulByNumber } from './transforms/mul-both-sides';
 import { simplifyBothSides } from './transforms/simplify-both-sides';
 
 /**
- * Solve a linear equation for a given variable.
- *
- * @param node the equation (or system of equations) being solved
- * @param ident the variable being solved for
+ * Solve a linear equation for a given variable.  The public `solveLinear` in
+ * `public.ts` wraps this and fills in the steps' links.
  */
 export function solveLinear(
   node: types.NumericRelation,
   ident: types.Identifier,
-): Extract<Step, { message: 'solve for variable' }> | void {
+): Extract<DraftStep, { kind: StepKind.SolveForVariable }> | void {
   if (!isLinear(node)) {
     return;
   }
 
   // Checks if the equation is already solved for the variable.
-  if (isIdentifier(node.args[0]) && util.isNumber(node.args[1])) {
+  if (isSolvedFor(node, ident) && util.isNumber(node.args[1])) {
     return {
+      kind: StepKind.SolveForVariable,
       message: 'solve for variable',
       before: node,
       after: node,
@@ -35,8 +35,9 @@ export function solveLinear(
   }
 
   // Checks if the equation is already solved for the variable.
-  if (isIdentifier(node.args[1]) && util.isNumber(node.args[0])) {
+  if (isSolvedFor(node, ident) && util.isNumber(node.args[0])) {
     return {
+      kind: StepKind.SolveForVariable,
       message: 'solve for variable',
       before: node,
       after: node,
@@ -45,7 +46,7 @@ export function solveLinear(
     };
   }
 
-  const substeps: Step[] = [];
+  const substeps: DraftStep[] = [];
 
   // Simplify the each side of the relation before proceeding
   let step = simplifyBothSides(node);
@@ -72,6 +73,7 @@ export function solveLinear(
       : NumberOfSolutions.None;
 
     return {
+      kind: StepKind.SolveForVariable,
       message: 'solve for variable',
       before: node,
       after: rel,
@@ -92,6 +94,10 @@ export function solveLinear(
 
   termsToMove.reverse();
 
+  // The concrete steps that move terms from one side to the other.  These are
+  // wrapped in a 'move terms to one side' strategy step below.
+  const moveSteps: DraftStep[] = [];
+
   for (const termToMove of termsToMove) {
     // Move each term that doesn't contain the variable we're solving
     // for from the left side to the right.
@@ -99,7 +105,7 @@ export function solveLinear(
     if (!step) {
       break;
     }
-    substeps.push(step);
+    moveSteps.push(step);
 
     // Simplify the relation after moving the term.  We do this as a
     // separate step so that it's easier to see what's happening.
@@ -108,7 +114,7 @@ export function solveLinear(
     if (!step) {
       return;
     }
-    substeps.push(step);
+    moveSteps.push(step);
     rel = step.after as types.NumericRelation;
   }
 
@@ -133,14 +139,24 @@ export function solveLinear(
     if (!step) {
       return;
     }
-    substeps.push(step);
+    moveSteps.push(step);
 
     step = simplifyBothSides(step.after as types.NumericRelation);
     if (!step) {
       return;
     }
-    substeps.push(step);
+    moveSteps.push(step);
     rel = step.after as types.NumericRelation;
+  }
+
+  if (moveSteps.length > 0) {
+    substeps.push({
+      kind: StepKind.MoveTermsToOneSide,
+      message: 'move terms to one side',
+      before: moveSteps[0].before,
+      after: rel,
+      substeps: moveSteps,
+    });
   }
 
   const [left, right] = rel.args;
@@ -157,6 +173,7 @@ export function solveLinear(
       : NumberOfSolutions.None;
 
     return {
+      kind: StepKind.SolveForVariable,
       message: 'solve for variable',
       before: node,
       after: rel,
@@ -166,26 +183,45 @@ export function solveLinear(
   }
 
   if (!coeff.equals(1)) {
+    // The concrete steps that multiply and/or divide both sides to remove the
+    // variable's coefficient.  These are wrapped in an 'isolate the variable'
+    // strategy step below.
+    const isolateSteps: DraftStep[] = [];
+    const isolateBefore = rel;
+
     if (coeff.d !== 1) {
-      const step = mulByNumber(rel, builders.number(coeff.d.toString()));
+      // A fractional coefficient, e.g. `7y/3 = -3`: multiply both sides by
+      // its reciprocal, `3/7 * 7y/3 = 3/7 * -3`, in one step.  The reciprocal
+      // goes in front, so it reads as "3/7 of each side".
+      const reciprocal =
+        coeff.n === 1
+          ? builders.number(coeff.d.toString())
+          : builders.div(
+              builders.number(coeff.d.toString()),
+              builders.number(coeff.n.toString()),
+            );
+      const step = mulByNumber(
+        rel,
+        coeff.s === -1 ? builders.neg(reciprocal) : reciprocal,
+        'before',
+      );
       if (!step) {
         return;
       }
-      substeps.push(step);
+      isolateSteps.push(step);
       rel = step.after;
 
       const simpStep = simplifyBothSides(rel);
       if (simpStep) {
-        substeps.push(simpStep);
+        isolateSteps.push(simpStep);
         rel = simpStep.after as types.NumericRelation;
       }
-    }
-    // fraction.js keeps the sign in `s` and an unsigned numerator in `n`, so
-    // a coefficient of -1 (e.g. `-x`) has `n === 1` and still needs removing.
-    // We multiply both sides by -1 rather than dividing by it, since that's
-    // the more natural step.
-    if (coeff.n !== 1 || coeff.s === -1) {
-      let step: Step<types.NumericRelation> | void;
+    } else if (coeff.n !== 1 || coeff.s === -1) {
+      // fraction.js keeps the sign in `s` and an unsigned numerator in `n`, so
+      // a coefficient of -1 (e.g. `-x`) has `n === 1` and still needs
+      // removing.  We multiply both sides by -1 rather than dividing by it,
+      // since that's the more natural step.
+      let step: DraftStep<types.NumericRelation> | void;
       if (coeff.n === 1) {
         // A coefficient of -1, e.g. `-x > 2` -> `-x*-1 < 2*-1`
         step = mulByNumber(rel, builders.number('-1'));
@@ -200,14 +236,24 @@ export function solveLinear(
       if (!step) {
         return;
       }
-      substeps.push(step);
+      isolateSteps.push(step);
       rel = step.after;
 
       const simpStep = simplifyBothSides(rel);
       if (simpStep) {
-        substeps.push(simpStep);
+        isolateSteps.push(simpStep);
         rel = simpStep.after as types.NumericRelation;
       }
+    }
+
+    if (isolateSteps.length > 0) {
+      substeps.push({
+        kind: StepKind.IsolateVariable,
+        message: 'isolate the variable',
+        before: isolateBefore,
+        after: rel,
+        substeps: isolateSteps,
+      });
     }
   }
 
@@ -218,6 +264,7 @@ export function solveLinear(
   }
 
   return {
+    kind: StepKind.SolveForVariable,
     message: 'solve for variable',
     before: node,
     after: rel,
@@ -225,6 +272,25 @@ export function solveLinear(
     numberOfSolutions: NumberOfSolutions.One,
   };
 }
+
+/**
+ * Whether `node` contains an identifier named `name`, or any identifier when
+ * `name` is left out.
+ */
+export const containsIdentifier = (
+  node: types.Node,
+  name?: string,
+): boolean => {
+  let found = false;
+  util.traverse(node, {
+    enter: (n) => {
+      if (isIdentifier(n) && (name === undefined || n.name === name)) {
+        found = true;
+      }
+    },
+  });
+  return found;
+};
 
 /**
  * Whether `rel` has `ident` alone on one side and no `ident` on the other,
@@ -237,17 +303,8 @@ export const isSolvedFor = (
   const [left, right] = rel.args;
   const isIdent = (side: types.Node): boolean =>
     isIdentifier(side) && side.name === ident.name;
-  const contains = (side: types.Node): boolean => {
-    let found = false;
-    util.traverse(side, {
-      enter: (n) => {
-        if (isIdentifier(n) && n.name === ident.name) {
-          found = true;
-        }
-      },
-    });
-    return found;
-  };
+  const contains = (side: types.Node): boolean =>
+    containsIdentifier(side, ident.name);
   return (
     (isIdent(left) && !contains(right)) || (isIdent(right) && !contains(left))
   );
@@ -275,7 +332,7 @@ const moveTerm = (
   // This is the identifier we don't want to move
   // TODO: change this so that we pass the term we want to move
   termToMove: types.Node,
-): Step<types.NumericRelation> | undefined => {
+): DraftStep<types.NumericRelation> | undefined => {
   if (dir === 'left') {
     const reversedNode = builders.numRel(
       [node.args[1], node.args[0]],
@@ -320,25 +377,37 @@ const moveTerm = (
     rightIndex = rightTerms.length - 1;
   }
 
-  const newTerm =
-    leftTerm.type === 'Neg' ? leftTerm.arg : builders.neg(leftTerm, true);
-
-  const newLeftTerms = insert(leftTerms, leftIndex + 1, newTerm);
-  const newRightTerms = insert(rightTerms, rightIndex + 1, newTerm);
+  // The note's value is a fresh copy of the term being added or subtracted,
+  // and each side gets its own copy of that, so only the new terms are
+  // linked to the note, not the term already in the equation.
+  const value = cloneNode(
+    leftTerm.type === 'Neg' ? leftTerm.arg : leftTerm,
+    [],
+  );
+  const newTerm = leftTerm.type === 'Neg' ? value : builders.neg(value, true);
+  const links: NodeLink[] = [];
+  const copyTerm = (): types.Node => {
+    const copy = cloneNode(newTerm, []);
+    links.push([value.id, copy.id]);
+    return copy;
+  };
+  const newLeftTerms = insert(leftTerms, leftIndex + 1, copyTerm());
+  const newRightTerms = insert(rightTerms, rightIndex + 1, copyTerm());
 
   const newLeft = builders.add(newLeftTerms);
   const newRight = builders.add(newRightTerms);
 
   const rel2 = builders.numRel([newLeft, newRight], node.type);
 
-  // TODO: replace this with 'do the same operation to both sides'
   return {
+    kind: StepKind.DoSameOperationToBothSides,
     message: 'do the same operation to both sides',
     operation: leftTerm.type === 'Neg' ? 'add' : 'sub',
-    value: newTerm.type === 'Neg' ? newTerm.arg : newTerm,
+    value,
     before: node,
     after: rel2,
     substeps: [],
+    links,
   };
 };
 

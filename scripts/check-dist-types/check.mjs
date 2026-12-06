@@ -1,5 +1,5 @@
 // Typechecks consumer.ts against every package's built dist/ declarations
-// with skipLibCheck off, under moduleResolution "bundler" and "node16". This
+// with skipLibCheck off, under moduleResolution "bundler" and "nodenext". This
 // catches published types that reference names they don't declare or import,
 // such as ambient globals that only exist inside the repo (see #810).
 //
@@ -40,7 +40,7 @@ const { bin } = JSON.parse(fs.readFileSync(tsPackageJson, 'utf8'));
 const tsc = path.resolve(path.dirname(tsPackageJson), bin.tsc);
 let failed = false;
 
-for (const config of ['tsconfig.bundler.json', 'tsconfig.node16.json']) {
+for (const config of ['tsconfig.bundler.json', 'tsconfig.node.json']) {
   console.log(`Checking dist types with ${config}`);
   const result = spawnSync(
     process.execPath,

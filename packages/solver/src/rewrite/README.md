@@ -6,7 +6,11 @@ This directory holds the new rewriting core for `@math-blocks/solver`
 overall plan.
 
 - A **`Rule`** is a named local rewrite. Given a node, it yields zero or more
-  `Step`s. Yielding nothing means it fails.
+  `Step`s. Yielding nothing means it fails. Each rule has a `purpose`:
+  `'simplify'` rules never make an expression bigger by `weight` (see
+  `weight.ts`, checked by `simplify/__tests__/shrink.test.ts`), `'expand'`
+  rules such as `distribute` do so on purpose, and `'transform'` rules do
+  neither.
 - A **`Strategy`** decides where and when rules are applied. Given a node, it
   returns a `Trace`.
 - A **`Trace`** lists the strategy's alternatives at one point, most preferred
@@ -18,8 +22,9 @@ A strategy only sees the node it's applied to, so its results are that node
 rewritten, not the top-level expression. When a traversal combinator applies a
 strategy at a subterm, it rebuilds the enclosing expression around the result.
 
-Step messages are type-checked against the existing `Step['message']` union in
-`../types.ts`, because rules produce `Step` values.
+Rules produce `DraftStep` values (see `../types.ts`), so each step's `kind`
+and `message` are type-checked against the `Step` union. A draft step can
+leave out `links`; `finishStep` fills them in later.
 
 ## Enumeration vs. single-step execution
 
@@ -76,7 +81,7 @@ trace
 
 - **Single-step execution:** `run(strategy, node)` follows the first
   alternative at each point and returns the steps taken and the final
-  expression. This is what `simplify()` will use.
+  expression. This is what `simplify()` uses.
 - **Enumeration:** the `step` branches at the top of `strategy(node, context)`
   are all the candidate next steps, in preference order.
 
@@ -97,8 +102,10 @@ candidate's continuation with `firstDerivationOf(branch.next())`.
 ### Traces are single-use
 
 Generators can only be iterated once. Code that needs to look at a trace's
-alternatives more than once (for example, a left-biased `choice` that checks
-whether its first strategy has any alternatives) must buffer what it reads.
+alternatives more than once must buffer what it reads. The combinators avoid
+this by passing each branch on as they read it: for example, `choice` yields
+its first strategy's branches as it reads them, and only moves on to the next
+strategy if there were none.
 
 ### Paths
 
@@ -107,3 +114,55 @@ not including the node. This is the same `path` that `simplify()` passes to
 transforms today. Each `step` branch records the full path to the rewritten
 subterm, which later services can use to point at the part of the expression
 a step applies to.
+
+## Combinators
+
+`combinators.ts` builds strategies from other strategies, using Stratego's
+names where possible:
+
+- `identity`: finishes unchanged without a step.
+- `seq(a, b, ...)`: applies each strategy to the result of the one before.
+- `choice(a, b, ...)`: uses the first strategy that applies.
+- `tryS(s)`: `s` if it applies, otherwise `identity`.
+- `repeat(s, { max })`: applies `s` until it no longer applies, at most `max`
+  times.
+- `named(kind, message, s)`: groups the steps of each derivation of `s` into
+  one step of `kind`, with those steps as its `substeps`. The step leaves out
+  `links`, so `finishStep` composes them from the substeps' links.
+- `guard(predicate, s)`: `s` if `predicate` holds for the node, otherwise
+  fails.
+
+`choice` is left-biased in the same way as the Ideas framework's: a strategy
+applies if it can take a first step or finish without one. It doesn't look
+further ahead, so `choice(seq(a, b), c)` commits to `seq(a, b)` once `a`
+applies, even if `b` then fails. This differs from Stratego's `<+`, which
+would fall back to `c`. Looking ahead would mean computing a derivation before
+offering its first step, which would defeat the laziness.
+
+## Traversals
+
+`traversals.ts` applies a strategy at the subterms of a node and rebuilds the
+expression around the results:
+
+- `bottomup(s)`: applies `s` at every node, children first. Fails if `s` fails
+  anywhere, so it's usually given `tryS(...)`.
+- `oncebu(s)`: applies `s` once, at the first node where it applies, searching
+  each node's children (left to right) before the node itself.
+- `oncetd(s)`: the same, but searching each node before its children.
+- `innermost(s, { max })`: `repeat(oncebu(s), { max })`, so each step is at
+  the leftmost-innermost node where `s` applies.
+
+Children are visited in property order, the same order as
+`Semantic.util.traverse`. Every node is visited, including non-numeric nodes
+such as equations. To apply a strategy only at numeric nodes, the way
+`simplify()` does, wrap it in `guard(Semantic.util.isNumeric, s)`.
+
+The `path` a traversal gives `s` holds the node's ancestors as they were when
+the traversal reached them. In `bottomup`, a node's children are rewritten
+before `s` runs at the node, but the node is still in its children's paths as
+it was before. This matches the `path` that `simplify()` has always passed to
+transforms. Each step branch's `path` leads from the root to the rewritten
+subterm.
+
+`derivationsOf(trace)` in `trace.ts` lazily lists every complete derivation of
+a trace. `named` uses it to find the derivations it groups.

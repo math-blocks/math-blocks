@@ -107,6 +107,16 @@ describe('combineFonts', () => {
     );
   });
 
+  test("reads top accent attachments and kerns from the glyph's subset", () => {
+    // fontTools: the base subset's MathTopAccentAttachment and the top-right
+    // corner of its MathKernInfo for 'A'.
+    const id = font.getGlyphID('A');
+    expect(font.math.glyphInfo.getTopAccentAttachment(id)?.value).toEqual(360);
+    const kern = font.math.glyphInfo.getKernInfo(id)?.topRight;
+    expect(kern?.correctionHeights.map((r) => r.value)).toEqual([252, 352]);
+    expect(kern?.kernValues.map((r) => r.value)).toEqual([0, -18, -66]);
+  });
+
   test('throws when given a glyph ID from a group that is not loaded', () => {
     const font2 = font.withGroup('calculus', calculus);
     const intID = font2.getGlyphID('∫');

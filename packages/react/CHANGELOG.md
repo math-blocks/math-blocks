@@ -1,5 +1,136 @@
 # @math-blocks/react
 
+## 0.3.0
+
+### Minor Changes
+
+- d72f506: Breaking: the package only ships ES modules, and its `package.json` sets `"type": "module"`. The CommonJS build and the `require` condition in `exports` are gone. `dist/index.js` and `dist/index.d.ts` are now the ES module build and its types; the separate `dist/index.mjs` and `dist/index.d.mts` files are gone. Import the package with `import`, or with `require` on Node 20.19 or later, where `require` can load ES modules.
+- 7fae544: `MathEditor` scrolls math that's wider than the editor and keeps the cursor in view ([#904](https://github.com/math-blocks/math-blocks/issues/904)).
+
+  - The editor is never wider than its container. Up to that width, or a `max-width` set in `style` or `className`, it grows to fit its math. Past it, the math scrolls sideways inside the editor. After every change (typing, moving the cursor, selecting, undo, or a new `row`), and when the editor gets narrower or wider, it scrolls just enough to keep the cursor, or the moving end (focus) of a selection, in view, with half an em of space beside it. The math can also be scrolled with a trackpad, Shift + mouse wheel, a scrollbar or a swipe, which doesn't move the cursor.
+  - New `onCursorMove(rect)` prop, called after rendering whenever the state changes or the cursor moves, with the cursor's box in the viewport (a `CursorRect`, also exported), e.g. to show something beside the cursor without looking for it in the editor's markup.
+
+  Breaking: an editor whose math is wider than its container used to draw past it, over whatever was beside it, and now scrolls instead. The editor's box uses `box-sizing: border-box`, `max-width: 100%` and `min-width: 0`, so a `width` given in `style` or `className` now includes its border and padding, and the editor can shrink in a flex or grid layout. These rules have no specificity, so a `max-width` (or `min-width` or `box-sizing`) from `style` or a `className` class overrides them, whatever order the stylesheets load in. The math's `<svg>` is now inside a `<div>`, the scroll container, rather than directly inside the editor's box.
+
+- b746242: `MathEditor` handles typing, shortcuts, the mouse, cut, paste and `MathKeypad` through the same path as `MathEditorHandle`, so every change is applied to the latest state, recorded in the undo history and passed to `onChange` the same way.
+
+  - `MathKeypad` changes the editor through its handle instead of sending fake key events and `editing` events to whatever element had focus. With no props it still types into whichever `MathEditor` has focus, so one keypad serves every editor on the page. It no longer changes a `readonly` editor. Pass `editor`, the ref passed to a `MathEditor`, to tie it to that editor instead; then it works whether or not the editor has focus and, like other calls to the handle, also changes a `readonly` editor.
+  - New: `getFocusedEditor()` returns the handle of the `MathEditor` that has focus, or `null` when none does or it's `readonly`. Toolbars use it to act on whichever editor the user is in, e.g. `getFocusedEditor()?.apply({type: 'Cancel'})`.
+  - Breaking: `MathEditor` no longer listens for `editing` and `formatting` events on `window`. Every editor on a page used to react to them. Use the handle instead, e.g. `getFocusedEditor()?.apply({type: 'Color', color})` or `editorRef.current?.apply({type: 'Cancel'})`.
+  - `onChange` is now called for every change to the state, including selecting with the mouse, keypad keys and releasing Shift, which didn't call it before. Dragging a selection calls it on each mouse move that changes the selection. Those calls only change `selection`, not `row`, so an app that re-parses or saves in `onChange` can skip them by comparing `row` with the last one it saw. A key that changes nothing no longer calls it.
+  - Fix: typing right after a handle call, before the editor re-renders, builds on what the call did instead of the state from the last render.
+  - Typed characters go through `Editor.textToActions`, the same mapping `insert` uses (`-` → `−`, `*` → `·`, brackets pair up). Typing behaves the same.
+
+- f13975f: `MathKeypad` is redesigned. Its keys are rounded squares, its symbols are drawn in the math font from `FontDataContext` (the same font as the editor), and tabs switch between six palettes:
+
+  - Operators: arithmetic and relations, such as ±, ≠ and ≤.
+  - Structures: fraction, square root, nth root, superscript, subscript, parentheses, brackets, braces, absolute value and prime.
+  - Greek letters.
+  - Calculus: ∑, ∏, ∫, ∬, ∮, ∂, ∇, ∞, primes and lim.
+  - Matrices: insert a 2×2 or 3×3 matrix with brackets or parentheses, and add or delete rows and columns next to the cursor, with an icon for each.
+  - Style: color the selection, remove its color, and cancel or uncancel it, which apps used to build their own buttons for.
+
+  Each key and tab has an accessible name and a tooltip, and the arrow keys, Home and End move between tabs. Breaking: most keys are now on a tab other than the first, and the matrix keys no longer show text labels such as "+ bmatrix".
+
+  The keypad follows the system's light or dark setting. Set `data-theme="light"` or `data-theme="dark"` on an element around it to override that.
+
+### Patch Changes
+
+- 26222bb: Copying a selection in `MathEditor` puts it on the clipboard as TeX (`text/plain`) and MathML (`text/html`), like `MathRenderer`. Cutting copies the selection and then deletes it.
+- 3065b2c: `MathEditor` takes a `ref`, which gives a `MathEditorHandle` for driving the editor from code, e.g. from an on-screen keypad, a tutorial or a test, without faking key events or moving focus ([#950](https://github.com/math-blocks/math-blocks/issues/950), [#898](https://github.com/math-blocks/math-blocks/issues/898)).
+
+  - `apply(actions)` applies one editor action, or several in order, against the latest state, as one update: one undo step and one `onChange` call.
+  - `run(command)` runs a named command, such as `'moveRight'`, `'extendToEnd'`, `'insertFraction'`, `'selectAll'` or `'undo'`. The commands are the ones keyboard shortcuts run, plus moving one step, deleting backward and forward, and inserting a fraction, square root, subscript or superscript. The new `EditorCommand` type lists them.
+  - `insert(text)` inserts text at the cursor, as typing it would.
+  - `getState()` returns the current `row`, cursor and selection, `canUndo()` and `canRedo()` say whether there's anything to undo or redo, and `focus()` and `blur()` focus and blur the editor.
+
+  The methods work with or without focus and while the editor is `readonly`. Calls in a row each see the state the previous one left, even before the editor re-renders. The `MathEditorHandle` and `EditorCommand` types are exported. `MathEditor` is now a `forwardRef` component.
+
+- 41bb9a4: Pasting into `MathEditor` reads the clipboard's text as TeX and inserts its math at the cursor, or in place of the selection. Delimiters such as `$…# @math-blocks/react and `$…$` around the whole text are dropped.
+- 9084408: Add a `renderMode` prop to `MathEditor`. It defaults to `RenderMode.Dynamic`, as before, which makes every row at least as tall and deep as the cursor so that typing a letter with an ascender or a descender doesn't change the size of the math. `RenderMode.Static` typesets each row only as tall and deep as its contents, as `MathRenderer` does by default.
+- 594fad1: `MathEditor` highlights a selection in the page's own `::selection` background color, if it sets one, the way selected text in an input is highlighted. A new `selectionColor` prop sets a color of your own instead.
+- acb4919: Add a `fontVariations` prop to `MathRenderer` and `MathEditor`, which draws a variable font at a location, e.g. `{ wght: 600 }`. A new `cssFontSettings` prop (`'off'`, the default, `'read'` or `'observe'`; the `CssFontSettings` type is exported) also takes axes the prop leaves out from CSS `font-variation-settings` where the component is. With `'observe'`, the components notice when it changes, using `style-observer`, which is loaded only once a component asks for it. `MathEditorHandle` gets a `refresh()` method, and the new `refreshFontSettings()` re-reads the CSS for every component that reads it.
+- 49036b3: `MathRenderer` and `MathEditor` take a `glyphStrokeWidth` prop that strokes each glyph's outline in its own colour, as a fraction of the em, to make thin fonts such as Latin Modern Math look bolder. `SceneRenderer` draws the stroke for glyphs the typesetter gave a `strokeWidth`. Pending glyphs are still dimmed evenly, with the fill and stroke composited together. It defaults to 0, which changes nothing.
+- 354b145: A text selection that reaches a `MathRenderer`'s hidden MathML, but not the drawn math, no longer highlights the math or copies its TeX.
+- abba7dc: `MathEditor` has keyboard shortcuts that follow the platform's own text fields, with a part of the math (numerator, exponent, …) working like a word and everything in the editor like the line. They only fire while the editor has focus.
+
+  - macOS: `Option+←/→` move to the start or end of the current part, and keep going into the previous or next part when pressed again, like moving by word, `Cmd+←/→`, `Cmd+↑/↓` and `Ctrl+A/E` to the start or end of everything, and `Shift` with these extends the selection. `Cmd+A` selects all, and `Cmd+Z` / `Cmd+Shift+Z` undo and redo. `Home` and `End` do nothing, as in a macOS text field.
+  - Windows and Linux: `Home` / `End` move to the start or end of the current part, `Ctrl+←/→` do too and keep going into the previous or next part, like moving by word, `Ctrl+Home` / `Ctrl+End` to the start or end of everything, and `Shift` with these extends the selection. `Ctrl+A` selects all, and `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` undo and redo.
+  - Everywhere: `Shift+←/→` extend the selection, and `Tab` / `Shift+Tab` move out of the current part (only when the cursor is in one).
+  - New `shortcuts` prop on `MathEditor`: `false` turns them off, and an object rebinds commands or turns them off with `null`.
+  - New `getShortcuts(shortcuts?, {platform?})` lists the active shortcuts, with descriptions and labels formatted for the platform, for a help screen. `getDefaultShortcuts(platform?)` and the `Shortcut`, `ShortcutBindings`, `ShortcutCommand`, `ShortcutPlatform` and `ShortcutsConfig` types are exported too.
+  - Fix: a character typed with Ctrl (but not AltGr) or Cmd held, such as Ctrl+C, no longer inserts the character, and an arrow key with Alt, Ctrl or Cmd held no longer moves the cursor one step unless it's a shortcut. So `Alt+←` on Windows is left to the browser.
+
+- 9b2bf09: Dim a pending delimiter built from a glyph assembly as a whole, by putting the pending style on its group rather than on each part, so that the parts don't look darker where they overlap.
+- 96b218b: Copying math selected in a `MathRenderer` puts it on the clipboard as TeX (`text/plain`) and as MathML (`text/html`).
+- beccc91: Double-clicking the math in a `MathRenderer` selects all of it, so it can be copied without dragging across it.
+- 63db88f: The page's text selection now takes in `MathRenderer`'s math. A selection across text and math highlights each expression it covers, and copying it puts each expression's TeX on the clipboard in its place, in order (e.g. `Solve $x^{2}+1=0$ for x`), with MathML in the HTML. A drag that starts in the math and leaves it for the surrounding text becomes such a selection. The hidden MathML for screen readers is now `user-select: none`, so it's never copied as text such as `x2+1`; what screen readers read is unchanged.
+- b16c8fe: Fix how Safari highlights a drag from `MathRenderer`'s math to the text after it. Safari highlighted the text before the math too, and tinted the math under its own highlight.
+- 69d1dba: `MathRenderer` highlights selected math in the page's own `::selection` background color, if it sets one, so that it matches selected text. That covers a text selection that takes in the math, a selection the user makes in the math, and a selection passed as the `selection` prop. A new `selectionColor` prop sets a color of your own instead.
+- 108b8da: When a text selection takes in `MathRenderer`'s math, the math's highlight covers the whole SVG, so that it meets the highlight of the text on either side without a gap.
+- 3d52d11: Users can select math in a `MathRenderer` by dragging across it. The selection follows the math's structure, as in `MathEditor`, and is highlighted the same way. A new `selectable` prop (default `true`) turns this off for math that's decorative or part of a control. A `selection` passed as a prop is drawn in place of the user's.
+- 97b1783: `MathEditor` now turns mouse input into a selection with a hook it will share with `MathRenderer`. Its behavior doesn't change.
+- 7e96d00: `SceneRenderer`, and so `MathRenderer` and `MathEditor`, no longer render the selection layer when it's empty. This roughly halves the number of `<g>` elements for math with nothing selected.
+- Updated dependencies [91b674d]
+- Updated dependencies [05ae668]
+- Updated dependencies [e97146e]
+- Updated dependencies [b52755d]
+- Updated dependencies [4aba637]
+- Updated dependencies [41bb9a4]
+- Updated dependencies [5e3fbdf]
+- Updated dependencies [fee5f77]
+- Updated dependencies [154cf95]
+- Updated dependencies [354b145]
+- Updated dependencies [2878dfb]
+- Updated dependencies [412f655]
+- Updated dependencies [19e59c2]
+- Updated dependencies [c22faa8]
+- Updated dependencies [c38c6e0]
+- Updated dependencies [4037cd2]
+- Updated dependencies [fee5f77]
+- Updated dependencies [d72f506]
+- Updated dependencies [d72f506]
+- Updated dependencies [d72f506]
+- Updated dependencies [d72f506]
+- Updated dependencies [d72f506]
+- Updated dependencies [d72f506]
+- Updated dependencies [06758bc]
+- Updated dependencies [f933327]
+- Updated dependencies [67d7fca]
+- Updated dependencies [b8bc53d]
+- Updated dependencies [3c87314]
+- Updated dependencies [bf18d7a]
+- Updated dependencies [f2a0b0a]
+- Updated dependencies [93aa67e]
+- Updated dependencies [7f7c611]
+- Updated dependencies [7c7bcdc]
+- Updated dependencies [d6c04d0]
+- Updated dependencies [5e7d637]
+- Updated dependencies [2323242]
+- Updated dependencies [3e308b8]
+- Updated dependencies [4aba637]
+- Updated dependencies [4aba637]
+- Updated dependencies [0b6402e]
+- Updated dependencies [fee5f77]
+- Updated dependencies [86aca5f]
+- Updated dependencies [acb4919]
+- Updated dependencies [9b2bf09]
+- Updated dependencies [49036b3]
+- Updated dependencies [53e54ca]
+- Updated dependencies [50c12a7]
+- Updated dependencies [7fae544]
+- Updated dependencies [17d6cbd]
+- Updated dependencies [69d1dba]
+- Updated dependencies [ac7566b]
+- Updated dependencies [7e96d00]
+- Updated dependencies [c00d518]
+  - @math-blocks/typesetter@0.2.0
+  - @math-blocks/editor@0.2.0
+  - @math-blocks/core@0.2.0
+  - @math-blocks/opentype@0.3.0
+  - @math-blocks/semantic@0.3.0
+  - @math-blocks/tex@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

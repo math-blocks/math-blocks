@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import type { Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
 
@@ -14,7 +14,7 @@ const isZero = (node: Semantic.types.Node): boolean => {
   }
 };
 
-export function dropAddIdentity(node: Semantic.types.Node): Step | void {
+export function dropAddIdentity(node: Semantic.types.Node): DraftStep | void {
   if (node.type !== NodeType.Add) {
     return;
   }
@@ -31,6 +31,7 @@ export function dropAddIdentity(node: Semantic.types.Node): Step | void {
     return;
   }
   return {
+    kind: StepKind.DropAddingZero,
     message: 'drop adding zero',
     before: node,
     after: Semantic.builders.add(newTerms),

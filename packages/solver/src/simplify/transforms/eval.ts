@@ -1,6 +1,8 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import type { Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
+
+import { addFractionsSteps } from './add-fractions';
 
 const { NodeType } = Semantic;
 
@@ -36,7 +38,7 @@ const evalNode = (node: Semantic.types.Node): Semantic.types.Node => {
 // but won't touch any non-number terms, e.g.
 // (2)(x)(3)(y) -> 6xy
 // TODO: figure out why using our local version of getFactors breaks things.
-export function evalMul(node: Semantic.types.Node): Step | void {
+export function evalMul(node: Semantic.types.Node): DraftStep | void {
   if (!Semantic.util.isNumeric(node)) {
     return;
   }
@@ -49,6 +51,7 @@ export function evalMul(node: Semantic.types.Node): Step | void {
     const coeff = evalNode(Semantic.builders.mul(numericFactors));
 
     return {
+      kind: StepKind.EvaluateMultiplication,
       message: 'evaluate multiplication',
       before: node,
       after: Semantic.builders.mul([coeff, ...nonNumericFactors], true),
@@ -59,7 +62,7 @@ export function evalMul(node: Semantic.types.Node): Step | void {
   return undefined;
 }
 
-export function evalAdd(node: Semantic.types.Node): Step | void {
+export function evalAdd(node: Semantic.types.Node): DraftStep | void {
   if (!Semantic.util.isNumeric(node)) {
     return;
   }
@@ -69,12 +72,30 @@ export function evalAdd(node: Semantic.types.Node): Step | void {
   const nonNumericTerms = terms.filter((f) => !Semantic.util.isNumber(f));
 
   if (numericTerms.length > 1) {
+    if (nonNumericTerms.length === 0) {
+      // Adding fractions gets substeps, e.g. 1/3 + 2 -> 1/3 + 6/3 -> 7/3.
+      const fractionSteps = addFractionsSteps(node, terms, (terms) => {
+        const after = Semantic.builders.add(terms);
+        return { after, placed: terms.length === 1 ? [after] : terms };
+      });
+      if (fractionSteps) {
+        return {
+          kind: StepKind.EvaluateAddition,
+          message: 'evaluate addition',
+          before: node,
+          after: fractionSteps.after,
+          substeps: fractionSteps.steps,
+        };
+      }
+    }
+
     const sum = evalNode(Semantic.builders.add(numericTerms));
 
     return {
+      kind: StepKind.EvaluateAddition,
       message: 'evaluate addition',
       before: node,
-      after: Semantic.builders.mul([...nonNumericTerms, sum], true),
+      after: Semantic.builders.add([...nonNumericTerms, sum]),
       substeps: [],
     };
   }
@@ -84,7 +105,7 @@ export function evalAdd(node: Semantic.types.Node): Step | void {
 
 // TODO: if the fraction is in lowest terms or otherwise can't be modified, don't
 // process it.
-export function evalDiv(node: Semantic.types.Node): Step | void {
+export function evalDiv(node: Semantic.types.Node): DraftStep | void {
   if (node.type !== NodeType.Div) {
     return;
   }
@@ -140,6 +161,7 @@ export function evalDiv(node: Semantic.types.Node): Step | void {
   }
 
   return {
+    kind: StepKind.EvaluateDivision,
     message: 'evaluate division',
     before: node,
     after,

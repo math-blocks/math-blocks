@@ -39,14 +39,13 @@ export const subsup = (state: State, index: 0 | 1): State => {
         children: [sub, sup],
       };
 
-      const newRow = PathUtils.updateRowAtPath(row, focus.path, (node) => {
-        const beforeSelection = node.children.slice(0, focus.offset);
-        const afterSelection = node.children.slice(focus.offset + 1);
-        return {
-          ...node,
-          children: [...beforeSelection, newSubsup, ...afterSelection],
-        };
-      });
+      const newRow = PathUtils.spliceRowAtPath(
+        row,
+        focus.path,
+        focus.offset,
+        focus.offset + 1,
+        () => [newSubsup],
+      );
 
       if (newRow !== row) {
         const newFocus = {
@@ -62,16 +61,13 @@ export const subsup = (state: State, index: 0 | 1): State => {
       }
     } else {
       // Create a new 'subsup' node.
-      const newRow = PathUtils.updateRowAtPath(row, focus.path, (node) => {
-        const beforeSelection = node.children.slice(0, focus.offset);
-        const afterSelection = node.children.slice(focus.offset);
-        const subsup =
-          index === 0 ? b.subsup([], undefined) : b.subsup(undefined, []);
-        return {
-          ...node,
-          children: [...beforeSelection, subsup, ...afterSelection],
-        };
-      });
+      const newRow = PathUtils.spliceRowAtPath(
+        row,
+        focus.path,
+        focus.offset,
+        focus.offset,
+        () => [index === 0 ? b.subsup([], undefined) : b.subsup(undefined, [])],
+      );
 
       if (newRow !== row) {
         const newFocus = {
