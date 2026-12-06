@@ -136,58 +136,66 @@ const describeSmallest = (node: Node, first: string): string => {
     : `\n  Smallest input found: ${printForFailure(shrunk)}\n    ${sameKind(shrunk).join('\n    ')}`;
 };
 
-test('simplify finishes without hitting a cap or repeating itself', () => {
-  const cases: { label: string; node: Node }[] = [];
-  for (const input of inputsFromTests()) {
-    try {
-      cases.push({ label: input, node: parse(input) });
-    } catch {
-      // Some test inputs are deliberately invalid.
-    }
-  }
-  for (const seed of seeds({ runs: 1000 })) {
-    cases.push({
-      label: `randomExpression(${seed})`,
-      node: randomExpression(seed),
-    });
-  }
-
-  const found = new Map<string, { node: Node; problems: string[] }>();
-  // Cases that finished with no problems.  A case that threw isn't one, so a
-  // known case that starts throwing isn't mistaken for a fixed one.
-  const passed = new Set<string>();
-  const unexpectedErrors: string[] = [];
-  for (const { label, node } of cases) {
-    try {
-      const p = problems(node);
-      if (p.length > 0) {
-        found.set(label, { node, problems: p });
-      } else {
-        passed.add(label);
-      }
-    } catch (e) {
-      // Running out of budget means it didn't finish on its own, e.g.
-      // because two rules undo each other.
-      if (String(e).includes('simplify gave up')) {
-        found.set(label, { node, problems: [String(e)] });
-      } else if (!KNOWN_ERRORS.some((re) => re.test(String(e)))) {
-        unexpectedErrors.push(`${label}: ${String(e)}`);
+// About a thousand inputs, and the known loops each run until the budget
+// gives up, which takes a few seconds, more on CI with coverage.
+test(
+  'simplify finishes without hitting a cap or repeating itself',
+  {
+    timeout: 60_000,
+  },
+  () => {
+    const cases: { label: string; node: Node }[] = [];
+    for (const input of inputsFromTests()) {
+      try {
+        cases.push({ label: input, node: parse(input) });
+      } catch {
+        // Some test inputs are deliberately invalid.
       }
     }
-  }
+    for (const seed of seeds({ runs: 1000 })) {
+      cases.push({
+        label: `randomExpression(${seed})`,
+        node: randomExpression(seed),
+      });
+    }
 
-  expect(
-    [...found.entries()]
-      .filter(([label]) => !KNOWN.has(label))
-      // Only new problems are shrunk, since shrinking runs simplify many times.
-      .map(
-        ([label, { node, problems: p }]) =>
-          `${label}\n  ${p.join('\n  ')}${describeSmallest(node, p[0])}`,
-      ),
-  ).toEqual([]);
-  expect(unexpectedErrors).toEqual([]);
-  expect([...KNOWN].filter((label) => passed.has(label))).toEqual([]);
-});
+    const found = new Map<string, { node: Node; problems: string[] }>();
+    // Cases that finished with no problems.  A case that threw isn't one, so a
+    // known case that starts throwing isn't mistaken for a fixed one.
+    const passed = new Set<string>();
+    const unexpectedErrors: string[] = [];
+    for (const { label, node } of cases) {
+      try {
+        const p = problems(node);
+        if (p.length > 0) {
+          found.set(label, { node, problems: p });
+        } else {
+          passed.add(label);
+        }
+      } catch (e) {
+        // Running out of budget means it didn't finish on its own, e.g.
+        // because two rules undo each other.
+        if (String(e).includes('simplify gave up')) {
+          found.set(label, { node, problems: [String(e)] });
+        } else if (!KNOWN_ERRORS.some((re) => re.test(String(e)))) {
+          unexpectedErrors.push(`${label}: ${String(e)}`);
+        }
+      }
+    }
+
+    expect(
+      [...found.entries()]
+        .filter(([label]) => !KNOWN.has(label))
+        // Only new problems are shrunk, since shrinking runs simplify many times.
+        .map(
+          ([label, { node, problems: p }]) =>
+            `${label}\n  ${p.join('\n  ')}${describeSmallest(node, p[0])}`,
+        ),
+    ).toEqual([]);
+    expect(unexpectedErrors).toEqual([]);
+    expect([...KNOWN].filter((label) => passed.has(label))).toEqual([]);
+  },
+);
 
 describe('the checks', () => {
   // A fake `simplify` that takes the given steps, each from the previous
