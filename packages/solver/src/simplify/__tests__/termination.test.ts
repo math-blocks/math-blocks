@@ -22,6 +22,7 @@
 import * as Semantic from '@math-blocks/semantic';
 
 import { inputsFromTests } from '../../testing/corpus';
+import { replaceNode, treeKey } from '../../testing/replace';
 import { printForFailure, randomExpression, seeds } from '../../testing/random';
 import { parse } from '../../test-util';
 import { StepKind, type DraftStep } from '../../types';
@@ -32,31 +33,8 @@ type Node = Semantic.types.Node;
 // The cap on retrying the rules at one node.
 const INNER_CAP = 10;
 
-/** A string that's the same for two trees that differ only in node ids. */
-const key = (node: Node): string =>
-  JSON.stringify(node, (k, value: unknown) =>
-    k === 'id' || k === 'loc' ? undefined : value,
-  );
-
-/**
- * Replaces the node with `step.before`'s id by `step.after`.  Unlike
- * `applyStep`, it never splices a sum into its parent sum, so a later step
- * whose `before` is that sum can still find it.
- * TODO(#1255): use `applyStep` once it handles this.
- */
-const replace = (root: Node, step: DraftStep): Node | undefined => {
-  let found = false;
-  const result = Semantic.util.traverse(root, {
-    exit: (n) => {
-      if (n.id === step.before.id) {
-        found = true;
-        return step.after;
-      }
-      return undefined;
-    },
-  });
-  return found ? result : undefined;
-};
+const key = treeKey;
+const replace = replaceNode;
 
 /** Returns a description of each problem with `simplify(node)`. */
 const problems = (
