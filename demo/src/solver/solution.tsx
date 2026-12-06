@@ -439,7 +439,6 @@ const Sections = ({
             data-testid="solution-section"
           >
             <div className={styles.sectionHeader}>
-              <span className={styles.sectionTag}>{tag}</span>
               <span className={styles.sectionGoal} data-testid="section-goal">
                 {goal}
               </span>

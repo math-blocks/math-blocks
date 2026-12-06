@@ -298,7 +298,7 @@
 
 /* A system's solution is split into sections, one for each equation it
    works on, and one for substituting back. Each has a coloured rail down its
-   left edge and a header with a tag, a title and the line it starts from. */
+   left edge and a header that says what it sets out to do. */
 .section {
   --rail: color-mix(in srgb, var(--accent) 80%, transparent);
   grid-column: 1 / -1;
@@ -337,17 +337,6 @@
   align-items: center;
   gap: 10px;
   padding: 8px 0 8px 16px;
-}
-
-.sectionTag {
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--rail);
-  color: var(--surface);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 /* What the section sets out to do, e.g. "Solve 3x − y = 6 for x". */
