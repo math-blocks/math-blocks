@@ -26,4 +26,5 @@ export const SPACE_WIDTHS: Readonly<Record<string, number>> = {
  * Whether `char` is one of the spacing code points a row can hold.
  */
 export const isSpace = (char: string): boolean =>
-  char === NO_BREAK_SPACE || char in SPACE_WIDTHS;
+  char === NO_BREAK_SPACE ||
+  Object.prototype.hasOwnProperty.call(SPACE_WIDTHS, char);
