@@ -170,6 +170,13 @@ describe('colours', () => {
     }
   });
 
+  test("a \\color it can't convert keeps the colour before it", () => {
+    expect(styles(parse('\\color{red}a\\color[cmyk]{0,1,1,0}b'))).toEqual([
+      { value: 'a', color: 'red' },
+      { value: 'b', color: 'red' },
+    ]);
+  });
+
   test('a later \\color takes over from an earlier one', () => {
     expect(styles(parse('\\color{red}a\\color{blue}b'))).toEqual([
       { value: 'a', color: 'red' },

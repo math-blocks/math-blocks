@@ -743,9 +743,16 @@ class Parser {
     over: Over | undefined,
     colors: readonly ColorSwitch[],
   ): types.CharRow {
-    // Each node takes the colour of the last `\\color` before it.
+    // Each node takes the colour of the last `\\color` before it. A colour
+    // in a model the editor can't convert, such as `\\color[cmyk]{…}`,
+    // leaves the colour as it was.
+    let next = 0;
+    let color: string | undefined;
     const nodes = parsed.map((node, i) => {
-      const color = colors.filter((c) => c.index <= i).pop()?.color;
+      while (next < colors.length && colors[next].index <= i) {
+        color = colors[next].color ?? color;
+        next++;
+      }
       return color === undefined ? node : withStyle(node, { color });
     });
     if (!over) {
