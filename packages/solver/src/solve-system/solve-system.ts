@@ -1,13 +1,8 @@
 import { builders, types, util } from '@math-blocks/semantic';
 import type { Mutable } from 'utility-types';
 
-import { cloneNode } from '../links';
-import {
-  NumberOfSolutions,
-  StepKind,
-  type DraftStep,
-  type NodeLink,
-} from '../types';
+import { substitute } from '../node-utils';
+import { NumberOfSolutions, StepKind, type DraftStep } from '../types';
 import { solveLinear, isLinear } from '../solve-linear/solve-linear';
 import { simplify } from '../simplify/simplify';
 
@@ -138,29 +133,3 @@ export function solveSystem(
     numberOfSolutions,
   };
 }
-
-/**
- * Replaces each appearance of `ident` in `node` with `expr`, and links each
- * appearance to what replaced it.  The first appearance gets `expr` itself,
- * so it keeps the ids it has in the equation it came from.  Any others get
- * copies with fresh ids, so that no two nodes in the result share an id.
- */
-const substitute = <T extends types.Node>(
-  node: T,
-  ident: types.Identifier,
-  expr: types.Node,
-): [T, NodeLink[]] => {
-  const links: NodeLink[] = [];
-  let used = false;
-  const result = util.traverse(node, {
-    exit: (current) => {
-      if (current.type === 'Identifier' && current.name === ident.name) {
-        const replacement = used ? cloneNode(expr, []) : expr;
-        used = true;
-        links.push([current.id, replacement.id]);
-        return replacement;
-      }
-    },
-  });
-  return [result as T, links];
-};
