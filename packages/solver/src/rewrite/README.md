@@ -135,5 +135,30 @@ applies, even if `b` then fails. This differs from Stratego's `<+`, which
 would fall back to `c`. Looking ahead would mean computing a derivation before
 offering its first step, which would defeat the laziness.
 
+## Traversals
+
+`traversals.ts` applies a strategy at the subterms of a node and rebuilds the
+expression around the results:
+
+- `bottomup(s)`: applies `s` at every node, children first. Fails if `s` fails
+  anywhere, so it's usually given `tryS(...)`.
+- `oncebu(s)`: applies `s` once, at the first node where it applies, searching
+  each node's children (left to right) before the node itself.
+- `oncetd(s)`: the same, but searching each node before its children.
+- `innermost(s, { max })`: `repeat(oncebu(s), { max })`, so each step is at
+  the leftmost-innermost node where `s` applies.
+
+Children are visited in property order, the same order as
+`Semantic.util.traverse`. Every node is visited, including non-numeric nodes
+such as equations. To apply a strategy only at numeric nodes, the way
+`simplify()` does, wrap it in `guard(Semantic.util.isNumeric, s)`.
+
+The `path` a traversal gives `s` holds the node's ancestors as they were when
+the traversal reached them. In `bottomup`, a node's children are rewritten
+before `s` runs at the node, but the node is still in its children's paths as
+it was before. This matches the `path` that `simplify()` has always passed to
+transforms. Each step branch's `path` leads from the root to the rewritten
+subterm.
+
 `derivationsOf(trace)` in `trace.ts` lazily lists every complete derivation of
 a trace. `named` uses it to find the derivations it groups.

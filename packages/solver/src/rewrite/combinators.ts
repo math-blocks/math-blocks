@@ -2,7 +2,7 @@ import type * as Semantic from '@math-blocks/semantic';
 
 import type { DraftStep, StepKind } from '../types';
 
-import { derivationsOf, done, fail } from './trace';
+import { bind, derivationsOf, done, fail } from './trace';
 import type { Branch, Context, Strategy, Trace } from './types';
 
 type Node = Semantic.types.Node;
@@ -55,18 +55,6 @@ const plainStep = <K extends PlainStepKind>(
 
 /** Finishes at the node it's given without taking a step. Always succeeds. */
 export const identity: Strategy = (node) => done(node);
-
-// Continues every derivation in `trace` with `next`, starting from the node
-// that derivation finished at.
-function* bind(trace: Trace, next: (node: Node) => Trace): Generator<Branch> {
-  for (const branch of trace) {
-    if (branch.type === 'done') {
-      yield* next(branch.node);
-    } else {
-      yield { ...branch, next: () => bind(branch.next(), next) };
-    }
-  }
-}
 
 /**
  * Applies each strategy in turn, each to the result of the one before. Fails
