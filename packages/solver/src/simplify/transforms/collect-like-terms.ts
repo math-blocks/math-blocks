@@ -380,16 +380,19 @@ const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
 
     const [sum, ...rest] = term.args;
     const first = index === 0;
-    const fractionSteps = addFractionsSteps(term, sum.args, (terms) => {
-      if (terms.length === 1) {
-        const placed = placeValue(terms[0], rest, first);
-        return { after: placed, placed: [placed] };
-      }
-      return {
-        after: builders.mul([builders.add(terms), ...rest], true),
-        placed: terms,
-      };
-    });
+    const fractionSteps =
+      sum.type === NodeType.Add
+        ? addFractionsSteps(term, sum.args, (terms) => {
+            if (terms.length === 1) {
+              const placed = placeValue(terms[0], rest, first);
+              return { after: placed, placed: [placed] };
+            }
+            return {
+              after: builders.mul([builders.add(terms), ...rest], true),
+              placed: terms,
+            };
+          })
+        : undefined;
 
     let newTerm: types.Node;
     if (fractionSteps) {
@@ -398,14 +401,25 @@ const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
       termSteps.push(fractionSteps.steps);
     } else {
       newTerm = evalSum(sum, rest, first);
+      const common = { before: term, after: newTerm, substeps: [] } as const;
       termSteps.push([
-        {
-          kind: StepKind.EvaluateAddition,
-          message: 'evaluate addition',
-          before: term,
-          after: newTerm,
-          substeps: [],
-        },
+        sum.type === NodeType.Mul
+          ? {
+              kind: StepKind.EvaluateMultiplication,
+              message: 'evaluate multiplication',
+              ...common,
+            }
+          : sum.type === NodeType.Div
+            ? {
+                kind: StepKind.EvaluateDivision,
+                message: 'evaluate division',
+                ...common,
+              }
+            : {
+                kind: StepKind.EvaluateAddition,
+                message: 'evaluate addition',
+                ...common,
+              },
       ]);
     }
     links.push([term.id, newTerm.id]);

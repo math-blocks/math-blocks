@@ -608,3 +608,24 @@ describe('adding fractions', () => {
     `);
   });
 });
+
+describe('adding fractions with other coefficients', () => {
+  test('a product coefficient gets an evaluate multiplication substep', () => {
+    const ast = parse('(2·3)x + \\frac{1}{2}y + \\frac{1}{3}y');
+    const step = collectLikeTerms(ast);
+    const compute = step.substeps.find(
+      (substep) => substep.kind === 'compute-new-coefficients',
+    )!;
+
+    expect(
+      printSteps(compute.before, compute.substeps),
+    ).toMatchInlineSnapshot(`
+      [
+        "(2*3)(x)+(\\frac{1}{2}+\\frac{1}{3})y",
+        "6x+(\\frac{1}{2}+\\frac{1}{3})y - evaluate multiplication",
+        "6x+(\\frac{3}{6}+\\frac{2}{6})y - write the fractions with a common denominator",
+        "6x+\\frac{5}{6}y - add the numerators",
+      ]
+    `);
+  });
+});
