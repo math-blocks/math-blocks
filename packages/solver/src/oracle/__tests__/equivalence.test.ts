@@ -46,6 +46,13 @@ describe('areEquivalent', () => {
     ['\\frac{x}{2}', '\\frac{x}{3}'],
     ['2', '3'],
     ['(x + 1)^{20}', '(x + 1)^{10} \\cdot (x + 1)^{10} + 1'],
+    // Different values count first, even where the domains differ too.
+    ['\\frac{x}{x}', '2'],
+  ])('%s != %s', (a, b) => {
+    expect(areEquivalent(parse(a), parse(b))).toBe('not-equivalent');
+  });
+
+  test.each([
     // Equal wherever both are defined, but only the first is undefined at
     // x = 0, at x = 1, or at x = 5.
     ['\\frac{x}{x}', '1'],
@@ -60,8 +67,8 @@ describe('areEquivalent', () => {
     // Undefined everywhere, while 1 is defined everywhere.
     ['\\frac{x}{0}', '1'],
     ['\\frac{1}{0}', '1'],
-  ])('%s != %s', (a, b) => {
-    expect(areEquivalent(parse(a), parse(b))).toBe('not-equivalent');
+  ])('%s and %s have different domains', (a, b) => {
+    expect(areEquivalent(parse(a), parse(b))).toBe('different-domain');
   });
 
   test.each([

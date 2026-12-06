@@ -44,7 +44,11 @@ const randomEnv = (
 const union = (a: Node, b: Node): string[] =>
   [...new Set([...getVariables(a), ...getVariables(b)])].sort();
 
-export type Equivalence = 'equivalent' | 'not-equivalent' | 'unknown';
+export type Equivalence =
+  | 'equivalent'
+  | 'not-equivalent'
+  | 'different-domain'
+  | 'unknown';
 
 // How many sample points `areEquivalent` wants where both sides are defined,
 // how few it accepts, and how many it tries before giving up.
@@ -60,23 +64,25 @@ const MAX_TRIES = 50;
  *   either side is undefined are skipped, since a value there can't be
  *   compared.
  * - Then it compares the domains exactly: where each side divides by zero
- *   or raises zero to a negative power.  So `\frac{x}{x}` and `1` are
- *   'not-equivalent', because only one is defined at `x = 0`, while
- *   `\frac{x}{x}` and `\frac{2x}{2x}` are 'equivalent'.  See
- *   `sameDomain`.
+ *   or raises zero to a negative power.  If they differ, it returns
+ *   'different-domain'.  So `\frac{x}{x}` and `1` are 'different-domain',
+ *   because only one is defined at `x = 0`, while `\frac{x}{x}` and
+ *   `\frac{2x}{2x}` are 'equivalent'.  Cancelling a factor gives this, so a
+ *   caller can decide whether to allow it.  See `sameDomain`.
  * - It returns 'unknown' when either side has a node it can't handle yet
  *   (see `evaluate` and `P.toRationalFunction`), or when too few points are
  *   defined on both sides and the domains match.
  *
  * Two different polynomials agree at a random point only rarely, so 8
  * agreeing points make a false 'equivalent' very unlikely.  'not-equivalent'
- * is always right: a point where they differ, or a point in only one domain,
- * proves it.
+ * is always right: the point where they differ proves it.
+ * 'different-domain' is always right too: it's exact for one variable, and
+ * with more it found values where the domains differ.
  *
  * @param a The first expression.
  * @param b The second expression.
  * @param options `seed` picks the sample points.  It defaults to 1.
- * @returns 'equivalent', 'not-equivalent' or 'unknown'.
+ * @returns 'equivalent', 'not-equivalent', 'different-domain' or 'unknown'.
  */
 export const areEquivalent = (
   a: Node,
@@ -104,7 +110,7 @@ export const areEquivalent = (
       }
     }
     if (!sameDomain(a, b, variables, rng)) {
-      return 'not-equivalent';
+      return 'different-domain';
     }
     return defined >= MIN_POINTS || (variables.length === 0 && defined > 0)
       ? 'equivalent'
