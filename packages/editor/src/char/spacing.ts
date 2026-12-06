@@ -2,7 +2,7 @@
 // space between atoms, such as the thin space in `\int f(x)\,dx`. They don't
 // change the meaning of the math, so the editor's parser skips them.
 
-export const NO_BREAK_SPACE = ' ';
+export const NO_BREAK_SPACE = '\u00A0';
 
 /**
  * The width of each fixed-width space, in em at the current font size. The
@@ -12,14 +12,14 @@ export const NO_BREAK_SPACE = ' ';
  * char takes up and the width a screen reader is given stay the same.
  */
 export const SPACE_WIDTHS: Readonly<Record<string, number>> = {
-  ' ': 1 / 24, // hair space
-  ' ': 3 / 18, // thin space, TeX's \, (3mu)
-  ' ': 4 / 18, // medium mathematical space, TeX's \: (4mu)
-  ' ': 1 / 3, // three-per-em space
-  ' ': 1 / 4, // four-per-em space
-  ' ': 1 / 6, // six-per-em space
-  ' ': 1 / 2, // en space, TeX's \enspace
-  ' ': 1, // em space, TeX's \quad
+  '\u200A': 1 / 24, // hair space
+  '\u2009': 3 / 18, // thin space, TeX's \, (3mu)
+  '\u205F': 4 / 18, // medium mathematical space, TeX's \: (4mu)
+  '\u2004': 1 / 3, // three-per-em space
+  '\u2005': 1 / 4, // four-per-em space
+  '\u2006': 1 / 6, // six-per-em space
+  '\u2002': 1 / 2, // en space, TeX's \enspace
+  '\u2003': 1, // em space, TeX's \quad
 };
 
 /**

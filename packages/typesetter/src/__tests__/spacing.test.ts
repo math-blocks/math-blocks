@@ -70,14 +70,14 @@ const B = getMathItalicChar('b');
 
 describe('Unicode spacing', () => {
   test.each([
-    [' ', 'hair space', 1 / 24],
-    [' ', 'thin space', 3 / 18],
-    [' ', 'medium mathematical space', 4 / 18],
-    [' ', 'three-per-em space', 1 / 3],
-    [' ', 'four-per-em space', 1 / 4],
-    [' ', 'six-per-em space', 1 / 6],
-    [' ', 'en space', 1 / 2],
-    [' ', 'em space', 1],
+    ['\u200A', 'hair space', 1 / 24],
+    ['\u2009', 'thin space', 3 / 18],
+    ['\u205F', 'medium mathematical space', 4 / 18],
+    ['\u2004', 'three-per-em space', 1 / 3],
+    ['\u2005', 'four-per-em space', 1 / 4],
+    ['\u2006', 'six-per-em space', 1 / 6],
+    ['\u2002', 'en space', 1 / 2],
+    ['\u2003', 'em space', 1],
   ])('%s (%s) is %s em wide', (char, _name, width) => {
     const spaced = xOf(['a', char, 'b'], B) - xOf(['a', char, 'b'], A);
     const unspaced = xOf(['a', 'b'], B) - xOf(['a', 'b'], A);
@@ -87,7 +87,7 @@ describe('Unicode spacing', () => {
   test("a no-break space is as wide as the font's space", () => {
     const { font } = fontData;
     const space = font.getGlyphMetrics(font.getGlyphID(' '));
-    const spaced = xOf(['a', ' ', 'b'], B) - xOf(['a', ' ', 'b'], A);
+    const spaced = xOf(['a', '\u00A0', 'b'], B) - xOf(['a', '\u00A0', 'b'], A);
     const unspaced = xOf(['a', 'b'], B) - xOf(['a', 'b'], A);
     expect(spaced - unspaced).toBeCloseTo(
       (space.advance / font.head.unitsPerEm) * FONT_SIZE,
@@ -97,14 +97,14 @@ describe('Unicode spacing', () => {
 
   test('a space draws no glyph', () => {
     const scene = typeset(
-      b.row([b.char('a'), b.char(' '), b.char('b')]),
+      b.row([b.char('a'), b.char('\u2003'), b.char('b')]),
       makeContext(),
     );
     expect(glyphXs(scene.content).map((g) => g.char)).toEqual([A, B]);
   });
 
   test("the space's box takes the char's id", () => {
-    const space = b.char(' ');
+    const space = b.char('\u2009');
     const box = typeset(b.row([b.char('a'), space]), makeContext(), {
       showCursor: false,
     });
@@ -144,14 +144,14 @@ describe('Unicode spacing', () => {
     // In `x=\,-1` the minus is still unary, so it gets no space around it.
     const minus = '−';
     const withSpace =
-      xOf(['x', '=', ' ', minus, '1'], '1') -
-      xOf(['x', '=', ' ', minus, '1'], '=');
+      xOf(['x', '=', '\u2009', minus, '1'], '1') -
+      xOf(['x', '=', '\u2009', minus, '1'], '=');
     const without =
       xOf(['x', '=', minus, '1'], '1') - xOf(['x', '=', minus, '1'], '=');
     expect(withSpace - without).toBeCloseTo((3 / 18) * FONT_SIZE, 6);
   });
 
   test('a space needs no glyph groups', () => {
-    expect(glyphGroupsForRow(b.row([b.char(' ')]))).toEqual([]);
+    expect(glyphGroupsForRow(b.row([b.char('\u2009')]))).toEqual([]);
   });
 });

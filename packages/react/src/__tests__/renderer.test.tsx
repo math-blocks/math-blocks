@@ -1861,10 +1861,10 @@ describe('spacing', () => {
       glyph('('),
       glyph('x'),
       glyph(')'),
-      glyph(' '),
+      glyph('\u2009'),
       glyph('d'),
       glyph('x'),
-      glyph(' '),
+      glyph('\u2003'),
       glyph('x'),
       glyph('>'),
       glyph('0'),
@@ -1878,7 +1878,7 @@ describe('spacing', () => {
 
   test('a selected em space is highlighted (dynamic)', async () => {
     const fontData = await stixFontLoader();
-    const math = row([glyph('a'), glyph(' '), glyph('b')]);
+    const math = row([glyph('a'), glyph('\u2003'), glyph('b')]);
     const selection = Editor.SelectionUtils.makeRangeSelection([], 1, [], 2);
     expect(
       <FontDataContext.Provider value={fontData}>

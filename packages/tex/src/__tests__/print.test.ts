@@ -658,25 +658,27 @@ describe('spacing', () => {
     print(builders.row(chars.map((char) => builders.char(char))));
 
   test.each([
-    [' ', 'thin space', '\\,'],
-    [' ', 'medium mathematical space', '\\:'],
-    [' ', 'en space', '\\enspace '],
-    [' ', 'em space', '\\quad '],
-    [' ', 'no-break space', '~'],
+    ['\u2009', 'thin space', '\\,'],
+    ['\u205F', 'medium mathematical space', '\\:'],
+    ['\u2002', 'en space', '\\enspace '],
+    ['\u2003', 'em space', '\\quad '],
+    ['\u00A0', 'no-break space', '~'],
   ])('%s (%s) prints as %s', (char, _name, tex) => {
     expect(printChars('a', char, 'b')).toEqual(`a${tex}b`);
   });
 
   test.each([
-    [' ', 'hair space', '0.0417em'],
-    [' ', 'three-per-em space', '0.3333em'],
-    [' ', 'four-per-em space', '0.25em'],
-    [' ', 'six-per-em space', '0.1667em'],
+    ['\u200A', 'hair space', '0.0417em'],
+    ['\u2004', 'three-per-em space', '0.3333em'],
+    ['\u2005', 'four-per-em space', '0.25em'],
+    ['\u2006', 'six-per-em space', '0.1667em'],
   ])('%s (%s) prints as an \\hspace of %s', (char, _name, width) => {
     expect(printChars('a', char, 'b')).toEqual(`a\\hspace{${width}}b`);
   });
 
   test('a letter after \\quad is kept apart from the command name', () => {
-    expect(printChars('a', ' ', 'b', ' ', '1')).toEqual('a\\quad b\\quad1');
+    expect(printChars('a', '\u2003', 'b', '\u2003', '1')).toEqual(
+      'a\\quad b\\quad1',
+    );
   });
 });
