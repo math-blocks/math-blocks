@@ -553,7 +553,7 @@ const PLACEHOLDER_MARGIN = 0.04;
 
 // The "0"'s advance and the top and the bottom of its ink, as fractions of
 // the em.
-const getDigitMetrics = (
+export const getDigitMetrics = (
   font: Font,
 ): { advance: number; top: number; bottom: number } => {
   let glyphID: number;

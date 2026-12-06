@@ -258,6 +258,10 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   // See Layout.ruleThickness.
   const cancelThickness =
     fontSize * font.math.constants.fractionRuleThickness + stroke;
+  // How far a cancel line reaches past the top and bottom of what it
+  // strikes out.
+  const cancelOvershoot = 0.06 * fontSize;
+  const digitHeight = Layout.getDigitMetrics(font).top * fontSize + stroke / 2;
 
   const debugStyle = {
     fill: 'none',
@@ -369,12 +373,13 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
       // If the node has a cancel id, continue the current cancel region
       // or start a new one if there isn't one.
       if (typeof node.style.cancel === 'number' && layer == 'content') {
-        const yMin = -Math.max(Layout.getHeight(node), ascent);
-        const height = Math.max(
-          Layout.getHeight(node) + Layout.getDepth(node),
-          cursorHeight,
-        );
-        const yMax = yMin + height;
+        // The line spans what it strikes out, at least as tall as a digit so
+        // that a short letter like `x` gets as long a line as `3`, and a
+        // little more at each end. It crosses the glyphs without reaching a
+        // fraction bar or the row above or below.
+        const yMin =
+          -Math.max(Layout.getHeight(node), digitHeight) - cancelOvershoot;
+        const yMax = Layout.getDepth(node) + cancelOvershoot;
 
         if (!cancelRegion) {
           cancelRegion = {

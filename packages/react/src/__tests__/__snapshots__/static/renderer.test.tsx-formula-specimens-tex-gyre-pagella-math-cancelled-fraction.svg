@@ -13,7 +13,7 @@
                 <g transform="translate(0,-12.06)" id="5">
                     <use id="0" aria-hidden="true" href="#mbR1-MathBlocks_Math_D-18" transform="translate(3.6,0) scale(0.06,-0.06)"></use>
                     <use id="1" aria-hidden="true" href="#mbR1-MathBlocks_Math_D-144" transform="translate(33.6,0) scale(0.06,-0.06)"></use>
-                    <line x1="33.6" y1="15" x2="63.6" y2="-45" stroke="currentColor" stroke-width="3.5999999999999996" stroke-linecap="butt"></line>
+                    <line x1="33.6" y1="4.26" x2="63.6" y2="-44.94" stroke="currentColor" stroke-width="3.5999999999999996" stroke-linecap="butt"></line>
                 </g>
                 <g transform="translate(0,0)">
                     <line x1="0" y1="0" x2="67.2" y2="0" stroke="currentColor" stroke-width="3.5999999999999996" stroke-linecap="butt"></line>
@@ -21,7 +21,7 @@
                 <g transform="translate(0,53.04)" id="6">
                     <use id="2" aria-hidden="true" href="#mbR1-MathBlocks_Math_D-20" transform="translate(3.6,0) scale(0.06,-0.06)"></use>
                     <use id="3" aria-hidden="true" href="#mbR1-MathBlocks_Math_D-144" transform="translate(33.6,0) scale(0.06,-0.06)"></use>
-                    <line x1="33.6" y1="15" x2="63.6" y2="-45" stroke="currentColor" stroke-width="3.5999999999999996" stroke-linecap="butt"></line>
+                    <line x1="33.6" y1="4.26" x2="63.6" y2="-44.94" stroke="currentColor" stroke-width="3.5999999999999996" stroke-linecap="butt"></line>
                 </g>
             </g>
             <g transform="translate(67.2,0)" id="7">
