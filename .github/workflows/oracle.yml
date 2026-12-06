@@ -1,0 +1,57 @@
+name: SymPy oracle
+
+# Compares the solver and checkStep with SymPy on random problems; see
+# oracle/oracle.test.ts. Pull requests run a fixed set of problems. The weekly
+# run checks more problems, starting from a different seed each time, and
+# prints the seed so that a failure can be re-created.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  oracle:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    env:
+      CI: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Use Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: pnpm install
+        run: pnpm install --frozen-lockfile
+      - name: Install SymPy
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r oracle/requirements.txt
+      - name: typecheck
+        run: pnpm exec tsc -p oracle/tsconfig.json
+      - name: Compare with SymPy
+        if: github.event_name != 'schedule'
+        run: pnpm test:oracle
+        env:
+          ORACLE_PYTHON: .venv/bin/python
+      - name: Compare more problems with SymPy
+        if: github.event_name == 'schedule'
+        run: |
+          export FUZZ_SEED=$((GITHUB_RUN_NUMBER * 100000))
+          echo "FUZZ_SEED=$FUZZ_SEED FUZZ_RUNS=$FUZZ_RUNS"
+          pnpm test:oracle
+        env:
+          ORACLE_PYTHON: .venv/bin/python
+          FUZZ_RUNS: 3000
