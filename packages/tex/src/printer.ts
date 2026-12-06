@@ -27,17 +27,17 @@ const NO_COMMAND = new Set([
 // e.g. `\\isin` or `\\reals`, which LaTeX and MathJax don't know.  `Tex.parse`
 // still reads every name in `macros`.
 const PRINT_AS: Record<string, string> = {
-  '\u2208': '\\in',
-  '\u220b': '\\ni',
-  '\u220c': '\\not\\ni',
-  '\u2283': '\\supset',
-  '\u2102': '\\mathbb{C}',
-  '\u210d': '\\mathbb{H}',
-  '\u2115': '\\mathbb{N}',
-  '\u2119': '\\mathbb{P}',
-  '\u211a': '\\mathbb{Q}',
-  '\u211d': '\\mathbb{R}',
-  '\u2124': '\\mathbb{Z}',
+  '\u2208': '\\in', // ∈
+  '\u220b': '\\ni', // ∋
+  '\u220c': '\\not\\ni', // ∌
+  '\u2283': '\\supset', // ⊃
+  '\u2102': '\\mathbb{C}', // ℂ
+  '\u210d': '\\mathbb{H}', // ℍ
+  '\u2115': '\\mathbb{N}', // ℕ
+  '\u2119': '\\mathbb{P}', // ℙ
+  '\u211a': '\\mathbb{Q}', // ℚ
+  '\u211d': '\\mathbb{R}', // ℝ
+  '\u2124': '\\mathbb{Z}', // ℤ
 };
 
 // Maps each char to the name of the command that prints it.  When a char has
