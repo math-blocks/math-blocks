@@ -5,7 +5,7 @@ import * as Semantic from '@math-blocks/semantic';
 import * as Solver from '@math-blocks/solver';
 import * as Typesetter from '@math-blocks/typesetter';
 import * as Tex from '@math-blocks/tex';
-import { MathEditor, FontDataContext } from '@math-blocks/react';
+import { MathInput, FontDataContext } from '@math-blocks/react';
 import { macros } from '@math-blocks/tex';
 
 import { useFont } from '../shared/fonts';
@@ -20,7 +20,7 @@ import type { Example } from './examples';
 import ProblemActions from './problem-actions';
 import { getExampleProblem, getProblemState } from './problem-state';
 import SolutionSteps from './solution';
-import { buildSolution, expandableNums } from './solution-lines';
+import { buildSolution, toggleStep } from './solution-lines';
 import type { Solution } from './solution-lines';
 import styles from './solver-page.module.css';
 
@@ -94,13 +94,7 @@ const SolverPage: React.FunctionComponent = () => {
   );
 
   const handleToggle = React.useCallback((num: string) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(num)) {
-        next.add(num);
-      }
-      return next;
-    });
+    setExpanded((prev) => toggleStep(prev, num));
   }, []);
 
   const showResult = React.useCallback(
@@ -159,9 +153,6 @@ const SolverPage: React.FunctionComponent = () => {
   };
 
   const showSolution = answer != null && solution != null && !error;
-  const expandable = solution ? expandableNums(solution.steps) : [];
-  const allExpanded =
-    expandable.length > 0 && expandable.every((num) => expanded.has(num));
 
   return (
     <FontDataContext.Provider value={context.fontData}>
@@ -178,7 +169,10 @@ const SolverPage: React.FunctionComponent = () => {
             </>
           }
         >
-          <section className={pageStyles.panel} aria-labelledby="problem-title">
+          <section
+            className={`${pageStyles.panel} ${styles.narrowPanel}`}
+            aria-labelledby="problem-title"
+          >
             <div className={styles.problem}>
               <h3
                 id="problem-title"
@@ -186,9 +180,9 @@ const SolverPage: React.FunctionComponent = () => {
               >
                 Problem
               </h3>
-              <MathEditor
-                readonly={false}
+              <MathInput
                 row={editorRow}
+                aria-labelledby="problem-title"
                 onChange={(state) => setInput(state.row)}
                 className={styles.editor}
                 fontSize={28}
@@ -215,22 +209,22 @@ const SolverPage: React.FunctionComponent = () => {
 
           {showSolution && (
             <section
-              className={pageStyles.panel}
+              className={`${pageStyles.panel} ${styles.narrowPanel}`}
               aria-labelledby="solution-title"
             >
               <div className={styles.solutionHeader}>
                 <h3 id="solution-title" className={pageStyles.kicker}>
                   Solution
                 </h3>
-                {expandable.length > 0 && (
+                {/* Only one step is open at each level, so there's no
+                    Expand all, only Collapse all once something is open. */}
+                {expanded.size > 0 && (
                   <button
                     type="button"
-                    className={styles.expandAll}
-                    onClick={() =>
-                      setExpanded(allExpanded ? new Set() : new Set(expandable))
-                    }
+                    className={styles.collapseAll}
+                    onClick={() => setExpanded(new Set())}
                   >
-                    {allExpanded ? 'Collapse all' : 'Expand all'}
+                    Collapse all
                   </button>
                 )}
               </div>
