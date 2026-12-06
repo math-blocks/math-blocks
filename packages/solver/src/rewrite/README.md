@@ -77,7 +77,7 @@ trace
 
 - **Single-step execution:** `run(strategy, node)` follows the first
   alternative at each point and returns the steps taken and the final
-  expression. This is what `simplify()` will use.
+  expression. This is what `simplify()` uses.
 - **Enumeration:** the `step` branches at the top of `strategy(node, context)`
   are all the candidate next steps, in preference order.
 

@@ -74,15 +74,14 @@ export const removePowOneRule = fromTransform('remove-pow-one', removePowOne);
 export const addNegToSubRule = fromTransform('add-neg-to-sub', addNegToSub);
 
 /**
- * The rules for every transform `simplify()` uses, in the order it tries
- * them. Keep this in the same order as `simplifyTransforms` in `simplify.ts`
- * (a test checks this); see the comments there for why the order matters.
+ * The rules `simplify()` tries at each node, in order. The first one that
+ * applies wins, so the order matters; see the comments below.
  */
 export const simplifyRules: readonly Rule[] = [
   dropAddIdentityRule,
 
   simplifyDivByFracRule,
-  simplifyMulRule,
+  simplifyMulRule, // We do this first so that we don't repeat what it does in other transforms
   mulByZeroIsZeroRule,
 
   expandPowRule,
@@ -91,7 +90,7 @@ export const simplifyRules: readonly Rule[] = [
   collectLikeTermsRule,
   dropParensRule,
 
-  evalMulRule,
+  evalMulRule, // we want to eval multiplication before mulToPower to avoid (3)(3) -> 3^2
   evalAddRule,
   reduceFractionRule,
   mulFractionRule,
@@ -101,5 +100,7 @@ export const simplifyRules: readonly Rule[] = [
   dividePowersRule,
   removePowOneRule,
 
+  // We put this last so that we don't covert 3 + -(x + 1) to 3 - (x + 1)
+  // before distributing.
   addNegToSubRule,
 ];
