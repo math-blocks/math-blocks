@@ -46,6 +46,15 @@
   align-items: center;
 }
 
+/* Room above and below the math. A line without tall parts, such as
+   fractions, is shorter than the row's min-height even with it, so only tall
+   lines grow. */
+.left,
+.relation,
+.right {
+  padding-block: 12px;
+}
+
 /* A line recalled from further up: smaller and grey. */
 .recalled {
   min-height: 48px;
