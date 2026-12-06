@@ -612,13 +612,15 @@ const MathEditorWithRef = (
     <div
       tabIndex={!props.readonly ? 0 : undefined}
       ref={containerRef}
-      onClick={(e) => {
-        inputRef?.current?.focus();
-      }}
+      // Screen readers can activate the editor with a click and no press.
+      onClick={() => inputRef.current?.focus()}
       onMouseDown={(e) => {
-        e.preventDefault(); // prevent blurring the input
-        // Focus now rather than on click: a drag that ends outside the
-        // editor fires no click on it.
+        // Keep the press from moving focus, which would blur the input, and
+        // focus the input here rather than on click. A drag that ends outside
+        // the editor fires no click on it, and neither does a press that
+        // collapses the selection, taking away the highlight under the
+        // pointer.
+        e.preventDefault();
         inputRef.current?.focus();
         setActive(true);
         // Only the main button selects. A right-click keeps the selection,

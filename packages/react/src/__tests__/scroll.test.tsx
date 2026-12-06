@@ -240,6 +240,19 @@ describe('MathEditor markup', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  // A press can take away the element under the pointer, such as a selection's
+  // highlight, and then the browser fires no click.
+  test('pressing the mouse on the editor focuses its hidden input', () => {
+    const { editor } = setup();
+    const input = found(editor.querySelector('input'));
+    act(() => input.blur());
+    expect(document.activeElement).not.toBe(input);
+    act(() => {
+      fireEvent.mouseDown(editor);
+    });
+    expect(document.activeElement).toBe(input);
+  });
+
   test("keeps an editable editor's scrolling <div> out of the tab order", () => {
     expect(setup().scroller.getAttribute('tabindex')).toBe('-1');
   });
