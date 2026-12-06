@@ -786,6 +786,24 @@ const makeAssembly = (
  * @param {Context} context
  * @returns {Glyph}
  */
+/**
+ * Makes a delimiter like makeDelimiter(), or, for an empty one, the space
+ * that TeX leaves for it, `\\nulldelimiterspace`.  An empty delimiter is
+ * `\\left.` or `\\right.` in TeX, e.g. the missing right side of `cases`.
+ */
+export const makeOptionalDelimiter = (
+  char: string,
+  box: HBox | VBox,
+  thresholdOptions: ThresholdOptions,
+  context: Context,
+): Node =>
+  char === ''
+    ? makeKern(NULL_DELIMITER_SPACE * fontSizeForContext(context))
+    : makeDelimiter(char, box, thresholdOptions, context);
+
+// TeX's `\\nulldelimiterspace`, 1.2pt at 10pt, in ems.
+const NULL_DELIMITER_SPACE = 0.12;
+
 export const makeDelimiter = (
   char: string,
   box: HBox | VBox,
