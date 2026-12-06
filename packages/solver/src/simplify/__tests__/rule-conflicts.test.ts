@@ -193,17 +193,12 @@ const KNOWN_ERRORS: readonly RegExp[] = [
  * correct.
  */
 const KNOWN_WRONG: ReadonlySet<string> = new Set([
-  // TODO(#1260): evalAdd builds a product instead of a sum.
-  // TODO(#1248): `drop-add-identity / eval-add` also hits this one, e.g.
-  // `x+0-7+y*11+-y`.
-  'drop-add-identity / eval-add',
-  'collect-like-terms / eval-add',
-  'eval-add / add-neg-to-sub',
   // TODO(#1247): double negative factors are treated as a single negative.
   'simplify-div-by-frac / eval-div',
   'reduce-fraction / eval-div',
   // TODO(#1248): collecting like terms ignores a coefficient after the
-  // variable, here the -8 in `x*-8`.  Both results come out wrong.
+  // variable, e.g. the -8 in `x*-8`.  Both results come out wrong.
+  'collect-like-terms / eval-add',
   'collect-like-terms / add-neg-to-sub',
   // TODO(#1259): reduce-fraction drops the sign of a numeric numerator.
   'distribute-div / reduce-fraction',
