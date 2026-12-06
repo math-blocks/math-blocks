@@ -281,7 +281,25 @@ describe('links in solutions', () => {
     expect(print(step.after)).toMatchInlineSnapshot(`"2+\\frac{7y}{3}"`);
     expect(printLinks(step)).toMatchInlineSnapshot(`
       [
-        "\\frac{y}{3}, 2y -> \\frac{7y}{3}",
+        "\\frac{y}{3}, y, 2, y -> \\frac{7y}{3}",
+      ]
+    `);
+  });
+
+  it('links each coefficient on its own when factoring out the variable part', () => {
+    const find = (step: Step): Step | undefined =>
+      step.kind === StepKind.FactorVariablePartOfLikeTerms
+        ? step
+        : step.substeps.map(find).find(Boolean);
+    const factor = find(simplify(parse('3x-y+y'))!)!;
+
+    expect(print(factor.before)).toMatchInlineSnapshot(`"3x-1y+1y"`);
+    expect(print(factor.after)).toMatchInlineSnapshot(`"3x+(-1+1)y"`);
+    expect(printLinks(factor)).toMatchInlineSnapshot(`
+      [
+        "1 -> -1",
+        "1 -> 1",
+        "y, y -> y",
       ]
     `);
   });
@@ -292,8 +310,8 @@ describe('links in solutions', () => {
     expect(print(step.after)).toMatchInlineSnapshot(`"4x+3y"`);
     expect(printLinks(step)).toMatchInlineSnapshot(`
       [
-        "3x, x -> 4x",
-        "2y, y -> 3y",
+        "3, x, x -> 4x",
+        "2, y, y -> 3y",
       ]
     `);
   });

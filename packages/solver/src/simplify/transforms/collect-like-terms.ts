@@ -1,6 +1,7 @@
 import type { OneOrMore } from '@math-blocks/core';
 import { types, builders, util, NodeType } from '@math-blocks/semantic';
 
+import { cloneNode, getNodes } from '../../node-utils';
 import { getCoeff } from '../../solve-linear/util';
 import { StepKind, type DraftStep, type NodeLink } from '../../types';
 
@@ -313,7 +314,11 @@ const getSignedCoeff = (term: types.Node, first: boolean): types.Node => {
 const groupTerms = (node: types.Add, substeps: DraftStep[]): types.Node => {
   const groups = getGroups(node.args);
   const newTerms: types.Node[] = [];
-  // Each group of like terms is linked to the term it becomes.
+  // Each term's coefficient is linked to its place in the sum of
+  // coefficients, so that each coefficient can be followed on its own.  The
+  // term itself isn't linked, even for its sign, since a link around the
+  // whole term would join its variable part to the coefficient's group.  The variable parts of the terms
+  // are all linked to the one variable part they're factored into.
   const links: NodeLink[] = [];
   for (const [key, values] of groups.entries()) {
     if (key === null || values.length === 1) {
@@ -321,17 +326,34 @@ const groupTerms = (node: types.Add, substeps: DraftStep[]): types.Node => {
       newTerms.push(...values);
       continue;
     }
-    const coeffs = values.map((value, index) =>
-      getSignedCoeff(value, index === 0),
-    );
+    const varFactors = util
+      .getFactors(key)
+      .map((factor) => cloneNode(factor, []));
+    const coeffs = values.map((value, index) => {
+      const { sign, abs } = splitSign(value);
+      const coeff = util.isNumber(abs) ? abs : getCoeff(abs);
+      const signed = withSign(
+        sign === 'sub' && index === 0 ? 'neg' : sign,
+        cloneNode(coeff, []),
+      );
+      const valueIds = new Set(getNodes(value).map((node) => node.id));
+      if (valueIds.has(coeff.id)) {
+        links.push([coeff.id, signed.id]);
+      }
+      const valueVars = fancyGetFactors(abs).filter(
+        (factor) => !util.isNumber(factor),
+      );
+      if (valueVars.length === varFactors.length) {
+        valueVars.forEach((factor, i) => {
+          if (valueIds.has(factor.id)) {
+            links.push([factor.id, varFactors[i].id]);
+          }
+        });
+      }
+      return signed;
+    });
     // ax - bx + cx -> (a - b + c)x
-    const newTerm = builders.mul(
-      [builders.add(coeffs), ...util.getFactors(key)],
-      true,
-    );
-    for (const value of values) {
-      links.push([value.id, newTerm.id]);
-    }
+    const newTerm = builders.mul([builders.add(coeffs), ...varFactors], true);
     newTerms.push(newTerm);
   }
 
