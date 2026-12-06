@@ -104,11 +104,13 @@ const constantValue = (p: Polynomial): Rational | undefined => {
 const MAX_EXPONENT = 20;
 
 /**
- * Returns the canonical form of `node`, or `undefined` if it isn't a
- * polynomial this handles: sums, products, negation, powers with a constant
- * non-negative integer exponent (at most 20), and division by a non-zero
- * constant.  Anything else, such as dividing by a variable, a root or `\pi`,
- * gives `undefined`.
+ * Expands a polynomial into its canonical form.  It handles sums, products,
+ * negation, powers with a constant non-negative integer exponent (at most
+ * 20), and division by a non-zero constant.
+ *
+ * @param node The expression to expand.
+ * @returns The canonical form of `node`, or `undefined` for anything it
+ *   doesn't handle, such as dividing by a variable, a root or `\pi`.
  */
 export const canonicalForm = (
   node: Semantic.types.Node,
@@ -176,6 +178,9 @@ export const canonicalForm = (
  * degree first, then by variable names and exponents.  Two polynomials are
  * equal exactly when they print the same, e.g. `(x + 1)^2` and
  * `x^2 + 2x + 1` both print `x^2 + 2 x^1 + 1`.
+ *
+ * @param p The canonical form to print.
+ * @returns The printed form.
  */
 export const printCanonical = (p: Polynomial): string => {
   if (p.size === 0) {

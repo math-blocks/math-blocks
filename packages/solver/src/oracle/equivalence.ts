@@ -47,9 +47,12 @@ const union = (a: Node, b: Node): string[] =>
 export type Equivalence = 'equivalent' | 'not-equivalent' | 'unknown';
 
 /**
- * Compares the canonical forms of `a` and `b` (see `canonicalForm`), or
- * returns `undefined` if either isn't a polynomial that `canonicalForm`
- * handles.
+ * Compares two expressions by their canonical forms (see `canonicalForm`).
+ *
+ * @param a The first expression.
+ * @param b The second expression.
+ * @returns 'equivalent' or 'not-equivalent', which is exact, or `undefined`
+ *   if either isn't a polynomial that `canonicalForm` handles.
  */
 export const compareCanonicalForms = (
   a: Node,
