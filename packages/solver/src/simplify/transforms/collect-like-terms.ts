@@ -1,8 +1,15 @@
 import type { OneOrMore } from '@math-blocks/core';
 import { types, builders, util, NodeType } from '@math-blocks/semantic';
 
+import { composeLinks, finishStep } from '../../links';
+import { cloneNode, getIds, getNodes } from '../../node-utils';
 import { getCoeff } from '../../solve-linear/util';
-import { StepKind, type DraftStep, type NodeLink } from '../../types';
+import {
+  StepKind,
+  type DraftStep,
+  type NodeId,
+  type NodeLink,
+} from '../../types';
 
 import { addFractionsSteps } from './add-fractions';
 
@@ -33,14 +40,49 @@ export function collectLikeTerms(node: types.Node): DraftStep | void {
   newNode = dropZeroTerms(newNode, substeps);
   newNode = simplifyTerms(newNode, substeps);
 
+  const finished = substeps.map((substep) => finishStep(substep));
+
   return {
     kind: StepKind.CollectLikeTerms,
     message: 'collect like terms',
     before: node,
     after: newNode,
-    substeps,
+    substeps: finished,
+    links: linkWholeTerms(node, newNode, composeLinks(node, newNode, finished)),
   };
 }
+
+/**
+ * Widens each link to the whole terms its nodes are part of, e.g. `3x, x ->
+ * 4x` rather than `3, x, x -> 4x`.  The substeps follow each coefficient and
+ * variable part on its own, but the step as a whole collects terms.
+ */
+const linkWholeTerms = (
+  before: types.Add,
+  after: types.Node,
+  links: readonly NodeLink[],
+): readonly NodeLink[] => {
+  const termOf = (terms: readonly types.Node[], id: NodeId): NodeId =>
+    terms.find((term) => getIds(term).has(id))?.id ?? id;
+  const afterTerms = after.type === NodeType.Add ? after.args : [after];
+  const seen = new Set<string>();
+  const result: NodeLink[] = [];
+  for (const [from, to] of links) {
+    const link: NodeLink =
+      from === undefined
+        ? [undefined, termOf(afterTerms, to)]
+        : [
+            termOf(before.args, from),
+            to === undefined ? undefined : termOf(afterTerms, to),
+          ];
+    const key = `${link[0]}:${link[1]}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(link);
+    }
+  }
+  return result;
+};
 
 type Groups = ReadonlyMap<types.Node | null, readonly types.Node[]>;
 
@@ -191,8 +233,8 @@ const addNumbers = (node: types.Add, substeps: DraftStep[]): types.Node => {
 
   const firstIndex = node.args.indexOf(numbers[0]);
   const first = firstIndex === 0;
-  const coeffs = numbers.map((term, index) =>
-    getSignedCoeff(term, index === 0),
+  const coeffs = numbers.map(
+    (term, index) => getSignedCoeff(term, index === 0).signed,
   );
   const prefix = node.args.slice(0, firstIndex);
   const suffix = node.args.slice(firstIndex + numbers.length);
@@ -293,14 +335,17 @@ const writeCoeffs = (node: types.Add, substeps: DraftStep[]): types.Add => {
  * The coefficient of a term as it appears in a sum of coefficients, keeping
  * the term's sign, e.g. `- 3` for `- 3x`.  The first coefficient in the sum
  * can't be a subtraction, so a subtraction there becomes a negative.
+ * `copy` makes the coefficient that goes in the sum, e.g. a fresh copy of it.
  */
-const getSignedCoeff = (term: types.Node, first: boolean): types.Node => {
+const getSignedCoeff = (
+  term: types.Node,
+  first: boolean,
+  copy: (coeff: types.Node) => types.Node = (coeff) => coeff,
+): { readonly coeff: types.Node; readonly signed: types.Node } => {
   const { sign, abs } = splitSign(term);
   const coeff = util.isNumber(abs) ? abs : getCoeff(abs);
-  if (sign === 'sub' && first) {
-    return withSign('neg', coeff);
-  }
-  return withSign(sign, coeff);
+  const signed = withSign(sign === 'sub' && first ? 'neg' : sign, copy(coeff));
+  return { coeff, signed };
 };
 
 /**
@@ -313,7 +358,12 @@ const getSignedCoeff = (term: types.Node, first: boolean): types.Node => {
 const groupTerms = (node: types.Add, substeps: DraftStep[]): types.Node => {
   const groups = getGroups(node.args);
   const newTerms: types.Node[] = [];
-  // Each group of like terms is linked to the term it becomes.
+  // Each term's coefficient is linked to its place in the sum of
+  // coefficients, so that each coefficient can be followed on its own.  The
+  // term itself isn't linked, even for its sign, since a link around the
+  // whole term would join its variable part to the coefficient's group.  The
+  // variable parts of the terms are all linked to the one variable part
+  // they're factored into.
   const links: NodeLink[] = [];
   for (const [key, values] of groups.entries()) {
     if (key === null || values.length === 1) {
@@ -321,17 +371,32 @@ const groupTerms = (node: types.Add, substeps: DraftStep[]): types.Node => {
       newTerms.push(...values);
       continue;
     }
-    const coeffs = values.map((value, index) =>
-      getSignedCoeff(value, index === 0),
-    );
+    const varFactors = util
+      .getFactors(key)
+      .map((factor) => cloneNode(factor, []));
+    const coeffs = values.map((value, index) => {
+      const { coeff, signed } = getSignedCoeff(value, index === 0, (c) =>
+        cloneNode(c, []),
+      );
+      const { abs } = splitSign(value);
+      const valueIds = new Set(getNodes(value).map((node) => node.id));
+      if (valueIds.has(coeff.id)) {
+        links.push([coeff.id, signed.id]);
+      }
+      const valueVars = fancyGetFactors(abs).filter(
+        (factor) => !util.isNumber(factor),
+      );
+      if (valueVars.length === varFactors.length) {
+        valueVars.forEach((factor, i) => {
+          if (valueIds.has(factor.id)) {
+            links.push([factor.id, varFactors[i].id]);
+          }
+        });
+      }
+      return signed;
+    });
     // ax - bx + cx -> (a - b + c)x
-    const newTerm = builders.mul(
-      [builders.add(coeffs), ...util.getFactors(key)],
-      true,
-    );
-    for (const value of values) {
-      links.push([value.id, newTerm.id]);
-    }
+    const newTerm = builders.mul([builders.add(coeffs), ...varFactors], true);
     newTerms.push(newTerm);
   }
 

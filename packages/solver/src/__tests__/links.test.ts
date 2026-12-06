@@ -286,6 +286,24 @@ describe('links in solutions', () => {
     `);
   });
 
+  it('links each coefficient on its own when factoring out the variable part', () => {
+    const find = (step: Step): Step | undefined =>
+      step.kind === StepKind.FactorVariablePartOfLikeTerms
+        ? step
+        : step.substeps.map(find).find(Boolean);
+    const factor = find(simplify(parse('3x-y+y'))!)!;
+
+    expect(print(factor.before)).toMatchInlineSnapshot(`"3x-1y+1y"`);
+    expect(print(factor.after)).toMatchInlineSnapshot(`"3x+(-1+1)y"`);
+    expect(printLinks(factor)).toMatchInlineSnapshot(`
+      [
+        "1 -> -1",
+        "1 -> 1",
+        "y, y -> y",
+      ]
+    `);
+  });
+
   it('links two groups of like terms separately', () => {
     const step = simplify(parse('3x+2y+x+y'))!;
 
