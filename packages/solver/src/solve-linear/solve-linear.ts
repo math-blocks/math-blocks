@@ -3,8 +3,7 @@ import Fraction from 'fraction.js';
 import type { OneOrMore } from '@math-blocks/core';
 import { builders, types, util } from '@math-blocks/semantic';
 
-import { cloneNode } from '../links';
-import { getNodes } from '../node-utils';
+import { cloneNode, getNodes } from '../node-utils';
 import { StepKind, DraftStep, NumberOfSolutions, NodeLink } from '../types';
 
 import { divByCoeff } from './transforms/div-both-sides';

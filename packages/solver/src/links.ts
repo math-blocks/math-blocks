@@ -1,4 +1,3 @@
-import { getId } from '@math-blocks/core';
 import type * as Semantic from '@math-blocks/semantic';
 
 import {
@@ -7,49 +6,10 @@ import {
   getIds,
   getNodes,
   getShape,
-  isNode,
 } from './node-utils';
 import type { DraftStep, NodeId, NodeLink, Step } from './types';
 
 type Node = Semantic.types.Node;
-
-/**
- * Copies `node` and every node inside it, giving each copy a fresh id, so
- * that a node can appear more than once in a tree without two nodes sharing
- * an id.  For each node copied, `[original, copy]` is added to `links`
- * unless `shouldLink` says not to, e.g. because the original isn't in the
- * step's `before`.
- */
-export const cloneNode = <T extends Node>(
-  node: T,
-  links: NodeLink[],
-  shouldLink: (original: Node) => boolean = () => true,
-): T => {
-  const copy = (original: Node): Node => {
-    const result: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(original) as [
-      string,
-      unknown,
-    ][]) {
-      if (Array.isArray(value)) {
-        result[key] = (value as unknown[]).map((item) =>
-          isNode(item) ? copy(item) : item,
-        );
-      } else if (isNode(value)) {
-        result[key] = copy(value);
-      } else {
-        result[key] = value;
-      }
-    }
-    result.id = getId();
-    const cloned = result as unknown as Node;
-    if (shouldLink(original)) {
-      links.push([original.id, cloned.id]);
-    }
-    return cloned;
-  };
-  return copy(node) as T;
-};
 
 /**
  * The highest nodes of `root`'s tree that have no part in `others`: neither
