@@ -37,21 +37,24 @@ export const backspace = (state: State): State => {
       const prevOffset = focus.offset - 1;
       const prevNode = focusParent.children[prevOffset];
 
-      if (prevNode.type === 'char') {
-        // Deletes the char node to the left. A composed char, such as '≤',
-        // goes back to the chars it was composed from, minus the last one.
+      if (prevNode.type === 'char' || prevNode.type === 'operatorName') {
+        // Deletes the char or operator name to the left. A composed char,
+        // such as '≤', goes back to the chars it was composed from, minus the
+        // last one.
+        const composition =
+          prevNode.type === 'char' ? prevNode.composition : undefined;
         const newRow = PathUtils.spliceRowAtPath(
           row,
           selection.focus.path,
           prevOffset,
           focus.offset,
-          () => prevNode.composition?.slice(0, -1) ?? [],
+          () => composition?.slice(0, -1) ?? [],
         );
 
         if (newRow !== row) {
           const newFocus = {
             path: focus.path,
-            offset: prevNode.composition ? focus.offset : focus.offset - 1,
+            offset: composition ? focus.offset : focus.offset - 1,
           };
 
           return {

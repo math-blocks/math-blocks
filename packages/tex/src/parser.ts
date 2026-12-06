@@ -332,15 +332,16 @@ class Parser {
         return chars.length === 1 ? chars[0] : builders.row(chars);
       }
       case 'operatorname': {
-        // A function name, e.g. `\\operatorname{rank}`.  A name that isn't in
-        // `macros` is kept as its letters.
+        // A function name, e.g. `\\operatorname{rank}`, is an operator name
+        // whether or not it's in `macros`.  Anything other than letters,
+        // such as `\\operatorname{f_1}`, is kept as it is.
         const arg = this.parseNode();
         const letters = arg.type === 'row' ? arg.children : [arg];
         const name = letters
           .map((node) => (node.type === 'char' ? node.value : ''))
           .join('');
-        if (lookup(macros, name) === name) {
-          return builders.char(name);
+        if (/^[a-z]+$/i.test(name) && name.length === letters.length) {
+          return builders.operatorName(name);
         }
         return letters.length === 1 ? letters[0] : builders.row(letters);
       }
@@ -381,7 +382,7 @@ class Parser {
         const arg = this.parseNode();
         return builders.delimited(
           [
-            builders.char('mod'),
+            builders.operatorName('mod'),
             ...(arg.type === 'row' ? arg.children : [arg]),
           ],
           builders.char('('),
@@ -389,7 +390,7 @@ class Parser {
         );
       }
       case 'bmod': {
-        return builders.char('mod');
+        return builders.operatorName('mod');
       }
       case 'left': {
         const leftDelim = this.parseDelimiter();
@@ -522,7 +523,11 @@ class Parser {
         }
         const value = lookup(macros, name) ?? lookup(PARSE_ONLY_MACROS, name);
         if (value !== undefined) {
-          return builders.char(value);
+          // A function name, such as `\\sin`, is one operator name. Other
+          // macros, such as `\\pi`, are one char.
+          return value === name && name.length > 1
+            ? builders.operatorName(name)
+            : builders.char(value);
         }
         if (IGNORED_COMMANDS.includes(name)) {
           return null;

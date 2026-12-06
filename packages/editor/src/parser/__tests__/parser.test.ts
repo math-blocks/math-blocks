@@ -1092,8 +1092,34 @@ describe('EditorParser', () => {
         `(mul.imp m a x x)`,
       );
       expect(
+        parser.parse(row([builders.operatorName('sin'), char('x')]), options),
+      ).toMatchInlineSnapshot(`(Sin x)`);
+      // Trees made before operator names existed store a name as one char.
+      expect(
         parser.parse(row([char('sin'), char('x')]), options),
       ).toMatchInlineSnapshot(`(Sin x)`);
+    });
+
+    test('an operator name is a function', () => {
+      expect(
+        parser.parse(row([builders.operatorName('ln'), char('x')])),
+      ).toMatchInlineSnapshot(`(Ln x)`);
+      expect(
+        parser.parse(row([char('2'), builders.operatorName('cos'), char('y')])),
+      ).toMatchInlineSnapshot(`
+        (mul.imp
+          2
+          (Cos y))
+      `);
+    });
+
+    test("an operator name the parser doesn't know isn't supported yet", () => {
+      expect(() =>
+        parser.parse(row([builders.operatorName('rank'), char('A')])),
+      ).toThrow("'rank' isn't supported yet");
+      expect(() =>
+        parser.parse(row([builders.operatorName('log2'), char('x')])),
+      ).toThrow("'log2' isn't supported yet");
     });
 
     test('a hyperbolic function stored in a single char', () => {

@@ -86,6 +86,7 @@ describe('glyphGroupsForRow', () => {
     '\\left⟨u,v\\right⟩+\\left‖v\\right‖',
     '\\begin{bmatrix}a&b\\\\c&d\\end{bmatrix}',
     'x∈ℝ⇒x^2≥0',
+    '\\sin θ+\\operatorname{rank}A',
   ])('lists every group needed to render %s', async (tex) => {
     const row = parseTex(tex);
     const groups = Typesetter.glyphGroupsForRow(row);

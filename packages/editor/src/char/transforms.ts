@@ -65,7 +65,7 @@ export const traverseNode = <T extends types.CharNode>(
   },
   path: readonly number[],
 ): T => {
-  if (node.type === 'char') {
+  if (node.type === 'char' || node.type === 'operatorName') {
     callback.enter?.(node, path);
     return callback.exit(node, path) || node;
   }

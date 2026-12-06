@@ -93,11 +93,17 @@ export const completeMacro = (
         // limit.
         const isAccent = isAccentType(macroString);
         const isBigOperator = !isAccent && isBigOperatorChar(macroValue);
+        // A function name, such as `\\sin`, is one operator name. Other
+        // macros, such as `\\pi`, are one char.
+        const isOperatorName =
+          macroValue === macroString && macroString.length > 1;
         const newNode = isAccent
           ? b.accent([], macroString)
           : isBigOperator
             ? makeBigOperator(macroValue)
-            : b.char(macroValue);
+            : isOperatorName
+              ? b.operatorName(macroValue)
+              : b.char(macroValue);
         const newRow = PathUtils.spliceRowAtPath(
           state.row,
           grandparentPath,

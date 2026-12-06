@@ -1221,9 +1221,8 @@ const removeExcessParens = (node: Semantic.types.Node): Semantic.types.Node => {
 export type ParseOptions = {
   /**
    * Whether a function or operator name such as `sin`, `ln` or `mod` must
-   * come from a single char that holds the whole name, e.g. the char that
-   * `Tex.parse` creates for `\sin` or that the editor creates when `\sin` is
-   * typed.
+   * come from an operator name node, e.g. the one that `Tex.parse` creates
+   * for `\sin` or that the editor creates when `\sin` is typed.
    *
    * When it's `false`, the default, a name is also recognized when it's
    * typed one letter at a time, so `sinx` is `sin(x)`.  The longest name

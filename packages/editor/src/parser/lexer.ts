@@ -238,8 +238,8 @@ export type LexOptions = {
 // The names of functions and operators, such as `sin`, `ln` or `mod`, that
 // are recognized when they're typed one letter at a time, longest first.
 // They're matched case-sensitively, and the longest name that matches wins,
-// so `arcsin` isn't `a`, `r`, `c`, `sin`.  A name in a single char, such as
-// the char that `Tex.parse` creates for `\ln`, is always a word.
+// so `arcsin` isn't `a`, `r`, `c`, `sin`.  An operator name, such as the
+// one `Tex.parse` creates for `\ln`, is always a word.
 const WORD_NAMES: readonly string[] = [...WORD_OPERATORS].sort(
   (a, b) => [...b].length - [...a].length,
 );
@@ -309,10 +309,10 @@ const PRODUCT_CHARS = ['\u220f', '\u03a0'];
  *   `wordNames` that matches is a single identifier.  `wordNames` is empty
  *   when the `requireBackslash` option is set.
  *
- * Most chars hold a single character, but `Tex.parse` creates a single char
- * for each named function, e.g. "\\sin" becomes a char with the value "sin".
- * Those become a single identifier token.  The parser decides whether the
- * identifier is a function it knows about.
+ * A char holds a single character, but trees made before operator names
+ * existed hold a named function in one char, e.g. a char with the value
+ * "sin".  Those become a single identifier token, like an operator name.  The
+ * parser decides whether the identifier is a function it knows about.
  */
 const tokenizeChars = (
   chars: readonly types.Char[],
@@ -646,6 +646,11 @@ const lex = (
         children: [lexRow(node.children[0], [...path, offset, 0], options)],
         loc: location(path, offset, offset + 1),
       };
+    case 'operatorName':
+      // An operator name is a function or operator however it was entered,
+      // even with `requireBackslash` set. The parser reports a name it
+      // doesn't know, such as `log2`, as unsupported.
+      return identifier(node.value, location(path, offset, offset + 1));
     case 'char':
       throw new Error('lexChildren coalesces chars, use it instead');
     default:
