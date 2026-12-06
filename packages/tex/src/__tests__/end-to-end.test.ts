@@ -425,6 +425,22 @@ describe('Editor.parse(Tex.parse(...))', () => {
     });
   });
 
+  describe('ellipses print as low or centred dots by context', () => {
+    test.each([
+      ['1,2,\\ldots,n', '1, 2, \\ldots, n'],
+      ['1,2,\\cdots,n', '1, 2, \\ldots, n'],
+      ['1+2+\\ldots+n', '1+2+\\cdots+n'],
+      ['1+2+\\cdots+n', '1+2+\\cdots+n'],
+      ['a=\\ldots', 'a=\\cdots'],
+      ['\\ldots', '\\ldots'],
+    ])('%s prints as %s', (tex, expected) => {
+      const node = parse(tex);
+      const printed = print(node);
+      expect(printed).toEqual(expected);
+      expect(strip(parse(printed))).toEqual(strip(node));
+    });
+  });
+
   describe('symbols', () => {
     const A = b.identifier('A');
     const B = b.identifier('B');
