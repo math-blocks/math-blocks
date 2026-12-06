@@ -60,6 +60,11 @@ export enum StepKind {
   WriteWithCommonDenominator = 'write-with-common-denominator',
   AddNumerators = 'add-numerators',
   SimplifyMultiplication = 'simplify-multiplication',
+  // The rewrite inside a 'multiply-fractions' or
+  // 'dividing-by-fraction-is-multiplying-by-reciprocal' step that has tidy
+  // steps attached: the step itself ends after the tidying.
+  WriteAsOneFraction = 'write-as-one-fraction',
+  MultiplyByReciprocal = 'multiply-by-reciprocal',
 
   // linear equations
   SolveForVariable = 'solve-for-variable',
@@ -323,6 +328,8 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
     >
   | StepType<StepKind.AddNumerators, 'add the numerators', TNode>
   | StepType<StepKind.SimplifyMultiplication, 'simplify multiplication', TNode>
+  | StepType<StepKind.WriteAsOneFraction, 'write as one fraction', TNode>
+  | StepType<StepKind.MultiplyByReciprocal, 'multiply by the reciprocal', TNode>
   | StepType<
       StepKind.SolveForVariable,
       'solve for variable',
