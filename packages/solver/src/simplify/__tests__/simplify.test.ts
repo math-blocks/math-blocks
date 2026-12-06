@@ -1185,4 +1185,18 @@ describe('simplify', () => {
       print(step.after); // ?
     });
   });
+
+  describe('long derivations', () => {
+    // This takes about 9,500 steps. It used to overflow the call stack,
+    // because the stack grew with the number of steps.
+    test('(x+y)^2 five times finishes without overflowing the stack', () => {
+      // Built from a variable rather than a `parse('...')` literal, so that
+      // the harness tests (`testing/corpus.ts`) don't pick it up: checking
+      // all of its steps takes them minutes.
+      const input = '(x+y)^2'.repeat(5);
+      const ast = parse(input);
+
+      expect(() => simplify(ast)).not.toThrow();
+    }, 30_000);
+  });
 });

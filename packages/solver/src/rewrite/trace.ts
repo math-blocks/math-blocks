@@ -85,39 +85,43 @@ export const fromRule = (rule: Rule): Strategy =>
     }
   };
 
-// `steps` holds the steps taken so far on the current path. It's shared
-// across the recursion so that building the result is linear in its length.
-const firstDerivation = (
-  trace: Trace,
-  steps: DraftStep[],
-): Derivation | undefined => {
-  for (const branch of trace) {
-    if (branch.type === 'done') {
-      return { steps, node: branch.node };
+/**
+ * Walks the tree of derivations in `trace` depth-first, preferred
+ * alternatives first, and yields each complete one.
+ *
+ * The walk keeps its own stack of open traces, one per step taken, instead
+ * of recursing, so following a derivation uses the same amount of the call
+ * stack however many steps it has.
+ *
+ * @param trace The alternatives to start from.
+ * @returns A generator of the complete derivations, preferred first.
+ */
+function* allDerivations(trace: Trace): Generator<Derivation> {
+  // The steps taken on the current path. `traces[i]` holds the alternatives
+  // after `steps[i - 1]`, so there's always one more trace than steps.
+  const steps: DraftStep[] = [];
+  const traces: Iterator<Branch>[] = [trace[Symbol.iterator]()];
+  try {
+    while (traces.length > 0) {
+      const result = traces[traces.length - 1].next();
+      if (result.done === true) {
+        // No alternatives left here, so go back to before the last step and
+        // try its next alternative.
+        traces.pop();
+        steps.pop();
+      } else if (result.value.type === 'done') {
+        // Copy, because `steps` keeps changing as the search continues.
+        yield { steps: [...steps], node: result.value.node };
+      } else {
+        steps.push(result.value.step);
+        traces.push(result.value.next()[Symbol.iterator]());
+      }
     }
-    steps.push(branch.step);
-    const result = firstDerivation(branch.next(), steps);
-    if (result) {
-      return result;
-    }
-    // This step leads to a dead end, so try the next alternative.
-    steps.pop();
-  }
-  return undefined;
-};
-
-function* allDerivations(
-  trace: Trace,
-  steps: DraftStep[],
-): Generator<Derivation> {
-  for (const branch of trace) {
-    if (branch.type === 'done') {
-      // Copy, because `steps` keeps changing as the search continues.
-      yield { steps: [...steps], node: branch.node };
-    } else {
-      steps.push(branch.step);
-      yield* allDerivations(branch.next(), steps);
-      steps.pop();
+  } finally {
+    // If the caller stops reading early, close the traces that are still
+    // open, innermost first, as nested `for...of` loops would.
+    while (traces.length > 0) {
+      traces.pop()?.return?.();
     }
   }
 }
@@ -131,7 +135,7 @@ function* allDerivations(
  * as many as you need.
  */
 export const derivationsOf = (trace: Trace): Iterable<Derivation> =>
-  allDerivations(trace, []);
+  allDerivations(trace);
 
 /**
  * Returns the preferred derivation in `trace`: the first alternative at every
@@ -142,8 +146,12 @@ export const derivationsOf = (trace: Trace): Iterable<Derivation> =>
  * step's continuation (`branch.next()`) can finish. Only the branches needed
  * to find the derivation are computed.
  */
-export const firstDerivationOf = (trace: Trace): Derivation | undefined =>
-  firstDerivation(trace, []);
+export const firstDerivationOf = (trace: Trace): Derivation | undefined => {
+  for (const derivation of allDerivations(trace)) {
+    return derivation;
+  }
+  return undefined;
+};
 
 /**
  * Applies `strategy` to `node` and returns its preferred derivation (see
