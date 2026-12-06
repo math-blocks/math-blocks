@@ -239,6 +239,23 @@ describe('SolutionSteps', () => {
     expect(step3Line.querySelector('[style*="--link-"]')).toBeNull();
   });
 
+  test('a first substep is linked to its expanded step’s recalled line', () => {
+    render(<SystemSolution initialExpanded={['3']} />);
+
+    // Step 3 is expanded, so its start is recalled with its note, and its
+    // first substep starts from that line.
+    const lines = screen.getAllByTestId('solution-line');
+    const recalledStart = lines[2 + 2];
+    expect(recalledStart).toHaveAttribute('data-recalled');
+    fireEvent.pointerOver(lines[2 + 3]);
+
+    expect(
+      screen
+        .getAllByTestId('solution-line')
+        .filter((line) => line.hasAttribute('data-linked')),
+    ).toEqual([recalledStart, lines[2 + 3]]);
+  });
+
   test('tapping a step colours it until another step is tapped', () => {
     render(<SystemSolution />);
 

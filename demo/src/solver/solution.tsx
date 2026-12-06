@@ -161,6 +161,9 @@ type RowProps = {
   // shows the step's colours, and whether that step recalls its start.
   readonly view?: StepView;
   readonly viewRecalls?: boolean;
+  // The step that starts from this line, when it's the line just above that
+  // step's own line, so that the step's colours show here too.
+  readonly startOf?: StepView;
 };
 
 /**
@@ -177,15 +180,19 @@ const Line = ({
   focused = false,
   view,
   viewRecalls = false,
+  startOf,
 }: RowProps): React.ReactElement => {
   const activeStep = React.useContext(ActiveStepContext);
   const { active, recalls } = activeStep;
   // The active step's own lines show its colours, and so does the line above
-  // it when that's where it starts.
-  const isLinked =
-    active !== null &&
-    (view === active || (!recalls && !recalled && node === active.before));
-  const coloured = isLinked ? colourNodes(node, active.colours) : node;
+  // it, unless the step recalls its start on a line of its own.
+  const isStart = active !== null && startOf === active && !recalls;
+  const isLinked = active !== null && (view === active || isStart);
+  // The line above prints the same as the step's `before`, but its ids can
+  // differ, e.g. when a step between them was skipped for printing the
+  // same. Draw the step's `before` there so that its colours match.
+  const shown = isStart ? active.before : node;
+  const coloured = isLinked ? colourNodes(shown, active.colours) : shown;
   const rows = coloured.type === 'Sequence' ? [...coloured.args] : [coloured];
 
   const lines = rows.map((row, index) => (
@@ -258,6 +265,8 @@ type StepProps = {
   readonly view: StepView;
   // The line just above this step, as TeX.
   readonly above: string;
+  // The step that starts from this step's last line, if any.
+  readonly next?: StepView;
   readonly depth: number;
   readonly expanded: ReadonlySet<string>;
   readonly onToggle: (num: string) => void;
@@ -266,6 +275,7 @@ type StepProps = {
 const Step = ({
   view,
   above,
+  next,
   depth,
   expanded,
   onToggle,
@@ -322,10 +332,22 @@ const Step = ({
           view={view}
           viewRecalls
         />
-        <Line node={view.after} dimmed={dimmed} view={view} viewRecalls />
+        <Line
+          node={view.after}
+          dimmed={dimmed}
+          view={view}
+          viewRecalls
+          startOf={next}
+        />
       </div>
     ) : (
-      <Line node={view.after} note={note} dimmed={dimmed} view={view} />
+      <Line
+        node={view.after}
+        note={note}
+        dimmed={dimmed}
+        view={view}
+        startOf={next}
+      />
     );
   }
 
@@ -343,11 +365,13 @@ const Step = ({
         focused={view.num === focus}
         view={view}
         viewRecalls
+        startOf={view.substeps[0]}
       />
       <div className={styles.band}>
         <Steps
           steps={view.substeps}
           above={printLine(view.before)}
+          next={next}
           depth={depth + 1}
           expanded={expanded}
           onToggle={onToggle}
@@ -360,12 +384,15 @@ const Step = ({
 const Steps = ({
   steps,
   above,
+  next,
   depth,
   expanded,
   onToggle,
 }: {
   readonly steps: readonly StepView[];
   readonly above: string;
+  // The step that starts from the last of these steps' lines, if any.
+  readonly next?: StepView;
   readonly depth: number;
   readonly expanded: ReadonlySet<string>;
   readonly onToggle: (num: string) => void;
@@ -376,6 +403,7 @@ const Steps = ({
         key={view.num}
         view={view}
         above={index === 0 ? above : printLine(steps[index - 1].after)}
+        next={steps[index + 1] ?? next}
         depth={depth}
         expanded={expanded}
         onToggle={onToggle}
@@ -550,6 +578,11 @@ const SolutionSteps = ({
               first
               note={<span className={styles.given}>Given</span>}
               dimmed={focus != null}
+              startOf={
+                solution.given.type === 'Sequence'
+                  ? undefined
+                  : solution.steps[0]
+              }
             />
             <div className={styles.divider} />
             {solution.steps.some((view) => view.section) ? (
