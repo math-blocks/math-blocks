@@ -20,6 +20,7 @@ import {
   describeStepOnSide,
   substitutionEquations,
 } from './step-description';
+import pageStyles from '../components/demo-page.module.css';
 import styles from './solution.module.css';
 
 // The number of the step to focus on, the deepest one that's expanded: its
@@ -31,8 +32,9 @@ const FocusContext = React.createContext<string | null>(null);
 const NumberedContext = React.createContext(false);
 
 /**
- * A line's equation number, e.g. (2), in the column between the math and
- * the notes. It lights up while the active step reads that equation.
+ * A line's equation number in a tinted circle, in the column between the math and
+ * the notes. Its tint turns to the accent colour while the active step
+ * reads that equation.
  */
 const Tag = ({
   number,
@@ -53,7 +55,8 @@ const Tag = ({
           data-testid="equation-tag"
           data-lit={lit || undefined}
         >
-          ({number})
+          <span className={pageStyles.visuallyHidden}>equation </span>
+          {number}
         </span>
       )}
     </span>

@@ -7,10 +7,13 @@ import { MathRenderer } from '@math-blocks/react';
 import { MathStyle } from '@math-blocks/typesetter';
 
 import type { LinkColours, Side } from './solution-lines';
+import pageStyles from '../components/demo-page.module.css';
 import styles from './solution.module.css';
 
 /**
- * A reference to a numbered equation of a system, e.g. (3), as a small chip.
+ * A reference to a numbered equation of a system, e.g. equation 3, as its
+ * number in a small tinted circle, like the numbers in the solution's tag
+ * column. Screen readers hear "equation 3".
  */
 export const EquationNumber = ({
   number,
@@ -18,7 +21,8 @@ export const EquationNumber = ({
   readonly number: number;
 }): React.ReactElement => (
   <span className={styles.equationNumber} data-testid="equation-number">
-    ({number})
+    <span className={pageStyles.visuallyHidden}>equation </span>
+    {number}
   </span>
 );
 

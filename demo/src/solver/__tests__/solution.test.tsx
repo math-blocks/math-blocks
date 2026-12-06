@@ -135,9 +135,9 @@ describe('SolutionSteps', () => {
     const goal = (section: HTMLElement): string | null =>
       section.querySelector('[data-testid="section-goal"]')?.textContent ??
       null;
-    expect(goal(sections[0])).toBe('Solve (1) 3x−y=6 for x');
-    expect(goal(sections[1])).toBe('Solve (2) x+2y=−1 for y');
-    expect(goal(sections[2])).toBe('Substitute y back into (3) x=2+y3');
+    expect(goal(sections[0])).toBe('Solve equation 1 3x−y=6 for x');
+    expect(goal(sections[1])).toBe('Solve equation 2 x+2y=−1 for y');
+    expect(goal(sections[2])).toBe('Substitute y back into equation 3 x=2+y3');
   });
 
   test("a quadratic's steps are split into factoring, splitting into cases and solving each case", () => {
@@ -213,18 +213,27 @@ describe('SolutionSteps', () => {
     const tags = (): string[] =>
       screen.getAllByTestId('equation-tag').map((tag) => tag.textContent ?? '');
     // The given equations, x = 2 + y/3 and y = −9/7.
-    expect(tags()).toEqual(['(1)', '(2)', '(3)', '(4)']);
+    expect(tags()).toEqual([
+      'equation 1',
+      'equation 2',
+      'equation 3',
+      'equation 4',
+    ]);
 
     const goals = screen.getAllByTestId('section-goal').map((goal) =>
       within(goal)
         .queryAllByTestId('equation-number')
         .map((chip) => chip.textContent),
     );
-    expect(goals).toEqual([['(1)'], ['(2)'], ['(3)']]);
+    expect(goals).toEqual([['equation 1'], ['equation 2'], ['equation 3']]);
 
     const notes = screen.getAllByTestId('step-note');
-    expect(notes[1].textContent).toContain('Substitute (3) into (2)');
-    expect(notes[3].textContent).toContain('Substitute (4) into (3)');
+    expect(notes[1].textContent).toContain(
+      'Substitute equation 3 into equation 2',
+    );
+    expect(notes[3].textContent).toContain(
+      'Substitute equation 4 into equation 3',
+    );
     // What's replaced goes under the note.
     expect(notes[1].parentElement?.textContent).toContain('Replace');
   });
@@ -242,7 +251,7 @@ describe('SolutionSteps', () => {
     // Step 2 substitutes (3) into (2).
     const lines = screen.getAllByTestId('solution-line');
     fireEvent.pointerOver(lines[2 + 1]);
-    expect(lit()).toEqual(['(2)', '(3)']);
+    expect(lit()).toEqual(['equation 2', 'equation 3']);
     fireEvent.pointerOut(lines[2 + 1]);
     expect(lit()).toEqual([]);
   });
@@ -253,7 +262,7 @@ describe('SolutionSteps', () => {
     // Step 1 ends on x = 2 + y/3, (3), which is now its last substep's line.
     const tag = screen
       .getAllByTestId('equation-tag')
-      .find((element) => element.textContent === '(3)');
+      .find((element) => element.textContent === 'equation 3');
     const line = tag?.closest('[data-testid="solution-line"]');
     const lastSubstepNote = screen
       .getAllByTestId('step-note')
