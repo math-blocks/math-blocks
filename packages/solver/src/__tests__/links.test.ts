@@ -67,6 +67,17 @@ describe('diffLinks', () => {
     ).toEqual(['[_, -6]']);
   });
 
+  it('links a subtracted term to the negative term it becomes', () => {
+    // 10 − 6 -> 10 + −6: the subtracted 6 is linked to the −6 it becomes.
+    const ten = builders.number('10');
+    const minusSix = builders.neg(builders.number('6'), true);
+    const negSix = builders.neg(builders.number('6'), false);
+    const before = builders.add([ten, minusSix]);
+    const after = builders.add([ten, negSix]);
+
+    expect(diffLinks(before, after)).toEqual([[minusSix.id, negSix.id]]);
+  });
+
   it('links a removed node to nothing', () => {
     const x = builders.mul([builders.number('3'), builders.identifier('x')]);
     const zero = builders.number('0');
