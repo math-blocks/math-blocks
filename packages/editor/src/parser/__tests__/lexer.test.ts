@@ -5,6 +5,7 @@ import {
   subsup,
   limits,
   delimited,
+  operatorName,
 } from '../../char/builders';
 import * as util from '../../char/util';
 
@@ -559,15 +560,39 @@ describe('Lexer', () => {
           'Identifier n@2:3',
           'Identifier x@3:4',
         ]);
-        // A char that holds a whole name, as created by completing the `\sin`
-        // macro in the editor or by `Tex.parse('\\sin')`.  See #911.
-        const glyphTree = row([char('sin'), char('x')]);
+        // An operator name, as created by completing the `\sin` macro in
+        // the editor or by `Tex.parse('\\sin')`.
+        const glyphTree = row([operatorName('sin'), char('x')]);
         expect(Lexer.lexRow(glyphTree, [], { requireBackslash: true }))
           .toMatchInlineSnapshot(`
           (row 
             (Identifier@[]:0:1 sin) 
             (Identifier@[]:1:2 x))
         `);
+        // Trees made before operator names existed store a name as one char.
+        const oldTree = row([char('sin'), char('x')]);
+        expect(Lexer.lexRow(oldTree, [], { requireBackslash: true }))
+          .toMatchInlineSnapshot(`
+          (row 
+            (Identifier@[]:0:1 sin) 
+            (Identifier@[]:1:2 x))
+        `);
+      });
+
+      it('should lex an operator name next to typed letters', () => {
+        const glyphTree = row([char('x'), operatorName('ln'), char('y')]);
+        expect(Lexer.lexRow(glyphTree)).toMatchInlineSnapshot(`
+          (row 
+            (Identifier@[]:0:1 x) 
+            (Identifier@[]:1:2 ln) 
+            (Identifier@[]:2:3 y))
+        `);
+      });
+
+      it("should throw on an operator name that isn't letters", () => {
+        expect(() => Lexer.lexRow(row([operatorName('f1')]))).toThrow(
+          "Unexpected symbol 'f1'",
+        );
       });
 
       it('should pass requireBackslash to nested rows', () => {

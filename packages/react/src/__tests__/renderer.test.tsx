@@ -1760,3 +1760,39 @@ describe('max and min', () => {
     ).toMatchSVGSnapshot();
   });
 });
+
+// Function names, which `Tex.parse` and the editor's macros make operator
+// names. They're drawn upright as one word, with a thin space around them.
+describe('operator names', () => {
+  beforeEach(() => {
+    // Mock getId() so that we can have stable ids between tests.
+    let i = 0;
+    vi.spyOn(Core, 'getId').mockImplementation(() => {
+      return i++;
+    });
+  });
+
+  test.each([
+    ['function of a letter', '\\sin x'],
+    ['powers of functions', '\\sin^2x+\\cos^2x=1'],
+    ['function with parens', '2\\ln(x+1)'],
+    ['name without a command', '\\operatorname{rank}A'],
+    ['after a sum', '\\sum_{i=1}^{n}\\sin x_i'],
+  ])('%s (static)', async (_name, tex) => {
+    const fontData = await stixFontLoader();
+    expect(
+      <FontDataContext.Provider value={fontData}>
+        <MathRenderer row={Tex.parse(tex)} fontSize={60} />
+      </FontDataContext.Provider>,
+    ).toMatchSVGSnapshot();
+  });
+
+  test('a name stored as one char, as older trees have it, is drawn whole (static)', async () => {
+    const fontData = await stixFontLoader();
+    expect(
+      <FontDataContext.Provider value={fontData}>
+        <MathRenderer row={row([glyph('sin'), glyph('x')])} fontSize={60} />
+      </FontDataContext.Provider>,
+    ).toMatchSVGSnapshot();
+  });
+});

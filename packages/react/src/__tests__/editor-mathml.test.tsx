@@ -84,6 +84,12 @@ describe('HiddenMathml', () => {
     );
   });
 
+  test('an operator name is one <mi>', () => {
+    expect(
+      mathml(row([Editor.builders.operatorName('rank'), char('A')])),
+    ).toEqual('<mi>rank</mi><mi>A</mi>');
+  });
+
   test('a crossed-out lim that has limits stays an <mi>', () => {
     const crossedOut = chars('lim').map((c) => ({
       ...c,

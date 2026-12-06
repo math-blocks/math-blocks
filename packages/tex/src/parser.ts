@@ -243,8 +243,8 @@ class Parser {
         const name = letters
           .map((node) => (node.type === 'char' ? node.value : ''))
           .join('');
-        if (macros[name] === name) {
-          return builders.char(name);
+        if (/^[a-z]+$/i.test(name) && name.length === letters.length) {
+          return builders.operatorName(name);
         }
         return letters.length === 1 ? letters[0] : builders.row(letters);
       }
@@ -378,7 +378,11 @@ class Parser {
           return this.parseBigOperator(name);
         }
         if (macros[name]) {
-          return builders.char(macros[name]);
+          // A function name, such as `\\sin`, is one operator name. Other
+          // macros, such as `\\pi`, are one char.
+          return macros[name] === name && name.length > 1
+            ? builders.operatorName(name)
+            : builders.char(macros[name]);
         }
         if (name === 'right') {
           throw new Error('unexpected right delimiter');

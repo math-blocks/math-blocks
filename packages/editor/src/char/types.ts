@@ -7,6 +7,16 @@ export type Char = {
   readonly composition?: readonly CharAtom[];
 };
 
+/**
+ * A named operator or function, such as sin, ln or det, after TeX's
+ * `\\operatorname`. It's drawn upright as one word. A `char` always holds
+ * one character, such as a letter, digit, operator or delimiter.
+ */
+export type OperatorName = {
+  readonly type: 'operatorName';
+  readonly value: string;
+};
+
 export type Style = {
   readonly color?: string;
   readonly cancel?: number; // The ID of the cancel notation
@@ -17,16 +27,17 @@ type Common = {
   style: Readonly<Style>;
 };
 
-export type CharRow = sharedTypes.Row<Char, Common>;
-export type CharDelimited = sharedTypes.Delimited<Char, Common>;
-export type CharAccent = sharedTypes.Accent<Char, Common>;
-export type CharMacro = sharedTypes.Macro<Char, Common>;
-export type CharTable = sharedTypes.Table<Char, Common>;
-export type CharSubSup = sharedTypes.SubSup<Char, Common>;
-export type CharLimits = sharedTypes.Limits<Char, Common>;
-export type CharFrac = sharedTypes.Frac<Char, Common>;
-export type CharRoot = sharedTypes.Root<Char, Common>;
+export type CharRow = sharedTypes.Row<Char, Common, OperatorName>;
+export type CharDelimited = sharedTypes.Delimited<Char, Common, OperatorName>;
+export type CharAccent = sharedTypes.Accent<Char, Common, OperatorName>;
+export type CharMacro = sharedTypes.Macro<Char, Common, OperatorName>;
+export type CharTable = sharedTypes.Table<Char, Common, OperatorName>;
+export type CharSubSup = sharedTypes.SubSup<Char, Common, OperatorName>;
+export type CharLimits = sharedTypes.Limits<Char, Common, OperatorName>;
+export type CharFrac = sharedTypes.Frac<Char, Common, OperatorName>;
+export type CharRoot = sharedTypes.Root<Char, Common, OperatorName>;
 export type CharAtom = sharedTypes.Atom<Char, Common>;
+export type CharOperatorName = sharedTypes.Atom<OperatorName, Common>;
 
 // TODO: split the concept of Node and Children where Children doesn't include
 // Row.
@@ -40,7 +51,8 @@ export type CharNode =
   | CharLimits
   | CharFrac
   | CharRoot
-  | CharAtom;
+  | CharAtom
+  | CharOperatorName;
 
 // The editor nodes need IDs so we can position the cursor relative to
 // layout nodes which get their ID from the editor nodes.

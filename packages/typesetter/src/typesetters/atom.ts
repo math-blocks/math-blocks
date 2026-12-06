@@ -3,7 +3,7 @@ import type { Mutable } from 'utility-types';
 
 import * as Layout from '../layout';
 
-import type { Context, Glyph } from '../types';
+import type { Context, Glyph, HBox } from '../types';
 
 /**
  * Returns the math-italic character the typesetter draws for a Latin
@@ -41,4 +41,21 @@ export const typesetAtom = (
   glyph.style = node.style;
   glyph.pending = node.pending;
   return glyph;
+};
+
+/**
+ * Typesets an operator name, such as sin, as one upright word. The box takes
+ * the node's id and style, so the cursor moves over the whole word at once.
+ */
+export const typesetOperatorName = (
+  node: Editor.types.CharOperatorName | Editor.types.CharAtom,
+  context: Context,
+): HBox => {
+  const glyphs = [...node.value].map((letter) =>
+    Layout.makeGlyphForChar(letter, context),
+  );
+  const box = Layout.makeStaticHBox(glyphs, context) as Mutable<HBox>;
+  box.id = node.id;
+  box.style = node.style;
+  return box;
 };

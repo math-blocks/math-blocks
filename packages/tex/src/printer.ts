@@ -170,6 +170,18 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         }
         return node.value;
       }
+      case 'operatorName': {
+        // `\\sin`, or `\\operatorname{rank}` for a name that LaTeX has no
+        // command for.
+        const { value } = node;
+        if (value in PRINT_AS) {
+          return PRINT_AS[value];
+        }
+        if (invertedMacros[value] === value) {
+          return `\\${value}`;
+        }
+        return `\\operatorname{${value}}`;
+      }
       case NodeType.Row: {
         let result = '';
         let prev = '';

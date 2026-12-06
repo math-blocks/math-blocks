@@ -297,6 +297,8 @@ const printNode = (node: Node): React.ReactElement => {
   switch (node.type) {
     case 'char':
       return char(node.value);
+    case 'operatorName':
+      return <mi>{node.value}</mi>;
     case NodeType.Row:
       return printRow(node);
     case NodeType.Frac: {
