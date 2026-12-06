@@ -2,16 +2,9 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { applySteps } from '../../../apply';
 import type { DraftStep } from '../../../types';
-import { parse, print } from '../../../test-util';
+import { parse, print, printSteps } from '../../../test-util';
 
 import { collectLikeTerms as _collectLikeTerms } from '../collect-like-terms';
-
-const printSubsteps = (step: DraftStep): string[] => {
-  return [
-    print(step.before),
-    ...step.substeps.map((step) => print(step.after)),
-  ];
-};
 
 const collectLikeTerms = (node: Semantic.types.Node): DraftStep => {
   if (!Semantic.util.isNumeric(node)) {
@@ -34,16 +27,11 @@ describe('collect like terms', () => {
     expect(print(step.after)).toMatchInlineSnapshot(`"5x"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(`"5x"`);
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'factor variable part of like terms', // substeps
-      'compute new coefficients', // substeps
-    ]);
-
-    expect(printSubsteps(step)).toMatchInlineSnapshot(`
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
       [
         "2x+3x",
-        "(2+3)x",
-        "5x",
+        "(2+3)x - factor variable part of like terms",
+        "5x - compute new coefficients",
       ]
     `);
   });
@@ -59,18 +47,12 @@ describe('collect like terms', () => {
       `"5x+1"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'reorder terms so that like terms are beside each other',
-      'factor variable part of like terms', // substeps
-      'compute new coefficients', // substeps
-    ]);
-
-    expect(printSubsteps(step)).toMatchInlineSnapshot(`
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
       [
         "2x+1+3x",
-        "2x+3x+1",
-        "(2+3)x+1",
-        "5x+1",
+        "2x+3x+1 - reorder terms so that like terms are beside each other",
+        "(2+3)x+1 - factor variable part of like terms",
+        "5x+1 - compute new coefficients",
       ]
     `);
   });
@@ -86,22 +68,12 @@ describe('collect like terms', () => {
       `"5x-1"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'subtraction is the same as adding the inverse',
-      'reorder terms so that like terms are beside each other',
-      'factor variable part of like terms', // substeps
-      'compute new coefficients', // substeps
-      'adding the inverse is the same as subtraction',
-    ]);
-
-    expect(printSubsteps(step)).toMatchInlineSnapshot(`
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
       [
         "2x-1+3x",
-        "2x+-1+3x",
-        "2x+3x+-1",
-        "(2+3)x+-1",
-        "5x+-1",
-        "5x-1",
+        "2x+3x-1 - reorder terms so that like terms are beside each other",
+        "(2+3)x-1 - factor variable part of like terms",
+        "5x-1 - compute new coefficients",
       ]
     `);
   });
@@ -142,20 +114,13 @@ describe('collect like terms', () => {
     expect(print(step.after)).toMatchInlineSnapshot(`"-x"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(`"-x"`);
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'subtraction is the same as adding the inverse',
-      'factor variable part of like terms', // substeps
-      'compute new coefficients', // substeps
-      'simplify terms',
-    ]);
-
-    expect(printSubsteps(step)).toMatchInlineSnapshot(`
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
       [
         "x-2x",
-        "x+-2x",
-        "(1+-2)x",
-        "-1x",
-        "-x",
+        "1x-2x - write the coefficients",
+        "(1-2)x - factor variable part of like terms",
+        "-1x - compute new coefficients",
+        "-x - simplify terms",
       ]
     `);
   });
@@ -207,18 +172,11 @@ describe('collect like terms', () => {
     expect(print(step.after)).toMatchInlineSnapshot(`"5x"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(`"5x"`);
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'subtraction is the same as adding the inverse', // substeps
-      'factor variable part of like terms', // substeps
-      'compute new coefficients', // substeps
-    ]);
-
-    expect(printSubsteps(step)).toMatchInlineSnapshot(`
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
       [
         "2x--3x",
-        "2x+--3x",
-        "(2+--3)x",
-        "5x",
+        "(2--3)x - factor variable part of like terms",
+        "5x - compute new coefficients",
       ]
     `);
   });
@@ -234,22 +192,12 @@ describe('collect like terms', () => {
       `"2x-6"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'subtraction is the same as adding the inverse', // substeps
-      'reorder terms so that like terms are beside each other',
-      'factor variable part of like terms', // substeps
-      'compute new coefficients', // substeps
-      'adding the inverse is the same as subtraction', // substeps
-    ]);
-
-    expect(printSubsteps(step)).toMatchInlineSnapshot(`
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
       [
         "5x+1-3x-7",
-        "5x+1+-3x+-7",
-        "5x+-3x+1+-7",
-        "(5+-3)x+(1+-7)",
-        "2x+-6",
-        "2x-6",
+        "5x-3x+1-7 - reorder terms so that like terms are beside each other",
+        "(5-3)x+(1-7) - factor variable part of like terms",
+        "2x-6 - compute new coefficients",
       ]
     `);
   });
@@ -290,16 +238,11 @@ describe('collect like terms', () => {
         `"\\frac{5}{6}x"`,
       );
 
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'factor variable part of like terms', // substeps
-        'compute new coefficients', // substeps
-      ]);
-
-      expect(printSubsteps(step)).toMatchInlineSnapshot(`
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "\\frac{1}{2}x+\\frac{1}{3}x",
-          "(\\frac{1}{2}+\\frac{1}{3})x",
-          "\\frac{5}{6}x",
+          "(\\frac{1}{2}+\\frac{1}{3})x - factor variable part of like terms",
+          "\\frac{5}{6}x - compute new coefficients",
         ]
       `);
     });
@@ -315,16 +258,12 @@ describe('collect like terms', () => {
         `"\\frac{5}{6}x"`,
       );
 
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'factor variable part of like terms', // substeps
-        'compute new coefficients', // substeps
-      ]);
-
-      expect(printSubsteps(step)).toMatchInlineSnapshot(`
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "\\frac{x}{2}+\\frac{x}{3}",
-          "(\\frac{1}{2}+\\frac{1}{3})x",
-          "\\frac{5}{6}x",
+          "\\frac{1}{2}x+\\frac{1}{3}x - write the coefficients",
+          "(\\frac{1}{2}+\\frac{1}{3})x - factor variable part of like terms",
+          "\\frac{5}{6}x - compute new coefficients",
         ]
       `);
     });
@@ -340,16 +279,12 @@ describe('collect like terms', () => {
         `"\\frac{5}{7}x"`,
       );
 
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'factor variable part of like terms', // substeps
-        'compute new coefficients', // substeps
-      ]);
-
-      expect(printSubsteps(step)).toMatchInlineSnapshot(`
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "\\frac{2x}{7}+\\frac{3x}{7}",
-          "(\\frac{2}{7}+\\frac{3}{7})x",
-          "\\frac{5}{7}x",
+          "\\frac{2}{7}x+\\frac{3}{7}x - write the coefficients",
+          "(\\frac{2}{7}+\\frac{3}{7})x - factor variable part of like terms",
+          "\\frac{5}{7}x - compute new coefficients",
         ]
       `);
     });
@@ -412,22 +347,13 @@ describe('collect like terms', () => {
         `"6ab+2xy"`,
       );
 
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'subtraction is the same as adding the inverse',
-        'reorder terms so that like terms are beside each other',
-        'factor variable part of like terms', // substeps
-        'compute new coefficients', // substeps
-        'simplify terms',
-      ]);
-
-      expect(printSubsteps(step)).toMatchInlineSnapshot(`
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "2ab+3xy+4ab-xy",
-          "2ab+3xy+4ab+-xy",
-          "2ab+4ab+3xy+-xy",
-          "(2+4)(ab)+(3+-1)(xy)",
-          "(6)(ab)+(2)(xy)",
-          "6ab+2xy",
+          "2ab+4ab+3xy-xy - reorder terms so that like terms are beside each other",
+          "2ab+4ab+3xy-1xy - write the coefficients",
+          "(2+4)ab+(3-1)xy - factor variable part of like terms",
+          "6ab+2xy - compute new coefficients",
         ]
       `);
     });
@@ -449,8 +375,7 @@ describe('collect like terms', () => {
       const step = collectLikeTerms(ast);
 
       expect(step.message).toEqual('collect like terms');
-      // TODO: have the output use -x instead of -1x
-      expect(print(step.after)).toMatchInlineSnapshot(`"2-1x"`);
+      expect(print(step.after)).toMatchInlineSnapshot(`"2-x"`);
     });
 
     test('3 - x - 1 -> -x + 2', () => {
@@ -472,23 +397,12 @@ describe('collect like terms', () => {
       expect(step.message).toEqual('collect like terms');
       expect(print(step.after)).toMatchInlineSnapshot(`"8"`);
 
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'subtraction is the same as adding the inverse',
-        'factor variable part of like terms', // substeps
-        'drop adding zero',
-      ]);
-
-      const substeps = [
-        print(step.before),
-        ...step.substeps.map((substep) => print(substep.after)),
-      ];
-
-      expect(substeps).toMatchInlineSnapshot(`
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "8+2x-2x",
-          "8+2x+-2x",
-          "8+0",
-          "8",
+          "8+(2-2)x - factor variable part of like terms",
+          "8+0x - compute new coefficients",
+          "8 - drop adding zero",
         ]
       `);
     });
@@ -501,27 +415,85 @@ describe('collect like terms', () => {
       expect(step.message).toEqual('collect like terms');
       expect(print(step.after)).toMatchInlineSnapshot(`"-8"`);
 
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'subtraction is the same as adding the inverse',
-        'factor variable part of like terms', // substeps
-        'adding the inverse is the same as subtraction',
-        'drop adding zero',
-      ]);
-
-      const substeps = [
-        print(step.before),
-        ...step.substeps.map((substep) => print(substep.after)),
-      ];
-
-      expect(substeps).toMatchInlineSnapshot(`
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "2x-2x-8",
-          "2x+-2x+-8",
-          "0+-8",
-          "0-8",
-          "-8",
+          "(2-2)x-8 - factor variable part of like terms",
+          "0x-8 - compute new coefficients",
+          "-8 - drop adding zero",
         ]
       `);
+    });
+  });
+
+  describe('keeping subtraction', () => {
+    test('x - x - 7 -> -7', () => {
+      const ast = parse('x - x - 7');
+
+      const step = collectLikeTerms(ast);
+
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+        [
+          "x-x-7",
+          "1x-1x-7 - write the coefficients",
+          "(1-1)x-7 - factor variable part of like terms",
+          "0x-7 - compute new coefficients",
+          "-7 - drop adding zero",
+        ]
+      `);
+    });
+
+    test('3 - 2x + x -> 3 - x', () => {
+      const ast = parse('3 - 2x + x');
+
+      const step = collectLikeTerms(ast);
+
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+        [
+          "3-2x+x",
+          "3-2x+1x - write the coefficients",
+          "3+(-2+1)x - factor variable part of like terms",
+          "3-1x - compute new coefficients",
+          "3-x - simplify terms",
+        ]
+      `);
+    });
+
+    test('2 - 2 + \\frac{7y}{3} -> \\frac{7y}{3}', () => {
+      const ast = parse('2 - 2 + \\frac{7y}{3}');
+
+      const step = collectLikeTerms(ast);
+
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+        [
+          "2-2+\\frac{7y}{3}",
+          "(2-2)+\\frac{7y}{3} - factor variable part of like terms",
+          "0+\\frac{7y}{3} - compute new coefficients",
+          "\\frac{7y}{3} - drop adding zero",
+        ]
+      `);
+    });
+
+    test('never adds a negative', () => {
+      const ast = parse('2x - 1 + 3x - x - 4');
+
+      const step = collectLikeTerms(ast);
+
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+        [
+          "2x-1+3x-x-4",
+          "2x+3x-x-1-4 - reorder terms so that like terms are beside each other",
+          "2x+3x-1x-1-4 - write the coefficients",
+          "(2+3-1)x+(-1-4) - factor variable part of like terms",
+          "4x-5 - compute new coefficients",
+        ]
+      `);
+      expect(step.substeps.map((substep) => substep.kind)).not.toContain(
+        'subtraction-is-adding-inverse',
+      );
+      expect(step.substeps.map((substep) => substep.kind)).not.toContain(
+        'adding-inverse-is-subtraction',
+      );
     });
   });
 });

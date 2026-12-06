@@ -67,6 +67,8 @@ export const describeStep = (
       return 'Write subtraction as adding a negative';
     case Solver.StepKind.ReorderLikeTerms:
       return 'Move like terms next to each other';
+    case Solver.StepKind.WriteCoefficients:
+      return 'Write the coefficients';
     case Solver.StepKind.FactorVariablePartOfLikeTerms:
       return 'Factor out the variable part of like terms';
     case Solver.StepKind.ComputeNewCoefficients:

@@ -63,27 +63,24 @@ describe('buildSolution', () => {
         "  1.1 do-same-operation-to-both-sides: 2x+3=x-4 -> 2x+3-3=x-4-3",
         "  1.2 simplify-both-sides: 2x+3-3=x-4-3 -> 2x=x-7",
         "    1.2.1 collect-like-terms (left): 2x+3-3=x-4-3 -> 2x=x-4-3",
-        "      1.2.1.1 subtraction-is-adding-inverse: 2x+3-3=x-4-3 -> 2x+3+-3=x-4-3",
-        "      1.2.1.2 factor-variable-part-of-like-terms: 2x+3+-3=x-4-3 -> 2x+\\left(3+-3\\right)=x-4-3",
-        "      1.2.1.3 compute-new-coefficients: 2x+\\left(3+-3\\right)=x-4-3 -> 2x+0=x-4-3",
-        "      1.2.1.4 drop-adding-zero: 2x+0=x-4-3 -> 2x=x-4-3",
+        "      1.2.1.1 factor-variable-part-of-like-terms: 2x+3-3=x-4-3 -> 2x+\\left(3-3\\right)=x-4-3",
+        "      1.2.1.2 compute-new-coefficients: 2x+\\left(3-3\\right)=x-4-3 -> 2x+0=x-4-3",
+        "      1.2.1.3 drop-adding-zero: 2x+0=x-4-3 -> 2x=x-4-3",
         "    1.2.2 collect-like-terms (right): 2x=x-4-3 -> 2x=x-7",
-        "      1.2.2.1 subtraction-is-adding-inverse: 2x=x-4-3 -> 2x=x+-4+-3",
-        "      1.2.2.2 factor-variable-part-of-like-terms: 2x=x+-4+-3 -> 2x=x+\\left(-4+-3\\right)",
-        "      1.2.2.3 compute-new-coefficients: 2x=x+\\left(-4+-3\\right) -> 2x=x+-7",
-        "      1.2.2.4 adding-inverse-is-subtraction: 2x=x+-7 -> 2x=x-7",
+        "      1.2.2.1 factor-variable-part-of-like-terms: 2x=x-4-3 -> 2x=x+\\left(-4-3\\right)",
+        "      1.2.2.2 compute-new-coefficients: 2x=x+\\left(-4-3\\right) -> 2x=x-7",
         "  1.3 do-same-operation-to-both-sides: 2x=x-7 -> 2x-x=x-x-7",
         "  1.4 simplify-both-sides: 2x-x=x-x-7 -> x=-7",
         "    1.4.1 collect-like-terms (left): 2x-x=x-x-7 -> x=x-x-7",
-        "      1.4.1.1 subtraction-is-adding-inverse: 2x-x=x-x-7 -> 2x+-x=x-x-7",
-        "      1.4.1.2 factor-variable-part-of-like-terms: 2x+-x=x-x-7 -> \\left(2+-1\\right)x=x-x-7",
-        "      1.4.1.3 compute-new-coefficients: \\left(2+-1\\right)x=x-x-7 -> 1x=x-x-7",
+        "      1.4.1.1 write-coefficients: 2x-x=x-x-7 -> 2x-1x=x-x-7",
+        "      1.4.1.2 factor-variable-part-of-like-terms: 2x-1x=x-x-7 -> \\left(2-1\\right)x=x-x-7",
+        "      1.4.1.3 compute-new-coefficients: \\left(2-1\\right)x=x-x-7 -> 1x=x-x-7",
         "      1.4.1.4 simplify-terms: 1x=x-x-7 -> x=x-x-7",
         "    1.4.2 collect-like-terms (right): x=x-x-7 -> x=-7",
-        "      1.4.2.1 subtraction-is-adding-inverse: x=x-x-7 -> x=x+-x+-7",
-        "      1.4.2.2 factor-variable-part-of-like-terms: x=x+-x+-7 -> x=0+-7",
-        "      1.4.2.3 adding-inverse-is-subtraction: x=0+-7 -> x=0-7",
-        "      1.4.2.4 drop-adding-zero: x=0-7 -> x=-7",
+        "      1.4.2.1 write-coefficients: x=x-x-7 -> x=1x-1x-7",
+        "      1.4.2.2 factor-variable-part-of-like-terms: x=1x-1x-7 -> x=\\left(1-1\\right)x-7",
+        "      1.4.2.3 compute-new-coefficients: x=\\left(1-1\\right)x-7 -> x=0x-7",
+        "      1.4.2.4 drop-adding-zero: x=0x-7 -> x=-7",
       ]
     `);
   });
@@ -164,18 +161,18 @@ describe('buildSolution', () => {
 
     expect(outline(buildSolution(given, result.steps).steps))
       .toMatchInlineSnapshot(`
-      [
-        "1 distribute: 2\\left(x+3\\right)-x -> 2x+6-x",
-        "  1.1 multiply-each-term: 2\\left(x+3\\right)-x -> 2x+\\left(2\\right)\\left(3\\right)-x",
-        "  1.2 multiply-monomials: 2x+\\left(2\\right)\\left(3\\right)-x -> 2x+6-x",
-        "2 collect-like-terms: 2x+6-x -> x+6",
-        "  2.1 subtraction-is-adding-inverse: 2x+6-x -> 2x+6+-x",
-        "  2.2 reorder-like-terms: 2x+6+-x -> 2x+-x+6",
-        "  2.3 factor-variable-part-of-like-terms: 2x+-x+6 -> \\left(2+-1\\right)x+6",
-        "  2.4 compute-new-coefficients: \\left(2+-1\\right)x+6 -> 1x+6",
-        "  2.5 simplify-terms: 1x+6 -> x+6",
-      ]
-    `);
+        [
+          "1 distribute: 2\\left(x+3\\right)-x -> 2x+6-x",
+          "  1.1 multiply-each-term: 2\\left(x+3\\right)-x -> 2x+\\left(2\\right)\\left(3\\right)-x",
+          "  1.2 multiply-monomials: 2x+\\left(2\\right)\\left(3\\right)-x -> 2x+6-x",
+          "2 collect-like-terms: 2x+6-x -> x+6",
+          "  2.1 reorder-like-terms: 2x+6-x -> 2x-x+6",
+          "  2.2 write-coefficients: 2x-x+6 -> 2x-1x+6",
+          "  2.3 factor-variable-part-of-like-terms: 2x-1x+6 -> \\left(2-1\\right)x+6",
+          "  2.4 compute-new-coefficients: \\left(2-1\\right)x+6 -> 1x+6",
+          "  2.5 simplify-terms: 1x+6 -> x+6",
+        ]
+      `);
   });
 
   test('expandableNums lists every step with substeps, at any depth', () => {

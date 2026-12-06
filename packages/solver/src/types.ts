@@ -29,6 +29,7 @@ export enum StepKind {
   CollectLikeTerms = 'collect-like-terms',
   SubtractionIsAddingInverse = 'subtraction-is-adding-inverse',
   ReorderLikeTerms = 'reorder-like-terms',
+  WriteCoefficients = 'write-coefficients',
   FactorVariablePartOfLikeTerms = 'factor-variable-part-of-like-terms',
   ComputeNewCoefficients = 'compute-new-coefficients',
   SimplifyTerms = 'simplify-terms',
@@ -184,6 +185,7 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
       'reorder terms so that like terms are beside each other',
       TNode
     >
+  | StepType<StepKind.WriteCoefficients, 'write the coefficients', TNode>
   | StepType<
       StepKind.FactorVariablePartOfLikeTerms,
       'factor variable part of like terms',
