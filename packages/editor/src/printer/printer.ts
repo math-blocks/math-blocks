@@ -74,9 +74,10 @@ export const print = (
               arg.type === Semantic.NodeType.Neg && arg.subtraction;
             const operator = isSubtraction ? makeChar('\u2212') : makeChar('+');
             // A subtracted term's minus is its own sign, so it takes the
-            // term's colour. A plus only joins the terms, so it keeps the
-            // colour of the sum.
-            if (isSubtraction && arg.style?.color) {
+            // term's colour, and so does the plus before a negative term,
+            // since `+ −6` reads as one unit. Any other plus only joins the
+            // terms, so it keeps the colour of the sum.
+            if (arg.type === Semantic.NodeType.Neg && arg.style?.color) {
               operator.style = {
                 color: arg.style.color,
               };
