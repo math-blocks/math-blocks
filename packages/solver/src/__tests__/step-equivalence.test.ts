@@ -122,6 +122,7 @@ const check = (step: Step): Verdict => {
   }
   if (isExpression(before) && isExpression(after)) {
     const result = areEquivalent(before, after);
+    // TODO(#1270): stop allowing this once simplify keeps restrictions.
     // Simplifying cancels factors, e.g. `\frac{x}{x}` to `1`, without keeping
     // the restriction `x \neq 0`.  That's how algebra is usually written, so
     // a step that only changes the domain is allowed.
