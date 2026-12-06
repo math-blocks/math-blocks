@@ -68,6 +68,36 @@ def solution_set(relations, var):
     return result
 
 
+def same_items(a_items, b_items):
+    """Whether two lists of solutions are the same set.
+
+    Each item of `a_items` is matched with any unused item of `b_items`, since
+    two ways of writing the same set may sort differently. Items with no
+    parameters are exact, so a mismatch is a real difference. With
+    parameters, a mismatch is checked at a point, and `None` means undecided.
+    """
+    symbols = sorted(
+        set().union(*(item.free_symbols for item in a_items + b_items)), key=str
+    )
+    if not symbols:
+        return set(a_items) == set(b_items)
+    unused = list(b_items)
+    for x in a_items:
+        match = next((y for y in unused if sympy.simplify(x - y) == 0), None)
+        if match is None:
+            break
+        unused.remove(match)
+    else:
+        if not unused:
+            return True
+    point = {s: Rational(7, 3) + i for i, s in enumerate(symbols)}
+    a_values = {sympy.nsimplify(item.subs(point)) for item in a_items}
+    b_values = {sympy.nsimplify(item.subs(point)) for item in b_items}
+    if all(v.is_Rational for v in a_values | b_values) and a_values != b_values:
+        return False
+    return None
+
+
 def same_solutions(query):
     var = symbol(query["var"])
     a = solution_set(query["a"], var)
@@ -80,11 +110,7 @@ def same_solutions(query):
         # comparing equal, e.g. {7/2 - 3y/2} and {(7 - 3y)/2}.
         try:
             if isinstance(a, sympy.FiniteSet) and isinstance(b, sympy.FiniteSet):
-                a_items = sorted(map(sympy.simplify, a), key=sympy.default_sort_key)
-                b_items = sorted(map(sympy.simplify, b), key=sympy.default_sort_key)
-                result = len(a_items) == len(b_items) and all(
-                    sympy.simplify(x - y) == 0 for x, y in zip(a_items, b_items)
-                )
+                result = same_items(list(a), list(b))
             else:
                 diff = a.symmetric_difference(b)
                 result = (
@@ -103,9 +129,13 @@ def equivalent(query):
         return {"result": False}
     # A non-zero expression after simplify is very likely really non-zero;
     # check at a point to be sure.
-    point = {s: Rational(7, 3) + i for i, s in enumerate(sorted(diff.free_symbols, key=str))}
-    value = diff.subs(point)
-    return {"result": False if value.is_number and value != 0 else None}
+    # Try two points, in case one is a pole of `diff`.
+    symbols = sorted(diff.free_symbols, key=str)
+    for start in (Rational(7, 3), Rational(-11, 5)):
+        value = diff.subs({s: start + i for i, s in enumerate(symbols)})
+        if value.is_number and value.is_finite and value != 0:
+            return {"result": False}
+    return {"result": None}
 
 
 DECIMAL = re.compile(r"^-?(0|[1-9][0-9]*)\.[0-9]*[1-9]$")
