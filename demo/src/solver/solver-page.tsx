@@ -5,7 +5,7 @@ import * as Semantic from '@math-blocks/semantic';
 import * as Solver from '@math-blocks/solver';
 import * as Typesetter from '@math-blocks/typesetter';
 import * as Tex from '@math-blocks/tex';
-import { MathEditor, FontDataContext } from '@math-blocks/react';
+import { MathInput, FontDataContext } from '@math-blocks/react';
 import { macros } from '@math-blocks/tex';
 
 import { useFont } from '../shared/fonts';
@@ -19,8 +19,8 @@ import { EXAMPLE_GROUPS } from './examples';
 import type { Example } from './examples';
 import ProblemActions from './problem-actions';
 import { getExampleProblem, getProblemState } from './problem-state';
-import SolutionSteps, { defaultLayoutSettings } from './solution';
-import { buildSolution, expandableNums, toggleStep } from './solution-lines';
+import SolutionSteps from './solution';
+import { buildSolution, toggleStep } from './solution-lines';
 import type { Solution } from './solution-lines';
 import styles from './solver-page.module.css';
 
@@ -76,7 +76,6 @@ const SolverPage: React.FunctionComponent = () => {
     () => new Set(),
   );
   const [error, setError] = React.useState<string | null>(null);
-  const layoutSettings = defaultLayoutSettings;
   const examplesMenuRef = React.useRef<ExamplesMenuHandle>(null);
 
   const ast = React.useMemo(() => safeParse(input), [input]);
@@ -94,13 +93,9 @@ const SolverPage: React.FunctionComponent = () => {
     [],
   );
 
-  const onePerLevel = layoutSettings.expanding === 'one';
-  const handleToggle = React.useCallback(
-    (num: string) => {
-      setExpanded((prev) => toggleStep(prev, num, onePerLevel));
-    },
-    [onePerLevel],
-  );
+  const handleToggle = React.useCallback((num: string) => {
+    setExpanded((prev) => toggleStep(prev, num));
+  }, []);
 
   const showResult = React.useCallback(
     (problem: Solver.Problem) => {
@@ -158,13 +153,6 @@ const SolverPage: React.FunctionComponent = () => {
   };
 
   const showSolution = answer != null && solution != null && !error;
-  const expandable = solution ? expandableNums(solution.steps) : [];
-  const allExpanded =
-    expandable.length > 0 && expandable.every((num) => expanded.has(num));
-  // With one step open at each level, there's no Expand all, only Collapse
-  // all once something is open.
-  const showExpandAll = onePerLevel ? expanded.size > 0 : expandable.length > 0;
-  const collapse = onePerLevel || allExpanded;
 
   return (
     <FontDataContext.Provider value={context.fontData}>
@@ -192,9 +180,9 @@ const SolverPage: React.FunctionComponent = () => {
               >
                 Problem
               </h3>
-              <MathEditor
-                readonly={false}
+              <MathInput
                 row={editorRow}
+                aria-labelledby="problem-title"
                 onChange={(state) => setInput(state.row)}
                 className={styles.editor}
                 fontSize={28}
@@ -228,15 +216,15 @@ const SolverPage: React.FunctionComponent = () => {
                 <h3 id="solution-title" className={pageStyles.kicker}>
                   Solution
                 </h3>
-                {showExpandAll && (
+                {/* Only one step is open at each level, so there's no
+                    Expand all, only Collapse all once something is open. */}
+                {expanded.size > 0 && (
                   <button
                     type="button"
-                    className={styles.expandAll}
-                    onClick={() =>
-                      setExpanded(collapse ? new Set() : new Set(expandable))
-                    }
+                    className={styles.collapseAll}
+                    onClick={() => setExpanded(new Set())}
                   >
-                    {collapse ? 'Collapse all' : 'Expand all'}
+                    Collapse all
                   </button>
                 )}
               </div>
@@ -245,7 +233,6 @@ const SolverPage: React.FunctionComponent = () => {
                 answer={answer}
                 expanded={expanded}
                 onToggle={handleToggle}
-                settings={layoutSettings}
               />
             </section>
           )}

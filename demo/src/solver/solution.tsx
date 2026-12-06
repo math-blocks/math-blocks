@@ -3,51 +3,16 @@ import classNames from 'classnames';
 
 import * as Editor from '@math-blocks/editor';
 import * as Semantic from '@math-blocks/semantic';
-import { MathRenderer } from '@math-blocks/react';
+import { FontDataContext, MathRenderer } from '@math-blocks/react';
 
+import { measureRowAxis } from './line-axis';
 import { focusedStep, printLine } from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
 import { describeStepOnSide } from './step-description';
 import styles from './solution.module.css';
 
-/**
- * Design exploration: how the All steps view lays out notes and expanded
- * steps, picked in the Layout settings panel.
- */
-export type LayoutSettings = {
-  // Wide: both sides share the space left of the notes. Compact: the math
-  // sits right next to the notes.
-  readonly columns: 'wide' | 'compact';
-  // Nested: each level of expanded steps is indented and a shade darker.
-  readonly bands: 'flat' | 'nested';
-  // What links a line to its note.
-  // Indent: the math moves right with each level, like the notes do.
-  readonly separators: 'divider' | 'none' | 'leaders' | 'indent';
-  // A hairline between lines.
-  readonly rules: 'off' | 'on';
-  // One: expanding a step collapses the other steps at its level.
-  readonly expanding: 'many' | 'one';
-  // On: lines outside the deepest expanded step are greyed out.
-  readonly focus: 'off' | 'on';
-  // What an expanded step's first row shows when it starts from the line
-  // just above it.
-  readonly repeat: 'none' | 'recalled' | 'full';
-};
-
-export const defaultLayoutSettings: LayoutSettings = {
-  columns: 'compact',
-  bands: 'nested',
-  separators: 'none',
-  rules: 'on',
-  expanding: 'one',
-  focus: 'on',
-  repeat: 'recalled',
-};
-
-const SettingsContext = React.createContext(defaultLayoutSettings);
-
-// The number of the step to focus on, whose lines aren't greyed out, or null
-// to grey out nothing.
+// The number of the step to focus on, the deepest one that's expanded: its
+// lines aren't greyed out. Null to grey out nothing.
 const FocusContext = React.createContext<string | null>(null);
 
 const relationSymbols: Partial<Record<Semantic.types.Node['type'], string>> = {
@@ -59,28 +24,83 @@ const relationSymbols: Partial<Record<Semantic.types.Node['type'], string>> = {
   [Semantic.NodeType.GreaterThanOrEquals]: '≥',
 };
 
+type LineMathProps = {
+  readonly node: Semantic.types.Node;
+  readonly recalled: boolean;
+  // The first line of a solution, which isn't a continuation of the line
+  // above, so an expression on its own isn't written as `= …`.
+  readonly first: boolean;
+};
+
+/**
+ * One row of a line, typeset as a whole so that both sides of an equation
+ * share a baseline, and placed so that its relation symbol is on the axis
+ * between the grid's first two columns.
+ *
+ * The SVG goes in the second column, pulled left by the width of the part
+ * before the axis, and a spacer as wide as that part goes in the first
+ * column. Each column is then as wide as the widest part on its side, so
+ * every line's relation symbol is on the same axis.
+ *
+ * An expression on the first line has no symbol. It's placed where the right
+ * side of an equation would start, by measuring it after an `=`.
+ */
 const LineMath = ({
   node,
   recalled,
-}: {
-  readonly node: Semantic.types.Node;
-  readonly recalled: boolean;
-}): React.ReactElement => (
-  <MathRenderer row={Editor.print(node)} fontSize={recalled ? 21 : 24} />
-);
+  first,
+}: LineMathProps): React.ReactElement => {
+  const fontData = React.useContext(FontDataContext);
+  const fontSize = recalled ? 21 : 24;
 
-const RelationSymbol = ({
-  symbol,
-  recalled,
-}: {
-  readonly symbol: string;
-  readonly recalled: boolean;
-}): React.ReactElement => (
-  <MathRenderer
-    row={Editor.builders.row([Editor.builders.char(symbol)])}
-    fontSize={recalled ? 21 : 24}
-  />
-);
+  const { row, axis } = React.useMemo(() => {
+    const symbol = relationSymbols[node.type];
+    if (symbol) {
+      const printed = Editor.print(node);
+      const anchor = printed.children.find(
+        (child) => child.type === 'char' && child.value === symbol,
+      );
+      if (anchor) {
+        return {
+          row: printed,
+          axis: measureRowAxis(printed, anchor, fontData, fontSize),
+        };
+      }
+      return { row: printed, axis: { left: 0, right: 0 } };
+    }
+
+    const expression = Editor.print(node);
+    const equals = Editor.builders.char('=');
+    const continued = Editor.builders.row([equals, ...expression.children]);
+    const continuedAxis = measureRowAxis(continued, equals, fontData, fontSize);
+    if (!first) {
+      return { row: continued, axis: continuedAxis };
+    }
+    return {
+      row: expression,
+      axis: {
+        ...continuedAxis,
+        left: continuedAxis.after - continuedAxis.right,
+      },
+    };
+  }, [node, first, fontData, fontSize]);
+
+  return (
+    <>
+      <span
+        className={styles.before}
+        style={{ width: Math.max(0, axis.left) }}
+      />
+      <span className={styles.math}>
+        <MathRenderer
+          row={row}
+          fontSize={fontSize}
+          style={{ marginLeft: -axis.left }}
+        />
+      </span>
+    </>
+  );
+};
 
 type RowProps = {
   readonly node: Semantic.types.Node;
@@ -91,8 +111,6 @@ type RowProps = {
   // above, so an expression on its own isn't written as `= …`.
   readonly first?: boolean;
   readonly note?: React.ReactNode;
-  // How deeply nested the line's step is, for indenting the math.
-  readonly depth?: number;
   // Outside the focused step, so greyed out.
   readonly dimmed?: boolean;
   // The focused step's own line, which is never grey, even when recalled.
@@ -102,65 +120,34 @@ type RowProps = {
 /**
  * A line of the solution: one row for an equation or expression, or one row
  * for each equation of a system. Equations line up on their relation
- * symbol: the left side is right-aligned and the right side left-aligned.
+ * symbol, and an expression continues the line above as `= …`.
  */
 const Line = ({
   node,
   recalled = false,
   first = false,
   note,
-  depth = 0,
   dimmed = false,
   focused = false,
 }: RowProps): React.ReactElement => {
   const rows = node.type === 'Sequence' ? [...node.args] : [node];
 
-  const lines = rows.map((row, index) => {
-    const symbol = relationSymbols[row.type];
-    const cells =
-      symbol && 'args' in row && row.args.length === 2 ? (
-        <>
-          <span className={styles.left}>
-            <LineMath node={row.args[0]} recalled={recalled} />
-          </span>
-          <span className={styles.relation}>
-            <RelationSymbol symbol={symbol} recalled={recalled} />
-          </span>
-          <span className={styles.right}>
-            <LineMath node={row.args[1]} recalled={recalled} />
-          </span>
-        </>
-      ) : (
-        <>
-          <span className={styles.left} />
-          <span className={styles.relation}>
-            {!first && !symbol && (
-              <RelationSymbol symbol="=" recalled={recalled} />
-            )}
-          </span>
-          <span className={styles.right}>
-            <LineMath node={row} recalled={recalled} />
-          </span>
-        </>
-      );
-    return (
-      <div
-        key={index}
-        className={classNames(
-          styles.row,
-          recalled && styles.recalled,
-          dimmed && styles.dimmed,
-          focused && styles.focused,
-        )}
-        data-testid="solution-line"
-        data-recalled={recalled || undefined}
-        style={{ '--depth': depth } as React.CSSProperties}
-      >
-        {cells}
-        <div className={styles.note}>{index === 0 && note}</div>
-      </div>
-    );
-  });
+  const lines = rows.map((row, index) => (
+    <div
+      key={index}
+      className={classNames(
+        styles.row,
+        recalled && styles.recalled,
+        dimmed && styles.dimmed,
+        focused && styles.focused,
+      )}
+      data-testid="solution-line"
+      data-recalled={recalled || undefined}
+    >
+      <LineMath node={row} recalled={recalled} first={first} />
+      <div className={styles.note}>{index === 0 && note}</div>
+    </div>
+  ));
 
   // The equations of a system share one note, so they hover as one.
   return rows.length > 1 ? (
@@ -225,7 +212,6 @@ const Step = ({
   expanded,
   onToggle,
 }: StepProps): React.ReactElement => {
-  const { repeat, bands } = React.useContext(SettingsContext);
   const focus = React.useContext(FocusContext);
   const dimmed =
     focus != null && view.num !== focus && !view.num.startsWith(`${focus}.`);
@@ -261,68 +247,39 @@ const Step = ({
           node={view.before}
           recalled
           note={note}
-          depth={depth}
+
           dimmed={dimmed}
         />
-        <Line node={view.after} depth={depth} dimmed={dimmed} />
+        <Line node={view.after} dimmed={dimmed} />
       </div>
     ) : (
-      <Line node={view.after} note={note} depth={depth} dimmed={dimmed} />
+      <Line node={view.after} note={note} dimmed={dimmed} />
     );
   }
 
-  // The last substep ends on the step's `after`, so it isn't shown again.
-  const header =
-    recall || repeat === 'recalled' ? (
+  // An expanded step's first row is the line it starts from, in grey, with
+  // its note. Its substeps follow on a band a shade darker than the step's
+  // own, and the last one ends on the step's `after`, so that isn't shown
+  // again.
+  return (
+    <>
       <Line
         node={view.before}
         recalled
         note={note}
-        depth={depth}
         dimmed={dimmed}
         focused={view.num === focus}
       />
-    ) : repeat === 'full' ? (
-      <Line node={view.before} note={note} depth={depth} dimmed={dimmed} />
-    ) : (
-      <div
-        className={classNames(
-          styles.row,
-          styles.header,
-          dimmed && styles.dimmed,
-        )}
-      >
-        <div className={styles.note}>{note}</div>
+      <div className={styles.band}>
+        <Steps
+          steps={view.substeps}
+          above={printLine(view.before)}
+          depth={depth + 1}
+          expanded={expanded}
+          onToggle={onToggle}
+        />
       </div>
-    );
-  const substeps = (
-    <Steps
-      steps={view.substeps}
-      above={printLine(view.before)}
-      depth={depth + 1}
-      expanded={expanded}
-      onToggle={onToggle}
-    />
-  );
-
-  // Nested shades: the step's own line stays on its level's shade, and only
-  // its substeps go on the next, darker one.
-  if (bands === 'nested') {
-    return (
-      <>
-        {header}
-        <div className={styles.band} data-depth={depth}>
-          {substeps}
-        </div>
-      </>
-    );
-  }
-
-  return (
-    <div className={styles.band} data-depth={depth}>
-      {header}
-      {substeps}
-    </div>
+    </>
   );
 };
 
@@ -379,8 +336,8 @@ const InlineMath = ({
  * A system's top-level steps, split into sections wherever a step starts
  * from a line other than the one just above it, e.g. the next equation, or
  * the expression for x to substitute back into. Each section has a coloured
- * rail and a header with the line it starts from, so its first step doesn't
- * repeat that line.
+ * rail and a header that says what it sets out to do, with the line it
+ * starts from, so its first step doesn't repeat that line.
  */
 const Sections = ({
   solution,
@@ -409,7 +366,8 @@ const Sections = ({
       {groups.map((group, index) => {
         const start = group[0].before;
         const eq = equations.indexOf(printLine(start));
-        const tag = eq >= 0 ? `E${eq + 1}` : 'Back';
+        // Picks the rail's colour.
+        const kind = eq >= 0 ? `equation-${eq + 1}` : 'substitute-back';
         const solved = solvedVariable(group);
         const substituted =
           index > 0 ? solvedVariable(groups[index - 1]) : null;
@@ -435,7 +393,7 @@ const Sections = ({
           <div
             key={group[0].num}
             className={styles.section}
-            data-tag={tag}
+            data-kind={kind}
             data-testid="solution-section"
           >
             <div className={styles.sectionHeader}>
@@ -463,7 +421,6 @@ type Props = {
   // The numbers of the steps whose substeps are showing.
   readonly expanded: ReadonlySet<string>;
   readonly onToggle: (num: string) => void;
-  readonly settings?: LayoutSettings;
 };
 
 /**
@@ -475,19 +432,12 @@ const SolutionSteps = ({
   answer,
   expanded,
   onToggle,
-  settings = defaultLayoutSettings,
 }: Props): React.ReactElement => {
-  const focus = settings.focus === 'on' ? focusedStep(expanded) : null;
+  const focus = focusedStep(expanded);
   return (
-    <SettingsContext.Provider value={settings}>
-      <FocusContext.Provider value={focus}>
-        <div
-          className={styles.solution}
-          data-columns={settings.columns}
-          data-bands={settings.bands}
-          data-separators={settings.separators}
-          data-rules={settings.rules}
-        >
+    <FocusContext.Provider value={focus}>
+      <div className={styles.container}>
+        <div className={styles.solution}>
           <Line
             node={solution.given}
             first
@@ -520,8 +470,8 @@ const SolutionSteps = ({
             <MathRenderer row={answer} fontSize={26} />
           </div>
         </div>
-      </FocusContext.Provider>
-    </SettingsContext.Provider>
+      </div>
+    </FocusContext.Provider>
   );
 };
 

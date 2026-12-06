@@ -119,40 +119,29 @@ export const buildSolution = (
   return { given, steps: buildSteps(steps, given, '') };
 };
 
-/** The numbers of every step that has substeps, for Expand all. */
-export const expandableNums = (steps: readonly StepView[]): string[] =>
-  steps.flatMap((view) =>
-    view.substeps.length > 0
-      ? [view.num, ...expandableNums(view.substeps)]
-      : [],
-  );
-
 /**
- * Expands or collapses the step `num`. With `onePerLevel`, expanding a step
- * collapses any other step at its level, along with that step's substeps,
- * so that only one step is open at each level.
+ * Expands or collapses the step `num`. Only one step is open at each level,
+ * so expanding a step collapses any other step at its level, along with that
+ * step's substeps.
  */
 export const toggleStep = (
   expanded: ReadonlySet<string>,
   num: string,
-  onePerLevel: boolean,
 ): ReadonlySet<string> => {
   const next = new Set(expanded);
   if (next.delete(num)) {
     return next;
   }
-  if (onePerLevel) {
-    const parts = num.split('.');
-    const level = parts.length - 1;
-    for (const other of expanded) {
-      const otherParts = other.split('.');
-      const sameParent =
-        otherParts.length > level &&
-        otherParts.slice(0, level).join('.') ===
-          parts.slice(0, level).join('.');
-      if (sameParent && otherParts[level] !== parts[level]) {
-        next.delete(other);
-      }
+  const parts = num.split('.');
+  const level = parts.length - 1;
+  const parent = parts.slice(0, level).join('.');
+  for (const other of expanded) {
+    const otherParts = other.split('.');
+    const sameParent =
+      otherParts.length > level &&
+      otherParts.slice(0, level).join('.') === parent;
+    if (sameParent && otherParts[level] !== parts[level]) {
+      next.delete(other);
     }
   }
   next.add(num);

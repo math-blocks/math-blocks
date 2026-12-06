@@ -17,8 +17,7 @@ import { getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
 import { FontDataContext } from '@math-blocks/react';
 
-import SolutionSteps, { defaultLayoutSettings } from '../solution';
-import type { LayoutSettings } from '../solution';
+import SolutionSteps from '../solution';
 import { buildSolution } from '../solution-lines';
 
 let fontData: FontData;
@@ -31,10 +30,8 @@ beforeAll(async () => {
 
 const SystemSolution = ({
   initialExpanded = [],
-  settings = defaultLayoutSettings,
 }: {
   readonly initialExpanded?: readonly string[];
-  readonly settings?: LayoutSettings;
 }): React.ReactElement => {
   const given = Editor.parse(Tex.parse('3x − y = 6, x + 2y = −1'));
   const result = Solver.solveProblem({
@@ -53,7 +50,6 @@ const SystemSolution = ({
         solution={buildSolution(given, result.steps)}
         answer={Editor.print(result.answer)}
         expanded={expanded}
-        settings={settings}
         onToggle={(num) =>
           setExpanded((prev) => {
             const next = new Set(prev);
@@ -116,20 +112,6 @@ describe('SolutionSteps', () => {
     expect(screen.getAllByTestId('solution-line')).toHaveLength(2 + 5);
   });
 
-  test('an expanded step with no recalled line puts its note on a line of its own', () => {
-    render(
-      <SystemSolution
-        initialExpanded={['3']}
-        settings={{ ...defaultLayoutSettings, repeat: 'none' }}
-      />,
-    );
-
-    const step3 = screen
-      .getAllByTestId('step-note')
-      .find((note) => note.textContent?.startsWith('3'));
-    expect(step3?.closest('[data-testid="solution-line"]')).toBeNull();
-  });
-
   test('an expanded step repeats the line it starts from, in grey', () => {
     render(<SystemSolution initialExpanded={['3']} />);
 
@@ -144,10 +126,10 @@ describe('SolutionSteps', () => {
     render(<SystemSolution />);
 
     const sections = screen.getAllByTestId('solution-section');
-    expect(sections.map((section) => section.dataset.tag)).toEqual([
-      'E1',
-      'E2',
-      'Back',
+    expect(sections.map((section) => section.dataset.kind)).toEqual([
+      'equation-1',
+      'equation-2',
+      'substitute-back',
     ]);
     // The math's text comes from the MathML that's read to screen readers.
     const goal = (section: HTMLElement): string | null =>
@@ -167,5 +149,29 @@ describe('SolutionSteps', () => {
         .queryAllByTestId('solution-line')
         .filter((line) => line.hasAttribute('data-recalled')),
     ).toHaveLength(0);
+  });
+
+  test('typesets each equation as one SVG, so both sides share a baseline', () => {
+    // The right side is much taller above its baseline than below it.
+    const given = Editor.parse(Tex.parse('x=2+\\frac{\\frac{−9}{7}}{3}'));
+    render(
+      <FontDataContext.Provider value={fontData}>
+        <SolutionSteps
+          solution={{ given, steps: [] }}
+          answer={Editor.print(given)}
+          expanded={new Set()}
+          onToggle={() => {}}
+        />
+      </FontDataContext.Provider>,
+    );
+
+    const [line] = screen.getAllByTestId('solution-line');
+    const svgs = line.querySelectorAll('svg');
+    expect(svgs).toHaveLength(1);
+    // The SVG is pulled left across the axis by the width of `x` and half
+    // the `=`, and a spacer in the first column makes room for it.
+    const spacer = line.firstElementChild as HTMLElement;
+    expect(parseFloat(spacer.style.width)).toBeGreaterThan(0);
+    expect(svgs[0].style.marginLeft).toBe(`-${spacer.style.width}`);
   });
 });
