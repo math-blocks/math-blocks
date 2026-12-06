@@ -33,9 +33,6 @@ type Node = Semantic.types.Node;
 // The cap on retrying the rules at one node.
 const INNER_CAP = 10;
 
-const key = treeKey;
-const replace = replaceNode;
-
 /** Returns a description of each problem with `simplify(node)`. */
 const problems = (
   node: Node,
@@ -57,7 +54,10 @@ const problems = (
   const substeps: readonly DraftStep[] = step.substeps;
   let run = 1;
   for (let i = 1; i < substeps.length; i++) {
-    run = key(substeps[i].before) === key(substeps[i - 1].after) ? run + 1 : 1;
+    run =
+      treeKey(substeps[i].before) === treeKey(substeps[i - 1].after)
+        ? run + 1
+        : 1;
     if (run === INNER_CAP) {
       found.push(
         `rewrote the same node ${INNER_CAP} times in a row, ending with ${substeps[i].kind}: ${printForFailure(substeps[i].before)} -> ${printForFailure(substeps[i].after)}`,
@@ -66,10 +66,10 @@ const problems = (
     }
   }
 
-  const seen = new Map<string, number>([[key(node), 0]]);
+  const seen = new Map<string, number>([[treeKey(node), 0]]);
   let current = node;
   for (const [i, substep] of substeps.entries()) {
-    const next = replace(current, substep);
+    const next = replaceNode(current, substep);
     if (!next) {
       found.push(
         `step ${i + 1} (${substep.kind}) rewrites ${printForFailure(substep.before)}, which isn't in ${printForFailure(current)}`,
@@ -77,7 +77,7 @@ const problems = (
       break;
     }
     current = next;
-    const k = key(current);
+    const k = treeKey(current);
     const first = seen.get(k);
     if (first !== undefined) {
       found.push(
@@ -130,12 +130,17 @@ test('simplify finishes without hitting a cap or repeating itself', () => {
   }
 
   const found = new Map<string, string[]>();
+  // Cases that finished with no problems.  A case that threw isn't one, so a
+  // known case that starts throwing isn't mistaken for a fixed one.
+  const passed = new Set<string>();
   const unexpectedErrors: string[] = [];
   for (const { label, node } of cases) {
     try {
       const p = problems(node);
       if (p.length > 0) {
         found.set(label, p);
+      } else {
+        passed.add(label);
       }
     } catch (e) {
       if (!KNOWN_ERRORS.some((re) => re.test(String(e)))) {
@@ -150,11 +155,7 @@ test('simplify finishes without hitting a cap or repeating itself', () => {
       .map(([label, p]) => `${label}\n  ${p.join('\n  ')}`),
   ).toEqual([]);
   expect(unexpectedErrors).toEqual([]);
-  expect(
-    [...KNOWN].filter(
-      (label) => cases.some((c) => c.label === label) && !found.has(label),
-    ),
-  ).toEqual([]);
+  expect([...KNOWN].filter((label) => passed.has(label))).toEqual([]);
 });
 
 describe('the checks', () => {
@@ -163,7 +164,7 @@ describe('the checks', () => {
   const fake =
     (done: Node, ...afters: Node[]) =>
     (node: Node): DraftStep | void => {
-      if (key(node) === key(done)) {
+      if (treeKey(node) === treeKey(done)) {
         return undefined;
       }
       let before = node;
