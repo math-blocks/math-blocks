@@ -26,6 +26,9 @@ export type ActiveStep = {
     source: ActivationSource,
   ) => void;
   readonly deactivate: (view: StepView, source: ActivationSource) => void;
+  // Clears a source's step, whichever it is, e.g. a tapped step when the
+  // Step by step view moves on.
+  readonly clear: (source: ActivationSource) => void;
 };
 
 export const ActiveStepContext = React.createContext<ActiveStep>({
@@ -33,6 +36,7 @@ export const ActiveStepContext = React.createContext<ActiveStep>({
   recalls: false,
   activate: () => {},
   deactivate: () => {},
+  clear: () => {},
 });
 
 // Hovering shows a step's colours while the pointer is over it. A tap, which
@@ -83,6 +87,13 @@ export const useActiveStep = (): ActiveStep => {
       ),
     [],
   );
+  const clear = React.useCallback<ActiveStep['clear']>(
+    (source) =>
+      setSlots((current) =>
+        current[source] ? { ...current, [source]: undefined } : current,
+      ),
+    [],
+  );
   return React.useMemo<ActiveStep>(() => {
     const slot = slots.pointer ?? slots.focus ?? slots.reveal;
     return {
@@ -90,6 +101,7 @@ export const useActiveStep = (): ActiveStep => {
       recalls: slot?.recalls ?? false,
       activate,
       deactivate,
+      clear,
     };
-  }, [slots, activate, deactivate]);
+  }, [slots, activate, deactivate, clear]);
 };

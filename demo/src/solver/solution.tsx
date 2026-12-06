@@ -698,6 +698,14 @@ const SolutionSteps = ({
     () => ({ ...base, activate }),
     [base, activate],
   );
+  // A tapped step keeps its colours until another is tapped, and a hidden
+  // step never gets a pointer leave, so when the Step by step view moves
+  // on, clear the pointer's step and show the current step's colours.
+  const { clear } = base;
+  const position = reveal?.position;
+  React.useEffect(() => {
+    clear('pointer');
+  }, [position, clear]);
   // The given problem is the line the first step starts from, so it fades
   // once the view has moved past that step.
   const givenFaded = reveal

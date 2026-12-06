@@ -123,6 +123,32 @@ describe('Step by step', () => {
     }
   });
 
+  test('moving on shows the new current step’s colours, even after another step was tapped', () => {
+    renderSystem();
+    fireEvent.click(mode('Step by step'));
+    fireEvent.click(button('Next step'));
+    fireEvent.click(button('Next step'));
+
+    // Tapping an earlier step shows its colours instead of the current
+    // step's.
+    const step2 = screen
+      .getAllByTestId('step-note')
+      .find((note) => note.dataset.num === '2')
+      ?.closest('[data-testid="solution-line"]');
+    fireEvent.click(step2!);
+    expect(step2).toHaveAttribute('data-linked');
+
+    fireEvent.click(button('Next step'));
+
+    const linked = screen
+      .getAllByTestId('solution-line')
+      .filter((line) => line.hasAttribute('data-linked'));
+    expect(linked.length).toBeGreaterThan(0);
+    for (const line of linked) {
+      expect(screen.getByTestId('current-step')).toContainElement(line);
+    }
+  });
+
   test("expanding the current step walks its substeps, and can skip to the step's end", () => {
     renderSystem();
     fireEvent.click(mode('Step by step'));
