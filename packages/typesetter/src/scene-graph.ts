@@ -268,6 +268,11 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   // regions side-by-side without them being merged into one.
   type CancelRegion = {
     id: number;
+    // The strike is drawn in the colour of the nodes it crosses when they all
+    // have the same one, as `\\textcolor{red}{\\cancel{x}}` strikes in red in
+    // TeX. When their colours differ, it's drawn in the default colour.
+    color: string | undefined;
+    mixedColors: boolean;
     xMin: number;
     yMin: number;
     xMax: number;
@@ -275,6 +280,11 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   };
 
   let cancelRegion: CancelRegion | null = null;
+
+  const cancelStyle = (region: CancelRegion): Line['style'] =>
+    region.color !== undefined && !region.mixedColors
+      ? { stroke: region.color }
+      : {};
 
   const sections = [];
   if (box.content.type === 'static') {
@@ -362,7 +372,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
           x2: cancelRegion.xMax,
           y2: cancelRegion.yMin,
           thickness: cancelThickness,
-          style: {},
+          style: cancelStyle(cancelRegion),
         });
         cancelRegion = null;
       }
@@ -379,6 +389,8 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
         if (!cancelRegion) {
           cancelRegion = {
             id: node.style.cancel,
+            color: node.style.color,
+            mixedColors: false,
             xMin: pen.x,
             xMax: pen.x,
             yMin,
@@ -387,6 +399,9 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
         } else {
           cancelRegion.yMin = Math.min(cancelRegion.yMin, yMin);
           cancelRegion.yMax = Math.max(cancelRegion.yMax, yMax);
+          if (node.style.color !== cancelRegion.color) {
+            cancelRegion.mixedColors = true;
+          }
         }
       }
 
@@ -607,7 +622,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
       x2: lastCancelRegion.xMax,
       y2: lastCancelRegion.yMin,
       thickness: cancelThickness,
-      style: {},
+      style: cancelStyle(lastCancelRegion),
     });
     cancelRegion = null;
   }
