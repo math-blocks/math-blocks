@@ -15,6 +15,7 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.CollectLikeTerms:
     case StepKind.SubtractionIsAddingInverse:
     case StepKind.ReorderLikeTerms:
+    case StepKind.WriteCoefficients:
     case StepKind.FactorVariablePartOfLikeTerms:
     case StepKind.ComputeNewCoefficients:
     case StepKind.SimplifyTerms:
