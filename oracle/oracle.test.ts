@@ -89,9 +89,14 @@ const KNOWN_ERRORS: readonly RegExp[] = [
   // TODO(#1265): factoring a quadratic such as `2x^2 + 10x + 6` throws.
   /Parameters must be integer/,
   // TODO(#1266): factoring writes repeating decimals such as `1.(6)`, which
-  // `toSympy` rejects.  #1252 is the same bug when distributing a fraction.
+  // `toSympy` rejects.  Distributing a fraction writes them too.
   /malformed number/,
 ];
+
+const SEEDS = seeds({ runs: 300 });
+// A problem takes about 0.1 s on CI.  Allow 2 s each, and at least 10 minutes,
+// so that a large `FUZZ_RUNS` doesn't hit the timeout.
+const TIMEOUT = Math.max(600_000, SEEDS.length * 2_000);
 
 /** Asks SymPy each distinct query once. */
 class Oracle {
@@ -257,7 +262,7 @@ test('the solver and checkStep agree with SymPy', async () => {
     }
   };
 
-  for (const seed of seeds({ runs: 300 })) {
+  for (const seed of SEEDS) {
     const p = problem(seed);
     const solution = attempt(`${p.label}: solveProblem`, () => solve(p));
     if (!solution) {
@@ -454,4 +459,4 @@ test('the solver and checkStep agree with SymPy', async () => {
     (_, i) => known[i].wrong === 0 && known[i].agree > 0,
   ).map((k) => k.reason);
   expect(fixed).toEqual([]);
-}, 600_000);
+}, TIMEOUT);
