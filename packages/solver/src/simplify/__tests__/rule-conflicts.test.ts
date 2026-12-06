@@ -205,8 +205,8 @@ const KNOWN_WRONG: ReadonlySet<string> = new Set([
   // TODO(#1280): reduce-fraction flips the sign when a factor of the
   // numerator is negative.
   'reduce-fraction / divide-powers',
-  // divide-powers drops the factors of the denominator whose base isn't in
-  // the numerator, e.g. `2/(2*3) -> 2^0` loses the 3.
+  // TODO(#1297): divide-powers drops the factors of the denominator whose
+  // base isn't in the numerator, e.g. `2/(2*3) -> 2^0` loses the 3.
   'eval-div / divide-powers',
 ]);
 
