@@ -4,6 +4,7 @@ import classNames from 'classnames';
 import * as Editor from '@math-blocks/editor';
 import * as Semantic from '@math-blocks/semantic';
 import { FontDataContext, MathRenderer } from '@math-blocks/react';
+import * as Solver from '@math-blocks/solver';
 
 import { measureRowAxis } from './line-axis';
 import { colourNodes, focusedStep, printLine } from './solution-lines';
@@ -383,18 +384,6 @@ const Steps = ({
   </>
 );
 
-// The variable a section solves for: the left side of its last line, when
-// that's a variable on its own, e.g. `x` in `x = 2 + y/3`.
-const solvedVariable = (
-  group: readonly StepView[],
-): Semantic.types.Identifier | null => {
-  const last = group[group.length - 1].after;
-  if (last.type === 'Equals' && last.args[0].type === 'Identifier') {
-    return last.args[0];
-  }
-  return null;
-};
-
 const InlineMath = ({
   node,
 }: {
@@ -406,11 +395,54 @@ const InlineMath = ({
 );
 
 /**
- * A system's top-level steps, split into sections wherever a step starts
- * from a line other than the one just above it, e.g. the next equation, or
- * the expression for x to substitute back into. Each section has a coloured
- * rail and a header that says what it sets out to do, with the line it
- * starts from, so its first step doesn't repeat that line.
+ * What a section sets out to do, e.g. "Solve 3x − y = 6 for x", from the
+ * section the solver gives its first step.
+ */
+const SectionGoal = ({
+  view,
+}: {
+  readonly view: StepView;
+}): React.ReactElement | null => {
+  const { section, before } = view;
+  switch (section?.kind) {
+    case Solver.SectionKind.SolveFor:
+      return (
+        <>
+          Solve <InlineMath node={before} /> for{' '}
+          <InlineMath node={section.variable} />
+        </>
+      );
+    case Solver.SectionKind.SubstituteBack:
+      return (
+        <>
+          Substitute <InlineMath node={section.variable} /> back into{' '}
+          <InlineMath node={before} />
+        </>
+      );
+    case Solver.SectionKind.Factor:
+      // The step factors one side, e.g. x^2 + 5x + 6, not the whole line.
+      return (
+        <>
+          Factor <InlineMath node={view.step.before} />
+        </>
+      );
+    case Solver.SectionKind.SplitIntoCases:
+      return (
+        <>
+          Split <InlineMath node={before} /> into cases
+        </>
+      );
+    default:
+      return null;
+  }
+};
+
+/**
+ * The top-level steps, split into the sections the solver marks, e.g. one
+ * for each equation of a system and one for substituting back. Each section
+ * has a coloured rail and a header that says what it sets out to do, with
+ * the line it starts from, so its first step doesn't repeat that line. Steps
+ * before the first section, if any, come first without a header.
  */
 const Sections = ({
   solution,
@@ -421,66 +453,52 @@ const Sections = ({
   readonly expanded: ReadonlySet<string>;
   readonly onToggle: (num: string) => void;
 }): React.ReactElement => {
-  const equations =
-    solution.given.type === 'Sequence'
-      ? solution.given.args.map((eq) => printLine(eq))
-      : [];
   const groups: StepView[][] = [];
-  solution.steps.forEach((view, index) => {
-    const prev = solution.steps[index - 1];
-    if (!prev || printLine(view.before) !== printLine(prev.after)) {
+  for (const view of solution.steps) {
+    if (view.section || groups.length === 0) {
       groups.push([view]);
     } else {
       groups[groups.length - 1].push(view);
     }
-  });
+  }
+  // The rails take turns through three colours, except substituting back,
+  // which has its own.
+  let colour = 0;
   return (
     <>
-      {groups.map((group, index) => {
-        const start = group[0].before;
-        const eq = equations.indexOf(printLine(start));
-        // Picks the rail's colour.
-        const kind = eq >= 0 ? `equation-${eq + 1}` : 'substitute-back';
-        const solved = solvedVariable(group);
-        const substituted =
-          index > 0 ? solvedVariable(groups[index - 1]) : null;
-        // What the section sets out to do, e.g. "Solve 3x − y = 6 for x",
-        // or "Substitute y back into x = 2 + y/3".
-        const goal =
-          eq < 0 && substituted ? (
-            <>
-              Substitute <InlineMath node={substituted} /> back into{' '}
-              <InlineMath node={start} />
-            </>
-          ) : solved ? (
-            <>
-              Solve <InlineMath node={start} /> for <InlineMath node={solved} />
-            </>
-          ) : (
-            <>
-              {eq < 0 ? 'Substitute back into' : 'Solve'}{' '}
-              <InlineMath node={start} />
-            </>
-          );
+      {groups.map((group) => {
+        const [first] = group;
+        const steps = (above: Semantic.types.Node): React.ReactElement => (
+          <Steps
+            key={first.num}
+            steps={group}
+            above={printLine(above)}
+            depth={0}
+            expanded={expanded}
+            onToggle={onToggle}
+          />
+        );
+        if (!first.section) {
+          return steps(solution.given);
+        }
+        const back = first.section.kind === Solver.SectionKind.SubstituteBack;
+        if (!back) {
+          colour = (colour % 3) + 1;
+        }
         return (
           <div
-            key={group[0].num}
+            key={first.num}
             className={styles.section}
-            data-kind={kind}
+            data-kind={first.section.kind}
+            data-colour={back ? 'back' : colour}
             data-testid="solution-section"
           >
             <div className={styles.sectionHeader}>
               <span className={styles.sectionGoal} data-testid="section-goal">
-                {goal}
+                <SectionGoal view={first} />
               </span>
             </div>
-            <Steps
-              steps={group}
-              above={printLine(start)}
-              depth={0}
-              expanded={expanded}
-              onToggle={onToggle}
-            />
+            {steps(first.before)}
           </div>
         );
       })}
@@ -534,7 +552,7 @@ const SolutionSteps = ({
               dimmed={focus != null}
             />
             <div className={styles.divider} />
-            {solution.given.type === 'Sequence' ? (
+            {solution.steps.some((view) => view.section) ? (
               <Sections
                 solution={solution}
                 expanded={expanded}
