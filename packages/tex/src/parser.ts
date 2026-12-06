@@ -372,11 +372,12 @@ class Parser {
         if (name === 'right') {
           throw new Error('unexpected right delimiter');
         }
-        // `\{` and `\}` are literal braces, e.g. for sets.
-        if (name === '' && (this.peek() === '{' || this.peek() === '}')) {
-          const brace = this.peek();
-          this.consume(); // brace
-          return builders.char(brace);
+        // `\{` and `\}` are literal braces, e.g. for sets, and `\&`, `\%`,
+        // `\#` and `\$` are those chars.
+        if (name === '' && ESCAPED_CHARS.includes(this.peek())) {
+          const char = this.peek();
+          this.consume(); // char
+          return builders.char(char);
         }
         throw new Error(`unknown command: ${name}`);
     }
@@ -488,6 +489,9 @@ class Parser {
     return [builders.row(nodes), undefined];
   }
 }
+
+// The chars that are written with a backslash before them, e.g. `\&`.
+const ESCAPED_CHARS = ['{', '}', '&', '%', '#', '$'];
 
 // The double-struck chars that `\\mathbb` gives for each letter.
 const DOUBLE_STRUCK: Record<string, string> = {

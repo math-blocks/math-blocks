@@ -84,6 +84,9 @@ for (const [name, value] of Object.entries(macros)) {
   }
 }
 
+// Chars that TeX reads as something else unless they're escaped.
+const ESCAPED = ['{', '}', '&', '%', '#', '$'];
+
 // Maps each char to the name of the command that prints it.  When a char has
 // several names in `macros`, the last one wins.
 const invertedMacros: Record<string, string> = {};
@@ -156,7 +159,9 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         if (node.value === '\u00b7') {
           return '*';
         }
-        if (node.value === '{' || node.value === '}') {
+        // Chars that are special in TeX are escaped, e.g. `&` would split a
+        // matrix cell, and `%` would start a comment.
+        if (ESCAPED.includes(node.value)) {
           return `\\${node.value}`;
         }
         if (node.value in PRINT_AS) {

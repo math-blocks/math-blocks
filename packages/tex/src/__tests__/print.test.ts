@@ -572,3 +572,29 @@ describe('function names', () => {
     );
   });
 });
+
+describe('special chars', () => {
+  test.each(['&', '%', '#', '$', '{', '}'])(
+    '%s is escaped and parses back',
+    (value) => {
+      const node = builders.row([
+        builders.char('5'),
+        builders.char(value),
+        builders.char('x'),
+      ]);
+      const tex = print(node);
+
+      expect(tex).toBe(`5\\${value}x`);
+      expect(strip(parse(tex))).toEqual(strip(node));
+    },
+  );
+
+  test('& in a matrix cell stays in that cell', () => {
+    const { char, row, matrix } = builders;
+    const node = matrix([row([char('&')]), row([char('b')])], 2, 1);
+    const tex = print(row([node]));
+
+    expect(tex).toBe('\\begin{matrix}\\&&b\\end{matrix}');
+    expect(strip(parse(tex))).toEqual(strip(row([node])));
+  });
+});
