@@ -4,9 +4,32 @@ import { UnreachableCaseError } from '@math-blocks/core';
 import { macros } from './macros';
 import { MATRIX_ENVIRONMENTS } from './matrix-environments';
 
+// Greek letters that look like Latin ones.  LaTeX has no command for them,
+// e.g. no `\Alpha`, so they're printed as they are.
+const NO_COMMAND = new Set([
+  'Alpha',
+  'Beta',
+  'Epsilon',
+  'Zeta',
+  'Eta',
+  'Iota',
+  'Kappa',
+  'Mu',
+  'Nu',
+  'Omicron',
+  'Rho',
+  'Tau',
+  'Chi',
+  'omicron',
+]);
+
+// Maps each char to the name of the command that prints it.  When a char has
+// several names in `macros`, the last one wins.
 const invertedMacros: Record<string, string> = {};
 for (const [key, value] of Object.entries(macros)) {
-  invertedMacros[value.toLowerCase()] = key;
+  if (!NO_COMMAND.has(key)) {
+    invertedMacros[value] = key;
+  }
 }
 
 /**

@@ -431,3 +431,37 @@ describe('delimiters', () => {
     expect(strip(parse(tex))).toEqual(strip(node));
   });
 });
+
+describe('greek letters', () => {
+  test.each([
+    ['Γ', '\\Gamma'],
+    ['Δ', '\\Delta'],
+    ['Ω', '\\Omega'],
+    ['γ', '\\gamma'],
+    ['δ', '\\delta'],
+  ])('%s prints as %s and parses back', (value, expected) => {
+    const node = builders.row([builders.char(value)]);
+    const tex = print(node);
+
+    expect(tex).toBe(expected);
+    expect(strip(parse(tex))).toEqual(strip(node));
+  });
+
+  // LaTeX has no `\Alpha` or `\omicron`, since they look like Latin letters.
+  test.each(['Α', 'Κ', 'Ο', 'ο'])(
+    '%s has no command, so it prints as it is',
+    (value) => {
+      const node = builders.row([builders.char(value)]);
+      const tex = print(node);
+
+      expect(tex).toBe(value);
+      expect(strip(parse(tex))).toEqual(strip(node));
+    },
+  );
+
+  test('an uppercase letter before a letter is separated from it', () => {
+    expect(print(builders.row([builders.char('Γ'), builders.char('x')]))).toBe(
+      '\\Gamma x',
+    );
+  });
+});
