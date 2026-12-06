@@ -26,6 +26,10 @@ export type Rng = () => number;
  * The mulberry32 PRNG.  A plain linear congruential generator isn't good
  * enough here: its low bits cycle quickly, which skews choices such as
  * "leaf or operator" when they're taken modulo a small number.
+ *
+ * @param seed Any integer.  The same seed always gives the same sequence.
+ * @returns A function that returns the next number in [0, 1) each time it's
+ *   called.
  */
 export const mulberry32 = (seed: number): Rng => {
   let a = seed >>> 0;
@@ -38,10 +42,20 @@ export const mulberry32 = (seed: number): Rng => {
   };
 };
 
-/** An integer in [min, max]. */
+/**
+ * @param rng The random number generator to draw from.
+ * @param min The smallest integer to return.
+ * @param max The largest integer to return.
+ * @returns A random integer from `min` to `max`, both included.
+ */
 export const randomInt = (rng: Rng, min: number, max: number): number =>
   min + Math.floor(rng() * (max - min + 1));
 
+/**
+ * @param rng The random number generator to draw from.
+ * @param items The items to pick from.  There must be at least one.
+ * @returns One of `items`, each equally likely.
+ */
 export const pick = <T>(rng: Rng, items: readonly T[]): T =>
   items[Math.floor(rng() * items.length)];
 
@@ -235,8 +249,15 @@ const expression = (
 const asParsed = (node: Node): Node => parse(print(node));
 
 /**
- * Returns the random expression for `seed`.  The same seed and options always
- * give the same expression (apart from node ids).
+ * Makes a random expression.  The same seed and options always give the same
+ * expression (apart from node ids).
+ *
+ * @param seed Picks the expression.
+ * @param options Limits on size, numbers and operators.  Any left out take
+ *   their defaults: variables `x` and `y`, depth 4, 30 nodes, integers up to
+ *   12, exponents up to 3, and every operator.
+ * @returns The expression, shaped as the parser would give it.
+ * @throws Error when `div` is allowed and `maxInt` is less than 2.
  */
 export const randomExpression = (
   seed: number,
@@ -283,9 +304,14 @@ const envNumber = (name: string): number | undefined => {
 };
 
 /**
- * The seeds `forEachRandomExpression` uses: `runs` consecutive seeds starting
- * at `seed`.  Set `FUZZ_SEED` to start somewhere else, and `FUZZ_RUNS` to
- * check more (or fewer) cases, e.g. `FUZZ_RUNS=100000 pnpm vitest run ...`.
+ * The seeds `forEachRandomExpression` uses.  Set `FUZZ_SEED` to start
+ * somewhere else, and `FUZZ_RUNS` to check more (or fewer) cases, e.g.
+ * `FUZZ_RUNS=100000 pnpm vitest run ...`.
+ *
+ * @param options `runs` (default 500) and `seed` (default 1).  The
+ *   environment variables override them.
+ * @returns `runs` consecutive seeds, starting at `seed`.
+ * @throws Error when `FUZZ_SEED` or `FUZZ_RUNS` isn't a whole number.
  */
 export const seeds = ({ runs = 500, seed = 1 }: RunOptions = {}): number[] => {
   const first = envNumber('FUZZ_SEED') ?? seed;
@@ -294,8 +320,9 @@ export const seeds = ({ runs = 500, seed = 1 }: RunOptions = {}): number[] => {
 };
 
 /**
- * Prints `node` for a failure message, falling back to JSON if the printer
- * can't handle it.
+ * @param node The expression to print.
+ * @returns `node` as LaTeX for a failure message, or as JSON if the printer
+ *   can't handle it.
  */
 export const printForFailure = (node: Node): string => {
   try {
@@ -309,6 +336,11 @@ export const printForFailure = (node: Node): string => {
  * Calls `check` with a random expression for each seed from `seeds(options)`.
  * If `check` throws, rethrows with the seed and the printed expression, so
  * that the case can be re-created with `randomExpression(seed, options)`.
+ *
+ * @param options Which seeds to use, as for `seeds`, and the options for
+ *   `randomExpression`.
+ * @param check Gets each expression and its seed, and throws if the
+ *   expression fails.
  */
 export const forEachRandomExpression = (
   options: RunOptions,
