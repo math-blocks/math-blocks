@@ -1,6 +1,6 @@
 import { builders, types } from '@math-blocks/semantic';
 
-import { cloneNode } from '../links';
+import { cloneNode } from '../node-utils';
 import { StepKind, type DraftStep, type NodeLink } from '../types';
 import { factor } from '../factor/factor';
 import { solveLinear } from '../solve-linear/solve-linear';
