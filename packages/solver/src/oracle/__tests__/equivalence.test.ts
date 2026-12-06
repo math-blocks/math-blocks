@@ -78,6 +78,9 @@ describe('areEquivalent', () => {
     ['\\frac{x}{0}', '\\frac{2x}{0}'],
     // A non-integer exponent is undefined at every point.
     ['x^{\\frac{1}{2}}', 'x'],
+    // The values agree at integer x, but the domain of a variable exponent
+    // isn't supported.
+    ['2^x', '2^x'],
   ])('%s vs %s is unknown', (a, b) => {
     expect(areEquivalent(parse(a), parse(b))).toBe('unknown');
   });
