@@ -19,6 +19,18 @@ export type Context = {
 };
 
 /**
+ * What a rule is for:
+ *
+ * - 'simplify': makes the expression simpler, e.g. `x + 0 -> x` or
+ *   `2 \cdot 3 -> 6`.  It never makes the expression bigger by `weight`
+ *   (see `weight.ts`).  A property test checks this on random expressions.
+ * - 'expand': makes the expression bigger on purpose, so that a later rule
+ *   can simplify it, e.g. `2(x + 1) -> 2x + 2`.
+ * - 'transform': neither, e.g. rewriting an expression in another form.
+ */
+export type RulePurpose = 'simplify' | 'expand' | 'transform';
+
+/**
  * A named local rewrite.
  *
  * A rule looks only at the node it is given (and, through `context.path`, at
@@ -30,6 +42,9 @@ export type Context = {
 export type Rule = {
   /** Stable identifier, e.g. 'drop-add-identity'. */
   readonly id: string;
+
+  /** What the rule is for.  See `RulePurpose`. */
+  readonly purpose: RulePurpose;
 
   /**
    * Every way this rule can rewrite `node`, most preferred first. Yielding
