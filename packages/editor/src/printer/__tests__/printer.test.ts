@@ -807,6 +807,16 @@ describe('print an ellipsis', () => {
     ]);
   });
 
+  test('after a minus sign in a sum, as centred dots', () => {
+    const sum = b.add([b.number('1'), b.neg(b.ellipsis(), true)]);
+    expect(values(print(sum))).toEqual(['1', '\u2212', '⋯']);
+  });
+
+  test('negated in a list, as low dots', () => {
+    const list = b.sequence([b.number('1'), b.neg(b.ellipsis())]);
+    expect(values(print(list))).toContain('…');
+  });
+
   test('in a list, as low dots', () => {
     const list = b.sequence([b.number('1'), b.ellipsis(), b.identifier('n')]);
     expect(values(print(list))).toContain('…');

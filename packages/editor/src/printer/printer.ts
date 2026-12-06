@@ -202,6 +202,7 @@ export const print = (
         if (
           expr.arg.type === Semantic.NodeType.Number ||
           expr.arg.type === Semantic.NodeType.Identifier ||
+          expr.arg.type === Semantic.NodeType.Ellipsis ||
           expr.arg.type === Semantic.NodeType.Div ||
           (expr.arg.type === Semantic.NodeType.Neg && !expr.arg.subtraction) ||
           (expr.arg.type === Semantic.NodeType.Mul && expr.arg.implicit) ||
@@ -282,8 +283,12 @@ export const print = (
       case Semantic.NodeType.Ellipsis: {
         // Like amsmath's `\dots`: centred dots between binary operators and
         // relations, e.g. `1 + 2 + \cdots + n` and `a_1 a_2 \cdots a_n`, and
-        // low dots anywhere else, e.g. in the list `1, 2, \ldots, n`.
-        const parent = ancestors[ancestors.length - 2];
+        // low dots anywhere else, e.g. in the list `1, 2, \ldots, n`. A
+        // minus sign doesn't count as a parent, so `1 - \cdots` has centred
+        // dots too.
+        const parent = ancestors
+          .slice(0, -1)
+          .findLast((type) => type !== Semantic.NodeType.Neg);
         result = makeChar(
           parent !== undefined && CENTERED_DOTS_PARENTS.includes(parent)
             ? '\u22ef'
