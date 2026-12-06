@@ -110,12 +110,18 @@ const distMulRight = (
       before.id = node.id;
 
       // Finally, multiply each term in `before` by its own copy of the
-      // factor, so that no two nodes in the result share an id.
+      // factor, so that no two nodes in the result share an id.  Each term
+      // keeps its id, and is linked to itself so that it gets a colour of its
+      // own, like the factor's copies.
       const links: NodeLink[] = [];
       const newNode = Semantic.builders.add(
-        terms.map((term) =>
-          Semantic.builders.mul([cloneNode(node.args[0], links), term], true),
-        ),
+        terms.map((term) => {
+          links.push([term.id, term.id]);
+          return Semantic.builders.mul(
+            [cloneNode(node.args[0], links), term],
+            true,
+          );
+        }),
       ) as Semantic.types.Add;
 
       // TODO: return new steps instead of mutating
@@ -176,12 +182,18 @@ const distMulLeft = (
       before.id = node.id;
 
       // Finally, multiply each term in `before` by its own copy of the
-      // factor, so that no two nodes in the result share an id.
+      // factor, so that no two nodes in the result share an id.  Each term
+      // keeps its id, and is linked to itself so that it gets a colour of its
+      // own, like the factor's copies.
       const links: NodeLink[] = [];
       const newNode = Semantic.builders.add(
-        terms.map((term) =>
-          Semantic.builders.mul([term, cloneNode(node.args[1], links)], true),
-        ),
+        terms.map((term) => {
+          links.push([term.id, term.id]);
+          return Semantic.builders.mul(
+            [term, cloneNode(node.args[1], links)],
+            true,
+          );
+        }),
       ) as Semantic.types.Add;
 
       // TODO: return new steps instead of mutating
