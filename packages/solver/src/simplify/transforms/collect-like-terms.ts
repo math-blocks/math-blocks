@@ -192,8 +192,8 @@ const addNumbers = (node: types.Add, substeps: DraftStep[]): types.Node => {
 
   const firstIndex = node.args.indexOf(numbers[0]);
   const first = firstIndex === 0;
-  const coeffs = numbers.map((term, index) =>
-    getSignedCoeff(term, index === 0),
+  const coeffs = numbers.map(
+    (term, index) => getSignedCoeff(term, index === 0).signed,
   );
   const prefix = node.args.slice(0, firstIndex);
   const suffix = node.args.slice(firstIndex + numbers.length);
@@ -294,14 +294,17 @@ const writeCoeffs = (node: types.Add, substeps: DraftStep[]): types.Add => {
  * The coefficient of a term as it appears in a sum of coefficients, keeping
  * the term's sign, e.g. `- 3` for `- 3x`.  The first coefficient in the sum
  * can't be a subtraction, so a subtraction there becomes a negative.
+ * `copy` makes the coefficient that goes in the sum, e.g. a fresh copy of it.
  */
-const getSignedCoeff = (term: types.Node, first: boolean): types.Node => {
+const getSignedCoeff = (
+  term: types.Node,
+  first: boolean,
+  copy: (coeff: types.Node) => types.Node = (coeff) => coeff,
+): { readonly coeff: types.Node; readonly signed: types.Node } => {
   const { sign, abs } = splitSign(term);
   const coeff = util.isNumber(abs) ? abs : getCoeff(abs);
-  if (sign === 'sub' && first) {
-    return withSign('neg', coeff);
-  }
-  return withSign(sign, coeff);
+  const signed = withSign(sign === 'sub' && first ? 'neg' : sign, copy(coeff));
+  return { coeff, signed };
 };
 
 /**
@@ -317,8 +320,9 @@ const groupTerms = (node: types.Add, substeps: DraftStep[]): types.Node => {
   // Each term's coefficient is linked to its place in the sum of
   // coefficients, so that each coefficient can be followed on its own.  The
   // term itself isn't linked, even for its sign, since a link around the
-  // whole term would join its variable part to the coefficient's group.  The variable parts of the terms
-  // are all linked to the one variable part they're factored into.
+  // whole term would join its variable part to the coefficient's group.  The
+  // variable parts of the terms are all linked to the one variable part
+  // they're factored into.
   const links: NodeLink[] = [];
   for (const [key, values] of groups.entries()) {
     if (key === null || values.length === 1) {
@@ -330,12 +334,10 @@ const groupTerms = (node: types.Add, substeps: DraftStep[]): types.Node => {
       .getFactors(key)
       .map((factor) => cloneNode(factor, []));
     const coeffs = values.map((value, index) => {
-      const { sign, abs } = splitSign(value);
-      const coeff = util.isNumber(abs) ? abs : getCoeff(abs);
-      const signed = withSign(
-        sign === 'sub' && index === 0 ? 'neg' : sign,
-        cloneNode(coeff, []),
+      const { coeff, signed } = getSignedCoeff(value, index === 0, (c) =>
+        cloneNode(c, []),
       );
+      const { abs } = splitSign(value);
       const valueIds = new Set(getNodes(value).map((node) => node.id));
       if (valueIds.has(coeff.id)) {
         links.push([coeff.id, signed.id]);
