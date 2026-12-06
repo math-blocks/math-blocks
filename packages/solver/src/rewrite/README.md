@@ -18,8 +18,9 @@ A strategy only sees the node it's applied to, so its results are that node
 rewritten, not the top-level expression. When a traversal combinator applies a
 strategy at a subterm, it rebuilds the enclosing expression around the result.
 
-Step messages are type-checked against the existing `Step['message']` union in
-`../types.ts`, because rules produce `Step` values.
+Rules produce `DraftStep` values (see `../types.ts`), so each step's `kind`
+and `message` are type-checked against the `Step` union. A draft step can
+leave out `links`; `finishStep` fills them in later.
 
 ## Enumeration vs. single-step execution
 
@@ -121,8 +122,9 @@ names where possible:
 - `tryS(s)`: `s` if it applies, otherwise `identity`.
 - `repeat(s, { max })`: applies `s` until it no longer applies, at most `max`
   times.
-- `named(message, s)`: groups the steps of each derivation of `s` into one
-  step with `message`, with those steps as its `substeps`.
+- `named(kind, message, s)`: groups the steps of each derivation of `s` into
+  one step of `kind`, with those steps as its `substeps`. The step leaves out
+  `links`, so `finishStep` composes them from the substeps' links.
 - `guard(predicate, s)`: `s` if `predicate` holds for the node, otherwise
   fails.
 

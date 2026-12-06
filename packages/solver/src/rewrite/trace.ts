@@ -65,7 +65,10 @@ const firstDerivation = (
   return undefined;
 };
 
-function* allDerivations(trace: Trace, steps: Step[]): Generator<Derivation> {
+function* allDerivations(
+  trace: Trace,
+  steps: DraftStep[],
+): Generator<Derivation> {
   for (const branch of trace) {
     if (branch.type === 'done') {
       // Copy, because `steps` keeps changing as the search continues.

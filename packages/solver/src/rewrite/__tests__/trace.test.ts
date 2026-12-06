@@ -417,7 +417,7 @@ describe('firstDerivationOf', () => {
 
 describe('derivationsOf', () => {
   const afters = (
-    derivations: Iterable<{ readonly steps: readonly Step[] }>,
+    derivations: Iterable<{ readonly steps: readonly DraftStep[] }>,
   ): string[][] =>
     [...derivations].map((d) => d.steps.map((s) => print(s.after)));
 
