@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 271 56" width="271" height="56" style="vertical-align:-12px" aria-hidden="true">
+    <defs>
+        <path id="mbR1-STIX2-306" d="M 42,355 C 58,375 82,409 116,409C 130,409 137,401 137,389C 137,376 133,362 133,362L 77,135 C 73,121 67,88 67,62C 67,25 82,-10 133,-10C 250,-10 330,127 368,197L 377,197 C 360,132 345,92 345,45C 345,1 378,-9 405,-9C 466,-9 503,32 547,96L 526,111 C 526,111 489,59 453,59C 437,59 432,68 432,76C 432,91 438,119 438,119L 510,470 L 427,470 L 397,332 C 374,230 257,62 183,62C 160,62 153,79 153,103C 153,123 160,151 160,151L 220,380 C 221,385 225,402 225,419C 225,448 210,477 162,477C 91,477 47,408 22,371Z"></path>
+        <path id="mbR1-STIX2-64" d="M 70,-132 C 110,-114 194,-80 194,33C 194,88 167,121 117,121C 77,121 55,94 55,62C 55,33 71,8 110,8C 121,8 130,10 141,14C 141,-67 95,-91 58,-107Z"></path>
+        <path id="mbR1-STIX2-307" d="M 200,476 L 53,465 L 53,437 C 53,437 83,440 99,440C 117,440 123,426 123,409C 123,389 116,365 113,354L 93,278 C 82,236 71,183 71,135C 71,58 100,-9 200,-9C 380,-9 479,206 479,358C 479,429 448,479 403,479C 382,479 365,464 365,437C 365,393 426,369 426,299C 426,206 368,55 231,55C 170,55 153,99 153,151C 153,196 166,249 175,284L 222,476 Z"></path>
+        <path id="mbR1-STIX2-102" d="M 658,225 L 658,293 L 396,293 L 396,558 L 324,558 L 324,293 L 62,293 L 62,225 L 324,225 L 324,-40 L 396,-40 L 396,225 Z"></path>
+        <path id="mbR1-STIX2-251" d="M 169,-158 L 169,736 L 90,736 L 90,-190 L 319,-190 L 319,-158 Z"></path>
+        <path id="mbR1-STIX2-309" d="M 315,298 L 312,298 L 300,349 C 286,403 267,447 243,475L 228,475 L 89,459 L 89,429 C 89,429 104,432 120,432C 186,433 203,406 230,322L 258,231 L 186,126 C 147,70 129,69 125,69C 108,69 84,82 62,82C 38,82 23,60 23,40C 23,15 38,-9 81,-9C 141,-9 174,38 206,90L 270,194 L 274,194 L 299,93 C 313,28 335,-10 381,-10C 449,-10 491,58 520,102L 499,118 C 472,82 453,62 427,62C 396,62 376,99 348,191L 327,259 L 388,356 C 405,384 419,398 442,398C 455,398 478,388 494,388C 521,388 540,411 540,435C 540,463 528,479 490,479C 431,479 391,430 364,382Z"></path>
+        <path id="mbR1-STIX2-256" d="M 30,-158 L 30,-190 L 259,-190 L 259,736 L 180,736 L 180,-158 Z"></path>
+    </defs>
+    <g fill="currentColor" stroke="none" transform="translate(0,0.08)">
+        <g transform="translate(0,44.16)" id="12">
+            <g transform="translate(0,0)" id="6">
+                <path aria-hidden="true" d="M 299,736 L 262,736 L 40,280 L 40,260 L 262,-196 L 299,-196 L 112,270 Z" transform="translate(0,0) scale(0.06,-0.06)"></path>
+                <g transform="translate(20.34,0)" id="7">
+                    <use id="0" aria-hidden="true" href="#mbR1-STIX2-306" transform="translate(0,0) scale(0.06,-0.06)"></use>
+                    <use id="1" aria-hidden="true" href="#mbR1-STIX2-64" transform="translate(33.9,0) scale(0.06,-0.06)"></use>
+                    <use id="2" aria-hidden="true" href="#mbR1-STIX2-307" transform="translate(48.6,0) scale(0.06,-0.06)"></use>
+                </g>
+                <path aria-hidden="true" d="M 227,270 L 40,-196 L 77,-196 L 299,260 L 299,280 L 77,736 L 40,736 Z" transform="translate(99.18,0) scale(0.06,-0.06)"></path>
+            </g>
+            <g transform="translate(119.52,0)" id="8">
+                <use aria-hidden="true" href="#mbR1-STIX2-102" transform="translate(15,0) scale(0.06,-0.06)"></use>
+            </g>
+            <use id="9" aria-hidden="true" href="#mbR1-STIX2-251" transform="translate(192.72,0) scale(0.06,-0.06)"></use>
+            <use id="10" aria-hidden="true" href="#mbR1-STIX2-309" transform="translate(213.66,0) scale(0.06,-0.06)"></use>
+            <use id="11" aria-hidden="true" href="#mbR1-STIX2-256" transform="translate(247.2,0) scale(0.06,-0.06)"></use>
+        </g>
+    </g>
+</svg>
