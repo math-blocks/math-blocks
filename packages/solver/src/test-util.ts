@@ -6,7 +6,8 @@ import {
 } from '@math-blocks/editor';
 
 import { applyStep } from './apply';
-import { getNodes, getValueIds, getValues, groupLinks } from './links';
+import { getValueIds, getValues, groupLinks } from './links';
+import { getNodes } from './node-utils';
 import type { DraftStep, Step } from './types';
 
 export const print = (node: types.Node): string => {
