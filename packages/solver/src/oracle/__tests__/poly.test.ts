@@ -3,6 +3,7 @@ import {
   evaluate,
   getVariables,
   UNDEFINED,
+  unknownIfUnsupported,
   UnsupportedError,
 } from '../evaluate';
 import * as P from '../poly';
@@ -52,12 +53,25 @@ describe('evaluate', () => {
     expect(evaluate(parse('\\frac{1}{x - 3}'), env)).toBe(UNDEFINED);
     expect(evaluate(parse('(x - 3)^{-1}'), env)).toBe(UNDEFINED);
     expect(evaluate(parse('x^{y}'), env)).toBe(UNDEFINED);
+    expect(evaluate(parse('\\frac{1}{x - 3} + 1'), env)).toBe(UNDEFINED);
   });
 
   test('throws UnsupportedError for nodes it can’t evaluate', () => {
     expect(() => evaluate(parse('\\sqrt{x}'), env)).toThrow(UnsupportedError);
     expect(() => evaluate(parse('z'), env)).toThrow(UnsupportedError);
     expect(() => evaluate(parse('x^{100}'), env)).toThrow(UnsupportedError);
+  });
+
+  test('unknownIfUnsupported', () => {
+    expect(unknownIfUnsupported(() => 'ok')).toBe('ok');
+    expect(unknownIfUnsupported(() => evaluate(parse('\\sqrt{x}'), env))).toBe(
+      'unknown',
+    );
+    expect(() =>
+      unknownIfUnsupported(() => {
+        throw new TypeError('boom');
+      }),
+    ).toThrow(TypeError);
   });
 
   test('getVariables', () => {
@@ -93,6 +107,24 @@ describe('Poly', () => {
     [poly(0, -1, 0, 1), 3], // x^3 - x
   ])('countRealRoots(%#)', (p, count) => {
     expect(P.countRealRoots(p)).toBe(count);
+  });
+
+  test('toRationalFunction needs a constant exponent', () => {
+    expect(() => P.toRationalFunction(parse('2^x'), 'x', new Map())).toThrow(
+      UnsupportedError,
+    );
+  });
+
+  test('toRationalFunction needs a value for every other variable', () => {
+    expect(() => P.toRationalFunction(parse('x + y'), 'x', new Map())).toThrow(
+      UnsupportedError,
+    );
+    const f = P.toRationalFunction(
+      parse('x + y'),
+      'x',
+      new Map([['y', Rational.of(2)]]),
+    );
+    expect(str(f.num)).toBe('2 1');
   });
 
   test('toRationalFunction keeps the points where it is undefined', () => {
