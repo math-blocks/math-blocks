@@ -4,10 +4,11 @@
  * taking the other first.  This is the useful part of the Knuth-Bendix idea
  * (checking critical pairs), done by sampling instead of by unification.
  *
- * Today `simplify` resolves every conflict by the order of `simplifyRules`:
- * the earlier rule wins.  The report says which pairs depend on that order,
- * which is what the guards and phases of Rewrite Engine 3 have to replace.
- * It's written to `__snapshots__/rule-conflicts.md`, so a change to the rules
+ * `simplify` decides which rule of a pair goes first by its phases and the
+ * guards on its rules (see `phases.ts`).  The report says how each pair is
+ * decided, and the test fails if two rules of the same phase both apply at a
+ * node with no guard to decide between them, because then the order of the
+ * rules within the phase would matter.  It's written to `__snapshots__/rule-conflicts.md`, so a change to the rules
  * that adds or removes a conflict shows up in review.  Update it with
  * `pnpm vitest run packages/solver/src/simplify/__tests__/rule-conflicts.test.ts -u`.
  *
@@ -25,7 +26,8 @@ import { printForFailure, randomExpression, seeds } from '../../testing/random';
 import { replaceNode, treeKey } from '../../testing/replace';
 import { parse } from '../../test-util';
 import type { DraftStep } from '../../types';
-import { simplifyRules } from '../rules';
+import { blockingGuards, simplifyPhases } from '../phases';
+import { simplifyRules, type SimplifyRule } from '../rules';
 import { simplify } from '../simplify';
 
 type Node = Semantic.types.Node;
@@ -94,6 +96,40 @@ type Conflict = {
   wrongCount: number;
   /** The smallest example where a result is wrong. */
   wrong?: Example;
+  /** How `simplify` decided which rule goes first, in each example. */
+  readonly decidedBy: Set<string>;
+};
+
+/**
+ * Says how `simplify` decides between `a` and `b`, which both apply at
+ * `node`: by their phases, or by a guard that stops one of them.
+ *
+ * @param a A rule.
+ * @param b Another rule of a different or the same phase.
+ * @param node The node they both apply to.
+ * @param path The ancestors of `node`.
+ * @returns A description, or `undefined` if nothing decides between them.
+ */
+const decide = (
+  a: SimplifyRule,
+  b: SimplifyRule,
+  node: Node,
+  path: readonly Node[],
+): string | undefined => {
+  const describe = (rule: SimplifyRule): string | undefined => {
+    const guards = blockingGuards(rule, node, { path });
+    return guards.length > 0
+      ? `${rule.id}: ${guards.map((g) => g.name).join(', ')}`
+      : undefined;
+  };
+  const guarded = [describe(a), describe(b)].filter((d) => d !== undefined);
+  if (guarded.length > 0) {
+    return `guard on ${guarded.join('; ')}`;
+  }
+  const phases = simplifyPhases();
+  const pa = phases.findIndex((phase) => phase.rules.includes(a));
+  const pb = phases.findIndex((phase) => phase.rules.includes(b));
+  return pa === pb ? undefined : `phase: ${phases[Math.min(pa, pb)].name}`;
 };
 
 const size = (node: Node): number => weight(node)[2];
@@ -124,13 +160,15 @@ const findConflicts = (
   label: string,
   root: Node,
   conflicts: Map<string, Conflict>,
+  undecided: string[],
 ): void => {
   forEachNumericNode(root, (node, path) => {
-    const applicable: { id: string; step: DraftStep }[] = [];
+    const applicable: { id: string; rule: SimplifyRule; step: DraftStep }[] =
+      [];
     for (const rule of simplifyRules) {
       const [step] = rule.apply(node, { path });
       if (step) {
-        applicable.push({ id: rule.id, step });
+        applicable.push({ id: rule.id, rule, step });
       }
     }
     for (let i = 0; i < applicable.length; i++) {
@@ -162,7 +200,19 @@ const findConflicts = (
           pair: [applicable[i].id, applicable[j].id] as const,
           count: 0,
           wrongCount: 0,
+          decidedBy: new Set<string>(),
         };
+        const decision = decide(
+          applicable[i].rule,
+          applicable[j].rule,
+          node,
+          path,
+        );
+        if (decision) {
+          conflict.decidedBy.add(decision);
+        } else {
+          undecided.push(`${key}: ${describeExample(example)}`);
+        }
         if (example.firstCorrect && example.secondCorrect) {
           conflict.count++;
           conflict.example = smaller(conflict.example, example);
@@ -233,6 +283,7 @@ const wrongResults = (e: Example): string =>
 
 test('rule conflicts', async () => {
   const conflicts = new Map<string, Conflict>();
+  const undecided: string[] = [];
   const unexpectedErrors: string[] = [];
   const inputs: { label: string; node: Node }[] = [];
   for (const input of inputsFromTests()) {
@@ -250,7 +301,7 @@ test('rule conflicts', async () => {
   }
   for (const { label, node } of inputs) {
     try {
-      findConflicts(label, node, conflicts);
+      findConflicts(label, node, conflicts, undecided);
     } catch (e) {
       if (!KNOWN_ERRORS.some((re) => re.test(String(e)))) {
         unexpectedErrors.push(`${label}: ${String(e)}`);
@@ -273,10 +324,11 @@ test('rule conflicts', async () => {
     '',
     'Pairs of `simplify` rules that both apply at the same node, where taking',
     'one first leads to a different final result than taking the other first.',
-    '`simplify` takes the first rule of each pair (the order of',
-    '`simplifyRules`). Each example shows the expression, the node, the',
-    'result with the first rule taken first, and the result with the second',
-    'rule taken first.',
+    'Each example shows the expression, the node, the result with the first',
+    'rule taken first, and the result with the second rule taken first.',
+    '"Decided by" says how `simplify` picks the rule that goes first: by the',
+    'phase that comes first, or by a guard that stops a rule from applying',
+    '(see `phases.ts`).',
     '',
     'Generated by `rule-conflicts.test.ts` from the inputs of the solver tests',
     'and 500 random expressions. Update it with `vitest -u`.',
@@ -286,11 +338,11 @@ test('rule conflicts', async () => {
     'Both results mean the same as the expression, but are written',
     'differently.',
     '',
-    '| First rule | Second rule | Inputs | Smallest example |',
-    '| --- | --- | --- | --- |',
+    '| First rule | Second rule | Inputs | Decided by | Smallest example |',
+    '| --- | --- | --- | --- | --- |',
     ...correct.map(
       (c) =>
-        `| ${c.pair[0]} | ${c.pair[1]} | ${c.count} | ${describeExample(c.example as Example)} |`,
+        `| ${c.pair[0]} | ${c.pair[1]} | ${c.count} | ${[...c.decidedBy].sort().join('<br>')} | ${describeExample(c.example as Example)} |`,
     ),
     '',
     '## A result is wrong',
@@ -315,6 +367,8 @@ test('rule conflicts', async () => {
   );
 
   expect(unexpectedErrors).toEqual([]);
+  // Two rules of the same phase that both apply, with no guard to pick one.
+  expect(undecided).toEqual([]);
   expect(
     [...KNOWN_WRONG].filter(
       (pair) => !sorted.some((c) => c.wrong && c.pair.join(' / ') === pair),

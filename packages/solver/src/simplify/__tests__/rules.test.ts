@@ -38,7 +38,7 @@ type Node = Semantic.types.Node;
 
 // Every transform `simplify()` uses, with the id of its rule and an input it
 // rewrites. The tests below check that each rule wraps the transform next to
-// it, and that this table and `simplifyRules` are in the same order.
+// it, and that this table and `simplifyRules` list the same rules.
 const transforms: readonly (readonly [string, Transform, string])[] = [
   ['drop-add-identity', dropAddIdentity, 'x + 0'],
   ['simplify-div-by-frac', simplifyDivByFrac, '\\frac{a}{\\frac{b}{c}}'],
@@ -83,7 +83,7 @@ const stepsOf = (rule: Rule, node: Node, context: Context): DraftStep[] => [
 ];
 
 describe('simplifyRules', () => {
-  test('has a rule for every transform, in the order simplify() tries them', () => {
+  test('has a rule for every transform', () => {
     expect(simplifyRules.map((rule) => rule.id)).toEqual(
       transforms.map(([id]) => id),
     );
