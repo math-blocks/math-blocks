@@ -3,7 +3,7 @@ import Fraction from 'fraction.js';
 import type { OneOrMore } from '@math-blocks/core';
 import { types, builders, util } from '@math-blocks/semantic';
 
-import { cloneNode } from '../../links';
+import { cloneNode } from '../../node-utils';
 import { StepKind, type DraftStep } from '../../types';
 
 function getBaseAndExp(node: types.Node): [types.Node, types.Node] {
