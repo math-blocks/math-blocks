@@ -134,7 +134,19 @@ describe('composeLinks', () => {
     const b = builders.identifier('b');
     const t0 = builders.add([a, b]);
     const c = builders.identifier('c');
-    const substeps = [leaf(t0, c)];
+    const substeps = [
+      finishStep({
+        kind: StepKind.SimplifyExpression,
+        message: 'simplify expression',
+        before: t0,
+        after: c,
+        substeps: [],
+        links: [
+          [a.id, c.id],
+          [b.id, c.id],
+        ],
+      }),
+    ];
 
     expect(composeLinks(t0, c, substeps)).toEqual([
       [a.id, c.id],
