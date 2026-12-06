@@ -4,7 +4,7 @@ import { choice, guard } from '../rewrite/combinators';
 import { firstDerivationOf, fromRule } from '../rewrite/trace';
 import { innermost } from '../rewrite/traversals';
 import type { Branch, Context, Strategy } from '../rewrite/types';
-import type { DraftStep } from '../types';
+import { StepKind, type DraftStep } from '../types';
 
 // `rules.ts` imports `simplify.ts`, which imports this module, so the rules
 // may not be initialized yet when this module is evaluated. Everything here
@@ -384,11 +384,40 @@ const guardedRule = (rule: SimplifyRule): Strategy => {
 // is tidied afterwards as deferred steps of its own.
 const MAX_ATTACHED_STEPS = 100;
 
+// When a step with no substeps gets tidy steps attached, its rewrite becomes
+// its first substep. Giving that substep the same kind as the step would show
+// the same description twice, so these kinds get a narrower one. A kind not
+// listed keeps its own.
+const REWRITE_SUBSTEP_KINDS: Partial<
+  Record<StepKind, { readonly kind: StepKind; readonly message: string }>
+> = {
+  [StepKind.MultiplyFractions]: {
+    kind: StepKind.WriteAsOneFraction,
+    message: 'write as one fraction',
+  },
+  [StepKind.DividingByFractionIsMultiplyingByReciprocal]: {
+    kind: StepKind.MultiplyByReciprocal,
+    message: 'multiply by the reciprocal',
+  },
+};
+
+/**
+ * The first substep of a step with no substeps that gets tidy steps attached:
+ * the step's own rewrite, under a narrower kind where it has one.
+ *
+ * @param step A step with no substeps.
+ * @returns The substep.
+ */
+const rewriteSubstep = (step: DraftStep): DraftStep => {
+  const kind = REWRITE_SUBSTEP_KINDS[step.kind];
+  return kind ? ({ ...step, ...kind } as DraftStep) : step;
+};
+
 /**
  * Like `strategy`, a strategy built from one rule, but each of its steps also
  * tidies the expression it produced with `tidy`. The tidy steps become
  * substeps of the step: after its own substeps, or after a copy of the step
- * itself if it had none.
+ * itself if it had none (see `rewriteSubstep`).
  *
  * @param strategy A strategy from `fromRule`, whose steps each finish the
  *   strategy.
@@ -423,7 +452,7 @@ const withAttachedTidy = (
         substeps: [
           ...(branch.step.substeps.length > 0
             ? branch.step.substeps
-            : [branch.step]),
+            : [rewriteSubstep(branch.step)]),
           ...tidied.steps,
         ],
       } as DraftStep;

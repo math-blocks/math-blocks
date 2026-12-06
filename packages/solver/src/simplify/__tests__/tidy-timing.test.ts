@@ -121,11 +121,10 @@ describe('attached', () => {
 
   // `multiply-fractions` rewrites `\frac{1}{6}x` to `\frac{1x}{6}` in one step,
   // with no substeps, and `simplify-mul` then tidies `1x` to `x`. Attached,
-  // the tidy step has to become a substep of the `multiply-fractions` step,
-  // which then ends at `\frac{x}{6}`. A step's substeps go from its `before`
-  // to its `after`, so the original step becomes the first substep: that's
-  // why `multiply-fractions` appears twice, once for the whole step and once
-  // for the rewrite before the tidying.
+  // the tidy step becomes a substep of the `multiply-fractions` step, which
+  // then ends at `\frac{x}{6}`. A step's substeps go from its `before` to its
+  // `after`, so the rewrite itself becomes the first substep, as
+  // `write-as-one-fraction` so that it doesn't repeat the step's kind.
   test('keeps a step without substeps as the first substep', () => {
     expect(
       stepsWith(
@@ -134,8 +133,18 @@ describe('attached', () => {
       ).slice(-3),
     ).toEqual([
       'multiply-fractions: \\frac{1}{6}x -> \\frac{x}{6}',
-      '  multiply-fractions: \\frac{1}{6}x -> \\frac{1x}{6}',
+      '  write-as-one-fraction: \\frac{1}{6}x -> \\frac{1x}{6}',
       '  simplify-multiplication: 1x -> x',
+    ]);
+  });
+
+  test("gives a reciprocal step's rewrite its own kind too", () => {
+    expect(
+      stepsWith({ group: 'attached' }, '\\frac{-2}{\\frac{1}{y}}').slice(0, 3),
+    ).toEqual([
+      'dividing-by-fraction-is-multiplying-by-reciprocal: \\frac{-2}{\\frac{1}{y}} -> -(2)(\\frac{y}{1})',
+      '  multiply-by-reciprocal: \\frac{-2}{\\frac{1}{y}} -> (-2)(\\frac{y}{1})',
+      '  simplify-multiplication: (-2)(\\frac{y}{1}) -> -(2)(\\frac{y}{1})',
     ]);
   });
 

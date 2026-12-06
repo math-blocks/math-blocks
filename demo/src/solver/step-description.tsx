@@ -195,6 +195,10 @@ export const describeStep = (
       return 'Add the numerators';
     case Solver.StepKind.SimplifyMultiplication:
       return 'Simplify the multiplication';
+    case Solver.StepKind.WriteAsOneFraction:
+      return 'Write as one fraction';
+    case Solver.StepKind.MultiplyByReciprocal:
+      return 'Multiply by the reciprocal';
 
     // linear equations
     case Solver.StepKind.SolveForVariable: {
