@@ -21,6 +21,11 @@ export type Weight = readonly [
   nodes: number,
 ];
 
+/**
+ * @param node The expression to measure.
+ * @returns How many variables, leaves and nodes `node` has, e.g. `[1, 2, 3]`
+ *   for `x + 1`.
+ */
 export const weight = (node: Semantic.types.Node): Weight => {
   const nodes = getNodes(node);
   return [
@@ -30,7 +35,15 @@ export const weight = (node: Semantic.types.Node): Weight => {
   ];
 };
 
-/** Negative if `a` is lighter than `b`, positive if heavier, 0 if equal. */
+/**
+ * Compares two weights part by part, so an earlier part outweighs every
+ * later one.
+ *
+ * @param a The first weight.
+ * @param b The second weight.
+ * @returns A negative number if `a` is lighter than `b`, a positive number
+ *   if it's heavier, and 0 if they're equal.
+ */
 export const compareWeights = (a: Weight, b: Weight): number => {
   for (let i = 0; i < a.length; i++) {
     if (a[i] !== b[i]) {

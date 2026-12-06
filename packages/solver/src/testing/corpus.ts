@@ -43,6 +43,8 @@ const looksLikeProse = (str: string): boolean =>
  * argument of every `parse('...')` call and every `${'...'}` table cell,
  * apart from cells that are prose.  The test files are read when this is
  * called, so the list keeps up with the tests.
+ *
+ * @returns The inputs, each once, sorted.
  */
 export const inputsFromTests = (): string[] => {
   const inputs = new Set<string>();
@@ -70,6 +72,12 @@ export type Case = {
  * The random equation for `seed`: two random expressions set equal.  The
  * defaults give small linear equations in `x`, the kind `solveLinear`
  * handles, with the odd quadratic from products of `x` terms.
+ *
+ * @param seed Picks the equation.  Each side uses its own seed, `2 * seed`
+ *   and `2 * seed + 1`.
+ * @param options Overrides the defaults: variable `x`, depth 3, 12 nodes,
+ *   exponents up to 2, and no `pow`.
+ * @returns The equation.
  */
 export const randomEquation = (
   seed: number,
@@ -92,6 +100,10 @@ export const randomEquation = (
 /**
  * The inputs from the solver's tests, followed by random expressions and
  * random equations, one of each for every seed of `seeds(options)`.
+ *
+ * @param options Which seeds to use, as for `seeds`, and the options for the
+ *   random expressions.
+ * @returns The cases, each labelled so it can be re-created.
  */
 export const harnessCases = (options: RunOptions = {}): Case[] => {
   const cases: Case[] = [];
@@ -135,6 +147,9 @@ const describeProblem = (problem: Problem): string =>
  * Solves every problem `getApplicableProblems` offers for each case, and
  * yields the steps.  When the solver throws, it yields the error instead of
  * stopping, so that one crash doesn't hide every later case.
+ *
+ * @param cases The inputs to solve.
+ * @returns A generator of each problem's label with its steps or error.
  */
 export function* solveCases(cases: readonly Case[]): Generator<Solved> {
   for (const { label, node } of cases) {
@@ -159,7 +174,14 @@ export function* solveCases(cases: readonly Case[]): Generator<Solved> {
   }
 }
 
-/** Calls `visit` on each step and, recursively, on its substeps. */
+/**
+ * Calls `visit` on each step and, recursively, on its substeps.
+ *
+ * @param steps The steps to walk.
+ * @param visit Gets each step and the steps it's nested in, outermost first.
+ * @param parents The steps that `steps` are nested in.  Leave it out at the
+ *   top level.
+ */
 export const walkSteps = (
   steps: readonly Step[],
   visit: (step: Step, parents: readonly Step[]) => void,
