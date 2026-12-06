@@ -397,20 +397,12 @@ class Parser {
         if (!rightDelim) {
           throw new Error('no right delimiter');
         }
-        // `.` is an empty delimiter, e.g. `\\left.\\frac{dy}{dx}\\right|`.
-        // The editor's delimited node needs both, so the other one is kept as
-        // a plain char.
-        if (leftDelim === '.' || rightDelim === '.') {
-          return builders.row([
-            ...(leftDelim === '.' ? [] : [builders.char(leftDelim)]),
-            ...inner.children,
-            ...(rightDelim === '.' ? [] : [builders.char(rightDelim)]),
-          ]);
-        }
+        // `.` is an empty delimiter, e.g. `\\left.\\frac{dy}{dx}\\right|`,
+        // which is an empty char, so that the other one still stretches.
         return builders.delimited(
           inner.children,
-          builders.char(leftDelim),
-          builders.char(rightDelim),
+          builders.char(leftDelim === '.' ? '' : leftDelim),
+          builders.char(rightDelim === '.' ? '' : rightDelim),
         );
       }
       case 'begin': {
@@ -515,11 +507,7 @@ class Parser {
               }
             : undefined,
         );
-        // A table can't have a left delimiter alone, so `cases` is a `{`
-        // followed by a table.
-        return startName === 'cases'
-          ? builders.row([builders.char('{'), matrix])
-          : matrix;
+        return matrix;
       }
       default: {
         if (isAccentType(name)) {
@@ -1024,9 +1012,8 @@ const FONT_COMMANDS = [
 ];
 
 // Environments that aren't matrices but are read as tables without
-// delimiters, e.g. `aligned`.  `cases` gets a `{` before it.
+// delimiters, e.g. `aligned`.
 const OTHER_ENVIRONMENTS = new Set([
-  'cases',
   'aligned',
   'align',
   'align*',

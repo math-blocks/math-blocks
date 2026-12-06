@@ -174,10 +174,10 @@ type Options = {
 };
 
 export const print = (node: types.CharNode, options: Options = {}): string => {
-  // A delimiter after `\\left` or `\\right`, e.g. `\\{` or `\\|` for a double
-  // bar.
+  // A delimiter after `\\left` or `\\right`, e.g. `\\{`, `\\|` for a double
+  // bar, or `.` for an empty one.
   const printDelimiter = (delim: types.CharAtom): string =>
-    delim.value === '\u2016' ? '\\|' : _print(delim);
+    delim.value === '\u2016' ? '\\|' : delim.value === '' ? '.' : _print(delim);
 
   const _print = (node: types.CharNode): string => {
     switch (node.type) {
