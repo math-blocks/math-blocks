@@ -45,8 +45,31 @@ export const SIMPLIFY_GROUPS: readonly SimplifyGroup[] = [
   'cosmetic',
 ];
 
+/** The id of each rule that `simplify` uses. */
+export type SimplifyRuleId =
+  | 'drop-add-identity'
+  | 'simplify-div-by-frac'
+  | 'simplify-mul'
+  | 'mul-by-zero-is-zero'
+  | 'expand-pow'
+  | 'distribute'
+  | 'distribute-div'
+  | 'collect-like-terms'
+  | 'drop-parens'
+  | 'eval-mul'
+  | 'eval-add'
+  | 'reduce-fraction'
+  | 'mul-fraction'
+  | 'eval-div'
+  | 'mul-to-pow'
+  | 'multiply-powers'
+  | 'divide-powers'
+  | 'remove-pow-one'
+  | 'add-neg-to-sub';
+
 /** A rule that `simplify` uses, with the group it belongs to. */
 export type SimplifyRule = Rule & {
+  readonly id: SimplifyRuleId;
   readonly group: SimplifyGroup;
 };
 
@@ -62,7 +85,7 @@ export type SimplifyRule = Rule & {
  * @returns The rule.
  */
 const fromTransform = (
-  id: string,
+  id: SimplifyRuleId,
   purpose: RulePurpose,
   group: SimplifyGroup,
   transform: Transform,

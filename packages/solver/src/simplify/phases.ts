@@ -9,7 +9,12 @@ import type { DraftStep } from '../types';
 // `rules.ts` imports `simplify.ts`, which imports this module, so the rules
 // may not be initialized yet when this module is evaluated. Everything here
 // refers to them by id and looks them up when it runs.
-import { type SimplifyGroup, type SimplifyRule, simplifyRules } from './rules';
+import {
+  type SimplifyGroup,
+  type SimplifyRule,
+  type SimplifyRuleId,
+  simplifyRules,
+} from './rules';
 
 type Node = Semantic.types.Node;
 
@@ -52,7 +57,7 @@ const isZero = (node: Node): boolean =>
 const withoutNeg = (node: Node): Node =>
   node.type === NodeType.Neg ? withoutNeg(node.arg) : node;
 
-const ruleById = (id: string): SimplifyRule | undefined =>
+const ruleById = (id: SimplifyRuleId): SimplifyRule | undefined =>
   simplifyRules.find((rule) => rule.id === id);
 
 const numberFactorCount = (node: Node): number =>
@@ -173,25 +178,26 @@ export const reduceFractionDoesNotApply: RuleGuard = {
  * The guards on each rule, by rule id. A rule without an entry has no
  * guards.
  */
-export const RULE_GUARDS: ReadonlyMap<string, readonly RuleGuard[]> = new Map([
-  ['distribute', [noZeroFactor]],
-  ['distribute-div', [denominatorNotFraction]],
-  ['eval-mul', [noZeroFactor]],
-  ['eval-add', [noSumTerm, onlyNumberTerms]],
-  ['mul-fraction', [noZeroFactor, fewerThanTwoNumberFactors]],
-  ['eval-div', [reduceFractionDoesNotApply]],
-  [
-    'multiply-powers',
+export const RULE_GUARDS: ReadonlyMap<SimplifyRuleId, readonly RuleGuard[]> =
+  new Map<SimplifyRuleId, readonly RuleGuard[]>([
+    ['distribute', [noZeroFactor]],
+    ['distribute-div', [denominatorNotFraction]],
+    ['eval-mul', [noZeroFactor]],
+    ['eval-add', [noSumTerm, onlyNumberTerms]],
+    ['mul-fraction', [noZeroFactor, fewerThanTwoNumberFactors]],
+    ['eval-div', [reduceFractionDoesNotApply]],
     [
-      noZeroFactor,
-      fewerThanTwoNumberFactors,
-      noRepeatedFactor,
-      noFractionFactor,
+      'multiply-powers',
+      [
+        noZeroFactor,
+        fewerThanTwoNumberFactors,
+        noRepeatedFactor,
+        noFractionFactor,
+      ],
     ],
-  ],
-  ['divide-powers', [reduceFractionDoesNotApply]],
-  ['add-neg-to-sub', [noSumTerm]],
-]);
+    ['divide-powers', [reduceFractionDoesNotApply]],
+    ['add-neg-to-sub', [noSumTerm]],
+  ]);
 
 /**
  * @param rule A rule.
@@ -228,7 +234,7 @@ export type TidyTimings = {
   /** The timing of every tidy rule that `rules` doesn't give one. */
   readonly group?: TidyTiming;
   /** The timing of individual tidy rules, by rule id. */
-  readonly rules?: Readonly<Partial<Record<string, TidyTiming>>>;
+  readonly rules?: Readonly<Partial<Record<SimplifyRuleId, TidyTiming>>>;
 };
 
 /**
@@ -271,7 +277,7 @@ const PHASES: readonly {
   readonly name: string;
   readonly group: SimplifyGroup;
   /** The rule ids, or for a tidy phase, the timing of its rules. */
-  readonly ids: readonly string[] | TidyTiming;
+  readonly ids: readonly SimplifyRuleId[] | TidyTiming;
 }[] = [
   // Tidying up `x + 0`, `1x` and negative factors first means the other
   // rules never see them, so they don't each have to handle them.
