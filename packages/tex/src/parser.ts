@@ -723,11 +723,11 @@ class Parser {
         break;
       }
     }
-    // `lim` is a row of the letters l, i and m, and it only has an upper
-    // limit when one is written.
-    return name === 'lim'
+    // `lim`, `max` and `min` are a row of the letters of their name, and they
+    // only have an upper limit when one is written.
+    return WORD_BIG_OPERATORS.includes(name)
       ? builders.limits(
-          builders.row([...'lim'].map((char) => builders.char(char))),
+          builders.row([...name].map((char) => builders.char(char))),
           lower ?? [],
           upper,
         )
@@ -1056,7 +1056,8 @@ const NEGATIONS: Record<string, string> = {
 
 // The commands for big operators, which become a 'limits' node with the
 // limits written after them.  The editor inserts the same node for them.
-const BIG_OPERATORS = ['sum', 'prod', 'int', 'lim'];
+const WORD_BIG_OPERATORS = ['lim', 'max', 'min'];
+const BIG_OPERATORS = ['sum', 'prod', 'int', ...WORD_BIG_OPERATORS];
 
 type Terminator = '&' | '\\' | '}' | ']' | ')' | '|' | 'right' | 'end';
 

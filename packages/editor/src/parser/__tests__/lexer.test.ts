@@ -322,6 +322,26 @@ describe('Lexer', () => {
       });
     });
 
+    it.each([
+      ['lim', { name: 'Lim' }],
+      ['max', { name: 'Identifier', value: 'max' }],
+      ['min', { name: 'Identifier', value: 'min' }],
+    ])('should lex limits around the letters of %s', (name, expected) => {
+      const glyphTree = row([
+        limits(row([...name].map((c) => char(c))), [char('x')]),
+      ]);
+      const [node] = Lexer.lexRow(glyphTree).children;
+      expect(node.type === 'limits' && node.inner).toMatchObject({
+        type: 'token',
+        ...expected,
+      });
+    });
+
+    it('should throw on limits around other letters', () => {
+      const glyphTree = row([limits(row([char('a'), char('b')]), [])]);
+      expect(() => Lexer.lexRow(glyphTree)).toThrow('Invalid inner for limits');
+    });
+
     it('should lex \u2211 and \u220f outside of a limits node', () => {
       const glyphTree = row([
         char('\u2211'),
