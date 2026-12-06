@@ -33,7 +33,8 @@ export function simplify(node: Semantic.types.Node): Step | void {
  *
  * @param node the equation (or system of equations) being solved
  * @param ident the variable being solved for
- */ export function solveLinear(
+ */
+export function solveLinear(
   node: Semantic.types.NumericRelation,
   ident: Semantic.types.Identifier,
 ): Extract<Step, { kind: StepKind.SolveForVariable }> | void {
