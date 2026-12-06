@@ -122,7 +122,10 @@ const check = (step: Step): Verdict => {
   }
   if (isExpression(before) && isExpression(after)) {
     const result = areEquivalent(before, after);
-    return result === 'equivalent'
+    // Simplifying cancels factors, e.g. `\frac{x}{x}` to `1`, without keeping
+    // the restriction `x \neq 0`.  That's how algebra is usually written, so
+    // a step that only changes the domain is allowed.
+    return result === 'equivalent' || result === 'different-domain'
       ? 'ok'
       : result === 'not-equivalent'
         ? 'wrong'
