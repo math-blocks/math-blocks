@@ -135,7 +135,7 @@ const buildSteps = (
   for (const step of steps) {
     // A section starts from a line of its own, e.g. one equation of a
     // system, instead of changing part of the line above it.
-    const ownLines = step.section === true && isLine(step.before);
+    const ownLines = step.section != null && isLine(step.before);
     const before = ownLines ? step.before : current;
     const after = ownLines ? step.after : Solver.applyStep(current, step);
     current = after;

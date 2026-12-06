@@ -1,7 +1,7 @@
 import { builders, types } from '@math-blocks/semantic';
 
 import { cloneNode } from '../links';
-import { StepKind, type DraftStep, type NodeLink } from '../types';
+import { SectionKind, StepKind, type DraftStep, type NodeLink } from '../types';
 import { factor } from '../factor/factor';
 import { solveLinear } from '../solve-linear/solve-linear';
 
@@ -30,7 +30,7 @@ export function solveQuadratic(
     return;
   }
 
-  substeps.push({ ...factorStep, section: true });
+  substeps.push({ ...factorStep, section: { kind: SectionKind.Factor } });
 
   const factoredLeft = factorStep.after as types.Mul;
   const factors = factoredLeft.args;
@@ -56,7 +56,10 @@ export function solveQuadratic(
     links,
   };
 
-  substeps.push({ ...splitStep, section: true });
+  substeps.push({
+    ...splitStep,
+    section: { kind: SectionKind.SplitIntoCases },
+  });
 
   const solutions: types.Node[] = [];
   for (const equation of relations) {
@@ -64,7 +67,10 @@ export function solveQuadratic(
     if (!step) {
       return undefined;
     }
-    substeps.push({ ...step, section: true });
+    substeps.push({
+      ...step,
+      section: { kind: SectionKind.SolveFor, variable: ident },
+    });
     solutions.push(step.after);
   }
 
