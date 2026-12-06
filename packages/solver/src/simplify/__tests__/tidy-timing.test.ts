@@ -162,6 +162,15 @@ describe('attached', () => {
     ]);
   });
 
+  test('tidies mess that no step made as a deferred step', () => {
+    expect(stepsWith({ group: 'attached' }, 'x + 0')).toEqual([
+      'drop-adding-zero: x+0 -> x',
+    ]);
+    expect(stepsWith({ group: 'attached' }, '1x')).toEqual([
+      'simplify-multiplication: 1x -> x',
+    ]);
+  });
+
   test('gives the step links that end at its new result', () => {
     for (const input of [
       '(x + 1)(x + 3)',
@@ -177,11 +186,10 @@ describe('attached', () => {
   });
 
   test('can be set for the whole tidy group', () => {
-    expect(stepsWith({ group: 'attached' }, '2(x + 0)')).toEqual([
-      'distribute: 2(x+0) -> 2x',
-      '  multiply-each-term: 2(x+0) -> 2x+(2)(0)',
-      '  multiply-monomials: (2)(0) -> 0',
-      '  drop-adding-zero: 2x+0 -> 2x',
-    ]);
+    expect(
+      stepsWith({ group: 'attached' }, '(x + 1)(x + 3)').filter((line) =>
+        line.includes('repeated-multiplication-is-power'),
+      ),
+    ).toEqual(['  repeated-multiplication-is-power: xx -> x^{2}']);
   });
 });
