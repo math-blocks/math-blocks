@@ -145,19 +145,33 @@ describe('print', () => {
     expect(output).toEqual('\\vec{u}+\\hat{v}');
   });
 
-  test('macro', () => {
-    const output = print(
-      builders.row([
-        builders.macro([
-          builders.char('\\'),
-          builders.char('s'),
-          builders.char('i'),
-          builders.char('n'),
-        ]),
-      ]),
-    );
+  describe('a command that is still being typed', () => {
+    // The editor's macro node holds only the command's name, without the
+    // backslash.
+    const macro = (name: string): types.CharMacro =>
+      builders.macro([...name].map((c) => builders.char(c)));
+    const chars = (str: string): types.CharNode[] =>
+      [...str].map((c) => builders.char(c));
 
-    expect(output).toEqual('\\sin');
+    test('prints with its backslash', () => {
+      expect(print(builders.row([macro('pm')]))).toEqual('\\pm');
+    });
+
+    test('after other math', () => {
+      expect(print(builders.row([...chars('x=\u2212b'), macro('pm')]))).toEqual(
+        'x=-b\\pm',
+      );
+    });
+
+    test('a letter after it is separated by a space', () => {
+      expect(print(builders.row([macro('pm'), builders.char('x')]))).toEqual(
+        '\\pm x',
+      );
+    });
+
+    test('an empty command prints nothing', () => {
+      expect(print(builders.row([...chars('x'), macro('')]))).toEqual('x');
+    });
   });
 
   test.each(['sinh', 'cosh', 'tanh', 'coth'])(
