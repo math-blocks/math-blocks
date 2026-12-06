@@ -1,5 +1,6 @@
 import { types, builders, isAccentType } from '@math-blocks/editor';
 
+import { ESCAPED_CHARS } from './escaped-chars';
 import { macros } from './macros';
 import { MATRIX_ENVIRONMENTS } from './matrix-environments';
 
@@ -372,11 +373,12 @@ class Parser {
         if (name === 'right') {
           throw new Error('unexpected right delimiter');
         }
-        // `\{` and `\}` are literal braces, e.g. for sets.
-        if (name === '' && (this.peek() === '{' || this.peek() === '}')) {
-          const brace = this.peek();
-          this.consume(); // brace
-          return builders.char(brace);
+        // `\{` and `\}` are literal braces, e.g. for sets, and `\&`, `\%`,
+        // `\#` and `\$` are those chars.
+        if (name === '' && ESCAPED_CHARS.includes(this.peek())) {
+          const char = this.peek();
+          this.consume(); // char
+          return builders.char(char);
         }
         throw new Error(`unknown command: ${name}`);
     }

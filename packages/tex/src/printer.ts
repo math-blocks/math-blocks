@@ -1,6 +1,7 @@
 import { types, NodeType } from '@math-blocks/editor';
 import { UnreachableCaseError } from '@math-blocks/core';
 
+import { ESCAPED_CHARS } from './escaped-chars';
 import { macros } from './macros';
 import { MATRIX_ENVIRONMENTS } from './matrix-environments';
 
@@ -156,7 +157,9 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         if (node.value === '\u00b7') {
           return '*';
         }
-        if (node.value === '{' || node.value === '}') {
+        // Chars that are special in TeX are escaped, e.g. `&` would split a
+        // matrix cell, and `%` would start a comment.
+        if (ESCAPED_CHARS.includes(node.value)) {
           return `\\${node.value}`;
         }
         if (node.value in PRINT_AS) {
