@@ -1,13 +1,14 @@
 import { builders, types } from '@math-blocks/semantic';
 
-import type { Step } from '../types';
+import { cloneNode } from '../node-utils';
+import { SectionKind, StepKind, type DraftStep, type NodeLink } from '../types';
 import { factor } from '../factor/factor';
 import { solveLinear } from '../solve-linear/solve-linear';
 
 export function solveQuadratic(
   before: types.NumericRelation,
   ident: types.Identifier,
-): Step | void {
+): DraftStep | void {
   // This code assumes that the equation is in the form of ax^2 + bx + c = 0.
   // TODO: In the future we can add support for ax^2 + bx + c = dx^2 + ex + f by
   // moving all terms to one side.
@@ -22,33 +23,43 @@ export function solveQuadratic(
     return;
   }
 
-  const substeps: Step[] = [];
+  const substeps: DraftStep[] = [];
   const factorStep = factor(left);
 
   if (!factorStep) {
     return;
   }
 
-  substeps.push({ ...factorStep, section: true });
+  substeps.push({ ...factorStep, section: { kind: SectionKind.Factor } });
 
   const factoredLeft = factorStep.after as types.Mul;
   const factors = factoredLeft.args;
   const relType = before.type;
 
+  // Each factor gets its own equation, with its own copy of the zero.  Each
+  // factor is linked to itself, since it moves into its equation.
+  const zero = builders.number('0');
+  const links: NodeLink[] = [];
   const relations = factors.map((factor) => {
-    return builders.numRel([factor, builders.number('0')], relType);
+    links.push([factor.id, factor.id]);
+    return builders.numRel([factor, cloneNode(zero, links)], relType);
   });
 
   // @ts-expect-error: TypeScript loses the TwoOrMore<Node> type after mapping
   const seq = builders.sequence(relations);
-  const splitStep: Step = {
+  const splitStep: DraftStep = {
+    kind: StepKind.SplitFactoredEquation,
     message: 'split factored equation',
-    before: builders.eq([factoredLeft, builders.number('0')]),
+    before: builders.eq([factoredLeft, zero]),
     after: seq,
     substeps: [],
+    links,
   };
 
-  substeps.push({ ...splitStep, section: true });
+  substeps.push({
+    ...splitStep,
+    section: { kind: SectionKind.SplitIntoCases },
+  });
 
   const solutions: types.Node[] = [];
   for (const equation of relations) {
@@ -56,7 +67,10 @@ export function solveQuadratic(
     if (!step) {
       return undefined;
     }
-    substeps.push({ ...step, section: true });
+    substeps.push({
+      ...step,
+      section: { kind: SectionKind.SolveFor, variable: ident },
+    });
     solutions.push(step.after);
   }
 
@@ -65,6 +79,7 @@ export function solveQuadratic(
   const after = builders.sequence(solutions);
 
   return {
+    kind: StepKind.SolveQuadratic,
     message: 'solve quadratic',
     before,
     after,

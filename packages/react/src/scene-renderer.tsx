@@ -12,6 +12,7 @@ import {
   useIsClient,
   useIsomorphicLayoutEffect,
 } from './glyph-defs';
+import styles from './scene-renderer.module.css';
 
 const svgPathFromFontPath = (path: OpenType.Path): string => {
   let result = '';
@@ -52,15 +53,34 @@ const getPath = (font: OpenType.Font, glyphID: number): string => {
   return d;
 };
 
+/**
+ * How empty rows, such as an empty numerator or subscript, are drawn:
+ * - `'solid'`: a light gray filled box, which disappears, leaving only the
+ *   cursor, in the row the cursor is in while the editor has focus. This is
+ *   MathEditor's default, and how MathQuill draws empty rows.
+ * - `'dashed'`: a box with a dashed outline and no fill. In the row the cursor
+ *   is in, while the editor has focus, the outline is blue and the box is
+ *   filled light blue.
+ * - `'none'`: nothing; an empty row is left blank.
+ *
+ * The colors can be changed with CSS custom properties, set on the editor or
+ * on any element around it (the package's README lists them).
+ */
+export type EmptyRowPlaceholders = 'dashed' | 'solid' | 'none';
+
+// What the draw functions need besides the node they draw.
+//
 // Glyph IDs are only unique within a font, so definitions are keyed by font
 // plus glyph ID. FontNamer gives each font a readable name for the IDs.
-type GlyphDefIds = {
+type DrawContext = {
   // The prefix for the IDs of the glyph definitions this SVG uses: its own,
   // or the GlyphDefsProvider's. It comes from React's useId() so that two
   // renderers, or two providers, on the same page can't collide.
   readonly prefix: string;
   // The name used in definition IDs for each font.
   readonly fontNames: ReadonlyMap<OpenType.Font, string>;
+  // How to draw the placeholders in empty rows.
+  readonly placeholders: Exclude<EmptyRowPlaceholders, 'none'>;
 };
 
 // Translations are in pixels, so rounding them to a thousandth of a pixel
@@ -261,7 +281,7 @@ const drawPlaceholderGlyph = (
 const drawGlyph = (
   node: SceneGraph.Glyph,
   key: string,
-  ids: GlyphDefIds,
+  context: DrawContext,
 ): React.ReactElement => {
   const { x, y, glyph, style } = node;
   if (glyph.placeholder) {
@@ -286,7 +306,7 @@ const drawGlyph = (
       id={elementId(glyph.id)}
       style={glyph.pending ? PENDING_STYLE : undefined}
       aria-hidden="true"
-      href={`#${getGlyphDefId(ids.prefix, getGlyphKey(glyph, ids.fontNames))}`}
+      href={`#${getGlyphDefId(context.prefix, getGlyphKey(glyph, context.fontNames))}`}
       transform={glyphTransform(x + stroke / 2, y, scale)}
     />
   );
@@ -340,6 +360,70 @@ const drawLine = (node: SceneGraph.Line, key: string): React.ReactElement => (
   />
 );
 
+// A CSS color for a placeholder: the app's custom property `name` if it's set,
+// or else the stylesheet's default, which follows the light or dark color
+// scheme (see scene-renderer.module.css), or else `fallback`, for an SVG
+// shown without the stylesheet, e.g. one saved with getStandaloneSvg.
+const placeholderVar = (name: string, fallback: string): string =>
+  `var(--math-placeholder-${name}, var(--_math-placeholder-${name}, ${fallback}))`;
+
+const PLACEHOLDER_BORDER_WIDTH = placeholderVar('border-width', '1.5px');
+
+// The placeholder's look for each style and state. The defaults for the
+// background and the active background differ between the styles: only the
+// solid style fills an idle placeholder, and only the dashed style fills an
+// active one.
+const PLACEHOLDER_STYLES: Record<
+  DrawContext['placeholders'],
+  Record<NonNullable<SceneGraph.Rect['placeholder']>, React.CSSProperties>
+> = {
+  dashed: {
+    idle: {
+      fill: placeholderVar('background', 'none'),
+      stroke: placeholderVar('border-color', '#9a9fa8'),
+      strokeWidth: PLACEHOLDER_BORDER_WIDTH,
+      strokeDasharray: '3 2',
+    },
+    active: {
+      fill: placeholderVar('active-background', '#eaf1fd'),
+      stroke: placeholderVar('active-border-color', '#2f6fdf'),
+      strokeWidth: PLACEHOLDER_BORDER_WIDTH,
+      strokeDasharray: '3 2',
+    },
+  },
+  solid: {
+    idle: {
+      fill: placeholderVar('solid-background', '#cfcfcf'),
+      stroke: 'none',
+    },
+    active: {
+      fill: 'none',
+      stroke: 'none',
+    },
+  },
+};
+
+// The placeholder in an empty row. It's in the content layer and isn't part
+// of the math, so it's hidden from assistive technology like the glyphs.
+const drawPlaceholder = (
+  node: SceneGraph.Rect,
+  state: NonNullable<SceneGraph.Rect['placeholder']>,
+  key: string,
+  context: DrawContext,
+): React.ReactElement => (
+  <rect
+    key={key}
+    x={node.x}
+    y={node.y}
+    width={node.width}
+    height={node.height}
+    rx={Math.min(2, node.width / 8)}
+    style={PLACEHOLDER_STYLES[context.placeholders][state]}
+    data-placeholder={state}
+    aria-hidden="true"
+  />
+);
+
 // A rect's `style` is a fill and stroke given as CSS, which the hitboxes use.
 // Every rect is drawn without an outline stroke of its own.
 const drawRect = (node: SceneGraph.Rect, key: string): React.ReactElement => (
@@ -369,7 +453,7 @@ const groupStyle = (
 const drawGroup = (
   node: SceneGraph.Group,
   key: string | undefined,
-  ids: GlyphDefIds,
+  context: DrawContext,
 ): React.ReactElement => (
   <g
     key={key}
@@ -377,26 +461,30 @@ const drawGroup = (
     style={groupStyle(node)}
     id={elementId(node.id)}
   >
-    {node.children.map((child, i) => drawNode(child, child.key || `${i}`, ids))}
+    {node.children.map((child, i) =>
+      drawNode(child, child.key || `${i}`, context),
+    )}
   </g>
 );
 
 const drawNode = (
   node: SceneGraph.Node,
   key: string,
-  ids: GlyphDefIds,
+  context: DrawContext,
 ): React.ReactElement => {
   switch (node.type) {
     case 'char':
-      return drawGlyph(node, key, ids);
+      return drawGlyph(node, key, context);
     case 'interpolated':
       return drawInterpolatedGlyph(node, key);
     case 'group':
-      return drawGroup(node, key, ids);
+      return drawGroup(node, key, context);
     case 'line':
       return drawLine(node, key);
     case 'rect':
-      return drawRect(node, key);
+      return node.placeholder
+        ? drawPlaceholder(node, node.placeholder, key, context)
+        : drawRect(node, key);
     default:
       throw new UnreachableCaseError(node);
   }
@@ -432,6 +520,12 @@ type Props = {
   // It covers the padding at either side of the math too, so that the
   // highlight meets the highlight of selected text next to it.
   readonly highlight?: string;
+  // How to draw the placeholders in empty rows, which the scene has when it
+  // was typeset with the context's emptyRowPlaceholders on. Pass it whenever
+  // the context's emptyRowPlaceholders is on, so that the SVG gets the class
+  // with the placeholders' default colors. Placeholders are drawn solid when
+  // it's left out.
+  readonly placeholders?: Exclude<EmptyRowPlaceholders, 'none'>;
 
   readonly onMouseDown?: React.MouseEventHandler<SVGSVGElement>;
   readonly onDoubleClick?: React.MouseEventHandler<SVGSVGElement>;
@@ -444,6 +538,7 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
     showHitboxes,
     accessibilityHidden,
     highlight,
+    placeholders,
     onMouseDown,
     onDoubleClick,
   } = props;
@@ -480,7 +575,11 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
     );
   });
 
-  const ids: GlyphDefIds = { prefix, fontNames };
+  const context: DrawContext = {
+    prefix,
+    fontNames,
+    placeholders: placeholders ?? 'solid',
+  };
 
   return (
     <svg
@@ -489,6 +588,7 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
       width={width + CURSOR_WIDTH}
       height={height}
       style={style}
+      className={placeholders ? styles.placeholders : undefined}
       ref={ref}
       aria-hidden={accessibilityHidden ? true : undefined}
       onMouseDown={onMouseDown}
@@ -523,7 +623,7 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
         {/* The selection layer is empty when nothing is selected and there's
             no cursor to draw. */}
         {scene.selection.children.length > 0 &&
-          drawGroup(scene.selection, undefined, ids)}
+          drawGroup(scene.selection, undefined, context)}
         {/**
          * We set 'fill' and stroke to 'currentColor' so that the base
          * color is whatever the current CSS 'color' property is set up.
@@ -531,9 +631,9 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
          * color and the render above will set the fill and/or stroke in
          * rendered SVG element appropriately.
          */}
-        {drawGroup(scene.content, undefined, ids)}
+        {drawGroup(scene.content, undefined, context)}
       </g>
-      {showHitboxes && drawGroup(scene.hitboxes, undefined, ids)}
+      {showHitboxes && drawGroup(scene.hitboxes, undefined, context)}
     </svg>
   );
 });

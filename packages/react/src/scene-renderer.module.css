@@ -1,0 +1,34 @@
+/*
+ * The default colors of the placeholders in empty rows, for the light and dark
+ * color schemes. An app changes them with the --math-placeholder-* custom
+ * properties, which SceneRenderer reads first, set on the editor or on any
+ * element around it. An element around the math with data-theme="light" or
+ * data-theme="dark" picks the scheme, as for MathInput and MathKeypad. The
+ * [data-theme='light'] selector is more specific than the dark color scheme's
+ * rule, so it wins over it. The dark colors are written twice, since a rule
+ * can't be both inside and outside the media query.
+ */
+
+.placeholders,
+:global([data-theme='light']) .placeholders {
+  --_math-placeholder-border-color: #9a9fa8;
+  --_math-placeholder-active-border-color: #2f6fdf;
+  --_math-placeholder-active-background: #eaf1fd;
+  --_math-placeholder-solid-background: #cfcfcf;
+}
+
+@media (prefers-color-scheme: dark) {
+  .placeholders {
+    --_math-placeholder-border-color: #80858e;
+    --_math-placeholder-active-border-color: #7c9cf0;
+    --_math-placeholder-active-background: rgba(124, 156, 240, 0.18);
+    --_math-placeholder-solid-background: #4a4a47;
+  }
+}
+
+:global([data-theme='dark']) .placeholders {
+  --_math-placeholder-border-color: #80858e;
+  --_math-placeholder-active-border-color: #7c9cf0;
+  --_math-placeholder-active-background: rgba(124, 156, 240, 0.18);
+  --_math-placeholder-solid-background: #4a4a47;
+}

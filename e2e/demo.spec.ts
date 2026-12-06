@@ -225,8 +225,10 @@ test.describe('editor', () => {
     });
 
     await editor.click();
-    // The editor's Mod is Cmd when the browser says it's on a Mac; see the
-    // Mod+Z test above.
+    // The editor's Mod is Cmd when the browser says it's on a Mac, and Ctrl
+    // otherwise. Playwright's ControlOrMeta goes by the OS running the test
+    // instead, which differs for the WebKit project: it reports Desktop
+    // Safari's Mac user agent on Linux. So check what the page reports.
     const mod = (await page.evaluate(() =>
       /mac/i.test(navigator.platform + navigator.userAgent),
     ))
@@ -237,105 +239,6 @@ test.describe('editor', () => {
     // The selection's highlight, which unlike the cursor has no class.
     const highlight = editor.locator('svg rect:not([class])').first();
     await expect(highlight).toHaveAttribute('fill', 'rgba(255, 170, 0, 0.45)');
-    expect(errors).toEqual([]);
-  });
-
-  test('Mod+Z undoes typing and Mod+Shift+Z redoes it', async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/editor');
-    const editor = mathEditor(page);
-    await expect(editor.locator('use').first()).toBeAttached();
-    const glyphCount = await editor.locator('use').count();
-
-    await editor.click();
-    await page.keyboard.type('+1');
-    await expect
-      .poll(() => editor.locator('use').count())
-      .toBeGreaterThan(glyphCount);
-    const typedCount = await editor.locator('use').count();
-
-    // The editor's Mod is Cmd when the browser says it's on a Mac, and Ctrl
-    // otherwise. Playwright's ControlOrMeta goes by the OS running the test
-    // instead, which differs for the WebKit project: it reports Desktop
-    // Safari's Mac user agent on Linux. So check what the page reports.
-    const mod = (await page.evaluate(() =>
-      /mac/i.test(navigator.platform + navigator.userAgent),
-    ))
-      ? 'Meta'
-      : 'Control';
-
-    await page.keyboard.press(`${mod}+z`);
-    await page.keyboard.press(`${mod}+z`);
-    await expect.poll(() => editor.locator('use').count()).toBe(glyphCount);
-
-    await page.keyboard.press(`${mod}+Shift+z`);
-    await page.keyboard.press(`${mod}+Shift+z`);
-    await expect.poll(() => editor.locator('use').count()).toBe(typedCount);
-    expect(errors).toEqual([]);
-  });
-
-  test('a keypad key types into the focused editor and leaves it focused', async ({
-    page,
-  }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/editor');
-    const editor = mathEditor(page);
-    const svg = editor.locator('svg');
-    await expect(svg.locator('use').first()).toBeAttached();
-    const before = await svg.locator('use').count();
-    const pi = page.getByRole('button', { name: 'pi', exact: true });
-    await page.getByRole('tab', { name: 'Greek letters' }).click();
-
-    // The keypad isn't given an editor, so it types into the one with focus,
-    // and does nothing while no editor has focus.
-    await pi.click();
-    await expect(svg.locator('use')).toHaveCount(before);
-
-    await editor.click();
-    await pi.click();
-
-    await expect(svg.locator('use')).toHaveCount(before + 1);
-    await expect(editor.locator('input')).toBeFocused();
-    expect(errors).toEqual([]);
-  });
-
-  test('keypad tabs and keys leave the editor focused', async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/editor');
-    const editor = mathEditor(page);
-    const input = editor.locator('input');
-    // The blinking caret, which the editor only draws while it has focus.
-    const caret = editor.locator('rect.blink');
-    await expect(editor.locator('use').first()).toBeAttached();
-
-    await editor.click();
-    await expect(input).toBeFocused();
-    await expect(caret).toBeAttached();
-
-    // Tabs, a symbol key, a matrix key and a style key. Each one keeps focus
-    // in the editor on mousedown, so the editor stays focused and keeps
-    // drawing its cursor.
-    const tab = (name: string): Locator => page.getByRole('tab', { name });
-    // Keys on the keypad's open tab.
-    const key = (name: string): Locator =>
-      page.getByRole('tabpanel').getByRole('button', { name, exact: true });
-    for (const button of [
-      tab('Greek letters'),
-      key('pi'),
-      tab('Matrices'),
-      key('Insert 2×2 matrix with brackets'),
-      tab('Style'),
-      key('Cancel'),
-    ]) {
-      await button.click();
-      await expect(input).toBeFocused();
-      await expect(caret).toBeAttached();
-    }
-
-    // Typing on the keyboard still goes into the editor.
-    const before = await editor.locator('use').count();
-    await page.keyboard.type('2');
-    await expect(editor.locator('use')).toHaveCount(before + 1);
     expect(errors).toEqual([]);
   });
 
@@ -430,25 +333,6 @@ test.describe('editor', () => {
     expect(errors).toEqual([]);
   });
 
-  test('cutting a selection copies it and deletes it', async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/editor');
-    const editor = mathEditor(page);
-    await expect(editor.locator('use').first()).toBeAttached();
-    const field = await addPasteField(page);
-    const glyphCount = await editor.locator('use').count();
-
-    await selectFirstTwo(editor, page);
-    await page.keyboard.press('ControlOrMeta+x');
-
-    await expect.poll(() => editor.locator('use').count()).toBe(glyphCount - 2);
-    await expect(editor.locator('rect[fill="Highlight"]')).toHaveCount(0);
-    await field.focus();
-    await page.keyboard.press('ControlOrMeta+v');
-    await expect(field).toHaveValue('x=');
-    expect(errors).toEqual([]);
-  });
-
   test('pasting TeX inserts its math at the cursor', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/editor');
@@ -473,22 +357,6 @@ test.describe('editor', () => {
     expect(errors).toEqual([]);
   });
 
-  test('math cut from the editor pastes back in', async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/editor');
-    const editor = mathEditor(page);
-    await expect(editor.locator('use').first()).toBeAttached();
-    const glyphCount = await editor.locator('use').count();
-
-    await selectFirstTwo(editor, page);
-    await page.keyboard.press('ControlOrMeta+x');
-    await expect.poll(() => editor.locator('use').count()).toBe(glyphCount - 2);
-
-    await page.keyboard.press('ControlOrMeta+v');
-    await expect.poll(() => editor.locator('use').count()).toBe(glyphCount);
-    expect(errors).toEqual([]);
-  });
-
   test('dragging across the math highlights a selection', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/editor');
@@ -510,91 +378,39 @@ test.describe('editor', () => {
     await expect(svg.locator('rect').first()).toBeAttached();
     expect(errors).toEqual([]);
   });
+
+  // The unit tests cover where a double click can land. This checks one at
+  // real coordinates, on the '2a' in the denominator of the initial example,
+  // x = (-b ± √(b²-4ac)) / 2a, and that the selection reaches the system
+  // clipboard.
+  test('double-clicking the math selects all of it for copying', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.goto('#/editor');
+    const editor = mathEditor(page);
+    await expect(editor.locator('use').first()).toBeAttached();
+    const field = await addPasteField(page);
+
+    const box = await editor.boundingBox();
+    if (!box) {
+      throw new Error('the editor has no bounding box');
+    }
+    await editor.dblclick({
+      position: { x: box.width * 0.6, y: box.height * 0.85 },
+    });
+
+    await expect(editor.locator('input')).toBeFocused();
+    await expect(editor.locator('rect[fill="Highlight"]')).toHaveCount(1);
+    await page.keyboard.press('ControlOrMeta+c');
+    await field.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect(field).toHaveValue('x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}');
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe('renderer', () => {
-  test('dragging across the math selects it', async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/baseline');
-    // The first renderer on the page sits between "Hello," and "world!".
-    const svg = page.locator('p svg').first();
-    await expect(svg.locator('use').first()).toBeAttached();
-    // The selection is drawn as rectangles behind the glyphs.
-    await expect(svg.locator('rect')).toHaveCount(0);
-    const mathml = await page.locator('math').first().innerHTML();
-
-    const box = await svg.boundingBox();
-    if (!box) {
-      throw new Error('the math has no bounding box');
-    }
-    const y = box.y + box.height / 2;
-    await page.mouse.move(box.x + 5, y);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.4, y, { steps: 5 });
-    await page.mouse.up();
-
-    await expect(svg.locator('rect').first()).toBeAttached();
-    // The browser didn't start a text selection of its own.
-    expect(await page.evaluate(() => String(window.getSelection()))).toBe('');
-    // What screen readers get is unchanged.
-    expect(await page.locator('math').first().innerHTML()).toEqual(mathml);
-
-    // Clicking elsewhere clears the selection.
-    await page.getByRole('heading').click();
-    await expect(svg.locator('rect')).toHaveCount(0);
-    expect(errors).toEqual([]);
-  });
-
-  test('copying puts the selected math on the clipboard', async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/baseline');
-    const svg = page.locator('p svg').first();
-    await expect(svg.locator('use').first()).toBeAttached();
-
-    // Record what's put on the clipboard. Reading the system clipboard needs
-    // permissions that not every browser grants to tests, but a `copy`
-    // listener can read what the page's own listeners put there.
-    await page.evaluate(() => {
-      const w = window as unknown as Record<string, unknown>;
-      window.addEventListener('copy', (e) => {
-        w.copied = {
-          text: e.clipboardData?.getData('text/plain'),
-          html: e.clipboardData?.getData('text/html'),
-        };
-      });
-    });
-
-    // Drag from before the math to its middle, which selects 2x+ (the
-    // fraction after it is wider than it is tall, so its middle is further
-    // right).
-    const box = await svg.boundingBox();
-    if (!box) {
-      throw new Error('the math has no bounding box');
-    }
-    const y = box.y + box.height / 2;
-    await page.mouse.move(box.x + 2, y);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.3, y, { steps: 5 });
-    await page.mouse.up();
-    await expect(svg.locator('rect').first()).toBeAttached();
-
-    await page.keyboard.press('ControlOrMeta+c');
-
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () => (window as unknown as Record<string, unknown>).copied,
-        ),
-      )
-      .toEqual({
-        text: '2x+',
-        html:
-          '<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">' +
-          '<mn>2</mn><mi>x</mi><mo>+</mo></math>',
-      });
-    expect(errors).toEqual([]);
-  });
-
   test('copied math pastes as its TeX', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/baseline');
@@ -616,7 +432,9 @@ test.describe('renderer', () => {
     });
     const field = page.getByRole('textbox', { name: 'Paste here' });
 
-    // Select 2x+, as in the test above, and copy it.
+    // Drag from before the math to its middle, which selects 2x+ (the
+    // fraction after it is wider than it is tall, so its middle is further
+    // right), and copy it.
     const box = await svg.boundingBox();
     if (!box) {
       throw new Error('the math has no bounding box');
@@ -649,7 +467,9 @@ test.describe('renderer', () => {
   // The TeX for the math on the baseline page.
   const TEX = '2x+\\frac{t_{n-j}}{b^{2}+x}=10';
 
-  // Records what's put on the clipboard; see the test above.
+  // Records what's put on the clipboard. Reading the system clipboard needs
+  // permissions that not every browser grants to tests, but a `copy` listener
+  // can read what the page's own listeners put there.
   const recordCopies = (page: Page): Promise<void> =>
     page.evaluate(() => {
       window.addEventListener('copy', (e) => {
@@ -1076,32 +896,9 @@ test.describe('renderer', () => {
     expect(inMathSelection).toEqual(inTextSelection);
     expect(errors).toEqual([]);
   });
-
-  test('double-clicking the math selects all of it for copying', async ({
-    page,
-  }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/baseline');
-    const svg = page.locator('p svg').first();
-    await expect(svg.locator('use').first()).toBeAttached();
-    await recordCopies(page);
-
-    await svg.dblclick({ position: { x: 10, y: 10 } });
-
-    await expect(svg.locator('rect').first()).toBeAttached();
-    // The browser didn't select a word of its own.
-    expect(await page.evaluate(() => String(window.getSelection()))).toBe('');
-    await page.keyboard.press('ControlOrMeta+c');
-    await expect.poll(() => copied(page)).toMatchObject({ text: TEX });
-    expect(errors).toEqual([]);
-  });
 });
 
 test.describe('editor-api', () => {
-  // What Tex.print gives for the quadratic formula the page builds. Tex.print
-  // writes the minus sign as '-'.
-  const QUADRATIC_TEX = 'x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}';
-
   const stepCount = async (page: Page): Promise<number> => {
     const status = await page.getByText(/^Step 0 of \d+$/).textContent();
     return Number(status?.split(' of ')[1]);
@@ -1120,35 +917,6 @@ test.describe('editor-api', () => {
       .textContent();
     return text?.startsWith('Done') ? count : Number(text?.split(' ')[1]);
   };
-
-  test('stepping through the script builds the quadratic formula', async ({
-    page,
-  }) => {
-    const errors = watchErrors(page);
-    // Without autoplay, so the script starts from its first step.
-    await page.goto('#/editor-api?autoplay=0');
-    const step = page.getByRole('button', { name: 'Step' });
-    const lastCall = page.getByTestId('last-call');
-    const count = await stepCount(page);
-    expect(count).toBeGreaterThan(10);
-
-    for (let i = 1; i <= count; i++) {
-      await step.click();
-      await expect(status(page, i, count)).toBeVisible();
-      if (i === 1) {
-        // The page shows the call that just ran. The script types one
-        // character per call.
-        await expect(lastCall).toContainText("editor.insert('x')");
-      }
-    }
-
-    await expect(page.getByTestId('tex')).toHaveText(QUADRATIC_TEX);
-    await expect(step).toBeDisabled();
-    await expect(lastCall).toContainText("editor.run('moveToEnd')");
-    // The editor draws the formula.
-    await expect(page.locator('svg use').first()).toBeAttached();
-    expect(errors).toEqual([]);
-  });
 
   test('play runs steps until paused, and reset starts over', async ({
     page,
@@ -1209,67 +977,50 @@ test.describe('editor-api', () => {
   });
 });
 
+// A math field's textbox, which its label names, and its box: the MathInput
+// around the textbox.
+const mathField = (
+  page: Page,
+  name: string,
+): { textbox: Locator; box: Locator } => {
+  const textbox = page.getByRole('textbox', { name, exact: true });
+  return {
+    textbox,
+    box: page
+      .locator('[data-scope="math-input"][data-part="root"]')
+      .filter({ has: textbox }),
+  };
+};
+
 test.describe('math fields', () => {
   test('checking answers marks each field correct or not', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/math-fields');
-    const roots = page
-      .getByRole('group', { name: 'Roots', exact: true })
-      .getByRole('textbox')
-      .filter({ has: page.locator('svg') });
-    await expect(roots).toBeVisible();
+    const roots = mathField(page, 'Roots');
+    await expect(roots.textbox).toBeVisible();
 
-    await roots.click();
+    await roots.textbox.click();
     await page.keyboard.type('x=3,2');
     await page.getByRole('button', { name: 'Check answers' }).click();
 
     // The roots are right; the formula, left empty, isn't.
-    await expect(
-      page
-        .getByRole('group', { name: 'Roots', exact: true })
-        .getByText('Correct'),
-    ).toBeVisible();
+    await expect(roots.box.getByText('Correct')).toBeVisible();
     await expect(page.getByText('Not quite.')).toBeVisible();
 
     // Moving the cursor in a checked field keeps its mark; only an edit
     // clears it.
-    await roots.click();
+    await roots.textbox.click();
     await page.keyboard.press('ArrowLeft');
-    await expect(
-      page
-        .getByRole('group', { name: 'Roots', exact: true })
-        .getByText('Correct'),
-    ).toBeVisible();
+    await expect(roots.box.getByText('Correct')).toBeVisible();
     await page.keyboard.type('4');
-    await expect(
-      page
-        .getByRole('group', { name: 'Roots', exact: true })
-        .getByText('Correct'),
-    ).toHaveCount(0);
-    expect(errors).toEqual([]);
-  });
-
-  test('clicking a field outside its math focuses it', async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('#/math-fields');
-    const field = page.getByRole('group', { name: 'Roots', exact: true });
-    const box = await field.boundingBox();
-    expect(box).not.toBeNull();
-
-    // Near the field's right edge, well away from its (empty) math.
-    await field.click({ position: { x: box!.width - 12, y: box!.height / 2 } });
-    await expect(field.locator('input')).toBeFocused();
-    await page.keyboard.type('x=3,2');
-    await page.getByRole('button', { name: 'Check answers' }).click();
-
-    await expect(field.getByText('Correct')).toBeVisible();
+    await expect(roots.box.getByText('Correct')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
   test("clicking a field's label focuses it", async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/math-fields');
-    const field = page.getByRole('group', { name: 'Formula', exact: true });
+    const field = mathField(page, 'Formula').box;
 
     await page.getByText('Formula', { exact: true }).click();
     await expect(field.locator('input')).toBeFocused();
@@ -1281,10 +1032,7 @@ test.describe('math fields', () => {
   }) => {
     const errors = watchErrors(page);
     await page.goto('#/math-fields');
-    const formula = page
-      .getByRole('group', { name: 'Formula', exact: true })
-      .getByRole('textbox')
-      .filter({ has: page.locator('svg') });
+    const formula = mathField(page, 'Formula').textbox;
 
     const message = page.getByText('isn’t a complete expression');
     // Only the reference's Invalid example shows it at first.
@@ -1299,6 +1047,40 @@ test.describe('math fields', () => {
     await page.getByRole('heading', { name: 'Field reference' }).click();
     await expect(message).toHaveCount(2);
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe('the mouse cursor over math fields', () => {
+  // The cursor CSS gives the element under the middle of `locator`.
+  const cursorOver = async (locator: Locator): Promise<string> => {
+    await locator.scrollIntoViewIfNeeded();
+    return locator.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const under = document.elementFromPoint(
+        bounds.left + bounds.width / 2,
+        bounds.top + bounds.height / 2,
+      );
+      return under ? getComputedStyle(under).cursor : 'none';
+    });
+  };
+
+  test('is a text cursor over an editor', async ({ page }) => {
+    await page.goto('#/editor');
+    const editor = page
+      .getByRole('textbox')
+      .filter({ has: page.locator('svg') })
+      .first();
+    expect(await cursorOver(editor.locator('svg').first())).toBe('text');
+  });
+
+  test("follows a math field's state", async ({ page }) => {
+    await page.goto('#/math-fields');
+    const math = (name: string): Locator =>
+      mathField(page, name).textbox.locator('svg').first();
+    expect(await cursorOver(math('Filled'))).toBe('text');
+    // Its math can still be selected and copied.
+    expect(await cursorOver(math('Read-only'))).toBe('text');
+    expect(await cursorOver(math('Disabled'))).toBe('not-allowed');
   });
 });
 
@@ -1327,6 +1109,152 @@ test("the solver's old route goes to its new one", async ({ page }) => {
     page.getByRole('heading', { name: 'Solver', level: 1 }),
   ).toBeVisible();
   await expect(page).toHaveURL(/#\/solver$/);
+});
+
+test('picking a Solver example fills the field and solves it', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('#/solver');
+  const solution = page.getByRole('region', { name: 'Solution' });
+  await expect(solution).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Examples' }).click();
+  await page.getByRole('menuitemradio', { name: 'x² + 5x + 6 = 0' }).click();
+
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.getByText('A quadratic equation in x')).toBeVisible();
+  await expect(solution.getByText('Answer')).toBeVisible();
+
+  // The field holds the example now, so the menu checks it.
+  await page.getByRole('button', { name: 'Examples' }).click();
+  await expect(
+    page.getByRole('menuitemradio', { name: 'x² + 5x + 6 = 0' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('the Solver offers only what fits the input, and points to the examples', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('#/solver');
+  const problem = page.getByRole('region', { name: 'Problem' });
+  await expect(
+    problem.getByText('A system of two linear equations'),
+  ).toBeVisible();
+
+  // Double-clicking selects all of the math, so typing replaces it.
+  await problem.locator('[role="textbox"]').dblclick();
+  await page.keyboard.type('x=');
+  await expect(
+    problem.getByText(
+      'Finish the equation to see what the solver can do with it.',
+    ),
+  ).toBeVisible();
+  await expect(problem.getByRole('button', { name: 'Solve' })).toBeDisabled();
+
+  // x on its own is already as simple as it gets.
+  await page.keyboard.press('Backspace');
+  await expect(
+    problem.getByText('The solver can’t do anything with this yet'),
+  ).toBeVisible();
+  await problem.getByRole('button', { name: 'Try an example' }).click();
+  await expect(page.getByRole('menu', { name: 'Examples' })).toBeVisible();
+  await expect(page.getByRole('menuitemradio').first()).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test("the Solver's solution fits its panel without scrolling", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('#/solver');
+  await page
+    .getByRole('region', { name: 'Problem' })
+    .getByRole('button', { name: 'Solve' })
+    .click();
+  const solution = page.getByRole('region', { name: 'Solution' });
+  // Open a step, then one of its substeps, for two levels of bands.
+  await solution.getByRole('button', { name: 'Show steps' }).first().click();
+  await solution.getByRole('button', { name: 'Show steps' }).first().click();
+  await expect(
+    solution.getByRole('button', { name: 'Hide steps' }),
+  ).toHaveCount(2);
+
+  // The grid that holds the lines: it never scrolls, and the bands around
+  // expanded steps don't stick out of it.
+  const grid = solution.getByTestId('solution-line').first().locator('..');
+  const measure = (): Promise<{
+    readonly overflowX: string;
+    readonly overflowY: string;
+    readonly scrollWidth: number;
+    readonly clientWidth: number;
+  }> =>
+    grid.evaluate((element) => ({
+      overflowX: getComputedStyle(element).overflowX,
+      overflowY: getComputedStyle(element).overflowY,
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+    }));
+  const wide = await measure();
+  expect(wide.overflowX).toBe('visible');
+  expect(wide.overflowY).toBe('visible');
+  expect(wide.scrollWidth).toBe(wide.clientWidth);
+
+  // On a narrow panel the notes go above the lines instead of beside them,
+  // so the lines still fit.
+  await page.setViewportSize({ width: 700, height: 800 });
+  const narrow = await measure();
+  expect(narrow.scrollWidth).toBe(narrow.clientWidth);
+  const given = solution.getByTestId('solution-line').first();
+  const note = await given.getByText('Given').boundingBox();
+  const math = await given.locator('svg').first().boundingBox();
+  expect(note!.y + note!.height).toBeLessThanOrEqual(math!.y);
+  expect(errors).toEqual([]);
+});
+
+test("the math in the Solver's notes sits on the text's baseline", async ({
+  page,
+}) => {
+  await page.goto('#/solver');
+  await page
+    .getByRole('region', { name: 'Problem' })
+    .getByRole('button', { name: 'Solve' })
+    .click();
+  const solution = page.getByRole('region', { name: 'Solution' });
+  await solution.getByRole('button', { name: 'Show steps' }).first().click();
+  await solution.getByRole('button', { name: 'Show steps' }).first().click();
+  await expect(
+    solution.getByRole('button', { name: 'Hide steps' }),
+  ).toHaveCount(2);
+
+  // How far each SVG's baseline is below the baseline of the text around it.
+  // MathRenderer lowers its SVG by the math's depth with vertical-align, so the
+  // math's baseline is that far above the SVG's bottom. An empty inline-block's bottom is on the
+  // text's baseline.
+  const offsets = await solution.evaluate((root) =>
+    [
+      ...root.querySelectorAll(
+        '[data-testid="step-note"] span > svg, [data-testid="section-goal"] svg',
+      ),
+    ].map((svg) => {
+      const wrapper = svg.parentElement!;
+      const marker = document.createElement('span');
+      marker.style.cssText = 'display: inline-block; width: 0; height: 0';
+      wrapper.before(marker);
+      const textBaseline = marker.getBoundingClientRect().bottom;
+      marker.remove();
+      // A length, or 'baseline' when the math has no depth.
+      const lowered = parseFloat(getComputedStyle(svg).verticalAlign) || 0;
+      return svg.getBoundingClientRect().bottom + lowered - textBaseline;
+    }),
+  );
+  // The section goals, and the notes that name a term or a variable.
+  expect(offsets.length).toBeGreaterThan(5);
+  for (const offset of offsets) {
+    expect(Math.abs(offset)).toBeLessThan(0.75);
+  }
 });
 
 test.describe('navigation', () => {

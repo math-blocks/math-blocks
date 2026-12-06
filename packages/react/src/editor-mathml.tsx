@@ -91,7 +91,30 @@ const crossOut = (
 type Printed = {
   readonly element: React.ReactElement;
   readonly cancel: number | undefined;
+  // Whether the element is a function name, such as sin, or one with
+  // scripts, such as sin², which an argument can follow.
+  readonly functionName?: boolean;
 };
+
+// U+2061 FUNCTION APPLICATION, an invisible operator between a function name
+// and its argument, so that screen readers read `sin x` as "sine of x" and
+// not as sin times x.
+const APPLY_FUNCTION = '\u2061';
+
+// Whether `node`, right after a function name, is its argument, such as the
+// x in `sin x` or the parens in `ln(x+1)`, rather than an operator or
+// punctuation.
+const isArgument = (node: Node): boolean =>
+  node.type !== NodeType.SubSup &&
+  !(
+    node.type === 'char' &&
+    (Editor.util.isOperator(node) ||
+      [')', ']', '}', ',', ';'].includes(node.value))
+  );
+
+// Whether the name is one that's applied to an argument, such as sin or max,
+// rather than a binary operator, such as mod.
+const isFunction = (name: string): boolean => name !== 'mod';
 
 // A row's children in order, with digits merged into numbers, letters that
 // spell a named operator merged into one <mi>, and each subsup wrapped around
@@ -103,6 +126,11 @@ const printChildren = (children: readonly Node[]): Printed[] => {
   while (i < children.length) {
     const child = children[i];
     const { cancel } = child.style;
+
+    const last = printed[printed.length - 1];
+    if (last?.functionName && isArgument(child)) {
+      printed.push({ element: <mo>{APPLY_FUNCTION}</mo>, cancel });
+    }
 
     if (child.type === 'char' && isDigit(child.value)) {
       // Digits next to each other, and a decimal point between them, are one
@@ -131,15 +159,23 @@ const printChildren = (children: readonly Node[]): Printed[] => {
 
     const name = namedOperatorAt(children, i);
     if (name) {
-      printed.push({ element: <mi>{name}</mi>, cancel });
+      printed.push({
+        element: <mi>{name}</mi>,
+        cancel,
+        functionName: isFunction(name),
+      });
       i += name.length;
       continue;
     }
 
     if (child.type === NodeType.SubSup) {
-      const base = printed.pop() ?? { element: <mrow />, cancel };
+      const base: Printed = printed.pop() ?? { element: <mrow />, cancel };
       if (base.cancel === cancel) {
-        printed.push({ element: printSubSup(base.element, child), cancel });
+        printed.push({
+          element: printSubSup(base.element, child),
+          cancel,
+          functionName: base.functionName,
+        });
       } else {
         // The base and its scripts are crossed out differently, so each is
         // crossed out on its own, inside the script element.
@@ -150,13 +186,23 @@ const printChildren = (children: readonly Node[]): Printed[] => {
             cancel,
           ),
           cancel: undefined,
+          functionName: base.functionName,
         });
       }
       i++;
       continue;
     }
 
-    printed.push({ element: printNode(child), cancel });
+    printed.push({
+      element: printNode(child),
+      cancel,
+      // An operator name, or a name stored as one char as older trees have
+      // it.
+      functionName:
+        (child.type === 'operatorName' ||
+          (child.type === 'char' && [...child.value].length > 1)) &&
+        isFunction(child.value),
+    });
     i++;
   }
   return printed;
@@ -297,6 +343,8 @@ const printNode = (node: Node): React.ReactElement => {
   switch (node.type) {
     case 'char':
       return char(node.value);
+    case 'operatorName':
+      return <mi>{node.value}</mi>;
     case NodeType.Row:
       return printRow(node);
     case NodeType.Frac: {
@@ -344,8 +392,44 @@ const printNode = (node: Node): React.ReactElement => {
       );
     }
     case NodeType.Limits: {
-      const [lower, upper] = node.children;
-      const inner = printNode(node.inner);
+      const [lower, maybeUpper] = node.children;
+      // An empty upper limit, such as the one `\sum_{i}` has, is left out.
+      const upper = maybeUpper?.children.length ? maybeUpper : null;
+      // A named operator, such as lim, is a row of its letters. As the base of
+      // a limits node it's an <mo>, as TeX-to-MathML converters print it, so
+      // screen readers recognise "the limit as x approaches 0". An <mi> base
+      // isn't read as an operator with limits. A crossed-out (\cancel) lim
+      // keeps its <mi>, inside the <menclose> that crosses it out.
+      const letters =
+        node.inner.type === NodeType.Row ? node.inner.children : [];
+      const name =
+        letters.length > 0 &&
+        letters.every(
+          (child) => child.type === 'char' && child.style.cancel === undefined,
+        )
+          ? namedOperatorAt(letters, 0)
+          : undefined;
+      const inner =
+        name?.length === letters.length ? (
+          <mo>{name}</mo>
+        ) : (
+          printNode(node.inner)
+        );
+      // An integral's limits go beside it, as the typesetter draws them.
+      if (node.inner.type === 'char' && node.inner.value === '\u222B') {
+        return upper ? (
+          <msubsup>
+            {inner}
+            {printRow(lower)}
+            {printRow(upper)}
+          </msubsup>
+        ) : (
+          <msub>
+            {inner}
+            {printRow(lower)}
+          </msub>
+        );
+      }
       if (upper) {
         return (
           <munderover>

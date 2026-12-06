@@ -1,10 +1,10 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import type { Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
 
-export function addNegToSub(node: Semantic.types.Node): Step | void {
+export function addNegToSub(node: Semantic.types.Node): DraftStep | void {
   const terms = Semantic.util.getTerms(node);
   let changed = false;
   const newTerms = terms.map((term, index) => {
@@ -19,6 +19,7 @@ export function addNegToSub(node: Semantic.types.Node): Step | void {
     return undefined;
   }
   return {
+    kind: StepKind.AddingInverseIsSubtraction,
     message: 'adding the inverse is the same as subtraction',
     before: node,
     after: Semantic.builders.add(newTerms),

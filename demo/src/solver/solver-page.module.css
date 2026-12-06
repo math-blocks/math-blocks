@@ -2,26 +2,66 @@
   max-width: 100%;
 }
 
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.steps {
-  overflow-x: auto;
-  line-height: 1.5;
-}
-
-.answer {
+.solutionHeader {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--divider);
 }
 
-.answerLabel {
-  font-weight: 600;
+.collapseAll {
+  background: none;
+  border: 0;
+  padding: 6px 4px;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.collapseAll:hover {
+  text-decoration: underline;
+}
+
+/* The Problem title, the math field and the Examples button. The button sits
+   beside the field, or in the title's row on a narrow window. */
+.problem {
+  /* The Examples menu lines up with this on a narrow window. */
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'title .'
+    'field examples';
+  align-items: center;
+  gap: 16px 12px;
+}
+
+.problemTitle {
+  grid-area: title;
+}
+
+.problem > .editor {
+  grid-area: field;
+}
+
+.examples {
+  grid-area: examples;
+}
+
+/* examples-menu.module.css widens the menu at the same width. */
+@media (max-width: 700px) {
+  .problem {
+    grid-template-areas:
+      'title examples'
+      'field field';
+  }
+}
+
+/* The solution's notes are short, so on a wide window the Problem and
+   Solution panels stop growing before the notes leave a wide gap on the
+   right. */
+.narrowPanel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 880px;
 }

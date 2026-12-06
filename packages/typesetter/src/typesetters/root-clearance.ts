@@ -47,7 +47,7 @@ const glyphSpan = (glyph: Glyph, x: number): InkSpan => {
  * box's left edge. Glyphs use their outlines' bounding boxes, so a row's
  * minimum height and depth (added in dynamic render mode) don't count as ink.
  * Nested vertical boxes, such as fractions, count as one span covering the
- * whole box.
+ * whole box, and an empty row's placeholder counts as the box it's drawn as.
  */
 const collectInk = (box: HBox, x0: number, shiftUp: number): InkSpan[] => {
   const spans: InkSpan[] = [];
@@ -69,7 +69,18 @@ const collectInk = (box: HBox, x0: number, shiftUp: number): InkSpan[] => {
         });
         break;
       case 'HBox':
-        spans.push(...collectInk(node, x, shiftUp - node.shift));
+        if (node.emptyRowPlaceholder) {
+          // An empty row's placeholder has no glyphs, but it's drawn as a box
+          // inside the margins on either side, so that box is its ink.
+          const { margin } = node.emptyRowPlaceholder;
+          spans.push({
+            left: x + margin,
+            right: x + Layout.getWidth(node) - margin,
+            bottom: shiftUp - Layout.getDepth(node),
+          });
+        } else {
+          spans.push(...collectInk(node, x, shiftUp - node.shift));
+        }
         break;
       case 'Kern':
         break;

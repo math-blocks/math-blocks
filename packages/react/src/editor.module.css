@@ -26,6 +26,16 @@
   min-width: 0;
 }
 
+/*
+ * A text cursor over the editor, as over a text field: clicking puts the
+ * cursor there, and dragging selects. Read-only editors get it too, since
+ * their math can still be selected. :where() lets a class in `className`
+ * change it.
+ */
+:where(.scroll) {
+  cursor: text;
+}
+
 .scroller {
   overflow-x: auto;
   overflow-y: hidden;

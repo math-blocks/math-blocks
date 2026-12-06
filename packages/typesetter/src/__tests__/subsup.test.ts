@@ -355,6 +355,90 @@ describe('typesetSubsup', () => {
       });
     });
 
+    describe('the width of the scripts', () => {
+      // The display-style integral, the size variant the limits typesetter
+      // uses, and an italic f. Both have a large italic correction.
+      const bases = (context: Context): [string, Node][] => {
+        const { font } = context.fontData;
+        const integralID = font.getGlyphID('\u222B');
+        const variant =
+          font.math.variants.getVertGlyphConstruction(integralID)
+            ?.mathGlyphVariantRecords[1]?.variantGlyph ?? integralID;
+        return [
+          ['display ∫', Layout.makeGlyph('\u222B', variant, context, true)],
+          ['italic f', glyph('f', context)],
+        ];
+      };
+
+      const italicCorrectionOf = (base: Node, context: Context): number => {
+        if (base.type !== 'Glyph') {
+          throw new Error('Expected a glyph');
+        }
+        const { font } = context.fontData;
+        const correction = font.math.glyphInfo.getItalicCorrection(
+          base.glyphID,
+        );
+        return (
+          ((correction?.value ?? 0) * Layout.fontSizeForContext(context)) /
+          font.head.unitsPerEm
+        );
+      };
+
+      // The width of the scripts on `base`, with a subscript and a
+      // superscript of the given widths.
+      const scriptsWidth = (
+        base: Node,
+        subWidth: number,
+        supWidth: number,
+        context: Context,
+      ): number => {
+        const script = (width: number): Mutable<HBox> => {
+          const box = makeBox(SCRIPT_HEIGHT, SCRIPT_DEPTH, context);
+          box.width = width;
+          return box;
+        };
+        const box = typesetSubsup(
+          (index) => script(index === 0 ? subWidth : supWidth),
+          b.subsup([b.char('1')], [b.char('2')]),
+          context,
+          base,
+          true,
+        );
+        return Layout.getWidth(box);
+      };
+
+      test('the base has an italic correction to shift the subscript by', () => {
+        const context = makeContext(fontData);
+        for (const [, base] of bases(context)) {
+          expect(italicCorrectionOf(base, context)).toBeGreaterThan(0);
+        }
+      });
+
+      test('a subscript wider than the superscript ends where its own box does, shifted left by the italic correction', () => {
+        const context = makeContext(fontData);
+        for (const [, base] of bases(context)) {
+          const correction = italicCorrectionOf(base, context);
+          expect(scriptsWidth(base, 100, 20, context)).toBeCloseTo(
+            100 - correction,
+          );
+        }
+      });
+
+      test('a superscript wider than the shifted subscript sets the width', () => {
+        const context = makeContext(fontData);
+        for (const [, base] of bases(context)) {
+          expect(scriptsWidth(base, 40, 60, context)).toBeCloseTo(60);
+        }
+      });
+
+      test('a subscript narrower than the italic correction leaves no width', () => {
+        const context = makeContext(fontData);
+        const [, integral] = bases(context)[0];
+        const correction = italicCorrectionOf(integral, context);
+        expect(scriptsWidth(integral, correction / 2, 0, context)).toBe(0);
+      });
+    });
+
     describe('typeset (static)', () => {
       test('b² is taller than a², since the 2 clears the b', () => {
         const ctx = makeContext(fontData, RenderMode.Static);

@@ -5,7 +5,7 @@ import type { Node, NodeTypes, NumericRelation } from './types';
 import { NodeType } from './enums';
 import { SourceLocation } from './types';
 import { getId } from '@math-blocks/core';
-import type { TwoOrMore } from '@math-blocks/core';
+import type { OneOrMore, TwoOrMore } from '@math-blocks/core';
 
 const builders = {
   identifier: (name: string, subscript?: Node, loc?: SourceLocation): NodeTypes['Identifier'] => ({
@@ -247,6 +247,20 @@ const builders = {
     type: 'Exp',
     id: getId(),
     arg,
+    loc,
+  }),
+  max: (args: OneOrMore<Node>, condition?: Node, loc?: SourceLocation): NodeTypes['Max'] => ({
+    type: 'Max',
+    id: getId(),
+    args,
+    condition,
+    loc,
+  }),
+  min: (args: OneOrMore<Node>, condition?: Node, loc?: SourceLocation): NodeTypes['Min'] => ({
+    type: 'Min',
+    id: getId(),
+    args,
+    condition,
     loc,
   }),
   gt: (args: TwoOrMore<Node>, loc?: SourceLocation): NodeTypes['Gt'] => ({
@@ -547,22 +561,24 @@ const builders = {
     args,
     loc,
   }),
-  sum: (arg: Node, bvar: NodeTypes['Identifier'], lower: Node, upper: Node, loc?: SourceLocation): NodeTypes['Sum'] => ({
+  sum: (arg: Node, bvar?: NodeTypes['Identifier'], lower?: Node, upper?: Node, condition?: Node, loc?: SourceLocation): NodeTypes['Sum'] => ({
     type: 'Sum',
     id: getId(),
     arg,
     bvar,
     lower,
     upper,
+    condition,
     loc,
   }),
-  product: (arg: Node, bvar: NodeTypes['Identifier'], lower: Node, upper: Node, loc?: SourceLocation): NodeTypes['Product'] => ({
+  product: (arg: Node, bvar?: NodeTypes['Identifier'], lower?: Node, upper?: Node, condition?: Node, loc?: SourceLocation): NodeTypes['Product'] => ({
     type: 'Product',
     id: getId(),
     arg,
     bvar,
     lower,
     upper,
+    condition,
     loc,
   }),
   eq: (args: TwoOrMore<Node>, loc?: SourceLocation): NodeTypes['Eq'] => ({

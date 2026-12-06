@@ -1,7 +1,7 @@
 import { builders, types } from '@math-blocks/semantic';
 
 import { parse, print } from '../../../test-util';
-import type { Step } from '../../../types';
+import type { DraftStep } from '../../../types';
 
 import { divBothSides } from '../div-both-sides';
 
@@ -9,7 +9,7 @@ const parseNumRel = (input: string): types.NumericRelation => {
   return parse(input) as types.NumericRelation;
 };
 
-const transform = (node: types.NumericRelation): Step => {
+const transform = (node: types.NumericRelation): DraftStep => {
   const ident = builders.identifier('x');
   const result = divBothSides(node, ident);
   if (!result) {

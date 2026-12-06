@@ -1,53 +1,88 @@
 import type { OneOrMore } from '@math-blocks/core';
 import { types, builders, util, NodeType } from '@math-blocks/semantic';
 
+import { composeLinks, finishStep } from '../../links';
+import { cloneNode, getIds, getNodes } from '../../node-utils';
 import { getCoeff } from '../../solve-linear/util';
-import type { Step } from '../../types';
+import {
+  StepKind,
+  type DraftStep,
+  type NodeId,
+  type NodeLink,
+} from '../../types';
 
-import { simplifyMul } from '../util';
+import { addFractionsSteps } from './add-fractions';
 
-import { dropAddIdentity } from './drop-add-identity';
-
-export function collectLikeTerms(node: types.Node): Step | void {
+export function collectLikeTerms(node: types.Node): DraftStep | void {
   if (node.type !== NodeType.Add) {
     return;
   }
 
-  const substeps: Step[] = [];
-
-  const newSum = subToAddNeg(node, substeps);
-  const groups = getGroups(newSum.args);
+  const groups = getGroups(node.args);
   if ([...groups.values()].every((group) => group.length === 1)) {
     // There are no like terms to collect
     return;
   }
-  const orderedSum = orderTerms(newSum, groups, substeps);
+
+  const substeps: DraftStep[] = [];
+
+  const orderedSum = orderTerms(node, groups, substeps);
 
   if (!orderedSum) {
     return;
   }
 
-  // TODO: check if two terms are the same and if so, cancel them directly
-  // instead of subtracting and then dropping the zero.
-
-  let newNode = groupTerms(orderedSum, groups, substeps);
-  newNode = evaluteCoeffs(newNode, substeps);
-  newNode = simplifyTerms(newNode, substeps);
-  newNode = addNegToSub(newNode, substeps);
-
-  const step = dropAddIdentity(newNode);
-  if (step) {
-    substeps.push(step);
-    newNode = step.after;
+  let newNode = addNumbers(orderedSum, substeps);
+  if (newNode.type === NodeType.Add) {
+    newNode = groupTerms(writeCoeffs(newNode, substeps), substeps);
   }
+  newNode = evaluteCoeffs(newNode, substeps);
+  newNode = dropZeroTerms(newNode, substeps);
+  newNode = simplifyTerms(newNode, substeps);
+
+  const finished = substeps.map((substep) => finishStep(substep));
 
   return {
+    kind: StepKind.CollectLikeTerms,
     message: 'collect like terms',
     before: node,
     after: newNode,
-    substeps,
+    substeps: finished,
+    links: linkWholeTerms(node, newNode, composeLinks(node, newNode, finished)),
   };
 }
+
+/**
+ * Widens each link to the whole terms its nodes are part of, e.g. `3x, x ->
+ * 4x` rather than `3, x, x -> 4x`.  The substeps follow each coefficient and
+ * variable part on its own, but the step as a whole collects terms.
+ */
+const linkWholeTerms = (
+  before: types.Add,
+  after: types.Node,
+  links: readonly NodeLink[],
+): readonly NodeLink[] => {
+  const termOf = (terms: readonly types.Node[], id: NodeId): NodeId =>
+    terms.find((term) => getIds(term).has(id))?.id ?? id;
+  const afterTerms = after.type === NodeType.Add ? after.args : [after];
+  const seen = new Set<string>();
+  const result: NodeLink[] = [];
+  for (const [from, to] of links) {
+    const link: NodeLink =
+      from === undefined
+        ? [undefined, termOf(afterTerms, to)]
+        : [
+            termOf(before.args, from),
+            to === undefined ? undefined : termOf(afterTerms, to),
+          ];
+    const key = `${link[0]}:${link[1]}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(link);
+    }
+  }
+  return result;
+};
 
 type Groups = ReadonlyMap<types.Node | null, readonly types.Node[]>;
 
@@ -59,31 +94,17 @@ const getGroups = (terms: readonly types.Node[]): Groups => {
   const map = new Map<types.Node | null, types.Node[]>();
 
   for (const term of terms) {
-    if (util.isNumber(term)) {
-      const key = null;
-      if (!map.has(key)) {
-        map.set(null, [term]);
-      } else {
-        map.get(key)?.push(term);
-      }
-      continue;
-    }
-
-    const factors = fancyGetFactors(term);
-
-    const nonNumericFactors = factors.filter((f) => !util.isNumber(f));
-    const varPart = builders.mul(nonNumericFactors, true);
-
-    let key: types.Node | null = null;
+    const key = getVarPart(term);
+    let existingKey: types.Node | null | undefined = undefined;
     for (const k of map.keys()) {
-      if (util.deepEquals(k, varPart)) {
-        key = k;
+      if (k === key || (k && key && util.deepEquals(k, key))) {
+        existingKey = k;
       }
     }
-    if (!key) {
-      map.set(varPart, [term]);
+    if (existingKey === undefined) {
+      map.set(key, [term]);
     } else {
-      map.get(key)?.push(term);
+      map.get(existingKey)?.push(term);
     }
   }
 
@@ -91,54 +112,34 @@ const getGroups = (terms: readonly types.Node[]): Groups => {
 };
 
 /**
- * Convert any subtraction with the `node` to be addition of the inverse, e.g.
- * a - b -> a + -b
- *
- * TODO: add a substep to get rid of double negatives if it exists
- *
- * @param node
- * @param substeps this argument can be mutated by this function.
+ * The variable part of a term, e.g. `xy` for `-3xy`, or `null` if the term is
+ * a number.
  */
-const subToAddNeg = (node: types.Add, substeps: Step[]): types.Add => {
-  let changed = false;
-
-  // step 0: convert subtraction to adding the inverse
-  const newSum = builders.add(
-    util.getTerms(node).map((term) => {
-      if (util.isSubtraction(term)) {
-        changed = true;
-        return builders.neg(term.arg, false);
-      }
-      return term;
-    }),
-  ) as types.Add;
-
-  if (changed) {
-    substeps.push({
-      message: 'subtraction is the same as adding the inverse',
-      before: node,
-      after: newSum,
-      substeps: [],
-    });
-    return newSum;
+const getVarPart = (term: types.Node): types.Node | null => {
+  if (util.isNumber(term)) {
+    return null;
   }
-
-  return node;
+  const factors = fancyGetFactors(term);
+  const nonNumericFactors = factors.filter((f) => !util.isNumber(f));
+  return builders.mul(nonNumericFactors, true);
 };
 
 /**
  * Reorder terms if necessary so that like terms are next to each other, e.g.
  * 2x + 3y + x -> 2x + x + 3y.
  *
+ * Each group of like terms starts where its first term was, so the first term
+ * stays first and every other term keeps its sign.
+ *
  * @param node
  * @param groups
  * @param substeps this argument can be mutated by this function.
  */
 const orderTerms = (
-  node: types.Node,
+  node: types.Add,
   groups: Groups,
-  substeps: Step[],
-): types.Node | undefined => {
+  substeps: DraftStep[],
+): types.Add | undefined => {
   const keys = [...groups.keys()];
 
   // If all terms are numbers then don't do anything, let evalAdd handle it.
@@ -161,180 +162,437 @@ const orderTerms = (
 
   // It's possible that the terms were already ordered with like terms beside
   // each other.
-  const orderedSum = builders.add(newTerms);
-  if (!util.deepEquals(node, orderedSum)) {
-    substeps.push({
-      message: 'reorder terms so that like terms are beside each other',
-      before: node,
-      after: orderedSum,
-      substeps: [],
-    });
-    return orderedSum;
+  if (newTerms.every((term, index) => term === node.args[index])) {
+    return node;
   }
 
-  return node;
-};
-
-const areAdditiveInverses = (left: types.Node, right: types.Node): boolean => {
-  if (left.type === NodeType.Neg && util.deepEquals(left.arg, right)) {
-    return true;
-  }
-
-  if (right.type === NodeType.Neg && util.deepEquals(left, right.arg)) {
-    return true;
-  }
-
-  return false;
+  const orderedSum = builders.add(newTerms) as types.Add;
+  substeps.push({
+    kind: StepKind.ReorderLikeTerms,
+    message: 'reorder terms so that like terms are beside each other',
+    before: node,
+    after: orderedSum,
+    substeps: [],
+  });
+  return orderedSum;
 };
 
 /**
- * This function always returns a new node.
+ * Splits a term into its sign and the rest of it, e.g. `- 3x` (a subtraction)
+ * into `'sub'` and `3x`.
+ */
+const splitSign = (
+  term: types.Node,
+): { sign: 'plus' | 'sub' | 'neg'; abs: types.Node } => {
+  if (term.type === NodeType.Neg) {
+    return { sign: term.subtraction ? 'sub' : 'neg', abs: term.arg };
+  }
+  return { sign: 'plus', abs: term };
+};
+
+const withSign = (sign: 'plus' | 'sub' | 'neg', abs: types.Node): types.Node =>
+  sign === 'plus' ? abs : builders.neg(abs, sign === 'sub');
+
+/**
+ * The value of a sum of numbers as a term of a larger sum: a negative value
+ * after the first term is written as a subtraction, e.g. `- 6`.
+ */
+const evalSum = (
+  sum: types.Node,
+  rest: readonly types.Node[],
+  first: boolean,
+): types.Node => placeValue(evalNode(sum), rest, first);
+
+/**
+ * Puts a number in place as a term of a larger sum, e.g. `-1/2` with `x` after
+ * the first term as `- 1/2 x`.
+ */
+const placeValue = (
+  value: types.Node,
+  rest: readonly types.Node[],
+  first: boolean,
+): types.Node => {
+  const { sign, abs } = splitSign(value);
+  const term = builders.mul([abs, ...rest], true);
+  return sign === 'plus' ? term : builders.neg(term, !first);
+};
+
+/**
+ * Adds the numbers, e.g. 5x - 3x + 1 - 7 -> 5x - 3x - 6.  The numbers are
+ * beside each other after `orderTerms`.  Returns the same node if there's at
+ * most one number.
+ *
  * @param node
- * @param groups
+ * @param substeps this argument can be mutated by this function.
+ */
+const addNumbers = (node: types.Add, substeps: DraftStep[]): types.Node => {
+  const numbers = node.args.filter((term) => getVarPart(term) === null);
+  if (numbers.length < 2) {
+    return node;
+  }
+
+  const firstIndex = node.args.indexOf(numbers[0]);
+  const first = firstIndex === 0;
+  const coeffs = numbers.map(
+    (term, index) => getSignedCoeff(term, index === 0).signed,
+  );
+  const prefix = node.args.slice(0, firstIndex);
+  const suffix = node.args.slice(firstIndex + numbers.length);
+
+  // Adding fractions gets substeps, e.g. 1/3 + 2 -> 1/3 + 6/3 -> 7/3.
+  const fractionSteps = addFractionsSteps(node, numbers, (terms) => {
+    const placed =
+      terms.length === 1 ? [placeValue(terms[0], [], first)] : terms;
+    return {
+      after: builders.add([...prefix, ...placed, ...suffix]),
+      placed,
+    };
+  });
+
+  const value = fractionSteps
+    ? util.getTerms(fractionSteps.after)[firstIndex]
+    : evalSum(builders.add(coeffs), [], first);
+  const newNode =
+    fractionSteps?.after ?? builders.add([...prefix, value, ...suffix]);
+  substeps.push({
+    kind: StepKind.EvaluateAddition,
+    message: 'evaluate addition',
+    before: node,
+    after: newNode,
+    substeps: fractionSteps?.steps ?? [],
+    links: numbers.map((term) => [term.id, value.id] as const),
+  });
+  return newNode;
+};
+
+/**
+ * Writes a variable term with its coefficient in front, e.g. `x -> 1x` and
+ * `x/3 -> 1/3 x`.  Returns the same node if the coefficient is already in
+ * front.
+ */
+const withExplicitCoeff = (node: types.Node): types.Node => {
+  if (node.type === NodeType.Neg) {
+    const arg = withExplicitCoeff(node.arg);
+    return arg === node.arg ? node : builders.neg(arg, node.subtraction);
+  }
+  if (node.type === NodeType.Div && util.isNumber(node.args[1])) {
+    const [num, den] = node.args;
+    const numFactors = util.getFactors(num);
+    const [coeff, varFactors] = util.isNumber(numFactors[0])
+      ? [numFactors[0], numFactors.slice(1)]
+      : [builders.number('1'), numFactors];
+    return builders.mul([builders.div(coeff, den), ...varFactors], true);
+  }
+  const factors = util.getFactors(node);
+  if (util.isNumber(factors[0])) {
+    return node;
+  }
+  return builders.mul([builders.number('1'), ...factors], true);
+};
+
+/**
+ * Writes the coefficient of each variable term that has like terms in front
+ * of it, e.g. 2x - x -> 2x - 1x.
+ *
+ * @param node
+ * @param substeps this argument can be mutated by this function.
+ */
+const writeCoeffs = (node: types.Add, substeps: DraftStep[]): types.Add => {
+  const groups = getGroups(node.args);
+  const links: NodeLink[] = [];
+  const newTerms = node.args.map((term) => {
+    const key = getVarPart(term);
+    const group = [...groups.entries()].find(([, values]) =>
+      values.includes(term),
+    );
+    if (key === null || !group || group[1].length < 2) {
+      return term;
+    }
+    const newTerm = withExplicitCoeff(term);
+    if (newTerm !== term) {
+      links.push([term.id, newTerm.id]);
+    }
+    return newTerm;
+  });
+
+  if (links.length === 0) {
+    return node;
+  }
+
+  const newNode = builders.add(newTerms) as types.Add;
+  substeps.push({
+    kind: StepKind.WriteCoefficients,
+    message: 'write the coefficients',
+    before: node,
+    after: newNode,
+    substeps: [],
+    links,
+  });
+  return newNode;
+};
+
+/**
+ * The coefficient of a term as it appears in a sum of coefficients, keeping
+ * the term's sign, e.g. `- 3` for `- 3x`.  The first coefficient in the sum
+ * can't be a subtraction, so a subtraction there becomes a negative.
+ * `copy` makes the coefficient that goes in the sum, e.g. a fresh copy of it.
+ */
+const getSignedCoeff = (
+  term: types.Node,
+  first: boolean,
+  copy: (coeff: types.Node) => types.Node = (coeff) => coeff,
+): { readonly coeff: types.Node; readonly signed: types.Node } => {
+  const { sign, abs } = splitSign(term);
+  const coeff = util.isNumber(abs) ? abs : getCoeff(abs);
+  const signed = withSign(sign === 'sub' && first ? 'neg' : sign, copy(coeff));
+  return { coeff, signed };
+};
+
+/**
+ * Factors out the variable part of each group of like terms, e.g.
+ * 2x - 1x -> (2 - 1)x.
+ *
+ * @param node
  * @param substeps this argument will be mutated by this function.
  */
-const groupTerms = (
-  node: types.Node,
-  groups: Groups,
-  substeps: Step[],
-): types.Node => {
+const groupTerms = (node: types.Add, substeps: DraftStep[]): types.Node => {
+  const groups = getGroups(node.args);
   const newTerms: types.Node[] = [];
+  // Each term's coefficient is linked to its place in the sum of
+  // coefficients, so that each coefficient can be followed on its own.  The
+  // term itself isn't linked, even for its sign, since a link around the
+  // whole term would join its variable part to the coefficient's group.  The
+  // variable parts of the terms are all linked to the one variable part
+  // they're factored into.
+  const links: NodeLink[] = [];
   for (const [key, values] of groups.entries()) {
-    let newTerm: types.Node;
-    if (key === null) {
-      // group constants together
-      newTerm = builders.add(values);
-    } else if (
-      values.length === 2 &&
-      areAdditiveInverses(values[0], values[1])
-    ) {
-      // x + -x -> 0
-      newTerm = builders.number('0');
-    } else if (values.length > 1) {
-      // ax + bx + ... -> (a + b + ...)x
-      const coeffs = values.map(getCoeff);
-      const coeff = builders.add(coeffs);
-      newTerm = builders.mul([coeff, key], true);
-    } else {
-      // ax -> ax
-      newTerm = values[0];
+    if (key === null || values.length === 1) {
+      // `addNumbers` has already added the numbers.
+      newTerms.push(...values);
+      continue;
     }
+    const varFactors = util
+      .getFactors(key)
+      .map((factor) => cloneNode(factor, []));
+    const coeffs = values.map((value, index) => {
+      const { coeff, signed } = getSignedCoeff(value, index === 0, (c) =>
+        cloneNode(c, []),
+      );
+      const { abs } = splitSign(value);
+      const valueIds = new Set(getNodes(value).map((node) => node.id));
+      if (valueIds.has(coeff.id)) {
+        links.push([coeff.id, signed.id]);
+      }
+      const valueVars = fancyGetFactors(abs).filter(
+        (factor) => !util.isNumber(factor),
+      );
+      if (valueVars.length === varFactors.length) {
+        valueVars.forEach((factor, i) => {
+          if (valueIds.has(factor.id)) {
+            links.push([factor.id, varFactors[i].id]);
+          }
+        });
+      }
+      return signed;
+    });
+    // ax - bx + cx -> (a - b + c)x
+    const newTerm = builders.mul([builders.add(coeffs), ...varFactors], true);
     newTerms.push(newTerm);
+  }
+
+  if (links.length === 0) {
+    return node;
   }
 
   const newNode = builders.add(newTerms);
   substeps.push({
+    kind: StepKind.FactorVariablePartOfLikeTerms,
     message: 'factor variable part of like terms',
     before: node,
     after: newNode,
     substeps: [],
+    links,
   });
 
   return newNode;
 };
 
 /**
- * This function always returns a new node.
+ * Evaluates each sum of coefficients, e.g. (2 - 1)x -> 1x.  A negative result
+ * after the first term is written as a subtraction, e.g. 3 + (1 - 2)x -> 3 - 1x.
+ *
  * @param node
  * @param substeps this argument will be mutated by this function.
  */
-const evaluteCoeffs = (node: types.Node, substeps: Step[]): types.Node => {
-  const newTerms = util.getTerms(node).map((term) => {
-    // What if there was a term that was initial a sum of numbers, we wouldn't?
-    // Ideally we'd deal with it first, but we should try to be defensive and
-    // make sure that we're only processing nodes created by the previous step.
-    // Passthrough nodes should be ignored.
-    if (term.type === NodeType.Add && term.args.every(util.isNumber)) {
-      // number group
-      return evalNode(term);
-    } else if (term.type === NodeType.Mul && term.args.length === 2) {
-      const [coeff, variable] = term.args;
-      if (util.isNumber(coeff)) {
-        const newCoeff = evalNode(coeff);
-        // use simplifyMul here to handle situations where variable has more
-        // than one factor
-        return builders.mul([newCoeff, variable], true);
-      }
+const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
+  // Each term whose coefficient needs computing, e.g. a sum of numbers from
+  // `groupTerms` or a product like (2·3), is linked to the term with the
+  // coefficient's value.
+  const links: NodeLink[] = [];
+  // The substeps of each coefficient, e.g. the steps of adding fractions.
+  const termSteps: DraftStep[][] = [];
+  let hasFractions = false;
+  const newTerms = util.getTerms(node).map((term, index) => {
+    if (
+      term.type !== NodeType.Mul ||
+      !util.isNumber(term.args[0]) ||
+      // Leave a coefficient that's already in its simplest form, e.g. `3`,
+      // as it is, so that it keeps its id.
+      util.deepEquals(evalNode(term.args[0]), term.args[0])
+    ) {
+      return term;
     }
 
-    // passthrough
-    return term;
+    const [sum, ...rest] = term.args;
+    const first = index === 0;
+    const fractionSteps =
+      sum.type === NodeType.Add
+        ? addFractionsSteps(term, sum.args, (terms) => {
+            if (terms.length === 1) {
+              const placed = placeValue(terms[0], rest, first);
+              return { after: placed, placed: [placed] };
+            }
+            return {
+              after: builders.mul([builders.add(terms), ...rest], true),
+              placed: terms,
+            };
+          })
+        : undefined;
+
+    let newTerm: types.Node;
+    if (fractionSteps) {
+      hasFractions = true;
+      newTerm = fractionSteps.after;
+      termSteps.push(fractionSteps.steps);
+    } else {
+      newTerm = evalSum(sum, rest, first);
+      const common = { before: term, after: newTerm, substeps: [] } as const;
+      termSteps.push([
+        sum.type === NodeType.Mul
+          ? {
+              kind: StepKind.EvaluateMultiplication,
+              message: 'evaluate multiplication',
+              ...common,
+            }
+          : sum.type === NodeType.Div
+            ? {
+                kind: StepKind.EvaluateDivision,
+                message: 'evaluate division',
+                ...common,
+              }
+            : {
+                kind: StepKind.EvaluateAddition,
+                message: 'evaluate addition',
+                ...common,
+              },
+      ]);
+    }
+    links.push([term.id, newTerm.id]);
+    return newTerm;
   });
+
+  if (links.length === 0) {
+    return node;
+  }
 
   const newNode = builders.add(newTerms);
   substeps.push({
+    kind: StepKind.ComputeNewCoefficients,
     message: 'compute new coefficients',
     before: node,
     after: newNode,
-    substeps: [],
+    // Only show how each coefficient was computed if some of them added
+    // fractions.  Adding whole numbers needs no substeps.
+    substeps: hasFractions ? termSteps.flat() : [],
+    links,
   });
 
   return newNode;
 };
 
-/**
- * If there are any terms like -1x or 1x convert them to -x and x respectively.
- * @param node
- * @param substeps this argument can be mutated by this function.
- */
-const simplifyTerms = (node: types.Node, substeps: Step[]): types.Node => {
-  let changed = false;
-  // TODO: don't mark (-3)(x) -> -(3x) as a chnage since these these two
-  // are printed to look exactly the same
-  const newTerms = util.getTerms(node).map((term) => {
-    if (term.type === NodeType.Mul) {
-      // simplifyMul returns the same term if nothing changed
-      // TODO: collect sub-steps here
-      const newTerm = simplifyMul(term);
-      if (newTerm !== term) {
-        changed = true;
-        return newTerm;
-      }
-    }
-    return term;
-  });
-
-  if (changed) {
-    const newNode = builders.add(newTerms);
-    substeps.push({
-      message: 'simplify terms',
-      before: node,
-      after: newNode,
-      substeps: [],
-    });
-    return newNode;
+const isZero = (node: types.Node): boolean => {
+  const { abs } = splitSign(node);
+  if (abs.type === NodeType.Number) {
+    return abs.value === '0';
   }
-
-  return node;
+  return abs.type === NodeType.Mul && isZero(abs.args[0]);
 };
 
 /**
- * Convert the addition of an inverse to subtraction, e.g. a + -b -> a - b
+ * Drops terms that are zero, e.g. 0x - 7 -> -7.
+ *
  * @param node
  * @param substeps this argument can be mutated by this function.
  */
-const addNegToSub = (node: types.Node, substeps: Step[]): types.Node => {
-  let changed = false;
-  const newTerms = util.getTerms(node).map((term, index) => {
-    if (term.type === NodeType.Neg && index > 0) {
-      changed = true;
-      return builders.neg(term.arg, true);
+const dropZeroTerms = (node: types.Node, substeps: DraftStep[]): types.Node => {
+  const terms = util.getTerms(node);
+  if (!terms.some(isZero)) {
+    return node;
+  }
+
+  const links: NodeLink[] = [];
+  const newTerms: types.Node[] = [];
+  for (const term of terms) {
+    if (isZero(term)) {
+      links.push([term.id, undefined]);
+    } else if (newTerms.length === 0 && util.isSubtraction(term)) {
+      // The new first term can't be a subtraction: 0 - 7 -> -7
+      const newTerm = builders.neg(term.arg);
+      links.push([term.id, newTerm.id]);
+      newTerms.push(newTerm);
+    } else {
+      newTerms.push(term);
+    }
+  }
+
+  const newNode = builders.add(newTerms);
+  substeps.push({
+    kind: StepKind.DropAddingZero,
+    message: 'drop adding zero',
+    before: node,
+    after: newNode,
+    substeps: [],
+    links,
+  });
+  return newNode;
+};
+
+/**
+ * Drops coefficients of 1, e.g. 1x -> x and -1x -> -x.
+ *
+ * @param node
+ * @param substeps this argument can be mutated by this function.
+ */
+const simplifyTerms = (node: types.Node, substeps: DraftStep[]): types.Node => {
+  const links: NodeLink[] = [];
+  const newTerms = util.getTerms(node).map((term) => {
+    const { sign, abs } = splitSign(term);
+    if (
+      abs.type === NodeType.Mul &&
+      abs.args[0].type === NodeType.Number &&
+      abs.args[0].value === '1'
+    ) {
+      const newTerm = withSign(sign, builders.mul(abs.args.slice(1), true));
+      links.push([term.id, newTerm.id]);
+      return newTerm;
     }
     return term;
   });
 
-  if (changed) {
-    const newNode = builders.add(newTerms);
-    substeps.push({
-      message: 'adding the inverse is the same as subtraction',
-      before: node,
-      after: newNode,
-      substeps: [],
-    });
-    return newNode;
+  if (links.length === 0) {
+    return node;
   }
 
-  return node;
+  const newNode = builders.add(newTerms);
+  substeps.push({
+    kind: StepKind.SimplifyTerms,
+    message: 'simplify terms',
+    before: node,
+    after: newNode,
+    substeps: [],
+    links,
+  });
+  return newNode;
 };
 
 //

@@ -91,7 +91,7 @@ const highlights = (container: HTMLElement): Element[] =>
 
 const drag = (svg: Element, fromX: number, toX: number, y = 30): void => {
   fireEvent.mouseDown(svg, { clientX: fromX, clientY: y });
-  fireEvent.mouseMove(window, { clientX: toX, clientY: y });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: toX, clientY: y });
   fireEvent.mouseUp(window, { clientX: toX, clientY: y });
 };
 
@@ -159,6 +159,22 @@ test('moving the mouse after the button comes up changes nothing', () => {
   expect(drawing(container)).toEqual(selected);
 });
 
+test('a move with no button held ends the drag, as after a lost mouseup', () => {
+  const { container } = renderMath(<MathRenderer row={math} />);
+  const svg = getSvg(container);
+  fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 257, clientY: 30 });
+  const selected = drawing(container);
+
+  // The button came up somewhere the page didn't hear about it, e.g. after
+  // the window lost focus. The next move says no button is held.
+  fireEvent.mouseMove(window, { clientX: 5, clientY: 30 });
+  expect(drawing(container)).toEqual(selected);
+  // The drag is over: a later move with the button held changes nothing.
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 5, clientY: 30 });
+  expect(drawing(container)).toEqual(selected);
+});
+
 test('shift-clicking extends the selection', () => {
   const { container } = renderMath(<MathRenderer row={math} />);
   const svg = getSvg(container);
@@ -211,7 +227,7 @@ test('only the left button selects', () => {
   const svg = getSvg(container);
 
   fireEvent.mouseDown(svg, { clientX: 67, clientY: 30, button: 2 });
-  fireEvent.mouseMove(window, { clientX: 257, clientY: 30 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 257, clientY: 30 });
   fireEvent.mouseUp(window);
 
   expect(highlights(container)).toHaveLength(0);
@@ -258,7 +274,7 @@ test('a drag carries on across rerenders with the same math', () => {
 
   fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
   rerender(<MathRenderer row={buildMath()} />);
-  fireEvent.mouseMove(window, { clientX: 257, clientY: 30 });
+  fireEvent.mouseMove(window, { buttons: 1, clientX: 257, clientY: 30 });
   rerender(<MathRenderer row={buildMath()} />);
   fireEvent.mouseUp(window);
 
@@ -334,7 +350,7 @@ describe.each([
       clientX: 67,
       clientY: 30,
     });
-    fireEvent.mouseMove(window, { clientX: 257, clientY: 30 });
+    fireEvent.mouseMove(window, { buttons: 1, clientX: 257, clientY: 30 });
     fireEvent.mouseUp(window);
 
     expect(notCancelled).toBe(true);

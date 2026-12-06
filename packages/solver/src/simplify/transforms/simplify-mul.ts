@@ -2,7 +2,7 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { isNegative } from '../util';
 
-import type { Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
 
@@ -22,7 +22,7 @@ const { NodeType } = Semantic;
 export function simplifyMul(
   node: Semantic.types.Node,
   path: readonly Semantic.types.Node[],
-): Step | void {
+): DraftStep | void {
   if (node.type !== NodeType.Mul) {
     return undefined;
   }
@@ -67,6 +67,7 @@ export function simplifyMul(
     : newProd;
 
   return {
+    kind: StepKind.SimplifyMultiplication,
     message: 'simplify multiplication',
     before: node,
     after,

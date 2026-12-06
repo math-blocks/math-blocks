@@ -67,6 +67,16 @@ export const print = (ast: Node): string => {
       args.sort();
       return `(${ast.type} ${args.join(' ')})`;
     }
+    // The order of the args doesn't matter, but the condition, if there is
+    // one, is kept apart from them.
+    case 'Max':
+    case 'Min': {
+      const args = ast.args.map(print);
+      args.sort();
+      return ast.condition
+        ? `(${ast.type} ${args.join(' ')} :condition ${print(ast.condition)})`
+        : `(${ast.type} ${args.join(' ')})`;
+    }
     // These nodes are not commutative
     case 'Div': {
       const num = print(ast.args[0]);
@@ -134,7 +144,18 @@ export const print = (ast: Node): string => {
       return `(Func ${func} ${args.join(' ')})`;
     }
     case 'Product':
-    case 'Sum':
+    case 'Sum': {
+      // The bound variable, limits and condition are each optional, e.g.
+      // `\sum x` has none of them and `\sum_{x \in S} x` only a condition.
+      const parts = [print(ast.arg)];
+      for (const key of ['bvar', 'lower', 'upper', 'condition'] as const) {
+        const part = ast[key];
+        if (part) {
+          parts.push(`:${key} ${print(part)}`);
+        }
+      }
+      return `(${ast.type} ${parts.join(' ')})`;
+    }
     case 'DefiniteIntegral': {
       const arg = print(ast.arg);
       const bvar = print(ast.bvar);

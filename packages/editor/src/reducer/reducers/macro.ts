@@ -2,6 +2,8 @@ import * as b from '../../char/builders';
 import * as t from '../../char/types';
 import { isAccentType } from '../../shared-types';
 
+import { isBigOperatorChar, makeBigOperator } from '../big-operators';
+
 import * as PathUtils from '../path-utils';
 import * as SelectionUtils from '../selection-utils';
 
@@ -86,9 +88,22 @@ export const completeMacro = (
           return state;
         }
 
-        const newNode = isAccentType(macroString)
+        // An accent and a big operator, such as `\sum`, put the cursor in
+        // the node they insert: an accent's base or a big operator's lower
+        // limit.
+        const isAccent = isAccentType(macroString);
+        const isBigOperator = !isAccent && isBigOperatorChar(macroValue);
+        // A function name, such as `\\sin`, is one operator name. Other
+        // macros, such as `\\pi`, are one char.
+        const isOperatorName =
+          macroValue === macroString && macroString.length > 1;
+        const newNode = isAccent
           ? b.accent([], macroString)
-          : b.char(macroValue);
+          : isBigOperator
+            ? makeBigOperator(macroValue)
+            : isOperatorName
+              ? b.operatorName(macroValue)
+              : b.char(macroValue);
         const newRow = PathUtils.spliceRowAtPath(
           state.row,
           grandparentPath,
@@ -98,15 +113,16 @@ export const completeMacro = (
         );
 
         if (newRow !== state.row) {
-          const newFocus = isAccentType(macroString)
-            ? {
-                path: [...grandparentPath, index, 0],
-                offset: 0,
-              }
-            : {
-                path: grandparentPath,
-                offset: index + 1,
-              };
+          const newFocus =
+            isAccent || isBigOperator
+              ? {
+                  path: [...grandparentPath, index, 0],
+                  offset: 0,
+                }
+              : {
+                  path: grandparentPath,
+                  offset: index + 1,
+                };
 
           return {
             ...state,

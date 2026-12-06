@@ -8,6 +8,21 @@ import type { Context, HBox, VBox } from '../types';
 
 const DEFAULT_GUTTER_WIDTH = 50;
 
+// Every row is at least as tall and as deep as a strut, so that rows of short
+// cells, like x-height letters, are spaced one baseline skip apart instead of
+// touching. These are plain TeX's \strut, 8.5pt and 3.5pt at 10pt, in ems.
+// The OpenType MATH table has no constants for spacing table rows, and the
+// spec leaves it to the layout engine, so these and LINE_SKIP come from TeX.
+// See https://learn.microsoft.com/en-us/typography/opentype/spec/math.
+// They don't depend on the render mode, so a table has the same rows in
+// `MathRenderer` as in `MathEditor`.
+const STRUT_HEIGHT = 0.85;
+const STRUT_DEPTH = 0.35;
+
+// The gap TeX puts between rows that are taller or deeper than the strut,
+// \lineskip, 1pt at 10pt, in ems. Without it their ink could touch.
+const LINE_SKIP = 0.1;
+
 const childContextForTable = (context: Context): Context => {
   const { mathStyle } = context;
 
@@ -49,6 +64,10 @@ export const typesetTable = (
 
   const MIN_WIDTH = 0; // 32; // only use this for debugging purposes.
 
+  const childFontSize = Layout.fontSizeForContext(childContext);
+  const strutHeight = STRUT_HEIGHT * childFontSize;
+  const strutDepth = STRUT_DEPTH * childFontSize;
+
   // Group cells into rows and columns and determine the width of each
   // column and the depth/height of each row.
   for (let j = 0; j < node.rowCount; j++) {
@@ -62,8 +81,8 @@ export const typesetTable = (
       if (!rows[j]) {
         rows[j] = {
           children: [],
-          height: 0,
-          depth: 0,
+          height: strutHeight,
+          depth: strutDepth,
         };
       }
 
@@ -179,11 +198,25 @@ export const typesetTable = (
     return result;
   });
 
+  // Rows of struts sit one baseline skip apart, with nothing between them. As
+  // in TeX, a row that's taller than the strut, or that follows a row deeper
+  // than it, gets \lineskip between it and the row above, so they don't
+  // touch. A row with a top border already has gaps around its border.
+  const lineSkip = LINE_SKIP * childFontSize;
+  const belowFirstRow = rowBoxes.slice(1).flatMap((rowBox, index) => {
+    const above = rows[index];
+    const below = rows[index + 1];
+    const hasBorder = node.rowStyles?.[index + 1]?.border === 'top';
+    const needsLineSkip =
+      !hasBorder && (above.depth > strutDepth || below.height > strutHeight);
+    return needsLineSkip ? [Layout.makeKern(lineSkip), rowBox] : [rowBox];
+  });
+
   const inner = Layout.makeVBox(
     width,
     rowBoxes[0],
     [],
-    rowBoxes.slice(1),
+    belowFirstRow,
     context,
   ) as Mutable<VBox>;
 
@@ -206,13 +239,13 @@ export const typesetTable = (
     return inner;
   }
 
-  const open = Layout.makeDelimiter(
+  const open = Layout.makeOptionalDelimiter(
     node.delimiters.left.value,
     inner,
     thresholdOptions,
     context,
   );
-  const close = Layout.makeDelimiter(
+  const close = Layout.makeOptionalDelimiter(
     node.delimiters.right.value,
     inner,
     thresholdOptions,

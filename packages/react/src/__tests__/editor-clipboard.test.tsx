@@ -141,7 +141,7 @@ const linear = row([
 const drag = (container: HTMLElement, fromX: number, toX: number): void => {
   const editor = container.querySelector('[role="textbox"]') as Element;
   fireEvent.mouseDown(editor, { clientX: fromX, clientY: 30 });
-  fireEvent.mouseMove(editor, { clientX: toX, clientY: 30 });
+  fireEvent.mouseMove(editor, { buttons: 1, clientX: toX, clientY: 30 });
   fireEvent.mouseUp(editor);
 };
 
@@ -360,7 +360,7 @@ describe('pasting', () => {
     expect(print(latest(editor.onChange).row)).toBe('2x+\\frac{a+b}{c}');
   });
 
-  test.each([['\\notacommand'], [''], ['   ']])(
+  test.each([['\\left\\notadelimiter x\\right)'], [''], ['   ']])(
     'changes nothing for %j, but keeps it out of the hidden input',
     (text) => {
       const editor = setup();

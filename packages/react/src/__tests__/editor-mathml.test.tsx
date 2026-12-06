@@ -43,10 +43,28 @@ describe('HiddenMathml', () => {
     ],
     [
       '\\sum_{i=1}^{n}i',
-      '<msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><mi>i</mi>',
+      '<munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>i</mi>',
+    ],
+    // lim is an operator, as TeX-to-MathML converters print it.
+    [
+      '\\lim_{x\\rightarrow0}x',
+      '<munder><mo>lim</mo><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder><mi>x</mi>',
+    ],
+    // Outside a limits node it's a name, as sin is.
+    [
+      '\\limsup_{n}a',
+      '<msub><mi>limsup</mi><mi>n</mi></msub><mo>\u2061</mo><mi>a</mi>',
+    ],
+    // An empty upper limit is left out.
+    ['\\sum_{i}i', '<munder><mo>∑</mo><mi>i</mi></munder><mi>i</mi>'],
+    ['\\int_0x', '<msub><mo>∫</mo><mn>0</mn></msub><mi>x</mi>'],
+    // An integral's limits go beside it, as they're drawn.
+    [
+      '\\int_0^1x',
+      '<msubsup><mo>∫</mo><mn>0</mn><mn>1</mn></msubsup><mi>x</mi>',
     ],
     ['x_1^2', '<msubsup><mi>x</mi><mn>1</mn><mn>2</mn></msubsup>'],
-    ['\\sin x', '<mi>sin</mi><mi>x</mi>'],
+    ['\\sin x', '<mi>sin</mi><mo>\u2061</mo><mi>x</mi>'],
     ['\\hat{x}', '<mover accent="true"><mi>x</mi><mo>^</mo></mover>'],
     ['\\vec{v}', '<mover accent="true"><mi>v</mi><mo>→</mo></mover>'],
     [
@@ -65,7 +83,48 @@ describe('HiddenMathml', () => {
 
   test('a named operator typed letter by letter is one <mi>', () => {
     expect(mathml(row([...chars('sin'), char('x')]))).toEqual(
-      '<mi>sin</mi><mi>x</mi>',
+      '<mi>sin</mi><mo>\u2061</mo><mi>x</mi>',
+    );
+  });
+
+  test('an operator name is one <mi>', () => {
+    expect(
+      mathml(row([Editor.builders.operatorName('rank'), char('A')])),
+    ).toEqual('<mi>rank</mi><mo>\u2061</mo><mi>A</mi>');
+  });
+
+  // U+2061 FUNCTION APPLICATION goes between a function name and its
+  // argument, so screen readers read "sine of x".
+  test.each([
+    [
+      'after the scripts of a name',
+      '\\sin^2x',
+      '<msup><mi>sin</mi><mn>2</mn></msup><mo>\u2061</mo><mi>x</mi>',
+    ],
+    [
+      'before parens',
+      '\\ln(x)',
+      '<mi>ln</mi><mo>\u2061</mo><mrow><mo fence="true" form="prefix">(</mo><mi>x</mi><mo fence="true" form="postfix">)</mo></mrow>',
+    ],
+    [
+      'not after mod, which is binary',
+      'x\\bmod n',
+      '<mi>x</mi><mi>mod</mi><mi>n</mi>',
+    ],
+    ['not before an operator', '\\sin+1', '<mi>sin</mi><mo>+</mo><mn>1</mn>'],
+    ['not at the end', '2\\sin', '<mn>2</mn><mi>sin</mi>'],
+  ])('function application %s', (_name, tex, expected) => {
+    expect(mathml(parseTex(tex))).toEqual(expected);
+  });
+
+  test('a crossed-out lim that has limits stays an <mi>', () => {
+    const crossedOut = chars('lim').map((c) => ({
+      ...c,
+      style: { cancel: 1 },
+    }));
+
+    expect(mathml(row([limits(row(crossedOut), chars('n'))]))).toEqual(
+      '<munder><menclose notation="updiagonalstrike"><mi>lim</mi></menclose><mi>n</mi></munder>',
     );
   });
 
@@ -82,7 +141,7 @@ describe('HiddenMathml', () => {
         ]),
       ),
     ).toEqual(
-      '<munder><mi>lim</mi><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder><mi>f</mi>',
+      '<munder><mo>lim</mo><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder><mi>f</mi>',
     );
     expect(
       mathml(row([limits(char('∑'), [char('i')], [char('n')]), char('i')])),

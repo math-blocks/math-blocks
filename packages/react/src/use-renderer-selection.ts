@@ -6,7 +6,11 @@ import { macros } from '@math-blocks/tex';
 
 import { selectionToClipboard, writeToClipboard } from './clipboard';
 import { hasTextSelection } from './native-selection';
-import { useMouseSelection } from './use-mouse-selection';
+import {
+  clampToScene,
+  isButtonReleased,
+  useMouseSelection,
+} from './use-mouse-selection';
 import type { MousePosition } from './use-mouse-selection';
 
 const { useCallback, useEffect, useRef, useState } = React;
@@ -69,27 +73,6 @@ const withRow = (
 // Elements whose own mouse down behavior selecting math would break.
 const CONTROLS =
   'a[href], button, label, summary, select, [draggable="true"], [role="button"], [role="link"]';
-
-const clamp = (value: number, min: number, max: number): number =>
-  Math.min(Math.max(value, min), Math.max(min, max));
-
-/**
- * Moves a mouse position that's outside the math onto its nearest edge, so
- * that dragging past the math selects up to its start or end. The SVG is a
- * little wider than the math, to leave room for a cursor, so this clamps to
- * the scene's size rather than the SVG's.
- */
-const clampToScene = (
-  svg: Element,
-  scene: Typesetter.SceneGraph.Scene,
-  e: MousePosition,
-): MousePosition => {
-  const bounds = svg.getBoundingClientRect();
-  return {
-    clientX: clamp(e.clientX, bounds.left + 1, bounds.left + scene.width - 1),
-    clientY: clamp(e.clientY, bounds.top + 1, bounds.top + scene.height - 1),
-  };
-};
 
 /**
  * Whether the focus is somewhere the user edits text: an input, a text area
@@ -281,6 +264,10 @@ export const useRendererSelection = ({
       return;
     }
     const onMove = (e: MouseEvent): void => {
+      if (isButtonReleased(e)) {
+        onUp();
+        return;
+      }
       const svg = svgRef.current;
       if (!svg) {
         return;

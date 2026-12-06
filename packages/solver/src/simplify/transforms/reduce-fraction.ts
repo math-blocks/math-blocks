@@ -2,14 +2,14 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { isNegative } from '../util';
 
-import type { Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
 
 // TODO:
 // - powers
 // - negative factors
-export function reduceFraction(node: Semantic.types.Node): Step | void {
+export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
   if (node.type !== NodeType.Div) {
     return undefined;
   }
@@ -94,6 +94,7 @@ export function reduceFraction(node: Semantic.types.Node): Step | void {
   }
 
   return {
+    kind: StepKind.ReduceFraction,
     message: 'reduce fraction',
     before: node,
     after,

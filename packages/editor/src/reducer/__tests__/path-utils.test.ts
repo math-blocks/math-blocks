@@ -91,6 +91,7 @@ describe('PathUtils.spliceRowAtPath', () => {
   const show = (node: CharNode): string => {
     switch (node.type) {
       case 'char':
+      case 'operatorName':
         return node.value;
       case 'row':
         return node.children.map(show).join('');

@@ -1,3 +1,5 @@
+import * as Semantic from '@math-blocks/semantic';
+
 import * as Testing from '../../testing';
 
 import { checkStep } from '../check-step';
@@ -343,5 +345,23 @@ describe('checkStep', () => {
 
     expect(JSON.stringify(prev)).toBe(prevCopy);
     expect(JSON.stringify(next)).toBe(nextCopy);
+  });
+});
+
+describe('sums without bounds', () => {
+  // `\sum x` is the sum over all data values, as in statistics.  It can't be
+  // evaluated, but a step that moves it around is still checked.
+  const b = Semantic.builders;
+  const x = b.identifier('x');
+  const n = b.identifier('n');
+
+  test('\\frac{\\sum x}{n} is equivalent to \\frac{1}{n}\\sum x', () => {
+    const prev = b.div(b.sum(x), n);
+    const next = b.mul([b.div(b.number('1'), n), b.sum(x)], true);
+    expect(checkStep(prev, next).status).toBe('equivalent');
+  });
+
+  test('\\sum x is not equivalent to \\sum_x x', () => {
+    expect(checkStep(b.sum(x), b.sum(x, x)).status).not.toBe('equivalent');
   });
 });

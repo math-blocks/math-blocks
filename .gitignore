@@ -16,3 +16,6 @@ demo/out
 
 # Python bytecode from scripts/
 __pycache__/
+
+# The Python environment for the SymPy oracle
+.venv

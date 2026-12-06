@@ -3,14 +3,15 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { getCoeff, isTermOfIdent } from '../util';
 
-import type { Step } from '../../types';
+import { cloneNode } from '../../node-utils';
+import { StepKind, type DraftStep, type NodeLink } from '../../types';
 
 const { NodeType } = Semantic;
 
 export function divBothSides(
   before: Semantic.types.NumericRelation,
   ident: Semantic.types.Identifier,
-): Step<Semantic.types.NumericRelation> | void {
+): DraftStep<Semantic.types.NumericRelation> | void {
   const [left, right] = before.args as readonly Semantic.types.Node[];
 
   // Prevent an infinite loop between these two transforms
@@ -47,7 +48,7 @@ export function divBothSides(
 export const divByCoeff = (
   before: Semantic.types.NumericRelation,
   coeff: Semantic.types.Node,
-): Step<Semantic.types.NumericRelation> | void => {
+): DraftStep<Semantic.types.NumericRelation> | void => {
   if (coeff.type === NodeType.Div) {
     return;
   }
@@ -72,9 +73,17 @@ export const divByCoeff = (
     }
   }
 
+  // The note's value is a fresh copy of the coefficient, and each side gets
+  // its own copy of that, so only the new divisors are linked to the note,
+  // not the coefficient already in the equation.
+  const links: NodeLink[] = [];
+  const value = cloneNode(coeff, []);
+
   const after = Semantic.builders.numRel(
     args.map((arg) => {
-      const result = Semantic.builders.div(arg, coeff);
+      const copy = cloneNode(value, []);
+      links.push([value.id, copy.id]);
+      const result = Semantic.builders.div(arg, copy);
       result.source = 'divBothSides';
       return result;
     }) as unknown as TwoOrMore<Semantic.types.Node>,
@@ -82,11 +91,13 @@ export const divByCoeff = (
   );
 
   return {
+    kind: StepKind.DoSameOperationToBothSides,
     message: 'do the same operation to both sides',
     before,
     after,
     substeps: [],
     operation: 'div',
-    value: coeff,
+    value,
+    links,
   };
 };

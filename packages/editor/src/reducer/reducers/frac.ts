@@ -4,7 +4,53 @@ import { isOperator } from '../../char/util';
 import * as PathUtils from '../path-utils';
 import * as SelectionUtils from '../selection-utils';
 
+import type { CharNode } from '../../char/types';
 import type { State } from '../types';
+
+// Operators that apply to everything after them, such as ∑ in ∑ᵢ 1, so `/`
+// doesn't take them, or their scripts, into the numerator. The large operators
+// match the ones the typesetter spaces as TeX's Op atoms.
+const LARGE_OPERATORS = [
+  '\u2211', // ∑ \sum
+  '\u220F', // ∏ \prod
+  '\u2210', // ∐ \coprod
+  '\u222B', // ∫ \int
+  '\u222C', // ∬ \iint
+  '\u222D', // ∭ \iiint
+  '\u222E', // ∮ \oint
+  '\u22C0', // ⋀ \bigwedge
+  '\u22C1', // ⋁ \bigvee
+  '\u22C2', // ⋂ \bigcap
+  '\u22C3', // ⋃ \bigcup
+  '\u2A00', // ⨀ \bigodot
+  '\u2A01', // ⨁ \bigoplus
+  '\u2A02', // ⨂ \bigotimes
+  'lim',
+  'liminf',
+  'limsup',
+];
+
+const isLargeOperator = (node: CharNode | undefined): boolean =>
+  node?.type === 'limits' ||
+  (node?.type === 'char' && LARGE_OPERATORS.includes(node.value));
+
+// Whether children[index] is a large operator, or a script on one. Typing
+// `\sum_{i=0}^{n}` makes a ∑ char followed by 'subsup' nodes for its limits.
+const isPartOfLargeOperator = (
+  children: readonly CharNode[],
+  index: number,
+): boolean => {
+  let i = index;
+  while (i >= 0 && children[i].type === 'subsup') {
+    i--;
+  }
+  return isLargeOperator(children[i]);
+};
+
+// Separators that end the numerator, along with operators and large
+// operators. They aren't operators, so `isOperator` doesn't include them: the
+// typesetter would put space on both sides of them.
+const SEPARATORS = [',', ';', ':'];
 
 export const frac = (state: State): State => {
   const { selection, row } = state;
@@ -40,11 +86,14 @@ export const frac = (state: State): State => {
   while (focusRow?.type === 'row' && index >= 0) {
     const child = focusRow.children[index];
 
-    if (child.type === 'char' && isOperator(child)) {
+    if (
+      child.type === 'char' &&
+      (isOperator(child) || SEPARATORS.includes(child.value))
+    ) {
       break;
     }
 
-    if (child.type === 'limits') {
+    if (isPartOfLargeOperator(focusRow.children, index)) {
       break;
     }
 

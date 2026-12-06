@@ -2,14 +2,15 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { isTermOfIdent } from '../util';
 
-import type { Step } from '../../types';
+import { cloneNode } from '../../node-utils';
+import { StepKind, type DraftStep, type NodeLink } from '../../types';
 
 const { NodeType } = Semantic;
 
 export function mulBothSides(
   before: Semantic.types.NumericRelation,
   ident: Semantic.types.Identifier,
-): Step<Semantic.types.NumericRelation> | void {
+): DraftStep<Semantic.types.NumericRelation> | void {
   const [left, right] = before.args as readonly Semantic.types.Node[];
 
   if (left.source === 'divBothSides' || right.source === 'divBothSides') {
@@ -37,20 +38,39 @@ export function mulBothSides(
   return;
 }
 
+/**
+ * Multiplies both sides of `before` by `num`.  `placement` says whether `num`
+ * goes after each side, e.g. `7y/3 * 3`, or before it, e.g. `3/7 * 7y/3`.
+ */
 export const mulByNumber = (
   before: Semantic.types.NumericRelation,
   num: Semantic.types.Node,
-): Step<Semantic.types.NumericRelation> | void => {
+  placement: 'before' | 'after' = 'after',
+): DraftStep<Semantic.types.NumericRelation> | void => {
   const [left, right] = before.args as readonly Semantic.types.Node[];
 
-  const newLeft = Semantic.builders.mul(
-    [...Semantic.util.getFactors(left), num],
-    false,
-  );
-  const newRight = Semantic.builders.mul(
-    [...Semantic.util.getFactors(right), num],
-    false,
-  );
+  // The note's value is a fresh copy of `num`, and each side gets its own
+  // copy of that, so only the new factors are linked to the note, not a
+  // number already in the equation.
+  const links: NodeLink[] = [];
+  const value = cloneNode(num, []);
+  const copyNum = (): Semantic.types.Node => {
+    const copy = cloneNode(value, []);
+    links.push([value.id, copy.id]);
+    return copy;
+  };
+
+  const multiply = (side: Semantic.types.Node): Semantic.types.Node => {
+    const factors = Semantic.util.getFactors(side);
+    return Semantic.builders.mul(
+      placement === 'before'
+        ? [copyNum(), ...factors]
+        : [...factors, copyNum()],
+      false,
+    );
+  };
+  const newLeft = multiply(left);
+  const newRight = multiply(right);
 
   newLeft.source = 'mulBothSides';
   newRight.source = 'mulBothSides';
@@ -71,11 +91,13 @@ export const mulByNumber = (
   const after = Semantic.builders.numRel([newLeft, newRight], opType);
 
   return {
+    kind: StepKind.DoSameOperationToBothSides,
     message: 'do the same operation to both sides',
     before,
     after,
     substeps: [],
     operation: 'mul',
-    value: num,
+    value,
+    links,
   };
 };

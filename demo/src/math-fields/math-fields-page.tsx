@@ -1,6 +1,12 @@
 import * as React from 'react';
 
-import { FontDataContext, MathKeypad, MathRenderer } from '@math-blocks/react';
+import {
+  FontDataContext,
+  MathInput,
+  MathKeypad,
+  MathRenderer,
+} from '@math-blocks/react';
+import type { MathEditorHandle, MathInputProps } from '@math-blocks/react';
 import * as Editor from '@math-blocks/editor';
 import { MathStyle } from '@math-blocks/typesetter';
 import { print } from '@math-blocks/tex';
@@ -10,6 +16,7 @@ import DemoPage from '../components/demo-page';
 import pageStyles from '../components/demo-page.module.css';
 import {
   chars,
+  emptyTemplates,
   linearEquation,
   longPolynomial,
   quadraticFormula,
@@ -17,7 +24,6 @@ import {
   unclosed,
 } from '../shared/sample-math';
 
-import MathField from './math-field';
 import styles from './math-fields-page.module.css';
 
 // The math in `row` as TeX without spaces, for comparing answers.
@@ -29,6 +35,128 @@ const FORMULA = tex(quadraticFormula());
 const ROOTS = ['x=2,3', 'x=3,2'];
 
 type Result = 'correct' | 'incorrect' | undefined;
+
+// Whether the editor's parser can read `row` as math.
+const parses = (row: Editor.types.CharRow): boolean => {
+  try {
+    Editor.parse(row);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// Shown inside a field that's been checked and is right.
+const CorrectBadge: React.FunctionComponent = () => (
+  <span className={styles.badge}>
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+    Correct
+  </span>
+);
+
+type AnswerFieldProps = Omit<MathInputProps, 'invalid' | 'suffix'> & {
+  // Shown above the field, and names its textbox.
+  readonly label?: string;
+  // Checks that the math reads as a complete expression, and says so below
+  // the field once focus leaves it.
+  readonly validate?: boolean;
+  // Marks the field as checked: correct or not.
+  readonly result?: Result;
+  readonly help?: React.ReactNode;
+};
+
+// A MathInput with the page's own label above it and help or error text
+// below it. MathInput leaves labels and messages to the app, and takes the
+// aria-* props that point at them.
+const AnswerField: React.FunctionComponent<AnswerFieldProps> = ({
+  label,
+  validate = false,
+  result,
+  help,
+  row,
+  className,
+  onChange,
+  onFocus,
+  onBlur,
+  ...props
+}) => {
+  const initial = React.useMemo(() => row ?? Editor.builders.row([]), [row]);
+  const [current, setCurrent] = React.useState(initial);
+  const [focused, setFocused] = React.useState(false);
+  const input = React.useRef<MathEditorHandle>(null);
+  const labelId = React.useId();
+  const messageId = React.useId();
+
+  const empty = current.children.length === 0;
+  // An error shows once focus has left the field, not while the user is
+  // still typing.
+  const invalid = validate && !focused && !empty && !parses(current);
+  const message = invalid
+    ? 'This isn’t a complete expression yet.'
+    : result === 'incorrect'
+      ? 'Not quite. Check your working and try again.'
+      : help;
+  const wrong = invalid || result === 'incorrect';
+
+  return (
+    <div className={styles.field}>
+      {label && (
+        <span
+          id={labelId}
+          className={styles.label}
+          // A click on the label focuses the field, as it would a text input.
+          onMouseDown={(e) => {
+            e.preventDefault();
+            input.current?.focus();
+          }}
+        >
+          {label}
+        </span>
+      )}
+      <MathInput
+        {...props}
+        ref={input}
+        row={initial}
+        className={[className, result === 'correct' && styles.correct]
+          .filter(Boolean)
+          .join(' ')}
+        aria-labelledby={label ? labelId : undefined}
+        aria-describedby={message ? messageId : undefined}
+        invalid={wrong}
+        suffix={result === 'correct' && <CorrectBadge />}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
+        onChange={(state) => {
+          setCurrent(state.row);
+          onChange?.(state);
+        }}
+      />
+      {message && (
+        <span id={messageId} className={wrong ? styles.error : styles.help}>
+          {message}
+        </span>
+      )}
+    </div>
+  );
+};
 
 // A worksheet question with two answer fields and a Check button.
 const FormExample: React.FunctionComponent = () => {
@@ -77,13 +205,13 @@ const FormExample: React.FunctionComponent = () => {
         </p>
       </div>
       <div key={attempt} className={styles.fields}>
-        <MathField
+        <AnswerField
           label="Formula"
           validate
           placeholder="x = …"
           result={results.formula}
           help="The field grows taller to fit fractions and roots."
-          width="fill"
+          className={styles.fill}
           onChange={(state) => {
             // onChange also fires when only the cursor moves, which leaves the
             // row as it was. Only an edit clears the field's mark.
@@ -93,13 +221,13 @@ const FormExample: React.FunctionComponent = () => {
             }
           }}
         />
-        <MathField
+        <AnswerField
           label="Roots"
           validate
           placeholder="x = …, …"
           result={results.roots}
           help="Separate the two values with a comma."
-          width="fill"
+          className={styles.fill}
           onChange={(state) => {
             if (state.row !== answer.current) {
               answer.current = state.row;
@@ -153,14 +281,14 @@ const SentenceExample: React.FunctionComponent = () => (
         fontSize={18}
         mathStyle={MathStyle.Text}
       />{' '}
-      as <MathField inline aria-label="The quadratic formula" placeholder="?" />
+      as <MathInput inline aria-label="The quadratic formula" placeholder="?" />
       , so for{' '}
       <MathRenderer
         row={Editor.builders.row(chars('2x+4=0'))}
         fontSize={18}
         mathStyle={MathStyle.Text}
       />{' '}
-      the root is <MathField inline aria-label="The root" placeholder="?" />.
+      the root is <MathInput inline aria-label="The root" placeholder="?" />.
     </div>
     <p className={styles.note}>
       Each blank is its own small editor. It sits on the line of text, grows
@@ -189,49 +317,73 @@ const Reference: React.FunctionComponent = () => (
         Field reference
       </h2>
       <p className={styles.lede}>
-        States, sizes, sizing and styles. Click any field to see its focus ring;
-        the keypad types into it.
+        States, sizes, sizing, styles and empty rows. Click any field to see its
+        focus ring; the keypad types into it.
       </p>
     </div>
 
     <h3 className={styles.groupTitle}>States</h3>
     <div className={styles.grid}>
       <Specimen title="Empty" caption="A placeholder, in the page’s font.">
-        <MathField placeholder="Enter an expression" width="fill" />
+        <MathInput
+          aria-label="Empty"
+          placeholder="Enter an expression"
+          className={styles.fill}
+        />
       </Specimen>
       <Specimen title="Filled">
-        <MathField row={roots()} width="fill" />
+        <MathInput aria-label="Filled" row={roots()} className={styles.fill} />
       </Specimen>
       <Specimen
         title="Invalid"
         caption="Checked with the editor’s parser once focus leaves."
       >
-        <MathField row={unclosed()} validate width="fill" />
+        <AnswerField
+          aria-label="Invalid"
+          row={unclosed()}
+          validate
+          className={styles.fill}
+        />
       </Specimen>
       <Specimen title="Disabled">
-        <MathField row={linearEquation()} disabled width="fill" />
+        <MathInput
+          aria-label="Disabled"
+          row={linearEquation()}
+          disabled
+          className={styles.fill}
+        />
       </Specimen>
       <Specimen
         title="Read-only"
         caption="Can be selected and copied, not changed."
       >
-        <MathField row={roots()} readonly width="fill" />
+        <MathInput
+          aria-label="Read-only"
+          row={roots()}
+          readOnly
+          className={styles.fill}
+        />
       </Specimen>
       <Specimen title="Correct">
-        <MathField row={roots()} result="correct" width="fill" />
+        <AnswerField
+          aria-label="Correct"
+          row={roots()}
+          result="correct"
+          className={styles.fill}
+        />
       </Specimen>
     </div>
 
     <h3 className={styles.groupTitle}>Sizes</h3>
     <div className={styles.grid}>
       <Specimen title="Small" caption="16 px math, 36 px tall.">
-        <MathField row={linearEquation()} size="small" />
+        <MathInput aria-label="Small" row={linearEquation()} size="small" />
       </Specimen>
       <Specimen title="Medium" caption="22 px math, 48 px tall.">
-        <MathField row={linearEquation()} size="medium" />
+        <MathInput aria-label="Medium" row={linearEquation()} size="medium" />
       </Specimen>
       <Specimen title="Large" caption="30 px math, 60 px tall.">
-        <MathField row={linearEquation()} size="large" />
+        <MathInput aria-label="Large" row={linearEquation()} size="large" />
       </Specimen>
     </div>
 
@@ -241,29 +393,134 @@ const Reference: React.FunctionComponent = () => (
         title="Grows taller for tall math"
         caption="A fraction or a root makes the box taller, never clipped."
       >
-        <MathField row={quadraticFormula()} />
+        <MathInput aria-label="Tall math" row={quadraticFormula()} />
       </Specimen>
       <Specimen
         title="Fixed width scrolls"
         caption="300 px wide; the math scrolls to keep the cursor in view."
       >
-        <MathField row={longPolynomial()} width={300} />
+        <MathInput
+          aria-label="Fixed width"
+          row={longPolynomial()}
+          style={{ width: 300 }}
+        />
       </Specimen>
       <Specimen title="Fills its container">
-        <MathField row={roots()} width="fill" />
+        <MathInput
+          aria-label="Fills its container"
+          row={roots()}
+          className={styles.fill}
+        />
       </Specimen>
     </div>
 
     <h3 className={styles.groupTitle}>Styles</h3>
     <div className={styles.grid}>
       <Specimen title="Outlined" caption="The default.">
-        <MathField row={linearEquation()} variant="outlined" width="fill" />
+        <MathInput
+          aria-label="Outlined style"
+          row={linearEquation()}
+          variant="outlined"
+          className={styles.fill}
+        />
       </Specimen>
       <Specimen title="Filled" caption="For dense forms.">
-        <MathField row={linearEquation()} variant="filled" width="fill" />
+        <MathInput
+          aria-label="Filled style"
+          row={linearEquation()}
+          variant="filled"
+          className={styles.fill}
+        />
       </Specimen>
       <Specimen title="Underlined" caption="Like a blank on paper.">
-        <MathField row={linearEquation()} variant="underlined" width="fill" />
+        <MathInput
+          aria-label="Underlined style"
+          row={linearEquation()}
+          variant="underlined"
+          className={styles.fill}
+        />
+      </Specimen>
+    </div>
+    <h3 className={styles.groupTitle}>Empty rows</h3>
+    <div className={styles.grid}>
+      <Specimen
+        title="Solid"
+        caption="The default. A gray box, hidden in the row the cursor is in."
+      >
+        <MathInput
+          aria-label="Solid empty rows"
+          row={emptyTemplates()}
+          emptyRowPlaceholders="solid"
+          className={styles.fill}
+        />
+      </Specimen>
+      <Specimen
+        title="Dashed"
+        caption="An outline, blue in the row the cursor is in."
+      >
+        <MathInput
+          aria-label="Dashed empty rows"
+          row={emptyTemplates()}
+          emptyRowPlaceholders="dashed"
+          className={styles.fill}
+        />
+      </Specimen>
+      <Specimen title="None" caption="Blank, with room left for the cursor.">
+        <MathInput
+          aria-label="No empty row placeholders"
+          row={emptyTemplates()}
+          emptyRowPlaceholders="none"
+          className={styles.fill}
+        />
+      </Specimen>
+    </div>
+
+    <h3 className={styles.groupTitle}>Restyling</h3>
+    <div className={styles.grid}>
+      <Specimen
+        title="With CSS variables"
+        caption="Only --math-input-* variables, set on an element around the fields. No selectors."
+      >
+        <div className={styles.pill}>
+          <MathInput
+            aria-label="Restyled with CSS variables, empty"
+            placeholder="Enter an expression"
+            className={styles.fill}
+          />
+          <MathInput
+            aria-label="Restyled with CSS variables"
+            row={linearEquation()}
+            className={styles.fill}
+          />
+        </div>
+      </Specimen>
+      <Specimen
+        title="Unstyled, with the page’s classes"
+        caption="The unstyled prop, then the page’s own classes on the parts, with data-focused and data-invalid for the states."
+      >
+        <div className={styles.restyled}>
+          <MathInput
+            unstyled
+            aria-label="Unstyled with the page’s classes, empty"
+            placeholder="Type your answer"
+            className={styles.notebook}
+            classNames={{
+              math: styles.notebookMath,
+              placeholder: styles.notebookPlaceholder,
+            }}
+          />
+          <MathInput
+            unstyled
+            invalid
+            aria-label="Unstyled with the page’s classes, invalid"
+            row={unclosed()}
+            className={styles.notebook}
+            classNames={{
+              math: styles.notebookMath,
+              placeholder: styles.notebookPlaceholder,
+            }}
+          />
+        </div>
       </Specimen>
     </div>
   </section>
@@ -283,11 +540,10 @@ const MathFieldsPage: React.FunctionComponent = () => {
             <div className={styles.intro}>
               <h2 className={styles.heading}>The editor as an input field</h2>
               <p className={styles.lede}>
-                A <code>MathEditor</code> sized and styled like a form input,
-                for answers, quizzes and worksheets. The editor playground keeps
-                the large canvas for trying out fonts and rendering; this page
-                shows how the same editor fits into a form and into running
-                text.
+                A <code>MathInput</code> is the editor as a form input, for
+                answers, quizzes and worksheets. The editor playground keeps the
+                large canvas for trying out fonts and rendering; this page shows
+                how the same editor fits into a form and into running text.
               </p>
             </div>
             <div className={styles.examples}>

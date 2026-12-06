@@ -1078,8 +1078,8 @@ describe('EditorParser', () => {
     });
 
     test('an unsupported name typed one letter at a time throws', () => {
-      expect(() => parser.parse(util.row('maxx'))).toThrow(
-        "'max' isn't supported yet",
+      expect(() => parser.parse(util.row('gcdx'))).toThrow(
+        "'gcd' isn't supported yet",
       );
     });
 
@@ -1092,8 +1092,34 @@ describe('EditorParser', () => {
         `(mul.imp m a x x)`,
       );
       expect(
+        parser.parse(row([builders.operatorName('sin'), char('x')]), options),
+      ).toMatchInlineSnapshot(`(Sin x)`);
+      // Trees made before operator names existed store a name as one char.
+      expect(
         parser.parse(row([char('sin'), char('x')]), options),
       ).toMatchInlineSnapshot(`(Sin x)`);
+    });
+
+    test('an operator name is a function', () => {
+      expect(
+        parser.parse(row([builders.operatorName('ln'), char('x')])),
+      ).toMatchInlineSnapshot(`(Ln x)`);
+      expect(
+        parser.parse(row([char('2'), builders.operatorName('cos'), char('y')])),
+      ).toMatchInlineSnapshot(`
+        (mul.imp
+          2
+          (Cos y))
+      `);
+    });
+
+    test("an operator name the parser doesn't know isn't supported yet", () => {
+      expect(() =>
+        parser.parse(row([builders.operatorName('rank'), char('A')])),
+      ).toThrow("'rank' isn't supported yet");
+      expect(() =>
+        parser.parse(row([builders.operatorName('log2'), char('x')])),
+      ).toThrow("'log2' isn't supported yet");
     });
 
     test('a hyperbolic function stored in a single char', () => {
@@ -1279,6 +1305,18 @@ describe('EditorParser', () => {
     describe('sums and products', () => {
       const lower = [char('i'), char('='), char('1')];
       const upper = [char('n')];
+      // A sum or product over the values that satisfy a condition, which has
+      // no bound variable, lower limit or upper limit.
+      const sumWhere = (
+        arg: Semantic.types.Node,
+        condition: Semantic.types.Node,
+      ): Semantic.types.Node =>
+        b.sum(arg, undefined, undefined, undefined, condition);
+      const productWhere = (
+        arg: Semantic.types.Node,
+        condition: Semantic.types.Node,
+      ): Semantic.types.Node =>
+        b.product(arg, undefined, undefined, undefined, condition);
       test.each([
         [
           'a limits node around ∑',
@@ -1325,25 +1363,41 @@ describe('EditorParser', () => {
           [char('2'), char('∑'), subsup(lower, upper), char('i')],
           b.mul([num('2'), b.sum(i, i, num('1'), n)], true),
         ],
+        ['no limits', [char('∑'), char('i')], b.sum(i)],
+        [
+          'empty limits, as the editor creates them',
+          [limits(char('∑'), [], []), char('i')],
+          b.sum(i),
+        ],
+        [
+          'a lone variable as the lower limit is the bound variable',
+          [limits(char('∑'), [char('i')], []), char('a'), subsup([char('i')])],
+          b.sum(b.identifier('a', i), i),
+        ],
+        [
+          'a lone variable in a subsup after the ∏ char',
+          [char('∏'), subsup([char('i')]), char('i')],
+          b.product(i, i),
+        ],
+        [
+          'any other lower limit is a condition',
+          [limits(char('∑'), util.row('i<j').children, []), char('i')],
+          sumWhere(i, b.lt([i, b.identifier('j')])),
+        ],
+        [
+          'a lower bound without an upper one is a condition',
+          [char('∏'), subsup(lower), char('i')],
+          productWhere(i, b.eq([i, num('1')])),
+        ],
       ])('%s', (_, children, expected) => {
         expect(strip(parser.parse(row(children)))).toEqual(strip(expected));
       });
 
       test.each([
         [
-          'no limits',
-          [char('∑'), char('i')],
-          "'∑' needs a lower and an upper limit",
-        ],
-        [
-          'empty limits, as the editor creates them',
-          [limits(char('∑'), [], []), char('i')],
-          "'∑' needs a lower and an upper limit",
-        ],
-        [
-          'no upper limit',
-          [char('∏'), subsup(lower), char('i')],
-          "'∏' needs a lower and an upper limit",
+          'an upper limit without a lower one',
+          [limits(char('∑'), [], upper), char('i')],
+          "The lower limit of '∑' must be of the form 'i=…', where 'i' is a variable",
         ],
         [
           'a lower limit without a variable',
@@ -1451,6 +1505,222 @@ describe('EditorParser', () => {
       });
     });
 
+    describe('max and min', () => {
+      const a = b.identifier('a');
+      const S = b.identifier('S');
+      // `(…)` holding the given chars.
+      const parens = (...chars: string[]): types.CharNode =>
+        builders.delimited(
+          chars.map((c) => char(c)),
+          char('('),
+          char(')'),
+        );
+      const sub = (...chars: string[]): types.CharNode =>
+        subsup(chars.map((c) => char(c)));
+      // the limits node for `max`, with the given chars in its lower limit
+      const maxLimits = (...chars: string[]): types.CharNode =>
+        limits(
+          util.row('max'),
+          chars.map((c) => char(c)),
+        );
+
+      test.each([
+        // a list of arguments
+        [
+          'max(a, y, x)',
+          [char('max'), parens('a', ',', 'y', ',', 'x')],
+          b.max([a, y, x]),
+        ],
+        [
+          'min(1, x)',
+          [char('min'), parens('1', ',', 'x')],
+          b.min([num('1'), x]),
+        ],
+        [
+          'an arg that is an expression',
+          [char('max'), parens('2', 'x', ',', 'x', '+', '1')],
+          b.max([b.mul([num('2'), x], true), b.add([x, num('1')])]),
+        ],
+        [
+          'a list in a list',
+          [
+            char('max'),
+            builders.delimited(
+              [char('max'), parens('a', ',', 'x'), char(','), char('y')],
+              char('('),
+              char(')'),
+            ),
+          ],
+          b.max([b.max([a, x]), y]),
+        ],
+        // a single argument, e.g. a set
+        ['max(S)', [char('max'), parens('S')], b.max([S])],
+        ['max S', [char('max'), char('S')], b.max([S])],
+        [
+          'min 2x',
+          [char('min'), char('2'), char('x')],
+          b.min([b.mul([num('2'), x], true)]),
+        ],
+        [
+          'a single arg ends at the next +',
+          [char('max'), char('S'), char('+'), char('1')],
+          b.add([b.max([S]), num('1')]),
+        ],
+        // the parens bind tightly
+        [
+          'max(a, x)^2',
+          [char('max'), parens('a', ',', 'x'), subsup(undefined, [char('2')])],
+          b.pow(b.max([a, x]), num('2')),
+        ],
+        [
+          'max(a, x) + 1',
+          [char('max'), parens('a', ',', 'x'), char('+'), char('1')],
+          b.add([b.max([a, x]), num('1')]),
+        ],
+        [
+          'max(a, x) - min(a, x)',
+          [
+            char('max'),
+            parens('a', ',', 'x'),
+            char('\u2212'),
+            char('min'),
+            parens('a', ',', 'x'),
+          ],
+          b.add([b.max([a, x]), b.neg(b.min([a, x]), true)]),
+        ],
+        [
+          'implicit multiplication',
+          [char('2'), char('max'), parens('a', ',', 'x')],
+          b.mul([num('2'), b.max([a, x])], true),
+        ],
+        [
+          'max ends the argument of a function',
+          [char('sin'), char('x'), char('max'), parens('a', ',', 'x')],
+          b.mul([b.sin(x), b.max([a, x])], true),
+        ],
+        // a subscript holding a condition
+        [
+          'max_{x ∈ S} x^2',
+          [
+            char('max'),
+            sub('x', '\u2208', 'S'),
+            char('x'),
+            subsup(undefined, [char('2')]),
+          ],
+          b.max([b.pow(x, num('2'))], b.in(x, S)),
+        ],
+        [
+          'min_{x<1} x',
+          [char('min'), sub('x', '<', '1'), char('x')],
+          b.min([x], b.lt([x, num('1')])),
+        ],
+        [
+          'max_{n} a_n',
+          [char('max'), sub('n'), char('a'), sub('n')],
+          b.max([b.identifier('a', n)], n),
+        ],
+        [
+          'the expression ends at the next +',
+          [char('max'), sub('n'), ...util.row('2n+1').children],
+          b.add([b.max([b.mul([num('2'), n], true)], n), num('1')]),
+        ],
+        // a limits node, which is what the editor inserts for \max and
+        // \min and what Tex.parse makes for them
+        [
+          'a limits node with a condition',
+          [
+            maxLimits('x', '\u2208', 'S'),
+            char('x'),
+            subsup(undefined, [char('2')]),
+          ],
+          b.max([b.pow(x, num('2'))], b.in(x, S)),
+        ],
+        [
+          'a limits node around min',
+          [limits(util.row('min'), [char('n')]), char('n')],
+          b.min([n], n),
+        ],
+        [
+          'a limits node with an empty lower limit, as the editor creates it',
+          [maxLimits(), parens('a', ',', 'x')],
+          b.max([a, x]),
+        ],
+        [
+          'a limits node with an empty lower limit and one argument',
+          [maxLimits(), char('S')],
+          b.max([S]),
+        ],
+        // typed one letter at a time
+        ['typed maxx', util.row('maxx').children, b.max([x])],
+        ['typed minx', util.row('minx').children, b.min([x])],
+        [
+          'typed max(a, x)',
+          [...util.row('max').children, parens('a', ',', 'x')],
+          b.max([a, x]),
+        ],
+        [
+          'typed max with a subscript',
+          [...util.row('max').children, sub('n'), char('n')],
+          b.max([n], n),
+        ],
+        [
+          'typed ymaxx',
+          util.row('ymaxx').children,
+          b.mul([y, b.max([x])], true),
+        ],
+      ])('%s', (_, children, expected) => {
+        expect(strip(parser.parse(row(children)))).toEqual(strip(expected));
+      });
+
+      test('the location covers the name and the parens', () => {
+        const ast = parser.parse(row([char('max'), parens('a', ',', 'x')]));
+        expect(ast.loc).toEqual({ path: [], start: 0, end: 2 });
+      });
+
+      test('requireBackslash keeps typed max as letters', () => {
+        expect(
+          strip(parser.parse(util.row('maxx'), { requireBackslash: true })),
+        ).toEqual(strip(b.mul([b.identifier('m'), a, x, x], true)));
+      });
+
+      test.each([
+        ['no argument', [char('max')], 'Missing argument for max'],
+        ['empty parens', [char('max'), parens()], 'Missing argument for max'],
+        [
+          'an operator instead of an argument',
+          [char('min'), char('+'), char('1')],
+          'Missing argument for min',
+        ],
+        [
+          'a subscript with no expression',
+          [char('max'), sub('x')],
+          'Missing argument for max',
+        ],
+        [
+          'an empty subscript',
+          [char('max'), sub(), char('x')],
+          "The subscript of 'max' can't be empty",
+        ],
+        [
+          'a superscript',
+          [char('max'), subsup(undefined, [char('2')]), char('x')],
+          "'max' can't have a superscript",
+        ],
+        [
+          'a limits node with an upper limit',
+          [limits(util.row('max'), [char('n')], [char('2')]), char('x')],
+          "'max' can't have a superscript",
+        ],
+        [
+          'a limits node with a condition and no expression',
+          [maxLimits('x')],
+          'Missing argument for max',
+        ],
+      ])('%s throws', (_, children, message) => {
+        expect(() => parser.parse(row(children))).toThrow(message);
+      });
+    });
+
     describe('mod and det', () => {
       test.each([
         ['x mod n', [char('x'), char('mod'), char('n')], b.mod(x, n)],
@@ -1490,8 +1760,8 @@ describe('EditorParser', () => {
         ],
         [
           'a named function',
-          [char('max'), char('x')],
-          "'max' isn't supported yet",
+          [char('gcd'), char('x')],
+          "'gcd' isn't supported yet",
         ],
         [
           'an accent',

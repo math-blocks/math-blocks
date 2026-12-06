@@ -2,9 +2,17 @@ import MathKeypad from './math-keypad';
 import MathRenderer from './math-renderer';
 import MathmlRenderer from './mathml-renderer';
 import MathEditor from './math-editor';
+import MathInput from './math-input';
 
-export { MathKeypad, MathRenderer, MathmlRenderer, MathEditor };
+export { MathKeypad, MathRenderer, MathmlRenderer, MathEditor, MathInput };
+export type {
+  MathInputClassNames,
+  MathInputProps,
+  MathInputSize,
+  MathInputVariant,
+} from './math-input';
 export type { CursorRect } from './math-editor';
+export type { EmptyRowPlaceholders } from './scene-renderer';
 export { FontDataContext } from './font-data-context';
 export { GlyphDefsProvider, getStandaloneSvg } from './glyph-defs';
 export { getDefaultShortcuts, getShortcuts } from './shortcuts';

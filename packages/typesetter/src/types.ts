@@ -30,6 +30,13 @@ export type Context = {
   // match. Defaults to 0, which draws glyphs with no stroke.
   readonly glyphStrokeWidth?: number;
   readonly selection?: Selection;
+  // Whether to draw a placeholder box in each empty row, such as an empty
+  // numerator or subscript, so that the user can see where the row is. The
+  // box is about the size of a digit, and the row is as wide as the box. The
+  // top-level row and the row of a command being typed never get one.
+  // Defaults to false, which leaves empty rows blank, with some width so that
+  // the cursor has somewhere to go.
+  readonly emptyRowPlaceholders?: boolean;
   // Called for each character the font can't draw, which is drawn as a
   // placeholder instead. `group` is set when the character's glyph group
   // isn't loaded. It can be called more than once per character.
@@ -74,11 +81,22 @@ export type Content =
       readonly right: readonly Node[];
     };
 
+// The placeholder drawn in an empty row; see Context's emptyRowPlaceholders.
+// The box it's set on is the space the placeholder takes up, and the
+// placeholder is drawn inside it, `margin` in from its left and right edges,
+// from its height above the baseline to its depth below it.
+export type EmptyRowPlaceholder = {
+  readonly margin: Dist;
+};
+
 export type HBox = {
   readonly type: 'HBox';
   readonly shift: Dist;
   readonly content: Content;
   readonly fontSize: number;
+  // Set on the box that stands in for an empty row's content when the row
+  // gets a placeholder. The box has no content of its own.
+  readonly emptyRowPlaceholder?: EmptyRowPlaceholder;
 } & Common &
   Dim;
 

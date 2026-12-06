@@ -11,11 +11,16 @@ import type { CssFontSettings } from './font-settings';
 import { useMissingGlyphs } from './use-missing-glyphs';
 import styles from './editor.module.css';
 import SceneRenderer, { getSceneOffset } from './scene-renderer';
+import type { EmptyRowPlaceholders } from './scene-renderer';
 import { getCursorMargin, getScrollLeftToShow } from './scroll-to-cursor';
 import useEventListener from './use-event-listener';
 import { useEditorShortcuts } from './shortcuts';
 import type { ShortcutsConfig } from './shortcuts';
-import { useMouseSelection } from './use-mouse-selection';
+import {
+  clampToScene,
+  isButtonReleased,
+  useMouseSelection,
+} from './use-mouse-selection';
 import {
   rowFromClipboard,
   selectionToClipboard,
@@ -25,6 +30,7 @@ import { createEditorHandle } from './editor-handle';
 import { registerEditor } from './focused-editor';
 import type { MathEditorHandle } from './editor-handle';
 import { useSelectionColor } from './native-selection';
+import { useFrameMouseDown } from './editor-frame';
 
 const { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } =
   React;
@@ -74,6 +80,12 @@ type Props = {
   // `RenderMode.Static` makes each row only as tall and deep as its contents,
   // as `MathRenderer` does by default.
   readonly renderMode?: Typesetter.RenderMode;
+  // How to draw empty rows, such as an empty numerator, subscript or matrix
+  // cell, so that the user can see where they are (see EmptyRowPlaceholders).
+  // Defaults to 'solid'. The editor's top-level row never gets a
+  // placeholder; MathInput shows placeholder text when the editor is empty.
+  // A read-only editor draws its placeholders but never as active.
+  readonly emptyRowPlaceholders?: EmptyRowPlaceholders;
 
   readonly onSubmit?: (state: Editor.State) => unknown;
   readonly onChange?: (state: Editor.State) => unknown;
@@ -108,6 +120,26 @@ type Props = {
   // turn off (with `null`) some of them, e.g. `{redo: 'Mod+Y', selectAll:
   // null}`. Use `getShortcuts` with the same value to list the active ones.
   readonly shortcuts?: ShortcutsConfig;
+
+  // ARIA attributes for the editor's `role="textbox"` element. Use
+  // `aria-label`, or `aria-labelledby` with the id of a visible label, to name
+  // the textbox, and `aria-describedby` to point at help or error text.
+  readonly 'aria-label'?: string;
+  readonly 'aria-labelledby'?: string;
+  readonly 'aria-describedby'?: string;
+  // The hint shown while the editor is empty, as text. Screen readers read it
+  // when the row is empty. MathInput sets it from its `placeholder`.
+  readonly 'aria-placeholder'?: string;
+  readonly 'aria-invalid'?: boolean;
+  readonly 'aria-disabled'?: boolean;
+
+  // An element around the editor that frames it, such as a box with padding.
+  // A mouse down on the frame outside the math focuses the editor with the
+  // cursor at the nearer end of the math, as a click beside the text in a text
+  // input does, and dragging from there into the math selects. A read-only
+  // editor leaves it alone. Optional: most apps should use MathInput, which
+  // passes its box. Only an app that draws its own frame needs this.
+  readonly frameRef?: React.RefObject<HTMLElement | null>;
 };
 
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
@@ -329,7 +361,14 @@ const MathEditorWithRef = (
     setHistory(historyRef.current);
   }, [props.row]);
 
-  const { className, style = {}, fontSize = 64, showHitboxes, inline } = props;
+  const {
+    className,
+    style = {},
+    fontSize = 64,
+    showHitboxes,
+    inline,
+    emptyRowPlaceholders = 'solid',
+  } = props;
 
   // Copying puts the selection on the clipboard as TeX and as MathML, the way
   // MathRenderer does. The browser fires copy and cut on the focused element,
@@ -398,6 +437,7 @@ const MathEditorWithRef = (
     radicalDegreeAlgorithm: props.radicalDegreeAlgorithm,
     glyphStrokeWidth: props.glyphStrokeWidth,
     selection: state.selection,
+    emptyRowPlaceholders: emptyRowPlaceholders !== 'none',
     operators: operators,
     recordMissingGlyph,
   };
@@ -412,10 +452,66 @@ const MathEditorWithRef = (
 
   const options: Typesetter.Options = {
     showCursor: active,
+    // A read-only editor's rows can't be filled in, so none is shown as the
+    // one to fill in next.
+    showActivePlaceholder: active && !props.readonly,
     selectionColor: props.selectionColor ?? pageSelectionColor,
   };
 
   const scene = Typesetter.typeset(state.row, context, options);
+
+  // While the mouse button is down after a mouse down on the math, follow the
+  // mouse on the whole page, not only over the editor. A move outside the
+  // editor extends the selection to the nearest edge of the math, and letting
+  // go anywhere ends the drag. Otherwise a mouse up outside the editor would
+  // be missed, and the selection would keep following the mouse once it came
+  // back over the editor. The handlers read the latest scene and selection
+  // handlers through refs, so they're added once per drag.
+  const latestMouse = useRef(mouseSelection);
+  latestMouse.current = mouseSelection;
+  const latestScene = useRef(scene);
+  latestScene.current = scene;
+  useEffect(() => {
+    if (!mouseSelection.mouseDown) {
+      return;
+    }
+    const onMove = (e: MouseEvent): void => {
+      if (isButtonReleased(e)) {
+        latestMouse.current.onMouseUp();
+        return;
+      }
+      const svg = svgRef.current;
+      if (svg) {
+        latestMouse.current.onMouseMove(
+          clampToScene(svg, latestScene.current, e),
+        );
+      }
+    };
+    const onUp = (): void => latestMouse.current.onMouseUp();
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [mouseSelection.mouseDown]);
+
+  // A mouse down on the frame around the editor (the frameRef prop), outside
+  // the math, focuses the editor with the cursor at the nearer end of the math
+  // and starts a drag from there, so that dragging into the math selects.
+  useFrameMouseDown(props.frameRef, containerRef, (e) => {
+    const container = containerRef.current;
+    if (propsRef.current.readonly || !container) {
+      return;
+    }
+    // Keeps focus on the input rather than letting it go to the page.
+    e.preventDefault();
+    inputRef.current?.focus();
+    setActive(true);
+    const { left } = container.getBoundingClientRect();
+    handle.run(e.clientX < left ? 'moveToStart' : 'moveToEnd');
+    latestMouse.current.startDrag();
+  });
 
   // The latest onCursorMove, so that passing a new function each render
   // doesn't count as a change that scrolls to the cursor.
@@ -520,24 +616,50 @@ const MathEditorWithRef = (
       onClick={() => inputRef.current?.focus()}
       onMouseDown={(e) => {
         // Keep the press from moving focus, which would blur the input, and
-        // focus the input here rather than on click. The press can collapse
-        // the selection, taking away the highlight under the pointer, and
-        // then Chromium fires no click.
+        // focus the input here rather than on click. A drag that ends outside
+        // the editor fires no click on it, and neither does a press that
+        // collapses the selection, taking away the highlight under the
+        // pointer.
         e.preventDefault();
         inputRef.current?.focus();
         setActive(true);
-        mouseSelection.onMouseDown(e, e.shiftKey);
+        // Only the main button selects. A right-click keeps the selection,
+        // so that Copy in the context menu copies it, and the focus stays on
+        // the input, which handles the copy.
+        if (e.button !== 0) {
+          return;
+        }
+        // The editor can be wider or taller than its math, e.g. when a grid
+        // or flex layout stretches it. A mouse down in that space puts the
+        // cursor at the nearest point of the math, as moves during a drag
+        // do, so that a drag from past the end of the math selects from its
+        // end.
+        const svg = svgRef.current;
+        mouseSelection.onMouseDown(
+          svg ? clampToScene(svg, scene, e) : e,
+          e.shiftKey,
+        );
       }}
-      onMouseMove={mouseSelection.onMouseMove}
-      onMouseUp={(e) => {
-        mouseSelection.onMouseUp();
-
-        console.log(state.selection);
-        console.log(Editor.SelectionUtils.getPathAndRange(state.selection));
+      // A double click selects all of the math, as it does in a
+      // MathRenderer, so it can be copied or typed over without dragging
+      // across all of it. Its two mouse downs have already put the cursor
+      // where it was clicked. A read-only editor selects too, for copying.
+      onDoubleClick={(e) => {
+        if (e.button !== 0) {
+          return;
+        }
+        handle.run('selectAll');
       }}
       className={cx(classNames)}
       style={style}
       role="textbox"
+      aria-label={props['aria-label']}
+      aria-labelledby={props['aria-labelledby']}
+      aria-describedby={props['aria-describedby']}
+      aria-placeholder={props['aria-placeholder']}
+      aria-invalid={props['aria-invalid'] || undefined}
+      aria-disabled={props['aria-disabled'] || undefined}
+      aria-readonly={props.readonly || undefined}
     >
       <input
         ref={inputRef}
@@ -569,7 +691,14 @@ const MathEditorWithRef = (
         // out of the tab order. A read-only editor isn't, so it keeps it.
         tabIndex={props.readonly ? undefined : -1}
       >
-        <SceneRenderer scene={scene} ref={svgRef} showHitboxes={showHitboxes} />
+        <SceneRenderer
+          scene={scene}
+          ref={svgRef}
+          showHitboxes={showHitboxes}
+          placeholders={
+            emptyRowPlaceholders === 'none' ? undefined : emptyRowPlaceholders
+          }
+        />
       </div>
       {fontSettings.probe}
     </div>

@@ -15,6 +15,8 @@ export const isEqual = (
     return false;
   } else if (a.type === 'char' && b.type === 'char') {
     return a.value === b.value;
+  } else if (a.type === 'operatorName' && b.type === 'operatorName') {
+    return a.value === b.value;
   } else if (a.type === 'frac' && b.type === 'frac') {
     const [aNum, aDen] = a.children;
     const [bNum, bDen] = b.children;
@@ -55,6 +57,14 @@ export const isEqual = (
     }
 
     return true;
+  } else if (a.type === 'limits' && b.type === 'limits') {
+    const [aLower, aUpper] = a.children;
+    const [bLower, bUpper] = b.children;
+    return (
+      isEqual(a.inner, b.inner) &&
+      isEqual(aLower, bLower) &&
+      isEqual(aUpper, bUpper)
+    );
   } else if (a.type === 'row' && b.type === 'row') {
     if (a.children.length !== b.children.length) {
       return false;
@@ -163,6 +173,7 @@ export function nodeAtPath(
   } else {
     switch (root.type) {
       case 'char':
+      case 'operatorName':
         throw new Error('invalid path');
       case NodeType.SubSup: {
         const [head, ...tail] = path;
@@ -226,6 +237,7 @@ export function pathForNode(
   } else {
     switch (root.type) {
       case 'char':
+      case 'operatorName':
         return null;
       default: {
         for (let i = 0; i < root.children.length; i++) {
@@ -243,6 +255,15 @@ export function pathForNode(
   }
 }
 
+/**
+ * Whether the node is a leaf, i.e. a char or an operator name, which has no
+ * children.
+ */
+export const isLeaf = (
+  node: types.CharNode,
+): node is types.CharAtom | types.CharOperatorName =>
+  node.type === 'char' || node.type === 'operatorName';
+
 export type HasChildren = types.CharRow;
 
 export const hasChildren = (node: types.CharNode): node is HasChildren => {
@@ -256,14 +277,26 @@ export const isOperator = (atom: types.CharAtom): boolean => {
     '+',
     '\u2212', // \minus
     '\u00B1', // \pm
+    '\u2213', // \mp
     '\u00D7', // \times
     '\u22C5', // \cdot
+    '\u00F7', // \div
     '=',
     '<',
     '>',
     '\u2260', // \neq
     '\u2265', // \geq
     '\u2264', // \leq
+    '\u2208', // \in
+    '\u2209', // \notin
+    '\u220B', // \ni
+    '\u2282', // \subset
+    '\u2283', // \supset
+    '\u2286', // \subseteq
+    '\u2287', // \supseteq
+    '\u2248', // \approx
+    '\u2261', // \equiv
+    '\u223C', // \sim
   ];
 
   if (operators.includes(char)) {

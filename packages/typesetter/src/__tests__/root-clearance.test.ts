@@ -155,6 +155,23 @@ describe('degreeClearance', () => {
     expect(clearance(box, 0, 100)).toBeCloseTo(10);
   });
 
+  test("counts an empty row's placeholder as the box inside its margins", () => {
+    const placeholder: HBox = {
+      ...Layout.makeStaticHBox([], context),
+      width: 70,
+      height: 60,
+      depth: 10,
+      emptyRowPlaceholder: { margin: 10 },
+    };
+    const box = Layout.makeStaticHBox([placeholder], context);
+    // The box drawn inside the margins reaches 10 below the baseline, over
+    // the square.
+    expect(clearance(box, 0, 100)).toBeCloseTo(10);
+    // The left margin reaches over the square, but the box drawn inside it
+    // doesn't.
+    expect(clearance(box, 95, 0)).toBe(0);
+  });
+
   test('returns 0 when the surd has no outline', () => {
     const placeholderSurd: Glyph = {
       ...Layout.makeGlyph('s', SURD, context),

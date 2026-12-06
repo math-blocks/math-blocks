@@ -681,6 +681,48 @@ describe('print', () => {
   });
 
   describe('style', () => {
+    test("a plus doesn't take the colour of the term after it", () => {
+      const two = Semantic.builders.number('2');
+      two.style = { color: 'orange' };
+      const node = print(
+        Semantic.builders.add([Semantic.builders.number('1'), two]),
+      );
+
+      expect(node.children[1]).toMatchObject({ value: '+', style: {} });
+      expect(node.children[2].style).toEqual({ color: 'orange' });
+    });
+
+    test('a plus takes the colour of the negative term after it', () => {
+      const six = Semantic.builders.neg(Semantic.builders.number('6'));
+      six.style = { color: 'orange' };
+      const node = print(
+        Semantic.builders.add([Semantic.builders.number('10'), six]),
+      );
+
+      // 10 + −6: the plus and the −6 are both coloured.
+      expect(node.children[2]).toMatchObject({
+        value: '+',
+        style: { color: 'orange' },
+      });
+      expect(node.children[3]).toMatchObject({
+        value: '\u2212',
+        style: { color: 'orange' },
+      });
+    });
+
+    test('a minus takes the colour of the term it subtracts', () => {
+      const two = Semantic.builders.neg(Semantic.builders.number('2'), true);
+      two.style = { color: 'orange' };
+      const node = print(
+        Semantic.builders.add([Semantic.builders.number('1'), two]),
+      );
+
+      expect(node.children[1]).toMatchObject({
+        value: '\u2212',
+        style: { color: 'orange' },
+      });
+    });
+
     test('1+2+3', () => {
       const two = Semantic.builders.number('2');
       two.style = {
@@ -741,5 +783,46 @@ describe('print', () => {
         }
       `);
     });
+  });
+});
+
+describe('print an ellipsis', () => {
+  const b = Semantic.builders;
+  const values = (row: types.CharRow): string[] =>
+    row.children.map((node) => (node.type === 'char' ? node.value : node.type));
+
+  test('in a product, as centred dots', () => {
+    const product = b.mul(
+      [b.identifier('a'), b.ellipsis(), b.identifier('z')],
+      true,
+    );
+    expect(values(print(product))).toEqual(['a', '⋯', 'z']);
+  });
+
+  test('in a sum, as centred dots', () => {
+    expect(values(print(b.add([b.number('1'), b.ellipsis()])))).toEqual([
+      '1',
+      '+',
+      '⋯',
+    ]);
+  });
+
+  test('after a minus sign in a sum, as centred dots', () => {
+    const sum = b.add([b.number('1'), b.neg(b.ellipsis(), true)]);
+    expect(values(print(sum))).toEqual(['1', '\u2212', '⋯']);
+  });
+
+  test('negated in a list, as low dots', () => {
+    const list = b.sequence([b.number('1'), b.neg(b.ellipsis())]);
+    expect(values(print(list))).toContain('…');
+  });
+
+  test('in a list, as low dots', () => {
+    const list = b.sequence([b.number('1'), b.ellipsis(), b.identifier('n')]);
+    expect(values(print(list))).toContain('…');
+  });
+
+  test('on its own, as low dots', () => {
+    expect(values(print(b.ellipsis()))).toEqual(['…']);
   });
 });

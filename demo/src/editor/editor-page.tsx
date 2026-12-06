@@ -9,6 +9,7 @@ import {
 import * as Editor from '@math-blocks/editor';
 import { RadicalDegreeAlgorithm, RenderMode } from '@math-blocks/typesetter';
 import type { Font } from '@math-blocks/opentype';
+import type { EmptyRowPlaceholders } from '@math-blocks/react';
 
 import { FONTS, useFont } from '../shared/fonts';
 import Chevron from '../components/chevron';
@@ -73,6 +74,10 @@ const EditorPage: React.FunctionComponent = () => {
   const [renderMode, setRenderMode] = React.useState<RenderMode>(
     RenderMode.Dynamic,
   );
+  // How MathEditor draws empty rows. It starts on 'solid', MathEditor's
+  // default.
+  const [emptyRowPlaceholders, setEmptyRowPlaceholders] =
+    React.useState<EmptyRowPlaceholders>('solid');
   // The width of the stroke around each glyph's outline, as a fraction of the
   // em. 0 turns it off.
   const [glyphStrokeWidth, setGlyphStrokeWidth] = React.useState<number>(0);
@@ -184,6 +189,7 @@ const EditorPage: React.FunctionComponent = () => {
                   showHitboxes={showHitboxes}
                   inline={inline}
                   renderMode={renderMode}
+                  emptyRowPlaceholders={emptyRowPlaceholders}
                   glyphStrokeWidth={glyphStrokeWidth}
                   fontVariations={fontVariations}
                   // So that CSS font-variation-settings can be tried out
@@ -275,6 +281,16 @@ const EditorPage: React.FunctionComponent = () => {
                   options={[
                     { value: RenderMode.Dynamic, label: 'Dynamic' },
                     { value: RenderMode.Static, label: 'Static' },
+                  ]}
+                />
+                <Segmented
+                  label="Empty rows"
+                  value={emptyRowPlaceholders}
+                  onChange={setEmptyRowPlaceholders}
+                  options={[
+                    { value: 'solid', label: 'Solid' },
+                    { value: 'dashed', label: 'Dashed' },
+                    { value: 'none', label: 'None' },
                   ]}
                 />
                 <Segmented
