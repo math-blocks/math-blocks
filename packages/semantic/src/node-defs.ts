@@ -291,15 +291,22 @@ export const definitions: Record<string, Descriptor> = {
 
   // Sequences and Series
   Sequence: Constructor('Sequence', 'nary'),
+  // A sum or product of `arg`.  Any of these can be given:
+  // - `bvar`, `lower` and `upper` for `\sum_{i=1}^{n} a_i`
+  // - `bvar` alone for `\sum_i a_i`, where the range is implied
+  // - `condition` for `\sum_{x \in S} x` or `\sum_{i<j} a_i a_j`
+  // - none of them for `\sum x`, the sum over all data values in statistics
   Sum: Operation('Sum', 'unary', 'arith', undefined, {
-    bvar: "NodeTypes['Identifier']",
-    lower: 'Node',
-    upper: 'Node',
+    'bvar?': "NodeTypes['Identifier']",
+    'lower?': 'Node',
+    'upper?': 'Node',
+    'condition?': 'Node',
   }),
   Product: Operation('Product', 'unary', 'arith', undefined, {
-    bvar: "NodeTypes['Identifier']",
-    lower: 'Node',
-    upper: 'Node',
+    'bvar?': "NodeTypes['Identifier']",
+    'lower?': 'Node',
+    'upper?': 'Node',
+    'condition?': 'Node',
   }),
 
   // Relations

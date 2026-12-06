@@ -561,22 +561,24 @@ const builders = {
     args,
     loc,
   }),
-  sum: (arg: Node, bvar: NodeTypes['Identifier'], lower: Node, upper: Node, loc?: SourceLocation): NodeTypes['Sum'] => ({
+  sum: (arg: Node, bvar?: NodeTypes['Identifier'], lower?: Node, upper?: Node, condition?: Node, loc?: SourceLocation): NodeTypes['Sum'] => ({
     type: 'Sum',
     id: getId(),
     arg,
     bvar,
     lower,
     upper,
+    condition,
     loc,
   }),
-  product: (arg: Node, bvar: NodeTypes['Identifier'], lower: Node, upper: Node, loc?: SourceLocation): NodeTypes['Product'] => ({
+  product: (arg: Node, bvar?: NodeTypes['Identifier'], lower?: Node, upper?: Node, condition?: Node, loc?: SourceLocation): NodeTypes['Product'] => ({
     type: 'Product',
     id: getId(),
     arg,
     bvar,
     lower,
     upper,
+    condition,
     loc,
   }),
   eq: (args: TwoOrMore<Node>, loc?: SourceLocation): NodeTypes['Eq'] => ({

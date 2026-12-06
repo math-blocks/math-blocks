@@ -506,15 +506,26 @@ describe('builders', () => {
       ['sum', 'Sum'],
       ['product', 'Product'],
     ] as const)('%s creates a %s node', (name, type) => {
-      expect(builders[name](y, x, lower, upper, loc)).toEqual({
+      expect(builders[name](y, x, lower, upper, undefined, loc)).toEqual({
         type,
         id: expect.any(Number),
         arg: y,
         bvar: x,
         lower,
         upper,
+        condition: undefined,
         loc,
       });
+    });
+
+    test.each([
+      ['sum', 'Sum'],
+      ['product', 'Product'],
+    ] as const)('%s with only a condition', (name, type) => {
+      const condition = builders.lt([x, y]);
+      expect(
+        builders[name](y, undefined, undefined, undefined, condition),
+      ).toMatchObject({ type, arg: y, condition, bvar: undefined });
     });
   });
 });

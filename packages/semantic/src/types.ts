@@ -182,15 +182,17 @@ export interface NodeTypes {
   readonly Sequence: Common<'Sequence'> & {readonly args: TwoOrMore<Node>}
   readonly Sum: Common<'Sum'> & {
     readonly arg: Node,
-    readonly bvar: NodeTypes['Identifier'],
-    readonly lower: Node,
-    readonly upper: Node,
+    readonly bvar?: NodeTypes['Identifier'],
+    readonly lower?: Node,
+    readonly upper?: Node,
+    readonly condition?: Node,
   },
   readonly Product: Common<'Product'> & {
     readonly arg: Node,
-    readonly bvar: NodeTypes['Identifier'],
-    readonly lower: Node,
-    readonly upper: Node,
+    readonly bvar?: NodeTypes['Identifier'],
+    readonly lower?: Node,
+    readonly upper?: Node,
+    readonly condition?: Node,
   },
   readonly Eq: Common<'Equals'> & {readonly args: TwoOrMore<Node>}
   readonly Neq: Common<'NotEquals'> & {readonly args: TwoOrMore<Node>}

@@ -535,6 +535,31 @@ describe('Editor.parse(Tex.parse(...))', () => {
       ['\\sum_{i=1}^{n} i', b.sum(i, i, num('1'), n)],
       ['\\sum_{i=1}^n i^2', b.sum(b.pow(i, num('2')), i, num('1'), n)],
       ['\\prod_{i=1}^{n} i', b.product(i, i, num('1'), n)],
+      // sums and products without full limits
+      ['\\sum x', b.sum(x)],
+      ['\\sum x^2', b.sum(b.pow(x, num('2')))],
+      ['\\sum xy', b.sum(b.mul([x, y], true))],
+      ['\\frac{\\sum x}{n}', b.div(b.sum(x), n)],
+      ['\\sum_i a_i', b.sum(b.identifier('a', i), i)],
+      ['\\prod_i a_i', b.product(b.identifier('a', i), i)],
+      [
+        '\\sum_{x\\in S} x',
+        b.sum(x, undefined, undefined, undefined, b.in(x, b.identifier('S'))),
+      ],
+      [
+        '\\sum_{i<j} a_i',
+        b.sum(
+          b.identifier('a', i),
+          undefined,
+          undefined,
+          undefined,
+          b.lt([i, b.identifier('j')]),
+        ),
+      ],
+      [
+        '\\sum_{i=1} i',
+        b.sum(i, undefined, undefined, undefined, b.eq([i, num('1')])),
+      ],
       ['\\prod_{i=1}^{\\infty} i', b.product(i, i, num('1'), b.infinity())],
       [
         '\\sum_{i=1}^n 2i+1',
@@ -664,8 +689,10 @@ describe('Editor.parse(Tex.parse(...))', () => {
       ['90^\\circ', "'∘' isn't supported yet"],
 
       // incomplete sums, products and limits
-      ['\\sum i', "'∑' needs a lower and an upper limit"],
-      ['\\prod_{i=1} i', "'∏' needs a lower and an upper limit"],
+      [
+        '\\sum^{n} i',
+        "The lower limit of '∑' must be of the form 'i=…', where 'i' is a variable",
+      ],
       ['\\sum_{i=1}^{n}', 'Missing argument for ∑'],
       [
         '\\sum_{1}^{n} i',
