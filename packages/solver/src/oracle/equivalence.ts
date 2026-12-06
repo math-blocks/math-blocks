@@ -11,6 +11,7 @@ import {
   getVariables,
   UNDEFINED,
   unknownIfUnsupported,
+  ExponentTooLargeError,
 } from './evaluate';
 import { canonicalForm, printCanonical } from './canonical';
 import * as P from './poly';
@@ -87,7 +88,8 @@ const MAX_TRIES = 50;
  *   so their domains are the same.
  * - Otherwise it evaluates both exactly at random rational points.  Points
  *   where either side is undefined are skipped, since a value there can't
- *   be compared.
+ *   be compared, and so are points where an exponent is too large to
+ *   compute.
  * - Then it compares the domains exactly: where each side divides by zero
  *   or raises zero to a negative power.  If they differ, it returns
  *   'different-domain'.  So `\frac{x}{x}` and `1` are 'different-domain',
@@ -124,8 +126,17 @@ export const areEquivalent = (
     let defined = 0;
     for (let i = 0; i < MAX_TRIES && defined < WANTED_POINTS; i++) {
       const env = randomEnv(rng, variables);
-      const left = evaluate(a, env);
-      const right = evaluate(b, env);
+      let left, right;
+      try {
+        left = evaluate(a, env);
+        right = evaluate(b, env);
+      } catch (e) {
+        if (e instanceof ExponentTooLargeError) {
+          // E.g. `x^{nm}` at `n = 20, m = 30`.  Smaller values may work.
+          continue;
+        }
+        throw e;
+      }
       if (left === UNDEFINED || right === UNDEFINED) {
         continue;
       }

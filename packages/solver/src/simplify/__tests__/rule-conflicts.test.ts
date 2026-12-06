@@ -11,8 +11,10 @@
  * that adds or removes a conflict shows up in review.  Update it with
  * `pnpm vitest run packages/solver/src/simplify/__tests__/rule-conflicts.test.ts -u`.
  *
- * Each pair also gets a verdict from the oracle: if the two final results
- * aren't equivalent, one of the rules is wrong, and the test fails.
+ * The oracle also checks each rule's step against the node it rewrote, and
+ * each final result against the expression it came from.  If either isn't
+ * equivalent, a rule is wrong, and the test fails unless the pair is listed
+ * under a known bug.
  */
 import * as Semantic from '@math-blocks/semantic';
 
@@ -71,19 +73,48 @@ type Example = {
   readonly node: Node;
   readonly first: Node;
   readonly second: Node;
+  /**
+   * Whether the first rule's step means the same as `node`, and `first` the
+   * same as `root`.  Checking the step too catches a wrong step that the
+   * rest of the expression hides, e.g. inside `(\ldots)^{0}`.
+   */
+  readonly firstCorrect: boolean;
+  /** The same for the second rule's step and `second`. */
+  readonly secondCorrect: boolean;
 };
 
 type Conflict = {
   /** The ids of the two rules, in `simplifyRules` order. */
   readonly pair: readonly [string, string];
+  /** The number of examples where both results are correct. */
   count: number;
-  /** The smallest example. */
-  example: Example;
-  /** An example where the two results aren't equivalent, if there is one. */
+  /** The smallest example where both results are correct. */
+  example?: Example;
+  /** The number of examples where a result is wrong. */
+  wrongCount: number;
+  /** The smallest example where a result is wrong. */
   wrong?: Example;
 };
 
 const size = (node: Node): number => weight(node)[2];
+
+/**
+ * @param root The expression that was simplified.
+ * @param result What `simplify` made of it.
+ * @returns Whether `result` means the same as `root`.  A result that only
+ *   changes the domain, e.g. `\frac{x}{x}` to `1`, counts as correct, as in
+ *   the step-equivalence test, and so does one the oracle can't check.
+ */
+const isCorrect = (root: Node, result: Node): boolean =>
+  areEquivalent(root, result) !== 'not-equivalent';
+
+/**
+ * @param smallest The smallest example so far, if any.
+ * @param example A new example.
+ * @returns Whichever of the two has the smaller expression.
+ */
+const smaller = (smallest: Example | undefined, example: Example): Example =>
+  smallest && size(smallest.root) <= size(example.root) ? smallest : example;
 
 /**
  * Applies every pair of rules that both apply at a node of `root`, and
@@ -115,21 +146,29 @@ const findConflicts = (
           continue;
         }
         const key = `${applicable[i].id} / ${applicable[j].id}`;
-        const example = { label, root, node, first, second };
+        const example: Example = {
+          label,
+          root,
+          node,
+          first,
+          second,
+          firstCorrect:
+            isCorrect(node, applicable[i].step.after) && isCorrect(root, first),
+          secondCorrect:
+            isCorrect(node, applicable[j].step.after) &&
+            isCorrect(root, second),
+        };
         const conflict = conflicts.get(key) ?? {
           pair: [applicable[i].id, applicable[j].id] as const,
           count: 0,
-          example,
+          wrongCount: 0,
         };
-        conflict.count++;
-        if (size(root) < size(conflict.example.root)) {
-          conflict.example = example;
-        }
-        if (
-          !conflict.wrong &&
-          areEquivalent(first, second) === 'not-equivalent'
-        ) {
-          conflict.wrong = example;
+        if (example.firstCorrect && example.secondCorrect) {
+          conflict.count++;
+          conflict.example = smaller(conflict.example, example);
+        } else {
+          conflict.wrongCount++;
+          conflict.wrong = smaller(conflict.wrong, example);
         }
         conflicts.set(key, conflict);
       }
@@ -149,29 +188,53 @@ const KNOWN_ERRORS: readonly RegExp[] = [
 ];
 
 /**
- * Pairs whose two results aren't equivalent because of a known bug.  Remove
- * a pair once its bug is fixed: the test fails if a listed pair's results
- * are all equivalent.
+ * Pairs that give a wrong result because of a known bug.  Remove a pair once
+ * its bug is fixed: the test fails if a listed pair's results are all
+ * correct.
  */
 const KNOWN_WRONG: ReadonlySet<string> = new Set([
   // TODO(#1260): evalAdd builds a product instead of a sum.
+  // TODO(#1248): `drop-add-identity / eval-add` also hits this one, e.g.
+  // `x+0-7+y*11+-y`.
   'drop-add-identity / eval-add',
   'collect-like-terms / eval-add',
   'eval-add / add-neg-to-sub',
   // TODO(#1247): double negative factors are treated as a single negative.
-  // Here both results come out wrong after the double negative.
   'simplify-div-by-frac / eval-div',
   'reduce-fraction / eval-div',
+  // TODO(#1248): collecting like terms ignores a coefficient after the
+  // variable, here the -8 in `x*-8`.  Both results come out wrong.
   'collect-like-terms / add-neg-to-sub',
   // TODO(#1259): reduce-fraction drops the sign of a numeric numerator.
   'distribute-div / reduce-fraction',
+  // TODO(#1280): reduce-fraction flips the sign when a factor of the
+  // numerator is negative.
   'reduce-fraction / divide-powers',
 ]);
 
 const code = (node: Node): string => `\`${printForFailure(node)}\``;
 
+/**
+ * @param e The example.
+ * @returns The example as a table cell: the expression, the node, and the
+ *   two results.
+ */
 const describeExample = (e: Example): string =>
-  `${code(e.root)} at ${code(e.node)}: ${code(e.first)} vs. ${code(e.second)}`;
+  `${code(e.root)} at ${code(e.node)}: ${code(e.first)} vs. ${code(e.second)}`.replaceAll(
+    '|',
+    '\\|',
+  );
+
+/**
+ * @param e An example with a wrong result.
+ * @returns Which of its two results are wrong.
+ */
+const wrongResults = (e: Example): string =>
+  !e.firstCorrect && !e.secondCorrect
+    ? 'both'
+    : !e.firstCorrect
+      ? 'first'
+      : 'second';
 
 test('rule conflicts', async () => {
   const conflicts = new Map<string, Conflict>();
@@ -208,6 +271,8 @@ test('rule conflicts', async () => {
       order(a.pair[1]) - order(b.pair[1]),
   );
 
+  const correct = sorted.filter((c) => c.example);
+  const wrong = sorted.filter((c) => c.wrong);
   const lines = [
     '# Rule conflicts',
     '',
@@ -221,22 +286,32 @@ test('rule conflicts', async () => {
     'Generated by `rule-conflicts.test.ts` from the inputs of the solver tests',
     'and 500 random expressions. Update it with `vitest -u`.',
     '',
+    '## Both results correct',
+    '',
+    'Both results mean the same as the expression, but are written',
+    'differently.',
+    '',
     '| First rule | Second rule | Inputs | Smallest example |',
     '| --- | --- | --- | --- |',
-    ...sorted.map(
+    ...correct.map(
       (c) =>
-        `| ${c.pair[0]} | ${c.pair[1]} | ${c.count} | ${describeExample(c.example).replaceAll('|', '\\|')} |`,
+        `| ${c.pair[0]} | ${c.pair[1]} | ${c.count} | ${describeExample(c.example as Example)} |`,
     ),
     '',
-    '## Results that aren’t equivalent',
+    '## A result is wrong',
     '',
-    ...(sorted.some((c) => c.wrong)
-      ? sorted
-          .filter((c) => c.wrong)
-          .map(
+    'At least one result doesn’t mean the same as the expression, so one of',
+    'the rules has a bug. A pair can be in both tables, with different inputs.',
+    '',
+    ...(wrong.length > 0
+      ? [
+          '| First rule | Second rule | Inputs | Wrong | Smallest example |',
+          '| --- | --- | --- | --- | --- |',
+          ...wrong.map(
             (c) =>
-              `- ${c.pair.join(' / ')}: ${describeExample(c.wrong as Example)}`,
-          )
+              `| ${c.pair[0]} | ${c.pair[1]} | ${c.wrongCount} | ${wrongResults(c.wrong as Example)} | ${describeExample(c.wrong as Example)} |`,
+          ),
+        ]
       : ['None.']),
     '',
   ];
