@@ -340,6 +340,21 @@ describe('links in solutions', () => {
     `);
   });
 
+  it('links a compound value to each whole copy of it', () => {
+    const relation = parse('5x=2x+9') as Semantic.types.NumericRelation;
+    const step = solveLinear(relation, builders.identifier('x'))!;
+    const subtract = step.substeps[0].substeps[0];
+
+    // The copies are linked as wholes: the demo colours a node's children
+    // with it, and only the value itself may sit outside the step's before.
+    expect(print(subtract.after)).toMatchInlineSnapshot(`"5x-2x=2x-2x+9"`);
+    expect(printLinks(subtract)).toMatchInlineSnapshot(`
+      [
+        "2x -> -2x, -2x",
+      ]
+    `);
+  });
+
   it('composes the links of simplifying both sides', () => {
     const relation = parse(
       '\\frac{2x}{2}=\\frac{4}{2}',
