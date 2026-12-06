@@ -1,5 +1,6 @@
 import { types, builders, isAccentType } from '@math-blocks/editor';
 
+import { ESCAPED_CHARS } from './escaped-chars';
 import { macros } from './macros';
 import { MATRIX_ENVIRONMENTS } from './matrix-environments';
 
@@ -27,12 +28,17 @@ class Parser {
     this.unmatched = new Set();
   }
 
+  /**
+   * Returns the character at the index, a whole code point, so that a
+   * character outside the BMP, such as 𝑥, isn't split into its surrogates.
+   */
   peek(): string {
-    return this.input[this.index];
+    const codePoint = this.input.codePointAt(this.index);
+    return codePoint === undefined ? '' : String.fromCodePoint(codePoint);
   }
 
   consume(): void {
-    this.index++;
+    this.index += this.peek().length || 1;
   }
 
   parse(): types.CharRow {
@@ -208,10 +214,49 @@ class Parser {
           [index] = this.parseRow([']']);
         }
         const radicand = this.parseNode();
+        // An index in braces, e.g. `\\sqrt[{]}]{x}`, is the group's contents.
+        const indexChildren =
+          index?.children.length === 1 && index.children[0].type === 'row'
+            ? index.children[0].children
+            : index?.children;
         return builders.root(
-          index ? index.children : null,
+          indexChildren ?? null,
           radicand.type === 'row' ? radicand.children : [radicand],
         );
+      }
+      case 'mathbb': {
+        // Double-struck letters, e.g. `\\mathbb{R}` for the reals.  A letter
+        // that the editor has no double-struck char for is kept as it is.
+        const arg = this.parseNode();
+        const chars = (arg.type === 'row' ? arg.children : [arg]).map((node) =>
+          node.type === 'char' && node.value in DOUBLE_STRUCK
+            ? builders.char(DOUBLE_STRUCK[node.value])
+            : node,
+        );
+        return chars.length === 1 ? chars[0] : builders.row(chars);
+      }
+      case 'operatorname': {
+        // A function name, e.g. `\\operatorname{rank}`.  A name that isn't in
+        // `macros` is kept as its letters.
+        const arg = this.parseNode();
+        const letters = arg.type === 'row' ? arg.children : [arg];
+        const name = letters
+          .map((node) => (node.type === 'char' ? node.value : ''))
+          .join('');
+        if (macros[name] === name) {
+          return builders.char(name);
+        }
+        return letters.length === 1 ? letters[0] : builders.row(letters);
+      }
+      case 'not': {
+        // A negated relation, e.g. `\\not\\ni` for ∌ or `\\not=` for ≠.
+        const relation = this.parseNode();
+        const negated =
+          relation.type === 'char' ? NEGATIONS[relation.value] : undefined;
+        if (!negated) {
+          throw new Error("\\not isn't followed by a relation it can negate");
+        }
+        return builders.char(negated);
       }
       case 'left': {
         // TODO: check if it's a valid delimiter
@@ -338,11 +383,12 @@ class Parser {
         if (name === 'right') {
           throw new Error('unexpected right delimiter');
         }
-        // `\{` and `\}` are literal braces, e.g. for sets.
-        if (name === '' && (this.peek() === '{' || this.peek() === '}')) {
-          const brace = this.peek();
-          this.consume(); // brace
-          return builders.char(brace);
+        // `\{` and `\}` are literal braces, e.g. for sets, and `\&`, `\%`,
+        // `\#` and `\$` are those chars.
+        if (name === '' && ESCAPED_CHARS.includes(this.peek())) {
+          const char = this.peek();
+          this.consume(); // char
+          return builders.char(char);
         }
         throw new Error(`unknown command: ${name}`);
     }
@@ -454,6 +500,32 @@ class Parser {
     return [builders.row(nodes), undefined];
   }
 }
+
+// The double-struck chars that `\\mathbb` gives for each letter.
+const DOUBLE_STRUCK: Record<string, string> = {
+  C: '\u2102', // C → ℂ
+  H: '\u210d', // H → ℍ
+  N: '\u2115', // N → ℕ
+  P: '\u2119', // P → ℙ
+  Q: '\u211a', // Q → ℚ
+  R: '\u211d', // R → ℝ
+  Z: '\u2124', // Z → ℤ
+};
+
+// The negated relation that `\\not` gives for each relation.
+const NEGATIONS: Record<string, string> = {
+  '=': '\u2260', // = → ≠
+  '<': '\u226e', // < → ≮
+  '>': '\u226f', // > → ≯
+  '\u2264': '\u2270', // ≤ → ≰
+  '\u2265': '\u2271', // ≥ → ≱
+  '\u2208': '\u2209', // ∈ → ∉
+  '\u220b': '\u220c', // ∋ → ∌
+  '\u2282': '\u2284', // ⊂ → ⊄
+  '\u2283': '\u2285', // ⊃ → ⊅
+  '\u2286': '\u2288', // ⊆ → ⊈
+  '\u2287': '\u2289', // ⊇ → ⊉
+};
 
 // The commands for big operators, which become a 'limits' node with the
 // limits written after them.  The editor inserts the same node for them.

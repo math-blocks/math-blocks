@@ -431,7 +431,7 @@ describe('Editor.parse(Tex.parse(...))', () => {
     test.each([
       ['\\max(a, b, c)', '\\max\\left(a,b,c\\right)'],
       ['\\min A', '\\min A'],
-      ['\\min_{x\\in A} x^2', '\\min_{x\\isin A}x^{2}'],
+      ['\\min_{x\\in A} x^2', '\\min_{x\\in A}x^{2}'],
       ['\\max_{n} a_n', '\\max_{n}a_{n}'],
     ])('%s prints as %s and re-parses to the same tree', (tex, expected) => {
       const printed = texPrint(texParse(tex));
