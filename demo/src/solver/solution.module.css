@@ -1,3 +1,9 @@
+/* The solution's width, which decides whether notes go beside the lines or
+   above them. */
+.container {
+  container-type: inline-size;
+}
+
 /*
  * The All steps view: each line of the solution is a grid row with its math
  * and a margin note. The math is one SVG per line, so that both sides of an
@@ -11,8 +17,7 @@
   display: grid;
   grid-template-columns:
     minmax(max-content, 1fr) minmax(max-content, 1fr)
-    minmax(280px, 42%);
-  overflow-x: auto;
+    minmax(200px, 42%);
 }
 
 /* Rows, and the bands around expanded steps, share the solution's columns,
@@ -126,8 +131,14 @@
 .band {
   border-radius: 12px;
   background: var(--band);
-  margin: 4px -12px;
+  margin: 4px 0;
   padding: 0 12px;
+}
+
+/* A band inside a band reaches out to the edges of the band around it, so
+   nested bands don't step in at each level. */
+.band .band {
+  margin-inline: -12px;
 }
 
 .divider {
@@ -155,4 +166,31 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--success);
+}
+
+/* On a narrow panel, each note goes above its line, across the whole width,
+   so the lines get all of it. */
+@container (max-width: 640px) {
+  .solution {
+    grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1fr);
+  }
+
+  .note,
+  .header > .note {
+    grid-column: 1 / -1;
+    order: -1;
+    border-left: 0;
+    margin-left: 0;
+    padding: 12px 0 0;
+    /* The note wraps to the lines' width instead of widening the columns. */
+    contain: inline-size;
+  }
+
+  .note:empty {
+    display: none;
+  }
+
+  .row:has(> .note:not(:empty)) {
+    row-gap: 4px;
+  }
 }

@@ -287,23 +287,25 @@ const SolutionSteps = ({
   expanded,
   onToggle,
 }: Props): React.ReactElement => (
-  <div className={styles.solution}>
-    <Line
-      node={solution.given}
-      first
-      note={<span className={styles.given}>Given</span>}
-    />
-    <div className={styles.divider} />
-    <Steps
-      steps={solution.steps}
-      above={printLine(solution.given)}
-      depth={0}
-      expanded={expanded}
-      onToggle={onToggle}
-    />
-    <div className={styles.answer}>
-      <span className={styles.answerLabel}>Answer</span>
-      <MathRenderer row={answer} fontSize={26} />
+  <div className={styles.container}>
+    <div className={styles.solution}>
+      <Line
+        node={solution.given}
+        first
+        note={<span className={styles.given}>Given</span>}
+      />
+      <div className={styles.divider} />
+      <Steps
+        steps={solution.steps}
+        above={printLine(solution.given)}
+        depth={0}
+        expanded={expanded}
+        onToggle={onToggle}
+      />
+      <div className={styles.answer}>
+        <span className={styles.answerLabel}>Answer</span>
+        <MathRenderer row={answer} fontSize={26} />
+      </div>
     </div>
   </div>
 );
