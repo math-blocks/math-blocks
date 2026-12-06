@@ -29,7 +29,7 @@ differently.
 | eval-mul | mul-to-pow | 3 | `(3)(3)` at `(3)(3)`: `9` vs. `3^{2}` |
 | eval-mul | multiply-powers | 3 | `(3)(3)` at `(3)(3)`: `9` vs. `3^{2}` |
 | eval-add | add-neg-to-sub | 2 | `--(-0+-9)` at `-0+-9`: `---9` vs. `--(-9)` |
-| reduce-fraction | divide-powers | 24 | `\frac{1}{1}` at `\frac{1}{1}`: `1` vs. `1^{0}` |
+| reduce-fraction | divide-powers | 26 | `\frac{1}{1}` at `\frac{1}{1}`: `1` vs. `1^{0}` |
 | eval-div | divide-powers | 6 | `\frac{3}{3}` at `\frac{3}{3}`: `1` vs. `3^{0}` |
 | mul-to-pow | multiply-powers | 2 | `(x*9*9)^{0}` at `x*9*9`: `(x9^{2})^{0}` vs. `(x*9^{2})^{0}` |
 
@@ -45,4 +45,5 @@ the rules has a bug. A pair can be in both tables, with different inputs.
 | collect-like-terms | eval-add | 1 | both | `x-(-8*1)+-(x*-8)-2+8` at `x-(-8*1)+-(x*-8)-2+8`: `14` vs. `2x+14` |
 | collect-like-terms | add-neg-to-sub | 1 | both | `x-(-8*1)+-(x*-8)-2+8` at `x-(-8*1)+-(x*-8)-2+8`: `14` vs. `2x+14` |
 | reduce-fraction | eval-div | 1 | first | `\frac{3}{-\frac{2}{-10}}` at `\frac{3}{-\frac{2}{-10}}`: `-15` vs. `15` |
-| reduce-fraction | divide-powers | 1 | first | `\frac{-abc}{b}` at `\frac{-abc}{b}`: `--ac` vs. `-ab^{0}c` |
+| reduce-fraction | divide-powers | 5 | second | `\frac{2}{2*3}` at `\frac{2}{2*3}`: `\frac{1}{3}` vs. `2^{0}` |
+| eval-div | divide-powers | 1 | second | `\frac{2}{2*3}` at `\frac{2}{2*3}`: `\frac{1}{3}` vs. `2^{0}` |
