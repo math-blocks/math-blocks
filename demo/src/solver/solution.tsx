@@ -10,14 +10,31 @@ import type { Solution, StepView } from './solution-lines';
 import { describeStepOnSide } from './step-description';
 import styles from './solution.module.css';
 
-// Design exploration: ?layout=compact|leaders|rules and ?repeat=recalled|full
-// pick how the All steps view lays out notes and expanded steps.
-const params =
-  typeof window !== 'undefined'
-    ? new URLSearchParams(window.location.search)
-    : new URLSearchParams();
-const layout = params.get('layout') ?? 'current';
-const repeat = params.get('repeat') ?? 'none';
+/**
+ * Design exploration: how the All steps view lays out notes and expanded
+ * steps, picked in the Layout settings panel.
+ */
+export type LayoutSettings = {
+  // Wide: both sides share the space left of the notes. Compact: the math
+  // sits right next to the notes.
+  readonly columns: 'wide' | 'compact';
+  // Nested: each level of expanded steps is indented and a shade darker.
+  readonly bands: 'flat' | 'nested';
+  // What links a line to its note.
+  readonly separators: 'divider' | 'none' | 'leaders' | 'rules';
+  // What an expanded step's first row shows when it starts from the line
+  // just above it.
+  readonly repeat: 'none' | 'recalled' | 'full';
+};
+
+export const defaultLayoutSettings: LayoutSettings = {
+  columns: 'wide',
+  bands: 'flat',
+  separators: 'divider',
+  repeat: 'none',
+};
+
+const SettingsContext = React.createContext(defaultLayoutSettings);
 
 const relationSymbols: Partial<Record<Semantic.types.Node['type'], string>> = {
   [Semantic.NodeType.Equals]: '=',
@@ -170,6 +187,7 @@ const Step = ({
   expanded,
   onToggle,
 }: StepProps): React.ReactElement => {
+  const { repeat } = React.useContext(SettingsContext);
   const recall = printLine(view.before) !== above;
   const canExpand = view.substeps.length > 0;
   const isExpanded = canExpand && expanded.has(view.num);
@@ -259,6 +277,7 @@ type Props = {
   // The numbers of the steps whose substeps are showing.
   readonly expanded: ReadonlySet<string>;
   readonly onToggle: (num: string) => void;
+  readonly settings?: LayoutSettings;
 };
 
 /**
@@ -270,26 +289,34 @@ const SolutionSteps = ({
   answer,
   expanded,
   onToggle,
+  settings = defaultLayoutSettings,
 }: Props): React.ReactElement => (
-  <div className={styles.solution} data-layout={layout}>
-    <Line
-      node={solution.given}
-      first
-      note={<span className={styles.given}>Given</span>}
-    />
-    <div className={styles.divider} />
-    <Steps
-      steps={solution.steps}
-      above={printLine(solution.given)}
-      depth={0}
-      expanded={expanded}
-      onToggle={onToggle}
-    />
-    <div className={styles.answer}>
-      <span className={styles.answerLabel}>Answer</span>
-      <MathRenderer row={answer} fontSize={26} />
+  <SettingsContext.Provider value={settings}>
+    <div
+      className={styles.solution}
+      data-columns={settings.columns}
+      data-bands={settings.bands}
+      data-separators={settings.separators}
+    >
+      <Line
+        node={solution.given}
+        first
+        note={<span className={styles.given}>Given</span>}
+      />
+      <div className={styles.divider} />
+      <Steps
+        steps={solution.steps}
+        above={printLine(solution.given)}
+        depth={0}
+        expanded={expanded}
+        onToggle={onToggle}
+      />
+      <div className={styles.answer}>
+        <span className={styles.answerLabel}>Answer</span>
+        <MathRenderer row={answer} fontSize={26} />
+      </div>
     </div>
-  </div>
+  </SettingsContext.Provider>
 );
 
 export default SolutionSteps;

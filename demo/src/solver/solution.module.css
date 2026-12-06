@@ -161,11 +161,11 @@
   color: var(--success);
 }
 
-/* ---- Design exploration ---- */
+/* ---- Design exploration: the Layout settings panel ---- */
 
 /* Compact: the right side takes only the width it needs, and the left side
    takes the rest, so the math sits right next to the notes. */
-.solution:not([data-layout='current']) {
+.solution[data-columns='compact'] {
   grid-template-columns:
     minmax(max-content, 1fr) 44px max-content
     minmax(280px, 1.1fr);
@@ -174,38 +174,35 @@
 /* Nested bands: each level is indented on the left and a shade darker
    (light) or lighter (dark). The math keeps lining up on its relation
    symbol, since the band's padding only eats into the first column. */
-.solution:not([data-layout='current']) .band {
+.solution[data-bands='nested'] .band {
   background: var(--band-1);
   margin: 6px 0 6px -12px;
   padding: 0 12px;
 }
 
-.solution:not([data-layout='current']) .band .band {
+.solution[data-bands='nested'] .band .band {
   background: var(--band-2);
   margin: 4px -12px 4px 4px;
   padding-right: 12px;
 }
 
-.solution:not([data-layout='current']) .band .band .band {
+.solution[data-bands='nested'] .band .band .band {
   background: var(--band-3);
 }
 
-.solution:not([data-layout='current']) .note {
+/* Without the divider, the notes keep their distance with padding. */
+.solution:not([data-separators='divider']) .note {
   border-left: 0;
   margin-left: 0;
   padding-left: 32px;
 }
 
-.solution:not([data-layout='current']) .divider {
-  margin: 6px 0;
-}
-
 /* Leaders: a dotted line from the end of each line to its note. */
-.solution[data-layout='leaders'] .right {
+.solution[data-separators='leaders'] .right {
   justify-self: stretch;
 }
 
-.solution[data-layout='leaders'] .row:has(.noteTitle) .right::after {
+.solution[data-separators='leaders'] .row:has(.noteTitle) .right::after {
   content: '';
   flex: 1;
   min-width: 16px;
@@ -216,17 +213,17 @@
 
 /* Rules: a hairline between lines, and the line under the pointer is
    highlighted with its note. */
-.solution[data-layout='rules'] .row + .row,
-.solution[data-layout='rules'] .band + .row,
-.solution[data-layout='rules'] .row + .band > .row:first-child {
+.solution[data-separators='rules'] .row + .row,
+.solution[data-separators='rules'] .band + .row,
+.solution[data-separators='rules'] .row + .band > .row:first-child {
   border-top: 1px solid var(--divider);
 }
 
-.solution[data-layout='rules'] .band .row + .row {
+.solution[data-separators='rules'] .band .row + .row {
   border-top-color: var(--border);
 }
 
-.solution[data-layout='rules'] .row:hover {
+.solution[data-separators='rules'] .row:hover {
   background: var(--chip);
   border-radius: 8px;
 }

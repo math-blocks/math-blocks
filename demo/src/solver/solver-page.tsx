@@ -19,7 +19,9 @@ import { EXAMPLE_GROUPS } from './examples';
 import type { Example } from './examples';
 import ProblemActions from './problem-actions';
 import { getExampleProblem, getProblemState } from './problem-state';
-import SolutionSteps from './solution';
+import SolutionSteps, { defaultLayoutSettings } from './solution';
+import type { LayoutSettings } from './solution';
+import LayoutSettingsPanel from './layout-settings';
 import { buildSolution, expandableNums } from './solution-lines';
 import type { Solution } from './solution-lines';
 import styles from './solver-page.module.css';
@@ -76,6 +78,9 @@ const SolverPage: React.FunctionComponent = () => {
     () => new Set(),
   );
   const [error, setError] = React.useState<string | null>(null);
+  const [layoutSettings, setLayoutSettings] = React.useState<LayoutSettings>(
+    defaultLayoutSettings,
+  );
   const examplesMenuRef = React.useRef<ExamplesMenuHandle>(null);
 
   const ast = React.useMemo(() => safeParse(input), [input]);
@@ -214,6 +219,13 @@ const SolverPage: React.FunctionComponent = () => {
           </section>
 
           {showSolution && (
+            <LayoutSettingsPanel
+              settings={layoutSettings}
+              onChange={setLayoutSettings}
+            />
+          )}
+
+          {showSolution && (
             <section
               className={pageStyles.panel}
               aria-labelledby="solution-title"
@@ -239,9 +251,11 @@ const SolverPage: React.FunctionComponent = () => {
                 answer={answer}
                 expanded={expanded}
                 onToggle={handleToggle}
+                settings={layoutSettings}
               />
             </section>
           )}
+
         </DemoContent>
       </DemoPage>
     </FontDataContext.Provider>
