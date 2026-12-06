@@ -3,7 +3,6 @@
  * with semantic nodes.
  */
 import Fraction from 'fraction.js';
-import { getId } from '@math-blocks/core';
 import type { OneOrMore } from '@math-blocks/core';
 
 import * as types from './types';
@@ -322,45 +321,6 @@ export const traverse = (
 
   return newNode;
 };
-
-/**
- * Copies `node` and every node inside it, giving each copy a fresh id, so
- * that a node can appear more than once in a tree without two nodes sharing
- * an id.  `onCopy` is called with each original node and its copy.
- */
-export const clone = <T extends types.Node>(
-  node: T,
-  onCopy?: (original: types.Node, copy: types.Node) => void,
-): T => {
-  const copy = (original: types.Node): types.Node => {
-    const result: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(original) as [
-      string,
-      unknown,
-    ][]) {
-      if (Array.isArray(value)) {
-        result[key] = (value as unknown[]).map((item) =>
-          isNode(item) ? copy(item) : item,
-        );
-      } else if (isNode(value)) {
-        result[key] = copy(value);
-      } else {
-        result[key] = value;
-      }
-    }
-    result.id = getId();
-    const cloned = result as unknown as types.Node;
-    onCopy?.(original, cloned);
-    return cloned;
-  };
-  return copy(node) as T;
-};
-
-const isNode = (value: unknown): value is types.Node =>
-  typeof value === 'object' &&
-  value !== null &&
-  'type' in value &&
-  'id' in value;
 
 export const traverseNumeric = (
   node: types.Node,
