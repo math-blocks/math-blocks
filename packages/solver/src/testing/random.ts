@@ -20,9 +20,9 @@ import { parse, print } from '../test-util';
 const { builders } = Semantic;
 type Node = Semantic.types.Node;
 
-/** An integer in [min, max]. */
 export { mulberry32, type Rng };
 
+/** An integer in [min, max]. */
 export const randomInt = (rng: Rng, min: number, max: number): number =>
   min + Math.floor(rng() * (max - min + 1));
 
@@ -64,7 +64,10 @@ export type ExpressionOptions = {
   readonly maxDepth?: number;
   /** The most nodes an expression can have. */
   readonly maxNodes?: number;
-  /** Integers are picked from 0 to `maxInt`. */
+  /**
+   * Integers are picked from 0 to `maxInt`.  With `div`, fractions need a
+   * denominator of at least 2, so `maxInt` must be 2 or more.
+   */
   readonly maxInt?: number;
   /** The largest exponent of a power.  Exponents start at 0. */
   readonly maxExponent?: number;
@@ -215,6 +218,9 @@ export const randomExpression = (
   options: ExpressionOptions = {},
 ): Node => {
   const opts = { ...DEFAULTS, ...options };
+  if (opts.operators.includes('div') && opts.maxInt < 2) {
+    throw new Error('maxInt must be at least 2 when div is used');
+  }
   const rng = mulberry32(seed);
   // Draw again until the expression is small enough.  The depth limit keeps
   // most draws under the limit, so this rarely takes more than a few tries.
@@ -234,9 +240,21 @@ export type RunOptions = ExpressionOptions & {
   readonly seed?: number;
 };
 
+/**
+ * The value of the environment variable `name` as a whole number, or
+ * `undefined` if it isn't set.  Throws on anything else, such as `100k`,
+ * which would otherwise run no cases at all.
+ */
 const envNumber = (name: string): number | undefined => {
   const value = process.env[name];
-  return value === undefined || value === '' ? undefined : Number(value);
+  if (value === undefined || value === '') {
+    return undefined;
+  }
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < 0) {
+    throw new Error(`${name} must be a whole number, got ${value}`);
+  }
+  return n;
 };
 
 /**

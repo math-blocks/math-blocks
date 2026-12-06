@@ -4,6 +4,10 @@
  * equal exactly when their canonical forms are, which makes this the
  * first-choice equivalence check.  `areEquivalent` falls back to evaluating
  * at random points for anything it doesn't cover.
+ *
+ * `poly.ts` has the same operations for polynomials in one variable, which
+ * the solution-set checks need for gcds and Sturm sequences.  This module
+ * handles any number of variables instead, and only needs to compare.
  */
 import type * as Semantic from '@math-blocks/semantic';
 
@@ -36,16 +40,26 @@ const variable = (name: string): Polynomial =>
     [monomialKey([[name, 1]]), { monomial: [[name, 1]], coeff: Rational.ONE }],
   ]);
 
+/** Adds `coeff` times `monomial` to `result` in place. */
+const addTerm = (
+  result: Map<string, { monomial: Monomial; coeff: Rational }>,
+  monomial: Monomial,
+  coeff: Rational,
+): void => {
+  const key = monomialKey(monomial);
+  const existing = result.get(key);
+  const sum = existing ? existing.coeff.add(coeff) : coeff;
+  if (sum.isZero()) {
+    result.delete(key);
+  } else {
+    result.set(key, { monomial, coeff: sum });
+  }
+};
+
 const add = (a: Polynomial, b: Polynomial): Polynomial => {
   const result = new Map(a);
-  for (const [key, term] of b) {
-    const existing = result.get(key);
-    const coeff = existing ? existing.coeff.add(term.coeff) : term.coeff;
-    if (coeff.isZero()) {
-      result.delete(key);
-    } else {
-      result.set(key, { monomial: term.monomial, coeff });
-    }
+  for (const term of b.values()) {
+    addTerm(result, term.monomial, term.coeff);
   }
   return result;
 };
@@ -59,15 +73,15 @@ const mulMonomials = (a: Monomial, b: Monomial): Monomial => {
 };
 
 const mul = (a: Polynomial, b: Polynomial): Polynomial => {
-  let result: Polynomial = new Map();
+  // Accumulate into one map: adding each product with `add` would copy the
+  // result once per pair of terms.
+  const result = new Map<string, { monomial: Monomial; coeff: Rational }>();
   for (const s of a.values()) {
     for (const t of b.values()) {
-      const monomial = mulMonomials(s.monomial, t.monomial);
-      result = add(
+      addTerm(
         result,
-        new Map([
-          [monomialKey(monomial), { monomial, coeff: s.coeff.mul(t.coeff) }],
-        ]),
+        mulMonomials(s.monomial, t.monomial),
+        s.coeff.mul(t.coeff),
       );
     }
   }

@@ -1,7 +1,6 @@
-import { print } from '../../test-util';
 import { inputsFromTests, randomEquation, walkSteps } from '../corpus';
 import { simplify } from '../../public';
-import { parse } from '../../test-util';
+import { parse, print } from '../../test-util';
 
 describe('inputsFromTests', () => {
   test('finds the math in the solver tests, but not prose', () => {

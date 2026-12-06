@@ -106,6 +106,15 @@ describe('randomExpression', () => {
     }
   });
 
+  test('rejects a maxInt too small for fractions', () => {
+    expect(() => randomExpression(1, { maxInt: 1 })).toThrow(
+      'maxInt must be at least 2',
+    );
+    expect(() =>
+      randomExpression(1, { maxInt: 1, operators: ['add'] }),
+    ).not.toThrow();
+  });
+
   test('prints expressions that parse back to the same tree', () => {
     // Each expression has already been through the printer and parser.
     // Doing it again must give back the same tree, or the failure messages,
@@ -127,5 +136,25 @@ describe('forEachRandomExpression', () => {
     ).toThrow(
       `Failed for randomExpression(7): ${print(randomExpression(7))}\nboom`,
     );
+  });
+});
+
+describe('seeds', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  test('reads FUZZ_SEED and FUZZ_RUNS', () => {
+    vi.stubEnv('FUZZ_SEED', '10');
+    vi.stubEnv('FUZZ_RUNS', '3');
+    expect(seeds({ runs: 100 })).toEqual([10, 11, 12]);
+  });
+
+  test('rejects values that would silently run nothing', () => {
+    vi.stubEnv('FUZZ_RUNS', '100k');
+    expect(() => seeds()).toThrow('FUZZ_RUNS must be a whole number, got 100k');
+    vi.stubEnv('FUZZ_RUNS', '');
+    vi.stubEnv('FUZZ_SEED', '-1');
+    expect(() => seeds()).toThrow('FUZZ_SEED must be a whole number, got -1');
   });
 });
