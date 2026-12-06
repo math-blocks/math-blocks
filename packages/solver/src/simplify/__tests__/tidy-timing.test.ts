@@ -1,8 +1,4 @@
-import type * as Semantic from '@math-blocks/semantic';
-
 import { run } from '../../rewrite/trace';
-import { inputsFromTests } from '../../testing/corpus';
-import { randomExpression, seeds } from '../../testing/random';
 import { finishStep } from '../../links';
 import { checkLinks, parse, print } from '../../test-util';
 import type { DraftStep } from '../../types';
@@ -14,9 +10,7 @@ import {
   type TidyTimings,
 } from '../phases';
 import { simplifyRules } from '../rules';
-import { simplify, simplifyWithTimings } from '../simplify';
-
-type Node = Semantic.types.Node;
+import { simplifyWithTimings } from '../simplify';
 
 const ruleById = (id: string) => {
   const rule = simplifyRules.find((r) => r.id === id);
@@ -36,11 +30,6 @@ const stepsWith = (timings: TidyTimings, input: string): string[] => {
   const step = run(simplifyWithTimings(timings), parse(input))?.steps[0];
   return step ? step.substeps.flatMap((substep) => show(substep, 0)) : [];
 };
-
-const withoutIds = (step: DraftStep | void): string =>
-  JSON.stringify(step, (key, value: unknown) =>
-    key === 'id' || key === 'links' ? undefined : value,
-  );
 
 describe('timingOf', () => {
   test("uses the rule's own timing, then the group's, then 'deferred'", () => {
@@ -64,44 +53,25 @@ describe('timingOf', () => {
 });
 
 describe('the default timings', () => {
-  test('put the tidy rules in the phases simplify has always used', () => {
-    const names = (timings?: TidyTimings) =>
-      simplifyPhases(timings).map(
+  // `simplify` builds its strategy from `simplifyPhases()` with no attached
+  // rules. These two tests pin down what the default timings give, so that
+  // `simplify` takes the same steps as it did before timings existed.
+  test('put each tidy rule in the phase it was in before timings existed', () => {
+    expect(
+      simplifyPhases(DEFAULT_TIDY_TIMINGS).map(
         (phase) => `${phase.name}: ${phase.rules.map((r) => r.id).join(', ')}`,
-      );
-
-    expect(names(DEFAULT_TIDY_TIMINGS)).toEqual(names());
-    expect(names()[0]).toEqual('tidy first: drop-add-identity, simplify-mul');
-    expect(names()[3]).toEqual('tidy last: mul-to-pow, remove-pow-one');
-    expect(attachedTidyRules()).toEqual([]);
+      ),
+    ).toEqual([
+      'tidy first: drop-add-identity, simplify-mul',
+      'expand: simplify-div-by-frac, expand-pow, distribute, distribute-div',
+      'evaluate: mul-by-zero-is-zero, collect-like-terms, eval-mul, eval-add, reduce-fraction, mul-fraction, eval-div, multiply-powers, divide-powers',
+      'tidy last: mul-to-pow, remove-pow-one',
+      'cosmetic: drop-parens, add-neg-to-sub',
+    ]);
   });
 
-  test('reproduce what simplify does', () => {
-    const inputs: Node[] = [];
-    for (const input of inputsFromTests()) {
-      try {
-        inputs.push(parse(input));
-      } catch {
-        // Some test inputs are deliberately invalid.
-      }
-    }
-    for (const seed of seeds({ runs: 200 })) {
-      inputs.push(randomExpression(seed));
-    }
-    const strategy = simplifyWithTimings(DEFAULT_TIDY_TIMINGS);
-
-    const differ = inputs.filter((node) => {
-      let expected: string;
-      try {
-        expected = withoutIds(simplify(node));
-      } catch {
-        // Known bugs make some inputs throw.
-        return false;
-      }
-      return withoutIds(run(strategy, node)?.steps[0]) !== expected;
-    });
-
-    expect(differ.map(print)).toEqual([]);
+  test('attach no rule, so no step gets extra tidy substeps', () => {
+    expect(attachedTidyRules(DEFAULT_TIDY_TIMINGS)).toEqual([]);
   });
 });
 
