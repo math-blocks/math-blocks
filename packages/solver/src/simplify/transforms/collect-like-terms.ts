@@ -337,15 +337,17 @@ const groupTerms = (node: types.Add, substeps: DraftStep[]): types.Node => {
  * @param substeps this argument will be mutated by this function.
  */
 const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
-  // Each term whose coefficient is a sum of numbers is linked to the term
-  // with that sum's value.
+  // Each term whose coefficient needs computing, e.g. a sum of numbers from
+  // `groupTerms` or a product like (2·3), is linked to the term with the
+  // coefficient's value.
   const links: NodeLink[] = [];
   const newTerms = util.getTerms(node).map((term, index) => {
-    // Only process the sums made by `groupTerms`.  Pass other terms through.
     if (
       term.type !== NodeType.Mul ||
-      term.args[0].type !== NodeType.Add ||
-      !util.isNumber(term.args[0])
+      !util.isNumber(term.args[0]) ||
+      // Leave a coefficient that's already in its simplest form, e.g. `3`,
+      // as it is, so that it keeps its id.
+      util.deepEquals(evalNode(term.args[0]), term.args[0])
     ) {
       return term;
     }
