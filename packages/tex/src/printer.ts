@@ -143,10 +143,10 @@ type Options = {
 };
 
 export const print = (node: types.CharNode, options: Options = {}): string => {
-  // A delimiter after `\\left` or `\\right`, e.g. `\\{` or `\\|` for a double
-  // bar.
+  // A delimiter after `\\left` or `\\right`, e.g. `\\{`, `\\|` for a double
+  // bar, or `.` for an empty one.
   const printDelimiter = (delim: types.CharAtom): string =>
-    delim.value === '\u2016' ? '\\|' : _print(delim);
+    delim.value === '\u2016' ? '\\|' : delim.value === '' ? '.' : _print(delim);
 
   const _print = (node: types.CharNode): string => {
     switch (node.type) {
@@ -161,6 +161,9 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         // matrix cell, and `%` would start a comment.
         if (ESCAPED_CHARS.includes(node.value)) {
           return `\\${node.value}`;
+        }
+        if (node.value === '\u2016') {
+          return '\\|';
         }
         if (node.value in PRINT_AS) {
           return PRINT_AS[node.value];
@@ -195,7 +198,10 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
           ? _print(node.rightDelim)
           : `\\right${printDelimiter(node.rightDelim)}`;
         const inner = _print(node.children[0]);
-        return `${left}${inner}${right}`;
+        // A letter after a named delimiter, e.g. `\\langle`, would become part
+        // of its name.
+        const space = /\\[a-zA-Z]+$/.test(left) && /^[a-zA-Z]/.test(inner);
+        return `${left}${space ? ' ' : ''}${inner}${right}`;
       }
       case NodeType.Accent: {
         return `\\${node.accent}{${_print(node.children[0])}}`;

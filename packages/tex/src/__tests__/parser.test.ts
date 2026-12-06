@@ -510,10 +510,10 @@ describe('Parser', () => {
     );
   });
 
-  test('unknown command', () => {
-    expect(() => parse('\\foo')).toThrowErrorMatchingInlineSnapshot(
-      `[Error: unknown command: foo]`,
-    );
+  test('an unknown delimiter', () => {
+    expect(() =>
+      parse('\\left\\foo x\\right)'),
+    ).toThrowErrorMatchingInlineSnapshot(`[Error: unknown delimiter: \\foo]`);
   });
 
   test('unexpected right delimiter', () => {

@@ -360,7 +360,7 @@ describe('pasting', () => {
     expect(print(latest(editor.onChange).row)).toBe('2x+\\frac{a+b}{c}');
   });
 
-  test.each([['\\notacommand'], [''], ['   ']])(
+  test.each([['\\left\\notadelimiter x\\right)'], [''], ['   ']])(
     'changes nothing for %j, but keeps it out of the hidden input',
     (text) => {
       const editor = setup();

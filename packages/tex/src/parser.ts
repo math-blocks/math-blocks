@@ -1,4 +1,4 @@
-import { types, builders, isAccentType } from '@math-blocks/editor';
+import { types, builders, isAccentType, AccentType } from '@math-blocks/editor';
 
 import { ESCAPED_CHARS } from './escaped-chars';
 import { macros } from './macros';
@@ -85,7 +85,19 @@ class Parser {
             break;
           }
         }
-        return this.parseCommand(name);
+        const node = this.parseCommand(name);
+        if (node) {
+          return node;
+        }
+        // A command that gives nothing, such as the space `\\,`, is skipped.
+        // If nothing follows it, e.g. in `x^\\,`, the node is empty.
+        while (this.peek() === ' ') {
+          this.consume();
+        }
+        if (this.index >= this.input.length || this.peek() === '}') {
+          return builders.row([]);
+        }
+        return this.parseNode();
       }
       case '}': {
         throw new Error('unexpected rbrace');
@@ -167,19 +179,44 @@ class Parser {
   }
 
   /**
-   * Parses the delimiter after `\\left` or `\\right`: a char such as `(`, or
-   * `\\{`, `\\}` or `\\|`, which is a double bar.
+   * Parses the delimiter after `\\left` or `\\right`: a char such as `(`,
+   * `\\{`, `\\}` or `\\|`, which is a double bar, or a named delimiter such
+   * as `\\langle`.  `.` is no delimiter at all.
    */
   parseDelimiter(): string {
+    while (this.peek() === ' ') {
+      this.consume();
+    }
     if (this.peek() === '\\') {
       this.consume(); // '\\'
+      const name = this.parseIdentifier();
+      if (name !== '') {
+        const delim = lookup(NAMED_DELIMITERS, name);
+        if (delim === undefined) {
+          throw new Error(`unknown delimiter: \\${name}`);
+        }
+        return delim;
+      }
       const char = this.peek();
       this.consume(); // char
       return char === '|' ? '\u2016' : char;
     }
+    if (this.index >= this.input.length) {
+      throw new Error('expected a delimiter');
+    }
     const char = this.peek();
     this.consume(); // char
     return char;
+  }
+
+  /** Parses an environment's name, e.g. `matrix` or `align*`. */
+  parseEnvironmentName(): string {
+    const name = this.parseIdentifier();
+    if (this.peek() === '*') {
+      this.consume(); // '*'
+      return `${name}*`;
+    }
+    return name;
   }
 
   parseIdentifier(): string {
@@ -196,8 +233,16 @@ class Parser {
     return ident;
   }
 
-  parseCommand(name: string): types.CharNode {
+  /**
+   * Parses the command with the given name, whose backslash and name have
+   * been read, and the arguments after it.  Returns null for a command that
+   * gives nothing, such as `\\quad`: the editor does its own spacing.
+   */
+  parseCommand(name: string): types.CharNode | null {
     switch (name) {
+      case 'dfrac':
+      case 'tfrac':
+      case 'cfrac':
       case 'frac': {
         const num = this.parseNode();
         const den = this.parseNode();
@@ -243,7 +288,7 @@ class Parser {
         const name = letters
           .map((node) => (node.type === 'char' ? node.value : ''))
           .join('');
-        if (macros[name] === name) {
+        if (lookup(macros, name) === name) {
           return builders.char(name);
         }
         return letters.length === 1 ? letters[0] : builders.row(letters);
@@ -258,17 +303,55 @@ class Parser {
         }
         return builders.char(negated);
       }
+      case 'binom':
+      case 'dbinom':
+      case 'tbinom': {
+        const top = this.parseNode();
+        const bottom = this.parseNode();
+        return binom(top, bottom);
+      }
+      case 'text':
+      case 'textrm':
+      case 'textit':
+      case 'textbf':
+      case 'textnormal':
+      case 'mbox': {
+        return this.parseText();
+      }
+      case 'overline': {
+        const inner = this.parseNode();
+        return builders.accent(
+          inner.type === 'row' ? inner.children : [inner],
+          AccentType.Bar,
+        );
+      }
+      case 'pmod': {
+        // `a \\equiv b \\pmod{n}` is written `(mod n)` after the `b`.
+        const arg = this.parseNode();
+        return builders.delimited(
+          [
+            builders.char('mod'),
+            ...(arg.type === 'row' ? arg.children : [arg]),
+          ],
+          builders.char('('),
+          builders.char(')'),
+        );
+      }
+      case 'bmod': {
+        return builders.char('mod');
+      }
       case 'left': {
-        // TODO: check if it's a valid delimiter
         const leftDelim = this.parseDelimiter();
         const [inner, rightDelim] = this.parseRow(['right']);
         if (!rightDelim) {
           throw new Error('no right delimiter');
         }
+        // `.` is an empty delimiter, e.g. `\\left.\\frac{dy}{dx}\\right|`,
+        // which is an empty char, so that the other one still stretches.
         return builders.delimited(
           inner.children,
-          builders.char(leftDelim),
-          builders.char(rightDelim),
+          builders.char(leftDelim === '.' ? '' : leftDelim),
+          builders.char(rightDelim === '.' ? '' : rightDelim),
         );
       }
       case 'begin': {
@@ -276,15 +359,23 @@ class Parser {
           throw new Error('expected {');
         }
         this.consume(); // '{'
-        const startName = this.parseIdentifier();
+        const startName = this.parseEnvironmentName();
         if (this.peek() !== '}') {
           throw new Error('expected }');
         }
         this.consume(); // '}'
 
-        const delims = MATRIX_ENVIRONMENTS.get(startName);
+        const delims = MATRIX_ENVIRONMENTS.has(startName)
+          ? MATRIX_ENVIRONMENTS.get(startName)
+          : OTHER_ENVIRONMENTS.has(startName)
+            ? null
+            : undefined;
         if (delims === undefined) {
           throw new Error('unknown matrix type');
+        }
+        if (startName === 'array') {
+          // Skip the column spec, e.g. `{cc}`, which the editor doesn't use.
+          this.parseNode();
         }
 
         let cell: types.CharRow;
@@ -344,7 +435,7 @@ class Parser {
           throw new Error('expected {');
         }
         this.consume(); // '{'
-        const endName = this.parseIdentifier();
+        const endName = this.parseEnvironmentName();
         if (this.peek() !== '}') {
           throw new Error('expected }');
         }
@@ -354,7 +445,7 @@ class Parser {
           throw new Error('mismatched begin/end');
         }
 
-        return builders.matrix(
+        const matrix = builders.matrix(
           cells,
           colCount,
           rowCount,
@@ -365,8 +456,9 @@ class Parser {
               }
             : undefined,
         );
+        return matrix;
       }
-      default:
+      default: {
         if (isAccentType(name)) {
           const inner = this.parseNode();
           return builders.accent(
@@ -377,21 +469,179 @@ class Parser {
         if (BIG_OPERATORS.includes(name)) {
           return this.parseBigOperator(name);
         }
-        if (macros[name]) {
-          return builders.char(macros[name]);
+        const value = lookup(macros, name) ?? lookup(PARSE_ONLY_MACROS, name);
+        if (value !== undefined) {
+          return builders.char(value);
+        }
+        if (IGNORED_COMMANDS.includes(name)) {
+          return null;
+        }
+        if (SETTING_COMMANDS.includes(name)) {
+          // Its argument is a setting, such as the length in `\\hspace{1em}`,
+          // and not math, so it's skipped along with the command.
+          this.skipBracedArgument();
+          return null;
+        }
+        if (FONT_COMMANDS.includes(name)) {
+          // The editor has no fonts, so `\mathrm{d}` is just its contents.
+          const arg = this.parseNode();
+          return arg.type === 'row' && arg.children.length === 1
+            ? arg.children[0]
+            : arg;
         }
         if (name === 'right') {
           throw new Error('unexpected right delimiter');
         }
-        // `\{` and `\}` are literal braces, e.g. for sets, and `\&`, `\%`,
-        // `\#` and `\$` are those chars.
-        if (name === '' && ESCAPED_CHARS.includes(this.peek())) {
-          const char = this.peek();
-          this.consume(); // char
-          return builders.char(char);
+        if (name === 'end') {
+          throw new Error('unexpected \\end');
         }
-        throw new Error(`unknown command: ${name}`);
+        if (name === '') {
+          return this.parseSymbolCommand();
+        }
+        return this.parseUnknownCommand(name);
+      }
     }
+  }
+
+  /**
+   * Parses a command whose name is a single symbol, e.g. `\\{` or `\\,`,
+   * after its backslash.
+   */
+  parseSymbolCommand(): types.CharNode | null {
+    const char = this.peek();
+    // `\\{` and `\\}` are literal braces, e.g. for sets, and `\\&`, `\\%`,
+    // `\\#` and `\\$` are those chars.
+    if (ESCAPED_CHARS.includes(char)) {
+      this.consume(); // char
+      return builders.char(char);
+    }
+    if (char === '|') {
+      this.consume(); // '|'
+      return builders.char('\u2016');
+    }
+    // Spacing, which the editor does itself.
+    if (SPACING_SYMBOLS.includes(char)) {
+      this.consume(); // char
+      return null;
+    }
+    throw new Error(`unknown command: \\${char}`);
+  }
+
+  /**
+   * Skips a braced argument, e.g. `{1em}`, without parsing what's in it.
+   */
+  skipBracedArgument(): void {
+    while (this.peek() === ' ') {
+      this.consume();
+    }
+    if (this.peek() !== '{') {
+      throw new Error('expected {');
+    }
+    let depth = 0;
+    while (this.index < this.input.length) {
+      const char = this.peek();
+      this.consume(); // char
+      if (char === '\\') {
+        this.consume(); // the escaped char, e.g. `\\}`
+      } else if (char === '{') {
+        depth += 1;
+      } else if (char === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          return;
+        }
+      }
+    }
+    throw new Error('expected }');
+  }
+
+  /**
+   * Parses a command that isn't known, such as `\\foo{abc}`, so that the
+   * rest of a paste still lands: the contents of its last braced argument, or
+   * its name as letters if it has none.  Only the last argument is kept,
+   * since the ones before it are usually settings, such as the colour in
+   * `\\colorbox{red}{x}` or the URL in `\\href{url}{x}`.
+   */
+  parseUnknownCommand(name: string): types.CharNode {
+    let args: readonly types.CharNode[] | undefined;
+    for (;;) {
+      const start = this.index;
+      while (this.peek() === ' ') {
+        this.consume();
+      }
+      if (this.peek() !== '{') {
+        this.index = start;
+        break;
+      }
+      const arg = this.parseNode();
+      args = arg.type === 'row' ? arg.children : [arg];
+    }
+    if (args) {
+      return args.length === 1 ? args[0] : builders.row(args);
+    }
+    return builders.row([...name].map((char) => builders.char(char)));
+  }
+
+  /**
+   * Parses the braced argument of `\\text` and similar commands, e.g. `{if }`,
+   * into its chars.  Spaces are left out, since the editor does its own
+   * spacing.
+   */
+  parseText(): types.CharNode {
+    while (this.peek() === ' ') {
+      this.consume();
+    }
+    if (this.peek() !== '{') {
+      const char = this.peek();
+      this.consume(); // char
+      return builders.char(char);
+    }
+    this.consume(); // '{'
+    const chars: types.CharNode[] = [];
+    let depth = 0;
+    while (this.index < this.input.length) {
+      const char = this.peek();
+      this.consume(); // char
+      if (char === '}' && depth === 0) {
+        return chars.length === 1 ? chars[0] : builders.row(chars);
+      }
+      if (char === '{') {
+        depth += 1;
+      } else if (char === '}') {
+        depth -= 1;
+      } else if (char === '\\') {
+        chars.push(...this.parseTextCommand());
+      } else if (char !== ' ') {
+        chars.push(builders.char(char));
+      }
+    }
+    throw new Error('expected }');
+  }
+
+  /**
+   * Parses a command inside `\\text{…}`, after its backslash, into the chars
+   * it stands for.  An escaped char, e.g. `\\%`, is the char itself, spacing
+   * such as `\\,` and line breaks are left out, and a symbol such as `\\alpha` is its char.
+   * Any other command is kept as its name's letters.
+   */
+  parseTextCommand(): types.CharNode[] {
+    const char = this.peek();
+    if (ESCAPED_CHARS.includes(char)) {
+      this.consume(); // char
+      return [builders.char(char)];
+    }
+    // Spacing, and the line break `\\\\`, are left out.
+    if (SPACING_SYMBOLS.includes(char) || char === '\\') {
+      this.consume(); // char
+      return [];
+    }
+    const name = this.parseIdentifier();
+    if (name === '') {
+      this.consume(); // char
+      return [builders.char(char)];
+    }
+    const value = lookup(macros, name) ?? lookup(PARSE_ONLY_MACROS, name);
+    return [...(value ?? name)].map((c) => builders.char(c));
   }
 
   /**
@@ -406,7 +656,13 @@ class Parser {
       while (this.peek() === ' ') {
         this.consume();
       }
-      if (this.peek() === '_' && !lower) {
+      const limits = /^\\(no|display)?limits(?![a-zA-Z])/.exec(
+        this.input.slice(this.index, this.index + 16),
+      );
+      if (limits) {
+        // `\\sum\\limits_{i}` only says where to draw the limits.
+        this.index += limits[0].length;
+      } else if (this.peek() === '_' && !lower) {
         this.consume(); // '_'
         lower = this.parseScript();
       } else if (this.peek() === '^' && !upper) {
@@ -427,12 +683,31 @@ class Parser {
       : builders.limits(builders.char(macros[name]), lower ?? [], upper ?? []);
   }
 
+  /**
+   * Makes a row of the nodes, or a fraction or binomial of them if there was
+   * an infix `\\over` or `\\choose` among them, e.g. `{a \\over b}`.
+   */
+  finishRow(nodes: types.CharNode[], over: Over | undefined): types.CharRow {
+    if (!over) {
+      return builders.row(nodes);
+    }
+    const top = nodes.slice(0, over.index);
+    const bottom = nodes.slice(over.index);
+    return builders.row([
+      over.name === 'over'
+        ? builders.frac(top, bottom)
+        : binom(builders.row(top), builders.row(bottom)),
+    ]);
+  }
+
   // TODO: ensure there are no unclosed braces
   // TODO: return the terminator that was used to end the row if there was one
   parseRow(
     terminators: readonly Terminator[] = [],
   ): [types.CharRow, string | undefined] {
     const nodes: types.CharNode[] = [];
+    // Where an infix `\\over` or `\\choose` was, if there was one.
+    let over: Over | undefined;
     this.lastTerminator = undefined;
     while (this.index < this.input.length) {
       const char = this.input[this.index];
@@ -449,17 +724,25 @@ class Parser {
         if (isTerminator(name) && terminators.includes(name)) {
           this.lastTerminator = name;
           if (name === 'right') {
-            // TODO: check if it's a valid delimiter
             const rightDelim = this.parseDelimiter();
-            return [builders.row(nodes), rightDelim];
+            return [this.finishRow(nodes, over), rightDelim];
           } else if (name === 'end' || name === '\\') {
-            return [builders.row(nodes), name];
+            return [this.finishRow(nodes, over), name];
           } else {
             const rightDelim = this.input[this.index];
-            return [builders.row(nodes), rightDelim];
+            return [this.finishRow(nodes, over), rightDelim];
           }
+        } else if (name === 'over' || name === 'choose') {
+          over = { index: nodes.length, name };
+          continue;
+        } else if (name === '\\') {
+          // A line break outside a table, which the editor has no use for.
+          continue;
         } else {
-          nodes.push(this.parseCommand(name));
+          const node = this.parseCommand(name);
+          if (node) {
+            nodes.push(node);
+          }
           continue;
         }
       }
@@ -483,7 +766,7 @@ class Parser {
       ) {
         this.consume(); // terminator
         this.lastTerminator = char;
-        return [builders.row(nodes), char];
+        return [this.finishRow(nodes, over), char];
       }
 
       if (char === '(' || char === '|') {
@@ -497,9 +780,131 @@ class Parser {
       nodes.push(this.parseNode());
     }
     this.lastTerminator = undefined;
-    return [builders.row(nodes), undefined];
+    return [this.finishRow(nodes, over), undefined];
   }
 }
+
+type Over = { readonly index: number; readonly name: 'over' | 'choose' };
+
+/**
+ * A binomial coefficient, e.g. `\\binom{n}{k}`.  The editor has no node for
+ * it, so it's a one-column table in parentheses, which looks the same.
+ */
+const binom = (top: types.CharNode, bottom: types.CharNode): types.CharTable =>
+  builders.matrix(
+    [
+      top.type === 'row' ? top : builders.row([top]),
+      bottom.type === 'row' ? bottom : builders.row([bottom]),
+    ],
+    1,
+    2,
+    { left: builders.char('('), right: builders.char(')') },
+  );
+
+/**
+ * Looks up a command's name in a table.  Only the table's own keys count, so
+ * that `\\constructor` or `\\toString` isn't found on `Object.prototype`.
+ */
+const lookup = (
+  table: Readonly<Record<string, string>>,
+  name: string,
+): string | undefined =>
+  Object.prototype.hasOwnProperty.call(table, name) ? table[name] : undefined;
+
+// Delimiters that are written as a command after `\\left` or `\\right`.  The
+// ones with their own char, such as `\\langle`, come from `macros`.
+const NAMED_DELIMITERS: Record<string, string> = {
+  vert: '|',
+  lvert: '|',
+  rvert: '|',
+  Vert: '\u2016',
+  lVert: '\u2016',
+  rVert: '\u2016',
+  lbrace: '{',
+  rbrace: '}',
+  lbrack: '[',
+  rbrack: ']',
+  ...Object.fromEntries(
+    ['langle', 'rangle', 'lfloor', 'rfloor', 'lceil', 'rceil'].map((name) => [
+      name,
+      macros[name],
+    ]),
+  ),
+};
+
+// Other names for chars in `macros`, which `Tex.parse` reads but `Tex.print`
+// doesn't print.  They're kept out of `macros` so that the printer doesn't
+// pick them.
+const PARSE_ONLY_MACROS: Record<string, string> = {
+  ...NAMED_DELIMITERS,
+  varepsilon: '\u03b5',
+  varphi: '\u03c6',
+  vartheta: '\u03b8',
+  varnothing: '\u2205',
+  dots: '\u2026',
+  dotsc: '\u2026',
+  dotsb: '\u22ef',
+  // The font subsets have no ∣ (U+2223) or ℓ (U+2113), so these are read as
+  // the nearest chars they do have.
+  mid: '|',
+  ell: 'l',
+};
+
+// Commands that only change how TeX draws math, which the editor decides
+// for itself.
+const IGNORED_COMMANDS = [
+  'quad',
+  'qquad',
+  'displaystyle',
+  'textstyle',
+  'scriptstyle',
+  'scriptscriptstyle',
+  'limits',
+  'nolimits',
+  'displaylimits',
+];
+
+// The spacing commands whose name is a symbol, e.g. `\\,`.
+const SPACING_SYMBOLS = [',', ';', ':', '!', ' '];
+
+// Font commands, whose argument is kept as it is.
+// Commands whose one argument is a setting rather than math, which the editor
+// has nowhere to keep.
+const SETTING_COMMANDS = [
+  'color',
+  'hspace',
+  'vspace',
+  'phantom',
+  'hphantom',
+  'vphantom',
+  'label',
+  'tag',
+];
+
+const FONT_COMMANDS = [
+  'mathrm',
+  'mathit',
+  'mathbf',
+  'mathsf',
+  'mathtt',
+  'mathcal',
+  'mathscr',
+  'mathfrak',
+  'mathnormal',
+  'boldsymbol',
+  'bm',
+  'underline',
+];
+
+// Environments that aren't matrices but are read as tables without
+// delimiters, e.g. `aligned`.
+const OTHER_ENVIRONMENTS = new Set([
+  'aligned',
+  'align',
+  'align*',
+  'gathered',
+  'array',
+]);
 
 // The double-struck chars that `\\mathbb` gives for each letter.
 const DOUBLE_STRUCK: Record<string, string> = {
