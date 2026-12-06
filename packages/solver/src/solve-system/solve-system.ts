@@ -80,7 +80,7 @@ export function solveSystem(
   });
 
   const step2: Mutable<DraftStep> | void = solveLinear(
-    eqn2Subbed as types.Eq,
+    eqn2Subbed,
     builders.identifier(var2),
   );
   if (!step2) {
