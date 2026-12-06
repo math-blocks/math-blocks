@@ -203,9 +203,12 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         return `\\${node.accent}{${_print(node.children[0])}}`;
       }
       case NodeType.Macro: {
-        // A macro holds the chars of a command as it's being typed, e.g.
-        // '\\', 's', 'i', 'n', so we join them without separators.
-        return node.children[0].children.map(_print).join('');
+        // A macro holds the name of a command that's still being typed, e.g.
+        // 'p', 'm', without the backslash, which the editor draws itself.
+        // Right after the backslash is typed, the name is empty, and nothing
+        // is printed, since a lone `\\` would join with what follows it.
+        const name = node.children[0].children.map(_print).join('');
+        return name === '' ? '' : `\\${name}`;
       }
       case NodeType.Table: {
         return printTable(node, _print, printDelimiter);
