@@ -66,9 +66,7 @@ const SystemSolution = ({
 
 // The numbers of the steps showing, in order.
 const nums = (): string[] =>
-  screen
-    .getAllByTestId('step-note')
-    .map((note) => note.firstElementChild?.textContent ?? '');
+  screen.getAllByTestId('step-note').map((note) => note.dataset.num ?? '');
 
 describe('SolutionSteps', () => {
   test('shows each step once, recalling a step’s start only when it isn’t the line above', () => {
@@ -117,7 +115,7 @@ describe('SolutionSteps', () => {
 
     const step3 = screen
       .getAllByTestId('step-note')
-      .find((note) => note.textContent?.startsWith('3'));
+      .find((note) => note.dataset.num === '3');
     const line = step3?.closest('[data-testid="solution-line"]');
     expect(line).toHaveAttribute('data-recalled', 'true');
   });
@@ -259,7 +257,7 @@ describe('SolutionSteps', () => {
     const line = tag?.closest('[data-testid="solution-line"]');
     const lastSubstepNote = screen
       .getAllByTestId('step-note')
-      .filter((note) => note.firstElementChild?.textContent?.startsWith('1.'))
+      .filter((note) => note.dataset.num?.startsWith('1.'))
       .at(-1);
     expect(line).not.toBeUndefined();
     expect(line?.contains(lastSubstepNote ?? null)).toBe(true);

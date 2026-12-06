@@ -95,14 +95,6 @@
   outline-offset: 2px;
 }
 
-.num {
-  min-width: 22px;
-  font-weight: 600;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .given {
   font-weight: 600;
 }
@@ -337,15 +329,12 @@
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
-/* A reference to a numbered equation in a note or section header. */
+/* A reference to a numbered equation in a note or section header, set like
+   the numbers in the tag column. */
 .equationNumber {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 15px;
+  font-size: 1.1em;
   font-weight: 400;
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: var(--chip);
-  color: var(--text);
   white-space: nowrap;
 }
 
@@ -353,7 +342,6 @@
    up with the description. */
 .noteDetail {
   flex-basis: 100%;
-  padding-left: 32px;
   margin-top: -4px;
   font-size: 13px;
   color: var(--muted);

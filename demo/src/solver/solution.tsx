@@ -317,11 +317,11 @@ const Step = ({
       className={styles.noteTitle}
       style={{ paddingLeft: depth * 16 }}
       data-testid="step-note"
+      data-num={view.num}
       tabIndex={0}
       onFocus={() => activeStep.activate(view, recall, 'focus')}
       onBlur={() => activeStep.deactivate(view, 'focus')}
     >
-      <span className={styles.num}>{view.num}</span>
       <span>
         {describeStepOnSide(
           view.step,
