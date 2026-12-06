@@ -173,12 +173,14 @@
 
 /* ---- Design exploration: the Layout settings panel ---- */
 
-/* Compact: the right side takes only the width it needs, and the left side
-   takes the rest, so the math sits right next to the notes. */
+/* Compact: the notes take two thirds of the width and the math the other
+   third. The right side takes only the width it needs and the left side the
+   rest, so the math sits right next to the notes. A line too wide for its
+   third takes the room it needs from the notes, down to 280px. */
 .solution[data-columns='compact'] {
   grid-template-columns:
     minmax(max-content, 1fr) 44px max-content
-    minmax(280px, 1.1fr);
+    minmax(280px, calc(200% / 3));
 }
 
 /* Nested bands: each level of substeps is a shade darker (light) or
