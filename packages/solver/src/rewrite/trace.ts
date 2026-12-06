@@ -3,6 +3,7 @@ import type * as Semantic from '@math-blocks/semantic';
 import type { DraftStep } from '../types';
 
 import type {
+  Branch,
   Context,
   Derivation,
   Rule,
@@ -26,6 +27,46 @@ export const done = (node: Node): Trace => [{ type: 'done', node }];
 
 /** A trace with no alternatives: the strategy failed. */
 export const fail = (): Trace => [];
+
+/**
+ * Continues every derivation in `trace` with `next`, starting from the node
+ * that derivation finished at. Steps are passed through as they're read, and
+ * `next` only runs when a derivation's `done` branch is reached.
+ */
+export function* bind(
+  trace: Trace,
+  next: (node: Node) => Trace,
+): Generator<Branch> {
+  for (const branch of trace) {
+    if (branch.type === 'done') {
+      yield* next(branch.node);
+    } else {
+      yield { ...branch, next: () => bind(branch.next(), next) };
+    }
+  }
+}
+
+/**
+ * Replaces the `node` of every branch in `trace`, at every depth, with
+ * `f(node)`. Traversals use this to rebuild the enclosing expression around
+ * a subterm that a strategy rewrote. Each step and its `path` are unchanged.
+ */
+export function* mapNode(
+  trace: Trace,
+  f: (node: Node) => Node,
+): Generator<Branch> {
+  for (const branch of trace) {
+    if (branch.type === 'done') {
+      yield { type: 'done', node: f(branch.node) };
+    } else {
+      yield {
+        ...branch,
+        node: f(branch.node),
+        next: () => mapNode(branch.next(), f),
+      };
+    }
+  }
+}
 
 /**
  * A strategy that applies `rule` at the node it's given and then finishes.
