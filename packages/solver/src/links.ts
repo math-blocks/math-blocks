@@ -458,7 +458,7 @@ export const composeLinks = (
   // anything.
   const afterIds = getIds(after);
   const isGone = (node: Node): boolean =>
-    getNodes(node).every((n) => !afterIds.has(n.id));
+    getNodes(node).every((n) => !afterIds.has(n.id) && !used.has(n.id));
   const visitBefore = (node: Node): void => {
     if (used.has(node.id)) {
       return;

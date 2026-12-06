@@ -129,6 +129,19 @@ describe('composeLinks', () => {
     expect(composeLinks(x, x, substeps)).toEqual([]);
   });
 
+  it("doesn't list a node as removed when its parts became something", () => {
+    const a = builders.identifier('a');
+    const b = builders.identifier('b');
+    const t0 = builders.add([a, b]);
+    const c = builders.identifier('c');
+    const substeps = [leaf(t0, c)];
+
+    expect(composeLinks(t0, c, substeps)).toEqual([
+      [a.id, c.id],
+      [b.id, c.id],
+    ]);
+  });
+
   it('lists a node of before that ends up nowhere as removed', () => {
     const x = builders.identifier('x');
     const zero = builders.number('0');
