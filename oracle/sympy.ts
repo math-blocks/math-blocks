@@ -19,8 +19,12 @@ const RELATIONS: Readonly<Record<string, string>> = {
 /**
  * Writes `node` in SymPy's syntax, with every operation in parentheses so
  * that SymPy never has to guess how an implicit product groups.  Decimals
- * become fractions so that SymPy works with exact rationals.  Throws for
- * nodes it doesn't handle.
+ * become fractions so that SymPy works with exact rationals.
+ *
+ * @param node The expression or relation to write.
+ * @returns The SymPy source text, such as `Eq((2*x), 4)`.
+ * @throws Error when `node`, or a node inside it, has a type that this
+ *   function doesn't handle.
  */
 export const toSympy = (node: Node): string => {
   const args = (nodes: readonly Node[], op: string): string =>
@@ -97,6 +101,14 @@ export type Answer = {
   readonly error?: string;
 };
 
+/**
+ * Asks whether two problems have the same solutions.
+ *
+ * @param a The first relation, or a `Sequence` of relations.
+ * @param b The second relation, or a `Sequence` of relations.
+ * @param variable The variable to solve for.
+ * @returns The query to pass to `ask`.
+ */
 export const sameSolutions = (a: Node, b: Node, variable: string): Query => ({
   op: 'same_solutions',
   a: relations(a),
@@ -104,12 +116,28 @@ export const sameSolutions = (a: Node, b: Node, variable: string): Query => ({
   var: variable,
 });
 
+/**
+ * Asks whether two expressions are equal for every value of their variables.
+ *
+ * @param a The first expression.
+ * @param b The second expression.
+ * @returns The query to pass to `ask`.
+ */
 export const equivalent = (a: Node, b: Node): Query => ({
   op: 'equivalent',
   a: toSympy(a),
   b: toSympy(b),
 });
 
+/**
+ * Asks whether `text` is the number `value` in simplest form: a fraction in
+ * lowest terms, or a decimal with that value.
+ *
+ * @param text A number as the solver printed it, such as `10/4` or `2.5`.
+ * @param value The number it should equal.  SymPy answers `null` when it
+ *   isn't rational.
+ * @returns The query to pass to `ask`.
+ */
 export const simplest = (text: string, value: Node): Query => ({
   op: 'simplest',
   text,
@@ -120,6 +148,12 @@ export const simplest = (text: string, value: Node): Query => ({
  * Answers every query with one run of the Python script.  The interpreter is
  * `$ORACLE_PYTHON`, or `python3`.  It runs asynchronously so that a long run
  * doesn't block the test runner.
+ *
+ * @param queries The queries, built with `sameSolutions`, `equivalent` and
+ *   `simplest`.
+ * @returns One answer for each query, in the same order.
+ * @throws Error when the script fails, such as when SymPy isn't installed,
+ *   or when it returns the wrong number of answers.
  */
 export const ask = async (queries: readonly Query[]): Promise<Answer[]> => {
   const python = process.env.ORACLE_PYTHON || 'python3';

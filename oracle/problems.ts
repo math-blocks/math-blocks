@@ -118,7 +118,14 @@ const linearSide = (rng: Rng, x: Node): Node => {
   }
 };
 
-/** The random problem for `seed`. */
+/**
+ * The random problem for `seed`.
+ *
+ * @param seed Seeds the random number generator, so the same seed always
+ *   gives the same problem.
+ * @returns The problem, with a label that names the seed, its type, the
+ *   relation to solve and the variable to solve for.
+ */
 export const problem = (seed: number): Problem => {
   const rng = mulberry32(seed);
   const x = builders.identifier('x');
@@ -216,9 +223,17 @@ const terms = (node: Node): readonly Node[] =>
   node.type === 'Add' ? node.args : [node];
 
 /**
- * Applies `mutation` to `relation`, or returns `undefined` if it doesn't
- * apply (e.g. there's no term to drop).  A step on a two-sided relation
- * only: anything else gives `undefined`.
+ * Applies `mutation` to `rel`, or returns `undefined` if it doesn't apply
+ * (e.g. there's no term to drop).  A step on a two-sided relation only:
+ * anything else gives `undefined`.
+ *
+ * @param seed Seeds the random choices, such as the term to add or the
+ *   factor to multiply by.
+ * @param rel The relation to change, such as `2x + 1 = 5`.
+ * @param variable The variable that a new term or a division uses.
+ * @param mutation The change to make.
+ * @returns The changed relation, or `undefined` if `mutation` doesn't apply
+ *   to `rel`.
  */
 export const mutate = (
   seed: number,
