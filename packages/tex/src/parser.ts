@@ -85,8 +85,19 @@ class Parser {
             break;
           }
         }
+        const node = this.parseCommand(name);
+        if (node) {
+          return node;
+        }
         // A command that gives nothing, such as the space `\\,`, is skipped.
-        return this.parseCommand(name) ?? this.parseNode();
+        // If nothing follows it, e.g. in `x^\\,`, the node is empty.
+        while (this.peek() === ' ') {
+          this.consume();
+        }
+        if (this.index >= this.input.length || this.peek() === '}') {
+          return builders.row([]);
+        }
+        return this.parseNode();
       }
       case '}': {
         throw new Error('unexpected rbrace');
@@ -524,11 +535,13 @@ class Parser {
 
   /**
    * Parses a command that isn't known, such as `\\foo{abc}`, so that the
-   * rest of a paste still lands: the contents of its braced arguments, or
-   * its name as letters if it has none.
+   * rest of a paste still lands: the contents of its last braced argument, or
+   * its name as letters if it has none.  Only the last argument is kept,
+   * since the ones before it are usually settings, such as the colour in
+   * `\\colorbox{red}{x}` or the URL in `\\href{url}{x}`.
    */
   parseUnknownCommand(name: string): types.CharNode {
-    const args: types.CharNode[] = [];
+    let args: readonly types.CharNode[] | undefined;
     for (;;) {
       const start = this.index;
       while (this.peek() === ' ') {
@@ -539,9 +552,9 @@ class Parser {
         break;
       }
       const arg = this.parseNode();
-      args.push(...(arg.type === 'row' ? arg.children : [arg]));
+      args = arg.type === 'row' ? arg.children : [arg];
     }
-    if (args.length > 0) {
+    if (args) {
       return args.length === 1 ? args[0] : builders.row(args);
     }
     return builders.row([...name].map((char) => builders.char(char)));
@@ -575,15 +588,38 @@ class Parser {
       } else if (char === '}') {
         depth -= 1;
       } else if (char === '\\') {
-        // An escaped char, e.g. `\\%`, is the char itself.
-        const escaped = this.peek();
-        this.consume(); // escaped
-        chars.push(builders.char(escaped));
+        chars.push(...this.parseTextCommand());
       } else if (char !== ' ') {
         chars.push(builders.char(char));
       }
     }
     throw new Error('expected }');
+  }
+
+  /**
+   * Parses a command inside `\\text{…}`, after its backslash, into the chars
+   * it stands for.  An escaped char, e.g. `\\%`, is the char itself, spacing
+   * such as `\\,` and line breaks are left out, and a symbol such as `\\alpha` is its char.
+   * Any other command is kept as its name's letters.
+   */
+  parseTextCommand(): types.CharNode[] {
+    const char = this.peek();
+    if (ESCAPED_CHARS.includes(char)) {
+      this.consume(); // char
+      return [builders.char(char)];
+    }
+    // Spacing, and the line break `\\\\`, are left out.
+    if (SPACING_SYMBOLS.includes(char) || char === '\\') {
+      this.consume(); // char
+      return [];
+    }
+    const name = this.parseIdentifier();
+    if (name === '') {
+      this.consume(); // char
+      return [builders.char(char)];
+    }
+    const value = lookup(macros, name) ?? lookup(PARSE_ONLY_MACROS, name);
+    return [...(value ?? name)].map((c) => builders.char(c));
   }
 
   /**
@@ -625,8 +661,6 @@ class Parser {
       : builders.limits(builders.char(macros[name]), lower ?? [], upper ?? []);
   }
 
-  // TODO: ensure there are no unclosed braces
-  // TODO: return the terminator that was used to end the row if there was one
   /**
    * Makes a row of the nodes, or a fraction or binomial of them if there was
    * an infix `\\over` or `\\choose` among them, e.g. `{a \\over b}`.
@@ -644,6 +678,8 @@ class Parser {
     ]);
   }
 
+  // TODO: ensure there are no unclosed braces
+  // TODO: return the terminator that was used to end the row if there was one
   parseRow(
     terminators: readonly Terminator[] = [],
   ): [types.CharRow, string | undefined] {
@@ -666,7 +702,6 @@ class Parser {
         if (isTerminator(name) && terminators.includes(name)) {
           this.lastTerminator = name;
           if (name === 'right') {
-            // TODO: check if it's a valid delimiter
             const rightDelim = this.parseDelimiter();
             return [this.finishRow(nodes, over), rightDelim];
           } else if (name === 'end' || name === '\\') {

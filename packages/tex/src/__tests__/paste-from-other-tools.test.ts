@@ -69,11 +69,14 @@ describe('TeX from other tools', () => {
       '\\begin{array}{cc}a&b\\\\c&d\\end{array}',
       '\\begin{matrix}a&b\\\\c&d\\end{matrix}',
     ],
-    // Any other command keeps its arguments, or its name if it has none.
+    // Any other command keeps its last argument, or its name if it has none.
     ['\\foo{abc}+1', 'abc+1'],
-    ['\\foo{a}{b}', 'ab'],
+    ['\\foo{a}{b}', 'b'],
+    ['\\colorbox{red}{x}+1', 'x+1'],
+    ['\\href{http://a.b}{x}', 'x'],
+    ['\\foo{}x', 'x'],
     ['\\aleph+1', 'aleph+1'],
-    ['\\foo {a} {b}', 'ab'],
+    ['\\foo {a} {b}', 'b'],
     // Names on `Object.prototype` aren't commands either.
     ['\\toString', 'toString'],
     ['\\constructor{a}', 'a'],
@@ -83,6 +86,15 @@ describe('TeX from other tools', () => {
     ['\\text {if}', 'if'],
     ['\\text x', 'x'],
     ['\\text{a{b}c}', 'abc'],
+    ['\\text{a\\,b}', 'ab'],
+    ['\\text{x\\alpha}', 'x\\alpha'],
+    ['\\text{\\foo}', 'foo'],
+    ['\\text{a\\\\b}', 'ab'],
+    // A space with nothing after it.
+    ['x^\\,', 'x^{}'],
+    ['\\sqrt\\, x', '\\sqrt{x}'],
+    ['{\\sqrt\\,}', '\\sqrt{}'],
+    ['a\\frac\\quad{1}{2}', 'a\\frac{1}{2}'],
     ['\\left \\langle u\\right \\rangle', '\\left\\langle u\\right\\rangle'],
   ])('%s', (tex, expected) => {
     expect(print(parse(tex))).toBe(expected);
