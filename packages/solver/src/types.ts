@@ -167,13 +167,19 @@ type StepType<
 
 /**
  * An equation that a step of a system's solution reads (see `Step.inputs`):
- * one of the given equations, by its index in the system, or the `after` of
- * an earlier sibling step, by its index in the parent's `substeps`.
+ * one of the given equations, or the `after` of an earlier sibling step.
  */
-export type EquationRef = {
-  readonly kind: 'given' | 'step';
-  readonly index: number;
-};
+export type EquationRef =
+  | {
+      readonly kind: 'given';
+      /** The equation's index in the system that was given. */
+      readonly index: number;
+    }
+  | {
+      readonly kind: 'step';
+      /** The step's index in its parent's `substeps`. */
+      readonly index: number;
+    };
 
 /**
  * What a part of a solution sets out to do (see `Step.section`).
