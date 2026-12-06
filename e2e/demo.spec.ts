@@ -1230,8 +1230,8 @@ test("the math in the Solver's notes sits on the text's baseline", async ({
   ).toHaveCount(2);
 
   // How far each SVG's baseline is below the baseline of the text around it.
-  // MathRenderer lowers its SVG by the math's depth, so the math's baseline is
-  // that far above the SVG's bottom. An empty inline-block's bottom is on the
+  // MathRenderer lowers its SVG by the math's depth with vertical-align, so the
+  // math's baseline is that far above the SVG's bottom. An empty inline-block's bottom is on the
   // text's baseline.
   const offsets = await solution.evaluate((root) =>
     [
@@ -1245,8 +1245,9 @@ test("the math in the Solver's notes sits on the text's baseline", async ({
       wrapper.before(marker);
       const textBaseline = marker.getBoundingClientRect().bottom;
       marker.remove();
-      const depth = -parseFloat((svg as SVGElement).style.verticalAlign);
-      return svg.getBoundingClientRect().bottom - depth - textBaseline;
+      // A length, or 'baseline' when the math has no depth.
+      const lowered = parseFloat(getComputedStyle(svg).verticalAlign) || 0;
+      return svg.getBoundingClientRect().bottom + lowered - textBaseline;
     }),
   );
   // The section goals, and the notes that name a term or a variable.
