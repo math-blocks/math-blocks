@@ -24,6 +24,11 @@ import { dividePowers } from './transforms/divide-powers';
  * Wraps a transform as a rule. The rule calls the transform exactly as
  * `simplify()` does, with the node's ancestors as `path`, and yields the step
  * it returns, if any.
+ *
+ * @param id The rule's id, e.g. 'drop-add-identity'.
+ * @param purpose What the rule is for.  See `RulePurpose`.
+ * @param transform The transform to wrap.
+ * @returns The rule.
  */
 const fromTransform = (
   id: string,
