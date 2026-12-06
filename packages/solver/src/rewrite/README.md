@@ -110,8 +110,11 @@ strategy if there were none.
 ### Call stack
 
 Following a derivation must not use more of the call stack for each step it
-takes, or a long derivation overflows it (Node's default stack overflowed at
-around 1,300 steps). Two things keep the depth fixed:
+takes, or a long derivation overflows it. The engines we measured fit 12,000
+to 53,000 calls of a small function on the stack, but the solver's calls are
+much bigger: before this was fixed, `repeat` overflowed after about 2,350 steps in Chrome and Node, and
+after about 550 in SpiderMonkey, Firefox's engine. Two things keep the depth
+fixed:
 
 - `run`, `firstDerivationOf` and `derivationsOf` walk the tree of traces with
   their own stack of open traces instead of recursing.
@@ -122,7 +125,11 @@ around 1,300 steps). Two things keep the depth fixed:
 
 The depth still grows with how deeply strategies and traversals nest, which
 is bounded by the strategy and the expression, not by the derivation's
-length. The tests take 10,000-step derivations to check this.
+length. The tests take 10,000-step derivations to check this. Traversals
+recurse once per level of the expression, so a deeply nested expression can
+still overflow: `simplify` handles `2(2(…(x + 1)))` about 1,350 levels deep
+in Chrome and Node, but only about 850 in SpiderMonkey. A test checks 500
+levels.
 
 ### Budget
 
