@@ -136,12 +136,12 @@ describe('Step by step', () => {
     );
 
     expect(currentNum()).toBe('3.1');
-    expect(progress()).toBe('Step 3.1 · 1 of 3 in step 3');
+    expect(progress()).toBe('Step 3 of 5 · substep 1 of 3');
     expect(screen.getByTestId('steps-to-come')).toHaveTextContent(
-      '2 more steps in step 3',
+      '2 more substeps to come',
     );
 
-    fireEvent.click(button('Skip to the end of step 3'));
+    fireEvent.click(button('Skip to the end of this step'));
     expect(currentNum()).toBe('3.3');
     expect(screen.queryByTestId('steps-to-come')).toBeNull();
 

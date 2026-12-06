@@ -30,9 +30,9 @@ type Props = {
   readonly atStart: boolean;
   // Whether the view is on its last step, so Next shows the answer.
   readonly atLastStep: boolean;
-  // The step whose substeps the view is in, if any, for "Skip to the end of
-  // step 3".
-  readonly inStep: string | null;
+  // Whether the view is in a step's substeps, with more of them to come, so
+  // the skip button skips to the end of that step instead of to the answer.
+  readonly inStep: boolean;
   readonly onBack: () => void;
   readonly onNext: () => void;
   readonly onSkip: () => void;
@@ -104,7 +104,7 @@ const StepControls = ({
           <>
             <span className={styles.hint}>← → to move</span>
             <button type="button" className={styles.link} onClick={onSkip}>
-              {inStep ? `Skip to the end of step ${inStep}` : 'Skip to answer'}
+              {inStep ? 'Skip to the end of this step' : 'Skip to answer'}
             </button>
             <button
               type="button"

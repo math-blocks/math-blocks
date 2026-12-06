@@ -96,14 +96,6 @@
   outline-offset: 2px;
 }
 
-.num {
-  min-width: 22px;
-  font-weight: 600;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .given {
   font-weight: 600;
 }
@@ -293,8 +285,7 @@
   opacity: 0.7;
 }
 
-/* The Step by step view's current step, on a highlighted band with its
-   number in a filled circle. */
+/* The Step by step view's current step, on a highlighted band. */
 .current {
   margin-block: 4px;
   border-radius: 12px;
@@ -304,20 +295,6 @@
 
 .current .row {
   border-top: 0;
-}
-
-.currentNum {
-  box-sizing: border-box;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 11px;
-  background: var(--accent);
-  color: var(--surface);
-  font-size: 12px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .currentTitle {
@@ -392,15 +369,12 @@
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
-/* A reference to a numbered equation in a note or section header. */
+/* A reference to a numbered equation in a note or section header, set like
+   the numbers in the tag column. */
 .equationNumber {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 15px;
+  font-size: 1.1em;
   font-weight: 400;
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: var(--chip);
-  color: var(--text);
   white-space: nowrap;
 }
 
@@ -408,7 +382,6 @@
    up with the description. */
 .noteDetail {
   flex-basis: 100%;
-  padding-left: 32px;
   margin-top: -4px;
   font-size: 13px;
   color: var(--muted);

@@ -14,7 +14,7 @@ import {
 import { measureRowAxis } from './line-axis';
 import { colourNodes, focusedStep, printLine } from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
-import { parentOf, revealState } from './step-by-step';
+import { revealState } from './step-by-step';
 import type { Reveal } from './step-by-step';
 import {
   EquationNumber,
@@ -351,9 +351,6 @@ const Step = ({
       onFocus={() => activate(view, recall, 'focus')}
       onBlur={() => deactivate(view, 'focus')}
     >
-      <span className={classNames(styles.num, isCurrent && styles.currentNum)}>
-        {view.num}
-      </span>
       <span className={classNames(isCurrent && styles.currentTitle)}>
         {describeStepOnSide(
           view.step,
@@ -471,10 +468,10 @@ const Steps = ({
 }): React.ReactElement => {
   const reveal = React.useContext(RevealContext);
   // In the Step by step view, an expanded step says how many of its
-  // substeps are still to come.
-  const parent = depth > 0 && steps.length > 0 ? parentOf(steps[0].num) : null;
+  // substeps are still to come. Notes don't show step numbers, so this
+  // doesn't name the step.
   const toCome =
-    reveal && parent != null
+    reveal && depth > 0
       ? steps.filter((view) => revealState(view.num, reveal) === 'hidden')
           .length
       : 0;
@@ -496,8 +493,8 @@ const Steps = ({
         <div className={styles.row} data-testid="steps-to-come">
           <div className={classNames(styles.note, styles.toCome)}>
             {toCome === 1
-              ? `1 more step in step ${parent}`
-              : `${toCome} more steps in step ${parent}`}
+              ? '1 more substep to come'
+              : `${toCome} more substeps to come`}
           </div>
         </div>
       )}

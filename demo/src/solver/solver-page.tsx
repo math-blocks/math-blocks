@@ -72,7 +72,7 @@ const StepByStepIcon = (): React.ReactElement => (
 );
 
 /**
- * The step whose substeps "Skip to the end of step …" skips through: the
+ * The step whose substeps "Skip to the end of this step" skips through: the
  * innermost step around `position` that has more stops after it. Null when
  * there's none, so the button skips to the answer instead.
  */
@@ -440,7 +440,7 @@ const SolverPage: React.FunctionComponent = () => {
                   progress={progressAt(solution.steps, walk, position)}
                   atStart={position === walk[0]}
                   atLastStep={position === walk[walk.length - 1]}
-                  inStep={stepToSkip(walk, position)}
+                  inStep={stepToSkip(walk, position) != null}
                   onBack={goBack}
                   onNext={goNext}
                   onSkip={() => {

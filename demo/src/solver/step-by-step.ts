@@ -94,7 +94,7 @@ export const parentOf = (num: string): string | null => {
   return index < 0 ? null : num.slice(0, index);
 };
 
-/** The last stop inside the step `parent`, for "Skip to the end of step 3". */
+/** The last stop inside the step `parent`, for "Skip to the end of this step". */
 export const lastStopIn = (
   walk: readonly string[],
   parent: string,
@@ -170,9 +170,9 @@ export const findStep = (
 };
 
 export type Progress = {
-  // E.g. 'Step 2' or 'Step 3.1', or 'Done'.
+  // E.g. 'Step 2', or 'Done'.
   readonly label: string;
-  // E.g. 'of 5' or '· 1 of 7 in step 3'.
+  // E.g. 'of 5' or 'of 5 · substep 1 of 7'.
   readonly detail: string;
   // One segment for each top-level step: whether it's been reached, and,
   // for the one that holds the current step when it's expanded, a smaller
@@ -209,21 +209,17 @@ export const progressAt = (
   if (position == null) {
     return { label: 'Done', detail: '', segments };
   }
+  // Notes don't show step numbers, so the text counts top-level steps, and
+  // within an expanded step, its substeps.
+  const label = `Step ${top}`;
+  const detail = `of ${steps.length}`;
   const parent = parentOf(position);
   if (parent == null) {
-    return {
-      label: `Step ${position}`,
-      detail: `of ${steps.length}`,
-      segments,
-    };
+    return { label, detail, segments };
   }
   // Substeps are numbered from 1 within their step, so the last part of
   // the number says how far through it the current step is.
   const at = position.split('.').pop();
   const count = findStep(steps, parent)?.substeps.length ?? 0;
-  return {
-    label: `Step ${position}`,
-    detail: `· ${at} of ${count} in step ${parent}`,
-    segments,
-  };
+  return { label, detail: `${detail} · substep ${at} of ${count}`, segments };
 };

@@ -167,8 +167,8 @@ describe('progressAt', () => {
     const walk = walkSteps(steps, new Set(['3']));
     const progress = progressAt(steps, walk, '3.1');
     expect([progress.label, progress.detail]).toEqual([
-      'Step 3.1',
-      '· 1 of 3 in step 3',
+      'Step 3',
+      'of 5 · substep 1 of 3',
     ]);
     expect(progress.segments[2].stops).toEqual([true, false, false]);
   });
@@ -177,7 +177,7 @@ describe('progressAt', () => {
     const steps = systemSteps();
     const walk = walkSteps(steps, new Set(['3', '3.2']));
     const progress = progressAt(steps, walk, '3.2.1');
-    expect(progress.detail).toBe('· 1 of 2 in step 3.2');
+    expect(progress.detail).toBe('of 5 · substep 1 of 2');
     // The top-level step's segment has one stop for each of its stops.
     expect(progress.segments[2].stops).toEqual([true, true, false, false]);
   });
