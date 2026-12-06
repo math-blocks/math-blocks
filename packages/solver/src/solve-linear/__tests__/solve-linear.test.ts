@@ -810,9 +810,7 @@ describe('solveLinear strategies', () => {
     const result = solve('\\frac{7x}{3} = -3');
     const isolate = result.substeps[0];
 
-    expect(
-      printSteps(isolate.before, isolate.substeps),
-    ).toMatchInlineSnapshot(`
+    expect(printSteps(isolate.before, isolate.substeps)).toMatchInlineSnapshot(`
       [
         "\\frac{7x}{3}=-3",
         "\\frac{3}{7}*\\frac{7x}{3}=\\frac{3}{7}*-3 - do the same operation to both sides",
