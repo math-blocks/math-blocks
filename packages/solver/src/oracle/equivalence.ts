@@ -63,6 +63,11 @@ const MAX_TRIES = 50;
  * Two different polynomials agree at a random point only rarely, so 8
  * agreeing points make a false 'equivalent' very unlikely.  'not-equivalent'
  * is always right: the point where they differ proves it.
+ *
+ * @param a The first expression.
+ * @param b The second expression.
+ * @param options `seed` picks the sample points.  It defaults to 1.
+ * @returns 'equivalent', 'not-equivalent' or 'unknown'.
  */
 export const areEquivalent = (
   a: Node,
@@ -196,6 +201,12 @@ const isEquation = (node: Node): node is Semantic.types.Eq =>
  * It returns 'unknown' for anything else: inequalities, systems, and nodes
  * that `evaluate` doesn't support, such as roots and absolute values, or
  * powers whose exponent isn't a constant integer.
+ *
+ * @param a The first equation.
+ * @param b The second equation.
+ * @param options `seed` picks the values of the other variables.  It
+ *   defaults to 1.
+ * @returns 'same', 'different' or 'unknown'.
  */
 export const haveSameSolutions = (
   a: Node,
