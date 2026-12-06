@@ -293,6 +293,8 @@ const gaveUpReason = (gaveUp: Solver.GaveUp): string => {
       return 'the solver gave up: the problem needs too many steps';
     case 'size':
       return 'the solver gave up: the problem needs too many nodes';
+    case 'depth':
+      return 'the solver gave up: the problem is nested too deeply';
     case 'time':
       return 'the solver gave up: it took too long';
   }

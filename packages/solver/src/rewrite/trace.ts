@@ -160,9 +160,22 @@ export const firstDerivationOf = (trace: Trace): Derivation | undefined => {
 /**
  * Applies `strategy` to `node` and returns its preferred derivation (see
  * `firstDerivationOf`). Returns `undefined` if the strategy fails.
+ *
+ * @param strategy The strategy to apply.
+ * @param node The expression to apply it to.
+ * @param context Where `node` is, if it's part of a larger expression.
+ * @returns The preferred derivation, or `undefined`.
+ * @throws {OutOfBudgetError} If `node` or an expression the strategy
+ *   produces breaks the active budget's limits (see `checkSize`).
  */
 export const run = (
   strategy: Strategy,
   node: Node,
   context: Context = rootContext(),
-): Derivation | undefined => firstDerivationOf(strategy(node, context));
+): Derivation | undefined => {
+  // Check the input as well as each step's result: traversals recurse once
+  // per level, so a deep input would overflow the stack before the first
+  // step.
+  checkSize(node);
+  return firstDerivationOf(strategy(node, context));
+};
