@@ -16,6 +16,20 @@ export class UnsupportedError extends Error {
   }
 }
 
+/**
+ * Returns what `check` returns, or 'unknown' if it throws `UnsupportedError`.
+ */
+export const unknownIfUnsupported = <T>(check: () => T): T | 'unknown' => {
+  try {
+    return check();
+  } catch (e) {
+    if (e instanceof UnsupportedError) {
+      return 'unknown';
+    }
+    throw e;
+  }
+};
+
 /** The value of an expression at a point where it isn't defined, e.g. `1/0`. */
 export const UNDEFINED = Symbol('undefined');
 
