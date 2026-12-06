@@ -64,9 +64,17 @@ const ONE_OPERATION_KINDS: ReadonlySet<Solver.Step['kind']> = new Set([
  * cancel when it reduces a fraction, e.g. both `3`s in `3x/3 -> x`.
  */
 export const cancelledNodes = (step: Solver.Step): ReadonlySet<number> =>
-  new Set(
-    step.kind === Solver.StepKind.ReduceFraction ? step.cancelled.flat() : [],
-  );
+  new Set(cancelledPairs(step).flat());
+
+// The pairs of factors that a step cancels, as in `cancelled` on the
+// solver's 'reduce fraction' and 'cancel the common factors' steps.
+const cancelledPairs = (
+  step: Solver.Step,
+): readonly (readonly [number, number])[] =>
+  step.kind === Solver.StepKind.ReduceFraction ||
+  step.kind === Solver.StepKind.CancelCommonFactors
+    ? step.cancelled
+    : [];
 
 /**
  * Puts each pair of factors that cancel in one group, so that they share a
@@ -77,11 +85,8 @@ const joinCancelled = (
   step: Solver.Step,
   groups: readonly Solver.LinkGroup[],
 ): readonly Solver.LinkGroup[] => {
-  if (step.kind !== Solver.StepKind.ReduceFraction) {
-    return groups;
-  }
   let result = [...groups];
-  for (const [num, den] of step.cancelled) {
+  for (const [num, den] of cancelledPairs(step)) {
     const first = result.findIndex((group) => group.before.includes(num));
     const second = result.findIndex((group) => group.before.includes(den));
     if (first === -1 || second === -1 || first === second) {

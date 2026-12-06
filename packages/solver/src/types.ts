@@ -55,6 +55,8 @@ export enum StepKind {
   PowerIsRepeatedMultiplication = 'power-is-repeated-multiplication',
   ExpandPower = 'expand-power',
   ReduceFraction = 'reduce-fraction',
+  WriteCommonFactor = 'write-common-factor',
+  CancelCommonFactors = 'cancel-common-factors',
   WriteWithCommonDenominator = 'write-with-common-denominator',
   AddNumerators = 'add-numerators',
   SimplifyMultiplication = 'simplify-multiplication',
@@ -323,6 +325,31 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
          * of the numerator, then the same factor in the denominator.  In
          * `3x/3 -> x` it's the two `3`s.  Numbers that only share a divisor,
          * like the `6` and `4` in `6x/4 -> 3x/2`, aren't listed.
+         */
+        readonly cancelled: readonly (readonly [NodeId, NodeId])[];
+      }
+    >
+  | StepType<
+      StepKind.WriteCommonFactor,
+      'write the common factor',
+      TNode,
+      {
+        /**
+         * The factor that the numerator and denominator have in common,
+         * e.g. `2` in `6x/4 -> (2*3*x)/(2*2)`.  It's a node of its own, not
+         * one in `after`.
+         */
+        readonly factor: Semantic.types.Node;
+      }
+    >
+  | StepType<
+      StepKind.CancelCommonFactors,
+      'cancel the common factors',
+      TNode,
+      {
+        /**
+         * The factors that cancel, as in `StepKind.ReduceFraction`'s
+         * `cancelled`.  In `(2*3*x)/(2*2) -> 3x/2` it's the two `2`s.
          */
         readonly cancelled: readonly (readonly [NodeId, NodeId])[];
       }

@@ -70,9 +70,12 @@ const ruleFor = (id: string): Rule => {
 // A step and its substeps without their links. Links hold node ids, which
 // differ between two calls that build the same nodes, so tests compare them
 // separately with `printLinks`.
+// A step without the fields that hold node ids, which differ between calls:
+// its links, and the factors a reduce step cancels.
 const withoutLinks = (step: DraftStep): unknown => ({
   ...step,
   links: undefined,
+  ...('cancelled' in step && { cancelled: undefined }),
   substeps: step.substeps.map(withoutLinks),
 });
 
