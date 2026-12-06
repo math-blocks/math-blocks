@@ -111,7 +111,7 @@ const findConflicts = (
         }
         const first = normalize(flattenSums(a));
         const second = normalize(flattenSums(b));
-        if (treeKey(flattenSums(first)) === treeKey(flattenSums(second))) {
+        if (treeKey(first) === treeKey(second)) {
           continue;
         }
         const key = `${applicable[i].id} / ${applicable[j].id}`;
