@@ -191,7 +191,8 @@ const areAdditiveInverses = (left: types.Node, right: types.Node): boolean => {
 };
 
 /**
- * This function always returns a new node.
+ * Evaluates each term's numeric coefficient.  Returns `node` itself when no
+ * coefficient changes.
  * @param node
  * @param groups
  * @param substeps this argument will be mutated by this function.
@@ -246,7 +247,8 @@ const groupTerms = (
 };
 
 /**
- * This function always returns a new node.
+ * Evaluates each term's numeric coefficient.  Returns `node` itself when no
+ * coefficient changes.
  * @param node
  * @param substeps this argument will be mutated by this function.
  */
@@ -266,10 +268,10 @@ const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
       return value;
     } else if (term.type === NodeType.Mul && term.args.length === 2) {
       const [coeff, variable] = term.args;
-      // Only a sum of coefficients needs computing.  Leave a coefficient
-      // that's already a number as it is, so that it keeps its id.
-      if (coeff.type === NodeType.Add && util.isNumber(coeff)) {
-        const newCoeff = evalNode(coeff);
+      // Leave a coefficient that's already in its simplest form, e.g. `3`,
+      // as it is, so that it keeps its id.
+      const newCoeff = util.isNumber(coeff) ? evalNode(coeff) : null;
+      if (newCoeff && !util.deepEquals(newCoeff, coeff)) {
         // use simplifyMul here to handle situations where variable has more
         // than one factor
         const newTerm = builders.mul([newCoeff, variable], true);
