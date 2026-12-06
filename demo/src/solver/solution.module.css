@@ -30,7 +30,8 @@
 .row,
 .band,
 .group,
-.section {
+.section,
+.current {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: subgrid;
@@ -278,6 +279,45 @@
   opacity: 0.7;
 }
 
+/* The Step by step view's current step, on a highlighted band with its
+   number in a filled circle. */
+.current {
+  margin-block: 4px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  outline: 1.5px solid color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.current .row {
+  border-top: 0;
+}
+
+.currentNum {
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.currentTitle {
+  font-weight: 600;
+}
+
+/* How many of an expanded step's substeps the Step by step view still has
+   to show. */
+.toCome {
+  grid-column: -2 / -1;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* On a narrow panel, each note goes above its line, across the whole width,
    so the lines get all of it. */
 @container (max-width: 640px) {
@@ -285,7 +325,8 @@
     grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1fr);
   }
 
-  .note {
+  .note,
+  .toCome {
     grid-column: 1 / -1;
     order: -1;
     padding: 12px 0 0;

@@ -10,6 +10,7 @@ import { macros } from '@math-blocks/tex';
 
 import { useFont } from '../shared/fonts';
 
+import controlStyles from '../components/controls.module.css';
 import DemoPage, { DemoContent } from '../components/demo-page';
 import pageStyles from '../components/demo-page.module.css';
 
@@ -22,7 +23,69 @@ import { getExampleProblem, getProblemState } from './problem-state';
 import SolutionSteps from './solution';
 import { buildSolution, toggleStep } from './solution-lines';
 import type { Solution } from './solution-lines';
+import StepControls from './step-controls';
+import {
+  lastStopIn,
+  nextPosition,
+  parentOf,
+  previousPosition,
+  progressAt,
+  revealFor,
+  stopFor,
+  walkSteps,
+} from './step-by-step';
+import type { Position } from './step-by-step';
 import styles from './solver-page.module.css';
+
+// How the Solution card shows the solution: every step at once, or one step
+// at a time.
+type Mode = 'all' | 'reveal';
+
+const AllStepsIcon = (): React.ReactElement => (
+  <svg
+    width="15"
+    height="15"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
+    <path d="M4 6h16M4 12h16M4 18h16" />
+  </svg>
+);
+
+const StepByStepIcon = (): React.ReactElement => (
+  <svg
+    width="15"
+    height="15"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
+    <path d="M4 6h7M4 12h11M4 18h16" />
+  </svg>
+);
+
+/**
+ * The step whose substeps "Skip to the end of step …" skips through: the
+ * innermost step around `position` that has more stops after it. Null when
+ * there's none, so the button skips to the answer instead.
+ */
+const stepToSkip = (
+  walk: readonly string[],
+  position: Position,
+): string | null => {
+  let parent = position == null ? null : parentOf(position);
+  while (parent != null && lastStopIn(walk, parent) === position) {
+    parent = parentOf(parent);
+  }
+  return parent;
+};
 
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
 
@@ -35,11 +98,6 @@ const safeParse = (input: Editor.types.CharRow): Semantic.types.Node | null => {
     return null;
   }
 };
-
-// TODO:
-// - provide a UI disclosing sub-steps
-// - use the colorMap option to highlight related nodes between steps
-//   e.g. 2(x + y) -> 2x + 2y the 2s would be the same color, etc.
 
 // The examples by their problems as TeX, as Tex.print writes them. The math
 // field's row is compared with them as TeX, so that an example the user has
@@ -77,6 +135,23 @@ const SolverPage: React.FunctionComponent = () => {
   );
   const [error, setError] = React.useState<string | null>(null);
   const examplesMenuRef = React.useRef<ExamplesMenuHandle>(null);
+  const [mode, setMode] = React.useState<Mode>('all');
+  // The step the Step by step view is on, or null once it shows the answer.
+  const [position, setPosition] = React.useState<Position>(null);
+  // The step last hovered over, tapped, focused or expanded in the All
+  // steps view, where the Step by step view starts. It's a ref, since
+  // hovering doesn't change what the page shows.
+  const lastTouchedRef = React.useRef<string | null>(null);
+  // The solution's lines, to scroll the current step into view.
+  const solutionRef = React.useRef<HTMLDivElement>(null);
+  // Set when switching to All steps, which scrolls to the step the Step by
+  // step view was on once it has rendered.
+  const scrollToRef = React.useRef<string | null>(null);
+
+  const walk = React.useMemo(
+    () => (solution ? walkSteps(solution.steps, expanded) : []),
+    [solution, expanded],
+  );
 
   const ast = React.useMemo(() => safeParse(input), [input]);
   const problemState = React.useMemo(() => getProblemState(ast), [ast]);
@@ -87,15 +162,108 @@ const SolverPage: React.FunctionComponent = () => {
 
   const showSteps = React.useCallback(
     (given: Semantic.types.Node, steps: readonly Solver.Step[]) => {
-      setSolution(buildSolution(given, steps));
+      const next = buildSolution(given, steps);
+      setSolution(next);
       setExpanded(new Set());
+      setPosition(walkSteps(next.steps, new Set())[0] ?? null);
+      lastTouchedRef.current = null;
     },
     [],
   );
 
-  const handleToggle = React.useCallback((num: string) => {
-    setExpanded((prev) => toggleStep(prev, num));
+  // Expanding or collapsing steps changes the stops of the Step by step
+  // view. It stays on the same step: a step that's collapsed around it
+  // becomes the stop, and expanding the step it's on moves into its first
+  // substep.
+  const changeExpanded = React.useCallback(
+    (next: ReadonlySet<string>) => {
+      setExpanded(next);
+      if (solution && position != null) {
+        setPosition(stopFor(walkSteps(solution.steps, next), position));
+      }
+    },
+    [solution, position],
+  );
+
+  const handleToggle = React.useCallback(
+    (num: string) => {
+      if (mode === 'all') {
+        lastTouchedRef.current = num;
+      }
+      changeExpanded(toggleStep(expanded, num));
+    },
+    [mode, expanded, changeExpanded],
+  );
+
+  const handleStepTouch = React.useCallback((num: string) => {
+    lastTouchedRef.current = num;
   }, []);
+
+  // Switching modes keeps your place: Step by step starts at the step last
+  // hovered over, focused or expanded, and All steps scrolls to the step
+  // that Step by step was on.
+  const switchMode = React.useCallback(
+    (next: Mode) => {
+      if (next === mode) {
+        return;
+      }
+      if (next === 'reveal') {
+        setPosition(stopFor(walk, lastTouchedRef.current));
+      } else {
+        lastTouchedRef.current = position;
+        scrollToRef.current = position;
+      }
+      setMode(next);
+    },
+    [mode, walk, position],
+  );
+
+  const goBack = React.useCallback(
+    () => setPosition((current) => previousPosition(walk, current)),
+    [walk],
+  );
+  const goNext = React.useCallback(
+    () => setPosition((current) => nextPosition(walk, current)),
+    [walk],
+  );
+
+  // ← and → move through the steps while the Solution card has focus.
+  const handleSolutionKeyDown = (event: React.KeyboardEvent): void => {
+    if (
+      mode !== 'reveal' ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    ) {
+      return;
+    }
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      goBack();
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      goNext();
+    }
+  };
+
+  // Keep the step being shown in view: the current step as Step by step
+  // moves, and the step it was on after switching to All steps.
+  React.useEffect(() => {
+    const num = mode === 'reveal' ? position : scrollToRef.current;
+    scrollToRef.current = null;
+    if (num == null) {
+      return;
+    }
+    const note = solutionRef.current?.querySelector(
+      `[data-testid="step-note"][data-num="${num}"]`,
+    );
+    // jsdom has no scrollIntoView.
+    note?.scrollIntoView?.({
+      block: mode === 'reveal' ? 'nearest' : 'center',
+      behavior: 'smooth',
+    });
+  }, [mode, position]);
 
   const showResult = React.useCallback(
     (problem: Solver.Problem) => {
@@ -165,7 +333,8 @@ const SolverPage: React.FunctionComponent = () => {
               <code>parse</code> reads from the editor. It factors and
               simplifies expressions, and solves linear and quadratic equations
               and systems of equations, keeping each step so that it can be
-              shown. Expand a step to see its substeps.
+              shown. Expand a step to see its substeps, or pick Step by step to
+              go through the solution one step at a time.
             </>
           }
         >
@@ -208,32 +377,80 @@ const SolverPage: React.FunctionComponent = () => {
           </section>
 
           {showSolution && (
+            // The card takes focus when it's clicked, so that ← and → work.
             <section
-              className={`${pageStyles.panel} ${styles.narrowPanel}`}
+              className={`${pageStyles.panel} ${styles.narrowPanel} ${styles.solutionPanel}`}
               aria-labelledby="solution-title"
+              tabIndex={-1}
+              onKeyDown={handleSolutionKeyDown}
             >
               <div className={styles.solutionHeader}>
                 <h3 id="solution-title" className={pageStyles.kicker}>
                   Solution
                 </h3>
+                <div className={styles.headerSpacer} />
                 {/* Only one step is open at each level, so there's no
                     Expand all, only Collapse all once something is open. */}
                 {expanded.size > 0 && (
                   <button
                     type="button"
                     className={styles.collapseAll}
-                    onClick={() => setExpanded(new Set())}
+                    onClick={() => changeExpanded(new Set())}
                   >
                     Collapse all
                   </button>
                 )}
+                <div
+                  role="group"
+                  aria-label="Show"
+                  className={`${controlStyles.segmented} ${styles.modes}`}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={mode === 'all'}
+                    onClick={() => switchMode('all')}
+                  >
+                    <AllStepsIcon />
+                    All steps
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={mode === 'reveal'}
+                    onClick={() => switchMode('reveal')}
+                  >
+                    <StepByStepIcon />
+                    Step by step
+                  </button>
+                </div>
               </div>
-              <SolutionSteps
-                solution={solution}
-                answer={answer}
-                expanded={expanded}
-                onToggle={handleToggle}
-              />
+              <div ref={solutionRef}>
+                <SolutionSteps
+                  solution={solution}
+                  answer={answer}
+                  expanded={expanded}
+                  onToggle={handleToggle}
+                  reveal={
+                    mode === 'reveal' ? revealFor(walk, position) : undefined
+                  }
+                  onStepTouch={mode === 'all' ? handleStepTouch : undefined}
+                />
+              </div>
+              {mode === 'reveal' && (
+                <StepControls
+                  progress={progressAt(solution.steps, walk, position)}
+                  atStart={position === walk[0]}
+                  atLastStep={position === walk[walk.length - 1]}
+                  inStep={stepToSkip(walk, position)}
+                  onBack={goBack}
+                  onNext={goNext}
+                  onSkip={() => {
+                    const step = stepToSkip(walk, position);
+                    setPosition(step ? lastStopIn(walk, step) : null);
+                  }}
+                  onStartOver={() => setPosition(walk[0] ?? null)}
+                  onShowAll={() => switchMode('all')}
+                />
+              )}
             </section>
           )}
         </DemoContent>

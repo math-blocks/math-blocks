@@ -65,3 +65,19 @@
   width: 100%;
   max-width: 880px;
 }
+
+/* The card takes focus when clicked, for ← and →, without an outline. */
+.solutionPanel:focus {
+  outline: none;
+}
+
+.headerSpacer {
+  flex-grow: 1;
+}
+
+/* All steps | Step by step. */
+.modes button {
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+}
