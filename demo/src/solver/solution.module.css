@@ -1,13 +1,16 @@
 /*
- * The All steps view: each line of the solution is a grid row with the left
- * side, the relation symbol, the right side and a margin note. The left side
- * is right-aligned and the right side left-aligned, so every line lines up
- * on its relation symbol.
+ * The All steps view: each line of the solution is a grid row with its math
+ * and a margin note. The math is one SVG per line, so that both sides of an
+ * equation share a baseline. The line between the first two columns is the
+ * axis that every line's relation symbol sits on: the SVG starts in the
+ * second column and is pulled left across the axis by the width of the part
+ * before its symbol, and a spacer that wide in the first column makes room
+ * for it (see LineMath in solution.tsx).
  */
 .solution {
   display: grid;
   grid-template-columns:
-    minmax(max-content, 1fr) 44px minmax(max-content, 1fr)
+    minmax(max-content, 1fr) minmax(max-content, 1fr)
     minmax(280px, 42%);
   overflow-x: auto;
 }
@@ -26,21 +29,14 @@
   min-height: 58px;
 }
 
-.left {
+.before {
+  grid-column: 1;
   justify-self: end;
 }
 
-.relation {
-  justify-self: center;
-}
-
-.right {
+.math {
+  grid-column: 2;
   justify-self: start;
-}
-
-.left,
-.relation,
-.right {
   display: flex;
   align-items: center;
 }
@@ -58,7 +54,7 @@
 }
 
 .header > .note {
-  grid-column: 4;
+  grid-column: 3;
 }
 
 .note {

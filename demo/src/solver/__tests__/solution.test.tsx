@@ -128,4 +128,28 @@ describe('SolutionSteps', () => {
       .find((note) => note.textContent?.startsWith('3'));
     expect(step3?.closest('[data-testid="solution-line"]')).toBeNull();
   });
+
+  test('typesets each equation as one SVG, so both sides share a baseline', () => {
+    // The right side is much taller above its baseline than below it.
+    const given = Editor.parse(Tex.parse('x=2+\\frac{\\frac{−9}{7}}{3}'));
+    render(
+      <FontDataContext.Provider value={fontData}>
+        <SolutionSteps
+          solution={{ given, steps: [] }}
+          answer={Editor.print(given)}
+          expanded={new Set()}
+          onToggle={() => {}}
+        />
+      </FontDataContext.Provider>,
+    );
+
+    const [line] = screen.getAllByTestId('solution-line');
+    const svgs = line.querySelectorAll('svg');
+    expect(svgs).toHaveLength(1);
+    // The SVG is pulled left across the axis by the width of `x` and half
+    // the `=`, and a spacer in the first column makes room for it.
+    const spacer = line.firstElementChild as HTMLElement;
+    expect(parseFloat(spacer.style.width)).toBeGreaterThan(0);
+    expect(svgs[0].style.marginLeft).toBe(`-${spacer.style.width}`);
+  });
 });
