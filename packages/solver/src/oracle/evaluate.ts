@@ -17,6 +17,13 @@ export class UnsupportedError extends Error {
 }
 
 /**
+ * Thrown when a power's exponent is too large to compute exactly at this
+ * point.  With a variable in the exponent, other points may be fine, so
+ * `areEquivalent` skips the point instead of giving up.
+ */
+export class ExponentTooLargeError extends UnsupportedError {}
+
+/**
  * Runs a check, turning an unsupported node into an 'unknown' result.
  *
  * @param check The check to run.
@@ -108,7 +115,7 @@ export const evaluate = (
         return UNDEFINED;
       }
       if (exp.n > MAX_EXPONENT || exp.n < -MAX_EXPONENT) {
-        throw new UnsupportedError(node);
+        throw new ExponentTooLargeError(node);
       }
       if (base.isZero() && exp.sign() < 0) {
         return UNDEFINED;
