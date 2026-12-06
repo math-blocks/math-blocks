@@ -3,7 +3,8 @@ import type { Mutable } from 'utility-types';
 
 import { simplifyMul } from '../util';
 
-import { StepKind, type DraftStep } from '../../types';
+import { cloneNode } from '../../links';
+import { StepKind, type DraftStep, type NodeLink } from '../../types';
 
 const { NodeType } = Semantic;
 
@@ -108,9 +109,13 @@ const distMulRight = (
       // to avoid hard to debut issues.
       before.id = node.id;
 
-      // Finally, multiply each term in `before`
+      // Finally, multiply each term in `before` by its own copy of the
+      // factor, so that no two nodes in the result share an id.
+      const links: NodeLink[] = [];
       const newNode = Semantic.builders.add(
-        terms.map((term) => Semantic.builders.mul([node.args[0], term], true)),
+        terms.map((term) =>
+          Semantic.builders.mul([cloneNode(node.args[0], links), term], true),
+        ),
       ) as Semantic.types.Add;
 
       // TODO: return new steps instead of mutating
@@ -120,6 +125,7 @@ const distMulRight = (
         before,
         after: newNode,
         substeps: [],
+        links,
       });
 
       return newNode.args.map((term) => {
@@ -169,9 +175,13 @@ const distMulLeft = (
       // to avoid hard to debut issues.
       before.id = node.id;
 
-      // Finally, multiply each term in `before`
+      // Finally, multiply each term in `before` by its own copy of the
+      // factor, so that no two nodes in the result share an id.
+      const links: NodeLink[] = [];
       const newNode = Semantic.builders.add(
-        terms.map((term) => Semantic.builders.mul([term, node.args[1]], true)),
+        terms.map((term) =>
+          Semantic.builders.mul([term, cloneNode(node.args[1], links)], true),
+        ),
       ) as Semantic.types.Add;
 
       // TODO: return new steps instead of mutating
@@ -181,6 +191,7 @@ const distMulLeft = (
         before,
         after: newNode,
         substeps: [],
+        links,
       });
 
       return newNode.args.map((term) => {

@@ -475,7 +475,6 @@ describe('collect like terms', () => {
       expect(step.substeps.map((substep) => substep.message)).toEqual([
         'subtraction is the same as adding the inverse',
         'factor variable part of like terms', // substeps
-        'compute new coefficients', // substeps
         'drop adding zero',
       ]);
 
@@ -488,7 +487,6 @@ describe('collect like terms', () => {
         [
           "8+2x-2x",
           "8+2x+-2x",
-          "8+0",
           "8+0",
           "8",
         ]
@@ -506,7 +504,6 @@ describe('collect like terms', () => {
       expect(step.substeps.map((substep) => substep.message)).toEqual([
         'subtraction is the same as adding the inverse',
         'factor variable part of like terms', // substeps
-        'compute new coefficients', // substeps
         'adding the inverse is the same as subtraction',
         'drop adding zero',
       ]);
@@ -520,7 +517,6 @@ describe('collect like terms', () => {
         [
           "2x-2x-8",
           "2x+-2x+-8",
-          "0+-8",
           "0+-8",
           "0-8",
           "-8",

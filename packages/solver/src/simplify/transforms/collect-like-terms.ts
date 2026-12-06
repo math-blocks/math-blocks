@@ -2,7 +2,7 @@ import type { OneOrMore } from '@math-blocks/core';
 import { types, builders, util, NodeType } from '@math-blocks/semantic';
 
 import { getCoeff } from '../../solve-linear/util';
-import { StepKind, type DraftStep } from '../../types';
+import { StepKind, type DraftStep, type NodeLink } from '../../types';
 
 import { simplifyMul } from '../util';
 
@@ -202,6 +202,8 @@ const groupTerms = (
   substeps: DraftStep[],
 ): types.Node => {
   const newTerms: types.Node[] = [];
+  // Each group of like terms is linked to the term it becomes.
+  const links: NodeLink[] = [];
   for (const [key, values] of groups.entries()) {
     let newTerm: types.Node;
     if (key === null) {
@@ -222,6 +224,11 @@ const groupTerms = (
       // ax -> ax
       newTerm = values[0];
     }
+    if (newTerm !== values[0]) {
+      for (const value of values) {
+        links.push([value.id, newTerm.id]);
+      }
+    }
     newTerms.push(newTerm);
   }
 
@@ -232,6 +239,7 @@ const groupTerms = (
     before: node,
     after: newNode,
     substeps: [],
+    links,
   });
 
   return newNode;
@@ -243,6 +251,9 @@ const groupTerms = (
  * @param substeps this argument will be mutated by this function.
  */
 const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
+  // Each term whose coefficient is a sum of numbers is linked to the term
+  // with that sum's value.
+  const links: NodeLink[] = [];
   const newTerms = util.getTerms(node).map((term) => {
     // What if there was a term that was initial a sum of numbers, we wouldn't?
     // Ideally we'd deal with it first, but we should try to be defensive and
@@ -250,20 +261,31 @@ const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
     // Passthrough nodes should be ignored.
     if (term.type === NodeType.Add && term.args.every(util.isNumber)) {
       // number group
-      return evalNode(term);
+      const value = evalNode(term);
+      links.push([term.id, value.id]);
+      return value;
     } else if (term.type === NodeType.Mul && term.args.length === 2) {
       const [coeff, variable] = term.args;
-      if (util.isNumber(coeff)) {
+      // Only a sum of coefficients needs computing.  Leave a coefficient
+      // that's already a number as it is, so that it keeps its id.
+      if (coeff.type === NodeType.Add && util.isNumber(coeff)) {
         const newCoeff = evalNode(coeff);
         // use simplifyMul here to handle situations where variable has more
         // than one factor
-        return builders.mul([newCoeff, variable], true);
+        const newTerm = builders.mul([newCoeff, variable], true);
+        links.push([term.id, newTerm.id]);
+        return newTerm;
       }
     }
 
     // passthrough
     return term;
   });
+
+  if (links.length === 0) {
+    // Every coefficient was already a number, so there's nothing to compute.
+    return node;
+  }
 
   const newNode = builders.add(newTerms);
   substeps.push({
@@ -272,6 +294,7 @@ const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
     before: node,
     after: newNode,
     substeps: [],
+    links,
   });
 
   return newNode;

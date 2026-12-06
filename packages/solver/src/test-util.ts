@@ -84,10 +84,23 @@ export const printLinks = (step: Step): string[] => {
 
 /**
  * Checks that every link in `step` and its substeps starts at a node of the
- * step's `before` (or a `value`) and ends at a node of its `after`, and
- * throws an error describing the first one that doesn't.
+ * step's `before` (or a `value`) and ends at a node of its `after`, and that
+ * no two nodes of a step's `after` share an id.  Throws an error describing
+ * the first problem it finds.
  */
-export const checkLinks = (step: Step): void => {
+export const checkLinks = (
+  step: Step,
+  options: { readonly allowRepeatedNodes?: boolean } = {},
+): void => {
+  const seen = new Set<number>();
+  for (const node of getNodes(step.after)) {
+    if (seen.has(node.id) && !options.allowRepeatedNodes) {
+      throw new Error(
+        `${step.kind} puts node #${node.id} (${print(node)}) in ${print(step.after)} more than once`,
+      );
+    }
+    seen.add(node.id);
+  }
   const beforeIds = new Set([
     ...getNodes(step.before).map((n) => n.id),
     ...getValueIds(step),
@@ -105,5 +118,5 @@ export const checkLinks = (step: Step): void => {
       );
     }
   }
-  step.substeps.forEach(checkLinks);
+  step.substeps.forEach((substep) => checkLinks(substep, options));
 };

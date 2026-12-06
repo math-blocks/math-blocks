@@ -233,9 +233,72 @@ describe('links in solutions', () => {
 
     expect(printLinks(step)).toMatchInlineSnapshot(`
       [
-        "10 -> 2",
+        "6, 10, 2 -> 2",
         "2 -> -",
-        "6 -> -",
+      ]
+    `);
+  });
+
+  it('links each group of like terms to the term it becomes', () => {
+    const step = simplify(parse('2+\\frac{y}{3}+2y'))!;
+
+    expect(print(step.after)).toMatchInlineSnapshot(`"2+\\frac{7y}{3}"`);
+    expect(printLinks(step)).toMatchInlineSnapshot(`
+      [
+        "\\frac{y}{3}, 2y -> \\frac{7y}{3}",
+      ]
+    `);
+  });
+
+  it('links two groups of like terms separately', () => {
+    const step = simplify(parse('3x+2y+x+y'))!;
+
+    expect(print(step.after)).toMatchInlineSnapshot(`"4x+3y"`);
+    expect(printLinks(step)).toMatchInlineSnapshot(`
+      [
+        "3x, x -> 4x",
+        "2y, y -> 3y",
+      ]
+    `);
+  });
+
+  it('links a distributed factor to each of its copies', () => {
+    const step = simplify(parse('2(x+y)'))!;
+
+    expect(print(step.after)).toMatchInlineSnapshot(`"2x+2y"`);
+    expect(printLinks(step)).toMatchInlineSnapshot(`
+      [
+        "2 -> 2, 2",
+      ]
+    `);
+  });
+
+  it('links the value added to both sides to each copy of it', () => {
+    const relation = parse('2x+6=10') as Semantic.types.NumericRelation;
+    const step = solveLinear(relation, builders.identifier('x'))!;
+    const move = step.substeps[0];
+    const addToBothSides = move.substeps[0];
+
+    expect(print(addToBothSides.after)).toMatchInlineSnapshot(`"2x+6-6=10-6"`);
+    expect(printLinks(addToBothSides)).toMatchInlineSnapshot(`
+      [
+        "6 -> -6, 6, -6, 6",
+      ]
+    `);
+  });
+
+  it('composes the links of simplifying both sides', () => {
+    const relation = parse(
+      '\\frac{2x}{2}=\\frac{4}{2}',
+    ) as Semantic.types.NumericRelation;
+    const step = solveLinear(relation, builders.identifier('x'))!;
+
+    expect(print(step.after)).toMatchInlineSnapshot(`"x=2"`);
+    expect(printLinks(step.substeps[0])).toMatchInlineSnapshot(`
+      [
+        "\\frac{4}{2} -> 2",
+        "2 -> -",
+        "2 -> -",
       ]
     `);
   });
@@ -246,25 +309,10 @@ describe('links in solutions', () => {
       { type: 'SimplifyExpression', expression: parse('2(x+3)-4x') },
     ],
     [
-      'factor',
-      {
-        type: 'FactorPolynomial',
-        expression: parse('x^2+5x+6') as Semantic.types.Add,
-      },
-    ],
-    [
       'linear',
       {
         type: 'SolveLinearRelation',
         relation: parse('5(x-2)=3x+4') as Semantic.types.NumericRelation,
-        variable: builders.identifier('x'),
-      },
-    ],
-    [
-      'quadratic',
-      {
-        type: 'SolveQuadraticEquation',
-        relation: parse('x^2+5x+6=0') as Semantic.types.NumericRelation,
         variable: builders.identifier('x'),
       },
     ],
@@ -280,6 +328,33 @@ describe('links in solutions', () => {
 
     for (const step of solution.steps) {
       expect(() => checkLinks(step)).not.toThrow();
+    }
+  });
+
+  // Factoring still puts the variable in each factor as the same node.
+  it.each<[string, Problem]>([
+    [
+      'factor',
+      {
+        type: 'FactorPolynomial',
+        expression: parse('x^2+5x+6') as Semantic.types.Add,
+      },
+    ],
+    [
+      'quadratic',
+      {
+        type: 'SolveQuadraticEquation',
+        relation: parse('x^2+5x+6=0') as Semantic.types.NumericRelation,
+        variable: builders.identifier('x'),
+      },
+    ],
+  ])('every link of a %s solution is in its step', (_, problem) => {
+    const solution = solveProblem(problem)!;
+
+    for (const step of solution.steps) {
+      expect(() =>
+        checkLinks(step, { allowRepeatedNodes: true }),
+      ).not.toThrow();
     }
   });
 });
