@@ -3,7 +3,7 @@ import { types, builders } from '@math-blocks/semantic';
 import { parse, print } from '../../test-util';
 import { isSolvedFor, solveLinear } from '../solve-linear';
 import { NumberOfSolutions, StepKind } from '../../types';
-import type { Step } from '../../types';
+import type { DraftStep } from '../../types';
 
 const parseNumRel = (input: string): types.NumericRelation => {
   return parse(input) as types.NumericRelation;
@@ -12,7 +12,7 @@ const parseNumRel = (input: string): types.NumericRelation => {
 // Replaces each 'move terms to one side' and 'isolate the variable' strategy
 // step with its substeps, so that the snapshots below list every concrete
 // step.  The 'strategies' tests check the strategy steps themselves.
-const concreteSteps = (step: Step): readonly Step[] =>
+const concreteSteps = (step: DraftStep): readonly DraftStep[] =>
   step.substeps.flatMap((substep) =>
     substep.kind === StepKind.MoveTermsToOneSide ||
     substep.kind === StepKind.IsolateVariable
@@ -735,7 +735,7 @@ describe('isSolvedFor', () => {
 
 // Summarizes the strategy layer of a 'solve for variable' step: one line per
 // strategy step, listing the concrete operations it's made of.
-const describeStrategies = (step: Step): string[] =>
+const describeStrategies = (step: DraftStep): string[] =>
   step.substeps.map((strategy) => {
     const ops = strategy.substeps.map((substep) =>
       substep.kind === StepKind.DoSameOperationToBothSides
@@ -746,7 +746,7 @@ const describeStrategies = (step: Step): string[] =>
   });
 
 describe('solveLinear strategies', () => {
-  const solve = (input: string): Step => {
+  const solve = (input: string): DraftStep => {
     const result = solveLinear(parseNumRel(input), builders.identifier('x'));
     if (!result) {
       throw new Error(`couldn't solve ${input}`);

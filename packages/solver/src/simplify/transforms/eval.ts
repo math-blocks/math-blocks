@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
 
@@ -36,7 +36,7 @@ const evalNode = (node: Semantic.types.Node): Semantic.types.Node => {
 // but won't touch any non-number terms, e.g.
 // (2)(x)(3)(y) -> 6xy
 // TODO: figure out why using our local version of getFactors breaks things.
-export function evalMul(node: Semantic.types.Node): Step | void {
+export function evalMul(node: Semantic.types.Node): DraftStep | void {
   if (!Semantic.util.isNumeric(node)) {
     return;
   }
@@ -60,7 +60,7 @@ export function evalMul(node: Semantic.types.Node): Step | void {
   return undefined;
 }
 
-export function evalAdd(node: Semantic.types.Node): Step | void {
+export function evalAdd(node: Semantic.types.Node): DraftStep | void {
   if (!Semantic.util.isNumeric(node)) {
     return;
   }
@@ -86,7 +86,7 @@ export function evalAdd(node: Semantic.types.Node): Step | void {
 
 // TODO: if the fraction is in lowest terms or otherwise can't be modified, don't
 // process it.
-export function evalDiv(node: Semantic.types.Node): Step | void {
+export function evalDiv(node: Semantic.types.Node): DraftStep | void {
   if (node.type !== NodeType.Div) {
     return;
   }

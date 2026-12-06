@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type Step, type Transform } from '../types';
+import { StepKind, type DraftStep, type Transform } from '../types';
 
 import { addNegToSub } from './transforms/add-neg-to-sub';
 import { dropParens } from './transforms/drop-parens';
@@ -26,7 +26,7 @@ import { dividePowers } from './transforms/divide-powers';
 
 // TODO: Make simplify configurable so that we can get different behaviours.
 // For instance, someetimes we might not want to allow evaluation of expressions.
-export function simplify(node: Semantic.types.Node): Step | void {
+export function simplify(node: Semantic.types.Node): DraftStep | void {
   const tranforms: Transform[] = [
     dropAddIdentity,
 
@@ -55,7 +55,7 @@ export function simplify(node: Semantic.types.Node): Step | void {
     addNegToSub,
   ];
 
-  const substeps: Step[] = [];
+  const substeps: DraftStep[] = [];
 
   const path: Semantic.types.Node[] = [];
   const enter = (node: Semantic.types.Node): void => {
@@ -71,7 +71,7 @@ export function simplify(node: Semantic.types.Node): Step | void {
     if (Semantic.util.isNumeric(node)) {
       let current: Semantic.types.Node = node;
       for (let i = 0; i < 10; i++) {
-        let step: Step | void = undefined;
+        let step: DraftStep | void = undefined;
         for (const transform of tranforms) {
           step = transform(current, path, simplify);
           // Multiple transforms can be applied to the current node.

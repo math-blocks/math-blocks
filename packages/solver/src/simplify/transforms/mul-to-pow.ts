@@ -1,9 +1,9 @@
 import { clone } from '@math-blocks/core';
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
-export function mulToPow(node: Semantic.types.Node): Step | void {
+export function mulToPow(node: Semantic.types.Node): DraftStep | void {
   if (!Semantic.util.isNumeric(node)) {
     return;
   }

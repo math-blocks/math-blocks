@@ -1,6 +1,6 @@
 import { util, types, builders, NodeType } from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const isPower = (node: types.Node): node is types.Pow =>
   node.type === NodeType.Power;
@@ -12,7 +12,7 @@ const getBase = (node: types.Node): types.Node => {
   return isPower(node) ? node.base : node;
 };
 
-export function multiplyPowers(node: types.Node): Step | void {
+export function multiplyPowers(node: types.Node): DraftStep | void {
   const factors = util.getFactors(node);
 
   if (factors.length < 2) {
@@ -33,7 +33,7 @@ export function multiplyPowers(node: types.Node): Step | void {
   // TODO: check if there's any entries in the map with more than one factor
   const newFactors: types.Node[] = [];
   // TODO: add substeps to simplify addition of exponents
-  const substeps: Step[] = [];
+  const substeps: DraftStep[] = [];
 
   const implicit = isMul(node) ? node.implicit : false;
 

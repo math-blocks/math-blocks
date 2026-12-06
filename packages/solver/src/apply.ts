@@ -1,12 +1,12 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { Step } from './types';
+import { DraftStep } from './types';
 
 const { NodeType } = Semantic;
 
 export const applyStep = (
   node: Semantic.types.Node,
-  step: Step,
+  step: DraftStep,
 ): Semantic.types.Node => {
   const path: Semantic.types.Node[] = [];
 
@@ -49,7 +49,7 @@ export const applyStep = (
 
 export const applySteps = (
   node: Semantic.types.Node,
-  steps: readonly Step[],
+  steps: readonly DraftStep[],
 ): Semantic.types.Node => {
   let result = node;
   for (const step of steps) {

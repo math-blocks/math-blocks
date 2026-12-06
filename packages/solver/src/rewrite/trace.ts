@@ -1,6 +1,6 @@
 import type * as Semantic from '@math-blocks/semantic';
 
-import type { Step } from '../types';
+import type { DraftStep } from '../types';
 
 import type {
   Context,
@@ -48,7 +48,7 @@ export const fromRule = (rule: Rule): Strategy =>
 // across the recursion so that building the result is linear in its length.
 const firstDerivation = (
   trace: Trace,
-  steps: Step[],
+  steps: DraftStep[],
 ): Derivation | undefined => {
   for (const branch of trace) {
     if (branch.type === 'done') {

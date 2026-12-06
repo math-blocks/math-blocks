@@ -1,0 +1,285 @@
+import * as Semantic from '@math-blocks/semantic';
+
+import { simplify, solveLinear, solveProblem } from '../index';
+import { composeLinks, diffLinks, finishStep, groupLinks } from '../links';
+import { checkLinks, parse, print, printLinks } from '../test-util';
+import { StepKind } from '../types';
+import type { DraftStep, NodeLink, Problem, Step } from '../types';
+
+const { builders } = Semantic;
+
+const printLink = (
+  [oldId, newId]: NodeLink,
+  nodes: readonly Semantic.types.Node[],
+): string => {
+  const find = (id: number | undefined): string => {
+    if (id === undefined) {
+      return '_';
+    }
+    for (const root of nodes) {
+      let found: Semantic.types.Node | undefined;
+      Semantic.util.traverse(root, {
+        exit: (node) => {
+          if (node.id === id) {
+            found = node;
+          }
+        },
+      });
+      if (found) {
+        return print(found);
+      }
+    }
+    return `#${id}`;
+  };
+  return `[${find(oldId)}, ${find(newId)}]`;
+};
+
+const leaf = (before: Semantic.types.Node, after: Semantic.types.Node): Step =>
+  finishStep({
+    kind: StepKind.SimplifyExpression,
+    message: 'simplify expression',
+    before,
+    after,
+    substeps: [],
+  });
+
+describe('diffLinks', () => {
+  it('links a rewritten node to what it became', () => {
+    const six = builders.number('6');
+    const four = builders.number('4');
+    const x = builders.identifier('x');
+    const before = builders.add([x, six, four]);
+    const ten = builders.number('10');
+    const after = builders.add([x, ten]);
+
+    expect(
+      diffLinks(before, after).map((link) => printLink(link, [before, after])),
+    ).toEqual(['[6, 10]', '[4, 10]']);
+  });
+
+  it("doesn't link a sum rebuilt around unchanged terms", () => {
+    const ten = builders.number('10');
+    const six = builders.neg(builders.number('6'), true);
+    const after = builders.add([ten, six]);
+
+    expect(
+      diffLinks(ten, after).map((link) => printLink(link, [ten, after])),
+    ).toEqual(['[_, -6]']);
+  });
+
+  it('links a removed node to nothing', () => {
+    const x = builders.mul([builders.number('3'), builders.identifier('x')]);
+    const zero = builders.number('0');
+    const before = builders.add([x, zero]);
+
+    expect(
+      diffLinks(before, x).map((link) => printLink(link, [before, x])),
+    ).toEqual(['[0, _]']);
+  });
+
+  it('links a moved node to itself', () => {
+    const a = builders.identifier('a');
+    const b = builders.identifier('b');
+    const c = builders.identifier('c');
+    const before = builders.add([a, b, c]);
+    const after = builders.add([a, c, b]);
+
+    expect(diffLinks(before, after)).toEqual([[b.id, b.id]]);
+  });
+
+  it('links a node that changed in place but kept its parts', () => {
+    const six = builders.number('6');
+    const before = builders.neg(six, true);
+    const after = builders.neg(six, false);
+
+    expect(diffLinks(before, after)).toEqual([[before.id, after.id]]);
+  });
+
+  it('links a re-created node to the node it copies', () => {
+    const before = builders.number('2');
+    const after = builders.number('2');
+
+    expect(diffLinks(before, after)).toEqual([[before.id, after.id]]);
+  });
+});
+
+describe('composeLinks', () => {
+  it('follows a node through each substep', () => {
+    const x = builders.identifier('x');
+    const ten = builders.number('10');
+    const six = builders.number('6');
+    const t0 = builders.add([x, ten, builders.neg(six, true)]);
+    const four = builders.number('4');
+    const t1 = builders.add([x, four]);
+    const two = builders.number('2');
+    const t2 = builders.add([x, builders.mul([two, two])]);
+    const substeps = [leaf(t0, t1), leaf(t1, t2)];
+
+    expect(
+      composeLinks(t0, t2, substeps).map((link) => printLink(link, [t0, t2])),
+    ).toEqual(['[10, 2*2]', '[-6, 2*2]']);
+  });
+
+  it('drops a node that was added and then removed', () => {
+    const x = builders.identifier('x');
+    const zero = builders.number('0');
+    const t1 = builders.add([x, zero]);
+    const substeps = [leaf(x, t1), leaf(t1, x)];
+
+    expect(composeLinks(x, x, substeps)).toEqual([]);
+  });
+
+  it('lists a node of before that ends up nowhere as removed', () => {
+    const x = builders.identifier('x');
+    const zero = builders.number('0');
+    const t0 = builders.add([x, zero]);
+    const substeps = [leaf(t0, x)];
+
+    expect(composeLinks(t0, x, substeps)).toEqual([[zero.id, undefined]]);
+  });
+});
+
+describe('finishStep', () => {
+  it('keeps links that a draft sets itself', () => {
+    const before = builders.number('1');
+    const after = builders.number('2');
+    const draft: DraftStep = {
+      kind: StepKind.SimplifyExpression,
+      message: 'simplify expression',
+      before,
+      after,
+      substeps: [],
+      links: [[undefined, after.id]],
+    };
+
+    expect(finishStep(draft).links).toEqual([[undefined, after.id]]);
+  });
+});
+
+describe('groupLinks', () => {
+  it('puts links that share a node in one group', () => {
+    const a = builders.identifier('a');
+    const b = builders.identifier('b');
+    const c = builders.identifier('c');
+    const d = builders.identifier('d');
+    const before = builders.add([a, b, d]);
+    const after = builders.add([c, d]);
+
+    expect(
+      groupLinks({
+        before,
+        after,
+        links: [
+          [a.id, c.id],
+          [b.id, c.id],
+        ],
+      }),
+    ).toEqual([{ before: [a.id, b.id], after: [c.id] }]);
+  });
+
+  it('joins a link inside another link to its group', () => {
+    const x = builders.identifier('x');
+    const one = builders.number('1');
+    const inner = builders.add([x, one]);
+    const two = builders.number('2');
+    const before = builders.mul([two, inner]);
+    const copy = builders.add([x, one]);
+    const after = builders.mul([builders.number('3'), copy]);
+
+    expect(
+      groupLinks({
+        before,
+        after,
+        links: [
+          [inner.id, copy.id],
+          [x.id, x.id],
+        ],
+      }),
+    ).toEqual([{ before: [inner.id, x.id], after: [copy.id, x.id] }]);
+  });
+
+  it('orders groups by where they are in after', () => {
+    const a = builders.identifier('a');
+    const b = builders.identifier('b');
+    const before = builders.add([a, b]);
+    const after = builders.add([b, a]);
+
+    expect(
+      groupLinks({
+        before,
+        after,
+        links: [
+          [a.id, a.id],
+          [b.id, b.id],
+        ],
+      }),
+    ).toEqual([
+      { before: [b.id], after: [b.id] },
+      { before: [a.id], after: [a.id] },
+    ]);
+  });
+});
+
+describe('links in solutions', () => {
+  it('links the parts of each step that change', () => {
+    const step = simplify(parse('6+4+x'))!;
+
+    expect(printLinks(step)).toEqual(['6, 4 -> 10']);
+  });
+
+  it('composes the links of a parent step from its substeps', () => {
+    const relation = parse('2x+6=10') as Semantic.types.NumericRelation;
+    const step = solveLinear(relation, builders.identifier('x'))!;
+
+    expect(printLinks(step)).toMatchInlineSnapshot(`
+      [
+        "10 -> 2",
+        "2 -> -",
+        "6 -> -",
+      ]
+    `);
+  });
+
+  it.each<[string, Problem]>([
+    [
+      'simplify',
+      { type: 'SimplifyExpression', expression: parse('2(x+3)-4x') },
+    ],
+    [
+      'factor',
+      {
+        type: 'FactorPolynomial',
+        expression: parse('x^2+5x+6') as Semantic.types.Add,
+      },
+    ],
+    [
+      'linear',
+      {
+        type: 'SolveLinearRelation',
+        relation: parse('5(x-2)=3x+4') as Semantic.types.NumericRelation,
+        variable: builders.identifier('x'),
+      },
+    ],
+    [
+      'quadratic',
+      {
+        type: 'SolveQuadraticEquation',
+        relation: parse('x^2+5x+6=0') as Semantic.types.NumericRelation,
+        variable: builders.identifier('x'),
+      },
+    ],
+    [
+      'system',
+      {
+        type: 'SolveSystemOfEquations',
+        equations: builders.sequence([parse('3x-y=6'), parse('x+2y=-1')]),
+      },
+    ],
+  ])('every link of a %s solution is in its step', (_, problem) => {
+    const solution = solveProblem(problem)!;
+
+    for (const step of solution.steps) {
+      expect(() => checkLinks(step)).not.toThrow();
+    }
+  });
+});

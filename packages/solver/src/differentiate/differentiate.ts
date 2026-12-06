@@ -1,6 +1,6 @@
 import { builders, types, util } from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../types';
+import { StepKind, type DraftStep } from '../types';
 
 import { powerRule } from './transforms/power';
 import { productRule } from './transforms/product';
@@ -8,8 +8,8 @@ import { quotientRule } from './transforms/quotient';
 import { simplify } from '../simplify/simplify';
 
 // TODO: provide a way to specify which variable we're differentiating with respect to
-export function differentiate(node: types.Node): Step | void {
-  const substeps: Step[] = [];
+export function differentiate(node: types.Node): DraftStep | void {
+  const substeps: DraftStep[] = [];
 
   switch (node.type) {
     case 'Add': {

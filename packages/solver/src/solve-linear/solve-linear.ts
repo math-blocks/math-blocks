@@ -3,35 +3,20 @@ import Fraction from 'fraction.js';
 import type { OneOrMore } from '@math-blocks/core';
 import { builders, types, util } from '@math-blocks/semantic';
 
-import { StepKind, Step, NumberOfSolutions } from '../types';
+import { StepKind, DraftStep, NumberOfSolutions } from '../types';
 
 import { divByCoeff } from './transforms/div-both-sides';
 import { mulByNumber } from './transforms/mul-both-sides';
 import { simplifyBothSides } from './transforms/simplify-both-sides';
 
 /**
- * Solve a linear equation for a given variable.
- *
- * The returned step's substeps are strategy steps, in this order (each one
- * only appears if it's needed):
- * - `StepKind.SimplifyBothSides`, `StepKind.SimplifyLeftHandSide` or
- *   `StepKind.SimplifyRightHandSide`: simplify the relation before solving it.
- * - `StepKind.MoveTermsToOneSide`: move the terms with the variable to one
- *   side and all other terms to the other side.  Its substeps alternate
- *   between `StepKind.DoSameOperationToBothSides` (adding or subtracting a
- *   term) and a step that simplifies the result.
- * - `StepKind.IsolateVariable`: multiply and/or divide both sides to remove
- *   the variable's coefficient.  Its substeps alternate between
- *   `StepKind.DoSameOperationToBothSides` (multiplying or dividing) and a step
- *   that simplifies the result.
- *
- * @param node the equation (or system of equations) being solved
- * @param ident the variable being solved for
+ * Solve a linear equation for a given variable.  The public `solveLinear` in
+ * `public.ts` wraps this and fills in the steps' links.
  */
 export function solveLinear(
   node: types.NumericRelation,
   ident: types.Identifier,
-): Extract<Step, { kind: StepKind.SolveForVariable }> | void {
+): Extract<DraftStep, { kind: StepKind.SolveForVariable }> | void {
   if (!isLinear(node)) {
     return;
   }
@@ -60,7 +45,7 @@ export function solveLinear(
     };
   }
 
-  const substeps: Step[] = [];
+  const substeps: DraftStep[] = [];
 
   // Simplify the each side of the relation before proceeding
   let step = simplifyBothSides(node);
@@ -110,7 +95,7 @@ export function solveLinear(
 
   // The concrete steps that move terms from one side to the other.  These are
   // wrapped in a 'move terms to one side' strategy step below.
-  const moveSteps: Step[] = [];
+  const moveSteps: DraftStep[] = [];
 
   for (const termToMove of termsToMove) {
     // Move each term that doesn't contain the variable we're solving
@@ -200,7 +185,7 @@ export function solveLinear(
     // The concrete steps that multiply and/or divide both sides to remove the
     // variable's coefficient.  These are wrapped in an 'isolate the variable'
     // strategy step below.
-    const isolateSteps: Step[] = [];
+    const isolateSteps: DraftStep[] = [];
     const isolateBefore = rel;
 
     if (coeff.d !== 1) {
@@ -222,7 +207,7 @@ export function solveLinear(
     // We multiply both sides by -1 rather than dividing by it, since that's
     // the more natural step.
     if (coeff.n !== 1 || coeff.s === -1) {
-      let step: Step<types.NumericRelation> | void;
+      let step: DraftStep<types.NumericRelation> | void;
       if (coeff.n === 1) {
         // A coefficient of -1, e.g. `-x > 2` -> `-x*-1 < 2*-1`
         step = mulByNumber(rel, builders.number('-1'));
@@ -333,7 +318,7 @@ const moveTerm = (
   // This is the identifier we don't want to move
   // TODO: change this so that we pass the term we want to move
   termToMove: types.Node,
-): Step<types.NumericRelation> | undefined => {
+): DraftStep<types.NumericRelation> | undefined => {
   if (dir === 'left') {
     const reversedNode = builders.numRel(
       [node.args[1], node.args[0]],

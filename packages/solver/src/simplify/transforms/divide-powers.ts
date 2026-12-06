@@ -1,6 +1,6 @@
 import { util, types, builders, NodeType } from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const isPower = (node: types.Node): node is types.Pow =>
   node.type === NodeType.Power;
@@ -17,7 +17,7 @@ const getBase = (node: types.Node): types.Node => {
 
 // TODO: combine this with multiplyPowers
 // OR... we could just always run multiplePowers first when simplifying
-export function dividePowers(node: types.Node): Step | void {
+export function dividePowers(node: types.Node): DraftStep | void {
   if (!isDiv(node)) {
     return undefined;
   }

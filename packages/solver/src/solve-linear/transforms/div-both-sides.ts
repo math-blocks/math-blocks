@@ -3,14 +3,14 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { getCoeff, isTermOfIdent } from '../util';
 
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
 
 export function divBothSides(
   before: Semantic.types.NumericRelation,
   ident: Semantic.types.Identifier,
-): Step<Semantic.types.NumericRelation> | void {
+): DraftStep<Semantic.types.NumericRelation> | void {
   const [left, right] = before.args as readonly Semantic.types.Node[];
 
   // Prevent an infinite loop between these two transforms
@@ -47,7 +47,7 @@ export function divBothSides(
 export const divByCoeff = (
   before: Semantic.types.NumericRelation,
   coeff: Semantic.types.Node,
-): Step<Semantic.types.NumericRelation> | void => {
+): DraftStep<Semantic.types.NumericRelation> | void => {
   if (coeff.type === NodeType.Div) {
     return;
   }

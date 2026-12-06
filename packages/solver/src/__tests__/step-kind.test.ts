@@ -2,13 +2,13 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { parse } from '../test-util';
 import { solveProblem } from '../solve-problem';
-import { Step, StepKind } from '../types';
+import { DraftStep, StepKind } from '../types';
 import type { Problem } from '../types';
 
 // Compile-time check: `kind` is the discriminant of `Step`, so switching over
 // it narrows the step and the `never` assignment fails to type check if a
 // `StepKind` is missing from the switch.
-const describeKind = (step: Step): string => {
+const describeKind = (step: DraftStep): string => {
   switch (step.kind) {
     case StepKind.SimplifyExpression:
     case StepKind.AddingInverseIsSubtraction:
@@ -74,7 +74,7 @@ const describeKind = (step: Step): string => {
   }
 };
 
-const allSteps = (steps: readonly Step[]): Step[] =>
+const allSteps = (steps: readonly DraftStep[]): DraftStep[] =>
   steps.flatMap((step) => [step, ...allSteps(step.substeps)]);
 
 const kindValues = Object.values(StepKind);

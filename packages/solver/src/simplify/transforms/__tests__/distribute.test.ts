@@ -2,11 +2,11 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { parse, print } from '../../../test-util';
 import { applyStep, applySteps } from '../../../apply';
-import type { Step } from '../../../types';
+import type { DraftStep } from '../../../types';
 
 import { distribute as _distribute } from '../distribute';
 
-const printSubsteps = (step: Step): string[] => {
+const printSubsteps = (step: DraftStep): string[] => {
   return [
     ...step.substeps.map((step) => {
       const before = print(step.before);
@@ -16,7 +16,7 @@ const printSubsteps = (step: Step): string[] => {
   ];
 };
 
-const printFullSubsteps = (step: Step): string[] => {
+const printFullSubsteps = (step: DraftStep): string[] => {
   let current = step.before;
   return [
     print(step.before),
@@ -27,7 +27,7 @@ const printFullSubsteps = (step: Step): string[] => {
   ];
 };
 
-const distribute = (node: Semantic.types.Node): Step => {
+const distribute = (node: Semantic.types.Node): DraftStep => {
   if (!Semantic.util.isNumeric(node)) {
     throw new Error('node is not a NumericNode');
   }

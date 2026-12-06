@@ -1,8 +1,8 @@
 import { types, util, builders, NodeType } from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
-export function removePowOne(node: types.Node): Step | void {
+export function removePowOne(node: types.Node): DraftStep | void {
   if (node.type !== NodeType.Power) {
     return;
   }

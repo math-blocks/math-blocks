@@ -2,13 +2,13 @@ import * as Semantic from '@math-blocks/semantic';
 import { parse, print } from '../test-util';
 
 import { applyStep, applySteps } from '../apply';
-import { Step, StepKind } from '../types';
+import { DraftStep, StepKind } from '../types';
 
 describe('applyStep', () => {
   test('can update root node', () => {
     const ast = parse('a');
 
-    const step: Step = {
+    const step: DraftStep = {
       // The kind is arbitrary; these tests don't look at it.
       kind: StepKind.SimplifyExpression,
       message: 'simplify expression',
@@ -25,7 +25,7 @@ describe('applyStep', () => {
   test('can update child nodes', () => {
     const ast = parse('a + b') as Semantic.types.Add;
 
-    const step: Step = {
+    const step: DraftStep = {
       // The kind is arbitrary; these tests don't look at it.
       kind: StepKind.SimplifyExpression,
       message: 'simplify expression',
@@ -42,7 +42,7 @@ describe('applyStep', () => {
   test('spreads add terms in parent add', () => {
     const ast = parse('a + b') as Semantic.types.Add;
 
-    const step: Step = {
+    const step: DraftStep = {
       // The kind is arbitrary; these tests don't look at it.
       kind: StepKind.SimplifyExpression,
       message: 'simplify expression',
@@ -63,7 +63,7 @@ describe('applySteps', () => {
     const c = parse('c');
     const dPlusE = parse('d + e');
 
-    const steps: Step[] = [];
+    const steps: DraftStep[] = [];
     steps.push({
       // The kind is arbitrary; these tests don't look at it.
       kind: StepKind.SimplifyExpression,
@@ -89,7 +89,7 @@ describe('applySteps', () => {
   test("returns the original expression when there's no steps", () => {
     const ast = parse('a + b') as Semantic.types.Add;
 
-    const steps: Step[] = [];
+    const steps: DraftStep[] = [];
     const result = applySteps(ast, steps);
 
     expect(print(result)).toMatchInlineSnapshot(`"a+b"`);

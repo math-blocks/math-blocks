@@ -1,10 +1,10 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
 
-export function dropParens(node: Semantic.types.Node): Step | void {
+export function dropParens(node: Semantic.types.Node): DraftStep | void {
   if (!Semantic.util.isNumeric(node)) {
     return;
   }

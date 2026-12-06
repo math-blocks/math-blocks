@@ -1,9 +1,9 @@
-import { Step } from '../../types';
+import { DraftStep } from '../../types';
 import { parse, print } from '../../test-util';
 
 import { differentiate } from '../differentiate';
 
-const printSteps = (result: Step): string[] => {
+const printSteps = (result: DraftStep): string[] => {
   return [
     print(result.before),
     ...result.substeps.map((step) => `${print(step.after)} - ${step.message}`),

@@ -1,10 +1,10 @@
-export { solveLinear } from './solve-linear/solve-linear';
-export { solveQuadratic } from './solve-quadratic/solve-quadratic';
-export { simplify } from './simplify/simplify';
+export { simplify, solveLinear, solveQuadratic } from './public';
 export { solveProblem } from './solve-problem';
 export { getApplicableProblems } from './applicable-problems';
 
 export { applyStep, applySteps } from './apply';
 export { NumberOfSolutions, StepKind } from './types';
-export type { Problem, Solution, Step } from './types';
+export type { NodeId, NodeLink, Problem, Solution, Step } from './types';
+export { groupLinks } from './links';
+export type { LinkGroup } from './links';
 export type { ApplicableProblems, NodeKind } from './applicable-problems';

@@ -1,11 +1,11 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
 
 // (a + b) / c -> a/c + b/c
-export function distributeDiv(node: Semantic.types.Node): Step | void {
+export function distributeDiv(node: Semantic.types.Node): DraftStep | void {
   if (node.type !== NodeType.Div) {
     return undefined;
   }

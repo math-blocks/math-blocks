@@ -1,6 +1,6 @@
 import type * as Semantic from '@math-blocks/semantic';
 
-import type { Step } from '../types';
+import type { DraftStep } from '../types';
 
 type Node = Semantic.types.Node;
 
@@ -39,7 +39,7 @@ export type Rule = {
    * match. The result is iterated lazily, so a rule should be written as a
    * generator (or otherwise compute later alternatives only on demand).
    */
-  readonly apply: (node: Node, context: Context) => Iterable<Step>;
+  readonly apply: (node: Node, context: Context) => Iterable<DraftStep>;
 };
 
 /**
@@ -58,7 +58,7 @@ export type StepBranch = {
   readonly type: 'step';
 
   /** The step taken. Its `before` and `after` are the rewritten subterm. */
-  readonly step: Step;
+  readonly step: DraftStep;
 
   /**
    * The ancestors of `step.before`, root first. This includes the
@@ -127,6 +127,6 @@ export type Strategy = (node: Node, context: Context) => Trace;
  * Services such as `solveProblem` can turn a `Derivation` into a `Solution`.
  */
 export type Derivation = {
-  readonly steps: readonly Step[];
+  readonly steps: readonly DraftStep[];
   readonly node: Node;
 };
