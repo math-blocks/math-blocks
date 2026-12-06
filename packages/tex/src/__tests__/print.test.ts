@@ -598,3 +598,19 @@ describe('special chars', () => {
     expect(strip(parse(tex))).toEqual(strip(row([node])));
   });
 });
+
+describe('root index', () => {
+  const { char, row, root } = builders;
+
+  test.each([
+    [[char('3')], '\\sqrt[3]{x}'],
+    [[char(']')], '\\sqrt[{]}]{x}'],
+    [[char('['), char('a'), char(']')], '\\sqrt[{[a]}]{x}'],
+  ])('%#: prints as %s and parses back', (index, expected) => {
+    const node = row([root(index, [char('x')])]);
+    const tex = print(node);
+
+    expect(tex).toBe(expected);
+    expect(strip(parse(tex))).toEqual(strip(node));
+  });
+});

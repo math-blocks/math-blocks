@@ -208,8 +208,13 @@ class Parser {
           [index] = this.parseRow([']']);
         }
         const radicand = this.parseNode();
+        // An index in braces, e.g. `\\sqrt[{]}]{x}`, is the group's contents.
+        const indexChildren =
+          index?.children.length === 1 && index.children[0].type === 'row'
+            ? index.children[0].children
+            : index?.children;
         return builders.root(
-          index ? index.children : null,
+          indexChildren ?? null,
           radicand.type === 'row' ? radicand.children : [radicand],
         );
       }
