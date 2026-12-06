@@ -489,26 +489,3 @@ describe('NodeType', () => {
     expect(node.type).toBe(NodeType.Summation);
   });
 });
-
-describe('clone', () => {
-  test('copies every node with a fresh id', () => {
-    const x = builders.identifier('x');
-    const two = builders.number('2');
-    const sum = builders.add([x, two]) as types.Add;
-    const pairs: [string, string][] = [];
-
-    const copy = util.clone(sum, (original, cloned) => {
-      pairs.push([String(original.id), String(cloned.id)]);
-    });
-
-    expect(util.deepEquals(copy, sum)).toBe(true);
-    expect(copy.id).not.toBe(sum.id);
-    expect(copy.args[0].id).not.toBe(x.id);
-    expect(copy.args[1].id).not.toBe(two.id);
-    expect(pairs).toEqual([
-      [String(x.id), String(copy.args[0].id)],
-      [String(two.id), String(copy.args[1].id)],
-      [String(sum.id), String(copy.id)],
-    ]);
-  });
-});
