@@ -530,9 +530,8 @@ describe('adding fractions', () => {
   });
 
   test('\\frac{1}{2}x + \\frac{1}{3}x -> \\frac{5}{6}x', () => {
-    expect(
-      computeSteps('\\frac{1}{2}x + \\frac{1}{3}x'),
-    ).toMatchInlineSnapshot(`
+    expect(computeSteps('\\frac{1}{2}x + \\frac{1}{3}x'))
+      .toMatchInlineSnapshot(`
       [
         "(\\frac{1}{2}+\\frac{1}{3})x",
         "(\\frac{3}{6}+\\frac{2}{6})x - write the fractions with a common denominator",
@@ -552,9 +551,8 @@ describe('adding fractions', () => {
   });
 
   test('\\frac{1}{6}x + \\frac{1}{3}x reduces the sum', () => {
-    expect(
-      computeSteps('\\frac{1}{6}x + \\frac{1}{3}x'),
-    ).toMatchInlineSnapshot(`
+    expect(computeSteps('\\frac{1}{6}x + \\frac{1}{3}x'))
+      .toMatchInlineSnapshot(`
       [
         "(\\frac{1}{6}+\\frac{1}{3})x",
         "(\\frac{1}{6}+\\frac{2}{6})x - write the fractions with a common denominator",
@@ -565,9 +563,8 @@ describe('adding fractions', () => {
   });
 
   test('every coefficient gets a substep if one of them adds fractions', () => {
-    expect(
-      computeSteps('\\frac{1}{2}x + 2y + \\frac{1}{3}x + 3y'),
-    ).toMatchInlineSnapshot(`
+    expect(computeSteps('\\frac{1}{2}x + 2y + \\frac{1}{3}x + 3y'))
+      .toMatchInlineSnapshot(`
       [
         "(\\frac{1}{2}+\\frac{1}{3})x+(2+3)y",
         "(\\frac{3}{6}+\\frac{2}{6})x+(2+3)y - write the fractions with a common denominator",
@@ -586,9 +583,8 @@ describe('adding fractions', () => {
   });
 
   test('x + \\frac{1}{2} - \\frac{1}{3} -> x + \\frac{1}{6}', () => {
-    expect(
-      computeSteps('x + \\frac{1}{2} - \\frac{1}{3}'),
-    ).toMatchInlineSnapshot(`
+    expect(computeSteps('x + \\frac{1}{2} - \\frac{1}{3}'))
+      .toMatchInlineSnapshot(`
       [
         "x+\\frac{1}{2}-\\frac{1}{3}",
         "x+\\frac{3}{6}-\\frac{2}{6} - write the fractions with a common denominator",
