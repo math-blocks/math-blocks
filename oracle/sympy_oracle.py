@@ -121,19 +121,40 @@ def same_solutions(query):
     return {"result": result, "a": str(a), "b": str(b)}
 
 
+def is_nonzero(number):
+    """Whether a number with no free symbols is non-zero.
+
+    `simplify` can leave a number that's really zero in a form it can't
+    reduce, e.g. `sqrt(3 + 2*sqrt(2)) - 1 - sqrt(2)`, so `number != 0`
+    isn't proof.
+
+    @param number A SymPy expression with no free symbols.
+    @returns True if it's non-zero, False if it's zero, or None if SymPy
+      can't tell.
+    """
+    is_zero = number.equals(0)
+    if is_zero is not None:
+        return not is_zero
+    try:
+        return True if abs(complex(number.evalf())) > 1e-9 else None
+    except (TypeError, ValueError):
+        return None
+
+
 def equivalent(query):
     diff = sympy.simplify(parse(query["a"]) - parse(query["b"]))
     if diff == 0:
         return {"result": True}
     if diff.is_number:
-        return {"result": False}
+        nonzero = is_nonzero(diff)
+        return {"result": None if nonzero is None else not nonzero}
     # A non-zero expression after simplify is very likely really non-zero;
     # check at a point to be sure.
     # Try two points, in case one is a pole of `diff`.
     symbols = sorted(diff.free_symbols, key=str)
     for start in (Rational(7, 3), Rational(-11, 5)):
         value = diff.subs({s: start + i for i, s in enumerate(symbols)})
-        if value.is_number and value.is_finite and value != 0:
+        if value.is_number and value.is_finite and is_nonzero(value):
             return {"result": False}
     return {"result": None}
 
