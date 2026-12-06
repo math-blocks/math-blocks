@@ -181,6 +181,15 @@ describe('bottomup', () => {
     );
   });
 
+  test('visits a child held in a single property', () => {
+    // The sum is the negation's `arg`, not one of an array of `args`.
+    const visits: Visit[] = [];
+    const strategy = bottomup(spy(visits, tryS(evalAdd)));
+
+    expect(resultOf(strategy, '-(1+2)')).toEqual('-3');
+    expect(visits.find((v) => v.node === '1+2')?.path).toEqual(['-(1+2)']);
+  });
+
   test('fails if the strategy fails at any node', () => {
     expect(run(bottomup(evalAdd), parse('1+2'))).toBeUndefined();
   });
@@ -264,6 +273,10 @@ describe('oncetd', () => {
       expect(branch.path.map(print)).toEqual(['5+(1+2)']);
       expect(print(branch.node)).toEqual('5+3');
     }
+  });
+
+  test('searches inside a child held in a single property', () => {
+    expect(stepsOf(oncetd(evalAdd), '-(1+2)')).toEqual(['-3']);
   });
 
   test('fails if the strategy applies nowhere', () => {
