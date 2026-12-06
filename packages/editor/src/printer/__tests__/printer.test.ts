@@ -785,3 +785,44 @@ describe('print', () => {
     });
   });
 });
+
+describe('print an ellipsis', () => {
+  const b = Semantic.builders;
+  const values = (row: types.CharRow): string[] =>
+    row.children.map((node) => (node.type === 'char' ? node.value : node.type));
+
+  test('in a product, as centred dots', () => {
+    const product = b.mul(
+      [b.identifier('a'), b.ellipsis(), b.identifier('z')],
+      true,
+    );
+    expect(values(print(product))).toEqual(['a', '⋯', 'z']);
+  });
+
+  test('in a sum, as centred dots', () => {
+    expect(values(print(b.add([b.number('1'), b.ellipsis()])))).toEqual([
+      '1',
+      '+',
+      '⋯',
+    ]);
+  });
+
+  test('after a minus sign in a sum, as centred dots', () => {
+    const sum = b.add([b.number('1'), b.neg(b.ellipsis(), true)]);
+    expect(values(print(sum))).toEqual(['1', '\u2212', '⋯']);
+  });
+
+  test('negated in a list, as low dots', () => {
+    const list = b.sequence([b.number('1'), b.neg(b.ellipsis())]);
+    expect(values(print(list))).toContain('…');
+  });
+
+  test('in a list, as low dots', () => {
+    const list = b.sequence([b.number('1'), b.ellipsis(), b.identifier('n')]);
+    expect(values(print(list))).toContain('…');
+  });
+
+  test('on its own, as low dots', () => {
+    expect(values(print(b.ellipsis()))).toEqual(['…']);
+  });
+});
