@@ -6,7 +6,11 @@ This directory holds the new rewriting core for `@math-blocks/solver`
 overall plan.
 
 - A **`Rule`** is a named local rewrite. Given a node, it yields zero or more
-  `Step`s. Yielding nothing means it fails.
+  `Step`s. Yielding nothing means it fails. Each rule has a `purpose`:
+  `'simplify'` rules never make an expression bigger by `weight` (see
+  `weight.ts`, checked by `simplify/__tests__/shrink.test.ts`), `'expand'`
+  rules such as `distribute` do so on purpose, and `'transform'` rules do
+  neither.
 - A **`Strategy`** decides where and when rules are applied. Given a node, it
   returns a `Trace`.
 - A **`Trace`** lists the strategy's alternatives at one point, most preferred

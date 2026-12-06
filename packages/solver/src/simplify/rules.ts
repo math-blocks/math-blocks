@@ -1,4 +1,4 @@
-import type { Rule } from '../rewrite/types';
+import type { Rule, RulePurpose } from '../rewrite/types';
 import type { Transform } from '../types';
 
 import { simplify } from './simplify';
@@ -25,8 +25,13 @@ import { dividePowers } from './transforms/divide-powers';
  * `simplify()` does, with the node's ancestors as `path`, and yields the step
  * it returns, if any.
  */
-const fromTransform = (id: string, transform: Transform): Rule => ({
+const fromTransform = (
+  id: string,
+  purpose: RulePurpose,
+  transform: Transform,
+): Rule => ({
   id,
+  purpose,
   *apply(node, context) {
     const step = transform(node, context.path, simplify);
     if (step) {
@@ -37,41 +42,75 @@ const fromTransform = (id: string, transform: Transform): Rule => ({
 
 export const dropAddIdentityRule = fromTransform(
   'drop-add-identity',
+  'simplify',
   dropAddIdentity,
 );
 export const simplifyDivByFracRule = fromTransform(
   'simplify-div-by-frac',
+  'simplify',
   simplifyDivByFrac,
 );
-export const simplifyMulRule = fromTransform('simplify-mul', simplifyMul);
+export const simplifyMulRule = fromTransform(
+  'simplify-mul',
+  'simplify',
+  simplifyMul,
+);
 export const mulByZeroIsZeroRule = fromTransform(
   'mul-by-zero-is-zero',
+  'simplify',
   mulByZeroIsZero,
 );
-export const expandPowRule = fromTransform('expand-pow', expandPow);
-export const distributeRule = fromTransform('distribute', distribute);
-export const distributeDivRule = fromTransform('distribute-div', distributeDiv);
+export const expandPowRule = fromTransform('expand-pow', 'expand', expandPow);
+export const distributeRule = fromTransform('distribute', 'expand', distribute);
+export const distributeDivRule = fromTransform(
+  'distribute-div',
+  'expand',
+  distributeDiv,
+);
 export const collectLikeTermsRule = fromTransform(
   'collect-like-terms',
+  'simplify',
   collectLikeTerms,
 );
-export const dropParensRule = fromTransform('drop-parens', dropParens);
-export const evalMulRule = fromTransform('eval-mul', evalMul);
-export const evalAddRule = fromTransform('eval-add', evalAdd);
+export const dropParensRule = fromTransform(
+  'drop-parens',
+  'simplify',
+  dropParens,
+);
+export const evalMulRule = fromTransform('eval-mul', 'simplify', evalMul);
+export const evalAddRule = fromTransform('eval-add', 'simplify', evalAdd);
 export const reduceFractionRule = fromTransform(
   'reduce-fraction',
+  'simplify',
   reduceFraction,
 );
-export const mulFractionRule = fromTransform('mul-fraction', mulFraction);
-export const evalDivRule = fromTransform('eval-div', evalDiv);
-export const mulToPowRule = fromTransform('mul-to-pow', mulToPow);
+export const mulFractionRule = fromTransform(
+  'mul-fraction',
+  'simplify',
+  mulFraction,
+);
+export const evalDivRule = fromTransform('eval-div', 'simplify', evalDiv);
+export const mulToPowRule = fromTransform('mul-to-pow', 'simplify', mulToPow);
 export const multiplyPowersRule = fromTransform(
   'multiply-powers',
+  'simplify',
   multiplyPowers,
 );
-export const dividePowersRule = fromTransform('divide-powers', dividePowers);
-export const removePowOneRule = fromTransform('remove-pow-one', removePowOne);
-export const addNegToSubRule = fromTransform('add-neg-to-sub', addNegToSub);
+export const dividePowersRule = fromTransform(
+  'divide-powers',
+  'simplify',
+  dividePowers,
+);
+export const removePowOneRule = fromTransform(
+  'remove-pow-one',
+  'simplify',
+  removePowOne,
+);
+export const addNegToSubRule = fromTransform(
+  'add-neg-to-sub',
+  'simplify',
+  addNegToSub,
+);
 
 /**
  * The rules `simplify()` tries at each node, in order. The first one that
