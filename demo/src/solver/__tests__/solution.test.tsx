@@ -93,7 +93,7 @@ describe('SolutionSteps', () => {
     render(<SystemSolution />);
 
     const step1 = screen.getAllByTestId('step-note')[0];
-    const button = within(step1).getByRole('button', { name: '2 steps' });
+    const button = within(step1).getByRole('button', { name: 'Show steps' });
     expect(button).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(button);
@@ -101,7 +101,7 @@ describe('SolutionSteps', () => {
     // Expanding moves the step into a band, so its button is a new element.
     const step1Button = (): HTMLElement =>
       within(screen.getAllByTestId('step-note')[0]).getByRole('button', {
-        name: '2 steps',
+        name: 'Hide steps',
       });
     expect(step1Button()).toHaveAttribute('aria-expanded', 'true');
     expect(nums().slice(0, 4)).toEqual(['1', '1.1', '1.2', '2']);

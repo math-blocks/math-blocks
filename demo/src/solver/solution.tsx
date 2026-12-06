@@ -170,10 +170,6 @@ const Line = ({
   );
 };
 
-// MOCK: the disclosure button's style, from ?disclosure=.
-const disclosureMock =
-  new URLSearchParams(window.location.search).get('disclosure') ?? 'count';
-
 const Chevron = (): React.ReactElement => (
   <svg
     width="15"
@@ -191,12 +187,14 @@ const Chevron = (): React.ReactElement => (
   </svg>
 );
 
+/**
+ * Shows or hides a step's substeps: a chevron at the end of the step's note,
+ * which turns down while they're showing.
+ */
 const ExpandButton = ({
-  count,
   expanded,
   onClick,
 }: {
-  readonly count: number;
   readonly expanded: boolean;
   readonly onClick: () => void;
 }): React.ReactElement => (
@@ -204,72 +202,12 @@ const ExpandButton = ({
     type="button"
     className={styles.expand}
     aria-expanded={expanded}
+    aria-label={expanded ? 'Hide steps' : 'Show steps'}
     onClick={onClick}
   >
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={styles.chevron}
-    >
-      <path d="m9 6 6 6-6 6" />
-    </svg>
-    {count === 1 ? '1 step' : `${count} steps`}
+    <Chevron />
   </button>
 );
-
-// MOCK: disclosure buttons without the count.
-const MockButton = ({
-  expanded,
-  onClick,
-}: {
-  readonly expanded: boolean;
-  readonly onClick: () => void;
-}): React.ReactElement => {
-  switch (disclosureMock) {
-    case 'text':
-      return (
-        <button
-          type="button"
-          className={styles.expand}
-          aria-expanded={expanded}
-          onClick={onClick}
-        >
-          <Chevron />
-          {expanded ? 'Hide steps' : 'Show steps'}
-        </button>
-      );
-    case 'link':
-      return (
-        <button
-          type="button"
-          className={styles.expandLink}
-          aria-expanded={expanded}
-          onClick={onClick}
-        >
-          {expanded ? 'Hide steps' : 'Show steps'}
-        </button>
-      );
-    default:
-      return (
-        <button
-          type="button"
-          className={styles.expandIcon}
-          aria-expanded={expanded}
-          aria-label={expanded ? 'Hide steps' : 'Show steps'}
-          onClick={onClick}
-        >
-          <Chevron />
-        </button>
-      );
-  }
-};
 
 type StepProps = {
   readonly view: StepView;
@@ -301,32 +239,11 @@ const Step = ({
       style={{ paddingLeft: depth * 16 }}
       data-testid="step-note"
     >
-      {disclosureMock === 'gutter' && (
-        <span className={styles.gutter}>
-          {canExpand && (
-            <MockButton
-              expanded={isExpanded}
-              onClick={() => onToggle(view.num)}
-            />
-          )}
-        </span>
-      )}
       <span className={styles.num}>{view.num}</span>
       <span>{describeStepOnSide(view.step, view.after, view.side)}</span>
-      {canExpand && disclosureMock === 'count' && (
-        <ExpandButton
-          count={view.substeps.length}
-          expanded={isExpanded}
-          onClick={() => onToggle(view.num)}
-        />
-      )}
-      {canExpand && ['text', 'link', 'trailing'].includes(disclosureMock) && (
-        <span
-          className={
-            disclosureMock === 'trailing' ? styles.trailing : undefined
-          }
-        >
-          <MockButton
+      {canExpand && (
+        <span className={styles.expandSlot}>
+          <ExpandButton
             expanded={isExpanded}
             onClick={() => onToggle(view.num)}
           />
