@@ -73,6 +73,14 @@ describe('TeX from other tools', () => {
     ['\\foo{abc}+1', 'abc+1'],
     ['\\foo{a}{b}', 'ab'],
     ['\\aleph+1', 'aleph+1'],
+    ['\\foo {a} {b}', 'ab'],
+    // More of the above, written in other ways.
+    ['a\\bmod n', 'a\\mod n'],
+    ['\\mathrm{dx}', 'dx'],
+    ['\\text {if}', 'if'],
+    ['\\text x', 'x'],
+    ['\\text{a{b}c}', 'abc'],
+    ['\\left \\langle u\\right \\rangle', '\\left\\langle u\\right\\rangle'],
   ])('%s', (tex, expected) => {
     expect(print(parse(tex))).toBe(expected);
   });
@@ -82,6 +90,8 @@ describe('TeX from other tools', () => {
     ['\\left(x\\right\\bar', 'unknown delimiter: \\bar'],
     ['\\end{matrix}', 'unexpected \\end'],
     ['\\~', 'unknown command: \\~'],
+    ['\\text{abc', 'expected }'],
+    ['\\left', 'expected a delimiter'],
   ])('%s throws', (tex, message) => {
     expect(() => parse(tex)).toThrow(message);
   });
