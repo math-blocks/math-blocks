@@ -1,5 +1,5 @@
 /**
- * Every public solve runs with one budget of steps, size and time, and
+ * Every public solve runs with one budget of steps, size, depth and time, and
  * returns a `gave-up` result when it runs out (see `rewrite/budget.ts`).
  *
  * The inputs here aren't written as `parse('...')` literals, so that the
@@ -63,6 +63,20 @@ describe('the solve budget', () => {
 
     expect(result).toMatchObject({ kind: 'simplify-expression' });
   });
+
+  test('simplifying an expression nested 150 levels deep gives up', () => {
+    // 2(2(…(x + 1))). Traversals recurse once per level, and SpiderMonkey
+    // (Firefox's engine) overflowed the stack on this at about 150 levels.
+    let deep: Semantic.types.Node = parse('x + 1');
+    for (let i = 0; i < 150; i++) {
+      deep = Semantic.builders.mul([Semantic.builders.number('2'), deep], true);
+    }
+
+    expect(simplify(deep)).toEqual({ kind: 'gave-up', reason: 'depth' });
+    expect(
+      simplify(deep, { limits: { depth: 1_000, steps: 1_000, time: 60_000 } }),
+    ).toMatchObject({ kind: 'simplify-expression' });
+  }, 60_000);
 
   test('callers can lower the limits', () => {
     expect(simplify(parse('2x+3x'), { limits: { steps: 0 } })).toEqual({

@@ -7,14 +7,19 @@ type Node = Semantic.types.Node;
  *
  * - `steps`: the most rewrite steps in the whole solve, counting every rule
  *   application, including those inside other steps' substeps.
- * - `size`: the most nodes in any expression a strategy produces along the
- *   way.
+ * - `size`: the most nodes in any expression a strategy starts from or
+ *   produces along the way.
+ * - `depth`: the most levels of nesting in any of those expressions. The
+ *   traversals recurse once per level, so this keeps a solve from
+ *   overflowing the call stack, which some browsers' engines do at a few
+ *   hundred levels.
  * - `time`: the most milliseconds the solve may take. It's checked between
  *   steps, so a single slow step can run past it.
  */
 export type SolveLimits = {
   readonly steps: number;
   readonly size: number;
+  readonly depth: number;
   readonly time: number;
 };
 
@@ -46,11 +51,14 @@ export const isGaveUp = (result: unknown): result is GaveUp =>
  * Across the solver's tests and harness inputs, no solve takes more than 42
  * steps or produces an expression of more than 87 nodes, so these leave
  * plenty of room. Expressions that blow up don't fit: `(x+y)^2(x+y)^2(x+y)^2`
- * takes 287 steps and reaches 995 nodes.
+ * takes 287 steps and reaches 995 nodes. The deepest of those inputs is
+ * nested 6 levels deep, and simplifying `2(2(…(x + 1)))` overflowed the
+ * stack of SpiderMonkey, Firefox's engine, at about 150 levels.
  */
 export const DEFAULT_SOLVE_LIMITS: SolveLimits = {
   steps: 200,
   size: 500,
+  depth: 100,
   time: 1_000,
 };
 
@@ -150,47 +158,61 @@ export const chargeStep = (): void => {
   checkTime(active);
 };
 
-// Whether `node` has more than `limit` nodes. Stops counting once it's past
-// the limit, so the check costs at most `limit` nodes however big `node` is.
-const isLargerThan = (node: Node, limit: number): boolean => {
+// Which limit `node` breaks, if any: more than `limits.size` nodes or more
+// than `limits.depth` levels. Stops once it finds one, so the check visits at
+// most `limits.size` nodes however big `node` is. It keeps its own stack, so
+// a deep `node` can't overflow the call stack here either.
+const brokenLimit = (
+  node: Node,
+  limits: SolveLimits,
+): 'size' | 'depth' | undefined => {
   let count = 0;
-  const stack: unknown[] = [node];
+  const stack: { value: unknown; depth: number }[] = [
+    { value: node, depth: 1 },
+  ];
   while (stack.length > 0) {
-    const value = stack.pop();
+    const { value, depth } = stack.pop() as { value: unknown; depth: number };
     if (Array.isArray(value)) {
-      stack.push(...(value as unknown[]));
+      for (const item of value as unknown[]) {
+        stack.push({ value: item, depth });
+      }
     } else if (typeof value === 'object' && value !== null && 'type' in value) {
       count++;
-      if (count > limit) {
-        return true;
+      if (count > limits.size) {
+        return 'size';
+      }
+      if (depth > limits.depth) {
+        return 'depth';
       }
       // Children are the properties that hold a node or an array of nodes,
       // as in `Semantic.util.traverse`. Other objects, such as `loc`, have
       // no `type` and aren't counted.
       for (const child of Object.values(value)) {
         if (typeof child === 'object') {
-          stack.push(child);
+          stack.push({ value: child, depth: depth + 1 });
         }
       }
     }
   }
-  return false;
+  return undefined;
 };
 
 /**
- * Checks an expression that a strategy produced against the active budget.
- * Does nothing when no budget is active.
+ * Checks an expression that a strategy starts from or produced against the
+ * active budget. Does nothing when no budget is active.
  *
- * @param node The expression, as it is after a step.
- * @throws {OutOfBudgetError} If `node` is larger than the size limit, or the
- *   solve has used up its time.
+ * @param node The expression.
+ * @throws {OutOfBudgetError} If `node` is larger than the size limit or
+ *   nested more deeply than the depth limit, or the solve has used up its
+ *   time.
  */
 export const checkSize = (node: Node): void => {
   if (!active) {
     return;
   }
-  if (isLargerThan(node, active.limits.size)) {
-    throw new OutOfBudgetError('size');
+  const broken = brokenLimit(node, active.limits);
+  if (broken) {
+    throw new OutOfBudgetError(broken);
   }
   checkTime(active);
 };

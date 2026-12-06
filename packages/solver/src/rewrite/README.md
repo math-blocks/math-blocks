@@ -140,8 +140,10 @@ including the nested `simplify` calls that transforms make for their
 substeps:
 
 - **steps:** `fromRule` charges one step for each step a rule yields.
-- **size:** `run` and `derivationsOf` check the node after each step they
-  follow against the size limit.
+- **size** and **depth:** `run` checks the node it starts from, and `run`
+  and `derivationsOf` check the node after each step they follow, against the
+  size and depth limits. The depth limit keeps traversals from overflowing
+  the call stack (see "Call stack" above).
 - **time:** both checks also compare `performance.now()` with the deadline.
 
 When a limit runs out, the check throws `OutOfBudgetError`, which unwinds the
