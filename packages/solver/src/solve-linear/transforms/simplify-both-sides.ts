@@ -1,11 +1,11 @@
 import * as Semantic from '@math-blocks/semantic';
 
 import { simplify } from '../../simplify/simplify';
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 export function simplifyBothSides(
   before: Semantic.types.NumericRelation,
-): Step | void {
+): DraftStep | void {
   const args = before.args;
   const left = simplify(args[0]);
   const right = simplify(args[1]);

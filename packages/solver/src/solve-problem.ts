@@ -9,6 +9,7 @@ import {
 } from './solve-linear/solve-linear';
 import { solveQuadratic } from './solve-quadratic/solve-quadratic';
 import { solveSystem } from './solve-system/solve-system';
+import { finishStep } from './links';
 
 import { NumberOfSolutions } from './types';
 import type { Problem, Solution } from './types';
@@ -43,7 +44,7 @@ export function solveProblem(problem: Problem): Solution | void {
     const step = factor(problem.expression);
     if (step) {
       return {
-        steps: [step],
+        steps: [finishStep(step)],
         answer: step.after,
       };
     }
@@ -54,7 +55,7 @@ export function solveProblem(problem: Problem): Solution | void {
     const step = simplify(problem.expression);
     if (step) {
       return {
-        steps: [step],
+        steps: [finishStep(step)],
         answer: step.after,
       };
     }
@@ -79,7 +80,7 @@ export function solveProblem(problem: Problem): Solution | void {
         : !containsIdentifier(answer);
     return isSolved
       ? {
-          steps: [step],
+          steps: [finishStep(step)],
           answer: step.after,
           numberOfSolutions: step.numberOfSolutions,
         }
@@ -101,7 +102,9 @@ export function solveProblem(problem: Problem): Solution | void {
       roots.every(
         (root) => util.isNumericRelation(root) && isSolvedFor(root, variable),
       );
-    return isSolved ? { steps: [step], answer: step.after } : undefined;
+    return isSolved
+      ? { steps: [finishStep(step)], answer: step.after }
+      : undefined;
   }
 
   if (problem.type === 'SolveSystemOfEquations') {
@@ -111,7 +114,7 @@ export function solveProblem(problem: Problem): Solution | void {
     const step = solveSystem(problem.equations);
     if (step) {
       return {
-        steps: [step],
+        steps: [finishStep(step)],
         answer: step.after,
         numberOfSolutions: step.numberOfSolutions,
       };

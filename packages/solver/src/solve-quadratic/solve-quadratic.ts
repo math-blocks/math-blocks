@@ -1,13 +1,13 @@
 import { builders, types } from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../types';
+import { StepKind, type DraftStep } from '../types';
 import { factor } from '../factor/factor';
 import { solveLinear } from '../solve-linear/solve-linear';
 
 export function solveQuadratic(
   before: types.NumericRelation,
   ident: types.Identifier,
-): Step | void {
+): DraftStep | void {
   // This code assumes that the equation is in the form of ax^2 + bx + c = 0.
   // TODO: In the future we can add support for ax^2 + bx + c = dx^2 + ex + f by
   // moving all terms to one side.
@@ -22,7 +22,7 @@ export function solveQuadratic(
     return;
   }
 
-  const substeps: Step[] = [];
+  const substeps: DraftStep[] = [];
   const factorStep = factor(left);
 
   if (!factorStep) {
@@ -41,7 +41,7 @@ export function solveQuadratic(
 
   // @ts-expect-error: TypeScript loses the TwoOrMore<Node> type after mapping
   const seq = builders.sequence(relations);
-  const splitStep: Step = {
+  const splitStep: DraftStep = {
     kind: StepKind.SplitFactoredEquation,
     message: 'split factored equation',
     before: builders.eq([factoredLeft, builders.number('0')]),

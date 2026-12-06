@@ -1,7 +1,7 @@
 import { types } from '@math-blocks/semantic';
 
 import { parse, print } from '../../../test-util';
-import type { Step } from '../../../types';
+import type { DraftStep } from '../../../types';
 
 import { simplifyBothSides } from '../simplify-both-sides';
 
@@ -9,7 +9,7 @@ const parseNumRel = (input: string): types.NumericRelation => {
   return parse(input) as types.NumericRelation;
 };
 
-const simplify = (node: types.NumericRelation): Step => {
+const simplify = (node: types.NumericRelation): DraftStep => {
   const result = simplifyBothSides(node);
   if (!result) {
     throw new Error('no step returned');

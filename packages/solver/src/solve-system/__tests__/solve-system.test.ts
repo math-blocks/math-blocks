@@ -1,7 +1,7 @@
 import { builders, types } from '@math-blocks/semantic';
 
 import { parse, print } from '../../test-util';
-import { NumberOfSolutions, Step } from '../../types';
+import { NumberOfSolutions, DraftStep } from '../../types';
 
 import { solveSystem } from '../solve-system';
 
@@ -9,7 +9,7 @@ const parseEqn = (input: string): types.Eq => {
   return parse(input) as types.Eq;
 };
 
-const printSteps = (result: Step): string[] => {
+const printSteps = (result: DraftStep): string[] => {
   return [
     print(result.before),
     ...result.substeps.map((step) => {

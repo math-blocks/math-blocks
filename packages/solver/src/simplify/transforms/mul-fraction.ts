@@ -1,11 +1,11 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
 
 // TODO: Don't multiply (3/2)(n) to 3n/2
-export function mulFraction(node: Semantic.types.Node): Step | void {
+export function mulFraction(node: Semantic.types.Node): DraftStep | void {
   if (
     node.type === NodeType.Mul &&
     node.args.some((arg) => arg.type === NodeType.Div)

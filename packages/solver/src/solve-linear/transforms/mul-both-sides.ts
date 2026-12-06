@@ -2,14 +2,14 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { isTermOfIdent } from '../util';
 
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
 
 export function mulBothSides(
   before: Semantic.types.NumericRelation,
   ident: Semantic.types.Identifier,
-): Step<Semantic.types.NumericRelation> | void {
+): DraftStep<Semantic.types.NumericRelation> | void {
   const [left, right] = before.args as readonly Semantic.types.Node[];
 
   if (left.source === 'divBothSides' || right.source === 'divBothSides') {
@@ -40,7 +40,7 @@ export function mulBothSides(
 export const mulByNumber = (
   before: Semantic.types.NumericRelation,
   num: Semantic.types.Node,
-): Step<Semantic.types.NumericRelation> | void => {
+): DraftStep<Semantic.types.NumericRelation> | void => {
   const [left, right] = before.args as readonly Semantic.types.Node[];
 
   const newLeft = Semantic.builders.mul(

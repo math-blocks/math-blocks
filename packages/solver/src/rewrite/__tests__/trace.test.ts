@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 import { parse, print } from '../../test-util';
 import { dropAddIdentity } from '../../simplify/transforms/drop-add-identity';
 
@@ -23,7 +23,7 @@ import type {
 
 type Node = Semantic.types.Node;
 
-const step = (before: Node, after: Node): Step => ({
+const step = (before: Node, after: Node): DraftStep => ({
   // The kind is arbitrary; these tests don't look at it.
   kind: StepKind.SimplifyExpression,
   message: 'simplify expression',

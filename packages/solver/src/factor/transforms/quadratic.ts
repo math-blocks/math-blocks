@@ -3,7 +3,7 @@ import Fraction from 'fraction.js';
 import type { OneOrMore } from '@math-blocks/core';
 import { types, builders, util } from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 function getBaseAndExp(node: types.Node): [types.Node, types.Node] {
   if (node.type === 'Power') {
@@ -95,7 +95,7 @@ export const getFactors = (node: types.Node): OneOrMore<types.Node> => {
   }
 };
 
-export function factorQuadratic(node: types.Add): Step | void {
+export function factorQuadratic(node: types.Add): DraftStep | void {
   if (node.args.length !== 3) {
     return;
   }
@@ -156,7 +156,7 @@ export function factorQuadratic(node: types.Add): Step | void {
     [b0, b1] = [b1, b0];
   }
 
-  const substeps: Step[] = [];
+  const substeps: DraftStep[] = [];
 
   const step1 = add([
     quadraticTerm,

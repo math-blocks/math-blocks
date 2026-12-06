@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 import { distribute } from './distribute';
 
@@ -26,7 +26,7 @@ const { NodeType } = Semantic;
 export function expandPow(
   node: Semantic.types.Node,
   path: readonly Semantic.types.Node[],
-): Step | void {
+): DraftStep | void {
   if (node.type !== NodeType.Power) {
     return;
   }
@@ -44,7 +44,7 @@ export function expandPow(
 
   const mul = Semantic.builders.mul([base, base], true);
 
-  const expandStep: Step = {
+  const expandStep: DraftStep = {
     kind: StepKind.PowerIsRepeatedMultiplication,
     message: 'a power is repeated multiplication',
     before: node,

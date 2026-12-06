@@ -1,7 +1,7 @@
 import { types, builders } from '@math-blocks/semantic';
 
 import { parse, print } from '../../test-util';
-import type { Step } from '../../types';
+import type { DraftStep } from '../../types';
 
 import { solveQuadratic } from '../solve-quadratic';
 
@@ -9,7 +9,7 @@ const parseNumRel = (input: string): types.NumericRelation => {
   return parse(input) as types.NumericRelation;
 };
 
-const printSteps = (result: Step): string[] => {
+const printSteps = (result: DraftStep): string[] => {
   return [
     print(result.before),
     ...result.substeps.map((step) => {
@@ -24,7 +24,7 @@ const printSteps = (result: Step): string[] => {
 const transform = (
   node: types.NumericRelation,
   ident: types.Identifier,
-): Step => {
+): DraftStep => {
   const result = solveQuadratic(node, ident);
   if (!result) {
     throw new Error('no step returned');

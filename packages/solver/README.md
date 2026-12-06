@@ -23,10 +23,12 @@ simplified.
 
 ```typescript
 type Step = {
+    kind: StepKind;
     message: string;
     before: types.Node;
     after: types.Node;
     substeps: Step[];
+    links: NodeLink[];
 };
 ```
 
@@ -35,6 +37,12 @@ each step is doing.  `before` is the node that is being changed within a step an
 may be a descendent of the `node` passed to `solve` or `simplify`.  `after` is 
 the node that `before` has been replaced with.  Use `applyStep` to compute the
 new node after applying the step to `node`.
+
+`links` says which nodes the step changed, as pairs of node ids: `[before, after]`
+for a node that became another, `[undefined, after]` for a new node, and
+`[before, undefined]` for a removed one.  Nodes the step doesn't change keep their
+ids and aren't listed.  Use `groupLinks` to split them into groups of matching
+nodes, e.g. to give each group its own colour.
 
 ```typescript
 const applyStep = (node: types.Node, step: Step): types.Node;

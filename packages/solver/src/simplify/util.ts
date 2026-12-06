@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../types';
+import { StepKind, type DraftStep } from '../types';
 
 const { NodeType } = Semantic;
 
@@ -27,7 +27,7 @@ export const isNegative = (node: Semantic.types.Node): boolean => {
 
 export const simplifyMul = (
   node: Semantic.types.Mul, // restrict this to 2 factors
-  steps?: Step[],
+  steps?: DraftStep[],
 ): Semantic.types.Node => {
   const [a, b] = node.args;
 

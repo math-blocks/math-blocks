@@ -1,14 +1,14 @@
 import { builders, types, util } from '@math-blocks/semantic';
 import type { Mutable } from 'utility-types';
 
-import { NumberOfSolutions, StepKind, type Step } from '../types';
+import { NumberOfSolutions, StepKind, type DraftStep } from '../types';
 import { solveLinear, isLinear } from '../solve-linear/solve-linear';
 import { simplify } from '../simplify/simplify';
 
 // TODO: support systems of equations with more than two equations
 export function solveSystem(
   node: types.Sequence,
-): Extract<Step, { kind: StepKind.SolveSystem }> | void {
+): Extract<DraftStep, { kind: StepKind.SolveSystem }> | void {
   if (node.args.length !== 2) {
     return;
   }
@@ -36,10 +36,10 @@ export function solveSystem(
     return;
   }
 
-  const substeps: Step[] = [];
+  const substeps: DraftStep[] = [];
   const [var1, var2] = [...identifiers].sort();
 
-  const step1: Mutable<Step> | void = solveLinear(
+  const step1: Mutable<DraftStep> | void = solveLinear(
     eqn1,
     builders.identifier(var1),
   );
@@ -78,7 +78,7 @@ export function solveSystem(
     substitution: expr1,
   });
 
-  const step2: Mutable<Step> | void = solveLinear(
+  const step2: Mutable<DraftStep> | void = solveLinear(
     eqn2Subbed as types.Eq,
     builders.identifier(var2),
   );
@@ -119,7 +119,7 @@ export function solveSystem(
     substitution: expr2,
   });
 
-  const step3: Mutable<Step> | void = simplify(sol1Subbed);
+  const step3: Mutable<DraftStep> | void = simplify(sol1Subbed);
   if (step3) {
     step3.section = true;
     substeps.push(step3);

@@ -2,18 +2,18 @@ import type { OneOrMore } from '@math-blocks/core';
 import { types, builders, util, NodeType } from '@math-blocks/semantic';
 
 import { getCoeff } from '../../solve-linear/util';
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 import { simplifyMul } from '../util';
 
 import { dropAddIdentity } from './drop-add-identity';
 
-export function collectLikeTerms(node: types.Node): Step | void {
+export function collectLikeTerms(node: types.Node): DraftStep | void {
   if (node.type !== NodeType.Add) {
     return;
   }
 
-  const substeps: Step[] = [];
+  const substeps: DraftStep[] = [];
 
   const newSum = subToAddNeg(node, substeps);
   const groups = getGroups(newSum.args);
@@ -100,7 +100,7 @@ const getGroups = (terms: readonly types.Node[]): Groups => {
  * @param node
  * @param substeps this argument can be mutated by this function.
  */
-const subToAddNeg = (node: types.Add, substeps: Step[]): types.Add => {
+const subToAddNeg = (node: types.Add, substeps: DraftStep[]): types.Add => {
   let changed = false;
 
   // step 0: convert subtraction to adding the inverse
@@ -139,7 +139,7 @@ const subToAddNeg = (node: types.Add, substeps: Step[]): types.Add => {
 const orderTerms = (
   node: types.Node,
   groups: Groups,
-  substeps: Step[],
+  substeps: DraftStep[],
 ): types.Node | undefined => {
   const keys = [...groups.keys()];
 
@@ -199,7 +199,7 @@ const areAdditiveInverses = (left: types.Node, right: types.Node): boolean => {
 const groupTerms = (
   node: types.Node,
   groups: Groups,
-  substeps: Step[],
+  substeps: DraftStep[],
 ): types.Node => {
   const newTerms: types.Node[] = [];
   for (const [key, values] of groups.entries()) {
@@ -242,7 +242,7 @@ const groupTerms = (
  * @param node
  * @param substeps this argument will be mutated by this function.
  */
-const evaluteCoeffs = (node: types.Node, substeps: Step[]): types.Node => {
+const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
   const newTerms = util.getTerms(node).map((term) => {
     // What if there was a term that was initial a sum of numbers, we wouldn't?
     // Ideally we'd deal with it first, but we should try to be defensive and
@@ -282,7 +282,7 @@ const evaluteCoeffs = (node: types.Node, substeps: Step[]): types.Node => {
  * @param node
  * @param substeps this argument can be mutated by this function.
  */
-const simplifyTerms = (node: types.Node, substeps: Step[]): types.Node => {
+const simplifyTerms = (node: types.Node, substeps: DraftStep[]): types.Node => {
   let changed = false;
   // TODO: don't mark (-3)(x) -> -(3x) as a chnage since these these two
   // are printed to look exactly the same
@@ -319,7 +319,7 @@ const simplifyTerms = (node: types.Node, substeps: Step[]): types.Node => {
  * @param node
  * @param substeps this argument can be mutated by this function.
  */
-const addNegToSub = (node: types.Node, substeps: Step[]): types.Node => {
+const addNegToSub = (node: types.Node, substeps: DraftStep[]): types.Node => {
   let changed = false;
   const newTerms = util.getTerms(node).map((term, index) => {
     if (term.type === NodeType.Neg && index > 0) {

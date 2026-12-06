@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type Step } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 
 const getReciprocal = (
   node: Semantic.types.Node,
@@ -15,7 +15,7 @@ const getReciprocal = (
   }
 };
 
-export function simplifyDivByFrac(node: Semantic.types.Node): Step | void {
+export function simplifyDivByFrac(node: Semantic.types.Node): DraftStep | void {
   if (node.type !== Semantic.NodeType.Div) {
     return undefined;
   }

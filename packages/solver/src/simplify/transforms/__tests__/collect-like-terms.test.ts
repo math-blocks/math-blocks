@@ -1,19 +1,19 @@
 import * as Semantic from '@math-blocks/semantic';
 
 import { applySteps } from '../../../apply';
-import type { Step } from '../../../types';
+import type { DraftStep } from '../../../types';
 import { parse, print } from '../../../test-util';
 
 import { collectLikeTerms as _collectLikeTerms } from '../collect-like-terms';
 
-const printSubsteps = (step: Step): string[] => {
+const printSubsteps = (step: DraftStep): string[] => {
   return [
     print(step.before),
     ...step.substeps.map((step) => print(step.after)),
   ];
 };
 
-const collectLikeTerms = (node: Semantic.types.Node): Step => {
+const collectLikeTerms = (node: Semantic.types.Node): DraftStep => {
   if (!Semantic.util.isNumeric(node)) {
     throw new Error('node is not a NumericNode');
   }

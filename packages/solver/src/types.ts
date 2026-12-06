@@ -87,6 +87,30 @@ export enum StepKind {
   ChainRule = 'chain-rule',
 }
 
+/**
+ * The `id` of a semantic node.
+ */
+export type NodeId = number;
+
+/**
+ * One pair in a step's `links`: a node that the step changed, and what it
+ * became.
+ *
+ * - `[before, after]`: `after` came from `before`.  When several pairs share a
+ *   node, they describe one change, e.g. `[y/3, 7y/3]` and `[2y, 7y/3]` for
+ *   collecting `y/3 + 2y`.  `[a, a]` means the node moved.
+ * - `[undefined, after]`: `after` is new.
+ * - `[before, undefined]`: `before` was removed.
+ *
+ * `before` is a node in the step's `before` tree, or the `value` of a 'do the
+ * same operation to both sides' step (in the step itself or in one of its
+ * substeps).  `after` is a node in the step's `after` tree.
+ */
+export type NodeLink =
+  | readonly [before: NodeId, after: NodeId]
+  | readonly [before: undefined, after: NodeId]
+  | readonly [before: NodeId, after: undefined];
+
 type StepType<
   TKind extends StepKind,
   TMessage extends string,
@@ -106,6 +130,14 @@ type StepType<
   readonly before: TNode;
   readonly after: TNode;
   readonly substeps: readonly Step<TNode>[];
+  /**
+   * The nodes this step changes, as pairs of node ids (see `NodeLink`).
+   * Nodes the step doesn't change keep their ids and aren't listed.  A parent
+   * step's links are its substeps' links composed, so they go straight from
+   * the parent's `before` to its `after`.  Use `groupLinks` to turn them into
+   * groups of matching nodes, e.g. to give each group its own colour.
+   */
+  readonly links: readonly NodeLink[];
   readonly section?: boolean;
 } & Options;
 
@@ -320,8 +352,24 @@ export type Problem =
   | SolveQuadraticEquation
   | SolveSystemOfEquations;
 
+/**
+ * A step as the solver builds it, before `finishStep` fills in its links.  A
+ * draft that sets `links` keeps them; one that leaves them out gets them
+ * worked out from its `before` and `after` (a leaf step) or from its
+ * substeps' links (a parent step).
+ */
+export type DraftStep<TNode extends Semantic.types.Node = Semantic.types.Node> =
+  Step<TNode> extends infer S
+    ? S extends Step<TNode>
+      ? Omit<S, 'links' | 'substeps'> & {
+          readonly links?: readonly NodeLink[];
+          readonly substeps: readonly DraftStep<TNode>[];
+        }
+      : never
+    : never;
+
 export type Transform = (
   node: Semantic.types.Node,
   path: readonly Semantic.types.Node[],
   simplify: Transform,
-) => Step | void;
+) => DraftStep | void;
