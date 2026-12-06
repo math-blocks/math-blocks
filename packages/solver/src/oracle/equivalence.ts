@@ -258,8 +258,8 @@ const sameDomain = (
     variable: string,
     env: ReadonlyMap<string, Rational>,
   ): P.Poly | 'nowhere' => {
-    const polys = P.undefinedAt(node, variable, env);
-    return polys.some(P.isZero) ? 'nowhere' : product(polys);
+    const poly = P.undefinedAt(node, variable, env);
+    return P.isZero(poly) ? 'nowhere' : P.squareFree(poly);
   };
   // With no variables, any name works: every polynomial is a constant.
   for (const variable of variables.length > 0 ? variables : ['x']) {
