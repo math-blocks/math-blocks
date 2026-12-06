@@ -56,7 +56,7 @@ const Tag = ({
           data-lit={lit || undefined}
         >
           <span className={pageStyles.visuallyHidden}>equation </span>
-          {number}
+          <span className={styles.digits}>{number}</span>
         </span>
       )}
     </span>
