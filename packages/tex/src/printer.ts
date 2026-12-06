@@ -138,6 +138,15 @@ const printTable = (
   return `\\left${left}\\begin{matrix}${body}\\end{matrix}\\right${right}`;
 };
 
+/**
+ * Whether a letter after `prev` needs a space before it.  A letter right after
+ * a command name would become part of the name, e.g. `\\gt` followed by `y`
+ * would be read as `\\gty`.  Callers pass the last child's TeX, not all of
+ * the row's so far, so that printing a row stays linear in its length.
+ */
+const needsSpace = (prev: string, next: string): boolean =>
+  /\\[a-zA-Z]+$/.test(prev) && /^[a-zA-Z]/.test(next);
+
 type Options = {
   // Use simple delimiters like (, ), [, ], {, }, etc.
   // This is primarily used it testing.
@@ -176,19 +185,36 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         return node.value;
       }
       case NodeType.Row: {
+        // Consecutive children with the same colour and cancel strike are
+        // printed as one group, e.g. `\\textcolor{red}{2x}` or `\\cancel{2}`.
+        type Run = { style: types.Style; tex: string; last: string };
+        const runs: Run[] = [];
+        for (const child of node.children) {
+          const run = runs[runs.length - 1];
+          const tex = _print(child);
+          if (
+            run &&
+            run.style.color === child.style.color &&
+            run.style.cancel === child.style.cancel
+          ) {
+            run.tex += (needsSpace(run.last, tex) ? ' ' : '') + tex;
+            run.last = tex;
+          } else {
+            runs.push({ style: child.style, tex, last: tex });
+          }
+        }
         let result = '';
         let prev = '';
-        for (const child of node.children) {
-          const str = _print(child);
-          // A letter right after a command name would become part of the
-          // name, e.g. `\gt` followed by `y` would be read as `\gty`.  Only
-          // the previous child's output is checked, so that this stays
-          // linear in the length of the row.
-          if (/\\[a-zA-Z]+$/.test(prev) && /^[a-zA-Z]/.test(str)) {
+        for (const { style, tex, last } of runs) {
+          let str = style.cancel !== undefined ? `\\cancel{${tex}}` : tex;
+          if (style.color) {
+            str = `\\textcolor{${style.color}}{${str}}`;
+          }
+          if (needsSpace(prev, str)) {
             result += ' ';
           }
           result += str;
-          prev = str;
+          prev = str === tex ? last : str;
         }
         return result;
       }

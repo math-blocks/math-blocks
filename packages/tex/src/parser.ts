@@ -1,3 +1,4 @@
+import { getId } from '@math-blocks/core';
 import { types, builders, isAccentType, AccentType } from '@math-blocks/editor';
 
 import { macros } from './macros';
@@ -197,6 +198,35 @@ class Parser {
     return char;
   }
 
+  /**
+   * Parses the colour argument of `\\textcolor` or `\\color`, e.g. `{red}`,
+   * or `[HTML]{FF0000}`, which gives `#FF0000`.
+   */
+  parseColor(): string {
+    let model = '';
+    if (this.peek() === '[') {
+      const end = this.input.indexOf(']', this.index);
+      if (end === -1) {
+        throw new Error('expected ]');
+      }
+      model = this.input.slice(this.index + 1, end).trim();
+      this.index = end + 1;
+    }
+    while (this.peek() === ' ') {
+      this.consume();
+    }
+    if (this.peek() !== '{') {
+      throw new Error('expected {');
+    }
+    const end = this.input.indexOf('}', this.index);
+    if (end === -1) {
+      throw new Error('expected }');
+    }
+    const color = this.input.slice(this.index + 1, end).trim();
+    this.index = end + 1;
+    return model === 'HTML' ? `#${color}` : color;
+  }
+
   /** Parses an environment's name, e.g. `matrix` or `align*`. */
   parseEnvironmentName(): string {
     const name = this.parseIdentifier();
@@ -256,6 +286,21 @@ class Parser {
           indexChildren ?? null,
           radicand.type === 'row' ? radicand.children : [radicand],
         );
+      }
+      case 'textcolor':
+      case 'color': {
+        // `\\textcolor{red}{x}`, or `\\color{red}{x}` as MathJax 2 and KaTeX
+        // write it.  `\\color{red}` without an argument after it colours the
+        // rest of its group and is handled by parseRow().
+        const color = this.parseColor();
+        const arg = this.parseNode();
+        return withStyle(arg, { color });
+      }
+      case 'cancel':
+      case 'bcancel':
+      case 'xcancel': {
+        const arg = this.parseNode();
+        return withStyle(arg, { cancel: getId() });
       }
       case 'mathbb': {
         // Double-struck letters, e.g. `\\mathbb{R}` for the reals.  A letter
@@ -628,6 +673,17 @@ class Parser {
   // TODO: ensure there are no unclosed braces
   // TODO: return the terminator that was used to end the row if there was one
   /**
+   * Whether the `\\color{…}` at the index is followed by a braced argument,
+   * as in `\\color{red}{x}`, rather than colouring the rest of its group.
+   */
+  hasColorArgument(): boolean {
+    const match = /^\s*(\[[^\]]*\])?\s*\{[^}]*\}\s*\{/.exec(
+      this.input.slice(this.index),
+    );
+    return match !== null;
+  }
+
+  /**
    * Makes a row of the nodes, or a fraction or binomial of them if there was
    * an infix `\\over` or `\\choose` among them, e.g. `{a \\over b}`.
    */
@@ -675,6 +731,14 @@ class Parser {
             const rightDelim = this.input[this.index];
             return [this.finishRow(nodes, over), rightDelim];
           }
+        } else if (name === 'color' && !this.hasColorArgument()) {
+          // `\\color{red}` colours the rest of its group.
+          const color = this.parseColor();
+          const rest = this.parseRow(terminators);
+          nodes.push(
+            ...rest[0].children.map((child) => withStyle(child, { color })),
+          );
+          return [this.finishRow(nodes, over), rest[1]];
         } else if (name === 'over' || name === 'choose') {
           over = { index: nodes.length, name };
           continue;
@@ -726,6 +790,22 @@ class Parser {
     return [this.finishRow(nodes, over), undefined];
   }
 }
+
+/**
+ * Adds to the style of a node, or of each node in a group, e.g. the `2x` in
+ * `\\textcolor{red}{2x}`.  An inner style wins, e.g. a colour set inside the
+ * group.
+ */
+const withStyle = (
+  node: types.CharNode,
+  style: types.Style,
+): types.CharNode => {
+  if (node.type === 'row') {
+    const children = node.children.map((child) => withStyle(child, style));
+    return children.length === 1 ? children[0] : builders.row(children);
+  }
+  return { ...node, style: { ...style, ...node.style } };
+};
 
 type Over = { readonly index: number; readonly name: 'over' | 'choose' };
 
