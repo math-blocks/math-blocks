@@ -20,6 +20,7 @@ import {
   EquationNumber,
   describeReplacement,
   describeStepOnSide,
+  substitutionEquations,
 } from './step-description';
 import styles from './solution.module.css';
 
@@ -321,8 +322,7 @@ const Step = ({
   // what it replaces underneath.
   const replacement =
     view.step.kind === Solver.StepKind.Substitute &&
-    view.inputs?.[0] != null &&
-    view.inputs[1] != null
+    substitutionEquations(view.inputs)
       ? describeReplacement(view.step, isActive ? view.colours : undefined)
       : null;
 

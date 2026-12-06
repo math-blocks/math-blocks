@@ -73,6 +73,19 @@ const evaluateAdditionText = (before: Semantic.types.Node): string => {
 };
 
 /**
+ * The numbered equations a 'substitute' step substitutes between, as
+ * `[into, from]`, when both have numbers. Its description then names them,
+ * e.g. "Substitute (3) into (2)", instead of saying what it replaces, and the
+ * view says what's replaced underneath. Null otherwise.
+ */
+export const substitutionEquations = (
+  inputs: readonly (number | null)[] = [],
+): readonly [into: number, from: number] | null => {
+  const [into, from] = inputs;
+  return into != null && from != null ? [into, from] : null;
+};
+
+/**
  * What a 'substitute' step replaces, e.g. "Replace x with 2 + y/3". The
  * variable that's replaced is linked to the expression that replaces it, so
  * both share the expression's colour.
@@ -235,8 +248,9 @@ export const describeStep = (
     case Solver.StepKind.Substitute: {
       // Between numbered equations, the step names them, and
       // `describeReplacement` says what's replaced.
-      const [into, from] = inputs;
-      if (into != null && from != null) {
+      const equations = substitutionEquations(inputs);
+      if (equations) {
+        const [into, from] = equations;
         return (
           <>
             Substitute <EquationNumber number={from} /> into{' '}
