@@ -332,8 +332,9 @@ class Parser {
         return chars.length === 1 ? chars[0] : builders.row(chars);
       }
       case 'operatorname': {
-        // A function name, e.g. `\\operatorname{rank}`.  A name that isn't in
-        // `macros` is kept as its letters.
+        // A function name, e.g. `\\operatorname{rank}`, is an operator name
+        // whether or not it's in `macros`.  Anything other than letters,
+        // such as `\\operatorname{f_1}`, is kept as it is.
         const arg = this.parseNode();
         const letters = arg.type === 'row' ? arg.children : [arg];
         const name = letters
