@@ -6,6 +6,9 @@ type Node = Semantic.types.Node;
 
 /**
  * The child nodes of `node`, in the order they're printed.
+ *
+ * TODO(#1227): list children with a helper from `@math-blocks/semantic`
+ * instead of treating any field with `type` and `id` as a node.
  */
 export const getChildren = (node: Node): readonly Node[] => {
   const children: Node[] = [];
