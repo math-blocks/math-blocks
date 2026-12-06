@@ -167,6 +167,14 @@ describe('HiddenMathml', () => {
       );
     });
 
+    test('spaces crossed out differently are separate', () => {
+      expect(mathml(parseTex('\\sin\\,\\cancel{\\,}x'))).toEqual(
+        '<mi>sin</mi><mo>\u2061</mo><mspace width="0.1667em"></mspace>' +
+          '<menclose notation="updiagonalstrike"><mspace width="0.1667em"></mspace></menclose>' +
+          '<mi>x</mi>',
+      );
+    });
+
     test('a crossed-out space is crossed out with what is next to it', () => {
       expect(mathml(parseTex('\\cancel{a\\,b}'))).toEqual(
         '<menclose notation="updiagonalstrike"><mi>a</mi><mspace width="0.1667em"></mspace><mi>b</mi></menclose>',
