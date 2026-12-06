@@ -119,6 +119,13 @@ describe('attached', () => {
     ]);
   });
 
+  // `multiply-fractions` rewrites `\frac{1}{6}x` to `\frac{1x}{6}` in one step,
+  // with no substeps, and `simplify-mul` then tidies `1x` to `x`. Attached,
+  // the tidy step has to become a substep of the `multiply-fractions` step,
+  // which then ends at `\frac{x}{6}`. A step's substeps go from its `before`
+  // to its `after`, so the original step becomes the first substep: that's
+  // why `multiply-fractions` appears twice, once for the whole step and once
+  // for the rewrite before the tidying.
   test('keeps a step without substeps as the first substep', () => {
     expect(
       stepsWith(
