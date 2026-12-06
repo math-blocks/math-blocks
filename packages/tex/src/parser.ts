@@ -224,6 +224,19 @@ class Parser {
         );
         return chars.length === 1 ? chars[0] : builders.row(chars);
       }
+      case 'operatorname': {
+        // A function name, e.g. `\\operatorname{rank}`.  A name that isn't in
+        // `macros` is kept as its letters.
+        const arg = this.parseNode();
+        const letters = arg.type === 'row' ? arg.children : [arg];
+        const name = letters
+          .map((node) => (node.type === 'char' ? node.value : ''))
+          .join('');
+        if (macros[name] === name) {
+          return builders.char(name);
+        }
+        return letters.length === 1 ? letters[0] : builders.row(letters);
+      }
       case 'not': {
         // A negated relation, e.g. `\\not\\ni` for ∌ or `\\not=` for ≠.
         const relation = this.parseNode();

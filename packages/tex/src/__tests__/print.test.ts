@@ -160,10 +160,18 @@ describe('print', () => {
     expect(output).toEqual('\\sin');
   });
 
-  test.each(['sinh', 'cosh', 'tanh', 'coth', 'sech', 'csch', 'arcsinh'])(
+  test.each(['sinh', 'cosh', 'tanh', 'coth'])(
     'prints the hyperbolic function %s as a command',
     (name) => {
       expect(print(parse(`\\${name} x`))).toEqual(`\\${name} x`);
+    },
+  );
+
+  // LaTeX has no `\sech`, `\csch` or `\arcsinh`.
+  test.each(['sech', 'csch', 'arcsinh'])(
+    'prints the hyperbolic function %s with \\operatorname',
+    (name) => {
+      expect(print(parse(`\\${name} x`))).toEqual(`\\operatorname{${name}}x`);
     },
   );
 
@@ -498,5 +506,69 @@ describe('chars with several names', () => {
 
     expect(tex).toBe('A\\not\\ni x');
     expect(strip(parse(tex))).toEqual(strip(node));
+  });
+});
+
+describe('function names', () => {
+  test.each(['sin', 'arctan', 'sinh', 'gcd', 'det', 'max', 'ln'])(
+    '%s has a command',
+    (name) => {
+      const node = builders.row([builders.char(name)]);
+      const tex = print(node);
+
+      expect(tex).toBe(`\\${name}`);
+      expect(strip(parse(tex))).toEqual(strip(node));
+    },
+  );
+
+  test.each([
+    'span',
+    'rank',
+    'null',
+    'adj',
+    'proj',
+    'lcm',
+    'arccot',
+    'arcsec',
+    'arccsc',
+    'sech',
+    'csch',
+    'arcsinh',
+    'arccosh',
+    'arctanh',
+    'arccoth',
+    'arcsech',
+    'arccsch',
+  ])(
+    "%s isn't a standard command, so it prints with \\operatorname",
+    (name) => {
+      const node = builders.row([builders.char(name)]);
+      const tex = print(node);
+
+      expect(tex).toBe(`\\operatorname{${name}}`);
+      expect(strip(parse(tex))).toEqual(strip(node));
+    },
+  );
+
+  test('a letter after \\operatorname needs no space', () => {
+    const node = builders.row([builders.char('rank'), builders.char('A')]);
+
+    expect(print(node)).toBe('\\operatorname{rank}A');
+  });
+
+  test('\\operatorname with a name that has no macro gives its letters', () => {
+    const node = parse('\\operatorname{foo}');
+
+    expect(strip(node)).toEqual(
+      strip(
+        builders.row([
+          builders.row([
+            builders.char('f'),
+            builders.char('o'),
+            builders.char('o'),
+          ]),
+        ]),
+      ),
+    );
   });
 });

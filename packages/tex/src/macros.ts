@@ -123,7 +123,7 @@ export const macros: Record<string, string> = {
 
   // hyperbolic functions
   // `\sech`, `\csch` and the inverses aren't in standard LaTeX, but they're
-  // common.
+  // common.  `Tex.print` prints them with `\operatorname`.
   sinh: 'sinh',
   cosh: 'cosh',
   tanh: 'tanh',

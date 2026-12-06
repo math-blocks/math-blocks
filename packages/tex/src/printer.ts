@@ -40,6 +40,50 @@ const PRINT_AS: Record<string, string> = {
   '\u2124': '\\mathbb{Z}',
 };
 
+// The function names that LaTeX (with amsmath) has a command for.  Other names
+// in `macros`, such as `rank` and `sech`, are printed with `\\operatorname`.
+const STANDARD_FUNCTIONS = new Set([
+  'arccos',
+  'arcsin',
+  'arctan',
+  'arg',
+  'cos',
+  'cosh',
+  'cot',
+  'coth',
+  'csc',
+  'deg',
+  'det',
+  'dim',
+  'exp',
+  'gcd',
+  'hom',
+  'inf',
+  'ker',
+  'lg',
+  'lim',
+  'liminf',
+  'limsup',
+  'ln',
+  'log',
+  'max',
+  'min',
+  'mod',
+  'Pr',
+  'sec',
+  'sin',
+  'sinh',
+  'sup',
+  'tan',
+  'tanh',
+]);
+
+for (const [name, value] of Object.entries(macros)) {
+  if (name === value && !STANDARD_FUNCTIONS.has(name)) {
+    PRINT_AS[value] = `\\operatorname{${name}}`;
+  }
+}
+
 // Maps each char to the name of the command that prints it.  When a char has
 // several names in `macros`, the last one wins.
 const invertedMacros: Record<string, string> = {};
