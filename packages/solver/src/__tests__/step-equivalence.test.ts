@@ -135,7 +135,11 @@ const check = (step: Step): Verdict => {
   return 'unchecked';
 };
 
-test('every step keeps the meaning of what it rewrites', () => {
+// Checking every step of a few hundred problems takes about 2 s, and more
+// under coverage on CI, which is past Vitest's 5 s default.
+const timeout = 60_000;
+
+test('every step keeps the meaning of what it rewrites', { timeout }, () => {
   const wrong = new Map<string, string[]>();
   const ran = new Set<string>();
   const unexpectedErrors: string[] = [];
