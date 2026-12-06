@@ -3,7 +3,7 @@ import Fraction from 'fraction.js';
 import type { OneOrMore } from '@math-blocks/core';
 import { builders, types, util } from '@math-blocks/semantic';
 
-import { cloneNode, getNodes } from '../node-utils';
+import { cloneNode } from '../node-utils';
 import { StepKind, DraftStep, NumberOfSolutions, NodeLink } from '../types';
 
 import { divByCoeff } from './transforms/div-both-sides';
@@ -377,22 +377,18 @@ const moveTerm = (
     rightIndex = rightTerms.length - 1;
   }
 
-  const newTerm =
-    leftTerm.type === 'Neg' ? leftTerm.arg : builders.neg(leftTerm, true);
-
-  // Each side gets its own copy of the term, so that no two nodes in the
-  // result share an id.
-  const value = newTerm.type === 'Neg' ? newTerm.arg : newTerm;
+  // The note's value is a fresh copy of the term being added or subtracted,
+  // and each side gets its own copy of that, so only the new terms are
+  // linked to the note, not the term already in the equation.
+  const value = cloneNode(
+    leftTerm.type === 'Neg' ? leftTerm.arg : leftTerm,
+    [],
+  );
+  const newTerm = leftTerm.type === 'Neg' ? value : builders.neg(value, true);
   const links: NodeLink[] = [];
-  const beforeIds = new Set(getNodes(node).map((n) => n.id));
   const copyTerm = (): types.Node => {
-    const copy = cloneNode(newTerm, links, (original) =>
-      beforeIds.has(original.id),
-    );
-    if (!beforeIds.has(newTerm.id)) {
-      // The term is the value wrapped in a new negation.
-      links.push([value.id, copy.id]);
-    }
+    const copy = cloneNode(newTerm, []);
+    links.push([value.id, copy.id]);
     return copy;
   };
   const newLeftTerms = insert(leftTerms, leftIndex + 1, copyTerm());

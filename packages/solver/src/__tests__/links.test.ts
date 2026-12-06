@@ -269,8 +269,9 @@ describe('links in solutions', () => {
 
     expect(printLinks(step)).toMatchInlineSnapshot(`
       [
-        "6, 10, 2 -> 2",
+        "10, 6, 2 -> 2",
         "2 -> -",
+        "6 -> -",
       ]
     `);
   });
@@ -321,7 +322,20 @@ describe('links in solutions', () => {
     expect(print(addToBothSides.after)).toMatchInlineSnapshot(`"2x+6-6=10-6"`);
     expect(printLinks(addToBothSides)).toMatchInlineSnapshot(`
       [
-        "6 -> -6, 6, -6, 6",
+        "6 -> -6, -6",
+      ]
+    `);
+  });
+
+  it('links only the added terms, not the term already in the equation', () => {
+    const relation = parse('3x-y=6') as Semantic.types.NumericRelation;
+    const step = solveLinear(relation, builders.identifier('x'))!;
+    const addToBothSides = step.substeps[0].substeps[0];
+
+    expect(print(addToBothSides.after)).toMatchInlineSnapshot(`"3x-y+y=6+y"`);
+    expect(printLinks(addToBothSides)).toMatchInlineSnapshot(`
+      [
+        "y -> y, y",
       ]
     `);
   });
