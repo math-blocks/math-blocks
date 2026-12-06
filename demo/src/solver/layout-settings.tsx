@@ -67,6 +67,7 @@ const LayoutSettingsPanel = ({
             { value: 'none', label: 'None' },
             { value: 'leaders', label: 'Leaders' },
             { value: 'rules', label: 'Rules' },
+            { value: 'indent', label: 'Indent math' },
           ]}
         />
         <Segmented

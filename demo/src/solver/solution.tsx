@@ -21,17 +21,18 @@ export type LayoutSettings = {
   // Nested: each level of expanded steps is indented and a shade darker.
   readonly bands: 'flat' | 'nested';
   // What links a line to its note.
-  readonly separators: 'divider' | 'none' | 'leaders' | 'rules';
+  // Indent: the math moves right with each level, like the notes do.
+  readonly separators: 'divider' | 'none' | 'leaders' | 'rules' | 'indent';
   // What an expanded step's first row shows when it starts from the line
   // just above it.
   readonly repeat: 'none' | 'recalled' | 'full';
 };
 
 export const defaultLayoutSettings: LayoutSettings = {
-  columns: 'wide',
-  bands: 'flat',
-  separators: 'divider',
-  repeat: 'none',
+  columns: 'compact',
+  bands: 'nested',
+  separators: 'none',
+  repeat: 'recalled',
 };
 
 const SettingsContext = React.createContext(defaultLayoutSettings);
@@ -77,6 +78,8 @@ type RowProps = {
   // above, so an expression on its own isn't written as `= …`.
   readonly first?: boolean;
   readonly note?: React.ReactNode;
+  // How deeply nested the line's step is, for indenting the math.
+  readonly depth?: number;
 };
 
 /**
@@ -89,6 +92,7 @@ const Line = ({
   recalled = false,
   first = false,
   note,
+  depth = 0,
 }: RowProps): React.ReactElement => {
   const rows = node.type === 'Sequence' ? [...node.args] : [node];
 
@@ -128,6 +132,7 @@ const Line = ({
             className={classNames(styles.row, recalled && styles.recalled)}
             data-testid="solution-line"
             data-recalled={recalled || undefined}
+            style={{ '--depth': depth } as React.CSSProperties}
           >
             {cells}
             <div className={styles.note}>{index === 0 && note}</div>
@@ -213,11 +218,11 @@ const Step = ({
   if (!isExpanded) {
     return recall ? (
       <>
-        <Line node={view.before} recalled note={note} />
-        <Line node={view.after} />
+        <Line node={view.before} recalled note={note} depth={depth} />
+        <Line node={view.after} depth={depth} />
       </>
     ) : (
-      <Line node={view.after} note={note} />
+      <Line node={view.after} note={note} depth={depth} />
     );
   }
 
@@ -225,9 +230,9 @@ const Step = ({
   return (
     <div className={styles.band} data-depth={depth}>
       {recall || repeat === 'recalled' ? (
-        <Line node={view.before} recalled note={note} />
+        <Line node={view.before} recalled note={note} depth={depth} />
       ) : repeat === 'full' ? (
-        <Line node={view.before} note={note} />
+        <Line node={view.before} note={note} depth={depth} />
       ) : (
         <div className={classNames(styles.row, styles.header)}>
           <div className={styles.note}>{note}</div>

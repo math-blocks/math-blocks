@@ -227,3 +227,17 @@
   background: var(--chip);
   border-radius: 8px;
 }
+
+/* Indent math: each line moves right by its step's depth, by as much as its
+   note is indented. Lines still line up on their relation symbols within a
+   level. The right side's margin widens its column, so the math never runs
+   into the notes. */
+.solution[data-separators='indent'] .row > .left,
+.solution[data-separators='indent'] .row > .relation {
+  position: relative;
+  left: calc(var(--depth) * 16px);
+}
+
+.solution[data-separators='indent'] .row > .right {
+  margin-left: calc(var(--depth) * 16px);
+}
