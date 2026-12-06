@@ -22,7 +22,7 @@ export const EquationNumber = ({
 }): React.ReactElement => (
   <span className={styles.equationNumber} data-testid="equation-number">
     <span className={pageStyles.visuallyHidden}>equation </span>
-    {number}
+    <span className={styles.digits}>{number}</span>
   </span>
 );
 

@@ -377,6 +377,22 @@
   font-size: 13px;
 }
 
+/* The digits are centred on their own height, from the baseline to the top
+   of the figures, rather than on the font's line box, whose space above the
+   figures is taller than the space below them. */
+.digits {
+  display: block;
+  text-box: trim-both cap alphabetic;
+}
+
+/* Without text-box, nudge the digits down by about half that difference. */
+@supports not (text-box: trim-both cap alphabetic) {
+  .digits {
+    position: relative;
+    top: 0.1em;
+  }
+}
+
 /* In a note or section header, the circle sits on the text's baseline. */
 .equationNumber {
   min-width: 19px;
