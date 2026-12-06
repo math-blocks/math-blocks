@@ -255,7 +255,6 @@ const SolverPage: React.FunctionComponent = () => {
               />
             </section>
           )}
-
         </DemoContent>
       </DemoPage>
     </FontDataContext.Provider>
