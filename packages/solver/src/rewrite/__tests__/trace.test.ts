@@ -36,6 +36,7 @@ const step = (before: Node, after: Node): DraftStep => ({
 // Wraps an existing transform as a rule.
 const dropAddIdentityRule: Rule = {
   id: 'drop-add-identity',
+  purpose: 'transform',
   *apply(node) {
     const result = dropAddIdentity(node);
     if (result) {
@@ -47,6 +48,7 @@ const dropAddIdentityRule: Rule = {
 // A rule that can rewrite any node to 1 or to 2, preferring 1.
 const oneOrTwo: Rule = {
   id: 'one-or-two',
+  purpose: 'transform',
   *apply(node) {
     yield step(node, Semantic.builders.number('1'));
     yield step(node, Semantic.builders.number('2'));
@@ -55,6 +57,7 @@ const oneOrTwo: Rule = {
 
 const failing: Rule = {
   id: 'failing',
+  purpose: 'transform',
   *apply() {
     // never applies
   },
@@ -137,6 +140,7 @@ describe('fromRule', () => {
     const seen: Context[] = [];
     const rule: Rule = {
       id: 'spy',
+      purpose: 'transform',
       *apply(node, context) {
         seen.push(context);
         yield step(node, node);
@@ -174,6 +178,7 @@ describe('fromRule', () => {
     let produced = 0;
     const rule: Rule = {
       id: 'counting',
+      purpose: 'transform',
       *apply(node) {
         for (;;) {
           produced++;

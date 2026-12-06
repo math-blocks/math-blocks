@@ -29,6 +29,7 @@ const ruleStrategy = (
 ): Strategy => {
   const rule: Rule = {
     id,
+    purpose: 'transform',
     *apply(node, context) {
       for (const after of rewrite(node, context)) {
         yield step(node, after);
