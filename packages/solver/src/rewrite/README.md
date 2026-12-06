@@ -127,9 +127,9 @@ The depth still grows with how deeply strategies and traversals nest, which
 is bounded by the strategy and the expression, not by the derivation's
 length. The tests take 10,000-step derivations to check this. Traversals
 recurse once per level of the expression, so a deeply nested expression can
-still overflow: `simplify` handles `2(2(…(x + 1)))` about 1,350 levels deep
-in Chrome and Node, but only about 850 in SpiderMonkey. A test checks 500
-levels.
+still overflow: `simplify` handles `2(2(…(x + 1)))` about 1,000 to 1,350
+levels deep in Chrome and Node (more once the JIT has compiled the solver),
+but only about 850 in SpiderMonkey. A test checks 500 levels.
 
 ### Budget
 
