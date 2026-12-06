@@ -190,6 +190,15 @@ describe('checkStep', () => {
       });
     });
 
+    it('returns unknown when the solver gives up on an equation', () => {
+      const input = '(((x+1)^2(x+1))^2(x+1))^2 = 0';
+
+      expect(check(input, 'x = -1')).toEqual({
+        status: 'unknown',
+        reason: 'the solver gave up: the problem needs too many nodes',
+      });
+    });
+
     it('returns unknown for cubic equations', () => {
       expect(statusOf('x^3 = 8', 'x = 2')).toBe('unknown');
     });
