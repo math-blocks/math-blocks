@@ -33,7 +33,7 @@ const cancelGroups = (node: types.CharRow): string[] => {
     if (n.type === 'char' && n.style.cancel !== undefined) {
       groups.set(n.style.cancel, (groups.get(n.style.cancel) ?? '') + n.value);
     }
-    if (n.type !== 'char') {
+    if (n.type !== 'char' && n.type !== 'operatorName') {
       for (const child of n.children) {
         if (child) {
           visit(child);
