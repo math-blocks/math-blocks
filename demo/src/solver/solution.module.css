@@ -1,21 +1,36 @@
+/* The solution's width, which decides whether notes go beside the lines or
+   above them. */
+.container {
+  container-type: inline-size;
+}
+
 /*
- * The All steps view: each line of the solution is a grid row with the left
- * side, the relation symbol, the right side and a margin note. The left side
- * is right-aligned and the right side left-aligned, so every line lines up
- * on its relation symbol.
+ * The All steps view: each line of the solution is a grid row with its math
+ * and a margin note. The math is one SVG per line, so that both sides of an
+ * equation share a baseline. The line between the first two columns is the
+ * axis that every line's relation symbol sits on: the SVG starts in the
+ * second column and is pulled left across the axis by the width of the part
+ * before its symbol, and a spacer that wide in the first column makes room
+ * for it (see LineMath in solution.tsx).
+ *
+ * The notes take 60% of the width and the math the other 40%. The second
+ * column is only as wide as the widest right side, so the math sits next to
+ * the notes. A line too wide for its 40% takes room from the notes, down to
+ * 280px.
  */
 .solution {
   display: grid;
   grid-template-columns:
-    minmax(max-content, 1fr) 44px minmax(max-content, 1fr)
-    minmax(280px, 42%);
-  overflow-x: auto;
+    minmax(max-content, 1fr) max-content
+    minmax(280px, 60%);
 }
 
-/* Rows, and the bands around expanded steps, share the solution's columns,
-   so that lines line up however wide each side is. */
+/* Rows, the bands around expanded steps, groups of rows and sections share
+   the solution's columns, so that lines line up however wide each side is. */
 .row,
-.band {
+.band,
+.group,
+.section {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: subgrid;
@@ -26,23 +41,21 @@
   min-height: 58px;
 }
 
-.left {
+/* Room above and below the math. A line without tall parts, such as
+   fractions, is shorter than the row's min-height even with it, so only tall
+   lines grow. */
+.before {
+  grid-column: 1;
   justify-self: end;
+  padding-block: 12px;
 }
 
-.relation {
-  justify-self: center;
-}
-
-.right {
+.math {
+  grid-column: 2;
   justify-self: start;
-}
-
-.left,
-.relation,
-.right {
   display: flex;
   align-items: center;
+  padding-block: 12px;
 }
 
 /* A line recalled from further up: smaller and grey. */
@@ -51,21 +64,15 @@
   color: var(--muted);
 }
 
-/* An expanded step without a recalled line puts its note on a slim line of
-   its own. */
-.header {
-  min-height: 40px;
-}
-
-.header > .note {
-  grid-column: 4;
+/* The focused step's own line is as dark as its substeps, even though it's
+   a recalled line. */
+.recalled.focused {
+  color: var(--text);
 }
 
 .note {
   align-self: stretch;
-  border-left: 1px solid var(--border);
-  padding: 8px 0 8px 24px;
-  margin-left: 16px;
+  padding: 8px 12px 8px 32px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -98,18 +105,23 @@
   vertical-align: middle;
 }
 
+/* The button that shows a step's substeps sits at the end of its note, so
+   every step's button lines up in one column. */
+.expandSlot {
+  margin-left: auto;
+}
+
 .expand {
+  width: 26px;
   height: 26px;
-  padding: 0 9px 0 5px;
+  padding: 0;
   border-radius: 7px;
   border: 1px solid var(--field);
   background: var(--surface);
   color: var(--text);
-  font-size: 12.5px;
-  font-weight: 500;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  justify-content: center;
   cursor: pointer;
 }
 
@@ -126,19 +138,101 @@
   transform: rotate(90deg);
 }
 
-/* The substeps of an expanded step, on a tinted band. */
+/* The substeps of an expanded step, on a band a shade darker (light) or
+   lighter (dark) than the step's own line at each level. The bands are
+   square and span the whole solution, so every level has the same edges. */
 .band {
-  border-radius: 12px;
-  background: var(--band);
-  margin: 4px -12px;
-  padding: 0 12px;
+  background: var(--band-1);
+}
+
+.band .band {
+  background: var(--band-2);
+}
+
+.band .band .band {
+  background: var(--band-3);
+}
+
+.band .band .band .band {
+  background: var(--band-4);
+}
+
+/* A hairline between steps, and none between the rows of one step. The
+   hairline is a tint of the text colour, so it shows on every shade. */
+.row:not(:first-child, .divider + .row),
+.band,
+.group:not(:first-child, .divider + .group) {
+  border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.group > .row + .row {
+  border-top: 0;
+}
+
+/* The step under the pointer is highlighted with its note: all of its rows,
+   such as its recalled line and the line it makes, or a system's equations. */
+.row:not(.group .row):hover,
+.group:not(.group .group):hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
 }
 
 .divider {
   grid-column: 1 / -1;
   height: 1px;
   background: var(--divider);
-  margin: 6px 0;
+}
+
+/* A system's solution is split into sections, one for each equation it
+   works on, and one for substituting back. Each has a coloured rail down its
+   left edge and a header that says what it sets out to do. */
+.section {
+  --rail: color-mix(in srgb, var(--accent) 80%, transparent);
+  position: relative;
+  margin-top: 12px;
+}
+
+.section[data-kind='equation-2'] {
+  --rail: color-mix(in srgb, #d08a2c 85%, transparent);
+}
+
+.section[data-kind='equation-3'] {
+  --rail: color-mix(in srgb, #9b6fd6 85%, transparent);
+}
+
+.section[data-kind='substitute-back'] {
+  --rail: color-mix(in srgb, var(--success) 85%, transparent);
+}
+
+.section::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--rail);
+}
+
+.sectionHeader {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0 8px 16px;
+}
+
+/* What the section sets out to do, e.g. "Solve 3x − y = 6 for x". */
+.sectionGoal {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sectionMath {
+  display: inline-flex;
+  vertical-align: middle;
+  font-weight: 400;
 }
 
 .answer {
@@ -159,4 +253,48 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--success);
+}
+
+/* Focus: lines outside the deepest expanded step are greyed out, and come
+   back partway under the pointer, so they can still be read and clicked. */
+.row,
+.answer {
+  transition: opacity 150ms ease;
+}
+
+.dimmed {
+  opacity: 0.35;
+}
+
+.dimmed:hover {
+  opacity: 0.7;
+}
+
+/* On a narrow panel, each note goes above its line, across the whole width,
+   so the lines get all of it. */
+@container (max-width: 640px) {
+  .solution {
+    grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1fr);
+  }
+
+  .note {
+    grid-column: 1 / -1;
+    order: -1;
+    padding: 12px 0 0;
+    /* The note wraps to the lines' width instead of widening the columns. */
+    contain: inline-size;
+  }
+
+  /* Clear of a section's rail. */
+  .section .note {
+    padding-left: 16px;
+  }
+
+  .note:empty {
+    display: none;
+  }
+
+  .row:has(> .note:not(:empty)) {
+    row-gap: 4px;
+  }
 }

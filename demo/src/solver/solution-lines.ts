@@ -119,10 +119,55 @@ export const buildSolution = (
   return { given, steps: buildSteps(steps, given, '') };
 };
 
-/** The numbers of every step that has substeps, for Expand all. */
-export const expandableNums = (steps: readonly StepView[]): string[] =>
-  steps.flatMap((view) =>
-    view.substeps.length > 0
-      ? [view.num, ...expandableNums(view.substeps)]
-      : [],
-  );
+/**
+ * Expands or collapses the step `num`. Only one step is open at each level,
+ * so expanding a step collapses any other step at its level, along with that
+ * step's substeps. Collapsing a step also collapses its substeps.
+ */
+export const toggleStep = (
+  expanded: ReadonlySet<string>,
+  num: string,
+): ReadonlySet<string> => {
+  const next = new Set(expanded);
+  if (next.delete(num)) {
+    // Its substeps close with it, so it opens fresh next time.
+    for (const other of expanded) {
+      if (other.startsWith(`${num}.`)) {
+        next.delete(other);
+      }
+    }
+    return next;
+  }
+  const parts = num.split('.');
+  const level = parts.length - 1;
+  const parent = parts.slice(0, level).join('.');
+  for (const other of expanded) {
+    const otherParts = other.split('.');
+    const sameParent =
+      otherParts.length > level &&
+      otherParts.slice(0, level).join('.') === parent;
+    if (sameParent && otherParts[level] !== parts[level]) {
+      next.delete(other);
+    }
+  }
+  next.add(num);
+  return next;
+};
+
+/**
+ * The deepest expanded step that's showing, i.e. whose parents are all
+ * expanded too, or null when none is.
+ */
+export const focusedStep = (expanded: ReadonlySet<string>): string | null => {
+  let focus: string | null = null;
+  for (const num of expanded) {
+    const parts = num.split('.');
+    const showing = parts
+      .slice(1)
+      .every((_, i) => expanded.has(parts.slice(0, i + 1).join('.')));
+    if (showing && (!focus || parts.length > focus.split('.').length)) {
+      focus = num;
+    }
+  }
+  return focus;
+};
