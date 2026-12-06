@@ -185,6 +185,11 @@ test('every step keeps the meaning of what it rewrites', () => {
   const newlyWrong = [...wrong.entries()]
     .filter(([label]) => !KNOWN_WRONG.has(label))
     .map(([label, details]) => `${label}\n${details.join('\n')}`);
+  // Most steps can be checked.  If far fewer are, the oracle or the corpus
+  // has broken, and the test would otherwise pass without checking much.
+  expect(checked).toBeGreaterThan(
+    5 * [...unchecked.values()].reduce((a, b) => a + b, 0),
+  );
   expect(newlyWrong).toEqual([]);
   expect(unexpectedErrors).toEqual([]);
 
