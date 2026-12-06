@@ -348,10 +348,15 @@ export const toRationalFunction = (
 };
 
 /**
- * The polynomials in `variable` whose real roots are the points where `node`
- * is undefined, with every other variable given a value: the numerator of
- * each divisor, and of each base raised to a negative power.  A zero
- * polynomial means `node` is undefined everywhere.
+ * A polynomial in `variable` whose real roots are exactly the points where
+ * `node` is undefined, with every other variable given a value.  It's the
+ * product of the numerator of each divisor, and of each base raised to a
+ * negative power: `node` is undefined exactly where one of those is zero.
+ * The zero polynomial means `node` is undefined everywhere, and a nonzero
+ * constant means it's defined everywhere.
+ *
+ * Callers only need the roots, not which division each came from, so one
+ * polynomial is enough.  It isn't square-free: `\frac{1}{x^2}` gives `x^2`.
  *
  * Unlike `toRationalFunction` on the whole of `node`, it only converts
  * divisors and the bases of negative powers to polynomials, so a large
@@ -360,7 +365,8 @@ export const toRationalFunction = (
  * @param node The expression to check.
  * @param variable The variable to find the undefined points of.
  * @param env A value for every other variable in `node`.
- * @returns The polynomials, with repeats.
+ * @returns The polynomial, e.g. `x^2 - 5x` (as `[0, -5, 1]`) for
+ *   `\frac{1}{x} + \frac{1}{x - 5}`.
  * @throws UnsupportedError for nodes it can't handle: the ones that
  *   `toRationalFunction` can't, and powers whose exponent isn't a constant
  *   integer.
@@ -369,7 +375,7 @@ export const undefinedAt = (
   node: Semantic.types.Node,
   variable: string,
   env: ReadonlyMap<string, Rational>,
-): Poly[] => {
+): Poly => {
   const walk = (n: Semantic.types.Node): Poly[] => {
     switch (n.type) {
       case 'Number':
@@ -408,5 +414,5 @@ export const undefinedAt = (
         throw new UnsupportedError(n);
     }
   };
-  return walk(node);
+  return walk(node).reduce(mul, constant(Rational.ONE));
 };
