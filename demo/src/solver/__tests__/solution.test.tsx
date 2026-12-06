@@ -126,10 +126,12 @@ describe('SolutionSteps', () => {
     render(<SystemSolution />);
 
     const sections = screen.getAllByTestId('solution-section');
-    expect(sections.map((section) => section.dataset.kind)).toEqual([
-      'equation-1',
-      'equation-2',
-      'substitute-back',
+    expect(
+      sections.map(({ dataset }) => [dataset.kind, dataset.colour]),
+    ).toEqual([
+      ['solve-for', '1'],
+      ['solve-for', '2'],
+      ['substitute-back', 'back'],
     ]);
     // The math's text comes from the MathML that's read to screen readers.
     const goal = (section: HTMLElement): string | null =>
@@ -138,6 +140,38 @@ describe('SolutionSteps', () => {
     expect(goal(sections[0])).toBe('Solve 3x−y=6 for x');
     expect(goal(sections[1])).toBe('Solve x+2y=−1 for y');
     expect(goal(sections[2])).toBe('Substitute y back into x=2+y3');
+  });
+
+  test("a quadratic's steps are split into factoring, splitting into cases and solving each case", () => {
+    const given = Editor.parse(Tex.parse('x^2 + 5x + 6 = 0'));
+    const result = Solver.solveProblem({
+      type: 'SolveQuadraticEquation',
+      relation: given as Semantic.types.NumericRelation,
+      variable: Semantic.builders.identifier('x'),
+    });
+    if (!result) {
+      throw new Error('no solution');
+    }
+    render(
+      <FontDataContext.Provider value={fontData}>
+        <SolutionSteps
+          solution={buildSolution(given, result.steps)}
+          answer={Editor.print(result.answer)}
+          expanded={new Set()}
+          onToggle={() => {}}
+        />
+      </FontDataContext.Provider>,
+    );
+
+    const goals = screen
+      .getAllByTestId('section-goal')
+      .map((goal) => goal.textContent);
+    expect(goals).toEqual([
+      'Factor x2+5x+6',
+      'Split (x+2)(x+3)=0 into cases',
+      'Solve x+2=0 for x',
+      'Solve x+3=0 for x',
+    ]);
   });
 
   test("a section's first step doesn't repeat the line its header shows", () => {

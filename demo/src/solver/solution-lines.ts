@@ -28,6 +28,9 @@ export type StepView = {
   // the terms its description names (see `linkColours`).
   readonly colours: LinkColours;
   readonly substeps: readonly StepView[];
+  // Set when the step starts a new part of the solution, e.g. one equation
+  // of a system. It says what that part sets out to do.
+  readonly section?: Solver.Section;
 };
 
 /** A colour for each node id, as a CSS color. */
@@ -131,8 +134,12 @@ const buildSteps = (
 ): StepView[] => {
   const views: StepView[] = [];
   let current = start;
+  // The section of a step that's skipped below, which the next step shown
+  // starts instead.
+  let section: Solver.Section | undefined;
 
   for (const step of steps) {
+    section = step.section ?? section;
     // A section starts from a line of its own, e.g. one equation of a
     // system, instead of changing part of the line above it.
     const ownLines = step.section != null && isLine(step.before);
@@ -160,7 +167,9 @@ const buildSteps = (
       after,
       colours: linkColours(shown),
       substeps: buildSteps(shown.substeps, before, num),
+      ...(section && { section }),
     });
+    section = undefined;
   }
 
   return views;

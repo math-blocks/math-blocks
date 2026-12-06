@@ -189,8 +189,8 @@
   background: var(--divider);
 }
 
-/* A system's solution is split into sections, one for each equation it
-   works on, and one for substituting back. Each has a coloured rail down its
+/* A solution can be split into sections, e.g. a system's, one for each
+   equation it works on, and one for substituting back. Each has a coloured rail down its
    left edge and a header that says what it sets out to do. */
 .section {
   --rail: color-mix(in srgb, var(--accent) 80%, transparent);
@@ -198,15 +198,15 @@
   margin-top: 12px;
 }
 
-.section[data-kind='equation-2'] {
+.section[data-colour='2'] {
   --rail: color-mix(in srgb, #d08a2c 85%, transparent);
 }
 
-.section[data-kind='equation-3'] {
+.section[data-colour='3'] {
   --rail: color-mix(in srgb, #9b6fd6 85%, transparent);
 }
 
-.section[data-kind='substitute-back'] {
+.section[data-colour='back'] {
   --rail: color-mix(in srgb, var(--success) 85%, transparent);
 }
 
