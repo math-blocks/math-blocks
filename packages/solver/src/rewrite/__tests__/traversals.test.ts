@@ -191,7 +191,16 @@ describe('bottomup', () => {
   });
 
   test('fails if the strategy fails at any node', () => {
-    expect(run(bottomup(evalAdd), parse('1+2'))).toBeUndefined();
+    // evalAdd would add up 1+2, but it fails at the leaves 1 and 2, which
+    // aren't sums. bottomup visits them first, so it fails before reaching
+    // the sum.
+    const visits: Visit[] = [];
+    const strategy = bottomup(spy(visits, evalAdd));
+
+    expect(run(strategy, parse('1+2'))).toBeUndefined();
+    expect(visits.map((v) => v.node)).toEqual(['1']);
+    // With tryS, the leaves are left alone and the sum is added up.
+    expect(resultOf(bottomup(tryS(evalAdd)), '1+2')).toEqual('3');
   });
 
   test('with guard(isNumeric), skips non-numeric nodes but visits inside them', () => {
