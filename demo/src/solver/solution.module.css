@@ -336,12 +336,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 0 6px 16px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
+  padding: 8px 0 8px 16px;
 }
 
 .sectionTag {
@@ -349,12 +344,21 @@
   border-radius: 6px;
   background: var(--rail);
   color: var(--surface);
-  letter-spacing: 0.02em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* What the section sets out to do, e.g. "Solve 3x − y = 6 for x". */
+.sectionGoal {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
 }
 
 .sectionMath {
   display: inline-flex;
-  text-transform: none;
-  letter-spacing: 0;
+  vertical-align: middle;
   font-weight: 400;
 }

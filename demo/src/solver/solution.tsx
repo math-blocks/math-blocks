@@ -353,7 +353,27 @@ const Steps = ({
   </>
 );
 
-const ordinal = ['First', 'Second', 'Third', 'Fourth'];
+// The variable a section solves for: the left side of its last line, when
+// that's a variable on its own, e.g. `x` in `x = 2 + y/3`.
+const solvedVariable = (
+  group: readonly StepView[],
+): Semantic.types.Identifier | null => {
+  const last = group[group.length - 1].after;
+  if (last.type === 'Equals' && last.args[0].type === 'Identifier') {
+    return last.args[0];
+  }
+  return null;
+};
+
+const InlineMath = ({
+  node,
+}: {
+  readonly node: Semantic.types.Node;
+}): React.ReactElement => (
+  <span className={styles.sectionMath}>
+    <MathRenderer row={Editor.print(node)} fontSize={16} />
+  </span>
+);
 
 /**
  * A system's top-level steps, split into sections wherever a step starts
@@ -386,16 +406,31 @@ const Sections = ({
   });
   return (
     <>
-      {groups.map((group) => {
+      {groups.map((group, index) => {
         const start = group[0].before;
         const eq = equations.indexOf(printLine(start));
         const tag = eq >= 0 ? `E${eq + 1}` : 'Back';
-        const title =
-          eq < 0
-            ? 'Substitute back'
-            : eq < ordinal.length
-              ? `${ordinal[eq]} equation`
-              : `Equation ${eq + 1}`;
+        const solved = solvedVariable(group);
+        const substituted =
+          index > 0 ? solvedVariable(groups[index - 1]) : null;
+        // What the section sets out to do, e.g. "Solve 3x − y = 6 for x",
+        // or "Substitute y back into x = 2 + y/3".
+        const goal =
+          eq < 0 && substituted ? (
+            <>
+              Substitute <InlineMath node={substituted} /> back into{' '}
+              <InlineMath node={start} />
+            </>
+          ) : solved ? (
+            <>
+              Solve <InlineMath node={start} /> for <InlineMath node={solved} />
+            </>
+          ) : (
+            <>
+              {eq < 0 ? 'Substitute back into' : 'Solve'}{' '}
+              <InlineMath node={start} />
+            </>
+          );
         return (
           <div
             key={group[0].num}
@@ -405,9 +440,8 @@ const Sections = ({
           >
             <div className={styles.sectionHeader}>
               <span className={styles.sectionTag}>{tag}</span>
-              <span>{title}</span>
-              <span className={styles.sectionMath}>
-                <MathRenderer row={Editor.print(start)} fontSize={16} />
+              <span className={styles.sectionGoal} data-testid="section-goal">
+                {goal}
               </span>
             </div>
             <Steps

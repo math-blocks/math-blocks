@@ -149,8 +149,13 @@ describe('SolutionSteps', () => {
       'E2',
       'Back',
     ]);
-    expect(sections[0]).toHaveTextContent('First equation');
-    expect(sections[2]).toHaveTextContent('Substitute back');
+    // The math's text comes from the MathML that's read to screen readers.
+    const goal = (section: HTMLElement): string | null =>
+      section.querySelector('[data-testid="section-goal"]')?.textContent ??
+      null;
+    expect(goal(sections[0])).toBe('Solve 3x−y=6 for x');
+    expect(goal(sections[1])).toBe('Solve x+2y=−1 for y');
+    expect(goal(sections[2])).toBe('Substitute y back into x=2+y3');
   });
 
   test("a section's first step doesn't repeat the line its header shows", () => {
