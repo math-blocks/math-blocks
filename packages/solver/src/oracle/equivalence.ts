@@ -135,6 +135,12 @@ export const areEquivalent = (
  *
  * - 'finite': the real roots of `roots`, a square-free monic polynomial.
  * - 'all-except': every real number except the real roots of `excluded`.
+ *
+ * An equation with no solutions is 'finite', with a `roots` that has no real
+ * roots: `1` for a contradiction such as `x + 1 = x` or one that's undefined
+ * everywhere such as `\frac{x}{0} = 1`, or e.g. `x^2 + 1` for `x^2 = -1`.
+ * `sameRealRoots` counts real roots rather than comparing the polynomials, so
+ * any two of these are the same solution set.
  */
 type SolutionSet =
   | { readonly kind: 'finite'; readonly roots: P.Poly }
