@@ -7,7 +7,24 @@ import { MathRenderer } from '@math-blocks/react';
 import { MathStyle } from '@math-blocks/typesetter';
 
 import type { LinkColours, Side } from './solution-lines';
+import pageStyles from '../components/demo-page.module.css';
 import styles from './solution.module.css';
+
+/**
+ * A reference to a numbered equation of a system, e.g. equation 3, as its
+ * number in a small tinted circle, like the numbers in the solution's tag
+ * column. Screen readers hear "equation 3".
+ */
+export const EquationNumber = ({
+  number,
+}: {
+  readonly number: number;
+}): React.ReactElement => (
+  <span className={styles.equationNumber} data-testid="equation-number">
+    <span className={pageStyles.visuallyHidden}>equation </span>
+    <span className={styles.digits}>{number}</span>
+  </span>
+);
 
 const InlineMath = ({
   node,
@@ -59,6 +76,37 @@ const evaluateAdditionText = (before: Semantic.types.Node): string => {
   return 'Add the numbers';
 };
 
+/**
+ * The numbered equations a 'substitute' step substitutes between, as
+ * `[into, from]`, when both have numbers. Its description then names them,
+ * e.g. "Substitute (3) into (2)", instead of saying what it replaces, and the
+ * view says what's replaced underneath. Null otherwise.
+ */
+export const substitutionEquations = (
+  inputs: readonly (number | null)[] = [],
+): readonly [into: number, from: number] | null => {
+  const [into, from] = inputs;
+  return into != null && from != null ? [into, from] : null;
+};
+
+/**
+ * What a 'substitute' step replaces, e.g. "Replace x with 2 + y/3". The
+ * variable that's replaced is linked to the expression that replaces it, so
+ * both share the expression's colour.
+ */
+export const describeReplacement = (
+  step: Extract<Solver.Step, { kind: Solver.StepKind.Substitute }>,
+  colours: LinkColours = new Map(),
+): React.ReactNode => {
+  const color = colours.get(step.substitution.id);
+  return (
+    <>
+      Replace <InlineMath node={step.original} color={color} /> with{' '}
+      <InlineMath node={step.substitution} color={color} />
+    </>
+  );
+};
+
 const sideText = (side: Side): string =>
   side === 'left' ? 'the left' : 'the right';
 
@@ -73,6 +121,9 @@ export const describeStep = (
   // The colours of the parts the step changes, when they're showing, so that
   // a term the description names shares its part's colour.
   colours: LinkColours = new Map(),
+  // In a system, the numbers of the equations the step reads (see
+  // `StepView.inputs`), so that the description can refer to them.
+  inputs: readonly (number | null)[] = [],
 ): React.ReactNode => {
   switch (step.kind) {
     // simplify
@@ -199,15 +250,19 @@ export const describeStep = (
     case Solver.StepKind.SolveSystem:
       return 'Solve the system';
     case Solver.StepKind.Substitute: {
-      // The variable that's replaced is linked to the expression that
-      // replaces it, so both share the expression's colour.
-      const color = colours.get(step.substitution.id);
-      return (
-        <>
-          Replace <InlineMath node={step.original} color={color} /> with{' '}
-          <InlineMath node={step.substitution} color={color} />
-        </>
-      );
+      // Between numbered equations, the step names them, and
+      // `describeReplacement` says what's replaced.
+      const equations = substitutionEquations(inputs);
+      if (equations) {
+        const [into, from] = equations;
+        return (
+          <>
+            Substitute <EquationNumber number={from} /> into{' '}
+            <EquationNumber number={into} />
+          </>
+        );
+      }
+      return describeReplacement(step, colours);
     }
 
     // differentiation
@@ -234,8 +289,9 @@ export const describeStepOnSide = (
   after: Semantic.types.Node,
   side?: Side,
   colours?: LinkColours,
+  inputs?: readonly (number | null)[],
 ): React.ReactNode => {
-  const description = describeStep(step, after, colours);
+  const description = describeStep(step, after, colours, inputs);
   return side ? (
     <>
       {description} on {sideText(side)}

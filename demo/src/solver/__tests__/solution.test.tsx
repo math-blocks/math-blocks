@@ -66,9 +66,7 @@ const SystemSolution = ({
 
 // The numbers of the steps showing, in order.
 const nums = (): string[] =>
-  screen
-    .getAllByTestId('step-note')
-    .map((note) => note.firstElementChild?.textContent ?? '');
+  screen.getAllByTestId('step-note').map((note) => note.dataset.num ?? '');
 
 describe('SolutionSteps', () => {
   test('shows each step once, recalling a step’s start only when it isn’t the line above', () => {
@@ -117,7 +115,7 @@ describe('SolutionSteps', () => {
 
     const step3 = screen
       .getAllByTestId('step-note')
-      .find((note) => note.textContent?.startsWith('3'));
+      .find((note) => note.dataset.num === '3');
     const line = step3?.closest('[data-testid="solution-line"]');
     expect(line).toHaveAttribute('data-recalled', 'true');
   });
@@ -137,9 +135,9 @@ describe('SolutionSteps', () => {
     const goal = (section: HTMLElement): string | null =>
       section.querySelector('[data-testid="section-goal"]')?.textContent ??
       null;
-    expect(goal(sections[0])).toBe('Solve 3x−y=6 for x');
-    expect(goal(sections[1])).toBe('Solve x+2y=−1 for y');
-    expect(goal(sections[2])).toBe('Substitute y back into x=2+y3');
+    expect(goal(sections[0])).toBe('Solve equation 1 3x−y=6 for x');
+    expect(goal(sections[1])).toBe('Solve equation 2 x+2y=−1 for y');
+    expect(goal(sections[2])).toBe('Substitute y back into equation 3 x=2+y3');
   });
 
   test("a quadratic's steps are split into factoring, splitting into cases and solving each case", () => {
@@ -191,7 +189,7 @@ describe('SolutionSteps', () => {
     render(
       <FontDataContext.Provider value={fontData}>
         <SolutionSteps
-          solution={{ given, steps: [] }}
+          solution={{ given, steps: [], numbered: false }}
           answer={Editor.print(given)}
           expanded={new Set()}
           onToggle={() => {}}
@@ -207,6 +205,92 @@ describe('SolutionSteps', () => {
     const spacer = line.firstElementChild as HTMLElement;
     expect(parseFloat(spacer.style.width)).toBeGreaterThan(0);
     expect(svgs[0].style.marginLeft).toBe(`-${spacer.style.width}`);
+  });
+
+  test('numbers a system’s equations and refers to them in the notes', () => {
+    render(<SystemSolution />);
+
+    const tags = (): string[] =>
+      screen.getAllByTestId('equation-tag').map((tag) => tag.textContent ?? '');
+    // The given equations, x = 2 + y/3 and y = −9/7.
+    expect(tags()).toEqual([
+      'equation 1',
+      'equation 2',
+      'equation 3',
+      'equation 4',
+    ]);
+
+    const goals = screen.getAllByTestId('section-goal').map((goal) =>
+      within(goal)
+        .queryAllByTestId('equation-number')
+        .map((chip) => chip.textContent),
+    );
+    expect(goals).toEqual([['equation 1'], ['equation 2'], ['equation 3']]);
+
+    const notes = screen.getAllByTestId('step-note');
+    expect(notes[1].textContent).toContain(
+      'Substitute equation 3 into equation 2',
+    );
+    expect(notes[3].textContent).toContain(
+      'Substitute equation 4 into equation 3',
+    );
+    // What's replaced goes under the note.
+    expect(notes[1].parentElement?.textContent).toContain('Replace');
+  });
+
+  test('hovering over a step lights up the numbers of the equations it reads', () => {
+    render(<SystemSolution />);
+
+    const lit = (): string[] =>
+      screen
+        .getAllByTestId('equation-tag')
+        .filter((tag) => tag.hasAttribute('data-lit'))
+        .map((tag) => tag.textContent ?? '');
+    expect(lit()).toEqual([]);
+
+    // Step 2 substitutes (3) into (2).
+    const lines = screen.getAllByTestId('solution-line');
+    fireEvent.pointerOver(lines[2 + 1]);
+    expect(lit()).toEqual(['equation 2', 'equation 3']);
+    fireEvent.pointerOut(lines[2 + 1]);
+    expect(lit()).toEqual([]);
+  });
+
+  test('an expanded step’s number moves to its last substep’s line', () => {
+    render(<SystemSolution initialExpanded={['1']} />);
+
+    // Step 1 ends on x = 2 + y/3, (3), which is now its last substep's line.
+    const tag = screen
+      .getAllByTestId('equation-tag')
+      .find((element) => element.textContent === 'equation 3');
+    const line = tag?.closest('[data-testid="solution-line"]');
+    const lastSubstepNote = screen
+      .getAllByTestId('step-note')
+      .filter((note) => note.dataset.num?.startsWith('1.'))
+      .at(-1);
+    expect(line).not.toBeUndefined();
+    expect(line?.contains(lastSubstepNote ?? null)).toBe(true);
+  });
+
+  test('a single equation has no numbers', () => {
+    const given = Editor.parse(Tex.parse('2x + 3 = x − 4'));
+    const result = Solver.solveProblem({
+      type: 'SolveLinearRelation',
+      relation: given as Semantic.types.NumericRelation,
+      variable: Semantic.builders.identifier('x'),
+    });
+    render(
+      <FontDataContext.Provider value={fontData}>
+        <SolutionSteps
+          solution={buildSolution(given, result!.steps)}
+          answer={Editor.print(result!.answer)}
+          expanded={new Set()}
+          onToggle={() => {}}
+        />
+      </FontDataContext.Provider>,
+    );
+    expect(screen.queryAllByTestId('equation-tag')).toEqual([]);
+    expect(screen.queryAllByTestId('equation-number')).toEqual([]);
   });
 
   test('hovering over a step colours its line and the line before it', () => {
