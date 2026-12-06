@@ -1,6 +1,7 @@
 import { getId } from '@math-blocks/core';
 import { types, builders, isAccentType, AccentType } from '@math-blocks/editor';
 
+import { ESCAPED_CHARS } from './escaped-chars';
 import { macros } from './macros';
 import { MATRIX_ENVIRONMENTS } from './matrix-environments';
 
@@ -905,9 +906,6 @@ const OTHER_ENVIRONMENTS = new Set([
   'gathered',
   'array',
 ]);
-
-// The chars that are written with a backslash before them, e.g. `\&`.
-const ESCAPED_CHARS = ['{', '}', '&', '%', '#', '$'];
 
 // The double-struck chars that `\\mathbb` gives for each letter.
 const DOUBLE_STRUCK: Record<string, string> = {

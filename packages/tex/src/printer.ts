@@ -1,6 +1,7 @@
 import { types, NodeType } from '@math-blocks/editor';
 import { UnreachableCaseError } from '@math-blocks/core';
 
+import { ESCAPED_CHARS } from './escaped-chars';
 import { macros } from './macros';
 import { MATRIX_ENVIRONMENTS } from './matrix-environments';
 
@@ -83,9 +84,6 @@ for (const [name, value] of Object.entries(macros)) {
     PRINT_AS[value] = `\\operatorname{${name}}`;
   }
 }
-
-// Chars that TeX reads as something else unless they're escaped.
-const ESCAPED = ['{', '}', '&', '%', '#', '$'];
 
 // Maps each char to the name of the command that prints it.  When a char has
 // several names in `macros`, the last one wins.
@@ -170,7 +168,7 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         }
         // Chars that are special in TeX are escaped, e.g. `&` would split a
         // matrix cell, and `%` would start a comment.
-        if (ESCAPED.includes(node.value)) {
+        if (ESCAPED_CHARS.includes(node.value)) {
           return `\\${node.value}`;
         }
         if (node.value === '\u2016') {
