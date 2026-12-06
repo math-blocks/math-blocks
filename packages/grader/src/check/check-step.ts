@@ -287,14 +287,16 @@ const polynomialDegree = (
  * @param gaveUp What the solver returned when it ran out of budget.
  * @returns Why the step can't be checked, for an `unknown` result.
  */
-const gaveUpReason = (gaveUp: Solver.GaveUp): string =>
-  `the solver gave up: the problem needs too many ${
-    gaveUp.reason === 'steps'
-      ? 'steps'
-      : gaveUp.reason === 'size'
-        ? 'nodes'
-        : 'milliseconds'
-  }`;
+const gaveUpReason = (gaveUp: Solver.GaveUp): string => {
+  switch (gaveUp.reason) {
+    case 'steps':
+      return 'the solver gave up: the problem needs too many steps';
+    case 'size':
+      return 'the solver gave up: the problem needs too many nodes';
+    case 'time':
+      return 'the solver gave up: it took too long';
+  }
+};
 
 const solveRelation = (
   relation: Semantic.types.NumericRelation,
