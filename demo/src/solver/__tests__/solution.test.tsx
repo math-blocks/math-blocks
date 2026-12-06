@@ -79,21 +79,13 @@ describe('SolutionSteps', () => {
     render(<SystemSolution />);
 
     const lines = screen.getAllByTestId('solution-line');
-    // 2 given lines, then 5 steps with 3 recalled starts.
-    expect(lines).toHaveLength(2 + 5 + 3);
-    // Steps 1, 2 and 4 start from a line further up, so it's recalled.
-    // Steps 3 and 5 start from the line above.
-    const recalled = lines.map((line) =>
-      line.hasAttribute('data-recalled') ? 'recalled' : 'line',
+    // 2 given lines, then 5 steps. Steps 1, 2 and 4 start from a line
+    // further up, but each starts a section whose header shows that line, so
+    // it isn't recalled. Steps 3 and 5 start from the line above.
+    expect(lines).toHaveLength(2 + 5);
+    expect(lines.some((line) => line.hasAttribute('data-recalled'))).toBe(
+      false,
     );
-    expect(recalled).toEqual([
-      ...['line', 'line'], // given
-      ...['recalled', 'line'], // 1
-      ...['recalled', 'line'], // 2
-      'line', // 3
-      ...['recalled', 'line'], // 4
-      'line', // 5
-    ]);
     expect(nums()).toEqual(['1', '2', '3', '4', '5']);
   });
 
@@ -116,12 +108,12 @@ describe('SolutionSteps', () => {
     expect(screen.getAllByTestId('step-note')[1]).toHaveTextContent(
       'Move the variable terms to one side',
     );
-    // The recalled start and the two substeps' lines replace the start and
-    // the step's own last line.
-    expect(screen.getAllByTestId('solution-line')).toHaveLength(2 + 5 + 3 + 1);
+    // The repeated start and the two substeps' lines replace the step's own
+    // line.
+    expect(screen.getAllByTestId('solution-line')).toHaveLength(2 + 5 + 2);
 
     fireEvent.click(step1Button());
-    expect(screen.getAllByTestId('solution-line')).toHaveLength(2 + 5 + 3);
+    expect(screen.getAllByTestId('solution-line')).toHaveLength(2 + 5);
   });
 
   test('an expanded step with no recalled line puts its note on a line of its own', () => {
@@ -146,5 +138,29 @@ describe('SolutionSteps', () => {
       .find((note) => note.textContent?.startsWith('3'));
     const line = step3?.closest('[data-testid="solution-line"]');
     expect(line).toHaveAttribute('data-recalled', 'true');
+  });
+
+  test("a system's steps are split into sections, one per equation and one for substituting back", () => {
+    render(<SystemSolution />);
+
+    const sections = screen.getAllByTestId('solution-section');
+    expect(sections.map((section) => section.dataset.tag)).toEqual([
+      'E1',
+      'E2',
+      'Back',
+    ]);
+    expect(sections[0]).toHaveTextContent('First equation');
+    expect(sections[2]).toHaveTextContent('Substitute back');
+  });
+
+  test("a section's first step doesn't repeat the line its header shows", () => {
+    render(<SystemSolution />);
+
+    const [first] = screen.getAllByTestId('solution-section');
+    expect(
+      within(first)
+        .queryAllByTestId('solution-line')
+        .filter((line) => line.hasAttribute('data-recalled')),
+    ).toHaveLength(0);
   });
 });

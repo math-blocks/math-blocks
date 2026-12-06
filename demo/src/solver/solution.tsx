@@ -346,16 +346,14 @@ const Steps = ({
   </>
 );
 
-// MOCK: how a system's solution splits into sections, from ?sections=.
-const sectionsMock =
-  new URLSearchParams(window.location.search).get('sections') ?? 'none';
-
 const ordinal = ['First', 'Second', 'Third', 'Fourth'];
 
 /**
- * MOCK: a system's top-level steps, split into sections wherever a step
- * starts from a line other than the one just above it, e.g. the next
- * equation, or the expression for x to substitute back into.
+ * A system's top-level steps, split into sections wherever a step starts
+ * from a line other than the one just above it, e.g. the next equation, or
+ * the expression for x to substitute back into. Each section has a coloured
+ * rail and a header with the line it starts from, so its first step doesn't
+ * repeat that line.
  */
 const Sections = ({
   solution,
@@ -381,34 +379,33 @@ const Sections = ({
   });
   return (
     <>
-      {groups.map((group, index) => {
+      {groups.map((group) => {
         const start = group[0].before;
         const eq = equations.indexOf(printLine(start));
         const tag = eq >= 0 ? `E${eq + 1}` : 'Back';
-        const title = eq >= 0 ? `${ordinal[eq]} equation` : 'Substitute back';
-        const above =
-          index === 0
-            ? printLine(solution.given)
-            : printLine(groups[index - 1][groups[index - 1].length - 1].after);
+        const title =
+          eq < 0
+            ? 'Substitute back'
+            : eq < ordinal.length
+              ? `${ordinal[eq]} equation`
+              : `Equation ${eq + 1}`;
         return (
           <div
             key={group[0].num}
             className={styles.section}
             data-tag={tag}
-            style={{ '--section': eq >= 0 ? eq : 2 } as React.CSSProperties}
+            data-testid="solution-section"
           >
             <div className={styles.sectionHeader}>
               <span className={styles.sectionTag}>{tag}</span>
-              <span className={styles.sectionTitle}>{title}</span>
+              <span>{title}</span>
               <span className={styles.sectionMath}>
                 <MathRenderer row={Editor.print(start)} fontSize={16} />
               </span>
             </div>
             <Steps
               steps={group}
-              above={
-                sectionsMock === 'headers-norepeat' ? printLine(start) : above
-              }
+              above={printLine(start)}
               depth={0}
               expanded={expanded}
               onToggle={onToggle}
@@ -446,7 +443,6 @@ const SolutionSteps = ({
       <FocusContext.Provider value={focus}>
         <div
           className={styles.solution}
-          data-sections={sectionsMock}
           data-columns={settings.columns}
           data-bands={settings.bands}
           data-separators={settings.separators}
@@ -459,7 +455,7 @@ const SolutionSteps = ({
             dimmed={focus != null}
           />
           <div className={styles.divider} />
-          {sectionsMock !== 'none' && solution.given.type === 'Sequence' ? (
+          {solution.given.type === 'Sequence' ? (
             <Sections
               solution={solution}
               expanded={expanded}
