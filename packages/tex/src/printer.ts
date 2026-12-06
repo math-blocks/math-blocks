@@ -250,9 +250,15 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
       }
       case NodeType.Root: {
         const radicand = _print(node.children[1]);
-        return node.children[0]
-          ? `\\sqrt[${_print(node.children[0])}]{${radicand}}`
-          : `\\sqrt{${radicand}}`;
+        if (!node.children[0]) {
+          return `\\sqrt{${radicand}}`;
+        }
+        // A `]` in the index would end it early, so the index is put in
+        // braces, which TeX reads as its contents.
+        const index = _print(node.children[0]);
+        return index.includes(']')
+          ? `\\sqrt[{${index}}]{${radicand}}`
+          : `\\sqrt[${index}]{${radicand}}`;
       }
       default: {
         throw new UnreachableCaseError(node);
