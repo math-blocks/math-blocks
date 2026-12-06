@@ -26,9 +26,11 @@ import { multiplyPowers } from '../transforms/multiply-powers';
 import { dividePowers } from '../transforms/divide-powers';
 
 import {
+  SIMPLIFY_GROUPS,
   distributeRule,
   dropAddIdentityRule,
   expandPowRule,
+  rulesInGroup,
   simplifyRules,
 } from '../rules';
 
@@ -90,6 +92,75 @@ describe('simplifyRules', () => {
   test('has unique ids', () => {
     const ids = simplifyRules.map((rule) => rule.id);
     expect(new Set(ids).size).toEqual(ids.length);
+  });
+});
+
+describe('groups', () => {
+  test('every rule is in one of the groups', () => {
+    for (const rule of simplifyRules) {
+      expect(SIMPLIFY_GROUPS).toContain(rule.group);
+    }
+  });
+
+  test('rulesInGroup splits the rules into the groups, in their order', () => {
+    const grouped = SIMPLIFY_GROUPS.flatMap((group) => rulesInGroup(group));
+
+    expect(grouped).toHaveLength(simplifyRules.length);
+    expect(new Set(grouped)).toEqual(new Set(simplifyRules));
+    for (const group of SIMPLIFY_GROUPS) {
+      const rules = rulesInGroup(group);
+      expect(rules.every((rule) => rule.group === group)).toBe(true);
+      expect(rules).toEqual(
+        simplifyRules.filter((rule) => rules.includes(rule)),
+      );
+    }
+  });
+
+  test('each group holds these rules', () => {
+    expect(
+      Object.fromEntries(
+        SIMPLIFY_GROUPS.map((group) => [
+          group,
+          rulesInGroup(group).map((rule) => rule.id),
+        ]),
+      ),
+    ).toEqual({
+      expand: [
+        'simplify-div-by-frac',
+        'expand-pow',
+        'distribute',
+        'distribute-div',
+      ],
+      evaluate: [
+        'mul-by-zero-is-zero',
+        'collect-like-terms',
+        'eval-mul',
+        'eval-add',
+        'reduce-fraction',
+        'mul-fraction',
+        'eval-div',
+        'multiply-powers',
+        'divide-powers',
+      ],
+      tidy: [
+        'drop-add-identity',
+        'simplify-mul',
+        'mul-to-pow',
+        'remove-pow-one',
+      ],
+      cosmetic: ['drop-parens', 'add-neg-to-sub'],
+    });
+  });
+
+  test("every rule whose purpose is 'expand' is in the 'expand' group", () => {
+    // The 'expand' group also holds `simplify-div-by-frac`, whose purpose is
+    // 'simplify': it rewrites `a / (b/c)` as `a(c/b)` without making it
+    // bigger.
+    for (const rule of simplifyRules) {
+      if (rule.purpose === 'expand') {
+        expect(rule.group).toEqual('expand');
+      }
+    }
   });
 });
 
