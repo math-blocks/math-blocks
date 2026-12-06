@@ -100,10 +100,10 @@ describe('deferred', () => {
   test('tidies only when no expand or evaluate rule applies at the node', () => {
     // `simplify-mul` is immediate by default.
     expect(stepsWith(DEFAULT_TIDY_TIMINGS, '1*5')).toEqual([
-      'simplify-multiplication: 1*5 -> 5',
+      'simplify-multiplication: 1\\cdot5 -> 5',
     ]);
     expect(stepsWith({ rules: { 'simplify-mul': 'deferred' } }, '1*5')).toEqual(
-      ['evaluate-multiplication: 1*5 -> 5'],
+      ['evaluate-multiplication: 1\\cdot5 -> 5'],
     );
   });
 });

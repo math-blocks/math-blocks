@@ -361,7 +361,7 @@ describe('solveLinear', () => {
         "\\frac{x}{2}=\\frac{2x}{3}-\\frac{1}{6}",
         "\\frac{x}{2}-\\frac{2x}{3}=\\frac{2x}{3}-\\frac{2x}{3}-\\frac{1}{6}",
         "-\\frac{x}{6}=-\\frac{1}{6}",
-        "-6*-\\frac{x}{6}=-6*-\\frac{1}{6}",
+        "-6\\cdot-\\frac{x}{6}=-6\\cdot-\\frac{1}{6}",
         "x=1",
       ]
     `);
@@ -385,7 +385,7 @@ describe('solveLinear', () => {
     expect(steps).toMatchInlineSnapshot(`
       [
         "\\frac{x}{2}=5",
-        "2*\\frac{x}{2}=2*5",
+        "2\\cdot\\frac{x}{2}=2\\cdot5",
         "x=10",
       ]
     `);
@@ -411,7 +411,7 @@ describe('solveLinear', () => {
       [
         "\\frac{1}{2}x=5",
         "\\frac{x}{2}=5",
-        "2*\\frac{x}{2}=2*5",
+        "2\\cdot\\frac{x}{2}=2\\cdot5",
         "x=10",
       ]
     `);
@@ -444,7 +444,7 @@ describe('solveLinear', () => {
         "-n=\\frac{3n}{2}+\\frac{15}{2}",
         "-n-\\frac{3n}{2}=\\frac{3n}{2}-\\frac{3n}{2}+\\frac{15}{2}",
         "-\\frac{5n}{2}=\\frac{15}{2}",
-        "-\\frac{2}{5}*-\\frac{5n}{2}=-\\frac{2}{5}*\\frac{15}{2}",
+        "-\\frac{2}{5}\\cdot-\\frac{5n}{2}=-\\frac{2}{5}\\cdot\\frac{15}{2}",
         "n=-3",
       ]
     `);
@@ -471,7 +471,7 @@ describe('solveLinear', () => {
         "2+\\frac{7y}{3}=-1",
         "2-2+\\frac{7y}{3}=-1-2",
         "\\frac{7y}{3}=-3",
-        "\\frac{3}{7}*\\frac{7y}{3}=\\frac{3}{7}*-3",
+        "\\frac{3}{7}\\cdot\\frac{7y}{3}=\\frac{3}{7}\\cdot-3",
         "y=-\\frac{9}{7}",
       ]
     `);
@@ -546,7 +546,7 @@ describe('solveLinear', () => {
     expect(steps).toMatchInlineSnapshot(`
       [
         "-x\\gt2",
-        "-x*-1\\lt2*-1",
+        "-x\\cdot-1\\lt2\\cdot-1",
         "x\\lt-2",
       ]
     `);
@@ -568,7 +568,7 @@ describe('solveLinear', () => {
     expect(steps).toMatchInlineSnapshot(`
       [
         "-x=3",
-        "-x*-1=3*-1",
+        "-x\\cdot-1=3\\cdot-1",
         "x=-3",
       ]
     `);
@@ -590,7 +590,7 @@ describe('solveLinear', () => {
     expect(steps).toMatchInlineSnapshot(`
       [
         "3=-x",
-        "3*-1=-x*-1",
+        "3\\cdot-1=-x\\cdot-1",
         "-3=x",
       ]
     `);
@@ -614,7 +614,7 @@ describe('solveLinear', () => {
         "-x+5\\leq1",
         "-x+5-5\\leq1-5",
         "-x\\leq-4",
-        "-x*-1\\geq-4*-1",
+        "-x\\cdot-1\\geq-4\\cdot-1",
         "x\\geq4",
       ]
     `);
@@ -636,7 +636,7 @@ describe('solveLinear', () => {
     expect(steps).toMatchInlineSnapshot(`
       [
         "-\\frac{x}{2}=3",
-        "-2*-\\frac{x}{2}=-2*3",
+        "-2\\cdot-\\frac{x}{2}=-2\\cdot3",
         "x=-6",
       ]
     `);
@@ -662,7 +662,7 @@ describe('solveLinear', () => {
         "4b=-4+5b",
         "4b-5b=-4+5b-5b",
         "-b=-4",
-        "-b*-1=-4*-1",
+        "-b\\cdot-1=-4\\cdot-1",
         "b=4",
       ]
     `);
@@ -813,7 +813,7 @@ describe('solveLinear strategies', () => {
     expect(printSteps(isolate.before, isolate.substeps)).toMatchInlineSnapshot(`
       [
         "\\frac{7x}{3}=-3",
-        "\\frac{3}{7}*\\frac{7x}{3}=\\frac{3}{7}*-3 - do the same operation to both sides",
+        "\\frac{3}{7}\\cdot\\frac{7x}{3}=\\frac{3}{7}\\cdot-3 - do the same operation to both sides",
         "x=-\\frac{9}{7} - simplify both sides",
       ]
     `);

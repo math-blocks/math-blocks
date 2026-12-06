@@ -49,34 +49,38 @@ describe('mulBothSides', () => {
     const before = parseNumRel('\\frac{x}{2}=a+b');
     const step = transform(before);
 
-    expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{x}{2}*2=(a+b)*2"`);
+    expect(print(step.after)).toMatchInlineSnapshot(
+      `"\\frac{x}{2}\\cdot2=(a+b)\\cdot2"`,
+    );
   });
 
   it('should multiple all terms (left)', () => {
     const before = parseNumRel('a+b=\\frac{x}{2}');
     const step = transform(before);
 
-    expect(print(step.after)).toMatchInlineSnapshot(`"(a+b)*2=\\frac{x}{2}*2"`);
+    expect(print(step.after)).toMatchInlineSnapshot(
+      `"(a+b)\\cdot2=\\frac{x}{2}\\cdot2"`,
+    );
   });
 
   test.each`
     input                | output
-    ${'\\frac{x}{2}<5'}  | ${'\\frac{x}{2}*2\\lt5*2'}
-    ${'\\frac{x}{2}>5'}  | ${'\\frac{x}{2}*2\\gt5*2'}
-    ${'\\frac{x}{2}≤5'}  | ${'\\frac{x}{2}*2\\leq5*2'}
-    ${'\\frac{x}{2}≥5'}  | ${'\\frac{x}{2}*2\\geq5*2'}
-    ${'5<\\frac{x}{2}'}  | ${'5*2\\lt\\frac{x}{2}*2'}
-    ${'5>\\frac{x}{2}'}  | ${'5*2\\gt\\frac{x}{2}*2'}
-    ${'5≤\\frac{x}{2}'}  | ${'5*2\\leq\\frac{x}{2}*2'}
-    ${'5≥\\frac{x}{2}'}  | ${'5*2\\geq\\frac{x}{2}*2'}
-    ${'\\frac{x}{-2}<5'} | ${'\\frac{x}{-2}*-2\\gt5*-2'}
-    ${'\\frac{x}{-2}>5'} | ${'\\frac{x}{-2}*-2\\lt5*-2'}
-    ${'\\frac{x}{-2}≤5'} | ${'\\frac{x}{-2}*-2\\geq5*-2'}
-    ${'\\frac{x}{-2}≥5'} | ${'\\frac{x}{-2}*-2\\leq5*-2'}
-    ${'5<\\frac{x}{-2}'} | ${'5*-2\\gt\\frac{x}{-2}*-2'}
-    ${'5>\\frac{x}{-2}'} | ${'5*-2\\lt\\frac{x}{-2}*-2'}
-    ${'5≤\\frac{x}{-2}'} | ${'5*-2\\geq\\frac{x}{-2}*-2'}
-    ${'5≥\\frac{x}{-2}'} | ${'5*-2\\leq\\frac{x}{-2}*-2'}
+    ${'\\frac{x}{2}<5'}  | ${'\\frac{x}{2}\\cdot2\\lt5\\cdot2'}
+    ${'\\frac{x}{2}>5'}  | ${'\\frac{x}{2}\\cdot2\\gt5\\cdot2'}
+    ${'\\frac{x}{2}≤5'}  | ${'\\frac{x}{2}\\cdot2\\leq5\\cdot2'}
+    ${'\\frac{x}{2}≥5'}  | ${'\\frac{x}{2}\\cdot2\\geq5\\cdot2'}
+    ${'5<\\frac{x}{2}'}  | ${'5\\cdot2\\lt\\frac{x}{2}\\cdot2'}
+    ${'5>\\frac{x}{2}'}  | ${'5\\cdot2\\gt\\frac{x}{2}\\cdot2'}
+    ${'5≤\\frac{x}{2}'}  | ${'5\\cdot2\\leq\\frac{x}{2}\\cdot2'}
+    ${'5≥\\frac{x}{2}'}  | ${'5\\cdot2\\geq\\frac{x}{2}\\cdot2'}
+    ${'\\frac{x}{-2}<5'} | ${'\\frac{x}{-2}\\cdot-2\\gt5\\cdot-2'}
+    ${'\\frac{x}{-2}>5'} | ${'\\frac{x}{-2}\\cdot-2\\lt5\\cdot-2'}
+    ${'\\frac{x}{-2}≤5'} | ${'\\frac{x}{-2}\\cdot-2\\geq5\\cdot-2'}
+    ${'\\frac{x}{-2}≥5'} | ${'\\frac{x}{-2}\\cdot-2\\leq5\\cdot-2'}
+    ${'5<\\frac{x}{-2}'} | ${'5\\cdot-2\\gt\\frac{x}{-2}\\cdot-2'}
+    ${'5>\\frac{x}{-2}'} | ${'5\\cdot-2\\lt\\frac{x}{-2}\\cdot-2'}
+    ${'5≤\\frac{x}{-2}'} | ${'5\\cdot-2\\geq\\frac{x}{-2}\\cdot-2'}
+    ${'5≥\\frac{x}{-2}'} | ${'5\\cdot-2\\leq\\frac{x}{-2}\\cdot-2'}
   `('divBothSides($input) -> $output', ({ input, output }) => {
     const ident = builders.identifier('x');
     const result = mulBothSides(parseNumRel(input), ident);

@@ -22,7 +22,7 @@ describe('randomEquation', () => {
           "12=x+x+x+x",
           "6--8=-x",
           "x+-12=12",
-          "--(6*6*7)=\\frac{\\frac{9}{9}}{-2}",
+          "--(6\\cdot6\\cdot7)=\\frac{\\frac{9}{9}}{-2}",
         ]
       `);
   });
