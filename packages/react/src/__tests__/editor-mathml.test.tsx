@@ -117,6 +117,63 @@ describe('HiddenMathml', () => {
     expect(mathml(parseTex(tex))).toEqual(expected);
   });
 
+  describe('Unicode spaces', () => {
+    test.each([
+      ['\u200A', 'hair space', '0.0417em'],
+      ['\u2009', 'thin space', '0.1667em'],
+      ['\u205F', 'medium mathematical space', '0.2222em'],
+      ['\u2005', 'four-per-em space', '0.25em'],
+      ['\u2004', 'three-per-em space', '0.3333em'],
+      ['\u2006', 'six-per-em space', '0.1667em'],
+      ['\u2002', 'en space', '0.5em'],
+      ['\u2003', 'em space', '1em'],
+    ])('%s (%s) is an <mspace> %s wide', (space, _name, width) => {
+      expect(mathml(row([char('a'), char(space), char('b')]))).toEqual(
+        `<mi>a</mi><mspace width="${width}"></mspace><mi>b</mi>`,
+      );
+    });
+
+    test('a no-break space is an <mtext>', () => {
+      expect(mathml(row([char('a'), char('\u00A0'), char('b')]))).toEqual(
+        '<mi>a</mi><mtext>\u00A0</mtext><mi>b</mi>',
+      );
+    });
+
+    test('a run of spaces is one <mspace> as wide as all of them', () => {
+      expect(mathml(parseTex('a\\qquad b'))).toEqual(
+        '<mi>a</mi><mspace width="2em"></mspace><mi>b</mi>',
+      );
+      expect(mathml(parseTex('a\\,\\:b'))).toEqual(
+        '<mi>a</mi><mspace width="0.3889em"></mspace><mi>b</mi>',
+      );
+    });
+
+    test('a no-break space splits a run of spaces', () => {
+      expect(mathml(parseTex('a\\quad~\\quad b'))).toEqual(
+        '<mi>a</mi><mspace width="1em"></mspace><mtext>\u00A0</mtext>' +
+          '<mspace width="1em"></mspace><mi>b</mi>',
+      );
+    });
+
+    test('the function application goes before a space after a name', () => {
+      expect(mathml(parseTex('\\sin\\,x'))).toEqual(
+        '<mi>sin</mi><mo>\u2061</mo><mspace width="0.1667em"></mspace><mi>x</mi>',
+      );
+    });
+
+    test('a space before an operator gets no function application', () => {
+      expect(mathml(parseTex('\\sin\\,+1'))).toEqual(
+        '<mi>sin</mi><mspace width="0.1667em"></mspace><mo>+</mo><mn>1</mn>',
+      );
+    });
+
+    test('a crossed-out space is crossed out with what is next to it', () => {
+      expect(mathml(parseTex('\\cancel{a\\,b}'))).toEqual(
+        '<menclose notation="updiagonalstrike"><mi>a</mi><mspace width="0.1667em"></mspace><mi>b</mi></menclose>',
+      );
+    });
+  });
+
   test('a crossed-out lim that has limits stays an <mi>', () => {
     const crossedOut = chars('lim').map((c) => ({
       ...c,

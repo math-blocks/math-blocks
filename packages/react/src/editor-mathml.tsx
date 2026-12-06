@@ -106,11 +106,45 @@ const APPLY_FUNCTION = '\u2061';
 // punctuation.
 const isArgument = (node: Node): boolean =>
   node.type !== NodeType.SubSup &&
+  !isSpace(node) &&
   !(
     node.type === 'char' &&
     (Editor.util.isOperator(node) ||
       [')', ']', '}', ',', ';'].includes(node.value))
   );
+
+const isSpace = (node: Node | undefined): boolean =>
+  node?.type === 'char' && Editor.spacing.isSpace(node.value);
+
+// A width in em, as `<mspace>` takes it, rounded to 4 decimal places.
+const em = (width: number): string => `${Number(width.toFixed(4))}em`;
+
+// The elements for a run of Unicode spaces, such as U+2009 thin space: one
+// <mspace> for each run of fixed-width spaces, with their widths added up,
+// which screen readers skip, and an <mtext> for each no-break space, whose
+// width is the font's space. The widths come from the table the typesetter
+// uses, so the space a screen reader is given matches the one that's drawn.
+const printSpaces = (
+  spaces: readonly Editor.types.CharAtom[],
+): React.ReactElement[] => {
+  const elements: React.ReactElement[] = [];
+  let width = 0;
+  for (const space of spaces) {
+    if (space.value === Editor.spacing.NO_BREAK_SPACE) {
+      if (width > 0) {
+        elements.push(<mspace width={em(width)} />);
+        width = 0;
+      }
+      elements.push(<mtext>{Editor.spacing.NO_BREAK_SPACE}</mtext>);
+    } else {
+      width += Editor.spacing.SPACE_WIDTHS[space.value];
+    }
+  }
+  if (width > 0) {
+    elements.push(<mspace width={em(width)} />);
+  }
+  return elements;
+};
 
 // Whether the name is one that's applied to an argument, such as sin or max,
 // rather than a binary operator, such as mod.
@@ -130,6 +164,33 @@ const printChildren = (children: readonly Node[]): Printed[] => {
     const last = printed[printed.length - 1];
     if (last?.functionName && isArgument(child)) {
       printed.push({ element: <mo>{APPLY_FUNCTION}</mo>, cancel });
+    }
+
+    if (isSpace(child)) {
+      // Spaces next to each other, crossed out alike, such as the two em
+      // spaces that `\qquad` is.
+      const spaces: Editor.types.CharAtom[] = [];
+      while (isSpace(children[i]) && children[i].style.cancel === cancel) {
+        spaces.push(children[i] as Editor.types.CharAtom);
+        i++;
+      }
+      // A function name's argument can come after the space, as in
+      // `\sin\,x`. The function application goes right after the name.
+      let next = i;
+      while (isSpace(children[next])) {
+        next++;
+      }
+      if (
+        last?.functionName &&
+        children[next] !== undefined &&
+        isArgument(children[next])
+      ) {
+        printed.push({ element: <mo>{APPLY_FUNCTION}</mo>, cancel });
+      }
+      for (const element of printSpaces(spaces)) {
+        printed.push({ element, cancel });
+      }
+      continue;
     }
 
     if (child.type === 'char' && isDigit(child.value)) {
