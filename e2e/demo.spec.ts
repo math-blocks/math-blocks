@@ -1214,6 +1214,48 @@ test("the Solver's solution fits its panel without scrolling", async ({
   expect(errors).toEqual([]);
 });
 
+test("the math in the Solver's notes sits on the text's baseline", async ({
+  page,
+}) => {
+  await page.goto('#/solver');
+  await page
+    .getByRole('region', { name: 'Problem' })
+    .getByRole('button', { name: 'Solve' })
+    .click();
+  const solution = page.getByRole('region', { name: 'Solution' });
+  await solution.getByRole('button', { name: 'Show steps' }).first().click();
+  await solution.getByRole('button', { name: 'Show steps' }).first().click();
+  await expect(
+    solution.getByRole('button', { name: 'Hide steps' }),
+  ).toHaveCount(2);
+
+  // How far each SVG's baseline is below the baseline of the text around it.
+  // MathRenderer lowers its SVG by the math's depth, so the math's baseline is
+  // that far above the SVG's bottom. An empty inline-block's bottom is on the
+  // text's baseline.
+  const offsets = await solution.evaluate((root) =>
+    [
+      ...root.querySelectorAll(
+        '[data-testid="step-note"] span > svg, [data-testid="section-goal"] svg',
+      ),
+    ].map((svg) => {
+      const wrapper = svg.parentElement!;
+      const marker = document.createElement('span');
+      marker.style.cssText = 'display: inline-block; width: 0; height: 0';
+      wrapper.before(marker);
+      const textBaseline = marker.getBoundingClientRect().bottom;
+      marker.remove();
+      const depth = -parseFloat((svg as SVGElement).style.verticalAlign);
+      return svg.getBoundingClientRect().bottom - depth - textBaseline;
+    }),
+  );
+  // The section goals, and the notes that name a term or a variable.
+  expect(offsets.length).toBeGreaterThan(5);
+  for (const offset of offsets) {
+    expect(Math.abs(offset)).toBeLessThan(0.75);
+  }
+});
+
 test.describe('navigation', () => {
   const DEMO_TITLES = [
     'Math fields',
