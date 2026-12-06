@@ -78,6 +78,7 @@
 /* All steps | Step by step. */
 .modes button {
   gap: 6px;
+  white-space: nowrap;
   min-height: 32px;
   padding: 0 12px;
 }

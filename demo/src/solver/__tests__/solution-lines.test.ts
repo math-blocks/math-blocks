@@ -53,6 +53,51 @@ describe('buildSolution', () => {
       `);
   });
 
+  test('a system numbers its equations and the ones later steps refer to', () => {
+    const given = parse('3x − y = 6, x + 2y = −1');
+    const result = solve({
+      type: 'SolveSystemOfEquations',
+      equations: given as Semantic.types.Sequence,
+    });
+    const solution = buildSolution(given, result.steps);
+
+    expect(solution.numbered).toBe(true);
+    expect(
+      solution.steps.map((view) => [
+        view.num,
+        view.inputs,
+        view.tag ?? null,
+        printLine(view.after),
+      ]),
+    ).toEqual([
+      // x = 2 + y/3 is (3): steps 2 and 4 refer back to it.
+      ['1', [1], 3, 'x=2+\\frac{y}{3}'],
+      ['2', [2, 3], null, '\\left(2+\\frac{y}{3}\\right)+2y=-1'],
+      // Step 3 only continues from the line above, so that line has no
+      // number, and y = −9/7 is (4) for step 4.
+      ['3', [null], 4, 'y=-\\frac{9}{7}'],
+      ['4', [3, 4], null, 'x=2+\\frac{-\\frac{9}{7}}{3}'],
+      ['5', [null], null, 'x=\\frac{11}{7}'],
+    ]);
+    // Substeps aren't numbered.
+    expect(solution.steps[0].substeps.every((view) => !view.inputs)).toBe(true);
+  });
+
+  test('a single equation has no numbers', () => {
+    const given = parse('2x + 3 = x − 4');
+    const result = solve({
+      type: 'SolveLinearRelation',
+      relation: given as Semantic.types.NumericRelation,
+      variable: Semantic.builders.identifier('x'),
+    });
+    const solution = buildSolution(given, result.steps);
+
+    expect(solution.numbered).toBe(false);
+    expect(solution.steps.every((view) => !view.inputs && !view.tag)).toBe(
+      true,
+    );
+  });
+
   test('every line is the whole equation, not the part a substep changes', () => {
     const given = parse('2x + 3 = x − 4');
     const result = solve({

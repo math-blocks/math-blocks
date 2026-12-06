@@ -31,6 +31,13 @@ export type StepView = {
   // Set when the step starts a new part of the solution, e.g. one equation
   // of a system. It says what that part sets out to do.
   readonly section?: Solver.Section;
+  // In a system, the number of each equation the step reads, as in
+  // `Solver.Step.inputs`: the equation it starts from first, then any it
+  // uses, such as the one a substitution comes from. An equation without a
+  // number, e.g. the line just above, is null. Unset outside systems.
+  readonly inputs?: readonly (number | null)[];
+  // The number of the step's `after`, when a later step refers back to it.
+  readonly tag?: number;
 };
 
 /** A colour for each node id, as a CSS color. */
@@ -100,6 +107,10 @@ export type Solution = {
   // The problem as it was given.
   readonly given: Semantic.types.Node;
   readonly steps: readonly StepView[];
+  // Whether the equations are numbered: a system's given equations are
+  // (1), (2), …, and the derived equations that later steps refer back to
+  // take the next numbers.
+  readonly numbered: boolean;
 };
 
 /** A line as TeX, to tell whether two lines look the same. */
@@ -141,6 +152,7 @@ const buildSteps = (
   start: Semantic.types.Node,
   prefix: string,
   firstOffset = 0,
+  numbers?: EquationNumbers,
 ): StepView[] => {
   const views: StepView[] = [];
   let current = start;
@@ -149,7 +161,7 @@ const buildSteps = (
   // starts instead.
   let section: Solver.Section | undefined;
 
-  for (const step of steps) {
+  for (const [index, step] of steps.entries()) {
     section = step.section ?? section;
     // A section starts from a line of its own, e.g. one equation of a
     // system, instead of changing part of the line above it.
@@ -171,6 +183,7 @@ const buildSteps = (
     const { step: shown, side } = unwrap(step);
 
     const colours = linkColours(shown, offset);
+    const tag = numbers?.steps.get(index);
     views.push({
       num,
       step: shown,
@@ -180,6 +193,8 @@ const buildSteps = (
       colours,
       substeps: buildSteps(shown.substeps, before, num, offset + 1),
       ...(section && { section }),
+      ...(numbers && { inputs: numbers.inputs(step) }),
+      ...(tag != null && { tag }),
     });
     section = undefined;
     if (colours.size > 0) {
@@ -190,11 +205,55 @@ const buildSteps = (
   return views;
 };
 
+type EquationNumbers = {
+  // The number of each step's `after` that has one, by the step's index.
+  readonly steps: ReadonlyMap<number, number>;
+  readonly inputs: (step: Solver.Step) => readonly (number | null)[];
+};
+
+/**
+ * Numbers the equations of a system's solution, whose steps say which
+ * equations they read (`Solver.Step.inputs`). The given equations are
+ * (1), (2), …, and each step's `after` that a later step refers back to
+ * takes the next number, in order. A step that only continues from the line
+ * above, i.e. whose first input is the step just before it, doesn't refer
+ * back to it.
+ */
+export const numberEquations = (
+  givenCount: number,
+  steps: readonly Solver.Step[],
+): EquationNumbers => {
+  const referenced = new Set<number>();
+  steps.forEach((step, index) => {
+    step.inputs?.forEach((input, position) => {
+      const continues = position === 0 && input.index === index - 1;
+      if (input.kind === 'step' && !continues) {
+        referenced.add(input.index);
+      }
+    });
+  });
+  const numbers = new Map(
+    [...referenced]
+      .sort((a, b) => a - b)
+      .map((index, order) => [index, givenCount + order + 1]),
+  );
+  return {
+    steps: numbers,
+    inputs: (step) =>
+      (step.inputs ?? []).map((input) =>
+        input.kind === 'given'
+          ? input.index + 1
+          : (numbers.get(input.index) ?? null),
+      ),
+  };
+};
+
 /**
  * Turns the steps `solveProblem` returns for the problem `given` into the
  * lines of the All steps view. When there's one top-level step, such as
  * 'solve system', its substeps are the numbered steps, since the step itself
- * is the whole problem.
+ * is the whole problem. A system's equations are numbered (see
+ * `numberEquations`).
  */
 export const buildSolution = (
   given: Semantic.types.Node,
@@ -202,9 +261,18 @@ export const buildSolution = (
 ): Solution => {
   if (steps.length === 1 && steps[0].substeps.length > 0) {
     const [root] = steps;
-    return { given, steps: buildSteps(root.substeps, root.before, '') };
+    const numbers =
+      root.before.type === 'Sequence' &&
+      root.substeps.some((step) => step.inputs)
+        ? numberEquations(root.before.args.length, root.substeps)
+        : undefined;
+    return {
+      given,
+      steps: buildSteps(root.substeps, root.before, '', 0, numbers),
+      numbered: numbers != null,
+    };
   }
-  return { given, steps: buildSteps(steps, given, '') };
+  return { given, steps: buildSteps(steps, given, ''), numbered: false };
 };
 
 /**

@@ -279,6 +279,20 @@
   opacity: 0.7;
 }
 
+/* An equation number that the active step reads stays lit on a faded line,
+   so the line's other cells fade instead. */
+.dimmed:has([data-lit]) {
+  opacity: 1;
+}
+
+.dimmed:has([data-lit]) > :not(.tag) {
+  opacity: 0.35;
+}
+
+.dimmed:has([data-lit]):hover > :not(.tag) {
+  opacity: 0.7;
+}
+
 /* The Step by step view's current step, on a highlighted band with its
    number in a filled circle. */
 .current {
@@ -345,5 +359,65 @@
 
   .row:has(> .note:not(:empty)) {
     row-gap: 4px;
+  }
+}
+
+/* A system's equations are numbered in a column between the math and the
+   notes. */
+.solution.numbered {
+  grid-template-columns:
+    minmax(max-content, 1fr) max-content 56px
+    minmax(280px, 60%);
+}
+
+.tag {
+  grid-column: 3;
+  justify-self: end;
+  padding-right: 14px;
+}
+
+.tagNumber {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+  color: var(--muted);
+  white-space: nowrap;
+  border-radius: 6px;
+  padding: 2px 6px;
+  margin-right: -6px;
+}
+
+/* The numbers of the equations the active step reads light up. */
+.tagNumber[data-lit] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* A reference to a numbered equation in a note or section header. */
+.equationNumber {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 15px;
+  font-weight: 400;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--chip);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* What a substitution replaces, on a line of its own under its note, lined
+   up with the description. */
+.noteDetail {
+  flex-basis: 100%;
+  padding-left: 32px;
+  margin-top: -4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+@container (max-width: 640px) {
+  .solution.numbered {
+    grid-template-columns:
+      minmax(max-content, 1fr) minmax(max-content, 1fr)
+      max-content;
   }
 }

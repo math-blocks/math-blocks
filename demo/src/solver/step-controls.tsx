@@ -86,41 +86,42 @@ const StepControls = ({
           ),
         )}
       </div>
-      <div className={styles.spacer} />
-      {done ? (
-        <>
-          <button type="button" className={styles.link} onClick={onShowAll}>
-            Show all steps
-          </button>
-          <button
-            type="button"
-            className={styles.primary}
-            onClick={onStartOver}
-          >
-            Start over
-          </button>
-        </>
-      ) : (
-        <>
-          <span className={styles.hint}>← → to move</span>
-          <button type="button" className={styles.link} onClick={onSkip}>
-            {inStep ? `Skip to the end of step ${inStep}` : 'Skip to answer'}
-          </button>
-          <button
-            type="button"
-            className={styles.secondary}
-            onClick={onBack}
-            disabled={atStart}
-          >
-            <Arrow direction="back" />
-            Back
-          </button>
-          <button type="button" className={styles.primary} onClick={onNext}>
-            {atLastStep ? 'Show answer' : 'Next step'}
-            <Arrow direction="next" />
-          </button>
-        </>
-      )}
+      <div className={styles.actions}>
+        {done ? (
+          <>
+            <button type="button" className={styles.link} onClick={onShowAll}>
+              Show all steps
+            </button>
+            <button
+              type="button"
+              className={styles.primary}
+              onClick={onStartOver}
+            >
+              Start over
+            </button>
+          </>
+        ) : (
+          <>
+            <span className={styles.hint}>← → to move</span>
+            <button type="button" className={styles.link} onClick={onSkip}>
+              {inStep ? `Skip to the end of step ${inStep}` : 'Skip to answer'}
+            </button>
+            <button
+              type="button"
+              className={styles.secondary}
+              onClick={onBack}
+              disabled={atStart}
+            >
+              <Arrow direction="back" />
+              Back
+            </button>
+            <button type="button" className={styles.primary} onClick={onNext}>
+              {atLastStep ? 'Show answer' : 'Next step'}
+              <Arrow direction="next" />
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 };

@@ -61,7 +61,8 @@ export function solveSystem(
     kind: SectionKind.SolveFor,
     variable: builders.identifier(var1),
   };
-  substeps.push(step1);
+  step1.inputs = [{ kind: 'given', index: 0 }];
+  const sol1Index = substeps.push(step1) - 1;
 
   const [ident1, expr1] =
     sol1.args[0].type === 'Identifier'
@@ -70,21 +71,27 @@ export function solveSystem(
 
   const [eqn2Subbed, links1] = substitute(eqn2, ident1, expr1);
 
-  substeps.push({
-    kind: StepKind.Substitute,
-    message: 'substitute',
-    before: eqn2,
-    after: eqn2Subbed,
-    substeps: [],
-    links: links1,
-    // Substituting starts the work on the second equation.
-    section: {
-      kind: SectionKind.SolveFor,
-      variable: builders.identifier(var2),
-    },
-    original: ident1,
-    substitution: expr1,
-  });
+  const eqn2SubbedIndex =
+    substeps.push({
+      kind: StepKind.Substitute,
+      message: 'substitute',
+      before: eqn2,
+      after: eqn2Subbed,
+      substeps: [],
+      links: links1,
+      // Substituting starts the work on the second equation.
+      section: {
+        kind: SectionKind.SolveFor,
+        variable: builders.identifier(var2),
+      },
+      // It starts from the second equation and takes `expr1` from `sol1`.
+      inputs: [
+        { kind: 'given', index: 1 },
+        { kind: 'step', index: sol1Index },
+      ],
+      original: ident1,
+      substitution: expr1,
+    }) - 1;
 
   const step2: Mutable<DraftStep> | void = solveLinear(
     eqn2Subbed,
@@ -98,7 +105,8 @@ export function solveSystem(
     return;
   }
 
-  substeps.push(step2);
+  step2.inputs = [{ kind: 'step', index: eqn2SubbedIndex }];
+  const sol2Index = substeps.push(step2) - 1;
 
   const numberOfSolutions = step2.numberOfSolutions;
 
@@ -109,20 +117,26 @@ export function solveSystem(
 
   const [sol1Subbed, links2] = substitute(sol1, ident2, expr2);
 
-  substeps.push({
-    kind: StepKind.Substitute,
-    message: 'substitute',
-    before: sol1,
-    after: sol1Subbed,
-    substeps: [],
-    links: links2,
-    section: { kind: SectionKind.SubstituteBack, variable: ident2 },
-    original: ident2,
-    substitution: expr2,
-  });
+  const sol1SubbedIndex =
+    substeps.push({
+      kind: StepKind.Substitute,
+      message: 'substitute',
+      before: sol1,
+      after: sol1Subbed,
+      substeps: [],
+      links: links2,
+      section: { kind: SectionKind.SubstituteBack, variable: ident2 },
+      inputs: [
+        { kind: 'step', index: sol1Index },
+        { kind: 'step', index: sol2Index },
+      ],
+      original: ident2,
+      substitution: expr2,
+    }) - 1;
 
   const step3: Mutable<DraftStep> | void = simplify(sol1Subbed);
   if (step3) {
+    step3.inputs = [{ kind: 'step', index: sol1SubbedIndex }];
     substeps.push(step3);
   }
   const sol3 = step3 ? step3.after : sol1Subbed;
