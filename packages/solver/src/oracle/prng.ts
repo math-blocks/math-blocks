@@ -5,6 +5,10 @@ export type Rng = () => number;
  * The mulberry32 PRNG.  A plain linear congruential generator isn't good
  * enough here: its low bits cycle quickly, which skews choices such as
  * "leaf or operator" when they're taken modulo a small number.
+ *
+ * @param seed Any integer.  The same seed always gives the same sequence.
+ * @returns A function that returns the next number in [0, 1) each time it's
+ *   called.
  */
 export const mulberry32 = (seed: number): Rng => {
   let a = seed >>> 0;
