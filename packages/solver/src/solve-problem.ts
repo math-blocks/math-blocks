@@ -11,8 +11,9 @@ import { solveQuadratic } from './solve-quadratic/solve-quadratic';
 import { solveSystem } from './solve-system/solve-system';
 import { finishStep } from './links';
 
+import { withBudget, type GaveUp } from './rewrite/budget';
 import { NumberOfSolutions } from './types';
-import type { Problem, Solution } from './types';
+import type { Problem, Solution, SolveOptions } from './types';
 
 /**
  * Whether `relation` can be solved for `variable` at all: it has to be a
@@ -36,7 +37,25 @@ const isNumberRelation = (node: types.Node): node is types.NumericRelation => {
   return util.isNumericRelation(node) && !containsIdentifier(node);
 };
 
-export function solveProblem(problem: Problem): Solution | void {
+/**
+ * Solves `problem`, showing the steps.
+ *
+ * @param problem What to solve, such as an expression to simplify or an
+ *   equation to solve for a variable. `getApplicableProblems` lists the
+ *   problems that make sense for an expression.
+ * @param options Limits on how much work the solver may do. See
+ *   `SolveOptions`.
+ * @returns The steps and the answer; nothing if the solver can't solve the
+ *   problem; or a `GaveUp` result if it ran out of budget first.
+ */
+export function solveProblem(
+  problem: Problem,
+  options: SolveOptions = {},
+): Solution | GaveUp | void {
+  return withBudget(options.limits, () => solve(problem));
+}
+
+const solve = (problem: Problem): Solution | void => {
   if (problem.type === 'FactorPolynomial') {
     if (problem.expression.type !== 'Add') {
       return;
@@ -121,4 +140,4 @@ export function solveProblem(problem: Problem): Solution | void {
     }
     return;
   }
-}
+};

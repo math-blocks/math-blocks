@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { parse, print } from '../test-util';
+import { parse, print, solved } from '../test-util';
 import { solveProblem } from '../solve-problem';
 
 import { NumberOfSolutions } from '../types';
@@ -16,7 +16,7 @@ describe('solveProblem', () => {
       type: 'FactorPolynomial',
       expression: parse('x^2+5x+6') as Semantic.types.Add,
     };
-    const result = solveProblem(problem)!;
+    const result = solved(solveProblem(problem));
 
     expect(print(result.answer)).toMatchInlineSnapshot(`"(x+2)(x+3)"`);
   });
@@ -26,7 +26,7 @@ describe('solveProblem', () => {
       type: 'SimplifyExpression',
       expression: parse('3x-2x'),
     };
-    const result = solveProblem(problem)!;
+    const result = solved(solveProblem(problem));
 
     expect(print(result.answer)).toMatchInlineSnapshot(`"x"`);
   });
@@ -39,7 +39,7 @@ describe('solveProblem', () => {
       relation: ast,
       variable: Semantic.builders.identifier('x'),
     };
-    const result = solveProblem(problem)!;
+    const result = solved(solveProblem(problem));
 
     expect(print(result.answer)).toMatchInlineSnapshot(`"x=\\frac{5}{2}"`);
     expect(result.numberOfSolutions).toEqual(NumberOfSolutions.One);
@@ -57,7 +57,7 @@ describe('solveProblem', () => {
         relation: parseNumRel(input),
         variable: Semantic.builders.identifier(variable),
       };
-      const result = solveProblem(problem)!;
+      const result = solved(solveProblem(problem));
 
       expect(print(result.answer)).toEqual(expected);
     },
@@ -71,7 +71,7 @@ describe('solveProblem', () => {
       relation: ast,
       variable: Semantic.builders.identifier('x'),
     };
-    const result = solveProblem(problem)!;
+    const result = solved(solveProblem(problem));
 
     expect(print(result.answer)).toMatchInlineSnapshot(`"x=-2, x=-3"`);
   });
@@ -88,7 +88,7 @@ describe('solveProblem', () => {
         relation: parseNumRel(input),
         variable: Semantic.builders.identifier('x'),
       };
-      const result = solveProblem(problem)!;
+      const result = solved(solveProblem(problem));
 
       expect(print(result.answer)).toEqual(expected);
       expect(result.numberOfSolutions).toEqual(numberOfSolutions);
@@ -106,7 +106,7 @@ describe('solveProblem', () => {
         type: 'SolveSystemOfEquations',
         equations: parse(input) as Semantic.types.Sequence,
       };
-      const result = solveProblem(problem)!;
+      const result = solved(solveProblem(problem));
 
       expect(result.numberOfSolutions).toEqual(numberOfSolutions);
     },

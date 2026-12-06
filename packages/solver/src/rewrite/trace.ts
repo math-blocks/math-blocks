@@ -2,6 +2,8 @@ import type * as Semantic from '@math-blocks/semantic';
 
 import type { DraftStep } from '../types';
 
+import { chargeStep, checkSize } from './budget';
+
 import type {
   Branch,
   Context,
@@ -75,6 +77,7 @@ export function* mapNode(
 export const fromRule = (rule: Rule): Strategy =>
   function* (node, context): Generator<StepBranch> {
     for (const step of rule.apply(node, context)) {
+      chargeStep();
       yield {
         type: 'step',
         step,
@@ -113,6 +116,7 @@ function* allDerivations(trace: Trace): Generator<Derivation> {
         // Copy, because `steps` keeps changing as the search continues.
         yield { steps: [...steps], node: result.value.node };
       } else {
+        checkSize(result.value.node);
         steps.push(result.value.step);
         traces.push(result.value.next()[Symbol.iterator]());
       }

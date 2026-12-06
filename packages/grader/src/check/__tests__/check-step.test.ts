@@ -180,6 +180,16 @@ describe('checkStep', () => {
       expect(statusOf('x + 1 = 3', 'y + 1 = 3')).toBe('unknown');
     });
 
+    it('returns unknown when the solver gives up', () => {
+      // This blows up when it's expanded, so the solver runs out of budget.
+      const input = '(((x+y)^2(x+y))^2(x+y))^2';
+
+      expect(check(input, 'x')).toEqual({
+        status: 'unknown',
+        reason: 'the solver gave up: the problem needs too many nodes',
+      });
+    });
+
     it('returns unknown for cubic equations', () => {
       expect(statusOf('x^3 = 8', 'x = 2')).toBe('unknown');
     });

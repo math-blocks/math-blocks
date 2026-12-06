@@ -1,0 +1,73 @@
+/**
+ * Every public solve runs with one budget of steps, size and time, and
+ * returns a `gave-up` result when it runs out (see `rewrite/budget.ts`).
+ *
+ * The inputs here aren't written as `parse('...')` literals, so that the
+ * harness tests (`testing/corpus.ts`) don't pick them up: several harnesses
+ * run the solver without a budget, and these inputs take thousands of steps.
+ */
+import { getApplicableProblems } from '../applicable-problems';
+import { simplify } from '../public';
+import { solveProblem } from '../solve-problem';
+import { parse } from '../test-util';
+
+// Expressions that blow up when they're expanded. Without a budget they take
+// from 287 steps (1.3 MB of steps as JSON) to 9,500 steps. The editor parser
+// reads `(x+y)^2(x+y)^2` as `((x+y)^2(x+y))^2`, which is part of why they
+// grow so much.
+const BLOWUPS: readonly string[] = [
+  '(x+y)^2(x+y)^2(x+y)^2',
+  '(a+b+c)^2(a+b+c)^2(a+b+c)^2',
+  '(a+b+c+d+e)^2(a+b+c+d+e)^2',
+  '(x+y)^2(x+y)^2(x+y)^2(x+y)^2(x+y)^2',
+];
+
+describe('the solve budget', () => {
+  test.each(BLOWUPS)('simplifying %s gives up quickly', (input) => {
+    const start = performance.now();
+
+    const result = simplify(parse(input));
+
+    expect(result).toMatchObject({ kind: 'gave-up' });
+    expect(performance.now() - start).toBeLessThan(1_000);
+  });
+
+  test('solveProblem gives up too, saying which limit ran out', () => {
+    const [input] = BLOWUPS;
+
+    expect(
+      solveProblem({ type: 'SimplifyExpression', expression: parse(input) }),
+    ).toEqual({ kind: 'gave-up', reason: 'size' });
+    expect(
+      solveProblem(
+        { type: 'SimplifyExpression', expression: parse(input) },
+        { limits: { size: 2_000 } },
+      ),
+    ).toEqual({ kind: 'gave-up', reason: 'steps' });
+  });
+
+  test('callers can raise the limits', () => {
+    const [input] = BLOWUPS;
+
+    const result = simplify(parse(input), {
+      limits: { steps: 1_000, size: 2_000, time: 60_000 },
+    });
+
+    expect(result).toMatchObject({ kind: 'simplify-expression' });
+  });
+
+  test('callers can lower the limits', () => {
+    expect(simplify(parse('2x+3x'), { limits: { steps: 0 } })).toEqual({
+      kind: 'gave-up',
+      reason: 'steps',
+    });
+  });
+
+  test('getApplicableProblems still offers a problem the solver gives up on', () => {
+    const [input] = BLOWUPS;
+
+    expect(getApplicableProblems(parse(input)).problems).toContainEqual(
+      expect.objectContaining({ type: 'SimplifyExpression' }),
+    );
+  });
+});

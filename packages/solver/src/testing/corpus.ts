@@ -8,6 +8,7 @@ import * as path from 'node:path';
 import * as Semantic from '@math-blocks/semantic';
 
 import { getApplicableProblems } from '../applicable-problems';
+import { isGaveUp } from '../rewrite/budget';
 import { solveProblem } from '../solve-problem';
 import { parse } from '../test-util';
 import type { Problem, Step } from '../types';
@@ -164,7 +165,14 @@ export function* solveCases(cases: readonly Case[]): Generator<Solved> {
       const problemLabel = `${label}: ${describeProblem(problem)}`;
       try {
         const solution = solveProblem(problem);
-        if (solution) {
+        if (isGaveUp(solution)) {
+          // The default budget is meant to be generous enough for every
+          // case, so report running out of it as an error.
+          yield {
+            label: problemLabel,
+            error: new Error(`gave up: ran out of ${solution.reason}`),
+          };
+        } else if (solution) {
           yield { label: problemLabel, steps: solution.steps };
         }
       } catch (error) {

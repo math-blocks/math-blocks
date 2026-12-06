@@ -38,7 +38,7 @@ const SystemSolution = ({
     type: 'SolveSystemOfEquations',
     equations: given as Semantic.types.Sequence,
   });
-  if (!result) {
+  if (!result || Solver.isGaveUp(result)) {
     throw new Error('no solution');
   }
   const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(
@@ -147,7 +147,7 @@ describe('SolutionSteps', () => {
       relation: given as Semantic.types.NumericRelation,
       variable: Semantic.builders.identifier('x'),
     });
-    if (!result) {
+    if (!result || Solver.isGaveUp(result)) {
       throw new Error('no solution');
     }
     render(
@@ -279,11 +279,14 @@ describe('SolutionSteps', () => {
       relation: given as Semantic.types.NumericRelation,
       variable: Semantic.builders.identifier('x'),
     });
+    if (!result || Solver.isGaveUp(result)) {
+      throw new Error('no solution');
+    }
     render(
       <FontDataContext.Provider value={fontData}>
         <SolutionSteps
-          solution={buildSolution(given, result!.steps)}
-          answer={Editor.print(result!.answer)}
+          solution={buildSolution(given, result.steps)}
+          answer={Editor.print(result.answer)}
           expanded={new Set()}
           onToggle={() => {}}
         />

@@ -1,5 +1,6 @@
 import { builders, types, util } from '@math-blocks/semantic';
 
+import { isGaveUp } from './rewrite/budget';
 import { isLinear } from './solve-linear/solve-linear';
 import { solveProblem } from './solve-problem';
 
@@ -138,6 +139,11 @@ export function getApplicableProblems(node: types.Node): ApplicableProblems {
     const solution = solveProblem(problem);
     if (!solution) {
       return false;
+    }
+    // Offer a problem the solver gave up on, so that solving it can say it's
+    // too complex instead of the problem silently not being there.
+    if (isGaveUp(solution)) {
+      return true;
     }
     // Don't offer a problem whose answer is what we started with, such as
     // simplifying `x + 1` or solving `x = 3` for x.

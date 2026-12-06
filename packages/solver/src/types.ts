@@ -1,6 +1,8 @@
 /* oxlint-disable typescript/ban-types */
 import * as Semantic from '@math-blocks/semantic';
 
+import type { SolveLimits } from './rewrite/budget';
+
 export enum NumberOfSolutions {
   None = 0,
   One = 1,
@@ -385,6 +387,19 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.ChainRule, 'chain rule', TNode>;
 
 // TODO: update to support multiple parts
+/**
+ * Options for a solve: `simplify`, `solveLinear`, `solveQuadratic` or
+ * `solveProblem`.
+ */
+export type SolveOptions = {
+  /**
+   * Overrides for some or all of the limits on how much work the solve may
+   * do. When it reaches one, it stops and returns a `GaveUp` result instead
+   * of its steps. The defaults are `DEFAULT_SOLVE_LIMITS`.
+   */
+  readonly limits?: Partial<SolveLimits>;
+};
+
 export type Solution<T extends Semantic.types.Node = Semantic.types.Node> = {
   readonly steps: readonly Step[];
   readonly answer: T;
