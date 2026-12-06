@@ -353,3 +353,58 @@
   letter-spacing: 0;
   font-weight: 400;
 }
+
+/* ---- MOCK: disclosure buttons without the count ---- */
+.expandLink {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.expandLink:hover {
+  text-decoration: underline;
+}
+
+.expandIcon {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid var(--field);
+  background: var(--surface);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.expandIcon:hover {
+  background: var(--chip);
+}
+
+.expandIcon[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+.gutter {
+  width: 26px;
+  margin-left: -36px;
+  display: inline-flex;
+}
+
+.gutter .expandIcon {
+  border: 0;
+  background: none;
+}
+
+.trailing {
+  margin-left: auto;
+}
+
+.noteTitle:has(.gutter) {
+  flex-wrap: nowrap;
+}
