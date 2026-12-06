@@ -27,12 +27,17 @@ class Parser {
     this.unmatched = new Set();
   }
 
+  /**
+   * Returns the character at the index, a whole code point, so that a
+   * character outside the BMP, such as 𝑥, isn't split into its surrogates.
+   */
   peek(): string {
-    return this.input[this.index];
+    const codePoint = this.input.codePointAt(this.index);
+    return codePoint === undefined ? '' : String.fromCodePoint(codePoint);
   }
 
   consume(): void {
-    this.index++;
+    this.index += this.peek().length || 1;
   }
 
   parse(): types.CharRow {

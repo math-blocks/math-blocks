@@ -687,3 +687,25 @@ describe('\\mathbb and \\not', () => {
     );
   });
 });
+
+describe('characters outside the BMP', () => {
+  const chars = (row: types.CharRow): string[] =>
+    row.children.map((node) => (node.type === 'char' ? node.value : node.type));
+
+  test.each([
+    ['\u{1d465}+1', ['\u{1d465}', '+', '1']],
+    ['\u{1d453}(\u{1d465})', ['\u{1d453}', 'delimited']],
+    ['\\left\u{1d465}\\right)', ['delimited']],
+    ['x^\u{1d466}', ['x', 'subsup']],
+  ])('%s becomes one char per code point', (tex, expected) => {
+    expect(chars(parse(tex))).toEqual(expected);
+  });
+
+  test('a script holds the whole character', () => {
+    const [, subsup] = parse('x^\u{1d466}').children;
+
+    expect(subsup.type === 'subsup' && subsup.children[1]?.children).toEqual([
+      expect.objectContaining({ type: 'char', value: '\u{1d466}' }),
+    ]);
+  });
+});
