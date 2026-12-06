@@ -28,6 +28,21 @@ import { simplify } from '../simplify';
 
 type Node = Semantic.types.Node;
 
+/**
+ * Splices each sum that's a term of a sum into its parent, as `simplify`
+ * does after a step, so `0 - (2x + 5)` rewritten to `-2x - 5` inside a sum
+ * isn't left as a nested sum that `simplify` would never make.
+ */
+const flattenSums = (root: Node): Node =>
+  Semantic.util.traverse(root, {
+    exit: (node) =>
+      node.type === 'Add' && node.args.some((arg) => arg.type === 'Add')
+        ? Semantic.builders.add(
+            node.args.flatMap((arg) => (arg.type === 'Add' ? arg.args : [arg])),
+          )
+        : undefined,
+  });
+
 /** Simplifies `node` as far as `simplify` goes. */
 const normalize = (node: Node): Node => simplify(node)?.after ?? node;
 
@@ -94,9 +109,9 @@ const findConflicts = (
         if (!a || !b) {
           continue;
         }
-        const first = normalize(a);
-        const second = normalize(b);
-        if (treeKey(first) === treeKey(second)) {
+        const first = normalize(flattenSums(a));
+        const second = normalize(flattenSums(b));
+        if (treeKey(flattenSums(first)) === treeKey(flattenSums(second))) {
           continue;
         }
         const key = `${applicable[i].id} / ${applicable[j].id}`;
