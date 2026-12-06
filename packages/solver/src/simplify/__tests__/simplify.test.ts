@@ -4,7 +4,7 @@ import { applyStep, applySteps } from '../../apply';
 import type { DraftStep } from '../../types';
 import { parse, print, printSteps } from '../../test-util';
 
-import { withBudget } from '../../rewrite/budget';
+import { isGaveUp, withBudget } from '../../rewrite/budget';
 import { simplify as _simplify } from '../simplify';
 
 const printFullSubsteps = (step: DraftStep): string[] => {
@@ -1209,10 +1209,9 @@ describe('simplify', () => {
       expect(result).toMatchObject({ substeps: { length: 1_001 } });
     }, 60_000);
 
-    // Traversals recurse once per level of the expression. Chrome and Node
-    // manage about 1,000 to 1,350 levels of this and SpiderMonkey (Firefox's
-    // engine) about 850, so this fails if each level starts to use much more
-    // stack. See "Call stack" in the rewrite engine's README.
+    // Traversals recurse once per level of the expression. Node manages about
+    // 1,000 levels of this, so this fails if each level starts to use much
+    // more stack. See "Call stack" in the rewrite engine's README.
     test('2(2(…(x + 1))) 500 levels deep finishes without overflowing', () => {
       let ast: Semantic.types.Node = Semantic.builders.add([
         Semantic.builders.identifier('x'),
@@ -1222,11 +1221,12 @@ describe('simplify', () => {
         ast = Semantic.builders.mul([Semantic.builders.number('2'), ast], true);
       }
 
-      expect(() =>
-        withBudget({ steps: 10_000, size: 100_000, time: 60_000 }, () =>
-          simplify(ast),
-        ),
-      ).not.toThrow();
+      const result = withBudget(
+        { steps: 10_000, size: 100_000, depth: 1_000, time: 60_000 },
+        () => simplify(ast),
+      );
+
+      expect(isGaveUp(result)).toBe(false);
     }, 60_000);
   });
 });
