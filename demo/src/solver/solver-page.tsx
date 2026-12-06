@@ -229,7 +229,7 @@ const SolverPage: React.FunctionComponent = () => {
 
           {showSolution && (
             <section
-              className={pageStyles.panel}
+              className={`${pageStyles.panel} ${styles.solutionPanel}`}
               aria-labelledby="solution-title"
             >
               <div className={styles.solutionHeader}>
