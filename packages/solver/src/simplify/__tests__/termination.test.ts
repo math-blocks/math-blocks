@@ -3,11 +3,10 @@
  * of its iteration caps, and that it never comes back to an expression it
  * has already been through.
  *
- * `simplify` retries the rules at each node up to 10 times, and repeats its
- * pass over the tree up to 10 times (see `simplify.ts`).  When either cap is
- * hit it stops silently, so a pair of rules that undo each other, or a rule
- * that keeps applying, would go unnoticed.  The checks here look only at the
- * steps `simplify` returns, so they don't depend on how it's built:
+ * Called outside a solve, `simplify` throws when it runs out of budget, which
+ * counts as not finishing.  Older versions of `simplify` had iteration caps
+ * that stopped it silently instead, so the checks here also look at the
+ * steps it returns, which doesn't depend on how it's built:
  *
  * - The outer cap: simplifying the result again must take no steps.  If the
  *   last pass was cut off, there's still work left.
@@ -167,7 +166,11 @@ test('simplify finishes without hitting a cap or repeating itself', () => {
         passed.add(label);
       }
     } catch (e) {
-      if (!KNOWN_ERRORS.some((re) => re.test(String(e)))) {
+      // Running out of budget means it didn't finish on its own, e.g.
+      // because two rules undo each other.
+      if (String(e).includes('simplify gave up')) {
+        found.set(label, { node, problems: [String(e)] });
+      } else if (!KNOWN_ERRORS.some((re) => re.test(String(e)))) {
         unexpectedErrors.push(`${label}: ${String(e)}`);
       }
     }

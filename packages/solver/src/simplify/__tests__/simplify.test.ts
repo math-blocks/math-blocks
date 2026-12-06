@@ -4,6 +4,7 @@ import { applyStep, applySteps } from '../../apply';
 import type { DraftStep } from '../../types';
 import { parse, print, printSteps } from '../../test-util';
 
+import { withBudget } from '../../rewrite/budget';
 import { simplify as _simplify } from '../simplify';
 
 const printFullSubsteps = (step: DraftStep): string[] => {
@@ -1187,16 +1188,25 @@ describe('simplify', () => {
   });
 
   describe('long derivations', () => {
-    // This takes about 9,500 steps. It used to overflow the call stack,
-    // because the stack grew with the number of steps.
-    test('(x+y)^2 five times finishes without overflowing the stack', () => {
+    // A thousand steps, one per product. The call stack used to grow with
+    // the number of steps; the rewrite engine's own tests take 10,000 steps
+    // (`combinators.test.ts`, `trace.test.ts`), but each step here searches
+    // the whole expression, so that many would take minutes.
+    test('a thousand steps finish without overflowing the stack', () => {
       // Built from a variable rather than a `parse('...')` literal, so that
-      // the harness tests (`testing/corpus.ts`) don't pick it up: checking
-      // all of its steps takes them minutes.
-      const input = '(x+y)^2'.repeat(5);
+      // the harness tests (`testing/corpus.ts`) don't pick it up.
+      const input = Array.from(
+        { length: 1_000 },
+        (_, i) => `(${i + 2})(3)`,
+      ).join('+');
       const ast = parse(input);
 
-      expect(() => simplify(ast)).not.toThrow();
-    }, 30_000);
+      const result = withBudget(
+        { steps: 2_000, size: 100_000, time: 60_000 },
+        () => simplify(ast),
+      );
+
+      expect(result).toMatchObject({ substeps: { length: 1_001 } });
+    }, 60_000);
   });
 });

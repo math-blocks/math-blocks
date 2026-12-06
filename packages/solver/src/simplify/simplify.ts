@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { hasActiveBudget } from '../rewrite/budget';
+import { hasActiveBudget, isGaveUp, withBudget } from '../rewrite/budget';
 import { choice, guard, named, repeat } from '../rewrite/combinators';
 import { run } from '../rewrite/trace';
 import { oncebu } from '../rewrite/traversals';
@@ -20,9 +20,10 @@ import {
 // - negOfNegIsPos
 
 /**
- * How many steps `simplify` takes at most when no budget is active, such as
- * when tests call it directly. Within a solve, the budget (see
- * `rewrite/budget.ts`) bounds it instead. No test input needs more than 42.
+ * How many steps `simplifyStrategy` takes at most by default. `simplify`
+ * itself has no cap: a budget bounds it instead (see `rewrite/budget.ts`).
+ * This is for running the strategy directly, without a budget, as tests do.
+ * No test input needs more than 42 steps.
  */
 export const MAX_STEPS_WITHOUT_BUDGET = 100;
 
@@ -87,25 +88,42 @@ export const simplifyWithTimings = (timings: TidyTimings): Strategy =>
 // Built on first use because `rules.ts` imports `simplify` from this module
 // (each rule passes it to its transform), so the rules may not be
 // initialized yet when this module is evaluated.
-let capped: Strategy | undefined;
-let uncapped: Strategy | undefined;
+let defaultStrategy: Strategy | undefined;
 const getSimplifyStrategy = (): Strategy => {
-  if (hasActiveBudget()) {
-    uncapped ??= simplifyStrategy(
-      simplifyPhases(),
-      [],
-      Number.MAX_SAFE_INTEGER,
-    );
-    return uncapped;
-  }
-  capped ??= simplifyStrategy(simplifyPhases());
-  return capped;
+  // The budget bounds it, so it has no step cap of its own.
+  defaultStrategy ??= simplifyStrategy(
+    simplifyPhases(),
+    [],
+    Number.MAX_SAFE_INTEGER,
+  );
+  return defaultStrategy;
 };
 
+/**
+ * Simplifies `node`, within the active budget (see `rewrite/budget.ts`).
+ * Called outside a solve, such as from a test, it gets a budget of its own
+ * with the default limits.
+ *
+ * @param node The expression to simplify.
+ * @returns One step with each simplification as a substep, or nothing if
+ *   there's nothing to simplify.
+ * @throws If it's called outside a solve and runs out of budget, since there
+ *   is no caller to return a `GaveUp` result to. Within a solve, running out
+ *   ends the solve, which returns `GaveUp`.
+ */
 // TODO: Make simplify configurable so that we can get different behaviours.
 // For instance, someetimes we might not want to allow evaluation of expressions.
 export function simplify(node: Semantic.types.Node): DraftStep | void {
   // `named` groups all the steps into one, or takes no step if there were
   // none.
-  return run(getSimplifyStrategy(), node)?.steps[0];
+  const simplifyNode = (): DraftStep | void =>
+    run(getSimplifyStrategy(), node)?.steps[0];
+  if (hasActiveBudget()) {
+    return simplifyNode();
+  }
+  const result = withBudget(undefined, simplifyNode);
+  if (isGaveUp(result)) {
+    throw new Error(`simplify gave up: it ran out of ${result.reason}`);
+  }
+  return result;
 }
