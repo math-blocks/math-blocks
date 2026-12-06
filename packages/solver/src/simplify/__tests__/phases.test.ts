@@ -87,7 +87,9 @@ describe('simplifyPhases', () => {
 });
 
 describe('the order of the rules within a phase', () => {
-  test("doesn't change the output", () => {
+  // It simplifies a few hundred inputs once for each ordering, which takes
+  // a few seconds, more on CI.
+  test("doesn't change the output", { timeout: 60_000 }, () => {
     const inputs: { label: string; node: Node }[] = [];
     for (const input of inputsFromTests()) {
       try {
