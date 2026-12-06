@@ -107,9 +107,11 @@
   font-weight: 600;
 }
 
+/* Math in a note sits on the text's baseline. MathRenderer lowers its SVG by
+   the math's depth for that, so the wrapper must stay a plain inline box: a
+   flex box would ignore the SVG's vertical-align. */
 .inlineMath {
-  display: inline-flex;
-  vertical-align: middle;
+  white-space: nowrap;
 }
 
 /* The button that shows a step's substeps sits at the end of its note, so
@@ -237,8 +239,7 @@
 }
 
 .sectionMath {
-  display: inline-flex;
-  vertical-align: middle;
+  white-space: nowrap;
   font-weight: 400;
 }
 
