@@ -75,6 +75,11 @@ describe('TeX from other tools', () => {
     ['\\colorbox{red}{x}+1', 'x+1'],
     ['\\href{http://a.b}{x}', 'x'],
     ['\\foo{}x', 'x'],
+    // Commands whose argument is a setting are left out with it.
+    ['a\\hspace{1em}b', 'ab'],
+    ['\\color{red}x', 'x'],
+    ['x\\phantom{0}', 'x'],
+    ['x=1\\tag{a{b}\\}}', 'x=1'],
     ['\\aleph+1', 'aleph+1'],
     ['\\foo {a} {b}', 'b'],
     // Names on `Object.prototype` aren't commands either.
@@ -106,6 +111,8 @@ describe('TeX from other tools', () => {
     ['\\end{matrix}', 'unexpected \\end'],
     ['\\~', 'unknown command: \\~'],
     ['\\text{abc', 'expected }'],
+    ['\\hspace 1em', 'expected {'],
+    ['\\hspace{1em', 'expected }'],
     ['\\left', 'expected a delimiter'],
     ['\\left\\constructor x\\right)', 'unknown delimiter: \\constructor'],
   ])('%s throws', (tex, message) => {

@@ -547,6 +547,12 @@ class Parser {
         if (IGNORED_COMMANDS.includes(name)) {
           return null;
         }
+        if (SETTING_COMMANDS.includes(name)) {
+          // Its argument is a setting, such as the length in `\\hspace{1em}`,
+          // and not math, so it's skipped along with the command.
+          this.skipBracedArgument();
+          return null;
+        }
         if (FONT_COMMANDS.includes(name)) {
           // The editor has no fonts, so `\mathrm{d}` is just its contents.
           const arg = this.parseNode();
@@ -590,6 +596,34 @@ class Parser {
       return null;
     }
     throw new Error(`unknown command: \\${char}`);
+  }
+
+  /**
+   * Skips a braced argument, e.g. `{1em}`, without parsing what's in it.
+   */
+  skipBracedArgument(): void {
+    while (this.peek() === ' ') {
+      this.consume();
+    }
+    if (this.peek() !== '{') {
+      throw new Error('expected {');
+    }
+    let depth = 0;
+    while (this.index < this.input.length) {
+      const char = this.peek();
+      this.consume(); // char
+      if (char === '\\') {
+        this.consume(); // the escaped char, e.g. `\\}`
+      } else if (char === '{') {
+        depth += 1;
+      } else if (char === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          return;
+        }
+      }
+    }
+    throw new Error('expected }');
   }
 
   /**
@@ -969,6 +1003,19 @@ const IGNORED_COMMANDS = [
 const SPACING_SYMBOLS = [',', ';', ':', '!', ' '];
 
 // Font commands, whose argument is kept as it is.
+// Commands whose one argument is a setting rather than math, which the editor
+// has nowhere to keep.
+const SETTING_COMMANDS = [
+  'color',
+  'hspace',
+  'vspace',
+  'phantom',
+  'hphantom',
+  'vphantom',
+  'label',
+  'tag',
+];
+
 const FONT_COMMANDS = [
   'mathrm',
   'mathit',
