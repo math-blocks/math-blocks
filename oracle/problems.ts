@@ -134,17 +134,19 @@ export const problem = (seed: number): Problem => {
     case 'linear equation':
     case 'linear inequality': {
       const left = linearSide(rng, x);
-      // Make sure the variable is somewhere.
+      // A constant on the right, unless the left is a constant too: the
+      // variable has to be somewhere.
+      const isConstant =
+        left.type === 'Number' || Semantic.util.isNegative(left);
       const right =
-        rng() < 0.5
+        !isConstant && rng() < 0.5
           ? num(int(rng, -12, 12))
           : sum([times(nonZero(rng, -5, 5), x), num(int(rng, -9, 9))]);
       const rel: RelationType =
         type === 'linear equation' ? 'eq' : pick(rng, RELATION_TYPES.slice(1));
-      const node =
-        left.type === 'Number' || Semantic.util.isNegative(left)
-          ? relation(rel, right, left)
-          : relation(rel, left, right);
+      const node = isConstant
+        ? relation(rel, right, left)
+        : relation(rel, left, right);
       return { label, type, node, variable: 'x' };
     }
     case 'quadratic equation': {
