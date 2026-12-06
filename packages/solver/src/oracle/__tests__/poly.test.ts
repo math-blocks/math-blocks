@@ -166,3 +166,92 @@ describe('Poly', () => {
     expect(f.undefinedAt.map(str)).toEqual(['0 1', '-2 1']);
   });
 });
+
+describe('undefinedAt', () => {
+  /** The polynomials for `input`, printed with `str`. */
+  const undefinedAt = (
+    input: string,
+    variable = 'x',
+    env: ReadonlyMap<string, Rational> = new Map(),
+  ): string[] => P.undefinedAt(parse(input), variable, env).map(str);
+
+  test('is empty without divisions or negative powers', () => {
+    expect(undefinedAt('2x^2 + 3x - 1')).toEqual([]);
+    // Dividing by a constant lists the constant.  2 is never zero, so it
+    // has no roots: x/2 is defined everywhere.
+    expect(undefinedAt('\\frac{x}{2}')).toEqual(['2']);
+  });
+
+  test('gives the numerator of each divisor', () => {
+    // Undefined at x = 5: the root of -5 + x.
+    expect(undefinedAt('\\frac{x}{x - 5}')).toEqual(['-5 1']);
+    // x/x is still undefined at x = 0, even though it equals 1 elsewhere.
+    expect(undefinedAt('\\frac{x}{x}')).toEqual(['0 1']);
+    // x^2 - 4 is zero at x = 2 and x = -2.  It isn't factored.
+    expect(undefinedAt('\\frac{1}{x^2 - 4}')).toEqual(['-4 0 1']);
+    // x^2 + 1 has no real roots, so this is defined everywhere, but the
+    // polynomial is still listed.  Callers count its real roots.
+    expect(undefinedAt('\\frac{1}{x^2 + 1}')).toEqual(['1 0 1']);
+  });
+
+  test('gives one polynomial for each division, with repeats', () => {
+    // Each fraction contributes x.
+    expect(undefinedAt('\\frac{1}{x} + \\frac{2}{x}')).toEqual(['0 1', '0 1']);
+  });
+
+  test('looks inside numerators and divisors', () => {
+    // The division in the numerator is undefined at x = 1.  The outer
+    // divisor, 2, is never zero.
+    expect(undefinedAt('\\frac{\\frac{1}{x - 1}}{2}')).toEqual(['-1 1', '2']);
+    // 1/(1/x) is undefined at x = 0, where the inner fraction is.  Its
+    // divisor, 1/x, has numerator 1, which is never zero.
+    expect(undefinedAt('\\frac{1}{\\frac{1}{x}}')).toEqual(['0 1', '1']);
+  });
+
+  test('gives the base of a negative power', () => {
+    // x^{-2} is 1/x^2: undefined at x = 0.  The base is listed, not x^2.
+    expect(undefinedAt('x^{-2}')).toEqual(['0 1']);
+    // (x - 3)^{-1} is undefined at x = 3.
+    expect(undefinedAt('(x - 3)^{-1}')).toEqual(['-3 1']);
+  });
+
+  test('looks inside the base of a positive power without expanding it', () => {
+    // (1/x)^2 is undefined where 1/x is.
+    expect(undefinedAt('(\\frac{1}{x})^2')).toEqual(['0 1']);
+    // toRationalFunction refuses exponents above 12, but this doesn't
+    // need to expand the power.
+    expect(undefinedAt('(x + 1)^{20}')).toEqual([]);
+  });
+
+  test('gives the zero polynomial for a division by zero', () => {
+    // The zero polynomial, printed as no coefficients, is zero at every
+    // point: x/0 is undefined everywhere.
+    expect(undefinedAt('\\frac{x}{0}')).toEqual(['']);
+    // x - x is zero for every x, too.
+    expect(undefinedAt('\\frac{1}{x - x}')).toEqual(['']);
+  });
+
+  test('uses the values of the other variables', () => {
+    // With y = 3, x/y is defined for every x.  The divisor is the constant
+    // 3.
+    expect(
+      undefinedAt('\\frac{x}{y}', 'x', new Map([['y', Rational.of(3)]])),
+    ).toEqual(['3']);
+    // Taking y as the variable instead, x/y is undefined at y = 0.
+    expect(
+      undefinedAt('\\frac{x}{y}', 'y', new Map([['x', Rational.of(3)]])),
+    ).toEqual(['0 1']);
+  });
+
+  test("throws for what it can't handle", () => {
+    // Roots aren't supported yet.
+    expect(() => undefinedAt('\\sqrt{x}')).toThrow(UnsupportedError);
+    // The exponent has to be a constant integer.
+    expect(() => undefinedAt('2^x')).toThrow(UnsupportedError);
+    expect(() => undefinedAt('x^{\\frac{1}{2}}')).toThrow(UnsupportedError);
+    // Every other variable needs a value.
+    expect(() => undefinedAt('x + y')).toThrow(UnsupportedError);
+    // Subscripted variables aren't supported.
+    expect(() => undefinedAt('x_1')).toThrow(UnsupportedError);
+  });
+});
