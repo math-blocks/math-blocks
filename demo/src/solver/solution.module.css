@@ -190,6 +190,10 @@
   background: var(--band-3);
 }
 
+.solution[data-bands='nested'] .band .band .band .band {
+  background: var(--band-4);
+}
+
 /* Without the divider, the notes keep their distance with padding. */
 .solution:not([data-separators='divider']) .note {
   border-left: 0;

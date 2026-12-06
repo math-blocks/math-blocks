@@ -192,7 +192,7 @@ const Step = ({
   expanded,
   onToggle,
 }: StepProps): React.ReactElement => {
-  const { repeat } = React.useContext(SettingsContext);
+  const { repeat, bands } = React.useContext(SettingsContext);
   const recall = printLine(view.before) !== above;
   const canExpand = view.substeps.length > 0;
   const isExpanded = canExpand && expanded.has(view.num);
@@ -227,24 +227,43 @@ const Step = ({
   }
 
   // The last substep ends on the step's `after`, so it isn't shown again.
+  const header =
+    recall || repeat === 'recalled' ? (
+      <Line node={view.before} recalled note={note} depth={depth} />
+    ) : repeat === 'full' ? (
+      <Line node={view.before} note={note} depth={depth} />
+    ) : (
+      <div className={classNames(styles.row, styles.header)}>
+        <div className={styles.note}>{note}</div>
+      </div>
+    );
+  const substeps = (
+    <Steps
+      steps={view.substeps}
+      above={printLine(view.before)}
+      depth={depth + 1}
+      expanded={expanded}
+      onToggle={onToggle}
+    />
+  );
+
+  // Nested shades: the step's own line stays on its level's shade, and only
+  // its substeps go on the next, darker one.
+  if (bands === 'nested') {
+    return (
+      <>
+        {header}
+        <div className={styles.band} data-depth={depth}>
+          {substeps}
+        </div>
+      </>
+    );
+  }
+
   return (
     <div className={styles.band} data-depth={depth}>
-      {recall || repeat === 'recalled' ? (
-        <Line node={view.before} recalled note={note} depth={depth} />
-      ) : repeat === 'full' ? (
-        <Line node={view.before} note={note} depth={depth} />
-      ) : (
-        <div className={classNames(styles.row, styles.header)}>
-          <div className={styles.note}>{note}</div>
-        </div>
-      )}
-      <Steps
-        steps={view.substeps}
-        above={printLine(view.before)}
-        depth={depth + 1}
-        expanded={expanded}
-        onToggle={onToggle}
-      />
+      {header}
+      {substeps}
     </div>
   );
 };
