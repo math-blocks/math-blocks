@@ -626,4 +626,21 @@ describe('adding fractions with other coefficients', () => {
       ]
     `);
   });
+
+  test('a quotient coefficient gets an evaluate division substep', () => {
+    const ast = parse('\\frac{4}{2}x + \\frac{1}{2}y + \\frac{1}{3}y');
+    const step = collectLikeTerms(ast);
+    const compute = step.substeps.find(
+      (substep) => substep.kind === 'compute-new-coefficients',
+    )!;
+
+    expect(printSteps(compute.before, compute.substeps)).toMatchInlineSnapshot(`
+      [
+        "\\frac{4}{2}x+(\\frac{1}{2}+\\frac{1}{3})y",
+        "2x+(\\frac{1}{2}+\\frac{1}{3})y - evaluate division",
+        "2x+(\\frac{3}{6}+\\frac{2}{6})y - write the fractions with a common denominator",
+        "2x+\\frac{5}{6}y - add the numerators",
+      ]
+    `);
+  });
 });
