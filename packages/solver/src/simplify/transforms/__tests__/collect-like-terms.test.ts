@@ -617,9 +617,7 @@ describe('adding fractions with other coefficients', () => {
       (substep) => substep.kind === 'compute-new-coefficients',
     )!;
 
-    expect(
-      printSteps(compute.before, compute.substeps),
-    ).toMatchInlineSnapshot(`
+    expect(printSteps(compute.before, compute.substeps)).toMatchInlineSnapshot(`
       [
         "(2*3)(x)+(\\frac{1}{2}+\\frac{1}{3})y",
         "6x+(\\frac{1}{2}+\\frac{1}{3})y - evaluate multiplication",
