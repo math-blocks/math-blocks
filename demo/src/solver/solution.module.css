@@ -290,3 +290,99 @@
 .recalled.focused {
   color: var(--text);
 }
+
+/* ---- MOCK: sections for systems ---- */
+.section {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+
+.sectionHeader {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sectionTag {
+  display: none;
+}
+
+.sectionMath {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  display: inline-flex;
+}
+
+/* A: a header row for each section. */
+.solution[data-sections^='headers'] .sectionHeader {
+  padding: 22px 0 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 25%, transparent);
+}
+
+.solution[data-sections^='headers'] .section:first-of-type .sectionHeader {
+  padding-top: 10px;
+}
+
+/* B: each section in its own card. */
+.solution[data-sections='cards'] .section {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 10px 0;
+}
+
+.solution[data-sections='cards'] .sectionHeader {
+  padding: 10px 16px;
+  background: var(--chip);
+}
+
+.solution[data-sections='cards'] .section .note {
+  padding-right: 16px;
+}
+
+/* C: a coloured rail and tag per equation. */
+.solution[data-sections='rail'] .section {
+  --rail: color-mix(in srgb, var(--accent) 80%, transparent);
+  position: relative;
+  margin-top: 12px;
+}
+
+.solution[data-sections='rail'] .section[data-tag='E2'] {
+  --rail: color-mix(in srgb, #d08a2c 85%, transparent);
+}
+
+.solution[data-sections='rail'] .section[data-tag='Back'] {
+  --rail: color-mix(in srgb, var(--success) 85%, transparent);
+}
+
+.solution[data-sections='rail'] .section::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--rail);
+}
+
+.solution[data-sections='rail'] .sectionHeader {
+  padding: 6px 0 6px 16px;
+}
+
+.solution[data-sections='rail'] .sectionTag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--rail);
+  color: var(--surface);
+  letter-spacing: 0.02em;
+}

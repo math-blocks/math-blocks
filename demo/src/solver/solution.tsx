@@ -346,6 +346,80 @@ const Steps = ({
   </>
 );
 
+// MOCK: how a system's solution splits into sections, from ?sections=.
+const sectionsMock =
+  new URLSearchParams(window.location.search).get('sections') ?? 'none';
+
+const ordinal = ['First', 'Second', 'Third', 'Fourth'];
+
+/**
+ * MOCK: a system's top-level steps, split into sections wherever a step
+ * starts from a line other than the one just above it, e.g. the next
+ * equation, or the expression for x to substitute back into.
+ */
+const Sections = ({
+  solution,
+  expanded,
+  onToggle,
+}: {
+  readonly solution: Solution;
+  readonly expanded: ReadonlySet<string>;
+  readonly onToggle: (num: string) => void;
+}): React.ReactElement => {
+  const equations =
+    solution.given.type === 'Sequence'
+      ? solution.given.args.map((eq) => printLine(eq))
+      : [];
+  const groups: StepView[][] = [];
+  solution.steps.forEach((view, index) => {
+    const prev = solution.steps[index - 1];
+    if (!prev || printLine(view.before) !== printLine(prev.after)) {
+      groups.push([view]);
+    } else {
+      groups[groups.length - 1].push(view);
+    }
+  });
+  return (
+    <>
+      {groups.map((group, index) => {
+        const start = group[0].before;
+        const eq = equations.indexOf(printLine(start));
+        const tag = eq >= 0 ? `E${eq + 1}` : 'Back';
+        const title = eq >= 0 ? `${ordinal[eq]} equation` : 'Substitute back';
+        const above =
+          index === 0
+            ? printLine(solution.given)
+            : printLine(groups[index - 1][groups[index - 1].length - 1].after);
+        return (
+          <div
+            key={group[0].num}
+            className={styles.section}
+            data-tag={tag}
+            style={{ '--section': eq >= 0 ? eq : 2 } as React.CSSProperties}
+          >
+            <div className={styles.sectionHeader}>
+              <span className={styles.sectionTag}>{tag}</span>
+              <span className={styles.sectionTitle}>{title}</span>
+              <span className={styles.sectionMath}>
+                <MathRenderer row={Editor.print(start)} fontSize={16} />
+              </span>
+            </div>
+            <Steps
+              steps={group}
+              above={
+                sectionsMock === 'headers-norepeat' ? printLine(start) : above
+              }
+              depth={0}
+              expanded={expanded}
+              onToggle={onToggle}
+            />
+          </div>
+        );
+      })}
+    </>
+  );
+};
+
 type Props = {
   readonly solution: Solution;
   readonly answer: Editor.types.CharRow;
@@ -372,6 +446,7 @@ const SolutionSteps = ({
       <FocusContext.Provider value={focus}>
         <div
           className={styles.solution}
+          data-sections={sectionsMock}
           data-columns={settings.columns}
           data-bands={settings.bands}
           data-separators={settings.separators}
@@ -384,13 +459,21 @@ const SolutionSteps = ({
             dimmed={focus != null}
           />
           <div className={styles.divider} />
-          <Steps
-            steps={solution.steps}
-            above={printLine(solution.given)}
-            depth={0}
-            expanded={expanded}
-            onToggle={onToggle}
-          />
+          {sectionsMock !== 'none' && solution.given.type === 'Sequence' ? (
+            <Sections
+              solution={solution}
+              expanded={expanded}
+              onToggle={onToggle}
+            />
+          ) : (
+            <Steps
+              steps={solution.steps}
+              above={printLine(solution.given)}
+              depth={0}
+              expanded={expanded}
+              onToggle={onToggle}
+            />
+          )}
           <div
             className={classNames(
               styles.answer,
