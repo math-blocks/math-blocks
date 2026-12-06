@@ -99,6 +99,36 @@ test('dragging past the math selects to its end', () => {
   });
 });
 
+test('a mouse down past the end of the math puts the cursor at its end', () => {
+  // As when a grid or flex layout stretches the editor wider than its math.
+  const { textbox, handle } = setup();
+  act(() => {
+    handle.run('moveToStart');
+  });
+  fireEvent.mouseDown(textbox, PAST_THE_END);
+  fireEvent.mouseUp(textbox, PAST_THE_END);
+
+  const { selection } = handle.getState();
+  expect(isCollapsed(selection)).toBe(true);
+  expect(selection.focus).toEqual({ path: [], offset: 3 });
+});
+
+test('dragging from past the end of the math selects from its end', () => {
+  const { textbox, handle } = setup();
+  act(() => {
+    handle.run('moveToStart');
+  });
+  fireEvent.mouseDown(textbox, PAST_THE_END);
+  fireEvent.mouseMove(textbox, { ...START, buttons: 1 });
+  fireEvent.mouseUp(textbox, START);
+
+  const { selection } = handle.getState();
+  expect(selection).toEqual({
+    anchor: { path: [], offset: 3 },
+    focus: { path: [], offset: 0 },
+  });
+});
+
 test('letting go outside the editor ends the drag', () => {
   const { textbox, handle } = setup();
   fireEvent.mouseDown(textbox, START);

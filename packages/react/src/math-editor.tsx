@@ -627,7 +627,16 @@ const MathEditorWithRef = (
         if (e.button !== 0) {
           return;
         }
-        mouseSelection.onMouseDown(e, e.shiftKey);
+        // The editor can be wider or taller than its math, e.g. when a grid
+        // or flex layout stretches it. A mouse down in that space puts the
+        // cursor at the nearest point of the math, as moves during a drag
+        // do, so that a drag from past the end of the math selects from its
+        // end.
+        const svg = svgRef.current;
+        mouseSelection.onMouseDown(
+          svg ? clampToScene(svg, scene, e) : e,
+          e.shiftKey,
+        );
       }}
       // A double click selects all of the math, as it does in a
       // MathRenderer, so it can be copied or typed over without dragging
