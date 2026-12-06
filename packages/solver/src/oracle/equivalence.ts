@@ -232,9 +232,10 @@ const SAMPLES = 4;
  *
  * It takes each variable in turn and gives the others random values, 4
  * times each, then compares the points where each side is undefined (see
- * `P.undefinedAt`) with `sameRealRoots`.  So it's exact for one variable.  With more, a difference
- * that only shows up at other values of the other variables could in theory
- * be missed, but a difference it finds is always real.
+ * `P.undefinedAt`) with `sameRealRoots`.  So it's exact for one variable.
+ * With more, a difference that only shows up at other values of the other
+ * variables could in theory be missed, but a difference it finds is always
+ * real.
  *
  * Domains here only come from division and negative powers, because those
  * are the only ways to be undefined that `evaluate` supports.  Roots, such
