@@ -60,7 +60,8 @@ describe('areEquivalent', () => {
   });
 
   test.each([
-    ['\\frac{x}{x}', '1', 'equivalent'],
+    ['\\frac{x}{x}', '\\frac{2x}{2x}', 'equivalent'],
+    ['\\frac{x}{x}', '1', 'different-domain'],
     ['\\frac{1}{x} + \\frac{1}{y}', '\\frac{x + y}{xy}', 'equivalent'],
     ['x^{-2}', '\\frac{1}{x^2}', 'equivalent'],
     ['2^{-1}', '\\frac{1}{2}', 'equivalent'],
