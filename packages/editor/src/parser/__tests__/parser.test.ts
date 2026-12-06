@@ -1305,6 +1305,18 @@ describe('EditorParser', () => {
     describe('sums and products', () => {
       const lower = [char('i'), char('='), char('1')];
       const upper = [char('n')];
+      // A sum or product over the values that satisfy a condition, which has
+      // no bound variable, lower limit or upper limit.
+      const sumWhere = (
+        arg: Semantic.types.Node,
+        condition: Semantic.types.Node,
+      ): Semantic.types.Node =>
+        b.sum(arg, undefined, undefined, undefined, condition);
+      const productWhere = (
+        arg: Semantic.types.Node,
+        condition: Semantic.types.Node,
+      ): Semantic.types.Node =>
+        b.product(arg, undefined, undefined, undefined, condition);
       test.each([
         [
           'a limits node around ∑',
@@ -1370,18 +1382,12 @@ describe('EditorParser', () => {
         [
           'any other lower limit is a condition',
           [limits(char('∑'), util.row('i<j').children, []), char('i')],
-          b.sum(
-            i,
-            undefined,
-            undefined,
-            undefined,
-            b.lt([i, b.identifier('j')]),
-          ),
+          sumWhere(i, b.lt([i, b.identifier('j')])),
         ],
         [
           'a lower bound without an upper one is a condition',
           [char('∏'), subsup(lower), char('i')],
-          b.product(i, undefined, undefined, undefined, b.eq([i, num('1')])),
+          productWhere(i, b.eq([i, num('1')])),
         ],
       ])('%s', (_, children, expected) => {
         expect(strip(parser.parse(row(children)))).toEqual(strip(expected));
