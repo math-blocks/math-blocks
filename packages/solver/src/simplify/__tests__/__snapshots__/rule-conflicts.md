@@ -24,10 +24,11 @@ differently.
 | simplify-mul | eval-mul | 2 | `\frac{1}{12*1*y}` at `12*1*y`: `\frac{1}{12*y}` vs. `\frac{1}{12y}` |
 | simplify-mul | mul-fraction | 10 | `(\frac{1}{x})(-\frac{y}{1})` at `(\frac{1}{x})(-\frac{y}{1})`: `-\frac{y}{x}` vs. `\frac{-y}{x}` |
 | distribute-div | reduce-fraction | 2 | `(\frac{4-\frac{12}{11}+3-x}{-12})^{0}` at `\frac{4-\frac{12}{11}+3-x}{-12}`: `(-\frac{65}{132}+\frac{x}{12})^{0}` vs. `(-0.49(24)+\frac{x}{12})^{0}` |
+| collect-like-terms | eval-add | 21 | `6+4+x` at `6+4+x`: `10+x` vs. `x+10` |
 | eval-mul | mul-fraction | 2 | `x^{1}*10*\frac{5}{\frac{2}{12}}` at `x^{1}*10*\frac{5}{\frac{2}{12}}`: `300x` vs. `(6)(50x)` |
 | eval-mul | mul-to-pow | 3 | `(3)(3)` at `(3)(3)`: `9` vs. `3^{2}` |
 | eval-mul | multiply-powers | 3 | `(3)(3)` at `(3)(3)`: `9` vs. `3^{2}` |
-| eval-add | add-neg-to-sub | 1 | `--(-0+-9)` at `-0+-9`: `---9` vs. `--(-9)` |
+| eval-add | add-neg-to-sub | 2 | `--(-0+-9)` at `-0+-9`: `---9` vs. `--(-9)` |
 | reduce-fraction | divide-powers | 24 | `\frac{1}{1}` at `\frac{1}{1}`: `1` vs. `1^{0}` |
 | eval-div | divide-powers | 6 | `\frac{3}{3}` at `\frac{3}{3}`: `1` vs. `3^{0}` |
 | mul-to-pow | multiply-powers | 2 | `(x*9*9)^{0}` at `x*9*9`: `(x9^{2})^{0}` vs. `(x*9^{2})^{0}` |
@@ -39,11 +40,9 @@ the rules has a bug. A pair can be in both tables, with different inputs.
 
 | First rule | Second rule | Inputs | Wrong | Smallest example |
 | --- | --- | --- | --- | --- |
-| drop-add-identity | eval-add | 3 | second | `-(0-y--10)` at `0-y--10`: `y-10` vs. `--(y)(10)` |
 | simplify-div-by-frac | eval-div | 1 | first | `\frac{3}{-\frac{2}{-10}}` at `\frac{3}{-\frac{2}{-10}}`: `-15` vs. `15` |
 | distribute-div | reduce-fraction | 1 | second | `\frac{2-8}{y^{2}}` at `\frac{2-8}{y^{2}}`: `\frac{2}{y^{2}}-\frac{8}{y^{2}}` vs. `\frac{6}{y^{2}}` |
-| collect-like-terms | eval-add | 42 | second | `6+4+x` at `6+4+x`: `10+x` vs. `(x)(10)` |
+| collect-like-terms | eval-add | 1 | both | `x-(-8*1)+-(x*-8)-2+8` at `x-(-8*1)+-(x*-8)-2+8`: `14` vs. `2x+14` |
 | collect-like-terms | add-neg-to-sub | 1 | both | `x-(-8*1)+-(x*-8)-2+8` at `x-(-8*1)+-(x*-8)-2+8`: `14` vs. `2x+14` |
-| eval-add | add-neg-to-sub | 7 | first | `x+7+-9` at `x+7+-9`: `-(x)(2)` vs. `x-2` |
 | reduce-fraction | eval-div | 1 | first | `\frac{3}{-\frac{2}{-10}}` at `\frac{3}{-\frac{2}{-10}}`: `-15` vs. `15` |
 | reduce-fraction | divide-powers | 1 | first | `\frac{-abc}{b}` at `\frac{-abc}{b}`: `--ac` vs. `-ab^{0}c` |

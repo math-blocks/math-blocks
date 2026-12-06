@@ -95,7 +95,7 @@ export function evalAdd(node: Semantic.types.Node): DraftStep | void {
       kind: StepKind.EvaluateAddition,
       message: 'evaluate addition',
       before: node,
-      after: Semantic.builders.mul([...nonNumericTerms, sum], true),
+      after: Semantic.builders.add([...nonNumericTerms, sum]),
       substeps: [],
     };
   }
