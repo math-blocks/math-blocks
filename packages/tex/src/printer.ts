@@ -1,12 +1,97 @@
 import { types, NodeType } from '@math-blocks/editor';
 import { UnreachableCaseError } from '@math-blocks/core';
 
+import { ESCAPED_CHARS } from './escaped-chars';
 import { macros } from './macros';
 import { MATRIX_ENVIRONMENTS } from './matrix-environments';
 
+// Greek letters that look like Latin ones.  LaTeX has no command for them,
+// e.g. no `\Alpha`, so they're printed as they are.
+const NO_COMMAND = new Set([
+  'Alpha',
+  'Beta',
+  'Epsilon',
+  'Zeta',
+  'Eta',
+  'Iota',
+  'Kappa',
+  'Mu',
+  'Nu',
+  'Omicron',
+  'Rho',
+  'Tau',
+  'Chi',
+  'omicron',
+]);
+
+// The TeX for chars whose last name in `macros` isn't a standard command,
+// e.g. `\\isin` or `\\reals`, which LaTeX and MathJax don't know.  `Tex.parse`
+// still reads every name in `macros`.
+const PRINT_AS: Record<string, string> = {
+  '\u2208': '\\in', // ∈
+  '\u220b': '\\ni', // ∋
+  '\u220c': '\\not\\ni', // ∌
+  '\u2283': '\\supset', // ⊃
+  '\u2102': '\\mathbb{C}', // ℂ
+  '\u210d': '\\mathbb{H}', // ℍ
+  '\u2115': '\\mathbb{N}', // ℕ
+  '\u2119': '\\mathbb{P}', // ℙ
+  '\u211a': '\\mathbb{Q}', // ℚ
+  '\u211d': '\\mathbb{R}', // ℝ
+  '\u2124': '\\mathbb{Z}', // ℤ
+};
+
+// The function names that LaTeX (with amsmath) has a command for.  Other names
+// in `macros`, such as `rank` and `sech`, are printed with `\\operatorname`.
+const STANDARD_FUNCTIONS = new Set([
+  'arccos',
+  'arcsin',
+  'arctan',
+  'arg',
+  'cos',
+  'cosh',
+  'cot',
+  'coth',
+  'csc',
+  'deg',
+  'det',
+  'dim',
+  'exp',
+  'gcd',
+  'hom',
+  'inf',
+  'ker',
+  'lg',
+  'lim',
+  'liminf',
+  'limsup',
+  'ln',
+  'log',
+  'max',
+  'min',
+  'mod',
+  'Pr',
+  'sec',
+  'sin',
+  'sinh',
+  'sup',
+  'tan',
+  'tanh',
+]);
+
+for (const [name, value] of Object.entries(macros)) {
+  if (name === value && !STANDARD_FUNCTIONS.has(name)) {
+    PRINT_AS[value] = `\\operatorname{${name}}`;
+  }
+}
+
+// Maps each char to the name of the command that prints it.  When a char has
+// several names in `macros`, the last one wins.
 const invertedMacros: Record<string, string> = {};
 for (const [key, value] of Object.entries(macros)) {
-  invertedMacros[value.toLowerCase()] = key;
+  if (!NO_COMMAND.has(key)) {
+    invertedMacros[value] = key;
+  }
 }
 
 /**
@@ -72,8 +157,13 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         if (node.value === '\u00b7') {
           return '*';
         }
-        if (node.value === '{' || node.value === '}') {
+        // Chars that are special in TeX are escaped, e.g. `&` would split a
+        // matrix cell, and `%` would start a comment.
+        if (ESCAPED_CHARS.includes(node.value)) {
           return `\\${node.value}`;
+        }
+        if (node.value in PRINT_AS) {
+          return PRINT_AS[node.value];
         }
         if (node.value in invertedMacros) {
           return `\\${invertedMacros[node.value]}`;
@@ -111,9 +201,12 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         return `\\${node.accent}{${_print(node.children[0])}}`;
       }
       case NodeType.Macro: {
-        // A macro holds the chars of a command as it's being typed, e.g.
-        // '\\', 's', 'i', 'n', so we join them without separators.
-        return node.children[0].children.map(_print).join('');
+        // A macro holds the name of a command that's still being typed, e.g.
+        // 'p', 'm', without the backslash, which the editor draws itself.
+        // Right after the backslash is typed, the name is empty, and nothing
+        // is printed, since a lone `\\` would join with what follows it.
+        const name = node.children[0].children.map(_print).join('');
+        return name === '' ? '' : `\\${name}`;
       }
       case NodeType.Table: {
         return printTable(node, _print, printDelimiter);
@@ -160,9 +253,15 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
       }
       case NodeType.Root: {
         const radicand = _print(node.children[1]);
-        return node.children[0]
-          ? `\\sqrt[${_print(node.children[0])}]{${radicand}}`
-          : `\\sqrt{${radicand}}`;
+        if (!node.children[0]) {
+          return `\\sqrt{${radicand}}`;
+        }
+        // A `]` in the index would end it early, so the index is put in
+        // braces, which TeX reads as its contents.
+        const index = _print(node.children[0]);
+        return index.includes(']')
+          ? `\\sqrt[{${index}}]{${radicand}}`
+          : `\\sqrt[${index}]{${radicand}}`;
       }
       default: {
         throw new UnreachableCaseError(node);

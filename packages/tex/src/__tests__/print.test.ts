@@ -145,25 +145,47 @@ describe('print', () => {
     expect(output).toEqual('\\vec{u}+\\hat{v}');
   });
 
-  test('macro', () => {
-    const output = print(
-      builders.row([
-        builders.macro([
-          builders.char('\\'),
-          builders.char('s'),
-          builders.char('i'),
-          builders.char('n'),
-        ]),
-      ]),
-    );
+  describe('a command that is still being typed', () => {
+    // The editor's macro node holds only the command's name, without the
+    // backslash.
+    const macro = (name: string): types.CharMacro =>
+      builders.macro([...name].map((c) => builders.char(c)));
+    const chars = (str: string): types.CharNode[] =>
+      [...str].map((c) => builders.char(c));
 
-    expect(output).toEqual('\\sin');
+    test('prints with its backslash', () => {
+      expect(print(builders.row([macro('pm')]))).toEqual('\\pm');
+    });
+
+    test('after other math', () => {
+      expect(print(builders.row([...chars('x=\u2212b'), macro('pm')]))).toEqual(
+        'x=-b\\pm',
+      );
+    });
+
+    test('a letter after it is separated by a space', () => {
+      expect(print(builders.row([macro('pm'), builders.char('x')]))).toEqual(
+        '\\pm x',
+      );
+    });
+
+    test('an empty command prints nothing', () => {
+      expect(print(builders.row([...chars('x'), macro('')]))).toEqual('x');
+    });
   });
 
-  test.each(['sinh', 'cosh', 'tanh', 'coth', 'sech', 'csch', 'arcsinh'])(
+  test.each(['sinh', 'cosh', 'tanh', 'coth'])(
     'prints the hyperbolic function %s as a command',
     (name) => {
       expect(print(parse(`\\${name} x`))).toEqual(`\\${name} x`);
+    },
+  );
+
+  // LaTeX has no `\sech`, `\csch` or `\arcsinh`.
+  test.each(['sech', 'csch', 'arcsinh'])(
+    'prints the hyperbolic function %s with \\operatorname',
+    (name) => {
+      expect(print(parse(`\\${name} x`))).toEqual(`\\operatorname{${name}}x`);
     },
   );
 
@@ -425,6 +447,181 @@ describe('delimiters', () => {
         builders.char(right),
       ),
     ]);
+    const tex = print(node);
+
+    expect(tex).toBe(expected);
+    expect(strip(parse(tex))).toEqual(strip(node));
+  });
+});
+
+describe('greek letters', () => {
+  test.each([
+    ['Γ', '\\Gamma'],
+    ['Δ', '\\Delta'],
+    ['Ω', '\\Omega'],
+    ['γ', '\\gamma'],
+    ['δ', '\\delta'],
+  ])('%s prints as %s and parses back', (value, expected) => {
+    const node = builders.row([builders.char(value)]);
+    const tex = print(node);
+
+    expect(tex).toBe(expected);
+    expect(strip(parse(tex))).toEqual(strip(node));
+  });
+
+  // LaTeX has no `\Alpha` or `\omicron`, since they look like Latin letters.
+  test.each(['Α', 'Κ', 'Ο', 'ο'])(
+    '%s has no command, so it prints as it is',
+    (value) => {
+      const node = builders.row([builders.char(value)]);
+      const tex = print(node);
+
+      expect(tex).toBe(value);
+      expect(strip(parse(tex))).toEqual(strip(node));
+    },
+  );
+
+  test('an uppercase letter before a letter is separated from it', () => {
+    expect(print(builders.row([builders.char('Γ'), builders.char('x')]))).toBe(
+      '\\Gamma x',
+    );
+  });
+});
+
+describe('chars with several names', () => {
+  test.each([
+    ['∈', '\\in'],
+    ['∋', '\\ni'],
+    ['∌', '\\not\\ni'],
+    ['⊃', '\\supset'],
+    ['⊂', '\\subset'],
+    ['≠', '\\neq'],
+    ['ℂ', '\\mathbb{C}'],
+    ['ℍ', '\\mathbb{H}'],
+    ['ℕ', '\\mathbb{N}'],
+    ['ℙ', '\\mathbb{P}'],
+    ['ℚ', '\\mathbb{Q}'],
+    ['ℝ', '\\mathbb{R}'],
+    ['ℤ', '\\mathbb{Z}'],
+  ])('%s prints as the standard command %s and parses back', (value, tex) => {
+    const node = builders.row([builders.char(value)]);
+
+    expect(print(node)).toBe(tex);
+    expect(strip(parse(tex))).toEqual(strip(node));
+  });
+
+  test('a letter after \\not\\ni is separated from it', () => {
+    const node = builders.row([
+      builders.char('A'),
+      builders.char('∌'),
+      builders.char('x'),
+    ]);
+    const tex = print(node);
+
+    expect(tex).toBe('A\\not\\ni x');
+    expect(strip(parse(tex))).toEqual(strip(node));
+  });
+});
+
+describe('function names', () => {
+  test.each(['sin', 'arctan', 'sinh', 'gcd', 'det', 'max', 'ln'])(
+    '%s has a command',
+    (name) => {
+      const node = builders.row([builders.char(name)]);
+      const tex = print(node);
+
+      expect(tex).toBe(`\\${name}`);
+      expect(strip(parse(tex))).toEqual(strip(node));
+    },
+  );
+
+  test.each([
+    'span',
+    'rank',
+    'null',
+    'adj',
+    'proj',
+    'lcm',
+    'arccot',
+    'arcsec',
+    'arccsc',
+    'sech',
+    'csch',
+    'arcsinh',
+    'arccosh',
+    'arctanh',
+    'arccoth',
+    'arcsech',
+    'arccsch',
+  ])(
+    "%s isn't a standard command, so it prints with \\operatorname",
+    (name) => {
+      const node = builders.row([builders.char(name)]);
+      const tex = print(node);
+
+      expect(tex).toBe(`\\operatorname{${name}}`);
+      expect(strip(parse(tex))).toEqual(strip(node));
+    },
+  );
+
+  test('a letter after \\operatorname needs no space', () => {
+    const node = builders.row([builders.char('rank'), builders.char('A')]);
+
+    expect(print(node)).toBe('\\operatorname{rank}A');
+  });
+
+  test('\\operatorname with a name that has no macro gives its letters', () => {
+    const node = parse('\\operatorname{foo}');
+
+    expect(strip(node)).toEqual(
+      strip(
+        builders.row([
+          builders.row([
+            builders.char('f'),
+            builders.char('o'),
+            builders.char('o'),
+          ]),
+        ]),
+      ),
+    );
+  });
+});
+
+describe('special chars', () => {
+  test.each(['&', '%', '#', '$', '{', '}'])(
+    '%s is escaped and parses back',
+    (value) => {
+      const node = builders.row([
+        builders.char('5'),
+        builders.char(value),
+        builders.char('x'),
+      ]);
+      const tex = print(node);
+
+      expect(tex).toBe(`5\\${value}x`);
+      expect(strip(parse(tex))).toEqual(strip(node));
+    },
+  );
+
+  test('& in a matrix cell stays in that cell', () => {
+    const { char, row, matrix } = builders;
+    const node = matrix([row([char('&')]), row([char('b')])], 2, 1);
+    const tex = print(row([node]));
+
+    expect(tex).toBe('\\begin{matrix}\\&&b\\end{matrix}');
+    expect(strip(parse(tex))).toEqual(strip(row([node])));
+  });
+});
+
+describe('root index', () => {
+  const { char, row, root } = builders;
+
+  test.each([
+    [[char('3')], '\\sqrt[3]{x}'],
+    [[char(']')], '\\sqrt[{]}]{x}'],
+    [[char('['), char('a'), char(']')], '\\sqrt[{[a]}]{x}'],
+  ])('%#: prints as %s and parses back', (index, expected) => {
+    const node = row([root(index, [char('x')])]);
     const tex = print(node);
 
     expect(tex).toBe(expected);
