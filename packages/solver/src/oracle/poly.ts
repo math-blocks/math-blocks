@@ -346,3 +346,67 @@ export const toRationalFunction = (
 
   return convert(node);
 };
+
+/**
+ * The polynomials in `variable` whose real roots are the points where `node`
+ * is undefined, with every other variable given a value: the numerator of
+ * each divisor, and of each base raised to a negative power.  A zero
+ * polynomial means `node` is undefined everywhere.
+ *
+ * Unlike `toRationalFunction` on the whole of `node`, it only converts
+ * divisors and the bases of negative powers to polynomials, so a large
+ * positive power such as `(x + 1)^{20}` doesn't need expanding.
+ *
+ * @param node The expression to check.
+ * @param variable The variable to find the undefined points of.
+ * @param env A value for every other variable in `node`.
+ * @returns The polynomials, with repeats.
+ * @throws UnsupportedError for nodes it can't handle: the ones that
+ *   `toRationalFunction` can't, and powers whose exponent isn't a constant
+ *   integer.
+ */
+export const undefinedAt = (
+  node: Semantic.types.Node,
+  variable: string,
+  env: ReadonlyMap<string, Rational>,
+): Poly[] => {
+  const walk = (n: Semantic.types.Node): Poly[] => {
+    switch (n.type) {
+      case 'Number':
+        return [];
+      case 'Identifier':
+        if (n.subscript || (n.name !== variable && !env.has(n.name))) {
+          throw new UnsupportedError(n);
+        }
+        return [];
+      case 'Add':
+      case 'Mul':
+        return n.args.flatMap(walk);
+      case 'Parens':
+      case 'Neg':
+        return walk(n.arg);
+      case 'Div': {
+        const divisor = toRationalFunction(n.args[1], variable, env);
+        return [...walk(n.args[0]), ...divisor.undefinedAt, divisor.num];
+      }
+      case 'Power': {
+        const exp = toRationalFunction(n.exp, variable, env);
+        if (degree(exp.num) > 0 || degree(exp.den) > 0) {
+          throw new UnsupportedError(n);
+        }
+        const value = (exp.num[0] ?? Rational.ZERO).div(exp.den[0]);
+        if (!value.isInteger()) {
+          throw new UnsupportedError(n);
+        }
+        if (value.sign() >= 0) {
+          return [...walk(n.base), ...exp.undefinedAt];
+        }
+        const base = toRationalFunction(n.base, variable, env);
+        return [...base.undefinedAt, ...exp.undefinedAt, base.num];
+      }
+      default:
+        throw new UnsupportedError(n);
+    }
+  };
+  return walk(node);
+};
