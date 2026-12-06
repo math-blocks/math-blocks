@@ -1,6 +1,7 @@
 import { builders, types } from '@math-blocks/semantic';
 
-import { StepKind, type DraftStep } from '../types';
+import { cloneNode } from '../links';
+import { StepKind, type DraftStep, type NodeLink } from '../types';
 import { factor } from '../factor/factor';
 import { solveLinear } from '../solve-linear/solve-linear';
 
@@ -35,8 +36,13 @@ export function solveQuadratic(
   const factors = factoredLeft.args;
   const relType = before.type;
 
+  // Each factor gets its own equation, with its own copy of the zero.  Each
+  // factor is linked to itself, since it moves into its equation.
+  const zero = builders.number('0');
+  const links: NodeLink[] = [];
   const relations = factors.map((factor) => {
-    return builders.numRel([factor, builders.number('0')], relType);
+    links.push([factor.id, factor.id]);
+    return builders.numRel([factor, cloneNode(zero, links)], relType);
   });
 
   // @ts-expect-error: TypeScript loses the TwoOrMore<Node> type after mapping
@@ -44,9 +50,10 @@ export function solveQuadratic(
   const splitStep: DraftStep = {
     kind: StepKind.SplitFactoredEquation,
     message: 'split factored equation',
-    before: builders.eq([factoredLeft, builders.number('0')]),
+    before: builders.eq([factoredLeft, zero]),
     after: seq,
     substeps: [],
+    links,
   };
 
   substeps.push({ ...splitStep, section: true });

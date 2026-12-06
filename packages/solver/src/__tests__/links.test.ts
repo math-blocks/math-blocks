@@ -303,10 +303,94 @@ describe('links in solutions', () => {
     `);
   });
 
+  it('links the steps of factoring a quadratic', () => {
+    const solution = solveProblem({
+      type: 'FactorPolynomial',
+      expression: parse('x^2+5x+6') as Semantic.types.Add,
+    })!;
+    const [step] = solution.steps;
+
+    expect(
+      step.substeps.map(
+        (substep) =>
+          `${print(substep.after)}: ${printLinks(substep).join('; ')}`,
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "x^{2}+3x+2x+6: 5x -> 3x, 2x",
+        "x(x+3)+2x+6: x^{2}, 3x -> x(x+3)",
+        "x(x+3)+2(x+3): 2x, 6 -> 2(x+3)",
+        "(x+2)(x+3): x(x+3)+2(x+3) -> (x+2)(x+3)",
+      ]
+    `);
+    expect(printLinks(step)).toMatchInlineSnapshot(`
+      [
+        "x^{2}, 5x, 6 -> (x+2)(x+3)",
+      ]
+    `);
+  });
+
+  it('links each factor to its own equation', () => {
+    const solution = solveProblem({
+      type: 'SolveQuadraticEquation',
+      relation: parse('x^2+5x+6=0') as Semantic.types.NumericRelation,
+      variable: builders.identifier('x'),
+    })!;
+    const split = solution.steps[0].substeps.find(
+      (substep) => substep.kind === StepKind.SplitFactoredEquation,
+    )!;
+
+    expect(print(split.after)).toMatchInlineSnapshot(`"x+2=0, x+3=0"`);
+    expect(printLinks(split)).toMatchInlineSnapshot(`
+      [
+        "x+2 -> x+2",
+        "0 -> 0, 0",
+        "x+3 -> x+3",
+      ]
+    `);
+  });
+
+  it('links a substituted variable to the expression that replaces it', () => {
+    const solution = solveProblem({
+      type: 'SolveSystemOfEquations',
+      equations: builders.sequence([parse('3x-y=6'), parse('x+2y=-1')]),
+    })!;
+    const substitutions = solution.steps[0].substeps.filter(
+      (substep) => substep.kind === StepKind.Substitute,
+    );
+
+    expect(
+      substitutions.map(
+        (substep) =>
+          `${print(substep.after)}: ${printLinks(substep).join('; ')}`,
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "(2+\\frac{y}{3})+2y=-1: x -> 2+\\frac{y}{3}",
+        "x=2+\\frac{-\\frac{9}{7}}{3}: y -> -\\frac{9}{7}",
+      ]
+    `);
+  });
+
   it.each<[string, Problem]>([
     [
       'simplify',
       { type: 'SimplifyExpression', expression: parse('2(x+3)-4x') },
+    ],
+    [
+      'factor',
+      {
+        type: 'FactorPolynomial',
+        expression: parse('x^2+5x+6') as Semantic.types.Add,
+      },
+    ],
+    [
+      'quadratic',
+      {
+        type: 'SolveQuadraticEquation',
+        relation: parse('x^2+5x+6=0') as Semantic.types.NumericRelation,
+        variable: builders.identifier('x'),
+      },
     ],
     [
       'linear',
@@ -328,33 +412,6 @@ describe('links in solutions', () => {
 
     for (const step of solution.steps) {
       expect(() => checkLinks(step)).not.toThrow();
-    }
-  });
-
-  // Factoring still puts the variable in each factor as the same node.
-  it.each<[string, Problem]>([
-    [
-      'factor',
-      {
-        type: 'FactorPolynomial',
-        expression: parse('x^2+5x+6') as Semantic.types.Add,
-      },
-    ],
-    [
-      'quadratic',
-      {
-        type: 'SolveQuadraticEquation',
-        relation: parse('x^2+5x+6=0') as Semantic.types.NumericRelation,
-        variable: builders.identifier('x'),
-      },
-    ],
-  ])('every link of a %s solution is in its step', (_, problem) => {
-    const solution = solveProblem(problem)!;
-
-    for (const step of solution.steps) {
-      expect(() =>
-        checkLinks(step, { allowRepeatedNodes: true }),
-      ).not.toThrow();
     }
   });
 });

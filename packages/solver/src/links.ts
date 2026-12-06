@@ -466,7 +466,11 @@ export const composeLinks = (
       origins.set(substep.after.id, rebuilt);
     }
     for (const [id, from] of produced) {
-      origins.set(id, from);
+      // A node can stand for more than one thing, e.g. an expression that a
+      // system's solution substitutes for a variable keeps its ids, so it
+      // comes both from where it was worked out and from the variable.
+      const existing = origins.get(id);
+      origins.set(id, existing ? new Set([...existing, ...from]) : from);
     }
   }
 
@@ -497,7 +501,7 @@ export const composeLinks = (
   // anything.
   const afterIds = getIds(after);
   const isGone = (node: Node): boolean =>
-    getNodes(node).every((n) => !afterIds.has(n.id));
+    getNodes(node).every((n) => !afterIds.has(n.id) && !used.has(n.id));
   const visitBefore = (node: Node): void => {
     if (used.has(node.id)) {
       return;

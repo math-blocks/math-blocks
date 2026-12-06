@@ -1,7 +1,13 @@
 import { builders, types, util } from '@math-blocks/semantic';
 import type { Mutable } from 'utility-types';
 
-import { NumberOfSolutions, StepKind, type DraftStep } from '../types';
+import { cloneNode } from '../links';
+import {
+  NumberOfSolutions,
+  StepKind,
+  type DraftStep,
+  type NodeLink,
+} from '../types';
 import { solveLinear, isLinear } from '../solve-linear/solve-linear';
 import { simplify } from '../simplify/simplify';
 
@@ -59,13 +65,7 @@ export function solveSystem(
       ? [sol1.args[0], sol1.args[1]]
       : [sol1.args[1] as types.Identifier, sol1.args[0]];
 
-  const eqn2Subbed = util.traverse(eqn2, {
-    exit: (node) => {
-      if (node.type === 'Identifier' && node.name === ident1.name) {
-        return expr1;
-      }
-    },
-  });
+  const [eqn2Subbed, links1] = substitute(eqn2, ident1, expr1);
 
   substeps.push({
     kind: StepKind.Substitute,
@@ -73,6 +73,7 @@ export function solveSystem(
     before: eqn2,
     after: eqn2Subbed,
     substeps: [],
+    links: links1,
     section: true,
     original: ident1,
     substitution: expr1,
@@ -100,13 +101,7 @@ export function solveSystem(
       ? [sol2.args[0], sol2.args[1]]
       : [sol2.args[1] as types.Identifier, sol2.args[0]];
 
-  const sol1Subbed = util.traverse(sol1, {
-    exit: (node) => {
-      if (node.type === 'Identifier' && node.name === ident2.name) {
-        return expr2;
-      }
-    },
-  });
+  const [sol1Subbed, links2] = substitute(sol1, ident2, expr2);
 
   substeps.push({
     kind: StepKind.Substitute,
@@ -114,6 +109,7 @@ export function solveSystem(
     before: sol1,
     after: sol1Subbed,
     substeps: [],
+    links: links2,
     section: true,
     original: ident2,
     substitution: expr2,
@@ -142,3 +138,29 @@ export function solveSystem(
     numberOfSolutions,
   };
 }
+
+/**
+ * Replaces each appearance of `ident` in `node` with `expr`, and links each
+ * appearance to what replaced it.  The first appearance gets `expr` itself,
+ * so it keeps the ids it has in the equation it came from.  Any others get
+ * copies with fresh ids, so that no two nodes in the result share an id.
+ */
+const substitute = <T extends types.Node>(
+  node: T,
+  ident: types.Identifier,
+  expr: types.Node,
+): [T, NodeLink[]] => {
+  const links: NodeLink[] = [];
+  let used = false;
+  const result = util.traverse(node, {
+    exit: (current) => {
+      if (current.type === 'Identifier' && current.name === ident.name) {
+        const replacement = used ? cloneNode(expr, []) : expr;
+        used = true;
+        links.push([current.id, replacement.id]);
+        return replacement;
+      }
+    },
+  });
+  return [result as T, links];
+};
