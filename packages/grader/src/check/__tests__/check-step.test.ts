@@ -199,6 +199,15 @@ describe('checkStep', () => {
       });
     });
 
+    it('returns unknown when the input is nested too deeply', () => {
+      const input = `${'2('.repeat(150)}x+1${')'.repeat(150)}`;
+
+      expect(check(input, 'x')).toEqual({
+        status: 'unknown',
+        reason: 'the solver gave up: the problem is nested too deeply',
+      });
+    });
+
     it('returns unknown for cubic equations', () => {
       expect(statusOf('x^3 = 8', 'x = 2')).toBe('unknown');
     });
