@@ -1817,6 +1817,8 @@ describe('operator names', () => {
     ['function with parens', '2\\ln(x+1)'],
     ['name without a command', '\\operatorname{rank}A'],
     ['after a sum', '\\sum_{i=1}^{n}\\sin x_i'],
+    ['after punctuation', 'a,\\sin x'],
+    ['two names in a row', '\\sin\\cos x'],
   ])('%s (static)', async (_name, tex) => {
     const fontData = await stixFontLoader();
     expect(
@@ -1830,7 +1832,10 @@ describe('operator names', () => {
     const fontData = await stixFontLoader();
     expect(
       <FontDataContext.Provider value={fontData}>
-        <MathRenderer row={row([glyph('sin'), glyph('x')])} fontSize={60} />
+        <MathRenderer
+          row={row([glyph('sin'), glyph('cos'), glyph('x')])}
+          fontSize={60}
+        />
       </FontDataContext.Provider>,
     ).toMatchSVGSnapshot();
   });

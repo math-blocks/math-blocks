@@ -648,10 +648,8 @@ const lex = (
       };
     case 'operatorName':
       // An operator name is a function or operator however it was entered,
-      // even with `requireBackslash` set.
-      if (!/^[a-z]+$/i.test(node.value)) {
-        throw new Error(`Unexpected symbol '${node.value}'`);
-      }
+      // even with `requireBackslash` set. The parser reports a name it
+      // doesn't know, such as `log2`, as unsupported.
       return identifier(node.value, location(path, offset, offset + 1));
     case 'char':
       throw new Error('lexChildren coalesces chars, use it instead');

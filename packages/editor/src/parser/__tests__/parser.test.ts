@@ -1117,6 +1117,9 @@ describe('EditorParser', () => {
       expect(() =>
         parser.parse(row([builders.operatorName('rank'), char('A')])),
       ).toThrow("'rank' isn't supported yet");
+      expect(() =>
+        parser.parse(row([builders.operatorName('log2'), char('x')])),
+      ).toThrow("'log2' isn't supported yet");
     });
 
     test('a hyperbolic function stored in a single char', () => {

@@ -248,6 +248,9 @@ const OPENING_CHARS = ['(', '[', '{', '⟨', '|'];
 const CLOSING_CHARS = [')', ']', '}', '⟩', '|'];
 
 // Whether there's a thin space between `prev` and an operator name after it.
+// As in TeX, there is one after punctuation and after a closing delimiter,
+// as in `a, \sin x` and `(a+b)\sin x`, but not after a binary operator, a
+// relation or an opening delimiter.
 const spacedBeforeOperatorName = (prev: Editor.types.CharNode): boolean =>
   prev.type !== 'char' ||
   !(Editor.util.isOperator(prev) || OPENING_CHARS.includes(prev.value));
@@ -260,6 +263,7 @@ const spacedAfterOperatorName = (
   next: Editor.types.CharNode | undefined,
 ): boolean =>
   next?.type === 'char' &&
+  !isOperatorName(next) &&
   !Editor.util.isOperator(next) &&
   !OPENING_CHARS.includes(next.value) &&
   !CLOSING_CHARS.includes(next.value) &&

@@ -589,10 +589,12 @@ describe('Lexer', () => {
         `);
       });
 
-      it("should throw on an operator name that isn't letters", () => {
-        expect(() => Lexer.lexRow(row([operatorName('f1')]))).toThrow(
-          "Unexpected symbol 'f1'",
-        );
+      it("should lex an operator name that isn't letters as one identifier", () => {
+        expect(Lexer.lexRow(row([operatorName('log2')])))
+          .toMatchInlineSnapshot(`
+          (row 
+            (Identifier@[]:0:1 log2))
+        `);
       });
 
       it('should pass requireBackslash to nested rows', () => {
