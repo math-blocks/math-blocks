@@ -164,6 +164,9 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         if (ESCAPED.includes(node.value)) {
           return `\\${node.value}`;
         }
+        if (node.value === '\u2016') {
+          return '\\|';
+        }
         if (node.value in PRINT_AS) {
           return PRINT_AS[node.value];
         }
@@ -197,7 +200,10 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
           ? _print(node.rightDelim)
           : `\\right${printDelimiter(node.rightDelim)}`;
         const inner = _print(node.children[0]);
-        return `${left}${inner}${right}`;
+        // A letter after a named delimiter, e.g. `\\langle`, would become part
+        // of its name.
+        const space = /\\[a-zA-Z]+$/.test(left) && /^[a-zA-Z]/.test(inner);
+        return `${left}${space ? ' ' : ''}${inner}${right}`;
       }
       case NodeType.Accent: {
         return `\\${node.accent}{${_print(node.children[0])}}`;
