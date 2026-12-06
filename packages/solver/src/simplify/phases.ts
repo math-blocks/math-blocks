@@ -240,9 +240,9 @@ export type TidyTimings = {
 
 /**
  * The timings `simplify` uses: `x + 0`, `1x`, negative factors and powers of
- * one are tidied first, and repeated factors once the arithmetic is done.
- * Tidying that's part of another step, such as `(2)(1) -> 2` inside a
- * distribute step, is done by those steps' transforms themselves.
+ * one are tidied first, and repeated factors once the arithmetic is done. No
+ * rule is attached, so distributing `x(x + 1)` gives `xx + x`, and
+ * `xx -> x^2` is a step of its own after it.
  *
  * Powers of one are tidied first because the arithmetic rules can't evaluate
  * a power: `3^1 + 12` would throw if `3^1` were still there when the sum is
