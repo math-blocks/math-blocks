@@ -128,4 +128,67 @@ describe('SolutionSteps', () => {
       .find((note) => note.textContent?.startsWith('3'));
     expect(step3?.closest('[data-testid="solution-line"]')).toBeNull();
   });
+
+  test('hovering over a step colours its line and the line before it', () => {
+    render(<SystemSolution />);
+
+    const linked = (): string[] =>
+      screen
+        .getAllByTestId('solution-line')
+        .filter((line) => line.hasAttribute('data-linked'))
+        .map((line) => line.textContent ?? '');
+    expect(linked()).toEqual([]);
+
+    // Step 3 starts from the line above it, step 2's line.
+    const lines = screen.getAllByTestId('solution-line');
+    const step3Line = lines[2 + 2 + 2];
+    fireEvent.pointerOver(step3Line);
+
+    const linkedLines = screen
+      .getAllByTestId('solution-line')
+      .filter((line) => line.hasAttribute('data-linked'));
+    expect(linkedLines).toEqual([lines[2 + 2 + 1], step3Line]);
+    // The parts that change are drawn in the link colours.
+    expect(step3Line.querySelector('[style*="--link-a"]')).not.toBeNull();
+
+    fireEvent.pointerOut(step3Line);
+    expect(linked()).toEqual([]);
+  });
+
+  test('tapping a step colours it until another step is tapped', () => {
+    render(<SystemSolution />);
+
+    const lines = screen.getAllByTestId('solution-line');
+    // Step 1's recalled start, then its line.
+    fireEvent.click(lines[2 + 1]);
+    expect(
+      screen
+        .getAllByTestId('solution-line')
+        .filter((line) => line.hasAttribute('data-linked')),
+    ).toEqual([lines[2], lines[2 + 1]]);
+
+    // A tap leaves no pointerleave to clear it, but tapping step 3 moves the
+    // colours there.
+    fireEvent.click(lines[2 + 2 + 2]);
+    expect(
+      screen
+        .getAllByTestId('solution-line')
+        .filter((line) => line.hasAttribute('data-linked')),
+    ).toEqual([lines[2 + 2 + 1], lines[2 + 2 + 2]]);
+  });
+
+  test('focusing a step’s note colours the terms it names', () => {
+    render(<SystemSolution />);
+
+    // Step 2 replaces x with the expression step 1 found for it.
+    const note = screen.getAllByTestId('step-note')[1];
+    expect(note).toHaveTextContent('Replace');
+    expect(note.querySelector('[style*="--link-"]')).toBeNull();
+
+    fireEvent.focus(note);
+    expect(note.querySelector('[style*="--link-a"]')).not.toBeNull();
+
+    fireEvent.blur(note);
+    expect(note.querySelector('[style*="--link-"]')).toBeNull();
+  });
 });

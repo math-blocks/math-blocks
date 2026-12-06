@@ -25,6 +25,10 @@
   --success: #2e7a37;
   --success-tint: #e6f2e8;
   --band: #fafaf7;
+  /* The colours that link the parts of a solver step that match. */
+  --link-a: #b4530a;
+  --link-b: #7a3fb0;
+  --link-c: #0f6e67;
 
   color-scheme: light;
 }
@@ -59,6 +63,9 @@
   --success: #6cc17a;
   --success-tint: #1f3323;
   --band: #232321;
+  --link-a: #f2a35e;
+  --link-b: #c9a2f2;
+  --link-c: #5cc8bc;
 
   color-scheme: dark;
 }

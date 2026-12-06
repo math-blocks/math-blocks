@@ -6,17 +6,22 @@ import * as Solver from '@math-blocks/solver';
 import { MathRenderer } from '@math-blocks/react';
 import { MathStyle } from '@math-blocks/typesetter';
 
-import type { Side } from './solution-lines';
+import type { LinkColours, Side } from './solution-lines';
 import styles from './solution.module.css';
 
 const InlineMath = ({
   node,
+  color,
 }: {
   readonly node: Semantic.types.Node;
+  // The link colour of the part of the step that this term names.
+  readonly color?: string;
 }): React.ReactElement => (
   <span className={styles.inlineMath}>
     <MathRenderer
-      row={Editor.print(node)}
+      row={Editor.print(
+        color ? { ...node, style: { ...node.style, color } } : node,
+      )}
       fontSize={17}
       mathStyle={MathStyle.Text}
     />
@@ -46,6 +51,9 @@ const sideText = (side: Side): string =>
 export const describeStep = (
   step: Solver.Step,
   after: Semantic.types.Node,
+  // The colours of the parts the step changes, when they're showing, so that
+  // a term the description names shares its part's colour.
+  colours: LinkColours = new Map(),
 ): React.ReactNode => {
   switch (step.kind) {
     // simplify
@@ -118,7 +126,9 @@ export const describeStep = (
       return variable ? <>Solve for {variable}</> : 'Solve for the variable';
     }
     case Solver.StepKind.DoSameOperationToBothSides: {
-      const value = <InlineMath node={step.value} />;
+      const value = (
+        <InlineMath node={step.value} color={colours.get(step.value.id)} />
+      );
       switch (step.operation) {
         case 'add':
           return <>Add {value} to both sides</>;
@@ -163,13 +173,17 @@ export const describeStep = (
     // systems of equations
     case Solver.StepKind.SolveSystem:
       return 'Solve the system';
-    case Solver.StepKind.Substitute:
+    case Solver.StepKind.Substitute: {
+      // The variable that's replaced is linked to the expression that
+      // replaces it, so both share the expression's colour.
+      const color = colours.get(step.substitution.id);
       return (
         <>
-          Replace <InlineMath node={step.original} /> with{' '}
-          <InlineMath node={step.substitution} />
+          Replace <InlineMath node={step.original} color={color} /> with{' '}
+          <InlineMath node={step.substitution} color={color} />
         </>
       );
+    }
 
     // differentiation
     case Solver.StepKind.Differentiate:
@@ -194,8 +208,9 @@ export const describeStepOnSide = (
   step: Solver.Step,
   after: Semantic.types.Node,
   side?: Side,
+  colours?: LinkColours,
 ): React.ReactNode => {
-  const description = describeStep(step, after);
+  const description = describeStep(step, after, colours);
   return side ? (
     <>
       {description} on {sideText(side)}

@@ -5,7 +5,7 @@ import * as Editor from '@math-blocks/editor';
 import * as Semantic from '@math-blocks/semantic';
 import { MathRenderer } from '@math-blocks/react';
 
-import { printLine } from './solution-lines';
+import { colourNodes, printLine } from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
 import { describeStepOnSide } from './step-description';
 import styles from './solution.module.css';
@@ -18,6 +18,47 @@ const relationSymbols: Partial<Record<Semantic.types.Node['type'], string>> = {
   [Semantic.NodeType.GreaterThan]: '>',
   [Semantic.NodeType.GreaterThanOrEquals]: '≥',
 };
+
+/**
+ * The step whose line is hovered over, tapped or focused. Its line and the
+ * line before it show the colours that link the parts that change, so the
+ * rest of the solution stays calm.
+ */
+type ActiveStep = {
+  readonly active: StepView | null;
+  // Whether the active step shows its start as a recalled line, so that
+  // the line above it isn't its start.
+  readonly recalls: boolean;
+  readonly activate: (view: StepView, recalls: boolean) => void;
+  readonly deactivate: (view: StepView) => void;
+};
+
+const ActiveStepContext = React.createContext<ActiveStep>({
+  active: null,
+  recalls: false,
+  activate: () => {},
+  deactivate: () => {},
+});
+
+// Hovering shows a step's colours while the pointer is over it. A tap, which
+// has no hover, shows them until another step is tapped.
+const activationHandlers = (
+  view: StepView,
+  recalls: boolean,
+  { activate, deactivate }: ActiveStep,
+): React.HTMLAttributes<HTMLElement> => ({
+  onPointerEnter: (event) => {
+    if (event.pointerType !== 'touch') {
+      activate(view, recalls);
+    }
+  },
+  onPointerLeave: (event) => {
+    if (event.pointerType !== 'touch') {
+      deactivate(view);
+    }
+  },
+  onClick: () => activate(view, recalls),
+});
 
 const LineMath = ({
   node,
@@ -51,6 +92,10 @@ type RowProps = {
   // above, so an expression on its own isn't written as `= …`.
   readonly first?: boolean;
   readonly note?: React.ReactNode;
+  // The step this line belongs to, so that hovering over it or tapping it
+  // shows the step's colours, and whether that step recalls its start.
+  readonly view?: StepView;
+  readonly viewRecalls?: boolean;
 };
 
 /**
@@ -63,8 +108,18 @@ const Line = ({
   recalled = false,
   first = false,
   note,
+  view,
+  viewRecalls = false,
 }: RowProps): React.ReactElement => {
-  const rows = node.type === 'Sequence' ? [...node.args] : [node];
+  const activeStep = React.useContext(ActiveStepContext);
+  const { active, recalls } = activeStep;
+  // The active step's own lines show its colours, and so does the line above
+  // it when that's where it starts.
+  const isLinked =
+    active !== null &&
+    (view === active || (!recalls && !recalled && node === active.before));
+  const coloured = isLinked ? colourNodes(node, active.colours) : node;
+  const rows = coloured.type === 'Sequence' ? [...coloured.args] : [coloured];
 
   return (
     <>
@@ -102,6 +157,8 @@ const Line = ({
             className={classNames(styles.row, recalled && styles.recalled)}
             data-testid="solution-line"
             data-recalled={recalled || undefined}
+            data-linked={isLinked || undefined}
+            {...(view ? activationHandlers(view, viewRecalls, activeStep) : {})}
           >
             {cells}
             <div className={styles.note}>{index === 0 && note}</div>
@@ -161,18 +218,31 @@ const Step = ({
   expanded,
   onToggle,
 }: StepProps): React.ReactElement => {
+  const activeStep = React.useContext(ActiveStepContext);
+  const isActive = activeStep.active === view;
   const recall = printLine(view.before) !== above;
   const canExpand = view.substeps.length > 0;
   const isExpanded = canExpand && expanded.has(view.num);
 
+  // The note can be focused, which shows the step's colours too.
   const note = (
     <div
       className={styles.noteTitle}
       style={{ paddingLeft: depth * 16 }}
       data-testid="step-note"
+      tabIndex={0}
+      onFocus={() => activeStep.activate(view, recall)}
+      onBlur={() => activeStep.deactivate(view)}
     >
       <span className={styles.num}>{view.num}</span>
-      <span>{describeStepOnSide(view.step, view.after, view.side)}</span>
+      <span>
+        {describeStepOnSide(
+          view.step,
+          view.after,
+          view.side,
+          isActive ? view.colours : undefined,
+        )}
+      </span>
       {canExpand && (
         <ExpandButton
           count={view.substeps.length}
@@ -186,11 +256,11 @@ const Step = ({
   if (!isExpanded) {
     return recall ? (
       <>
-        <Line node={view.before} recalled note={note} />
-        <Line node={view.after} />
+        <Line node={view.before} recalled note={note} view={view} viewRecalls />
+        <Line node={view.after} view={view} viewRecalls />
       </>
     ) : (
-      <Line node={view.after} note={note} />
+      <Line node={view.after} note={note} view={view} />
     );
   }
 
@@ -198,7 +268,7 @@ const Step = ({
   return (
     <div className={styles.band}>
       {recall ? (
-        <Line node={view.before} recalled note={note} />
+        <Line node={view.before} recalled note={note} view={view} viewRecalls />
       ) : (
         <div className={classNames(styles.row, styles.header)}>
           <div className={styles.note}>{note}</div>
@@ -255,6 +325,39 @@ type Props = {
  * the answer, with each step's description in a margin beside it.
  */
 const SolutionSteps = ({
+  solution,
+  answer,
+  expanded,
+  onToggle,
+}: Props): React.ReactElement => {
+  const [state, setState] = React.useState<{
+    readonly active: StepView | null;
+    readonly recalls: boolean;
+  }>({ active: null, recalls: false });
+  const activeStep = React.useMemo<ActiveStep>(
+    () => ({
+      ...state,
+      activate: (view, recalls) => setState({ active: view, recalls }),
+      deactivate: (view) =>
+        setState((current) =>
+          current.active === view ? { active: null, recalls: false } : current,
+        ),
+    }),
+    [state],
+  );
+  return (
+    <ActiveStepContext.Provider value={activeStep}>
+      <SolutionLines
+        solution={solution}
+        answer={answer}
+        expanded={expanded}
+        onToggle={onToggle}
+      />
+    </ActiveStepContext.Provider>
+  );
+};
+
+const SolutionLines = ({
   solution,
   answer,
   expanded,
