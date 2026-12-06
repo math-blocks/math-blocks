@@ -60,6 +60,20 @@ describe('colours', () => {
     expect(styles(parse(tex))).toEqual(styles(node));
   });
 
+  test.each([
+    ['red', '\\textcolor{red}{x}', 'red'],
+    ['#ff0000', '\\textcolor[HTML]{ff0000}{x}', '#ff0000'],
+    ['#F00', '\\textcolor[HTML]{FF0000}{x}', '#FF0000'],
+    ['rgb(255, 128, 0)', '\\textcolor[RGB]{255,128,0}{x}', 'rgb(255, 128, 0)'],
+  ])(
+    'the colour %s is printed as LaTeX reads it',
+    (color, expected, parsed) => {
+      const tex = print(row([colored('x', color)]));
+      expect(tex).toBe(expected);
+      expect(styles(parse(tex))).toEqual([{ value: 'x', color: parsed }]);
+    },
+  );
+
   test('a coloured fraction', () => {
     const node = row([
       { ...frac([char('1')], [char('2')]), style: { color: 'red' } },

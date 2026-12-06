@@ -85,6 +85,28 @@ for (const [name, value] of Object.entries(macros)) {
   }
 }
 
+/**
+ * Prints a colour as the argument of `\\textcolor`.  A hex colour, e.g.
+ * `#ff0000`, is printed in xcolor's HTML model and an `rgb()` colour in its
+ * RGB model, since LaTeX reads neither form as a colour name.  Any other
+ * colour, such as `red`, is printed as its name.
+ */
+const printColor = (color: string): string => {
+  const hex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(color);
+  if (hex) {
+    const digits =
+      hex[1].length === 3
+        ? [...hex[1]].map((digit) => digit + digit).join('')
+        : hex[1];
+    return `[HTML]{${digits}}`;
+  }
+  const rgb = /^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/.exec(color);
+  if (rgb) {
+    return `[RGB]{${rgb[1]},${rgb[2]},${rgb[3]}}`;
+  }
+  return `{${color}}`;
+};
+
 // Maps each char to the name of the command that prints it.  When a char has
 // several names in `macros`, the last one wins.
 const invertedMacros: Record<string, string> = {};
@@ -206,7 +228,7 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         for (const { style, tex, last } of runs) {
           let str = style.cancel !== undefined ? `\\cancel{${tex}}` : tex;
           if (style.color) {
-            str = `\\textcolor{${style.color}}{${str}}`;
+            str = `\\textcolor${printColor(style.color)}{${str}}`;
           }
           if (needsSpace(prev, str)) {
             result += ' ';
