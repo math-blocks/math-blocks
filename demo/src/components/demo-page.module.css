@@ -24,7 +24,10 @@
   --error: #b42318;
   --success: #2e7a37;
   --success-tint: #e6f2e8;
-  --band: #fafaf7;
+  --band-1: #f4f4f0;
+  --band-2: #eaeae5;
+  --band-3: #dfdfd9;
+  --band-4: #d4d4cd;
   /* The colours that link the parts of a solver step that match. */
   --link-a: #b4530a;
   --link-b: #7a3fb0;
@@ -62,7 +65,10 @@
   --error: #f07466;
   --success: #6cc17a;
   --success-tint: #1f3323;
-  --band: #232321;
+  --band-1: #262624;
+  --band-2: #30302d;
+  --band-3: #3a3a36;
+  --band-4: #44443f;
   --link-a: #f2a35e;
   --link-b: #c9a2f2;
   --link-c: #5cc8bc;
