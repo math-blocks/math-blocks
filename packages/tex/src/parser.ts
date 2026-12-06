@@ -1,5 +1,6 @@
 import { types, builders, isAccentType } from '@math-blocks/editor';
 
+import { ESCAPED_CHARS } from './escaped-chars';
 import { macros } from './macros';
 import { MATRIX_ENVIRONMENTS } from './matrix-environments';
 
@@ -499,9 +500,6 @@ class Parser {
     return [builders.row(nodes), undefined];
   }
 }
-
-// The chars that are written with a backslash before them, e.g. `\&`.
-const ESCAPED_CHARS = ['{', '}', '&', '%', '#', '$'];
 
 // The double-struck chars that `\\mathbb` gives for each letter.
 const DOUBLE_STRUCK: Record<string, string> = {
