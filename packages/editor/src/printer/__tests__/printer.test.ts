@@ -681,6 +681,30 @@ describe('print', () => {
   });
 
   describe('style', () => {
+    test("a plus doesn't take the colour of the term after it", () => {
+      const two = Semantic.builders.number('2');
+      two.style = { color: 'orange' };
+      const node = print(
+        Semantic.builders.add([Semantic.builders.number('1'), two]),
+      );
+
+      expect(node.children[1]).toMatchObject({ value: '+', style: {} });
+      expect(node.children[2].style).toEqual({ color: 'orange' });
+    });
+
+    test('a minus takes the colour of the term it subtracts', () => {
+      const two = Semantic.builders.neg(Semantic.builders.number('2'), true);
+      two.style = { color: 'orange' };
+      const node = print(
+        Semantic.builders.add([Semantic.builders.number('1'), two]),
+      );
+
+      expect(node.children[1]).toMatchObject({
+        value: '\u2212',
+        style: { color: 'orange' },
+      });
+    });
+
     test('1+2+3', () => {
       const two = Semantic.builders.number('2');
       two.style = {

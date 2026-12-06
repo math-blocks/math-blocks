@@ -70,11 +70,13 @@ export const print = (
         for (let i = 0; i < expr.args.length; i++) {
           const arg = expr.args[i];
           if (i > 0) {
-            const operator =
-              arg.type === Semantic.NodeType.Neg && arg.subtraction
-                ? makeChar('\u2212')
-                : makeChar('+');
-            if (arg.style?.color) {
+            const isSubtraction =
+              arg.type === Semantic.NodeType.Neg && arg.subtraction;
+            const operator = isSubtraction ? makeChar('\u2212') : makeChar('+');
+            // A subtracted term's minus is its own sign, so it takes the
+            // term's colour. A plus only joins the terms, so it keeps the
+            // colour of the sum.
+            if (isSubtraction && arg.style?.color) {
               operator.style = {
                 color: arg.style.color,
               };
