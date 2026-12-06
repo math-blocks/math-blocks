@@ -1,5 +1,5 @@
 import { getId } from '@math-blocks/core';
-import type * as Semantic from '@math-blocks/semantic';
+import * as Semantic from '@math-blocks/semantic';
 
 import type { NodeId, NodeLink } from './types';
 
@@ -143,4 +143,30 @@ export const cloneNode = <T extends Node>(
     return cloned;
   };
   return copy(node) as T;
+};
+
+/**
+ * Replaces each appearance of `ident` in `node` with `expr`, and links each
+ * appearance to what replaced it.  The first appearance gets `expr` itself,
+ * so it keeps the ids it has in the equation it came from.  Any others get
+ * copies with fresh ids, so that no two nodes in the result share an id.
+ */
+export const substitute = <T extends Node>(
+  node: T,
+  ident: Semantic.types.Identifier,
+  expr: Node,
+): [T, NodeLink[]] => {
+  const links: NodeLink[] = [];
+  let used = false;
+  const result = Semantic.util.traverse(node, {
+    exit: (current) => {
+      if (current.type === 'Identifier' && current.name === ident.name) {
+        const replacement = used ? cloneNode(expr, []) : expr;
+        used = true;
+        links.push([current.id, replacement.id]);
+        return replacement;
+      }
+    },
+  });
+  return [result as T, links];
 };

@@ -89,13 +89,10 @@ export const printLinks = (step: Step): string[] => {
  * no two nodes of a step's `after` share an id.  Throws an error describing
  * the first problem it finds.
  */
-export const checkLinks = (
-  step: Step,
-  options: { readonly allowRepeatedNodes?: boolean } = {},
-): void => {
+export const checkLinks = (step: Step): void => {
   const seen = new Set<number>();
   for (const node of getNodes(step.after)) {
-    if (seen.has(node.id) && !options.allowRepeatedNodes) {
+    if (seen.has(node.id)) {
       throw new Error(
         `${step.kind} puts node #${node.id} (${print(node)}) in ${print(step.after)} more than once`,
       );
@@ -119,5 +116,5 @@ export const checkLinks = (
       );
     }
   }
-  step.substeps.forEach((substep) => checkLinks(substep, options));
+  step.substeps.forEach(checkLinks);
 };

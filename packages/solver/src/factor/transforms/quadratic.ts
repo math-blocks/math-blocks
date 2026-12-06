@@ -3,6 +3,7 @@ import Fraction from 'fraction.js';
 import type { OneOrMore } from '@math-blocks/core';
 import { types, builders, util } from '@math-blocks/semantic';
 
+import { cloneNode } from '../../node-utils';
 import { StepKind, type DraftStep } from '../../types';
 
 function getBaseAndExp(node: types.Node): [types.Node, types.Node] {
@@ -62,7 +63,7 @@ function findNumbers(b: number, c: number): [number, number] | null {
 function add(nodes: readonly types.Node[]): types.Node {
   return builders.add(
     nodes.map((node, index) => {
-      if (node.type === 'Neg') {
+      if (node.type === 'Neg' && node.subtraction !== (index !== 0)) {
         return builders.neg(node.arg, index !== 0);
       } else {
         return node;
@@ -158,12 +159,17 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
 
   const substeps: DraftStep[] = [];
 
-  const step1 = add([
-    quadraticTerm,
-    monomial(builders.number(b0.toString()), variable),
-    monomial(builders.number(b1.toString()), variable),
-    constTerm,
-  ]);
+  // Each appearance of the variable is its own copy, so that no two nodes in
+  // a step share an id.  The terms are built once and reused from one step
+  // to the next, so that the ones a step doesn't change keep their ids.
+  const v = (): types.Node => cloneNode(variable, []);
+  const num = (value: number | Fraction): types.Node =>
+    builders.number(value.toString());
+  const root = new Fraction(c, b1);
+
+  const splitA = monomial(num(b0), v()); // e.g. 2x
+  const splitB = monomial(num(b1), v()); // e.g. 3x
+  const step1 = add([quadraticTerm, splitA, splitB, constTerm]);
   substeps.push({
     kind: StepKind.SplitLinearTerm,
     message: 'split linear term',
@@ -172,14 +178,8 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
     substeps: [],
   });
 
-  const step2 = add([
-    monomial(
-      monomial(builders.number(a.toString()), variable),
-      add([variable, builders.number(new Fraction(c, b1).toString())]),
-    ),
-    monomial(builders.number(b1.toString()), variable),
-    constTerm,
-  ]);
+  const factorA = monomial(monomial(num(a), v()), add([v(), num(root)])); // e.g. x(x + 2)
+  const step2 = add([factorA, splitB, constTerm]);
   substeps.push({
     kind: StepKind.Factor,
     message: 'factor', // factor x out of x^2 + 2x
@@ -188,16 +188,8 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
     substeps: [],
   });
 
-  const step3 = add([
-    monomial(
-      monomial(builders.number(a.toString()), variable),
-      add([variable, builders.number(new Fraction(c, b1).toString())]),
-    ),
-    monomial(
-      builders.number(b1.toString()),
-      add([variable, builders.number(new Fraction(c, b1).toString())]),
-    ),
-  ]);
+  const factorB = monomial(num(b1), add([v(), num(root)])); // e.g. 3(x + 2)
+  const step3 = add([factorA, factorB]);
   substeps.push({
     kind: StepKind.Factor,
     message: 'factor', // factor 3 out of 3x + 6
@@ -207,13 +199,7 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
   });
 
   const step4 = builders.mul(
-    [
-      add([
-        monomial(builders.number(a.toString()), variable),
-        builders.number(b1.toString()),
-      ]),
-      add([variable, builders.number(new Fraction(c, b1).toString())]),
-    ],
+    [add([monomial(num(a), v()), num(b1)]), add([v(), num(root)])],
     true,
   );
   substeps.push({

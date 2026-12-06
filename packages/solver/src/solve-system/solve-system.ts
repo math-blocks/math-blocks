@@ -1,6 +1,7 @@
 import { builders, types, util } from '@math-blocks/semantic';
 import type { Mutable } from 'utility-types';
 
+import { substitute } from '../node-utils';
 import { NumberOfSolutions, StepKind, type DraftStep } from '../types';
 import { solveLinear, isLinear } from '../solve-linear/solve-linear';
 import { simplify } from '../simplify/simplify';
@@ -59,13 +60,7 @@ export function solveSystem(
       ? [sol1.args[0], sol1.args[1]]
       : [sol1.args[1] as types.Identifier, sol1.args[0]];
 
-  const eqn2Subbed = util.traverse(eqn2, {
-    exit: (node) => {
-      if (node.type === 'Identifier' && node.name === ident1.name) {
-        return expr1;
-      }
-    },
-  });
+  const [eqn2Subbed, links1] = substitute(eqn2, ident1, expr1);
 
   substeps.push({
     kind: StepKind.Substitute,
@@ -73,13 +68,14 @@ export function solveSystem(
     before: eqn2,
     after: eqn2Subbed,
     substeps: [],
+    links: links1,
     section: true,
     original: ident1,
     substitution: expr1,
   });
 
   const step2: Mutable<DraftStep> | void = solveLinear(
-    eqn2Subbed as types.Eq,
+    eqn2Subbed,
     builders.identifier(var2),
   );
   if (!step2) {
@@ -100,13 +96,7 @@ export function solveSystem(
       ? [sol2.args[0], sol2.args[1]]
       : [sol2.args[1] as types.Identifier, sol2.args[0]];
 
-  const sol1Subbed = util.traverse(sol1, {
-    exit: (node) => {
-      if (node.type === 'Identifier' && node.name === ident2.name) {
-        return expr2;
-      }
-    },
-  });
+  const [sol1Subbed, links2] = substitute(sol1, ident2, expr2);
 
   substeps.push({
     kind: StepKind.Substitute,
@@ -114,6 +104,7 @@ export function solveSystem(
     before: sol1,
     after: sol1Subbed,
     substeps: [],
+    links: links2,
     section: true,
     original: ident2,
     substitution: expr2,
