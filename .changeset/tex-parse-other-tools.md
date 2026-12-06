@@ -1,5 +1,5 @@
 ---
-'@math-blocks/tex': patch
+'@math-blocks/tex': minor
 ---
 
 `Tex.parse` reads TeX written by MathJax, KaTeX, Wikipedia and other editors that used to fail to paste:
@@ -11,5 +11,7 @@
 - **Delimiters:** `\left` and `\right` read named delimiters such as `\lvert`, `\langle` and `\lbrace`, and `.`. An unknown one is an error instead of letters.
 - **Environments:** `cases`, `aligned`, `align*`, `gathered` and `array` become tables.
 - **Any other command** gives the contents of its braced arguments, or its name as letters if it has none, so the rest of a paste still lands.
+
+This is a breaking change for callers that relied on `Tex.parse` throwing `unknown command` to reject input: an unknown command now parses. An unknown delimiter after `\left`, which used to be read as a char followed by letters, now throws.
 
 `Tex.print` prints a double bar as `\|`, and puts a space between a named delimiter such as `\langle` and a letter after it.

@@ -181,7 +181,7 @@ class Parser {
       this.consume(); // '\\'
       const name = this.parseIdentifier();
       if (name !== '') {
-        const delim = NAMED_DELIMITERS[name];
+        const delim = lookup(NAMED_DELIMITERS, name);
         if (delim === undefined) {
           throw new Error(`unknown delimiter: \\${name}`);
         }
@@ -322,7 +322,7 @@ class Parser {
         const name = letters
           .map((node) => (node.type === 'char' ? node.value : ''))
           .join('');
-        if (macros[name] === name) {
+        if (lookup(macros, name) === name) {
           return builders.char(name);
         }
         return letters.length === 1 ? letters[0] : builders.row(letters);
@@ -504,7 +504,7 @@ class Parser {
           ? builders.row([builders.char('{'), matrix])
           : matrix;
       }
-      default:
+      default: {
         if (isAccentType(name)) {
           const inner = this.parseNode();
           return builders.accent(
@@ -515,11 +515,9 @@ class Parser {
         if (BIG_OPERATORS.includes(name)) {
           return this.parseBigOperator(name);
         }
-        if (macros[name]) {
-          return builders.char(macros[name]);
-        }
-        if (name in PARSE_ONLY_MACROS) {
-          return builders.char(PARSE_ONLY_MACROS[name]);
+        const value = lookup(macros, name) ?? lookup(PARSE_ONLY_MACROS, name);
+        if (value !== undefined) {
+          return builders.char(value);
         }
         if (IGNORED_COMMANDS.includes(name)) {
           return null;
@@ -541,6 +539,7 @@ class Parser {
           return this.parseSymbolCommand();
         }
         return this.parseUnknownCommand(name);
+      }
     }
   }
 
@@ -825,7 +824,18 @@ const binom = (top: types.CharNode, bottom: types.CharNode): types.CharTable =>
     { left: builders.char('('), right: builders.char(')') },
   );
 
-// Delimiters that are written as a command after `\\left` or `\\right`.
+/**
+ * Looks up a command's name in a table.  Only the table's own keys count, so
+ * that `\\constructor` or `\\toString` isn't found on `Object.prototype`.
+ */
+const lookup = (
+  table: Readonly<Record<string, string>>,
+  name: string,
+): string | undefined =>
+  Object.prototype.hasOwnProperty.call(table, name) ? table[name] : undefined;
+
+// Delimiters that are written as a command after `\\left` or `\\right`.  The
+// ones with their own char, such as `\\langle`, come from `macros`.
 const NAMED_DELIMITERS: Record<string, string> = {
   vert: '|',
   lvert: '|',
@@ -837,12 +847,12 @@ const NAMED_DELIMITERS: Record<string, string> = {
   rbrace: '}',
   lbrack: '[',
   rbrack: ']',
-  langle: '\u27e8',
-  rangle: '\u27e9',
-  lfloor: '\u230a',
-  rfloor: '\u230b',
-  lceil: '\u2308',
-  rceil: '\u2309',
+  ...Object.fromEntries(
+    ['langle', 'rangle', 'lfloor', 'rfloor', 'lceil', 'rceil'].map((name) => [
+      name,
+      macros[name],
+    ]),
+  ),
 };
 
 // Other names for chars in `macros`, which `Tex.parse` reads but `Tex.print`
