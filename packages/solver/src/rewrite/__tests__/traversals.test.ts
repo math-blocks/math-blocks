@@ -41,16 +41,27 @@ const ruleStrategy = (
 const numberValue = (node: Node): number | undefined =>
   node.type === Semantic.NodeType.Number ? Number(node.value) : undefined;
 
+// The total of a sum whose terms are all numbers, or undefined for any other
+// node.
+const sumOf = (node: Node): number | undefined => {
+  if (node.type !== Semantic.NodeType.Add) {
+    return undefined;
+  }
+  let total = 0;
+  for (const arg of node.args) {
+    const value = numberValue(arg);
+    if (value === undefined) {
+      return undefined;
+    }
+    total += value;
+  }
+  return total;
+};
+
 // Adds up a sum whose terms are all numbers.
 const evalAdd = ruleStrategy('eval-add', (node) => {
-  if (node.type !== Semantic.NodeType.Add) {
-    return [];
-  }
-  const values = node.args.map(numberValue);
-  if (values.some((v) => v === undefined)) {
-    return [];
-  }
-  return [num(values.reduce<number>((sum, v) => sum + (v ?? 0), 0))];
+  const total = sumOf(node);
+  return total === undefined ? [] : [num(total)];
 });
 
 // Replaces any sum with the total of all the numbers inside it.
@@ -72,11 +83,10 @@ const split = ruleStrategy('split', (node) =>
   numberValue(node) === 10 ? [Semantic.builders.add([num(5), num(5)])] : [],
 );
 
-// Two alternatives for any sum of numbers: its total, or its total plus 100.
+// Two alternatives for a sum of numbers, so tests can tell them apart: its
+// total (preferred), or its total plus 100.
 const fork = ruleStrategy('fork', (node) => {
-  const [total] = [...evalAdd(node, rootContext())].flatMap((b) =>
-    b.type === 'step' ? [numberValue(b.node) ?? 0] : [],
-  );
+  const total = sumOf(node);
   return total === undefined ? [] : [num(total), num(total + 100)];
 });
 
@@ -246,6 +256,8 @@ describe('oncebu', () => {
   });
 
   test('offers each alternative at the position it applies', () => {
+    // fork applies first at 1+2, where it offers 3 or 3 + 100 = 103. Both
+    // alternatives are at that position; 3+4 isn't rewritten.
     const branches = [...oncebu(fork)(parse('(1+2)+(3+4)'), rootContext())];
 
     expect(branches.map((b) => print(b.node))).toEqual([
