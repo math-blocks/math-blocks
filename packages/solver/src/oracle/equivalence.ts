@@ -13,6 +13,7 @@ import {
   unknownIfUnsupported,
   ExponentTooLargeError,
 } from './evaluate';
+import { canonicalForm, printCanonical } from './canonical';
 import * as P from './poly';
 import { mulberry32, type Rng } from './prng';
 import { Rational } from './rational';
@@ -50,6 +51,28 @@ export type Equivalence =
   | 'different-domain'
   | 'unknown';
 
+/**
+ * Compares two expressions by their canonical forms (see `canonicalForm`).
+ *
+ * @param a The first expression.
+ * @param b The second expression.
+ * @returns 'equivalent' or 'not-equivalent', which is exact, or `undefined`
+ *   if either isn't a polynomial that `canonicalForm` handles.
+ */
+export const compareCanonicalForms = (
+  a: Node,
+  b: Node,
+): 'equivalent' | 'not-equivalent' | undefined => {
+  const canonicalA = canonicalForm(a);
+  const canonicalB = canonicalForm(b);
+  if (!canonicalA || !canonicalB) {
+    return undefined;
+  }
+  return printCanonical(canonicalA) === printCanonical(canonicalB)
+    ? 'equivalent'
+    : 'not-equivalent';
+};
+
 // How many sample points `areEquivalent` wants where both sides are defined,
 // how few it accepts, and how many it tries before giving up.
 const WANTED_POINTS = 8;
@@ -60,9 +83,13 @@ const MAX_TRIES = 50;
  * Whether expressions `a` and `b` have the same domain and are equal at
  * every point in it.
  *
- * - It evaluates both exactly at random rational points.  Points where
- *   either side is undefined are skipped, since a value there can't be
- *   compared, and so are points where an exponent is too large to compute.
+ * - When both are polynomials (see `canonicalForm`), it compares their
+ *   canonical forms, which is exact.  Polynomials are defined everywhere,
+ *   so their domains are the same.
+ * - Otherwise it evaluates both exactly at random rational points.  Points
+ *   where either side is undefined are skipped, since a value there can't
+ *   be compared, and so are points where an exponent is too large to
+ *   compute.
  * - Then it compares the domains exactly: where each side divides by zero
  *   or raises zero to a negative power.  If they differ, it returns
  *   'different-domain'.  So `\frac{x}{x}` and `1` are 'different-domain',
@@ -89,6 +116,10 @@ export const areEquivalent = (
   b: Node,
   { seed = 1 }: Options = {},
 ): Equivalence => {
+  const exact = compareCanonicalForms(a, b);
+  if (exact) {
+    return exact;
+  }
   const rng = mulberry32(seed);
   const variables = union(a, b);
   return unknownIfUnsupported((): Equivalence => {
