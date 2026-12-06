@@ -524,7 +524,7 @@ describe('chars with several names', () => {
 });
 
 describe('function names', () => {
-  test.each(['sin', 'arctan', 'sinh', 'gcd', 'det', 'max', 'ln'])(
+  test.each(['sin', 'arctan', 'sinh', 'gcd', 'det', 'log', 'ln'])(
     '%s has a command',
     (name) => {
       const node = builders.row([builders.char(name)]);
@@ -534,6 +534,21 @@ describe('function names', () => {
       expect(strip(parse(tex))).toEqual(strip(node));
     },
   );
+
+  // `\max` and `\min` are big operators like `\lim`, so a condition in
+  // their subscript goes below them in display style.
+  test.each(['max', 'min'])('%s is a limits node', (name) => {
+    const node = builders.row([
+      builders.limits(
+        builders.row([...name].map((char) => builders.char(char))),
+        [builders.char('x')],
+      ),
+    ]);
+    const tex = print(node);
+
+    expect(tex).toBe(`\\${name}_{x}`);
+    expect(strip(parse(tex))).toEqual(strip(node));
+  });
 
   test.each([
     'span',

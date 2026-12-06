@@ -1733,8 +1733,7 @@ describe('max and min', () => {
       'condition in a subscript',
       () =>
         row([
-          ...letters('max'),
-          subsup(letters('x∈S')),
+          Editor.builders.limits(row(letters('max')), letters('x∈S')),
           glyph('x'),
           subsup(undefined, [glyph('2')]),
         ]),
