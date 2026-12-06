@@ -90,6 +90,7 @@ describe('colours', () => {
     ['\\color{red}{x}', 'red'],
     ['\\textcolor[HTML]{FF0000}{x}', '#FF0000'],
     ['\\textcolor{#ff0000}{x}', '#ff0000'],
+    ['\\textcolor {red}{x}', 'red'],
   ])('%s', (tex, color) => {
     expect(styles(parse(tex))).toEqual([{ value: 'x', color }]);
   });
@@ -102,6 +103,14 @@ describe('colours', () => {
       { value: 'd', color: 'red' },
       { value: 'e' },
     ]);
+  });
+
+  test.each([
+    ['\\textcolor[HTML{x}', 'expected ]'],
+    ['\\textcolor x', 'expected {'],
+    ['\\textcolor{red', 'expected }'],
+  ])('%s throws %s', (tex, message) => {
+    expect(() => parse(tex)).toThrow(message);
   });
 
   test('an inner colour wins', () => {
