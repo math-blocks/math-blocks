@@ -259,3 +259,17 @@
 .solution[data-rules='on'] .divider {
   margin: 0;
 }
+
+/* Focus: lines outside the deepest expanded step are greyed out. */
+.row,
+.answer {
+  transition: opacity 150ms ease;
+}
+
+.dimmed {
+  opacity: 0.35;
+}
+
+.dimmed:hover {
+  opacity: 0.7;
+}

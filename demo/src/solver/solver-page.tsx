@@ -22,7 +22,7 @@ import { getExampleProblem, getProblemState } from './problem-state';
 import SolutionSteps, { defaultLayoutSettings } from './solution';
 import type { LayoutSettings } from './solution';
 import LayoutSettingsPanel from './layout-settings';
-import { buildSolution, expandableNums } from './solution-lines';
+import { buildSolution, expandableNums, toggleStep } from './solution-lines';
 import type { Solution } from './solution-lines';
 import styles from './solver-page.module.css';
 
@@ -98,15 +98,13 @@ const SolverPage: React.FunctionComponent = () => {
     [],
   );
 
-  const handleToggle = React.useCallback((num: string) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(num)) {
-        next.add(num);
-      }
-      return next;
-    });
-  }, []);
+  const onePerLevel = layoutSettings.expanding === 'one';
+  const handleToggle = React.useCallback(
+    (num: string) => {
+      setExpanded((prev) => toggleStep(prev, num, onePerLevel));
+    },
+    [onePerLevel],
+  );
 
   const showResult = React.useCallback(
     (problem: Solver.Problem) => {
@@ -167,6 +165,10 @@ const SolverPage: React.FunctionComponent = () => {
   const expandable = solution ? expandableNums(solution.steps) : [];
   const allExpanded =
     expandable.length > 0 && expandable.every((num) => expanded.has(num));
+  // With one step open at each level, there's no Expand all, only Collapse
+  // all once something is open.
+  const showExpandAll = onePerLevel ? expanded.size > 0 : expandable.length > 0;
+  const collapse = onePerLevel || allExpanded;
 
   return (
     <FontDataContext.Provider value={context.fontData}>
@@ -234,15 +236,15 @@ const SolverPage: React.FunctionComponent = () => {
                 <h3 id="solution-title" className={pageStyles.kicker}>
                   Solution
                 </h3>
-                {expandable.length > 0 && (
+                {showExpandAll && (
                   <button
                     type="button"
                     className={styles.expandAll}
                     onClick={() =>
-                      setExpanded(allExpanded ? new Set() : new Set(expandable))
+                      setExpanded(collapse ? new Set() : new Set(expandable))
                     }
                   >
-                    {allExpanded ? 'Collapse all' : 'Expand all'}
+                    {collapse ? 'Collapse all' : 'Expand all'}
                   </button>
                 )}
               </div>

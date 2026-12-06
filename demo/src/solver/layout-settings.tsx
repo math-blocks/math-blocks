@@ -79,6 +79,24 @@ const LayoutSettingsPanel = ({
           ]}
         />
         <Segmented
+          label="Open steps"
+          value={settings.expanding}
+          onChange={(value) => set('expanding', value)}
+          options={[
+            { value: 'many', label: 'Any number' },
+            { value: 'one', label: 'One per level' },
+          ]}
+        />
+        <Segmented
+          label="Focus on the open step"
+          value={settings.focus}
+          onChange={(value) => set('focus', value)}
+          options={[
+            { value: 'off', label: 'Off' },
+            { value: 'on', label: 'Grey out the rest' },
+          ]}
+        />
+        <Segmented
           label="First substep line"
           value={settings.repeat}
           onChange={(value) => set('repeat', value)}

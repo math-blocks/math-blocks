@@ -5,7 +5,7 @@ import * as Editor from '@math-blocks/editor';
 import * as Semantic from '@math-blocks/semantic';
 import { MathRenderer } from '@math-blocks/react';
 
-import { printLine } from './solution-lines';
+import { focusedStep, printLine } from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
 import { describeStepOnSide } from './step-description';
 import styles from './solution.module.css';
@@ -25,6 +25,10 @@ export type LayoutSettings = {
   readonly separators: 'divider' | 'none' | 'leaders' | 'indent';
   // A hairline between lines.
   readonly rules: 'off' | 'on';
+  // One: expanding a step collapses the other steps at its level.
+  readonly expanding: 'many' | 'one';
+  // On: lines outside the deepest expanded step are greyed out.
+  readonly focus: 'off' | 'on';
   // What an expanded step's first row shows when it starts from the line
   // just above it.
   readonly repeat: 'none' | 'recalled' | 'full';
@@ -35,10 +39,16 @@ export const defaultLayoutSettings: LayoutSettings = {
   bands: 'nested',
   separators: 'none',
   rules: 'on',
+  expanding: 'one',
+  focus: 'on',
   repeat: 'recalled',
 };
 
 const SettingsContext = React.createContext(defaultLayoutSettings);
+
+// The number of the step to focus on, whose lines aren't greyed out, or null
+// to grey out nothing.
+const FocusContext = React.createContext<string | null>(null);
 
 const relationSymbols: Partial<Record<Semantic.types.Node['type'], string>> = {
   [Semantic.NodeType.Equals]: '=',
@@ -83,6 +93,8 @@ type RowProps = {
   readonly note?: React.ReactNode;
   // How deeply nested the line's step is, for indenting the math.
   readonly depth?: number;
+  // Outside the focused step, so greyed out.
+  readonly dimmed?: boolean;
 };
 
 /**
@@ -96,6 +108,7 @@ const Line = ({
   first = false,
   note,
   depth = 0,
+  dimmed = false,
 }: RowProps): React.ReactElement => {
   const rows = node.type === 'Sequence' ? [...node.args] : [node];
 
@@ -130,7 +143,11 @@ const Line = ({
     return (
       <div
         key={index}
-        className={classNames(styles.row, recalled && styles.recalled)}
+        className={classNames(
+          styles.row,
+          recalled && styles.recalled,
+          dimmed && styles.dimmed,
+        )}
         data-testid="solution-line"
         data-recalled={recalled || undefined}
         style={{ '--depth': depth } as React.CSSProperties}
@@ -199,6 +216,9 @@ const Step = ({
   onToggle,
 }: StepProps): React.ReactElement => {
   const { repeat, bands } = React.useContext(SettingsContext);
+  const focus = React.useContext(FocusContext);
+  const dimmed =
+    focus != null && view.num !== focus && !view.num.startsWith(`${focus}.`);
   const recall = printLine(view.before) !== above;
   const canExpand = view.substeps.length > 0;
   const isExpanded = canExpand && expanded.has(view.num);
@@ -226,22 +246,40 @@ const Step = ({
     // hover as one.
     return recall ? (
       <div className={styles.group}>
-        <Line node={view.before} recalled note={note} depth={depth} />
-        <Line node={view.after} depth={depth} />
+        <Line
+          node={view.before}
+          recalled
+          note={note}
+          depth={depth}
+          dimmed={dimmed}
+        />
+        <Line node={view.after} depth={depth} dimmed={dimmed} />
       </div>
     ) : (
-      <Line node={view.after} note={note} depth={depth} />
+      <Line node={view.after} note={note} depth={depth} dimmed={dimmed} />
     );
   }
 
   // The last substep ends on the step's `after`, so it isn't shown again.
   const header =
     recall || repeat === 'recalled' ? (
-      <Line node={view.before} recalled note={note} depth={depth} />
+      <Line
+        node={view.before}
+        recalled
+        note={note}
+        depth={depth}
+        dimmed={dimmed}
+      />
     ) : repeat === 'full' ? (
-      <Line node={view.before} note={note} depth={depth} />
+      <Line node={view.before} note={note} depth={depth} dimmed={dimmed} />
     ) : (
-      <div className={classNames(styles.row, styles.header)}>
+      <div
+        className={classNames(
+          styles.row,
+          styles.header,
+          dimmed && styles.dimmed,
+        )}
+      >
         <div className={styles.note}>{note}</div>
       </div>
     );
@@ -322,34 +360,45 @@ const SolutionSteps = ({
   expanded,
   onToggle,
   settings = defaultLayoutSettings,
-}: Props): React.ReactElement => (
-  <SettingsContext.Provider value={settings}>
-    <div
-      className={styles.solution}
-      data-columns={settings.columns}
-      data-bands={settings.bands}
-      data-separators={settings.separators}
-      data-rules={settings.rules}
-    >
-      <Line
-        node={solution.given}
-        first
-        note={<span className={styles.given}>Given</span>}
-      />
-      <div className={styles.divider} />
-      <Steps
-        steps={solution.steps}
-        above={printLine(solution.given)}
-        depth={0}
-        expanded={expanded}
-        onToggle={onToggle}
-      />
-      <div className={styles.answer}>
-        <span className={styles.answerLabel}>Answer</span>
-        <MathRenderer row={answer} fontSize={26} />
-      </div>
-    </div>
-  </SettingsContext.Provider>
-);
+}: Props): React.ReactElement => {
+  const focus = settings.focus === 'on' ? focusedStep(expanded) : null;
+  return (
+    <SettingsContext.Provider value={settings}>
+      <FocusContext.Provider value={focus}>
+        <div
+          className={styles.solution}
+          data-columns={settings.columns}
+          data-bands={settings.bands}
+          data-separators={settings.separators}
+          data-rules={settings.rules}
+        >
+          <Line
+            node={solution.given}
+            first
+            note={<span className={styles.given}>Given</span>}
+            dimmed={focus != null}
+          />
+          <div className={styles.divider} />
+          <Steps
+            steps={solution.steps}
+            above={printLine(solution.given)}
+            depth={0}
+            expanded={expanded}
+            onToggle={onToggle}
+          />
+          <div
+            className={classNames(
+              styles.answer,
+              focus != null && styles.dimmed,
+            )}
+          >
+            <span className={styles.answerLabel}>Answer</span>
+            <MathRenderer row={answer} fontSize={26} />
+          </div>
+        </div>
+      </FocusContext.Provider>
+    </SettingsContext.Provider>
+  );
+};
 
 export default SolutionSteps;
