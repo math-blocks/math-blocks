@@ -1165,6 +1165,55 @@ test('the Solver offers only what fits the input, and points to the examples', a
   expect(errors).toEqual([]);
 });
 
+test("the Solver's solution fits its panel without scrolling", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('#/solver');
+  await page
+    .getByRole('region', { name: 'Problem' })
+    .getByRole('button', { name: 'Solve' })
+    .click();
+  const solution = page.getByRole('region', { name: 'Solution' });
+  // Open a step, then one of its substeps, for two levels of bands.
+  await solution.getByRole('button', { name: 'Show steps' }).first().click();
+  await solution.getByRole('button', { name: 'Show steps' }).first().click();
+  await expect(
+    solution.getByRole('button', { name: 'Hide steps' }),
+  ).toHaveCount(2);
+
+  // The grid that holds the lines: it never scrolls, and the bands around
+  // expanded steps don't stick out of it.
+  const grid = solution.getByTestId('solution-line').first().locator('..');
+  const measure = (): Promise<{
+    readonly overflowX: string;
+    readonly overflowY: string;
+    readonly scrollWidth: number;
+    readonly clientWidth: number;
+  }> =>
+    grid.evaluate((element) => ({
+      overflowX: getComputedStyle(element).overflowX,
+      overflowY: getComputedStyle(element).overflowY,
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+    }));
+  const wide = await measure();
+  expect(wide.overflowX).toBe('visible');
+  expect(wide.overflowY).toBe('visible');
+  expect(wide.scrollWidth).toBe(wide.clientWidth);
+
+  // On a narrow panel the notes go above the lines instead of beside them,
+  // so the lines still fit.
+  await page.setViewportSize({ width: 700, height: 800 });
+  const narrow = await measure();
+  expect(narrow.scrollWidth).toBe(narrow.clientWidth);
+  const given = solution.getByTestId('solution-line').first();
+  const note = await given.getByText('Given').boundingBox();
+  const math = await given.locator('svg').first().boundingBox();
+  expect(note!.y + note!.height).toBeLessThanOrEqual(math!.y);
+  expect(errors).toEqual([]);
+});
+
 test.describe('navigation', () => {
   const DEMO_TITLES = [
     'Math fields',
