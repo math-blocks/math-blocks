@@ -2,7 +2,7 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { isTermOfIdent } from '../util';
 
-import { cloneNode, getNodes } from '../../node-utils';
+import { cloneNode } from '../../node-utils';
 import { StepKind, type DraftStep, type NodeLink } from '../../types';
 
 const { NodeType } = Semantic;
@@ -49,16 +49,16 @@ export const mulByNumber = (
 ): DraftStep<Semantic.types.NumericRelation> | void => {
   const [left, right] = before.args as readonly Semantic.types.Node[];
 
-  // Each side gets its own copy of the number, so that no two nodes in the
-  // result share an id.
+  // The note's value is a fresh copy of `num`, and each side gets its own
+  // copy of that, so only the new factors are linked to the note, not a
+  // number already in the equation.
   const links: NodeLink[] = [];
-  const beforeIds = new Set(getNodes(before).map((node) => node.id));
-  const copyNum = (): Semantic.types.Node =>
-    cloneNode(
-      num,
-      links,
-      (original) => beforeIds.has(original.id) || original.id === num.id,
-    );
+  const value = cloneNode(num, []);
+  const copyNum = (): Semantic.types.Node => {
+    const copy = cloneNode(value, []);
+    links.push([value.id, copy.id]);
+    return copy;
+  };
 
   const multiply = (side: Semantic.types.Node): Semantic.types.Node => {
     const factors = Semantic.util.getFactors(side);
@@ -97,7 +97,7 @@ export const mulByNumber = (
     after,
     substeps: [],
     operation: 'mul',
-    value: num,
+    value,
     links,
   };
 };

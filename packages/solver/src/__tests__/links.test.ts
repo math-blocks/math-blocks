@@ -269,8 +269,9 @@ describe('links in solutions', () => {
 
     expect(printLinks(step)).toMatchInlineSnapshot(`
       [
-        "6, 10, 2 -> 2",
+        "10, value 6, value 2 -> 2",
         "2 -> -",
+        "6 -> -",
       ]
     `);
   });
@@ -339,7 +340,35 @@ describe('links in solutions', () => {
     expect(print(addToBothSides.after)).toMatchInlineSnapshot(`"2x+6-6=10-6"`);
     expect(printLinks(addToBothSides)).toMatchInlineSnapshot(`
       [
-        "6 -> -6, 6, -6, 6",
+        "value 6 -> -6, -6",
+      ]
+    `);
+  });
+
+  it('links only the added terms, not the term already in the equation', () => {
+    const relation = parse('3x-y=6') as Semantic.types.NumericRelation;
+    const step = solveLinear(relation, builders.identifier('x'))!;
+    const addToBothSides = step.substeps[0].substeps[0];
+
+    expect(print(addToBothSides.after)).toMatchInlineSnapshot(`"3x-y+y=6+y"`);
+    expect(printLinks(addToBothSides)).toMatchInlineSnapshot(`
+      [
+        "value y -> y, y",
+      ]
+    `);
+  });
+
+  it('links a compound value to each whole copy of it', () => {
+    const relation = parse('5x=2x+9') as Semantic.types.NumericRelation;
+    const step = solveLinear(relation, builders.identifier('x'))!;
+    const subtract = step.substeps[0].substeps[0];
+
+    // The copies are linked as wholes: the demo colours a node's children
+    // with it, and only the value itself may sit outside the step's before.
+    expect(print(subtract.after)).toMatchInlineSnapshot(`"5x-2x=2x-2x+9"`);
+    expect(printLinks(subtract)).toMatchInlineSnapshot(`
+      [
+        "value 2x -> -2x, -2x",
       ]
     `);
   });

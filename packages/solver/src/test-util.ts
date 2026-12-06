@@ -65,19 +65,29 @@ const findNode = (
 /**
  * Prints each group of a step's links (see `groupLinks`) on its own line, e.g.
  * `y/3, 2y -> 7y/3`.  A group with no `before` nodes starts with `+`, and one
- * with no `after` nodes ends with `-`.
+ * with no `after` nodes ends with `-`.  A node that comes from the step's
+ * `value` (the value used on both sides) rather than its `before` is marked
+ * `value`, e.g. `value 2x -> -2x, -2x`.
  */
 export const printLinks = (step: Step): string[] => {
   const values = [...getValues(step)];
-  const printIds = (ids: readonly number[], roots: types.Node[]): string =>
+  const printIds = (
+    ids: readonly number[],
+    roots: types.Node[],
+    valueRoots: types.Node[] = [],
+  ): string =>
     ids
       .map((id) => {
         const node = findNode(roots, id);
-        return node ? print(node) : `#${id}`;
+        if (node) {
+          return print(node);
+        }
+        const value = findNode(valueRoots, id);
+        return value ? `value ${print(value)}` : `#${id}`;
       })
       .join(', ');
   return groupLinks(step).map(({ before, after }) => {
-    const from = printIds(before, [step.before, ...values]);
+    const from = printIds(before, [step.before], values);
     const to = printIds(after, [step.after]);
     return `${from || '+'} -> ${to || '-'}`;
   });
