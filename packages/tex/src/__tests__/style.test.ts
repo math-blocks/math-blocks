@@ -91,6 +91,9 @@ describe('colours', () => {
     ['\\textcolor[HTML]{FF0000}{x}', '#FF0000'],
     ['\\textcolor{#ff0000}{x}', '#ff0000'],
     ['\\textcolor {red}{x}', 'red'],
+    ['\\textcolor[RGB]{255,0,0}{x}', 'rgb(255, 0, 0)'],
+    ['\\textcolor[rgb]{1, 0.5, 0}{x}', 'rgb(255, 128, 0)'],
+    ['\\textcolor[gray]{0.5}{x}', 'rgb(128, 128, 128)'],
   ])('%s', (tex, color) => {
     expect(styles(parse(tex))).toEqual([{ value: 'x', color }]);
   });
@@ -111,6 +114,35 @@ describe('colours', () => {
     ['\\textcolor{red', 'expected }'],
   ])('%s throws %s', (tex, message) => {
     expect(() => parse(tex)).toThrow(message);
+  });
+
+  test.each([
+    '\\textcolor[cmyk]{0,1,1,0}{x}',
+    '\\textcolor[HTML]{red}{x}',
+    '\\textcolor[RGB]{255,0}{x}',
+    '\\textcolor[rgb]{a,b,c}{x}',
+    '\\color[cmyk]{0,1,1,0}x',
+  ])("%s has a colour it can't convert, so it's left out", (tex) => {
+    expect(styles(parse(tex))).toEqual([{ value: 'x' }]);
+  });
+
+  test('\\color colours the rest of its group, up to and past \\over', () => {
+    const [node] = parse('a\\color{red}b\\over c').children;
+    expect(node.type).toBe('frac');
+    if (node.type === 'frac') {
+      expect(styles(node.children[0])).toEqual([
+        { value: 'a' },
+        { value: 'b', color: 'red' },
+      ]);
+      expect(styles(node.children[1])).toEqual([{ value: 'c', color: 'red' }]);
+    }
+  });
+
+  test('a later \\color takes over from an earlier one', () => {
+    expect(styles(parse('\\color{red}a\\color{blue}b'))).toEqual([
+      { value: 'a', color: 'red' },
+      { value: 'b', color: 'blue' },
+    ]);
   });
 
   test('an inner colour wins', () => {

@@ -201,9 +201,12 @@ class Parser {
 
   /**
    * Parses the colour argument of `\\textcolor` or `\\color`, e.g. `{red}`,
-   * or `[HTML]{FF0000}`, which gives `#FF0000`.
+   * and returns it as a CSS colour.  A colour model before it is converted,
+   * e.g. `[HTML]{FF0000}` gives `#FF0000` and `[rgb]{1,0,0}` gives
+   * `rgb(255, 0, 0)`.  Returns undefined for a model it doesn't know, such as
+   * `cmyk`, so that the chars keep their own colour.
    */
-  parseColor(): string {
+  parseColor(): string | undefined {
     let model = '';
     if (this.peek() === '[') {
       const end = this.input.indexOf(']', this.index);
@@ -225,7 +228,18 @@ class Parser {
     }
     const color = this.input.slice(this.index + 1, end).trim();
     this.index = end + 1;
-    return model === 'HTML' ? `#${color}` : color;
+    return model === '' ? color : convertColor(model, color);
+  }
+
+  /**
+   * Whether the `\\color{…}` at the index is followed by a braced argument,
+   * as in `\\color{red}{x}`, rather than colouring the rest of its group.
+   */
+  hasColorArgument(): boolean {
+    const match = /^\s*(\[[^\]]*\])?\s*\{[^}]*\}\s*\{/.exec(
+      this.input.slice(this.index),
+    );
+    return match !== null;
   }
 
   /** Parses an environment's name, e.g. `matrix` or `align*`. */
@@ -295,7 +309,7 @@ class Parser {
         // rest of its group and is handled by parseRow().
         const color = this.parseColor();
         const arg = this.parseNode();
-        return withStyle(arg, { color });
+        return color === undefined ? arg : withStyle(arg, { color });
       }
       case 'cancel':
       case 'bcancel':
@@ -673,21 +687,19 @@ class Parser {
   // TODO: ensure there are no unclosed braces
   // TODO: return the terminator that was used to end the row if there was one
   /**
-   * Whether the `\\color{…}` at the index is followed by a braced argument,
-   * as in `\\color{red}{x}`, rather than colouring the rest of its group.
-   */
-  hasColorArgument(): boolean {
-    const match = /^\s*(\[[^\]]*\])?\s*\{[^}]*\}\s*\{/.exec(
-      this.input.slice(this.index),
-    );
-    return match !== null;
-  }
-
-  /**
    * Makes a row of the nodes, or a fraction or binomial of them if there was
    * an infix `\\over` or `\\choose` among them, e.g. `{a \\over b}`.
    */
-  finishRow(nodes: types.CharNode[], over: Over | undefined): types.CharRow {
+  finishRow(
+    parsed: types.CharNode[],
+    over: Over | undefined,
+    colors: readonly ColorSwitch[],
+  ): types.CharRow {
+    // Each node takes the colour of the last `\\color` before it.
+    const nodes = parsed.map((node, i) => {
+      const color = colors.filter((c) => c.index <= i).pop()?.color;
+      return color === undefined ? node : withStyle(node, { color });
+    });
     if (!over) {
       return builders.row(nodes);
     }
@@ -706,6 +718,9 @@ class Parser {
     const nodes: types.CharNode[] = [];
     // Where an infix `\\over` or `\\choose` was, if there was one.
     let over: Over | undefined;
+    // Where each `\\color{…}` without an argument was, which colours the
+    // nodes after it.
+    const colors: ColorSwitch[] = [];
     this.lastTerminator = undefined;
     while (this.index < this.input.length) {
       const char = this.input[this.index];
@@ -724,21 +739,17 @@ class Parser {
           if (name === 'right') {
             // TODO: check if it's a valid delimiter
             const rightDelim = this.parseDelimiter();
-            return [this.finishRow(nodes, over), rightDelim];
+            return [this.finishRow(nodes, over, colors), rightDelim];
           } else if (name === 'end' || name === '\\') {
-            return [this.finishRow(nodes, over), name];
+            return [this.finishRow(nodes, over, colors), name];
           } else {
             const rightDelim = this.input[this.index];
-            return [this.finishRow(nodes, over), rightDelim];
+            return [this.finishRow(nodes, over, colors), rightDelim];
           }
         } else if (name === 'color' && !this.hasColorArgument()) {
           // `\\color{red}` colours the rest of its group.
-          const color = this.parseColor();
-          const rest = this.parseRow(terminators);
-          nodes.push(
-            ...rest[0].children.map((child) => withStyle(child, { color })),
-          );
-          return [this.finishRow(nodes, over), rest[1]];
+          colors.push({ index: nodes.length, color: this.parseColor() });
+          continue;
         } else if (name === 'over' || name === 'choose') {
           over = { index: nodes.length, name };
           continue;
@@ -773,7 +784,7 @@ class Parser {
       ) {
         this.consume(); // terminator
         this.lastTerminator = char;
-        return [this.finishRow(nodes, over), char];
+        return [this.finishRow(nodes, over, colors), char];
       }
 
       if (char === '(' || char === '|') {
@@ -787,7 +798,7 @@ class Parser {
       nodes.push(this.parseNode());
     }
     this.lastTerminator = undefined;
-    return [this.finishRow(nodes, over), undefined];
+    return [this.finishRow(nodes, over, colors), undefined];
   }
 }
 
@@ -805,6 +816,38 @@ const withStyle = (
     return children.length === 1 ? children[0] : builders.row(children);
   }
   return { ...node, style: { ...style, ...node.style } };
+};
+
+// A `\\color{…}` without an argument, before the node at `index`.
+type ColorSwitch = {
+  readonly index: number;
+  readonly color: string | undefined;
+};
+
+/**
+ * Converts a colour written in an `xcolor` model, e.g. `[RGB]{255,0,0}`, to
+ * a CSS colour, or returns undefined if the model or value isn't understood.
+ */
+const convertColor = (model: string, value: string): string | undefined => {
+  if (model === 'HTML') {
+    return /^[0-9a-fA-F]{6}$/.test(value) ? `#${value}` : undefined;
+  }
+  const parts = value.split(',').map((part) => Number(part.trim()));
+  if (parts.some((part) => !Number.isFinite(part))) {
+    return undefined;
+  }
+  const rgb = (r: number, g: number, b: number): string =>
+    `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+  if (model === 'RGB' && parts.length === 3) {
+    return rgb(parts[0], parts[1], parts[2]);
+  }
+  if (model === 'rgb' && parts.length === 3) {
+    return rgb(parts[0] * 255, parts[1] * 255, parts[2] * 255);
+  }
+  if (model === 'gray' && parts.length === 1) {
+    return rgb(parts[0] * 255, parts[0] * 255, parts[0] * 255);
+  }
+  return undefined;
 };
 
 type Over = { readonly index: number; readonly name: 'over' | 'choose' };
