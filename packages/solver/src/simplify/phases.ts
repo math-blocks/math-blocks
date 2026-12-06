@@ -211,8 +211,9 @@ export const blockingGuards = (
  * When a tidy rule cleans up after the other rules:
  *
  * - 'attached': as part of the step that made the mess. The tidy steps
- *   become substeps of that step, so `2(x + 1) -> 2x + 2` shows `(2)(1) -> 2`
- *   inside the distribute step rather than as a step of its own. Mess that
+ *   become substeps of that step, so distributing `x(x + 1)` to `x^2 + x`
+ *   shows `xx -> x^2` inside the distribute step rather than as a step of
+ *   its own. Mess that
  *   no step made, such as `x + 0` in the input, is tidied as if deferred.
  * - 'immediate': as its own step, as soon as it can. At each node it's tried
  *   before any other rule.
@@ -268,15 +269,31 @@ export const timingOf = (
   return timings.rules?.[rule.id] ?? timings.group ?? 'deferred';
 };
 
-const PHASES: readonly {
-  readonly name: string;
-  readonly group: SimplifyGroup;
-  /** The rule ids, or for a tidy phase, the timing of its rules. */
-  readonly ids: readonly SimplifyRuleId[] | TidyTiming;
-}[] = [
+/**
+ * One of `simplify`'s phases. Most list their rules. A tidy phase holds the
+ * tidy rules with one timing instead, so that `TidyTimings` decides which
+ * tidy rules it holds.
+ */
+type PhaseSpec =
+  | {
+      readonly name: string;
+      readonly group: Exclude<SimplifyGroup, 'tidy'>;
+      readonly ids: readonly SimplifyRuleId[];
+    }
+  | {
+      readonly name: string;
+      readonly group: 'tidy';
+      /**
+       * The timing of the tidy rules in this phase. The 'deferred' phase also
+       * holds the 'attached' rules, to tidy what no step made.
+       */
+      readonly timing: Exclude<TidyTiming, 'attached'>;
+    };
+
+const PHASES: readonly PhaseSpec[] = [
   // Tidying up `x + 0`, `1x` and negative factors first means the other
   // rules never see them, so they don't each have to handle them.
-  { name: 'tidy first', group: 'tidy', ids: 'immediate' },
+  { name: 'tidy first', group: 'tidy', timing: 'immediate' },
   {
     name: 'expand',
     group: 'expand',
@@ -299,7 +316,7 @@ const PHASES: readonly {
   },
   // After the arithmetic, so that `(3)(3)` is evaluated to `9` rather than
   // written as `3^2`.
-  { name: 'tidy last', group: 'tidy', ids: 'deferred' },
+  { name: 'tidy last', group: 'tidy', timing: 'deferred' },
   // Last, so that `3 + -(x + 1)` is distributed to `3 - x - 1` before it
   // could be rewritten as `3 - (x + 1)`.
   {
@@ -328,24 +345,27 @@ const PHASES: readonly {
 export const simplifyPhases = (
   timings: TidyTimings = DEFAULT_TIDY_TIMINGS,
 ): readonly SimplifyPhase[] =>
-  PHASES.map(({ name, group, ids }) => ({
-    name,
-    group,
+  PHASES.map((phase) => ({
+    name: phase.name,
+    group: phase.group,
     rules:
-      typeof ids === 'string'
+      phase.group === 'tidy'
         ? simplifyRules.filter((rule) => {
-            if (rule.group !== group) {
+            if (rule.group !== 'tidy') {
               return false;
             }
             const timing = timingOf(rule, timings);
             return (
-              timing === ids || (ids === 'deferred' && timing === 'attached')
+              timing === phase.timing ||
+              (phase.timing === 'deferred' && timing === 'attached')
             );
           })
-        : ids.map((id) => {
+        : phase.ids.map((id) => {
             const rule = ruleById(id);
-            if (!rule || rule.group !== group) {
-              throw new Error(`phase '${name}' has no '${group}' rule '${id}'`);
+            if (!rule || rule.group !== phase.group) {
+              throw new Error(
+                `phase '${phase.name}' has no '${phase.group}' rule '${id}'`,
+              );
             }
             return rule;
           }),
