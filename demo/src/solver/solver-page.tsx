@@ -61,14 +61,7 @@ const DETAIL_LEVELS: readonly {
   { label: 'One level of substeps', show: Solver.byDepth(1) },
   {
     label: 'Hide arithmetic',
-    show: Solver.byCategory([
-      'like-terms',
-      'expand',
-      'inverse-operation',
-      'factor',
-      'derivative',
-      'strategy',
-    ]),
+    show: Solver.byKind((kind) => Solver.stepCategory(kind) !== 'arithmetic'),
   },
   { label: 'No substeps', show: Solver.byDepth(0) },
 ];
