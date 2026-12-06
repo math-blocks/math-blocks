@@ -171,6 +171,10 @@ export const ask = async (queries: readonly Query[]): Promise<Answer[]> => {
     child.on('error', reject);
     child.on('close', resolve);
   });
+  // If Python exits before reading all of stdin, e.g. because SymPy isn't
+  // installed, the write fails with EPIPE. The exit status reports that, with
+  // a better message, so the write error itself is ignored.
+  child.stdin.on('error', () => {});
   child.stdin.end(queries.map((q) => JSON.stringify(q)).join('\n'));
   const status = await done.catch((e: unknown) => {
     stderr += String(e);
