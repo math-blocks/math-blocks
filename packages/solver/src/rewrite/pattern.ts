@@ -31,6 +31,8 @@ type PatternBody =
       /** Matches any node and binds it to `name`. */
       readonly kind: 'var';
       readonly name: string;
+      /** A test the node must pass, if any. See `v`. */
+      readonly test?: (node: Node) => boolean;
     }
   | {
       /**
@@ -110,12 +112,21 @@ export const DEFAULT_MAX_PERMUTATIONS = 720;
  * first. That's allowed, but matching such patterns can be slow, since
  * matching modulo associativity and commutativity is NP-complete in general.
  *
+ * A variable can have a test, such as `v('zero', isZero)`, that the node
+ * must pass. It does the same as checking the node in a rule's condition,
+ * but it's checked as soon as the variable meets a node, so a pattern such
+ * as `mul(rest('before'), v('zero', isZero), rest('after'))` doesn't build
+ * the bindings of every factor only for the condition to turn them down.
+ *
  * @param name The name to bind the node to.
+ * @param test A test the node must pass, if any.
  * @returns The pattern.
  */
 export const v = <N extends string>(
   name: N,
-): Pattern<{ readonly [K in N]: Node }> => ({ kind: 'var', name });
+  test?: (node: Node) => boolean,
+): Pattern<{ readonly [K in N]: Node }> =>
+  test ? { kind: 'var', name, test } : { kind: 'var', name };
 
 /**
  * A rest variable: matches any run of arguments, including an empty one, in
@@ -381,6 +392,9 @@ function* matchAt(
 ): Generator<Bindings> {
   switch (pattern.kind) {
     case 'var': {
+      if (pattern.test && !pattern.test(value)) {
+        return;
+      }
       const bound = bind(bindings, pattern.name, value);
       if (bound) {
         yield bound;
@@ -449,6 +463,21 @@ function* matchFields(
   }
 }
 
+// Whether `pattern` might match `value`, from a quick look at its root: the
+// node's type, or a variable's test. `false` means it can't.
+const mightMatch = (pattern: Pattern, value: Node): boolean => {
+  switch (pattern.kind) {
+    case 'var':
+      return !pattern.test || pattern.test(value);
+    case 'rest':
+      return true;
+    case 'literal':
+      return pattern.node.type === value.type;
+    case 'node':
+      return pattern.type === value.type;
+  }
+};
+
 // Matches `patterns[i..]` against `args[j..]`, in order.
 function* matchInOrder(
   patterns: readonly Pattern[],
@@ -470,7 +499,13 @@ function* matchInOrder(
     const needed = patterns
       .slice(i + 1)
       .filter((p) => p.kind !== 'rest').length;
+    const next = patterns[i + 1] as Pattern | undefined;
     for (let k = j; k <= args.length - needed; k++) {
+      // Skip a split where the next pattern can't match the argument after
+      // the run, without building the run.
+      if (next && k < args.length && !mightMatch(next, args[k])) {
+        continue;
+      }
       const bound = bind(bindings, pattern.name, args.slice(j, k));
       if (bound) {
         yield* matchInOrder(patterns, i + 1, args, k, bound);
