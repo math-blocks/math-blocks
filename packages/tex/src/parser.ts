@@ -296,11 +296,6 @@ class Parser {
           den.type === 'row' ? den.children : [den],
         );
       }
-      case 'qquad': {
-        // Two em spaces, since no code point is 2 em wide. parseRow puts
-        // them in the row it's parsing, rather than as a row inside it.
-        return builders.row([builders.char(EM_SPACE), builders.char(EM_SPACE)]);
-      }
       case 'hspace': {
         return this.parseHspace();
       }
@@ -548,9 +543,11 @@ class Parser {
             ? builders.operatorName(name)
             : builders.char(value);
         }
-        const space = lookup(SPACING_COMMANDS, name);
-        if (space !== undefined) {
-          return builders.char(space);
+        const spaces = spacingChars(name);
+        if (spaces) {
+          // A row inside a row only where one node is expected, e.g. in
+          // `x^\\qquad`. parseRow puts the spaces in its own row.
+          return spaces.length === 1 ? spaces[0] : builders.row(spaces);
         }
         if (IGNORED_COMMANDS.includes(name)) {
           return null;
@@ -869,10 +866,13 @@ class Parser {
           // A line break outside a table, which the editor has no use for.
           continue;
         } else {
+          const spaces = spacingChars(name);
+          if (spaces) {
+            nodes.push(...spaces);
+            continue;
+          }
           const node = this.parseCommand(name);
-          if (node && name === 'qquad' && node.type === 'row') {
-            nodes.push(...node.children);
-          } else if (node) {
+          if (node) {
             nodes.push(node);
           }
           continue;
@@ -1066,14 +1066,24 @@ const SPACING_SYMBOLS: Record<string, string | null> = {
 const isSpacingSymbol = (char: string): boolean =>
   Object.prototype.hasOwnProperty.call(SPACING_SYMBOLS, char);
 
-// The spacing commands whose name is letters, and the code point each is
-// read as. `\\qquad` is two em spaces; see parseCommand.
+// The spacing commands whose name is letters, and the code points each is
+// read as. `\\qquad` is two em spaces, since no code point is 2 em wide.
 const SPACING_COMMANDS: Record<string, string> = {
   thinspace: THIN_SPACE,
   medspace: MEDIUM_SPACE,
   thickspace: THICK_SPACE,
   enspace: EN_SPACE,
   quad: EM_SPACE,
+  qquad: EM_SPACE + EM_SPACE,
+};
+
+// The space chars for a spacing command, such as `\\quad`, or undefined if
+// `name` isn't one.
+const spacingChars = (name: string): types.CharAtom[] | undefined => {
+  const spaces = lookup(SPACING_COMMANDS, name);
+  return spaces === undefined
+    ? undefined
+    : [...spaces].map((char) => builders.char(char));
 };
 
 // Font commands, whose argument is kept as it is.
