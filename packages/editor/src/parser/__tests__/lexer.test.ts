@@ -5,6 +5,7 @@ import {
   subsup,
   limits,
   delimited,
+  operatorName,
 } from '../../char/builders';
 import * as util from '../../char/util';
 
@@ -322,6 +323,26 @@ describe('Lexer', () => {
       });
     });
 
+    it.each([
+      ['lim', { name: 'Lim' }],
+      ['max', { name: 'Identifier', value: 'max' }],
+      ['min', { name: 'Identifier', value: 'min' }],
+    ])('should lex limits around the letters of %s', (name, expected) => {
+      const glyphTree = row([
+        limits(row([...name].map((c) => char(c))), [char('x')]),
+      ]);
+      const [node] = Lexer.lexRow(glyphTree).children;
+      expect(node.type === 'limits' && node.inner).toMatchObject({
+        type: 'token',
+        ...expected,
+      });
+    });
+
+    it('should throw on limits around other letters', () => {
+      const glyphTree = row([limits(row([char('a'), char('b')]), [])]);
+      expect(() => Lexer.lexRow(glyphTree)).toThrow('Invalid inner for limits');
+    });
+
     it('should lex \u2211 and \u220f outside of a limits node', () => {
       const glyphTree = row([
         char('\u2211'),
@@ -539,14 +560,40 @@ describe('Lexer', () => {
           'Identifier n@2:3',
           'Identifier x@3:4',
         ]);
-        // A char that holds a whole name, as created by completing the `\sin`
-        // macro in the editor or by `Tex.parse('\\sin')`.  See #911.
-        const glyphTree = row([char('sin'), char('x')]);
+        // An operator name, as created by completing the `\sin` macro in
+        // the editor or by `Tex.parse('\\sin')`.
+        const glyphTree = row([operatorName('sin'), char('x')]);
         expect(Lexer.lexRow(glyphTree, [], { requireBackslash: true }))
           .toMatchInlineSnapshot(`
           (row 
             (Identifier@[]:0:1 sin) 
             (Identifier@[]:1:2 x))
+        `);
+        // Trees made before operator names existed store a name as one char.
+        const oldTree = row([char('sin'), char('x')]);
+        expect(Lexer.lexRow(oldTree, [], { requireBackslash: true }))
+          .toMatchInlineSnapshot(`
+          (row 
+            (Identifier@[]:0:1 sin) 
+            (Identifier@[]:1:2 x))
+        `);
+      });
+
+      it('should lex an operator name next to typed letters', () => {
+        const glyphTree = row([char('x'), operatorName('ln'), char('y')]);
+        expect(Lexer.lexRow(glyphTree)).toMatchInlineSnapshot(`
+          (row 
+            (Identifier@[]:0:1 x) 
+            (Identifier@[]:1:2 ln) 
+            (Identifier@[]:2:3 y))
+        `);
+      });
+
+      it("should lex an operator name that isn't letters as one identifier", () => {
+        expect(Lexer.lexRow(row([operatorName('log2')])))
+          .toMatchInlineSnapshot(`
+          (row 
+            (Identifier@[]:0:1 log2))
         `);
       });
 

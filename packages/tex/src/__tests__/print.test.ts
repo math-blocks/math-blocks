@@ -524,16 +524,38 @@ describe('chars with several names', () => {
 });
 
 describe('function names', () => {
-  test.each(['sin', 'arctan', 'sinh', 'gcd', 'det', 'max', 'ln'])(
+  test.each(['sin', 'arctan', 'sinh', 'gcd', 'det', 'log', 'ln'])(
     '%s has a command',
     (name) => {
-      const node = builders.row([builders.char(name)]);
+      const node = builders.row([builders.operatorName(name)]);
       const tex = print(node);
 
       expect(tex).toBe(`\\${name}`);
       expect(strip(parse(tex))).toEqual(strip(node));
     },
   );
+
+  test('a function name stored as one char, as older trees have it, still prints', () => {
+    expect(print(builders.row([builders.char('sin')]))).toBe('\\sin');
+    expect(print(builders.row([builders.char('rank')]))).toBe(
+      '\\operatorname{rank}',
+    );
+  });
+
+  // `\max` and `\min` are big operators like `\lim`, so a condition in
+  // their subscript goes below them in display style.
+  test.each(['max', 'min'])('%s is a limits node', (name) => {
+    const node = builders.row([
+      builders.limits(
+        builders.row([...name].map((char) => builders.char(char))),
+        [builders.char('x')],
+      ),
+    ]);
+    const tex = print(node);
+
+    expect(tex).toBe(`\\${name}_{x}`);
+    expect(strip(parse(tex))).toEqual(strip(node));
+  });
 
   test.each([
     'span',
@@ -556,7 +578,7 @@ describe('function names', () => {
   ])(
     "%s isn't a standard command, so it prints with \\operatorname",
     (name) => {
-      const node = builders.row([builders.char(name)]);
+      const node = builders.row([builders.operatorName(name)]);
       const tex = print(node);
 
       expect(tex).toBe(`\\operatorname{${name}}`);
@@ -565,25 +587,27 @@ describe('function names', () => {
   );
 
   test('a letter after \\operatorname needs no space', () => {
-    const node = builders.row([builders.char('rank'), builders.char('A')]);
+    const node = builders.row([
+      builders.operatorName('rank'),
+      builders.char('A'),
+    ]);
 
     expect(print(node)).toBe('\\operatorname{rank}A');
   });
 
-  test('\\operatorname with a name that has no macro gives its letters', () => {
+  test('\\operatorname with a name that has no macro is an operator name', () => {
     const node = parse('\\operatorname{foo}');
 
     expect(strip(node)).toEqual(
-      strip(
-        builders.row([
-          builders.row([
-            builders.char('f'),
-            builders.char('o'),
-            builders.char('o'),
-          ]),
-        ]),
-      ),
+      strip(builders.row([builders.operatorName('foo')])),
     );
+    expect(print(node)).toBe('\\operatorname{foo}');
+  });
+
+  test('\\operatorname with something other than letters keeps it', () => {
+    const node = parse('\\operatorname{f_1}');
+
+    expect(node.children[0].type).toBe('row');
   });
 });
 

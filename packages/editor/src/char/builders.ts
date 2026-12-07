@@ -146,3 +146,14 @@ export function atom(value: types.Char): types.CharAtom {
 
 export const char = (char: string, pending?: boolean): types.CharAtom =>
   atom({ type: 'char', value: char, pending });
+
+/**
+ * A named operator or function, such as `operatorName('sin')`, which is
+ * drawn upright as one word.
+ */
+export const operatorName = (name: string): types.CharOperatorName => ({
+  type: 'operatorName',
+  value: name,
+  id: getId(),
+  style: {},
+});

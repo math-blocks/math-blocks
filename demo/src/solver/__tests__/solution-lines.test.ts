@@ -18,7 +18,7 @@ const solve = (
   problem: Solver.Problem,
 ): { readonly steps: readonly Solver.Step[] } => {
   const result = Solver.solveProblem(problem);
-  if (!result) {
+  if (!result || Solver.isGaveUp(result)) {
     throw new Error('no solution');
   }
   return result;

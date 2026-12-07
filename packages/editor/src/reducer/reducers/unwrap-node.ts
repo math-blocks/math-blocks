@@ -29,7 +29,12 @@ export const unwrapNode = (state: State, cursor: 'start' | 'end'): State => {
   const nodeIndex = focus.path[focus.path.length - 2];
   const rowPath = focus.path.slice(0, -2);
 
-  if (!node || node.type === 'row' || node.type === 'char') {
+  if (
+    !node ||
+    node.type === 'row' ||
+    node.type === 'char' ||
+    node.type === 'operatorName'
+  ) {
     return state;
   }
 

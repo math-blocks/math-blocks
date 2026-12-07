@@ -1,6 +1,8 @@
 /* oxlint-disable typescript/ban-types */
 import * as Semantic from '@math-blocks/semantic';
 
+import type { SolveLimits } from './rewrite/budget';
+
 export enum NumberOfSolutions {
   None = 0,
   One = 1,
@@ -58,6 +60,11 @@ export enum StepKind {
   WriteWithCommonDenominator = 'write-with-common-denominator',
   AddNumerators = 'add-numerators',
   SimplifyMultiplication = 'simplify-multiplication',
+  // The rewrite inside a 'multiply-fractions' or
+  // 'dividing-by-fraction-is-multiplying-by-reciprocal' step that has tidy
+  // steps attached: the step itself ends after the tidying.
+  WriteAsOneFraction = 'write-as-one-fraction',
+  MultiplyByReciprocal = 'multiply-by-reciprocal',
 
   // linear equations
   SolveForVariable = 'solve-for-variable',
@@ -321,6 +328,8 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
     >
   | StepType<StepKind.AddNumerators, 'add the numerators', TNode>
   | StepType<StepKind.SimplifyMultiplication, 'simplify multiplication', TNode>
+  | StepType<StepKind.WriteAsOneFraction, 'write as one fraction', TNode>
+  | StepType<StepKind.MultiplyByReciprocal, 'multiply by the reciprocal', TNode>
   | StepType<
       StepKind.SolveForVariable,
       'solve for variable',
@@ -383,6 +392,23 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.ProductRule, 'product rule', TNode>
   | StepType<StepKind.QuotientRule, 'quotient rule', TNode>
   | StepType<StepKind.ChainRule, 'chain rule', TNode>;
+
+/**
+ * Options for a solve: `simplify`, `solveLinear`, `solveQuadratic` or
+ * `solveProblem`.
+ */
+export type SolveOptions = {
+  /**
+   * Overrides for some or all of the limits on how much work the solve may
+   * do. When it reaches one, it stops and returns a `GaveUp` result instead
+   * of its steps. The defaults are `DEFAULT_SOLVE_LIMITS`.
+   *
+   * Only the outermost solve's limits count: a solve called from inside
+   * another one, such as a transform calling `simplify`, shares the outer
+   * solve's budget and ignores its own `limits`.
+   */
+  readonly limits?: Partial<SolveLimits>;
+};
 
 // TODO: update to support multiple parts
 export type Solution<T extends Semantic.types.Node = Semantic.types.Node> = {

@@ -17,6 +17,19 @@ const separators = {
   ['Sequence']: ', ',
 };
 
+// The nodes whose args are joined by binary operators or relations, where an
+// ellipsis is printed as centred dots.
+const CENTERED_DOTS_PARENTS: readonly Semantic.types.Node['type'][] = [
+  Semantic.NodeType.Add,
+  Semantic.NodeType.Mul,
+  Semantic.NodeType.Equals,
+  Semantic.NodeType.NotEquals,
+  Semantic.NodeType.LessThan,
+  Semantic.NodeType.LessThanOrEquals,
+  Semantic.NodeType.GreaterThan,
+  Semantic.NodeType.GreaterThanOrEquals,
+];
+
 /**
  * Convert Semantic tree to CharNode tree.
  * @param {Semantic.types.Node} expr
@@ -27,8 +40,24 @@ export const print = (
   expr: Semantic.types.Node,
   oneToOne = false,
 ): types.CharRow => {
+  // The types of the nodes being printed, outermost first, so that a node
+  // can look at its parent.
+  const ancestors: Semantic.types.Node['type'][] = [];
+
   // TODO: handle canceling of terms
   const _print = (
+    style: types.Style,
+    expr: Semantic.types.Node,
+  ): types.CharNode => {
+    ancestors.push(expr.type);
+    try {
+      return _printNode(style, expr);
+    } finally {
+      ancestors.pop();
+    }
+  };
+
+  const _printNode = (
     style: types.Style,
     expr: Semantic.types.Node,
   ): types.CharNode => {
@@ -173,6 +202,7 @@ export const print = (
         if (
           expr.arg.type === Semantic.NodeType.Number ||
           expr.arg.type === Semantic.NodeType.Identifier ||
+          expr.arg.type === Semantic.NodeType.Ellipsis ||
           expr.arg.type === Semantic.NodeType.Div ||
           (expr.arg.type === Semantic.NodeType.Neg && !expr.arg.subtraction) ||
           (expr.arg.type === Semantic.NodeType.Mul && expr.arg.implicit) ||
@@ -248,6 +278,22 @@ export const print = (
       }
       case Semantic.NodeType.Pi: {
         result = makeChar('\u03C0');
+        break;
+      }
+      case Semantic.NodeType.Ellipsis: {
+        // Like amsmath's `\dots`: centred dots between binary operators and
+        // relations, e.g. `1 + 2 + \cdots + n` and `a_1 a_2 \cdots a_n`, and
+        // low dots anywhere else, e.g. in the list `1, 2, \ldots, n`. A
+        // minus sign doesn't count as a parent, so `1 - \cdots` has centred
+        // dots too.
+        const parent = ancestors
+          .slice(0, -1)
+          .findLast((type) => type !== Semantic.NodeType.Neg);
+        result = makeChar(
+          parent !== undefined && CENTERED_DOTS_PARENTS.includes(parent)
+            ? '\u22ef'
+            : '\u2026',
+        );
         break;
       }
       case Semantic.NodeType.Root: {

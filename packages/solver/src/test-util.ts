@@ -8,6 +8,7 @@ import {
 import { applyStep } from './apply';
 import { getValueIds, getValues, groupLinks } from './links';
 import { getNodes } from './node-utils';
+import { isGaveUp, type GaveUp } from './rewrite/budget';
 import type { DraftStep, Step } from './types';
 
 export const print = (node: types.Node): string => {
@@ -127,4 +128,24 @@ export const checkLinks = (step: Step): void => {
     }
   }
   step.substeps.forEach(checkLinks);
+};
+
+/**
+ * Unwraps the result of a solve, for tests that expect it to succeed.
+ *
+ * @param result What `simplify`, `solveLinear`, `solveQuadratic` or
+ *   `solveProblem` returned.
+ * @returns `result`, if the solve succeeded.
+ * @throws If the solve returned nothing or gave up.
+ */
+export const solved = <T>(result: T | GaveUp | void): T => {
+  if (result === undefined) {
+    throw new Error('expected the solve to succeed, but it returned nothing');
+  }
+  if (isGaveUp(result)) {
+    throw new Error(
+      `expected the solve to succeed, but it ran out of ${result.reason}`,
+    );
+  }
+  return result;
 };

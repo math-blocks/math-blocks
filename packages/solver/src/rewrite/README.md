@@ -107,6 +107,57 @@ this by passing each branch on as they read it: for example, `choice` yields
 its first strategy's branches as it reads them, and only moves on to the next
 strategy if there were none.
 
+### Call stack
+
+Following a derivation must not use more of the call stack for each step it
+takes, or a long derivation overflows it. The engines we measured fit 12,000
+to 53,000 calls of a small function on the stack, but the solver's calls are
+much bigger: before this was fixed, `repeat` overflowed after about 2,350 steps in Chrome and Node, and
+after about 550 in SpiderMonkey, Firefox's engine. Two things keep the depth
+fixed:
+
+- `run`, `firstDerivationOf` and `derivationsOf` walk the tree of traces with
+  their own stack of open traces instead of recursing.
+- Each combinator adds a fixed number of wrappers around a branch's `next`,
+  however many steps came before it. `seq` passes its last strategy's trace
+  through unwrapped, so that right-recursive strategies such as `repeat`
+  don't pile up one wrapper per step.
+
+The depth still grows with how deeply strategies and traversals nest, which
+is bounded by the strategy and the expression, not by the derivation's
+length. The tests take 10,000-step derivations to check this. Traversals
+recurse once per level of the expression, so a deeply nested expression can
+still overflow: `simplify` handles `2(2(…(x + 1)))` about 1,000 levels deep
+in Chrome and Node, but only about 150 in SpiderMonkey, whose generators use
+much more stack. The budget's depth limit (100 levels by default) keeps
+public solves inside that. A test checks that the internal `simplify`
+manages 500 levels in Node.
+
+### Budget
+
+`budget.ts` bounds how much work one solve can do. Each public solve
+(`simplify`, `solveLinear`, `solveQuadratic` and `solveProblem`) runs inside
+`withBudget`, which sets up one budget for everything the solve runs,
+including the nested `simplify` calls that transforms make for their
+substeps:
+
+- **steps:** `fromRule` charges one step for each step a rule yields.
+- **size** and **depth:** `run` checks the node it starts from, and `run`
+  and `derivationsOf` check the node after each step they follow, against the
+  size and depth limits. The depth limit keeps traversals from overflowing
+  the call stack (see "Call stack" above).
+- **time:** both checks also compare `performance.now()` with the deadline.
+
+When a limit runs out, the check throws `OutOfBudgetError`, which unwinds the
+whole solve, and `withBudget` turns it into `{ kind: 'gave-up', reason }`.
+Throwing means the older solvers that aren't built from strategies yet, such
+as `solveLinear`, stop too, without each of them checking. Code that runs
+outside `withBudget`, such as tests that call the internal `simplify`
+directly, has no limits.
+
+The defaults (`DEFAULT_SOLVE_LIMITS`) are several times what any test input
+needs, and callers can override them with `{ limits }`.
+
 ### Paths
 
 `Context.path` holds the ancestors of the node being rewritten, root first,

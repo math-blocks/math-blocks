@@ -1,6 +1,6 @@
 import { inputsFromTests, randomEquation, walkSteps } from '../corpus';
 import { simplify } from '../../public';
-import { parse, print } from '../../test-util';
+import { parse, print, solved } from '../../test-util';
 
 describe('inputsFromTests', () => {
   test('finds the math in the solver tests, but not prose', () => {
@@ -30,9 +30,9 @@ describe('randomEquation', () => {
 
 describe('walkSteps', () => {
   test('visits substeps after their parent', () => {
-    const step = simplify(parse('2x + 3x + 1 + 1'));
+    const step = solved(simplify(parse('2x + 3x + 1 + 1')));
     const kinds: string[] = [];
-    walkSteps(step ? [step] : [], (s, parents) => {
+    walkSteps([step], (s, parents) => {
       kinds.push(`${parents.length}:${s.kind}`);
     });
     expect(kinds[0]).toBe('0:simplify-expression');

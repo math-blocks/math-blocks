@@ -66,13 +66,21 @@ export const identity: Strategy = (node) => done(node);
  * than as no alternatives (see "Dead ends" in the README). `run` backtracks
  * past it.
  */
-export const seq =
-  (...strategies: readonly Strategy[]): Strategy =>
-  (node, context) =>
-    strategies.reduceRight<(node: Node) => Trace>(
+export const seq = (...strategies: readonly Strategy[]): Strategy => {
+  if (strategies.length === 0) {
+    return identity;
+  }
+  const last = strategies[strategies.length - 1];
+  return (node, context) =>
+    strategies.slice(0, -1).reduceRight<(node: Node) => Trace>(
       (rest, strategy) => (n) => bind(strategy(n, context), rest),
-      done,
+      // The last strategy's trace is used as it is. Continuing it with
+      // `done` would wrap each of its steps' `next` in one more `bind`, and
+      // in a right-recursive strategy such as `repeat` those wrappers pile
+      // up, one per step, until they overflow the call stack.
+      (n) => last(n, context),
     )(node);
+};
 
 /**
  * Left-biased choice: uses the first strategy that has any alternatives at

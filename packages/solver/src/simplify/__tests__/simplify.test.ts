@@ -4,6 +4,7 @@ import { applyStep, applySteps } from '../../apply';
 import type { DraftStep } from '../../types';
 import { parse, print, printSteps } from '../../test-util';
 
+import { isGaveUp, withBudget } from '../../rewrite/budget';
 import { simplify as _simplify } from '../simplify';
 
 const printFullSubsteps = (step: DraftStep): string[] => {
@@ -199,7 +200,7 @@ describe('simplify', () => {
       expect(step.substeps.map((substep) => substep.message)).toEqual([
         'collect like terms',
         'multiply fraction(s)',
-        'reduce fraction',
+        'simplify multiplication',
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{x}{6}"`);
     });
@@ -214,7 +215,7 @@ describe('simplify', () => {
         'reduce fraction',
         'collect like terms',
         'multiply fraction(s)',
-        'reduce fraction',
+        'simplify multiplication',
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{x}{6}"`);
     });
@@ -229,7 +230,7 @@ describe('simplify', () => {
         'reduce fraction',
         'collect like terms',
         'multiply fraction(s)',
-        'reduce fraction',
+        'simplify multiplication',
       ]);
       expect(print(result.after)).toMatchInlineSnapshot(`"-\\frac{x}{6}"`);
 
@@ -248,7 +249,7 @@ describe('simplify', () => {
           "\\frac{x}{-2} => -\\frac{x}{2}",
           "-\\frac{x}{2}+\\frac{x}{3} => -\\frac{1}{6}x",
           "\\frac{1}{6}x => \\frac{1x}{6}",
-          "\\frac{1x}{6} => \\frac{x}{6}",
+          "1x => x",
         ]
       `);
     });
@@ -1184,5 +1185,48 @@ describe('simplify', () => {
       const step = simplify(ast);
       print(step.after); // ?
     });
+  });
+
+  describe('long derivations', () => {
+    // A thousand steps, one per product. The call stack used to grow with
+    // the number of steps; the rewrite engine's own tests take 10,000 steps
+    // (`combinators.test.ts`, `trace.test.ts`), but each step here searches
+    // the whole expression, so that many would take minutes.
+    test('a thousand steps finish without overflowing the stack', () => {
+      // Built from a variable rather than a `parse('...')` literal, so that
+      // the harness tests (`testing/corpus.ts`) don't pick it up.
+      const input = Array.from(
+        { length: 1_000 },
+        (_, i) => `(${i + 2})(3)`,
+      ).join('+');
+      const ast = parse(input);
+
+      const result = withBudget(
+        { steps: 2_000, size: 100_000, time: 60_000 },
+        () => simplify(ast),
+      );
+
+      expect(result).toMatchObject({ substeps: { length: 1_001 } });
+    }, 60_000);
+
+    // Traversals recurse once per level of the expression. Node manages about
+    // 1,000 levels of this, so this fails if each level starts to use much
+    // more stack. See "Call stack" in the rewrite engine's README.
+    test('2(2(…(x + 1))) 500 levels deep finishes without overflowing', () => {
+      let ast: Semantic.types.Node = Semantic.builders.add([
+        Semantic.builders.identifier('x'),
+        Semantic.builders.number('1'),
+      ]);
+      for (let i = 0; i < 500; i++) {
+        ast = Semantic.builders.mul([Semantic.builders.number('2'), ast], true);
+      }
+
+      const result = withBudget(
+        { steps: 10_000, size: 100_000, depth: 1_000, time: 60_000 },
+        () => simplify(ast),
+      );
+
+      expect(isGaveUp(result)).toBe(false);
+    }, 60_000);
   });
 });

@@ -25,7 +25,9 @@ import * as Semantic from '@math-blocks/semantic';
 import {
   applyStep,
   applySteps,
+  isGaveUp,
   solveProblem,
+  type Solution,
   type Step,
 } from '@math-blocks/solver';
 
@@ -144,8 +146,14 @@ const RELATIONS = [
 ];
 const isRelation = (node: Node): boolean => RELATIONS.includes(node.type);
 
-const solve = (p: Problem): ReturnType<typeof solveProblem> =>
-  solveProblem({
+/**
+ * @param p The problem to solve.
+ * @returns The solver's solution, or `undefined` if it can't solve `p`.
+ * @throws If the solver runs out of budget, so that the run reports it: the
+ *   default budget is meant to cover every problem here.
+ */
+const solve = (p: Problem): Solution | undefined => {
+  const solution = solveProblem({
     type:
       p.type === 'quadratic equation'
         ? 'SolveQuadraticEquation'
@@ -153,6 +161,11 @@ const solve = (p: Problem): ReturnType<typeof solveProblem> =>
     relation: p.node as Semantic.types.NumericRelation,
     variable: builders.identifier(p.variable),
   });
+  if (isGaveUp(solution)) {
+    throw new Error(`the solver gave up: ran out of ${solution.reason}`);
+  }
+  return solution ?? undefined;
+};
 
 /**
  * A number as a student would write it, such as `-5/2` or `2.5`, for SymPy's

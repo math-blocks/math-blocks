@@ -1693,3 +1693,150 @@ describe('formula specimens', () => {
     },
   );
 });
+
+// TeX as MathJax, KaTeX and Wikipedia write it, which Tex.parse reads into the
+// nearest nodes the editor has.  These show how the result is laid out, e.g.
+// that `\begin{cases}` becomes a brace before a matrix.
+describe('TeX from other tools', () => {
+  beforeEach(() => {
+    // Mock getId() so that we can have stable ids between tests.
+    let i = 0;
+    vi.spyOn(Core, 'getId').mockImplementation(() => {
+      return i++;
+    });
+  });
+
+  test.each([
+    ['cases', 'f(x)=\\begin{cases}1&x>0\\\\0&x\\le0\\end{cases}'],
+    ['aligned', '\\begin{aligned}x+y&=1\\\\x-y&=3\\end{aligned}'],
+    ['binomial', '\\binom{n}{k}+{n \\choose k}'],
+    ['fraction variants', '\\dfrac{1}{2}+\\tfrac{a}{b}+{x \\over y}'],
+    [
+      'named delimiters',
+      '\\left\\langle u,v\\right\\rangle+\\lfloor x\\rfloor',
+    ],
+    ['empty left delimiter', '\\left.\\frac{dy}{dx}\\right|_{x=0}'],
+    ['text and fonts', 'x\\text{ if }\\mathbf{v}\\cdot\\mathrm{d}x>0'],
+    ['overline and pmod', '\\overline{z}\\equiv a\\pmod{n}'],
+    ['coloured runs', '\\textcolor{red}{x+1}=\\textcolor{blue}{y}'],
+    ['colour on a fraction', '\\textcolor{#0a0}{\\frac{1}{2}}+x'],
+    ['colour switch', 'a+\\color{red}b+c'],
+    ['cancel strikes', '\\frac{\\cancel{2}x}{\\bcancel{2}}=\\xcancel{y}'],
+    ['coloured cancel', '\\textcolor{red}{\\cancel{x}}+x'],
+  ])('%s (static)', async (_name, tex) => {
+    const fontData = await stixFontLoader();
+    expect(
+      <FontDataContext.Provider value={fontData}>
+        <MathRenderer row={Tex.parse(tex)} fontSize={60} />
+      </FontDataContext.Provider>,
+    ).toMatchSVGSnapshot();
+  });
+});
+
+// max and min as the editor inserts them: their letters, which the typesetter
+// sets upright with space around them, followed by their arguments in parens,
+// on their own, or after a subscript holding a condition.
+describe('max and min', () => {
+  beforeEach(() => {
+    // Mock getId() so that we can have stable ids between tests.
+    let i = 0;
+    vi.spyOn(Core, 'getId').mockImplementation(() => {
+      return i++;
+    });
+  });
+
+  const letters = (text: string): Editor.types.CharNode[] =>
+    [...text].map((c) => glyph(c));
+  const parens = (text: string): Editor.types.CharNode =>
+    Editor.builders.delimited(letters(text), glyph('('), glyph(')'));
+
+  test.each([
+    ['list of arguments', () => row([...letters('max'), parens('a,b,c')])],
+    [
+      'single argument',
+      () => row([...letters('min'), glyph('S'), glyph('+'), glyph('1')]),
+    ],
+    [
+      'difference with a power',
+      () =>
+        row([
+          ...letters('max'),
+          parens('a,x'),
+          subsup(undefined, [glyph('2')]),
+          glyph('−'),
+          ...letters('min'),
+          parens('a,x'),
+        ]),
+    ],
+    [
+      'condition in a subscript',
+      () =>
+        row([
+          Editor.builders.limits(row(letters('max')), letters('x∈S')),
+          glyph('x'),
+          subsup(undefined, [glyph('2')]),
+        ]),
+    ],
+    [
+      'nested',
+      () =>
+        row([
+          glyph('2'),
+          ...letters('max'),
+          Editor.builders.delimited(
+            [...letters('min'), parens('a,x'), glyph(','), glyph('y')],
+            glyph('('),
+            glyph(')'),
+          ),
+        ]),
+    ],
+  ])('%s (static)', async (_name, node) => {
+    const fontData = await stixFontLoader();
+    expect(
+      <FontDataContext.Provider value={fontData}>
+        <MathRenderer row={node()} fontSize={60} />
+      </FontDataContext.Provider>,
+    ).toMatchSVGSnapshot();
+  });
+});
+
+// Function names, which `Tex.parse` and the editor's macros make operator
+// names. They're drawn upright as one word, with a thin space around them.
+describe('operator names', () => {
+  beforeEach(() => {
+    // Mock getId() so that we can have stable ids between tests.
+    let i = 0;
+    vi.spyOn(Core, 'getId').mockImplementation(() => {
+      return i++;
+    });
+  });
+
+  test.each([
+    ['function of a letter', '\\sin x'],
+    ['powers of functions', '\\sin^2x+\\cos^2x=1'],
+    ['function with parens', '2\\ln(x+1)'],
+    ['name without a command', '\\operatorname{rank}A'],
+    ['after a sum', '\\sum_{i=1}^{n}\\sin x_i'],
+    ['after punctuation', 'a,\\sin x'],
+    ['two names in a row', '\\sin\\cos x'],
+  ])('%s (static)', async (_name, tex) => {
+    const fontData = await stixFontLoader();
+    expect(
+      <FontDataContext.Provider value={fontData}>
+        <MathRenderer row={Tex.parse(tex)} fontSize={60} />
+      </FontDataContext.Provider>,
+    ).toMatchSVGSnapshot();
+  });
+
+  test('a name stored as one char, as older trees have it, is drawn whole (static)', async () => {
+    const fontData = await stixFontLoader();
+    expect(
+      <FontDataContext.Provider value={fontData}>
+        <MathRenderer
+          row={row([glyph('sin'), glyph('cos'), glyph('x')])}
+          fontSize={60}
+        />
+      </FontDataContext.Provider>,
+    ).toMatchSVGSnapshot();
+  });
+});

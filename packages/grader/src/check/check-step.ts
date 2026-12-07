@@ -283,10 +283,27 @@ const polynomialDegree = (
   return termDegree(node);
 };
 
+/**
+ * @param gaveUp What the solver returned when it ran out of budget.
+ * @returns Why the step can't be checked, for an `unknown` result.
+ */
+const gaveUpReason = (gaveUp: Solver.GaveUp): string => {
+  switch (gaveUp.reason) {
+    case 'steps':
+      return 'the solver gave up: the problem needs too many steps';
+    case 'size':
+      return 'the solver gave up: the problem needs too many nodes';
+    case 'depth':
+      return 'the solver gave up: the problem is nested too deeply';
+    case 'time':
+      return 'the solver gave up: it took too long';
+  }
+};
+
 const solveRelation = (
   relation: Semantic.types.NumericRelation,
   variable: Semantic.types.Identifier,
-): Semantic.types.Node | undefined => {
+): Semantic.types.Node | Solver.GaveUp | undefined => {
   if (relation.args.length !== 2) {
     // Chained relations such as `1 < x < 3` aren't supported.
     return undefined;
@@ -304,6 +321,9 @@ const solveRelation = (
     type: 'SimplifyExpression',
     expression: difference,
   });
+  if (Solver.isGaveUp(simplified)) {
+    return simplified;
+  }
   const leftSide = simplified ? simplified.answer : difference;
   const degree = polynomialDegree(leftSide, variable);
 
@@ -318,6 +338,9 @@ const solveRelation = (
       relation: Semantic.builders.eq([leftSide, Semantic.builders.number('0')]),
       variable,
     });
+    if (Solver.isGaveUp(quadratic)) {
+      return quadratic;
+    }
     // Check the answer, since the solver can return a step that doesn't
     // isolate the variable.
     return quadratic && isSolvedFor(quadratic.answer, variable)
@@ -337,6 +360,9 @@ const solveRelation = (
     relation,
     variable,
   });
+  if (Solver.isGaveUp(linear)) {
+    return linear;
+  }
   // As above, check that the variable is isolated rather than trusting the
   // solver's answer.
   return linear && isSolvedFor(linear.answer, variable)
@@ -356,6 +382,9 @@ const solve = (
       };
     }
     const answer = solveRelation(node, variable);
+    if (Solver.isGaveUp(answer)) {
+      return { kind: 'unsolved', reason: gaveUpReason(answer) };
+    }
     return answer
       ? { kind: 'relation', answer }
       : { kind: 'unsolved', reason: "the solver couldn't solve the relation" };
@@ -367,6 +396,9 @@ const solve = (
     type: 'SimplifyExpression',
     expression: node,
   });
+  if (Solver.isGaveUp(solution)) {
+    return { kind: 'unsolved', reason: gaveUpReason(solution) };
+  }
   return { kind: 'expression', answer: solution ? solution.answer : node };
 };
 

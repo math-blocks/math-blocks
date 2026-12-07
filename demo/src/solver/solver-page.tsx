@@ -133,6 +133,10 @@ const SolverPage: React.FunctionComponent = () => {
         setError('The solver couldn’t solve this.');
         return;
       }
+      if (Solver.isGaveUp(result)) {
+        setError('This is too complex for the solver to solve step by step.');
+        return;
+      }
       setAnswer(Editor.print(result.answer));
       showSteps(problemNode(problem), result.steps);
       setError(null);

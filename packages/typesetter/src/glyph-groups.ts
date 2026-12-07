@@ -15,6 +15,9 @@ const extraChars = (node: Editor.types.CharNode): string[] => {
       return /^[a-z]$/.test(node.value)
         ? [node.value, getMathItalicChar(node.value)]
         : [node.value];
+    case 'operatorName':
+      // Drawn upright, as the letters themselves.
+      return [node.value];
     case NodeType.Delimited:
       return [node.leftDelim.value, node.rightDelim.value];
     case NodeType.Accent:

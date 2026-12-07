@@ -12,6 +12,7 @@ expect.extend({ toEqualEditorNode });
 const reducer = getReducer({
   pi: '\u03C0',
   vec: '\u20D7',
+  sin: 'sin',
 });
 
 describe('#startMacro', () => {
@@ -55,6 +56,19 @@ describe('#completeMacro', () => {
     expect(newState.row).toEqualEditorNode(
       b.row([b.char('x'), b.char('+'), b.char('\u03C0')]),
     );
+  });
+
+  it('space should complete a function name as an operator name', () => {
+    const state: State = {
+      row: b.row([b.macro([b.char('s'), b.char('i'), b.char('n')])]),
+      selection: SelectionUtils.makeSelection([0, 0], 3),
+      selecting: false,
+    };
+
+    const newState = reducer(state, { type: 'Space' });
+
+    expect(newState.row).toEqualEditorNode(b.row([b.operatorName('sin')]));
+    expect(newState.selection).toEqual(SelectionUtils.makeSelection([], 1));
   });
 
   it('should not complete an non-existant macro', () => {
