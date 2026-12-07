@@ -6,6 +6,7 @@ import type { PlainStepKind, StepMessage } from './combinators';
 import {
   instantiate,
   match,
+  matchesAtMostOnce,
   rootTypes,
   type Bindings,
   type NoBindings,
@@ -154,45 +155,65 @@ export const rule = <
 ): PatternRule => {
   const { id, purpose, kind, message, condition, replace } = spec;
   const pattern = spec.match;
+  // The step for one match, or `undefined` if the condition turns it down or
+  // `replace` finds it can't be rewritten after all.
+  const stepFor = (bindings: B, info: MatchInfo): DraftStep | undefined => {
+    if (condition && !condition(bindings, info)) {
+      return undefined;
+    }
+    const replacement = toReplacement(
+      typeof replace === 'function'
+        ? replace(bindings, info)
+        : instantiate(replace, bindings),
+    );
+    if (!replacement) {
+      return undefined;
+    }
+    // TypeScript can't check this assignment because the `Step` union has
+    // too many members to match `kind` against. It's safe for the same
+    // reason as in `named`: `message` goes with `kind`, and every
+    // `PlainStepKind` belongs to a variant with exactly these fields.
+    return {
+      kind,
+      message,
+      before: info.node,
+      after: replacement.after,
+      substeps: replacement.substeps,
+      ...(replacement.links ? { links: replacement.links } : {}),
+    } as unknown as DraftStep;
+  };
   return {
     id,
     purpose,
     pattern,
     matches: rootTypes(pattern),
-    *apply(node, context) {
-      const info: MatchInfo = { node, context };
-      const afters: Node[] = [];
-      for (const bindings of match(pattern, node)) {
-        if (condition && !condition(bindings, info)) {
-          continue;
+    // Most nodes a rule is tried at don't match, so a pattern that can
+    // match in at most one way gives its step, or none, as an array,
+    // without the cost of a generator.
+    apply: matchesAtMostOnce(pattern)
+      ? (node, context) => {
+          for (const bindings of match(pattern, node)) {
+            const step = stepFor(bindings, { node, context });
+            return step ? [step] : [];
+          }
+          return [];
         }
-        const replacement = toReplacement(
-          typeof replace === 'function'
-            ? replace(bindings, info)
-            : instantiate(replace, bindings),
-        );
-        if (
-          !replacement ||
-          afters.some((after) =>
-            Semantic.util.deepEquals(after, replacement.after),
-          )
-        ) {
-          continue;
-        }
-        afters.push(replacement.after);
-        // TypeScript can't check this assignment because the `Step` union
-        // has too many members to match `kind` against. It's safe for the
-        // same reason as in `named`: `message` goes with `kind`, and every
-        // `PlainStepKind` belongs to a variant with exactly these fields.
-        yield {
-          kind,
-          message,
-          before: node,
-          after: replacement.after,
-          substeps: replacement.substeps,
-          ...(replacement.links ? { links: replacement.links } : {}),
-        } as unknown as DraftStep;
-      }
-    },
+      : function* (node, context) {
+          const info: MatchInfo = { node, context };
+          const afters: Node[] = [];
+          for (const bindings of match(pattern, node)) {
+            const step = stepFor(bindings, info);
+            if (
+              !step ||
+              afters.some((after) =>
+                Semantic.util.deepEquals(after, step.after),
+              )
+            ) {
+              continue;
+            }
+            afters.push(step.after);
+            yield step;
+          }
+        },
   };
 };
