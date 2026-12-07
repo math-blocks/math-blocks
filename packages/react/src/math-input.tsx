@@ -59,6 +59,8 @@ export type MathInputProps = {
   // changes: the size's padding and minimum height stay as they are. Set
   // --math-input-padding and --math-input-min-height to change them.
   readonly fontSize?: number;
+  // The color to draw every cancel strike in. See MathEditor's cancelColor.
+  readonly cancelColor?: string;
   // Shown inside the box after the math, e.g. a "Correct" badge or a unit.
   readonly suffix?: React.ReactNode;
   // How to draw empty rows inside the math, such as an empty numerator, as
@@ -113,6 +115,7 @@ const MathInputWithRef = (
     invalid = false,
     unstyled = false,
     fontSize,
+    cancelColor,
     suffix,
     emptyRowPlaceholders,
     onChange,
@@ -193,6 +196,7 @@ const MathInputWithRef = (
           inline={inline}
           emptyRowPlaceholders={emptyRowPlaceholders}
           fontSize={fontSize ?? (inline ? INLINE_FONT_SIZE : FONT_SIZES[size])}
+          cancelColor={cancelColor}
           onChange={(state) => {
             setCurrent(state.row);
             onChange?.(state);

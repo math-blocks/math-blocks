@@ -618,6 +618,10 @@ export type Options = {
   // The color a selection is highlighted with. Defaults to the system's
   // Highlight color.
   readonly selectionColor?: string;
+  // The color to draw every cancel strike in. Defaults to the color of the
+  // math the strike crosses when all of it has the same color, and the
+  // default color otherwise.
+  readonly cancelColor?: string;
 };
 
 // Whether a selection's focus comes before its anchor, i.e. whether the user

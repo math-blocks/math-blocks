@@ -47,6 +47,11 @@ type Props = {
   // ::selection background, where the page sets one, so that the math looks
   // like selected text, and the system's Highlight color otherwise.
   readonly selectionColor?: string;
+  // The color to draw every cancel strike in, e.g. one that stands out from
+  // the math so that the math stays easy to read. By default, a strike is
+  // drawn in the color of the math it crosses when all of it has the same
+  // color, and in the text color otherwise.
+  readonly cancelColor?: string;
 
   // Whether the user can select the math by dragging across it. Defaults to
   // true. Turn it off for math that's decorative or part of a control.
@@ -166,6 +171,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
       showCursor: props.showCursor,
       showActivePlaceholder: false,
       selectionColor: highlightColor,
+      cancelColor: props.cancelColor,
     };
 
     const scene = Typesetter.typeset(props.row, context, options);

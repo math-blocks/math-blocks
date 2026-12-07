@@ -446,6 +446,97 @@ describe('glyphStrokeWidth', () => {
       expect(stroked.thickness).toBeCloseTo(plain.thickness + STROKE);
     });
 
+    describe('colour', () => {
+      const coloured = (
+        text: string,
+        id: number,
+        color: string,
+      ): Editor.types.CharAtom[] =>
+        chars(text).map((atom) => ({ ...atom, style: { cancel: id, color } }));
+
+      test.each([
+        [
+          'at the end of a row',
+          (c: Editor.types.CharAtom[]) => [...chars('a+'), ...c],
+        ],
+        [
+          'followed by more of the row',
+          (c: Editor.types.CharAtom[]) => [...c, ...chars('+a')],
+        ],
+      ])(
+        'a cancel line %s takes the colour of the math it crosses',
+        (_, build) => {
+          const row = b.row(build(coloured('2x', 1, 'red')));
+          const [line] = linesOf(typesetWith(row));
+          expect(line.style).toEqual({ stroke: 'red' });
+        },
+      );
+
+      test('a cancel line over mixed colours takes the default colour', () => {
+        const row = b.row([
+          ...coloured('2', 1, 'red'),
+          ...coloured('x', 1, 'blue'),
+        ]);
+        const [line] = linesOf(typesetWith(row));
+        expect(line.style).toEqual({});
+      });
+
+      test('a cancel line over coloured and uncoloured math takes the default colour', () => {
+        const row = b.row([...coloured('2', 1, 'red'), ...cancelled('x', 1)]);
+        const [line] = linesOf(typesetWith(row));
+        expect(line.style).toEqual({});
+      });
+
+      test('a cancel line over uncoloured math takes the default colour', () => {
+        const [line] = linesOf(typesetWith(b.row(cancelled('2x', 1))));
+        expect(line.style).toEqual({});
+      });
+
+      describe('with a cancelColor option', () => {
+        const lineStyles = (row: Editor.types.CharRow) =>
+          linesOf(typeset(row, makeContext(), { cancelColor: 'green' })).map(
+            (line) => line.style,
+          );
+
+        test.each([
+          ['coloured math', [...coloured('2x', 1, 'red')]],
+          [
+            'mixed colours',
+            [...coloured('2', 1, 'red'), ...coloured('x', 1, 'blue')],
+          ],
+          ['uncoloured math', cancelled('2x', 1)],
+        ])("a cancel line over %s takes the option's colour", (_, atoms) => {
+          expect(lineStyles(b.row([...atoms, ...chars('+a')]))).toEqual([
+            { stroke: 'green' },
+          ]);
+        });
+
+        test("a cancel line at the end of a row takes the option's colour", () => {
+          const row = b.row([...chars('a+'), ...coloured('x', 1, 'red')]);
+          expect(lineStyles(row)).toEqual([{ stroke: 'green' }]);
+        });
+
+        test("a fraction bar isn't drawn in the cancel colour", () => {
+          const row = b.row([b.frac(chars('x'), chars('y'))]);
+          const [bar] = lineStyles(row);
+          expect(bar).toBeDefined();
+          expect(bar.stroke).not.toBe('green');
+        });
+      });
+
+      test('side-by-side cancel lines each take their own colour', () => {
+        const row = b.row([
+          ...coloured('2', 1, 'red'),
+          ...coloured('x', 2, 'blue'),
+        ]);
+        const lines = linesOf(typesetWith(row));
+        expect(lines.map((line) => line.style)).toEqual([
+          { stroke: 'red' },
+          { stroke: 'blue' },
+        ]);
+      });
+    });
+
     test('a cancel line followed by more of the row thickens by the stroke', () => {
       const row = b.row([...cancelled('x', 1), ...chars('+a')]);
       const [plain] = linesOf(typesetWith(row));

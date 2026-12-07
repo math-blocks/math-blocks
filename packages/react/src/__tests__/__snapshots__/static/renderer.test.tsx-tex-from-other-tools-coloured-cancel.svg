@@ -7,7 +7,7 @@
     <g fill="currentColor" stroke="none" transform="translate(0,0.12)">
         <g transform="translate(0,33.48)" id="6">
             <use fill="red" id="0" aria-hidden="true" href="#mbR1-STIX2-309" transform="translate(0,0) scale(0.06,-0.06)"></use>
-            <line x1="0" y1="13.799999999999997" x2="33.54" y2="-46.2" stroke="currentColor" stroke-width="4.08" stroke-linecap="butt"></line>
+            <line x1="0" y1="13.799999999999997" x2="33.54" y2="-46.2" stroke="red" stroke-width="4.08" stroke-linecap="butt"></line>
             <g transform="translate(33.54,0)" id="4">
                 <use aria-hidden="true" href="#mbR1-STIX2-102" transform="translate(15,0) scale(0.06,-0.06)"></use>
             </g>

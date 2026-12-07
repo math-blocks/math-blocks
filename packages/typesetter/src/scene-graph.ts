@@ -268,6 +268,12 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   // regions side-by-side without them being merged into one.
   type CancelRegion = {
     id: number;
+    // The strike is drawn in the context's cancelColor, if it's set. Otherwise
+    // it's drawn in the colour of the nodes it crosses when they all have the
+    // same one, as `\\textcolor{red}{\\cancel{x}}` strikes in red in TeX, and
+    // in the default colour when their colours differ.
+    color: string | undefined;
+    mixedColors: boolean;
     xMin: number;
     yMin: number;
     xMax: number;
@@ -275,6 +281,12 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   };
 
   let cancelRegion: CancelRegion | null = null;
+
+  const cancelStyle = (region: CancelRegion): Line['style'] => {
+    const color =
+      context.cancelColor ?? (region.mixedColors ? undefined : region.color);
+    return color !== undefined ? { stroke: color } : {};
+  };
 
   const sections = [];
   if (box.content.type === 'static') {
@@ -362,7 +374,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
           x2: cancelRegion.xMax,
           y2: cancelRegion.yMin,
           thickness: cancelThickness,
-          style: {},
+          style: cancelStyle(cancelRegion),
         });
         cancelRegion = null;
       }
@@ -379,6 +391,8 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
         if (!cancelRegion) {
           cancelRegion = {
             id: node.style.cancel,
+            color: node.style.color,
+            mixedColors: false,
             xMin: pen.x,
             xMax: pen.x,
             yMin,
@@ -387,6 +401,9 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
         } else {
           cancelRegion.yMin = Math.min(cancelRegion.yMin, yMin);
           cancelRegion.yMax = Math.max(cancelRegion.yMax, yMax);
+          if (node.style.color !== cancelRegion.color) {
+            cancelRegion.mixedColors = true;
+          }
         }
       }
 
@@ -607,7 +624,7 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
       x2: lastCancelRegion.xMax,
       y2: lastCancelRegion.yMin,
       thickness: cancelThickness,
-      style: {},
+      style: cancelStyle(lastCancelRegion),
     });
     cancelRegion = null;
   }
@@ -830,6 +847,8 @@ type Options = {
   // The color a selection is highlighted with. Defaults to the system's
   // Highlight color.
   readonly selectionColor?: string;
+  // The color to draw every cancel strike in. See the typesetter's Options.
+  readonly cancelColor?: string;
   readonly debug?: boolean;
   // Which end of a selection that spans some nodes is its focus. Defaults to
   // 'end'.
@@ -850,6 +869,8 @@ type Context = {
   readonly showCursor: boolean;
   readonly showActivePlaceholder: boolean;
   readonly selectionColor: string;
+  // See Options.
+  readonly cancelColor: string | undefined;
   readonly inSelection: boolean;
   readonly selectionFocus: 'start' | 'end';
   // The position of the current box's origin in the scene. Groups are
@@ -951,6 +972,7 @@ export const processBox = (
     showActivePlaceholder:
       options.showActivePlaceholder ?? !!options.showCursor,
     selectionColor: options.selectionColor ?? 'Highlight',
+    cancelColor: options.cancelColor,
     inSelection: false,
     selectionFocus: options.selectionFocus ?? 'end',
     glyphStrokeWidth: options.glyphStrokeWidth ?? 0,
