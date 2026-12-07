@@ -1,40 +1,24 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type DraftStep } from '../../types';
+import { add, rest, bind } from '../../rewrite/pattern';
+import { rule } from '../../rewrite/rule';
+import { StepKind } from '../../types';
+import { isZero } from '../util';
 
-const { NodeType } = Semantic;
-
-const isZero = (node: Semantic.types.Node): boolean => {
-  if (node.type === NodeType.Number && node.value === '0') {
-    return true;
-  } else if (node.type === NodeType.Neg) {
-    return isZero(node.arg);
-  } else {
-    return false;
-  }
-};
-
-export function dropAddIdentity(node: Semantic.types.Node): DraftStep | void {
-  if (node.type !== NodeType.Add) {
-    return;
-  }
-  const terms = Semantic.util.getTerms(node);
-  let changed = false;
-  const newTerms = terms.filter((term) => {
-    if (isZero(term)) {
-      changed = true;
-      return false;
-    }
-    return true;
-  });
-  if (!changed) {
-    return;
-  }
-  return {
-    kind: StepKind.DropAddingZero,
-    message: 'drop adding zero',
-    before: node,
-    after: Semantic.builders.add(newTerms),
-    substeps: [],
-  };
-}
+/**
+ * `x + 0 + y + 0 -> x + y`
+ *
+ * It drops every zero term in one step, as the transform it replaced did,
+ * rather than one zero per step, so that `simplify`'s steps don't change.
+ */
+export const dropAddIdentity = rule({
+  id: 'drop-add-identity',
+  purpose: 'simplify',
+  kind: StepKind.DropAddingZero,
+  message: 'drop adding zero',
+  match: add(rest('before'), bind('zero', isZero), rest('after')),
+  replace: (_bindings, { node }) =>
+    Semantic.builders.add(
+      Semantic.util.getTerms(node).filter((term) => !isZero(term)),
+    ),
+});

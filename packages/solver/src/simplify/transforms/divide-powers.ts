@@ -1,118 +1,79 @@
 import { util, types, builders, NodeType } from '@math-blocks/semantic';
 
-import { StepKind, type DraftStep } from '../../types';
+import { div, bind } from '../../rewrite/pattern';
+import { rule } from '../../rewrite/rule';
+import { StepKind } from '../../types';
 
 const isPower = (node: types.Node): node is types.Pow =>
   node.type === NodeType.Power;
 
-const isMul = (node: types.Node): node is types.Mul =>
-  node.type === NodeType.Mul;
+const getBase = (node: types.Node): types.Node =>
+  isPower(node) ? node.base : node;
 
-const isDiv = (node: types.Node): node is types.Div =>
-  node.type === NodeType.Div;
+const getExp = (node: types.Node): types.Node =>
+  isPower(node) ? node.exp : builders.number('1');
 
-const getBase = (node: types.Node): types.Node => {
-  return isPower(node) ? node.base : node;
+// The factors of `node`, grouped by base.
+const byBase = (node: types.Node): Map<string, types.Node[]> => {
+  const map: Map<string, types.Node[]> = new Map();
+  for (const factor of util.getFactors(node)) {
+    const key = util.normalize(getBase(factor));
+    const arr = map.get(key) ?? [];
+    arr.push(factor);
+    map.set(key, arr);
+  }
+  return map;
 };
 
+/**
+ * `\frac{x^5 y}{x^3} -> x^{5-3} y`
+ *
+ * For each base in both the numerator and the denominator, it subtracts the
+ * denominator's exponents from the numerator's. Factors of the denominator
+ * with no matching base in the numerator are dropped, so it only applies
+ * when `reduce-fraction` doesn't (see `phases.ts`).
+ */
 // TODO: combine this with multiplyPowers
 // OR... we could just always run multiplePowers first when simplifying
-export function dividePowers(node: types.Node): DraftStep | void {
-  if (!isDiv(node)) {
-    return undefined;
-  }
+export const dividePowers = rule({
+  id: 'divide-powers',
+  purpose: 'simplify',
+  kind: StepKind.DividePowers,
+  message: 'divide powers',
+  match: div(bind('numerator'), bind('denominator')),
+  replace: ({ numerator, denominator }) => {
+    const numMap = byBase(numerator);
+    const denMap = byBase(denominator);
 
-  const numFactors = util.getFactors(node.args[0]);
-  const denFactors = util.getFactors(node.args[1]);
-
-  const numMap: Map<string, types.Node[]> = new Map();
-  const denMap: Map<string, types.Node[]> = new Map();
-
-  for (const fact of numFactors) {
-    const base = getBase(fact);
-    const key = util.normalize(base);
-    const arr = numMap.get(key) ?? [];
-    arr.push(fact);
-    numMap.set(key, arr);
-  }
-
-  for (const fact of denFactors) {
-    const base = getBase(fact);
-    const key = util.normalize(base);
-    const arr = denMap.get(key) ?? [];
-    arr.push(fact);
-    denMap.set(key, arr);
-  }
-
-  let modified = false;
-  const newFactors: types.Node[] = [];
-  for (const key of numMap.keys()) {
-    if (denMap.has(key)) {
-      const numFactors = numMap.get(key) as types.Node[];
-      const denFactors = denMap.get(key) as types.Node[];
-
-      const numExps = numFactors.map((factor) => {
-        if (isPower(factor)) {
-          return factor.exp;
-        }
-        return builders.number('1');
-      });
-
-      const denExps = denFactors.map((factor) => {
-        if (isPower(factor)) {
-          return factor.exp;
-        }
-        return builders.number('1');
-      });
-
-      const newFactor = builders.pow(
-        getBase(numFactors[0]),
-        builders.add([
-          ...numExps,
-          ...denExps.map((exp) => builders.neg(exp, true)),
-        ]),
-      );
-      newFactors.push(newFactor);
-      modified = true;
-    } else {
-      const factors = numMap.get(key);
-      if (factors) {
-        newFactors.push(...factors);
+    let modified = false;
+    const newFactors: types.Node[] = [];
+    for (const [key, numFactors] of numMap) {
+      const denFactors = denMap.get(key);
+      if (denFactors) {
+        newFactors.push(
+          builders.pow(
+            getBase(numFactors[0]),
+            builders.add([
+              ...numFactors.map(getExp),
+              ...denFactors.map((factor) => builders.neg(getExp(factor), true)),
+            ]),
+          ),
+        );
+        modified = true;
+      } else {
+        newFactors.push(...numFactors);
       }
     }
-  }
 
-  // TODO: have an option to says whether we want to get rid of all
-  // denominators or not
-  // for (const key of denMap.keys()) {
-  //   if (!numMap.has(key)) {
-  //     const denFactors = denMap.get(key) as types.Node[];
-  //     const denExps = denFactors.map((factor) => {
-  //       if (isPower(factor)) {
-  //         return factor.exp;
-  //       }
-  //       return builders.number('1');
-  //     });
+    // TODO: have an option to says whether we want to get rid of all
+    // denominators or not
 
-  //     const newFactor = builders.pow(
-  //       getBase(denFactors[0]),
-  //       builders.add([...denExps.map((exp) => builders.neg(exp, true))]),
-  //     );
-  //     newFactors.push(newFactor);
-  //   }
-  // }
+    if (!modified) {
+      return undefined;
+    }
 
-  if (!modified) {
-    return undefined;
-  }
-
-  const implicit = isMul(node.args[0]) ? node.args[0].implicit : true;
-
-  return {
-    kind: StepKind.DividePowers,
-    message: 'divide powers',
-    before: node,
-    after: builders.mul(newFactors, implicit),
-    substeps: [],
-  };
-}
+    const implicit =
+      numerator.type === NodeType.Mul ? numerator.implicit : true;
+    return builders.mul(newFactors, implicit);
+  },
+});

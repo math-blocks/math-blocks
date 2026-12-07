@@ -1,19 +1,13 @@
-import { types, util, builders, NodeType } from '@math-blocks/semantic';
+import { num, pow, bind } from '../../rewrite/pattern';
+import { rule } from '../../rewrite/rule';
+import { StepKind } from '../../types';
 
-import { StepKind, type DraftStep } from '../../types';
-
-export function removePowOne(node: types.Node): DraftStep | void {
-  if (node.type !== NodeType.Power) {
-    return;
-  }
-  const { base, exp } = node;
-  if (util.deepEquals(exp, builders.number('1'))) {
-    return {
-      kind: StepKind.DropPowerOfOne,
-      message: 'drop power of one',
-      before: node,
-      after: base,
-      substeps: [],
-    };
-  }
-}
+/** `x^1 -> x` */
+export const removePowOne = rule({
+  id: 'remove-pow-one',
+  purpose: 'simplify',
+  kind: StepKind.DropPowerOfOne,
+  message: 'drop power of one',
+  match: pow(bind('base'), num('1')),
+  replace: bind('base'),
+});

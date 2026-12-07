@@ -101,7 +101,7 @@ export type PatternRule = Rule & {
    * The types of node the pattern can match, or `undefined` if it can match
    * any node. See `rootTypes`.
    */
-  readonly matches: readonly Node['type'][] | undefined;
+  readonly matches: readonly Semantic.NodeType[] | undefined;
 };
 
 const toReplacement = (

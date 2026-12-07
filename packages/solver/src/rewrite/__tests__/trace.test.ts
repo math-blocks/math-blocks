@@ -33,17 +33,7 @@ const step = (before: Node, after: Node): DraftStep => ({
   substeps: [],
 });
 
-// Wraps an existing transform as a rule.
-const dropAddIdentityRule: Rule = {
-  id: 'drop-add-identity',
-  purpose: 'transform',
-  *apply(node) {
-    const result = dropAddIdentity(node);
-    if (result) {
-      yield result;
-    }
-  },
-};
+const dropAddIdentityRule: Rule = dropAddIdentity;
 
 // A rule that can rewrite any node to 1 or to 2, preferring 1.
 const oneOrTwo: Rule = {
