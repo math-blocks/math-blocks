@@ -3,7 +3,7 @@ import { types } from '@math-blocks/semantic';
 import { parse, print } from '../../../test-util';
 import type { DraftStep } from '../../../types';
 
-import { simplifyBothSides } from '../simplify-both-sides';
+import { simplifyBothSidesStep as simplifyBothSides } from '../simplify-both-sides';
 
 const parseNumRel = (input: string): types.NumericRelation => {
   return parse(input) as types.NumericRelation;

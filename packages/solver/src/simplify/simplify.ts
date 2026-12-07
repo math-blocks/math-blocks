@@ -127,7 +127,15 @@ export const simplifyWithTimings = (timings: TidyTimings): Strategy =>
 // (each rule passes it to its transform), so the rules may not be
 // initialized yet when this module is evaluated.
 let defaultStrategy: Strategy | undefined;
-const getSimplifyStrategy = (): Strategy => {
+/**
+ * `simplify()` as a strategy: it takes one step, of kind
+ * `SimplifyExpression`, with each simplification as a substep, or finishes
+ * without a step if there's nothing to simplify. It has no step cap of its
+ * own, so run it within a budget.
+ *
+ * @returns The strategy.
+ */
+export const getSimplifyStrategy = (): Strategy => {
   // The budget bounds it, so it has no step cap of its own.
   defaultStrategy ??= simplifyStrategy(
     simplifyPhases(),
