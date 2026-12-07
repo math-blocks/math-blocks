@@ -1,0 +1,8 @@
+{
+  "$schema": "https://tstyche.org/schemas/config.json",
+  // TypeScript 7.0 has no JavaScript API, which TSTyche needs to check types,
+  // so TSTyche downloads TypeScript 6.0 and checks the *.tst.ts files with
+  // that. `pnpm typecheck` still checks them with TypeScript 7.
+  "target": "6.0.3",
+  "testFileMatch": ["packages/**/*.tst.ts"]
+}

@@ -143,53 +143,6 @@ describe('rule', () => {
     ).toBeUndefined();
   });
 
-  // The next two tests are checked by the type checker, not at run time:
-  // each `@ts-expect-error` is the assertion. `pnpm typecheck`, which CI
-  // runs, fails if the line under one of them type-checks, so these tests
-  // fail if `rule()` stops rejecting that mistake.
-  test('checks the message against the kind', () => {
-    rule({
-      id: 'typo',
-      purpose: 'simplify',
-      kind: StepKind.DropPowerOfOne,
-      // @ts-expect-error: not the message of `DropPowerOfOne` steps.
-      message: 'drop the power of one',
-      match: pow(bind('base'), num('1')),
-      replace: bind('base'),
-    });
-  });
-
-  test('checks conditions and replacements against the bindings', () => {
-    rule({
-      id: 'bindings',
-      purpose: 'simplify',
-      kind: StepKind.DropPowerOfOne,
-      message: 'drop power of one',
-      match: pow(bind('base'), num('1')),
-      // @ts-expect-error: the pattern doesn't bind `exp`.
-      condition: ({ exp }) => isZero(exp),
-      replace: bind('base'),
-    });
-    rule({
-      id: 'typo',
-      purpose: 'simplify',
-      kind: StepKind.DropPowerOfOne,
-      message: 'drop power of one',
-      match: pow(bind('base'), num('1')),
-      // @ts-expect-error: the pattern doesn't bind `bse`.
-      replace: bind('bse'),
-    });
-    rule({
-      id: 'typo',
-      purpose: 'simplify',
-      kind: StepKind.DropPowerOfOne,
-      message: 'drop power of one',
-      match: mul(rest('factors')),
-      // @ts-expect-error: `factors` is a run of nodes, not one node.
-      replace: bind('factors'),
-    });
-  });
-
   test('the engine builds steps with substeps from rule applications', () => {
     // A strategy that applies the rules wherever they apply, as one step.
     const strategy = named(

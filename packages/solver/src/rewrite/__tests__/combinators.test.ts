@@ -346,16 +346,6 @@ describe('named', () => {
       composeLinks(finished.before, finished.after, finished.substeps),
     );
   });
-
-  test('only accepts kinds that need no extra fields', () => {
-    // @ts-expect-error: 'solve for variable' steps need numberOfSolutions
-    named(StepKind.SolveForVariable, 'solve for variable', inc);
-  });
-
-  test("only accepts the message that goes with the step's kind", () => {
-    // @ts-expect-error: 'collect like terms' is the message of another kind
-    named(StepKind.Distribute, 'collect like terms', inc);
-  });
 });
 
 describe('guard', () => {
