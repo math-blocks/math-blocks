@@ -2,7 +2,7 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { applySteps } from '../../../apply';
 import type { DraftStep } from '../../../types';
-import { parse, print, printSteps } from '../../../test-util';
+import { applyRule, parse, print, printSteps } from '../../../test-util';
 
 import { collectLikeTerms as _collectLikeTerms } from '../collect-like-terms';
 
@@ -10,7 +10,7 @@ const collectLikeTerms = (node: Semantic.types.Node): DraftStep => {
   if (!Semantic.util.isNumeric(node)) {
     throw new Error('node is not a NumericNode');
   }
-  const step = _collectLikeTerms(node);
+  const step = applyRule(_collectLikeTerms, node);
   if (!step) {
     throw new Error('no step returned');
   }

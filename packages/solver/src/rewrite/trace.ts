@@ -9,6 +9,7 @@ import type {
   Context,
   Derivation,
   Rule,
+  RulePurpose,
   StepBranch,
   Strategy,
   Trace,
@@ -69,6 +70,32 @@ export function* mapNode(
     }
   }
 }
+
+/**
+ * A rule that takes the first step of each alternative of `strategy`. Use it
+ * for a strategy whose steps each finish it, such as one from `named`, so
+ * that the strategy can be used where a rule is expected.
+ *
+ * @param id The rule's id.
+ * @param purpose What the rule is for.
+ * @param strategy The strategy.
+ * @returns The rule.
+ */
+export const toRule = (
+  id: string,
+  purpose: RulePurpose,
+  strategy: Strategy,
+): Rule => ({
+  id,
+  purpose,
+  *apply(node, context) {
+    for (const branch of strategy(node, context)) {
+      if (branch.type === 'step') {
+        yield branch.step;
+      }
+    }
+  },
+});
 
 /**
  * A strategy that applies `rule` at the node it's given and then finishes.

@@ -2,6 +2,18 @@ import type { OneOrMore } from '@math-blocks/core';
 import { types, builders, util, NodeType } from '@math-blocks/semantic';
 
 import { composeLinks, finishStep } from '../../links';
+import {
+  guard,
+  named,
+  seq,
+  tryS,
+  type PlainStepKind,
+  type StepMessage,
+} from '../../rewrite/combinators';
+import { bind, type Pattern } from '../../rewrite/pattern';
+import { rule, type Replacement } from '../../rewrite/rule';
+import { fromRule } from '../../rewrite/trace';
+import type { Rule, Strategy } from '../../rewrite/types';
 import { cloneNode, getIds, getNodes } from '../../node-utils';
 import { getCoeff } from '../../solve-linear/util';
 import {
@@ -13,44 +25,160 @@ import {
 
 import { addFractionsSteps } from './add-fractions';
 
-export function collectLikeTerms(node: types.Node): DraftStep | void {
+/**
+ * A step of collecting like terms, applied to the whole sum.
+ *
+ * @param id The rule's id.
+ * @param kind The kind of step.
+ * @param message The step's debug label.
+ * @param match The pattern the sum must match.
+ * @param replace Works out the step's result and substeps from the sum, or
+ *   returns `undefined` if there's nothing to do.
+ * @returns A strategy that takes the step at the node it's given, or fails.
+ */
+const phase = <K extends PlainStepKind>(
+  id: string,
+  kind: K,
+  message: StepMessage<K>,
+  match: Pattern,
+  replace: (node: types.Node) => Replacement | undefined,
+): Strategy =>
+  fromRule(
+    rule({
+      id,
+      purpose: 'simplify',
+      kind,
+      message,
+      match,
+      replace: (_bindings, { node }) => replace(node),
+    }),
+  );
+
+// A `bind` with a test, not `add(rest('terms'))`: the phases only need to
+// know the node is a sum, and a pattern without a `rest` is matched without a
+// generator.
+const anySum = bind('sum', (node) => node.type === NodeType.Add);
+const anyNode = bind('node');
+
+const reorderLikeTerms = phase(
+  'reorder-like-terms',
+  StepKind.ReorderLikeTerms,
+  'reorder terms so that like terms are beside each other',
+  anySum,
+  (node) => orderTerms(node as types.Add),
+);
+const addNumberTerms = phase(
+  'add-number-terms',
+  StepKind.EvaluateAddition,
+  'evaluate addition',
+  anySum,
+  (node) => addNumbers(node as types.Add),
+);
+const writeCoefficients = phase(
+  'write-coefficients',
+  StepKind.WriteCoefficients,
+  'write the coefficients',
+  anySum,
+  (node) => writeCoeffs(node as types.Add),
+);
+const factorVariableParts = phase(
+  'factor-variable-parts',
+  StepKind.FactorVariablePartOfLikeTerms,
+  'factor variable part of like terms',
+  anySum,
+  (node) => groupTerms(node as types.Add),
+);
+const computeNewCoefficients = phase(
+  'compute-new-coefficients',
+  StepKind.ComputeNewCoefficients,
+  'compute new coefficients',
+  anyNode,
+  (node) => evaluteCoeffs(node),
+);
+const dropZeroTermsStep = phase(
+  'drop-zero-terms',
+  StepKind.DropAddingZero,
+  'drop adding zero',
+  anyNode,
+  (node) => dropZeroTerms(node),
+);
+const simplifyTermsStep = phase(
+  'simplify-terms',
+  StepKind.SimplifyTerms,
+  'simplify terms',
+  anyNode,
+  (node) => simplifyTerms(node),
+);
+
+/**
+ * Whether `node` is a sum with like terms to collect. A sum of numbers is
+ * left to `eval-add`.
+ */
+const hasLikeTerms = (node: types.Node): boolean => {
   if (node.type !== NodeType.Add) {
-    return;
+    return false;
   }
-
   const groups = getGroups(node.args);
-  if ([...groups.values()].every((group) => group.length === 1)) {
-    // There are no like terms to collect
-    return;
-  }
+  const keys = [...groups.keys()];
+  return (
+    !(keys.length === 1 && keys[0] === null) &&
+    [...groups.values()].some((group) => group.length > 1)
+  );
+};
 
-  const substeps: DraftStep[] = [];
+/**
+ * Collects like terms as a sequence of smaller steps, which become the
+ * substeps: reorder the terms, add the numbers, write the coefficients,
+ * factor out each variable part, compute the new coefficients, drop zero
+ * terms and simplify the terms. Each of them is skipped when there's
+ * nothing for it to do.
+ */
+const collectLikeTermsStrategy: Strategy = guard(
+  hasLikeTerms,
+  named(
+    StepKind.CollectLikeTerms,
+    'collect like terms',
+    seq(
+      tryS(reorderLikeTerms),
+      tryS(addNumberTerms),
+      tryS(writeCoefficients),
+      tryS(factorVariableParts),
+      tryS(computeNewCoefficients),
+      tryS(dropZeroTermsStep),
+      tryS(simplifyTermsStep),
+    ),
+  ),
+);
 
-  const orderedSum = orderTerms(node, groups, substeps);
-
-  if (!orderedSum) {
-    return;
-  }
-
-  let newNode = addNumbers(orderedSum, substeps);
-  if (newNode.type === NodeType.Add) {
-    newNode = groupTerms(writeCoeffs(newNode, substeps), substeps);
-  }
-  newNode = evaluteCoeffs(newNode, substeps);
-  newNode = dropZeroTerms(newNode, substeps);
-  newNode = simplifyTerms(newNode, substeps);
-
-  const finished = substeps.map((substep) => finishStep(substep));
-
-  return {
-    kind: StepKind.CollectLikeTerms,
-    message: 'collect like terms',
-    before: node,
-    after: newNode,
-    substeps: finished,
-    links: linkWholeTerms(node, newNode, composeLinks(node, newNode, finished)),
-  };
-}
+/**
+ * Collects like terms in a sum, e.g. `2x + 3 + x - 1 -> 3x + 2`.
+ *
+ * The step's substeps are finished (see `finishStep`), and the step's links
+ * join whole terms rather than following each coefficient and variable part
+ * (see `linkWholeTerms`).
+ */
+export const collectLikeTerms: Rule = {
+  id: 'collect-like-terms',
+  purpose: 'simplify',
+  *apply(node, context) {
+    for (const branch of collectLikeTermsStrategy(node, context)) {
+      if (branch.type !== 'step') {
+        continue;
+      }
+      const { step } = branch;
+      const finished = step.substeps.map((substep) => finishStep(substep));
+      yield {
+        ...step,
+        substeps: finished,
+        links: linkWholeTerms(
+          node as types.Add,
+          step.after,
+          composeLinks(node, step.after, finished),
+        ),
+      };
+    }
+  },
+};
 
 /**
  * Widens each link to the whole terms its nodes are part of, e.g. `3x, x ->
@@ -131,50 +259,20 @@ const getVarPart = (term: types.Node): types.Node | null => {
  * Each group of like terms starts where its first term was, so the first term
  * stays first and every other term keeps its sign.
  *
- * @param node
- * @param groups
- * @param substeps this argument can be mutated by this function.
+ * @param node A sum with like terms.
+ * @returns The reordered sum, or `undefined` if like terms are already beside
+ *   each other.
  */
-const orderTerms = (
-  node: types.Add,
-  groups: Groups,
-  substeps: DraftStep[],
-): types.Add | undefined => {
-  const keys = [...groups.keys()];
-
-  // If all terms are numbers then don't do anything, let evalAdd handle it.
-  if (keys.length === 1 && keys[0] === null) {
-    return undefined;
-  }
-
-  let changed = false;
-  const newTerms: types.Node[] = [];
-  for (const values of groups.values()) {
-    if (values.length > 1) {
-      changed = true;
-    }
-    newTerms.push(...values);
-  }
-
-  if (!changed) {
-    return undefined;
-  }
+const orderTerms = (node: types.Add): Replacement | undefined => {
+  const newTerms = [...getGroups(node.args).values()].flat();
 
   // It's possible that the terms were already ordered with like terms beside
   // each other.
   if (newTerms.every((term, index) => term === node.args[index])) {
-    return node;
+    return undefined;
   }
 
-  const orderedSum = builders.add(newTerms) as types.Add;
-  substeps.push({
-    kind: StepKind.ReorderLikeTerms,
-    message: 'reorder terms so that like terms are beside each other',
-    before: node,
-    after: orderedSum,
-    substeps: [],
-  });
-  return orderedSum;
+  return { after: builders.add(newTerms), substeps: [] };
 };
 
 /**
@@ -222,13 +320,13 @@ const placeValue = (
  * beside each other after `orderTerms`.  Returns the same node if there's at
  * most one number.
  *
- * @param node
- * @param substeps this argument can be mutated by this function.
+ * @param node The sum.
+ * @returns The step's replacement, or `undefined` if there's nothing to do.
  */
-const addNumbers = (node: types.Add, substeps: DraftStep[]): types.Node => {
+const addNumbers = (node: types.Add): Replacement | undefined => {
   const numbers = node.args.filter((term) => getVarPart(term) === null);
   if (numbers.length < 2) {
-    return node;
+    return undefined;
   }
 
   const firstIndex = node.args.indexOf(numbers[0]);
@@ -254,15 +352,11 @@ const addNumbers = (node: types.Add, substeps: DraftStep[]): types.Node => {
     : evalSum(builders.add(coeffs), [], first);
   const newNode =
     fractionSteps?.after ?? builders.add([...prefix, value, ...suffix]);
-  substeps.push({
-    kind: StepKind.EvaluateAddition,
-    message: 'evaluate addition',
-    before: node,
+  return {
     after: newNode,
     substeps: fractionSteps?.steps ?? [],
     links: numbers.map((term) => [term.id, value.id] as const),
-  });
-  return newNode;
+  };
 };
 
 /**
@@ -294,10 +388,10 @@ const withExplicitCoeff = (node: types.Node): types.Node => {
  * Writes the coefficient of each variable term that has like terms in front
  * of it, e.g. 2x - x -> 2x - 1x.
  *
- * @param node
- * @param substeps this argument can be mutated by this function.
+ * @param node The sum.
+ * @returns The step's replacement, or `undefined` if there's nothing to do.
  */
-const writeCoeffs = (node: types.Add, substeps: DraftStep[]): types.Add => {
+const writeCoeffs = (node: types.Add): Replacement | undefined => {
   const groups = getGroups(node.args);
   const links: NodeLink[] = [];
   const newTerms = node.args.map((term) => {
@@ -316,19 +410,10 @@ const writeCoeffs = (node: types.Add, substeps: DraftStep[]): types.Add => {
   });
 
   if (links.length === 0) {
-    return node;
+    return undefined;
   }
 
-  const newNode = builders.add(newTerms) as types.Add;
-  substeps.push({
-    kind: StepKind.WriteCoefficients,
-    message: 'write the coefficients',
-    before: node,
-    after: newNode,
-    substeps: [],
-    links,
-  });
-  return newNode;
+  return { after: builders.add(newTerms), substeps: [], links };
 };
 
 /**
@@ -352,10 +437,10 @@ const getSignedCoeff = (
  * Factors out the variable part of each group of like terms, e.g.
  * 2x - 1x -> (2 - 1)x.
  *
- * @param node
- * @param substeps this argument will be mutated by this function.
+ * @param node The sum.
+ * @returns The step's replacement, or `undefined` if there's nothing to do.
  */
-const groupTerms = (node: types.Add, substeps: DraftStep[]): types.Node => {
+const groupTerms = (node: types.Add): Replacement | undefined => {
   const groups = getGroups(node.args);
   const newTerms: types.Node[] = [];
   // Each term's coefficient is linked to its place in the sum of
@@ -401,30 +486,20 @@ const groupTerms = (node: types.Add, substeps: DraftStep[]): types.Node => {
   }
 
   if (links.length === 0) {
-    return node;
+    return undefined;
   }
 
-  const newNode = builders.add(newTerms);
-  substeps.push({
-    kind: StepKind.FactorVariablePartOfLikeTerms,
-    message: 'factor variable part of like terms',
-    before: node,
-    after: newNode,
-    substeps: [],
-    links,
-  });
-
-  return newNode;
+  return { after: builders.add(newTerms), substeps: [], links };
 };
 
 /**
  * Evaluates each sum of coefficients, e.g. (2 - 1)x -> 1x.  A negative result
  * after the first term is written as a subtraction, e.g. 3 + (1 - 2)x -> 3 - 1x.
  *
- * @param node
- * @param substeps this argument will be mutated by this function.
+ * @param node The sum.
+ * @returns The step's replacement, or `undefined` if there's nothing to do.
  */
-const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
+const evaluteCoeffs = (node: types.Node): Replacement | undefined => {
   // Each term whose coefficient needs computing, e.g. a sum of numbers from
   // `groupTerms` or a product like (2·3), is linked to the term with the
   // coefficient's value.
@@ -492,22 +567,16 @@ const evaluteCoeffs = (node: types.Node, substeps: DraftStep[]): types.Node => {
   });
 
   if (links.length === 0) {
-    return node;
+    return undefined;
   }
 
-  const newNode = builders.add(newTerms);
-  substeps.push({
-    kind: StepKind.ComputeNewCoefficients,
-    message: 'compute new coefficients',
-    before: node,
-    after: newNode,
+  return {
+    after: builders.add(newTerms),
     // Only show how each coefficient was computed if some of them added
     // fractions.  Adding whole numbers needs no substeps.
     substeps: hasFractions ? termSteps.flat() : [],
     links,
-  });
-
-  return newNode;
+  };
 };
 
 const isZero = (node: types.Node): boolean => {
@@ -521,13 +590,13 @@ const isZero = (node: types.Node): boolean => {
 /**
  * Drops terms that are zero, e.g. 0x - 7 -> -7.
  *
- * @param node
- * @param substeps this argument can be mutated by this function.
+ * @param node The sum.
+ * @returns The step's replacement, or `undefined` if there's nothing to do.
  */
-const dropZeroTerms = (node: types.Node, substeps: DraftStep[]): types.Node => {
+const dropZeroTerms = (node: types.Node): Replacement | undefined => {
   const terms = util.getTerms(node);
   if (!terms.some(isZero)) {
-    return node;
+    return undefined;
   }
 
   const links: NodeLink[] = [];
@@ -545,25 +614,16 @@ const dropZeroTerms = (node: types.Node, substeps: DraftStep[]): types.Node => {
     }
   }
 
-  const newNode = builders.add(newTerms);
-  substeps.push({
-    kind: StepKind.DropAddingZero,
-    message: 'drop adding zero',
-    before: node,
-    after: newNode,
-    substeps: [],
-    links,
-  });
-  return newNode;
+  return { after: builders.add(newTerms), substeps: [], links };
 };
 
 /**
  * Drops coefficients of 1, e.g. 1x -> x and -1x -> -x.
  *
- * @param node
- * @param substeps this argument can be mutated by this function.
+ * @param node The sum.
+ * @returns The step's replacement, or `undefined` if there's nothing to do.
  */
-const simplifyTerms = (node: types.Node, substeps: DraftStep[]): types.Node => {
+const simplifyTerms = (node: types.Node): Replacement | undefined => {
   const links: NodeLink[] = [];
   const newTerms = util.getTerms(node).map((term) => {
     const { sign, abs } = splitSign(term);
@@ -580,19 +640,10 @@ const simplifyTerms = (node: types.Node, substeps: DraftStep[]): types.Node => {
   });
 
   if (links.length === 0) {
-    return node;
+    return undefined;
   }
 
-  const newNode = builders.add(newTerms);
-  substeps.push({
-    kind: StepKind.SimplifyTerms,
-    message: 'simplify terms',
-    before: node,
-    after: newNode,
-    substeps: [],
-    links,
-  });
-  return newNode;
+  return { after: builders.add(newTerms), substeps: [], links };
 };
 
 //

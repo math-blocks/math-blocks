@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import type { DraftStep } from '../types';
+import type { DraftStep, NodeLink } from '../types';
 
 import type { PlainStepKind, StepMessage } from './combinators';
 import {
@@ -23,6 +23,12 @@ export type Replacement = {
   readonly after: Node;
   /** The steps from the matched node to `after`, as the step's substeps. */
   readonly substeps: readonly DraftStep[];
+  /**
+   * The step's links, for a step whose links `finishStep` can't work out
+   * from its substeps, such as one that copies a node. Leave it out to let
+   * `finishStep` fill them in.
+   */
+  readonly links?: readonly NodeLink[];
 };
 
 /**
@@ -132,7 +138,8 @@ const toReplacement = (
  * order `match` finds them, with the node as the step's `before` and the
  * replacement as its `after`. A match whose replacement equals an earlier
  * step's `after` is skipped, so `0 \cdot x \cdot 0` gives one step, not one
- * for each zero. Steps leave out `links`, so `finishStep` fills them in.
+ * for each zero. Steps leave out `links`, so `finishStep` fills them in,
+ * unless the replacement gives them.
  *
  * @param spec The rule's id, purpose, kind, message, pattern, condition and
  *   replacement. See `RuleSpec`.
@@ -173,6 +180,7 @@ export const rule = <
       before: info.node,
       after: replacement.after,
       substeps: replacement.substeps,
+      ...(replacement.links ? { links: replacement.links } : {}),
     } as unknown as DraftStep;
   };
   // Every step, one for each match with a different result.

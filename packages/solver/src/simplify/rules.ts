@@ -149,11 +149,9 @@ export const simplifyDivByFracRule = fromPatternRule(
   'expand',
   simplifyDivByFrac,
 );
-export const simplifyMulRule = fromTransform(
+export const simplifyMulRule = fromPatternRule(
   'simplify-mul',
-  'simplify',
   'tidy',
-  [NodeType.Mul],
   simplifyMul,
 );
 export const mulByZeroIsZeroRule = fromPatternRule(
@@ -168,29 +166,25 @@ export const expandPowRule = fromTransform(
   [NodeType.Power],
   expandPow,
 );
-export const distributeRule = fromTransform(
-  'distribute',
-  'expand',
-  'expand',
+export const distributeRule: SimplifyRule = {
+  ...distribute,
+  id: 'distribute',
+  group: 'expand',
   // A sum distributes its terms, and a product or negation distributes
   // itself unless it's a term of a sum.
-  [NodeType.Add, NodeType.Mul, NodeType.Neg],
-  distribute,
-);
-export const distributeDivRule = fromTransform(
+  matches: [NodeType.Add, NodeType.Mul, NodeType.Neg],
+};
+export const distributeDivRule = fromPatternRule(
   'distribute-div',
   'expand',
-  'expand',
-  [NodeType.Div],
   distributeDiv,
 );
-export const collectLikeTermsRule = fromTransform(
-  'collect-like-terms',
-  'simplify',
-  'evaluate',
-  [NodeType.Add],
-  collectLikeTerms,
-);
+export const collectLikeTermsRule: SimplifyRule = {
+  ...collectLikeTerms,
+  id: 'collect-like-terms',
+  group: 'evaluate',
+  matches: [NodeType.Add],
+};
 export const dropParensRule = fromPatternRule(
   'drop-parens',
   'cosmetic',

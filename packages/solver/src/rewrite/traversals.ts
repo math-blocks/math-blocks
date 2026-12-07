@@ -216,3 +216,83 @@ export const innermost = (
   strategy: Strategy,
   options: { readonly max: number },
 ): Strategy => repeat(oncebu(strategy), options);
+
+/**
+ * Applies `strategy` to argument `index` of `node`, such as one factor of a
+ * product, and rebuilds `node` around the result. Fails if `node` has no
+ * such argument or `strategy` fails there.
+ *
+ * @param index Which argument, from 0.
+ * @param strategy The strategy to apply to it.
+ * @returns The strategy.
+ */
+export const atArg =
+  (index: number, strategy: Strategy): Strategy =>
+  (node, context) => {
+    const args = (node as { readonly args?: unknown }).args;
+    if (!Array.isArray(args) || index < 0 || index >= args.length) {
+      return [];
+    }
+    const slot: ChildSlot = { key: 'args', index };
+    return mapNode(
+      strategy(getChild(node, slot), childContext(node, context)),
+      (child) => setChild(node, slot, child),
+    );
+  };
+
+// `sum` with its term at `index` replaced by `term`. A sum takes the place of
+// that term, as `applyStep` does, so `a + b` with `b` replaced by `c + d` is
+// `a + c + d`, not `a + (c + d)`.
+const spliceTerm = (sum: Node, index: number, term: Node): Node => {
+  if (sum.type !== 'Add') {
+    return term;
+  }
+  const terms = term.type === 'Add' ? term.args : [term];
+  return {
+    ...sum,
+    args: [
+      ...sum.args.slice(0, index),
+      ...terms,
+      ...sum.args.slice(index + 1),
+    ] as unknown as Semantic.types.Add['args'],
+  };
+};
+
+/**
+ * Applies `strategy` to term `index` of `node`, as `Semantic.util.getTerms`
+ * lists them: an argument of a sum, or `node` itself, as term 0, if it isn't
+ * a sum. A sum that the term becomes is spliced into `node`'s terms, the way
+ * `applyStep` applies a step that rewrites a term to a sum, unless `splice`
+ * is `false`.
+ *
+ * @param index Which term, from 0.
+ * @param strategy The strategy to apply to it.
+ * @param options `splice`: whether a sum that the term becomes is spliced
+ *   into `node`'s terms (the default) or kept as one term.
+ * @returns The strategy. It fails if there's no such term or `strategy`
+ *   fails there.
+ */
+export const atTerm =
+  (
+    index: number,
+    strategy: Strategy,
+    options: { readonly splice?: boolean } = {},
+  ): Strategy =>
+  (node, context) => {
+    if (node.type !== 'Add') {
+      return index === 0 ? strategy(node, context) : [];
+    }
+    if (index < 0 || index >= node.args.length) {
+      return [];
+    }
+    return mapNode(
+      strategy(node.args[index], childContext(node, context)),
+      (term) =>
+        // A term that's left as it is stays as it is, even if it's a sum.
+        term === node.args[index]
+          ? node
+          : options.splice === false
+            ? setChild(node, { key: 'args', index }, term)
+            : spliceTerm(node, index, term),
+    );
+  };

@@ -1,76 +1,63 @@
 import * as Semantic from '@math-blocks/semantic';
 
+import { mul, rest } from '../../rewrite/pattern';
+import { rule } from '../../rewrite/rule';
+import { StepKind } from '../../types';
 import { isNegative } from '../util';
-
-import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
 
-// This transform should go at the top of the simplify stack so that other
-// transforms that work with `mul` nodes don't have to handle as many cases.
-//
-// In specific situations where the negative is at the start and there's only
-// one negative we can and should elide the step.  The reason for eliding it is
-// that the resulting editor AST produced by editor-printer is the same for both.
-// (-a)(b)(c) -> -abc (elide)
-// -(1 / 6) * 6 -> -(1 / 6 * 6) (elide)
-// (a)(b)(-c) -> -abc
-// (-a)(b)(-c) -> abc
-// (-a)(-b)(-c) -> -abc
-// 1x -> x
-// -1x -> -x
-export function simplifyMul(
-  node: Semantic.types.Node,
-  path: readonly Semantic.types.Node[],
-): DraftStep | void {
-  if (node.type !== NodeType.Mul) {
-    return undefined;
-  }
+/**
+ * Moves the signs of a product's factors to the front and drops factors of
+ * one, e.g. `(a)(b)(-c) -> -abc`, `(-a)(-b) -> ab` and `1x -> x`.
+ *
+ * This rule should be tried before the other rules for products, so that
+ * they don't have to handle as many cases.
+ *
+ * In specific situations where the negative is at the start and there's only
+ * one negative we can and should elide the step.  The reason for eliding it
+ * is that the resulting editor AST produced by editor-printer is the same for
+ * both.
+ * (-a)(b)(c) -> -abc (elide)
+ * -(1 / 6) * 6 -> -(1 / 6 * 6) (elide)
+ *
+ * It leaves alone a product with a sum as a factor, and one with a zero
+ * factor, which `mul-by-zero-is-zero` handles, so that `0 * -1` becomes `0`,
+ * not `-0`.
+ */
+export const simplifyMul = rule({
+  id: 'simplify-mul',
+  purpose: 'simplify',
+  kind: StepKind.SimplifyMultiplication,
+  message: 'simplify multiplication',
+  match: mul(rest('factors')),
+  condition: ({ factors }) =>
+    // This seems like a weird exception to have on this rule.
+    !factors.some((f) => f.type === NodeType.Add),
+  replace: ({ factors }, { node }) => {
+    const unsigned = factors.map((f) => (f.type === NodeType.Neg ? f.arg : f));
 
-  let changed = false;
-  for (const arg of node.args) {
-    if (arg.type === NodeType.Neg) {
-      changed = true;
-      break;
+    const zero = Semantic.builders.number('0');
+    if (unsigned.some((f) => Semantic.util.deepEquals(zero, f))) {
+      return undefined;
     }
-  }
 
-  // This seems like a weird exception to have on this function
-  if (node.args.some((f) => f.type === NodeType.Add)) {
-    return undefined;
-  }
+    const one = Semantic.builders.number('1');
+    const newFactors = unsigned.filter(
+      (f) => !Semantic.util.deepEquals(one, f),
+    );
 
-  const factors = Semantic.util
-    .getFactors(node)
-    .map((f) => (f.type === NodeType.Neg ? f.arg : f));
+    const changed =
+      factors.some((f) => f.type === NodeType.Neg) ||
+      newFactors.length < unsigned.length;
+    if (!changed) {
+      return undefined;
+    }
 
-  // Leave products with a zero factor to `mulByZeroIsZero`.  Otherwise
-  // `0 * -1` would become `-0`.
-  const zero = Semantic.builders.number('0');
-  if (factors.some((f) => Semantic.util.deepEquals(zero, f))) {
-    return undefined;
-  }
-
-  const one = Semantic.builders.number('1');
-  const newFactors = factors.filter((f) => !Semantic.util.deepEquals(one, f));
-
-  changed = changed || newFactors.length < factors.length;
-
-  if (!changed) {
-    return undefined;
-  }
-
-  const newProd = Semantic.builders.mul(newFactors, node.implicit);
-
-  const after = isNegative(node)
-    ? Semantic.builders.neg(newProd, false)
-    : newProd;
-
-  return {
-    kind: StepKind.SimplifyMultiplication,
-    message: 'simplify multiplication',
-    before: node,
-    after,
-    substeps: [],
-  };
-}
+    const newProd = Semantic.builders.mul(
+      newFactors,
+      (node as Semantic.types.Mul).implicit,
+    );
+    return isNegative(node) ? Semantic.builders.neg(newProd, false) : newProd;
+  },
+});

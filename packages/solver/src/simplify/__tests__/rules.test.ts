@@ -9,12 +9,8 @@ import { inputsFromTests } from '../../testing/corpus';
 import { randomExpression, seeds } from '../../testing/random';
 
 import { simplify } from '../simplify';
-import { collectLikeTerms } from '../transforms/collect-like-terms';
-import { distribute } from '../transforms/distribute';
 import { expandPow } from '../transforms/expand-pow';
-import { distributeDiv } from '../transforms/distribute-div';
 import { reduceFraction } from '../transforms/reduce-fraction';
-import { simplifyMul } from '../transforms/simplify-mul';
 import { mulToPow } from '../transforms/mul-to-pow';
 
 import {
@@ -40,12 +36,12 @@ const transforms: readonly (readonly [
 ])[] = [
   ['drop-add-identity', undefined, 'x + 0'],
   ['simplify-div-by-frac', undefined, '\\frac{a}{\\frac{b}{c}}'],
-  ['simplify-mul', simplifyMul, '1x'],
+  ['simplify-mul', undefined, '1x'],
   ['mul-by-zero-is-zero', undefined, '0x'],
   ['expand-pow', expandPow, '(x + 1)^2'],
-  ['distribute', distribute, '3(x + 1)'],
-  ['distribute-div', distributeDiv, '\\frac{a+b}{c}'],
-  ['collect-like-terms', collectLikeTerms, '3x + 4x'],
+  ['distribute', undefined, '3(x + 1)'],
+  ['distribute-div', undefined, '\\frac{a+b}{c}'],
+  ['collect-like-terms', undefined, '3x + 4x'],
   ['drop-parens', undefined, '(x + 1) + 4'],
   ['eval-mul', undefined, '(3)(3)'],
   ['eval-add', undefined, '1 + 4'],
@@ -73,6 +69,10 @@ const ruleAfters: { readonly [id: string]: string } = {
   'eval-mul': '9',
   'eval-add': '5',
   'eval-div': '3',
+  'simplify-mul': 'x',
+  distribute: '3x+3',
+  'distribute-div': '\\frac{a}{c}+\\frac{b}{c}',
+  'collect-like-terms': '7x',
 };
 
 const ruleFor = (id: string): Rule => {
