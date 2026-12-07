@@ -69,6 +69,10 @@ const ruleAfters: { readonly [id: string]: string } = {
   'eval-mul': '9',
   'eval-add': '5',
   'eval-div': '3',
+  'simplify-mul': 'x',
+  distribute: '3x+3',
+  'distribute-div': '\\frac{a}{c}+\\frac{b}{c}',
+  'collect-like-terms': '7x',
 };
 
 const ruleFor = (id: string): Rule => {
