@@ -4,6 +4,7 @@ import { parse, print } from '../../test-util';
 
 import {
   add,
+  cannotMatch,
   commutative,
   div,
   eq,
@@ -463,5 +464,28 @@ describe('instantiate', () => {
         b: parse('y'),
       }),
     ).toThrow(TypeError);
+  });
+});
+
+describe('cannotMatch', () => {
+  test('rules out a match from the root and the types of the args', () => {
+    const zeroFactor = mul(rest('before'), num('0'), rest('after'));
+    expect(cannotMatch(zeroFactor, parse('2x0'))).toBe(false);
+    // No factor is a number, so none could be 0.
+    expect(cannotMatch(zeroFactor, parse('xy'))).toBe(true);
+    // Only the type is checked, so a number that isn't 0 might be.
+    expect(cannotMatch(zeroFactor, parse('2x'))).toBe(false);
+    expect(cannotMatch(zeroFactor, parse('x + 0'))).toBe(true);
+    expect(cannotMatch(mul(bind('a'), bind('b'), bind('c')), parse('xy'))).toBe(
+      true,
+    );
+    expect(
+      cannotMatch(node(Semantic.NodeType.Power, {}, [bind('a')]), parse('x^2')),
+    ).toBe(true);
+    expect(cannotMatch(pow(bind('b'), num('1')), parse('x^2'))).toBe(false);
+    expect(cannotMatch(bind('n', Semantic.util.isNumber), parse('x'))).toBe(
+      true,
+    );
+    expect(cannotMatch(bind('n'), parse('x'))).toBe(false);
   });
 });

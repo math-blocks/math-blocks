@@ -105,11 +105,10 @@ const fromTransform = (
   purpose,
   group,
   matches,
-  *apply(node, context) {
+  // An array, not a generator: see `fromRule`.
+  apply(node, context) {
     const step = transform(node, context.path, simplify);
-    if (step) {
-      yield step;
-    }
+    return step ? [step] : [];
   },
 });
 

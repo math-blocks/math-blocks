@@ -258,3 +258,37 @@ it describes, splicing in each `rest`'s nodes.
 `rootTypes(pattern)` gives the node types a pattern can match, and
 `indexByNodeType` in `rule-index.ts` groups rules by those types, so that
 `simplify` only tries the rules that can match a node's type at that node.
+
+## Declarative rules
+
+`rule()` in `rule.ts` makes a `Rule` from a pattern, a condition and a
+replacement:
+
+```ts
+const mulByZeroIsZero = rule({
+  id: 'mul-by-zero-is-zero',
+  purpose: 'simplify',
+  kind: StepKind.MultiplyingByZeroIsZero,
+  message: 'multiplying by zero is equivalent to zero',
+  match: mul(rest('before'), bind('z'), rest('after')),
+  condition: ({ z }) => isZero(z),
+  replace: num('0'),
+});
+```
+
+- The fields are `match`, `condition` and `replace`, not `lhs` and `rhs`,
+  which would clash with the sides of an equation (`left` and `right`, as in
+  the `Side` type).
+- `message` is type-checked against `kind`, and `condition` and `replace`
+  against the bindings of `match`.
+- Conditions fail closed: a condition returns `true` only when it knows the
+  condition holds. If it can't show it, such as `x ≠ 0` for an `x` nothing
+  is known about, it returns `false`, and the rule doesn't fire.
+- `replace` is either a template (see "Patterns") or a function, so that
+  algorithmic rules, such as reducing a fraction by its gcd, stay as code. A
+  function can return `undefined` to skip the match, or
+  `{ after, substeps }` to give the step substeps.
+
+The rule yields one step per match that meets the condition, skipping a match
+whose result equals an earlier one. Its `matches` field gives the node types
+its pattern can match, for `indexByNodeType`.
