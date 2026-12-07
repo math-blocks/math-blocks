@@ -61,6 +61,8 @@ const CATEGORIES: Record<StepKind, StepCategory> = {
   [StepKind.WriteWithCommonDenominator]: 'arithmetic',
   [StepKind.AddNumerators]: 'arithmetic',
   [StepKind.SimplifyMultiplication]: 'notation',
+  [StepKind.WriteAsOneFraction]: 'arithmetic',
+  [StepKind.MultiplyByReciprocal]: 'arithmetic',
   [StepKind.SolveForVariable]: 'strategy',
   [StepKind.DoSameOperationToBothSides]: 'inverse-operation',
   [StepKind.MoveTermsToOneSide]: 'inverse-operation',

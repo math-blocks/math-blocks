@@ -5,6 +5,7 @@ import {
   collapseSubsteps,
   stepCategory,
 } from '../collapse';
+import { isGaveUp } from '../rewrite/budget';
 import { simplify } from '../public';
 import { parse, print } from '../test-util';
 import { StepKind, type Step } from '../types';
@@ -18,7 +19,7 @@ const outline = (steps: readonly Step[], indent = ''): string[] =>
 
 const solve = (input: string): Step[] => {
   const step = simplify(parse(input));
-  if (!step) {
+  if (!step || isGaveUp(step)) {
     throw new Error(`can't simplify ${input}`);
   }
   return [step];
