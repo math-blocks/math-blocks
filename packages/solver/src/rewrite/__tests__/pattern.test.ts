@@ -75,6 +75,17 @@ describe('match', () => {
       expect([...match(either, term)]).toHaveLength(1);
     });
 
+    test("a variable's test must pass", () => {
+      const isNumber = (node: Node): boolean =>
+        node.type === Semantic.NodeType.Number;
+      expect(
+        printMatches(
+          mul(rest('before'), v('n', isNumber), rest('after')),
+          '(2)(x)(3)',
+        ),
+      ).toEqual(['before=[] n=2 after=[x, 3]', 'before=[2, x] n=3 after=[]']);
+    });
+
     test('a repeated variable only matches equal nodes', () => {
       const square = mul(v('a'), v('a'));
       expect(printMatches(square, '(x+1)(x+1)')).toEqual(['a=x+1']);
