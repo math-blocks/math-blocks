@@ -2,7 +2,7 @@ import type * as Semantic from '@math-blocks/semantic';
 
 import type { DraftStep, StepKind } from '../types';
 
-import { bind, derivationsOf, done, fail } from './trace';
+import { andThen, derivationsOf, done, fail } from './trace';
 import type { Branch, Context, Strategy, Trace } from './types';
 
 type Node = Semantic.types.Node;
@@ -73,9 +73,9 @@ export const seq = (...strategies: readonly Strategy[]): Strategy => {
   const last = strategies[strategies.length - 1];
   return (node, context) =>
     strategies.slice(0, -1).reduceRight<(node: Node) => Trace>(
-      (rest, strategy) => (n) => bind(strategy(n, context), rest),
+      (rest, strategy) => (n) => andThen(strategy(n, context), rest),
       // The last strategy's trace is used as it is. Continuing it with
-      // `done` would wrap each of its steps' `next` in one more `bind`, and
+      // `done` would wrap each of its steps' `next` in one more `andThen`, and
       // in a right-recursive strategy such as `repeat` those wrappers pile
       // up, one per step, until they overflow the call stack.
       (n) => last(n, context),
