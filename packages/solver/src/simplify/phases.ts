@@ -1,8 +1,10 @@
 import * as Semantic from '@math-blocks/semantic';
 
 import { choice, guard } from '../rewrite/combinators';
-import { fromRule } from '../rewrite/trace';
-import type { Context, Strategy } from '../rewrite/types';
+import { firstDerivationOf, fromRule } from '../rewrite/trace';
+import { innermost } from '../rewrite/traversals';
+import type { Branch, Context, Strategy } from '../rewrite/types';
+import { StepKind, type DraftStep } from '../types';
 
 // `rules.ts` imports `simplify.ts`, which imports this module, so the rules
 // may not be initialized yet when this module is evaluated. Everything here
@@ -205,18 +207,92 @@ export const blockingGuards = (
 ): readonly RuleGuard[] =>
   (RULE_GUARDS.get(rule.id) ?? []).filter((g) => !g.allows(node, context));
 
-const PHASES: readonly {
-  readonly name: string;
-  readonly group: SimplifyGroup;
-  readonly ids: readonly SimplifyRuleId[];
-}[] = [
+/**
+ * When a tidy rule cleans up after the other rules:
+ *
+ * - 'attached': as part of the step that made the mess. The tidy steps
+ *   become substeps of that step, so distributing `x(x + 1)` to `x^2 + x`
+ *   shows `xx -> x^2` inside the distribute step rather than as a step of
+ *   its own. Mess that
+ *   no step made, such as `x + 0` in the input, is tidied as if deferred.
+ * - 'immediate': as its own step, as soon as it can. At each node it's tried
+ *   before any other rule.
+ * - 'deferred': as its own step, once nothing else can be done. At each node
+ *   it's tried only when no expand or evaluate rule applies there, so `(3)(3)`
+ *   is evaluated to `9` rather than written as `3^2`.
+ *
+ * `simplify` applies rules node by node, so "as soon as it can" and "once
+ * nothing else can be done" are decided at each node. A strategy that takes
+ * one step at a time over the whole expression decides them over the whole
+ * expression instead.
+ */
+export type TidyTiming = 'attached' | 'immediate' | 'deferred';
+
+/** The timing of each tidy rule, or of the whole tidy group. */
+export type TidyTimings = {
+  /** The timing of every tidy rule that `rules` doesn't give one. */
+  readonly group?: TidyTiming;
+  /** The timing of individual tidy rules, by rule id. */
+  readonly rules?: Readonly<Partial<Record<SimplifyRuleId, TidyTiming>>>;
+};
+
+/**
+ * The timings that reproduce what `simplify` has always done: `x + 0`, `1x`
+ * and negative factors are tidied first, and repeated factors and powers of
+ * one once the arithmetic is done. No rule is attached, so distributing
+ * `x(x + 1)` gives `xx + x`, and `xx -> x^2` is a step of its own after it.
+ */
+export const DEFAULT_TIDY_TIMINGS: TidyTimings = {
+  rules: {
+    'drop-add-identity': 'immediate',
+    'simplify-mul': 'immediate',
+    'mul-to-pow': 'deferred',
+    'remove-pow-one': 'deferred',
+  },
+};
+
+/**
+ * @param rule A tidy rule.
+ * @param timings The timings to look it up in.
+ * @returns When `rule` tidies: its own timing, else the group's, else
+ *   'deferred'.
+ * @throws If `rule` isn't a tidy rule.
+ */
+export const timingOf = (
+  rule: SimplifyRule,
+  timings: TidyTimings,
+): TidyTiming => {
+  if (rule.group !== 'tidy') {
+    throw new Error(`'${rule.id}' isn't a tidy rule, so it has no timing`);
+  }
+  return timings.rules?.[rule.id] ?? timings.group ?? 'deferred';
+};
+
+/**
+ * One of `simplify`'s phases. Most list their rules. A tidy phase holds the
+ * tidy rules with one timing instead, so that `TidyTimings` decides which
+ * tidy rules it holds.
+ */
+type PhaseSpec =
+  | {
+      readonly name: string;
+      readonly group: Exclude<SimplifyGroup, 'tidy'>;
+      readonly ids: readonly SimplifyRuleId[];
+    }
+  | {
+      readonly name: string;
+      readonly group: 'tidy';
+      /**
+       * The timing of the tidy rules in this phase. The 'deferred' phase also
+       * holds the 'attached' rules, to tidy what no step made.
+       */
+      readonly timing: Exclude<TidyTiming, 'attached'>;
+    };
+
+const PHASES: readonly PhaseSpec[] = [
   // Tidying up `x + 0`, `1x` and negative factors first means the other
   // rules never see them, so they don't each have to handle them.
-  {
-    name: 'tidy first',
-    group: 'tidy',
-    ids: ['drop-add-identity', 'simplify-mul'],
-  },
+  { name: 'tidy first', group: 'tidy', timing: 'immediate' },
   {
     name: 'expand',
     group: 'expand',
@@ -239,11 +315,7 @@ const PHASES: readonly {
   },
   // After the arithmetic, so that `(3)(3)` is evaluated to `9` rather than
   // written as `3^2`.
-  {
-    name: 'tidy last',
-    group: 'tidy',
-    ids: ['mul-to-pow', 'remove-pow-one'],
-  },
+  { name: 'tidy last', group: 'tidy', timing: 'deferred' },
   // Last, so that `3 + -(x + 1)` is distributed to `3 - x - 1` before it
   // could be rewritten as `3 - (x + 1)`.
   {
@@ -254,27 +326,61 @@ const PHASES: readonly {
 ];
 
 /**
- * The phases `simplify` tries at each node, first to last.
+ * The phases `simplify` tries at each node, first to last. Immediate tidy
+ * rules make up the first phase, and deferred ones the phase after the
+ * arithmetic. Attached tidy rules run as part of other rules' steps (see
+ * `attachedTidyRules`), and are also in the deferred phase, so that mess no
+ * step made still gets tidied.
  *
  * This is a function because `rules.ts` and `simplify.ts` import each other,
  * so `simplifyRules` may not be initialized when this module is evaluated.
  *
+ * @param timings When each tidy rule tidies. Defaults to
+ *   `DEFAULT_TIDY_TIMINGS`.
  * @returns The phases.
  * @throws If a phase names a rule that doesn't exist or isn't in the phase's
  *   group.
  */
-export const simplifyPhases = (): readonly SimplifyPhase[] =>
-  PHASES.map(({ name, group, ids }) => ({
-    name,
-    group,
-    rules: ids.map((id) => {
-      const rule = ruleById(id);
-      if (!rule || rule.group !== group) {
-        throw new Error(`phase '${name}' has no '${group}' rule '${id}'`);
-      }
-      return rule;
-    }),
+export const simplifyPhases = (
+  timings: TidyTimings = DEFAULT_TIDY_TIMINGS,
+): readonly SimplifyPhase[] =>
+  PHASES.map((phase) => ({
+    name: phase.name,
+    group: phase.group,
+    rules:
+      phase.group === 'tidy'
+        ? simplifyRules.filter((rule) => {
+            if (rule.group !== 'tidy') {
+              return false;
+            }
+            const timing = timingOf(rule, timings);
+            return (
+              timing === phase.timing ||
+              (phase.timing === 'deferred' && timing === 'attached')
+            );
+          })
+        : phase.ids.map((id) => {
+            const rule = ruleById(id);
+            if (!rule || rule.group !== phase.group) {
+              throw new Error(
+                `phase '${phase.name}' has no '${phase.group}' rule '${id}'`,
+              );
+            }
+            return rule;
+          }),
   }));
+
+/**
+ * @param timings When each tidy rule tidies. Defaults to
+ *   `DEFAULT_TIDY_TIMINGS`.
+ * @returns The tidy rules that tidy as part of another rule's step.
+ */
+export const attachedTidyRules = (
+  timings: TidyTimings = DEFAULT_TIDY_TIMINGS,
+): readonly SimplifyRule[] =>
+  simplifyRules.filter(
+    (rule) => rule.group === 'tidy' && timingOf(rule, timings) === 'attached',
+  );
 
 /**
  * @param rule A rule.
@@ -291,12 +397,115 @@ const guardedRule = (rule: SimplifyRule): Strategy => {
       );
 };
 
+// How many tidy steps can be attached to one step. Each tidy rule makes the
+// expression smaller, so this is only reached by a step that leaves a great
+// deal to tidy, or by two tidy rules that undo each other. Whatever is left
+// is tidied afterwards as deferred steps of its own.
+const MAX_ATTACHED_STEPS = 100;
+
+// When a step with no substeps gets tidy steps attached, its rewrite becomes
+// its first substep. Giving that substep the same kind as the step would show
+// the same description twice, so these kinds get a narrower one. A kind not
+// listed keeps its own.
+const REWRITE_SUBSTEP_KINDS: Partial<
+  Record<StepKind, { readonly kind: StepKind; readonly message: string }>
+> = {
+  [StepKind.MultiplyFractions]: {
+    kind: StepKind.WriteAsOneFraction,
+    message: 'write as one fraction',
+  },
+  [StepKind.DividingByFractionIsMultiplyingByReciprocal]: {
+    kind: StepKind.MultiplyByReciprocal,
+    message: 'multiply by the reciprocal',
+  },
+};
+
+/**
+ * The first substep of a step with no substeps that gets tidy steps attached:
+ * the step's own rewrite, under a narrower kind where it has one.
+ *
+ * @param step A step with no substeps.
+ * @returns The substep.
+ */
+const rewriteSubstep = (step: DraftStep): DraftStep => {
+  const kind = REWRITE_SUBSTEP_KINDS[step.kind];
+  return kind ? ({ ...step, ...kind } as DraftStep) : step;
+};
+
+/**
+ * Like `strategy`, a strategy built from one rule, but each of its steps also
+ * tidies the expression it produced with `tidy`. The tidy steps become
+ * substeps of the step: after its own substeps, or after a copy of the step
+ * itself if it had none (see `rewriteSubstep`).
+ *
+ * @param strategy A strategy from `fromRule`, whose steps each finish the
+ *   strategy.
+ * @param tidy The tidy rules to apply after each step.
+ * @returns The strategy.
+ */
+const withAttachedTidy = (
+  strategy: Strategy,
+  tidy: readonly SimplifyRule[],
+): Strategy => {
+  const tidyStrategy = innermost(choice(...tidy.map(guardedRule)), {
+    max: MAX_ATTACHED_STEPS,
+  });
+  return function* (node, context): Generator<Branch> {
+    for (const branch of strategy(node, context)) {
+      if (branch.type !== 'step') {
+        yield branch;
+        continue;
+      }
+      const tidied = firstDerivationOf(tidyStrategy(branch.node, context));
+      if (!tidied || tidied.steps.length === 0) {
+        yield branch;
+        continue;
+      }
+      const after = tidied.node;
+      // `links` is left out, so `finishStep` composes the step's links from
+      // its substeps, which now end at `after`.
+      const step = {
+        ...branch.step,
+        after,
+        links: undefined,
+        substeps: [
+          ...(branch.step.substeps.length > 0
+            ? branch.step.substeps
+            : [rewriteSubstep(branch.step)]),
+          ...tidied.steps,
+        ],
+      } as DraftStep;
+      yield {
+        ...branch,
+        step,
+        node: after,
+        next: () => [{ type: 'done', node: after }],
+      };
+    }
+  };
+};
+
 /**
  * A strategy that applies one rule at the node it's given: the first phase
  * with a rule that applies, and that phase's rule.
  *
  * @param phases The phases to try, first to last.
+ * @param attached Tidy rules to apply as part of each step of a rule that
+ *   isn't a tidy rule. See `TidyTiming`.
  * @returns The strategy. It fails if no rule applies.
  */
-export const phasedRules = (phases: readonly SimplifyPhase[]): Strategy =>
-  choice(...phases.map((phase) => choice(...phase.rules.map(guardedRule))));
+export const phasedRules = (
+  phases: readonly SimplifyPhase[],
+  attached: readonly SimplifyRule[] = [],
+): Strategy =>
+  choice(
+    ...phases.map((phase) =>
+      choice(
+        ...phase.rules.map((rule) =>
+          attached.length > 0 && rule.group !== 'tidy'
+            ? withAttachedTidy(guardedRule(rule), attached)
+            : guardedRule(rule),
+        ),
+      ),
+    ),
+  );

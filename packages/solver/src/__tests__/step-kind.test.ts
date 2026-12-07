@@ -44,6 +44,8 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.WriteWithCommonDenominator:
     case StepKind.AddNumerators:
     case StepKind.SimplifyMultiplication:
+    case StepKind.WriteAsOneFraction:
+    case StepKind.MultiplyByReciprocal:
     case StepKind.MoveTermsToOneSide:
     case StepKind.SimplifyBothSides:
     case StepKind.SimplifyLeftHandSide:

@@ -6,7 +6,14 @@ import { bottomup } from '../rewrite/traversals';
 import type { Branch, Strategy } from '../rewrite/types';
 import { StepKind, type DraftStep } from '../types';
 
-import { phasedRules, simplifyPhases, type SimplifyPhase } from './phases';
+import type { SimplifyRule } from './rules';
+import {
+  attachedTidyRules,
+  type SimplifyPhase,
+  phasedRules,
+  simplifyPhases,
+  type TidyTimings,
+} from './phases';
 
 // TODO:
 // - negOfNegIsPos
@@ -34,9 +41,14 @@ const progress = (strategy: Strategy): Strategy =>
  * times, until a pass takes no steps.
  *
  * @param phases The phases to try at each node, first to last.
+ * @param attached Tidy rules to apply as part of each step of the other
+ *   rules. See `TidyTiming`.
  * @returns The strategy.
  */
-export const simplifyStrategy = (phases: readonly SimplifyPhase[]): Strategy =>
+export const simplifyStrategy = (
+  phases: readonly SimplifyPhase[],
+  attached: readonly SimplifyRule[] = [],
+): Strategy =>
   named(
     StepKind.SimplifyExpression,
     'simplify expression',
@@ -48,7 +60,7 @@ export const simplifyStrategy = (phases: readonly SimplifyPhase[]): Strategy =>
               // TODO: get rid of this check so that we can simplify other
               // types of expressions, e.g. logic expressions.
               Semantic.util.isNumeric,
-              repeat(phasedRules(phases), { max: 10 }),
+              repeat(phasedRules(phases, attached), { max: 10 }),
             ),
           ),
         ),
@@ -56,6 +68,15 @@ export const simplifyStrategy = (phases: readonly SimplifyPhase[]): Strategy =>
       { max: 10 },
     ),
   );
+
+/**
+ * `simplify()` as a strategy, with the tidy rules tidying at `timings`.
+ *
+ * @param timings When each tidy rule tidies. See `TidyTiming`.
+ * @returns The strategy.
+ */
+export const simplifyWithTimings = (timings: TidyTimings): Strategy =>
+  simplifyStrategy(simplifyPhases(timings), attachedTidyRules(timings));
 
 // Built on first use because `rules.ts` imports `simplify` from this module
 // (each rule passes it to its transform), so the rules may not be
