@@ -1185,4 +1185,34 @@ describe('simplify', () => {
       print(step.after); // ?
     });
   });
+
+  describe('long derivations', () => {
+    // This takes about 9,500 steps. It used to overflow the call stack,
+    // because the stack grew with the number of steps.
+    test('(x+y)^2 five times finishes without overflowing the stack', () => {
+      // Built from a variable rather than a `parse('...')` literal, so that
+      // the harness tests (`testing/corpus.ts`) don't pick it up: checking
+      // all of its steps takes them minutes.
+      const input = '(x+y)^2'.repeat(5);
+      const ast = parse(input);
+
+      expect(() => simplify(ast)).not.toThrow();
+    }, 30_000);
+
+    // Traversals recurse once per level of the expression. Chrome and Node
+    // manage about 1,000 to 1,350 levels of this and SpiderMonkey (Firefox's
+    // engine) about 850, so this fails if each level starts to use much more
+    // stack. See "Call stack" in the rewrite engine's README.
+    test('2(2(…(x + 1))) 500 levels deep finishes without overflowing', () => {
+      let ast: Semantic.types.Node = Semantic.builders.add([
+        Semantic.builders.identifier('x'),
+        Semantic.builders.number('1'),
+      ]);
+      for (let i = 0; i < 500; i++) {
+        ast = Semantic.builders.mul([Semantic.builders.number('2'), ast], true);
+      }
+
+      expect(() => simplify(ast)).not.toThrow();
+    }, 30_000);
+  });
 });

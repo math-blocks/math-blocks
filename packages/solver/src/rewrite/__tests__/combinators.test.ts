@@ -223,6 +223,31 @@ describe('repeat', () => {
     expect(stepsOf(repeat(fork, { max: 2 }), 0)).toEqual([1, 2]);
   });
 
+  // The call stack must not grow with the number of steps. When it did,
+  // this overflowed after about 2,350 steps in Chrome and Node, and after
+  // about 550 in SpiderMonkey (Firefox's engine). See "Call stack" in the
+  // README.
+  test('takes 10,000 steps without overflowing the stack', () => {
+    const strategy = repeat(inc, { max: 10_000 });
+
+    expect(stepsOf(strategy, 0)?.at(-1)).toEqual(10_000);
+    expect(
+      run(
+        named(StepKind.SimplifyExpression, 'simplify expression', strategy),
+        num(0),
+      )?.steps[0].substeps,
+    ).toHaveLength(10_000);
+  });
+
+  test('a strategy after it takes 10,000 steps without overflowing', () => {
+    const strategy = seq(
+      repeat(inc, { max: 10_000 }),
+      repeat(inc, { max: 10_000 }),
+    );
+
+    expect(stepsOf(strategy, 0)?.at(-1)).toEqual(20_000);
+  });
+
   test('rejects a max that is negative or not an integer', () => {
     expect(() => repeat(inc, { max: -1 })).toThrow(RangeError);
     expect(() => repeat(inc, { max: 1.5 })).toThrow(RangeError);

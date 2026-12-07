@@ -234,6 +234,29 @@ describe('run', () => {
     expect(result?.steps.map((s) => print(s.after))).toEqual(['2']);
   });
 
+  test('follows a derivation of 10,000 steps without overflowing the stack', () => {
+    // Each step's `next` is a new trace, the way combinators build them.
+    const count = (n: number): Trace => {
+      if (n === 10_000) {
+        return done(Semantic.builders.number(String(n)));
+      }
+      const after = Semantic.builders.number(String(n + 1));
+      return [
+        {
+          type: 'step',
+          step: step(Semantic.builders.number(String(n)), after),
+          path: [],
+          node: after,
+          next: () => count(n + 1),
+        },
+      ];
+    };
+
+    expect(run(() => count(0), parse('0'))?.steps).toHaveLength(10_000);
+    expect(firstDerivationOf(count(0))?.steps).toHaveLength(10_000);
+    expect([...derivationsOf(count(0))][0].steps).toHaveLength(10_000);
+  });
+
   test('only computes the branches on the preferred path', () => {
     const called: string[] = [];
     const strategy: Strategy = function* (node) {
