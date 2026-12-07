@@ -1,18 +1,31 @@
 import type * as Semantic from '@math-blocks/semantic';
 
 import { finishStep } from './links';
+import { withBudget, type GaveUp } from './rewrite/budget';
 import { simplify as simplifyDraft } from './simplify/simplify';
 import { solveLinear as solveLinearDraft } from './solve-linear/solve-linear';
 import { solveQuadratic as solveQuadraticDraft } from './solve-quadratic/solve-quadratic';
-import type { Step, StepKind } from './types';
+import type { SolveOptions, Step, StepKind } from './types';
 
 /**
  * Simplify an expression, returning the steps it takes, or nothing if it's
  * already as simple as the solver can make it.
+ *
+ * @param node The expression to simplify.
+ * @param options Limits on how much work the solver may do. See
+ *   `SolveOptions`.
+ * @returns The step that simplifies `node`, with the individual steps as its
+ *   substeps; nothing if there's nothing to do; or a `GaveUp` result if the
+ *   solver ran out of budget.
  */
-export function simplify(node: Semantic.types.Node): Step | void {
-  const step = simplifyDraft(node);
-  return step && finishStep(step);
+export function simplify(
+  node: Semantic.types.Node,
+  options: SolveOptions = {},
+): Step | GaveUp | void {
+  return withBudget(options.limits, () => {
+    const step = simplifyDraft(node);
+    return step && finishStep(step);
+  });
 }
 
 /**
@@ -33,23 +46,40 @@ export function simplify(node: Semantic.types.Node): Step | void {
  *
  * @param node the equation (or system of equations) being solved
  * @param ident the variable being solved for
+ * @param options Limits on how much work the solver may do. See
+ *   `SolveOptions`.
+ * @returns The step that solves `node`; nothing if the solver can't solve
+ *   it; or a `GaveUp` result if the solver ran out of budget.
  */
 export function solveLinear(
   node: Semantic.types.NumericRelation,
   ident: Semantic.types.Identifier,
-): Extract<Step, { kind: StepKind.SolveForVariable }> | void {
-  const step = solveLinearDraft(node, ident);
-  return step && finishStep(step);
+  options: SolveOptions = {},
+): Extract<Step, { kind: StepKind.SolveForVariable }> | GaveUp | void {
+  return withBudget(options.limits, () => {
+    const step = solveLinearDraft(node, ident);
+    return step && finishStep(step);
+  });
 }
 
 /**
  * Solve a quadratic equation in the form `ax^2 + bx + c = 0` for a given
  * variable by factoring it.
+ *
+ * @param node The equation to solve.
+ * @param ident The variable to solve for.
+ * @param options Limits on how much work the solver may do. See
+ *   `SolveOptions`.
+ * @returns The step that solves `node`; nothing if the solver can't solve
+ *   it; or a `GaveUp` result if the solver ran out of budget.
  */
 export function solveQuadratic(
   node: Semantic.types.NumericRelation,
   ident: Semantic.types.Identifier,
-): Step | void {
-  const step = solveQuadraticDraft(node, ident);
-  return step && finishStep(step);
+  options: SolveOptions = {},
+): Step | GaveUp | void {
+  return withBudget(options.limits, () => {
+    const step = solveQuadraticDraft(node, ident);
+    return step && finishStep(step);
+  });
 }

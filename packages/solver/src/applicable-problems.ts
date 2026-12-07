@@ -1,5 +1,6 @@
 import { builders, types, util } from '@math-blocks/semantic';
 
+import { isGaveUp } from './rewrite/budget';
 import { isLinear } from './solve-linear/solve-linear';
 import { solveProblem } from './solve-problem';
 
@@ -122,6 +123,13 @@ const getKind = (
   return 'other';
 };
 
+// The time each candidate problem may take to solve here. Editors may call
+// `getApplicableProblems` whenever the selection changes, so a problem the
+// solver would give up on shouldn't hold it up for the whole default time
+// limit. A problem that runs out of time is still offered (see below), so a
+// lower limit only skips the check that its answer differs from the input.
+const PROBE_TIME_LIMIT = 200;
+
 /**
  * Returns each problem that `solveProblem` can solve for `node`, and what kind
  * of thing `node` is.
@@ -135,9 +143,16 @@ export function getApplicableProblems(node: types.Node): ApplicableProblems {
   const variables = getVariables(node);
 
   const problems = getCandidates(node, variables).filter((problem) => {
-    const solution = solveProblem(problem);
+    const solution = solveProblem(problem, {
+      limits: { time: PROBE_TIME_LIMIT },
+    });
     if (!solution) {
       return false;
+    }
+    // Offer a problem the solver gave up on, so that solving it can say it's
+    // too complex instead of the problem silently not being there.
+    if (isGaveUp(solution)) {
+      return true;
     }
     // Don't offer a problem whose answer is what we started with, such as
     // simplifying `x + 1` or solving `x = 3` for x.

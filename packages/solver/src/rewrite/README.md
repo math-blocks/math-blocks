@@ -131,6 +131,31 @@ still overflow: `simplify` handles `2(2(…(x + 1)))` about 1,000 to 1,350
 levels deep in Chrome and Node (more once the JIT has compiled the solver),
 but only about 850 in SpiderMonkey. A test checks 500 levels.
 
+### Budget
+
+`budget.ts` bounds how much work one solve can do. Each public solve
+(`simplify`, `solveLinear`, `solveQuadratic` and `solveProblem`) runs inside
+`withBudget`, which sets up one budget for everything the solve runs,
+including the nested `simplify` calls that transforms make for their
+substeps:
+
+- **steps:** `fromRule` charges one step for each step a rule yields.
+- **size** and **depth:** `run` checks the node it starts from, and `run`
+  and `derivationsOf` check the node after each step they follow, against the
+  size and depth limits. The depth limit keeps traversals from overflowing
+  the call stack (see "Call stack" above).
+- **time:** both checks also compare `performance.now()` with the deadline.
+
+When a limit runs out, the check throws `OutOfBudgetError`, which unwinds the
+whole solve, and `withBudget` turns it into `{ kind: 'gave-up', reason }`.
+Throwing means the older solvers that aren't built from strategies yet, such
+as `solveLinear`, stop too, without each of them checking. Code that runs
+outside `withBudget`, such as tests that call the internal `simplify`
+directly, has no limits.
+
+The defaults (`DEFAULT_SOLVE_LIMITS`) are several times what any test input
+needs, and callers can override them with `{ limits }`.
+
 ### Paths
 
 `Context.path` holds the ancestors of the node being rewritten, root first,

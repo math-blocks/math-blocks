@@ -182,6 +182,34 @@ describe('checkStep', () => {
       expect(statusOf('x + 1 = 3', 'y + 1 = 3')).toBe('unknown');
     });
 
+    it('returns unknown when the solver gives up', () => {
+      // This blows up when it's expanded, so the solver runs out of budget.
+      const input = '(((x+y)^2(x+y))^2(x+y))^2';
+
+      expect(check(input, 'x')).toEqual({
+        status: 'unknown',
+        reason: 'the solver gave up: the problem needs too many nodes',
+      });
+    });
+
+    it('returns unknown when the solver gives up on an equation', () => {
+      const input = '(((x+1)^2(x+1))^2(x+1))^2 = 0';
+
+      expect(check(input, 'x = -1')).toEqual({
+        status: 'unknown',
+        reason: 'the solver gave up: the problem needs too many nodes',
+      });
+    });
+
+    it('returns unknown when the input is nested too deeply', () => {
+      const input = `${'2('.repeat(150)}x+1${')'.repeat(150)}`;
+
+      expect(check(input, 'x')).toEqual({
+        status: 'unknown',
+        reason: 'the solver gave up: the problem is nested too deeply',
+      });
+    });
+
     it('returns unknown for cubic equations', () => {
       expect(statusOf('x^3 = 8', 'x = 2')).toBe('unknown');
     });
