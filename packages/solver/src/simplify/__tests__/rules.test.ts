@@ -70,6 +70,9 @@ const ruleAfters: { readonly [id: string]: string } = {
   'divide-powers': 'x^{5-3}',
   'remove-pow-one': 'x',
   'add-neg-to-sub': 'x-1',
+  'eval-mul': '9',
+  'eval-add': '5',
+  'eval-div': '3',
 };
 
 const ruleFor = (id: string): Rule => {
