@@ -27,6 +27,7 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.MultiplyEachTerm:
     case StepKind.Distribute:
     case StepKind.DropAddingZero:
+    case StepKind.DropMultiplyingByOne:
     case StepKind.DropPowerOfOne:
     case StepKind.DropParentheses:
     case StepKind.EvaluateMultiplication:

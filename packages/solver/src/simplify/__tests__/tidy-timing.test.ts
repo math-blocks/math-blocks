@@ -101,6 +101,7 @@ describe('deferred', () => {
     // `simplify-mul` is immediate by default.
     expect(stepsWith(DEFAULT_TIDY_TIMINGS, '1*5')).toEqual([
       'simplify-multiplication: 1*5 -> 5',
+      '  drop-multiplying-by-one: 1*5 -> 5',
     ]);
     expect(stepsWith({ rules: { 'simplify-mul': 'deferred' } }, '1*5')).toEqual(
       ['evaluate-multiplication: 1*5 -> 5'],
@@ -139,11 +140,12 @@ describe('attached', () => {
       stepsWith(
         { rules: { 'simplify-mul': 'attached' } },
         '\\frac{x}{2}-\\frac{x}{3}',
-      ).slice(-3),
+      ).slice(-4),
     ).toEqual([
       'multiply-fractions: \\frac{1}{6}x -> \\frac{x}{6}',
       '  write-as-one-fraction: \\frac{1}{6}x -> \\frac{1x}{6}',
       '  simplify-multiplication: 1x -> x',
+      '    drop-multiplying-by-one: 1x -> x',
     ]);
   });
 
@@ -163,6 +165,7 @@ describe('attached', () => {
     ]);
     expect(stepsWith({ group: 'attached' }, '1x')).toEqual([
       'simplify-multiplication: 1x -> x',
+      '  drop-multiplying-by-one: 1x -> x',
     ]);
   });
 

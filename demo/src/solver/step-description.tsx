@@ -161,6 +161,8 @@ export const describeStep = (
       return 'Distribute';
     case Solver.StepKind.DropAddingZero:
       return 'Drop adding zero';
+    case Solver.StepKind.DropMultiplyingByOne:
+      return 'Drop multiplying by one';
     case Solver.StepKind.DropPowerOfOne:
       return 'Drop the power of one';
     case Solver.StepKind.DropParentheses:
