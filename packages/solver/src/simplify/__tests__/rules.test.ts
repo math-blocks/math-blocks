@@ -32,7 +32,8 @@ type Node = Semantic.types.Node;
 // Every rule `simplify()` uses, with the transform it wraps and an input it
 // rewrites. The tests below check that each rule wraps the transform next to
 // it, and that this table and `simplifyRules` list the same rules. Rules made
-// with `rule()` have no transform (`undefined`).
+// with `rule()` have no transform (`undefined`): `ruleAfters` gives what they
+// rewrite the input to instead.
 const transforms: readonly (readonly [
   string,
   Transform | undefined,
@@ -58,6 +59,19 @@ const transforms: readonly (readonly [
   ['remove-pow-one', undefined, 'x^1'],
   ['add-neg-to-sub', undefined, 'x + -1'],
 ];
+
+// What each rule made with `rule()` rewrites its input in `transforms` to.
+const ruleAfters: { readonly [id: string]: string } = {
+  'drop-add-identity': 'x',
+  'simplify-div-by-frac': '(a)(\\frac{c}{b})',
+  'mul-by-zero-is-zero': '0',
+  'drop-parens': 'x+1+4',
+  'mul-fraction': '\\frac{1x}{(2)(3)}',
+  'multiply-powers': 'x^{2+3}',
+  'divide-powers': 'x^{5-3}',
+  'remove-pow-one': 'x',
+  'add-neg-to-sub': 'x-1',
+};
 
 const ruleFor = (id: string): Rule => {
   const rule = simplifyRules.find((rule) => rule.id === id);
@@ -171,9 +185,11 @@ describe('each rule', () => {
 
       const steps = stepsOf(ruleFor(id), node, context);
       if (!transform) {
-        // A rule made with `rule()`: check it rewrites the input.
-        expect(steps.length).toBeGreaterThan(0);
+        // A rule made with `rule()`: check what it rewrites the input to.
+        expect(ruleAfters).toHaveProperty([id]);
+        expect(steps).toHaveLength(1);
         expect(steps[0].before).toBe(node);
+        expect(print(steps[0].after)).toEqual(ruleAfters[id]);
         return;
       }
 
