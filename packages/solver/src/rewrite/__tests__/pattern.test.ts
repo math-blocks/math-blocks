@@ -164,6 +164,23 @@ describe('match', () => {
     test('a pattern only matches the type it names', () => {
       expect(printMatches(add(rest('terms')), '2x')).toEqual([]);
     });
+
+    test('more argument patterns than arguments don’t match', () => {
+      expect(printMatches(add(v('a'), v('b'), v('c')), 'x + y')).toEqual([]);
+    });
+
+    test('args patterns and node patterns only match nodes', () => {
+      // A power has no args, and an identifier's name is a string.
+      expect(
+        printMatches(node(Semantic.NodeType.Power, {}, [v('a')]), 'x^2'),
+      ).toEqual([]);
+      expect(
+        printMatches(node(Semantic.NodeType.Identifier, { name: v('a') }), 'x'),
+      ).toEqual([]);
+      expect(() =>
+        node(Semantic.NodeType.Add, { args: v('a') }, undefined),
+      ).toThrow(TypeError);
+    });
   });
 
   describe('commutative', () => {
@@ -186,12 +203,37 @@ describe('match', () => {
       ]);
     });
 
-    test('maxPermutations caps the assignments tried', () => {
+    test('maxAttempts counts attempts that fail partway', () => {
+      let tests = 0;
+      const counted = (pass: boolean) => (): boolean => {
+        tests++;
+        return pass;
+      };
+      // The last pattern never matches, so every assignment fails at its
+      // last step. Without counting those attempts, 10 terms would take
+      // 10 * 9 * 8 * 7 = 5,040 tests.
+      const pattern = commutative(
+        add(
+          v('a', counted(true)),
+          v('b', counted(true)),
+          v('c', counted(true)),
+          v('d', counted(false)),
+        ),
+        { maxAttempts: 100 },
+      );
+      const sum = parse('a + b + c + d + e + f + g + h + i + j');
+      expect([...match(pattern, sum)]).toEqual([]);
+      expect(tests).toBeLessThanOrEqual(100);
+    });
+
+    test('maxAttempts caps the attempts made', () => {
       const pattern = (max: number): Pattern =>
-        commutative(add(v('a'), v('b'), v('c')), { maxPermutations: max });
-      // 3! = 6 assignments.
-      expect(printMatches(pattern(100), 'x + y + z')).toHaveLength(6);
-      expect(printMatches(pattern(4), 'x + y + z')).toEqual([
+        commutative(add(v('a'), v('b'), v('c')), { maxAttempts: max });
+      // All 3! = 6 assignments take 3 + 6 + 6 = 15 attempts.
+      expect(printMatches(pattern(15), 'x + y + z')).toHaveLength(6);
+      expect(printMatches(pattern(14), 'x + y + z')).toHaveLength(5);
+      // The fourth assignment is complete after 10 attempts.
+      expect(printMatches(pattern(10), 'x + y + z')).toEqual([
         'a=x b=y c=z',
         'a=x b=z c=y',
         'a=y b=x c=z',
@@ -204,7 +246,7 @@ describe('match', () => {
       expect(() => commutative(add(v('a'), rest('r'), rest('s')))).toThrow(
         TypeError,
       );
-      expect(() => commutative(add(v('a')), { maxPermutations: 0 })).toThrow(
+      expect(() => commutative(add(v('a')), { maxAttempts: 0 })).toThrow(
         RangeError,
       );
     });
@@ -312,8 +354,25 @@ describe('instantiate', () => {
     expect(Semantic.util.deepEquals(first.args[0], second.args[0])).toBe(true);
   });
 
+  test('copies nested literals with new ids', () => {
+    const literal = parse('1 + 2');
+    const copy = instantiate(lit(literal), {});
+    if (
+      literal.type !== Semantic.NodeType.Add ||
+      copy.type !== Semantic.NodeType.Add
+    ) {
+      throw new Error('expected sums');
+    }
+    expect(copy.id).not.toEqual(literal.id);
+    expect(copy.args[1].id).not.toEqual(literal.args[1].id);
+    expect(Semantic.util.deepEquals(copy, literal)).toBe(true);
+  });
+
   test('throws for unbound variables and match-only patterns', () => {
     expect(() => instantiate(v('a'), {})).toThrow(TypeError);
+    expect(() => instantiate(rest('a'), { a: [parse('x')] })).toThrow(
+      TypeError,
+    );
     expect(() => instantiate(add(rest('a')), { a: parse('x') })).toThrow(
       TypeError,
     );
