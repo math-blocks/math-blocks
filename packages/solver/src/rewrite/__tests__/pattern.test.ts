@@ -1,0 +1,305 @@
+import * as Semantic from '@math-blocks/semantic';
+
+import { parse, print } from '../../test-util';
+
+import {
+  add,
+  commutative,
+  div,
+  eq,
+  instantiate,
+  lit,
+  match,
+  matchFirst,
+  mul,
+  neg,
+  node,
+  num,
+  pow,
+  rest,
+  rootTypes,
+  v,
+  type Bindings,
+  type Pattern,
+} from '../pattern';
+
+type Node = Semantic.types.Node;
+
+// Prints each binding of each match, e.g. 'a=x b=[y, z]'.
+const printMatches = (pattern: Pattern, input: string): readonly string[] =>
+  [...match(pattern, parse(input))].map(printBindings);
+
+const printBindings = (bindings: Bindings): string =>
+  Object.entries(bindings)
+    .map(([name, value]) =>
+      Array.isArray(value)
+        ? `${name}=[${(value as readonly Node[]).map(print).join(', ')}]`
+        : `${name}=${print(value as Node)}`,
+    )
+    .join(' ');
+
+describe('match', () => {
+  describe('variables and literals', () => {
+    test('a variable matches any node', () => {
+      expect(printMatches(v('a'), 'x + 1')).toEqual(['a=x+1']);
+    });
+
+    test('a literal matches a deeply equal node, ignoring ids', () => {
+      expect(printMatches(lit(parse('x + 1')), 'x + 1')).toEqual(['']);
+      expect(printMatches(lit(parse('x + 1')), 'x + 2')).toEqual([]);
+    });
+
+    test('num matches the number, including negative ones', () => {
+      expect(printMatches(num('1'), '1')).toEqual(['']);
+      expect(printMatches(num('-1'), '-1')).toEqual(['']);
+      expect(printMatches(num('1'), '-1')).toEqual([]);
+    });
+
+    test('node patterns check the type and each field', () => {
+      expect(printMatches(pow(v('base'), num('1')), 'x^1')).toEqual(['base=x']);
+      expect(printMatches(pow(v('base'), num('1')), 'x^2')).toEqual([]);
+      expect(printMatches(pow(v('base'), num('1')), 'x')).toEqual([]);
+    });
+
+    test('a field pattern can be a value to compare', () => {
+      const sub = neg(v('a'), { subtraction: true });
+      const plain = neg(v('a'), { subtraction: false });
+      const either = neg(v('a'));
+      const difference = parse('x - y');
+      if (difference.type !== Semantic.NodeType.Add) {
+        throw new Error('expected a sum');
+      }
+      const term = difference.args[1];
+      expect([...match(sub, term)]).toHaveLength(1);
+      expect([...match(plain, term)]).toHaveLength(0);
+      expect([...match(either, term)]).toHaveLength(1);
+    });
+
+    test('a repeated variable only matches equal nodes', () => {
+      const square = mul(v('a'), v('a'));
+      expect(printMatches(square, '(x+1)(x+1)')).toEqual(['a=x+1']);
+      expect(printMatches(square, '(x+1)(x+2)')).toEqual([]);
+    });
+
+    test('eq matches the two sides of an equation', () => {
+      expect(printMatches(eq(v('left'), v('right')), '2x = 5')).toEqual([
+        'left=2x right=5',
+      ]);
+    });
+
+    test('div matches the numerator and denominator', () => {
+      expect(
+        printMatches(
+          div(v('n'), div(v('a'), v('b'))),
+          '\\frac{x}{\\frac{1}{y}}',
+        ),
+      ).toEqual(['n=x a=1 b=y']);
+    });
+  });
+
+  describe('rest variables', () => {
+    test('match any run of arguments, shortest first', () => {
+      expect(
+        printMatches(mul(rest('before'), v('x'), rest('after')), '2xy'),
+      ).toEqual([
+        'before=[] x=2 after=[x, y]',
+        'before=[2] x=x after=[y]',
+        'before=[2, x] x=y after=[]',
+      ]);
+    });
+
+    test('match empty runs', () => {
+      expect(printMatches(add(rest('terms'), v('last')), 'a + b')).toEqual([
+        'terms=[a] last=b',
+      ]);
+      expect(printMatches(add(v('a'), v('b'), rest('more')), 'a + b')).toEqual([
+        'a=a b=b more=[]',
+      ]);
+    });
+
+    test('two rest variables split the arguments every way', () => {
+      expect(printMatches(add(rest('a'), rest('b')), 'x + y')).toEqual([
+        'a=[] b=[x, y]',
+        'a=[x] b=[y]',
+        'a=[x, y] b=[]',
+      ]);
+    });
+
+    test('segments must match elsewhere when repeated', () => {
+      const repeated = add(rest('a'), rest('a'));
+      expect(printMatches(repeated, 'x + y + x + y')).toEqual(['a=[x, y]']);
+      expect(printMatches(repeated, 'x + y + y + x')).toEqual([]);
+    });
+
+    test('nested patterns can bind inside a segment match', () => {
+      const pattern = add(rest('before'), mul(num('0'), v('x')), rest('after'));
+      expect(printMatches(pattern, 'a + 0b + c + 0d')).toEqual([
+        'before=[a] x=b after=[c, 0d]',
+        'before=[a, 0b, c] x=d after=[]',
+      ]);
+    });
+
+    test("without commutativity, arguments match in the order they're in", () => {
+      expect(printMatches(add(v('x'), num('1')), '1 + x')).toEqual([]);
+    });
+
+    test('a rest variable outside an argument list throws', () => {
+      expect(() => [...match(rest('a'), parse('x'))]).toThrow(TypeError);
+      expect(() => node(Semantic.NodeType.Power, { base: rest('a') })).toThrow(
+        TypeError,
+      );
+    });
+
+    test('a pattern only matches the type it names', () => {
+      expect(printMatches(add(rest('terms')), '2x')).toEqual([]);
+    });
+  });
+
+  describe('commutative', () => {
+    test('arguments match in any order', () => {
+      expect(printMatches(commutative(add(v('x'), num('1'))), '1 + y')).toEqual(
+        ['x=y'],
+      );
+    });
+
+    test('a rest variable gets the arguments left over, in order', () => {
+      expect(
+        printMatches(commutative(add(num('0'), rest('others'))), 'a + 0 + b'),
+      ).toEqual(['others=[a, b]']);
+    });
+
+    test('every assignment of patterns to arguments is tried', () => {
+      expect(printMatches(commutative(mul(v('a'), v('b'))), '(x)(y)')).toEqual([
+        'a=x b=y',
+        'a=y b=x',
+      ]);
+    });
+
+    test('maxPermutations caps the assignments tried', () => {
+      const pattern = (max: number): Pattern =>
+        commutative(add(v('a'), v('b'), v('c')), { maxPermutations: max });
+      // 3! = 6 assignments.
+      expect(printMatches(pattern(100), 'x + y + z')).toHaveLength(6);
+      expect(printMatches(pattern(4), 'x + y + z')).toEqual([
+        'a=x b=y c=z',
+        'a=x b=z c=y',
+        'a=y b=x c=z',
+        'a=y b=z c=x',
+      ]);
+    });
+
+    test('rejects a pattern without args or with two rest variables, and a bad cap', () => {
+      expect(() => commutative(v('a'))).toThrow(TypeError);
+      expect(() => commutative(add(v('a'), rest('r'), rest('s')))).toThrow(
+        TypeError,
+      );
+      expect(() => commutative(add(v('a')), { maxPermutations: 0 })).toThrow(
+        RangeError,
+      );
+    });
+
+    test('too few or too many arguments don’t match', () => {
+      expect(printMatches(commutative(add(v('a'), v('b'))), 'x+y+z')).toEqual(
+        [],
+      );
+      expect(
+        printMatches(commutative(add(v('a'), v('b'), rest('r'))), 'x'),
+      ).toEqual([]);
+    });
+  });
+
+  test('matches are found lazily', () => {
+    // A product of 40 factors has 40 matches. Taking the first shouldn't
+    // need the rest.
+    const factors = Array.from({ length: 40 }, (_, i) =>
+      Semantic.builders.identifier(`x_${i}`),
+    );
+    const product = Semantic.builders.mul(factors, true);
+    let seen = 0;
+    for (const bindings of match(
+      mul(rest('before'), v('x'), rest('after')),
+      product,
+    )) {
+      seen++;
+      expect(print(bindings.x)).toEqual('x_0');
+      break;
+    }
+    expect(seen).toBe(1);
+  });
+
+  test('matchFirst returns the first match or undefined', () => {
+    expect(matchFirst(pow(v('b'), v('e')), parse('x^2'))?.e).toBeDefined();
+    expect(matchFirst(pow(v('b'), v('e')), parse('x'))).toBeUndefined();
+  });
+
+  test('bindings are typed by the pattern', () => {
+    const bindings = matchFirst(
+      mul(rest('before'), pow(v('base'), v('exp')), rest('after')),
+      parse('2x^3'),
+    );
+    if (!bindings) {
+      throw new Error('expected a match');
+    }
+    // These would be type errors if the bindings weren't inferred.
+    const before: readonly Node[] = bindings.before;
+    const base: Node = bindings.base;
+    expect(before.map(print)).toEqual(['2']);
+    expect(print(base)).toEqual('x');
+  });
+});
+
+describe('rootTypes', () => {
+  test('gives the type a pattern matches, or undefined for any type', () => {
+    expect(rootTypes(pow(v('b'), num('1')))).toEqual([Semantic.NodeType.Power]);
+    expect(rootTypes(num('1'))).toEqual([Semantic.NodeType.Number]);
+    expect(rootTypes(v('a'))).toBeUndefined();
+  });
+});
+
+describe('instantiate', () => {
+  test('puts in bound variables and splices rest variables', () => {
+    const bindings = matchFirst(
+      add(rest('before'), num('0'), rest('after')),
+      parse('a + 0 + b + c'),
+    );
+    if (!bindings) {
+      throw new Error('expected a match');
+    }
+    expect(
+      print(instantiate(add(rest('before'), rest('after')), bindings)),
+    ).toEqual('a+b+c');
+  });
+
+  test('builds sums and products with the builders', () => {
+    const bindings = { a: parse('x'), none: [] };
+    expect(print(instantiate(add(rest('none'), v('a')), bindings))).toEqual(
+      'x',
+    );
+    expect(print(instantiate(add(rest('none')), bindings))).toEqual('0');
+    expect(print(instantiate(mul(rest('none')), bindings))).toEqual('1');
+    expect(print(instantiate(pow(v('a'), num('2')), bindings))).toEqual(
+      'x^{2}',
+    );
+    expect(print(instantiate(neg(v('a')), bindings))).toEqual('-x');
+    expect(print(instantiate(div(num('1'), v('a')), bindings))).toEqual(
+      '\\frac{1}{x}',
+    );
+    expect(print(instantiate(eq(v('a'), num('1')), bindings))).toEqual('x=1');
+  });
+
+  test('throws for unbound variables and match-only patterns', () => {
+    expect(() => instantiate(v('a'), {})).toThrow(TypeError);
+    expect(() => instantiate(add(rest('a')), { a: parse('x') })).toThrow(
+      TypeError,
+    );
+    expect(() =>
+      instantiate(node(Semantic.NodeType.Mul, { implicit: true }), {}),
+    ).toThrow(TypeError);
+    expect(() =>
+      instantiate(commutative(add(v('a'), v('b'))), {
+        a: parse('x'),
+        b: parse('y'),
+      }),
+    ).toThrow(TypeError);
+  });
+});
