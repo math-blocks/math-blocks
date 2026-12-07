@@ -1,4 +1,4 @@
-import { print, parse } from '../../../test-util';
+import { applyRule, print, parse } from '../../../test-util';
 import { evalAdd } from '../eval';
 
 describe('evalAdd', () => {
@@ -7,7 +7,7 @@ describe('evalAdd', () => {
     ['x + 7 + -9', 'x+-2'],
     ['2 - 2 + y', 'y+0'],
   ])('adds the numbers of %s and keeps the other terms', (input, output) => {
-    const step = evalAdd(parse(input));
+    const step = applyRule(evalAdd, parse(input));
     expect(step && print(step.after)).toBe(output);
   });
 });

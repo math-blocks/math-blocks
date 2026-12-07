@@ -197,20 +197,8 @@ export const dropParensRule = fromPatternRule(
   'cosmetic',
   dropParens,
 );
-export const evalMulRule = fromTransform(
-  'eval-mul',
-  'simplify',
-  'evaluate',
-  [NodeType.Mul],
-  evalMul,
-);
-export const evalAddRule = fromTransform(
-  'eval-add',
-  'simplify',
-  'evaluate',
-  [NodeType.Add],
-  evalAdd,
-);
+export const evalMulRule = fromPatternRule('eval-mul', 'evaluate', evalMul);
+export const evalAddRule = fromPatternRule('eval-add', 'evaluate', evalAdd);
 export const reduceFractionRule = fromTransform(
   'reduce-fraction',
   'simplify',
@@ -223,13 +211,7 @@ export const mulFractionRule = fromPatternRule(
   'evaluate',
   mulFraction,
 );
-export const evalDivRule = fromTransform(
-  'eval-div',
-  'simplify',
-  'evaluate',
-  [NodeType.Div],
-  evalDiv,
-);
+export const evalDivRule = fromPatternRule('eval-div', 'evaluate', evalDiv);
 export const mulToPowRule = fromTransform(
   'mul-to-pow',
   'simplify',
