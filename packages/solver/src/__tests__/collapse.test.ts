@@ -64,17 +64,15 @@ describe('collapseSubsteps', () => {
     ]);
   });
 
-  test('by a predicate on each kind, such as what a student has mastered', () => {
+  // `byKind` asks a predicate about each step's kind: true shows that step's
+  // substeps, false hides them. Here the predicate hides them for the kinds
+  // a student has mastered, so 'collect-like-terms' becomes one line, while
+  // 'distribute', which they haven't mastered, keeps its substeps.
+  test('hides the substeps of the kinds a student has mastered', () => {
     const mastered = new Set([StepKind.CollectLikeTerms]);
+    const notMastered = (kind: StepKind): boolean => !mastered.has(kind);
 
-    expect(
-      outline(
-        collapseSubsteps(
-          steps,
-          byKind((kind) => !mastered.has(kind)),
-        ),
-      ),
-    ).toEqual([
+    expect(outline(collapseSubsteps(steps, byKind(notMastered)))).toEqual([
       'simplify-expression: 2(x+3)+4 -> 2x+10',
       '  distribute: 2(x+3)+4 -> 2x+6+4',
       '    multiply-each-term: 2(x+3) -> 2x+(2)(3)',
