@@ -54,9 +54,9 @@ const phase = <K extends PlainStepKind>(
     }),
   );
 
-// A variable with a test, not `add(rest('terms'))`: the phases only need to
-// know the node is a sum, and a pattern without rest variables is matched
-// without a generator.
+// A `bind` with a test, not `add(rest('terms'))`: the phases only need to
+// know the node is a sum, and a pattern without a `rest` is matched without a
+// generator.
 const anySum = bind('sum', (node) => node.type === NodeType.Add);
 const anyNode = bind('node');
 
