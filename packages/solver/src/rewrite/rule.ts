@@ -2,7 +2,7 @@ import * as Semantic from '@math-blocks/semantic';
 
 import type { DraftStep, NodeLink } from '../types';
 
-import type { PlainStepKind, StepMessage } from './combinators';
+import type { PlainStepKind } from './combinators';
 import {
   cannotMatch,
   instantiate,
@@ -56,8 +56,6 @@ export type RuleSpec<
   readonly purpose: RulePurpose;
   /** The kind of step the rule takes. */
   readonly kind: K;
-  /** The debug label of the rule's steps, checked against `kind`. */
-  readonly message: StepMessage<K>;
   /** The pattern the node must match. See `pattern.ts`. */
   readonly match: Pattern<B>;
   /**
@@ -127,7 +125,6 @@ const toReplacement = (
  *   id: 'mul-by-zero-is-zero',
  *   purpose: 'simplify',
  *   kind: StepKind.MultiplyingByZeroIsZero,
- *   message: 'multiplying by zero is equivalent to zero',
  *   match: mul(rest('before'), bind('z'), rest('after')),
  *   condition: ({ z }) => isZero(z),
  *   replace: num('0'),
@@ -141,7 +138,7 @@ const toReplacement = (
  * for each zero. Steps leave out `links`, so `finishStep` fills them in,
  * unless the replacement gives them.
  *
- * @param spec The rule's id, purpose, kind, message, pattern, condition and
+ * @param spec The rule's id, purpose, kind, pattern, condition and
  *   replacement. See `RuleSpec`.
  * @returns The rule.
  * @throws If `spec.replace` is a pattern that can't be used as a template.
@@ -154,7 +151,7 @@ export const rule = <
 >(
   spec: RuleSpec<K, B, T> & TemplateCheck<B, T>,
 ): PatternRule => {
-  const { id, purpose, kind, message, condition, replace } = spec;
+  const { id, purpose, kind, condition, replace } = spec;
   const pattern = spec.match;
   // The step for one match, or `undefined` if the condition turns it down or
   // `replace` finds it can't be rewritten after all.
@@ -172,11 +169,10 @@ export const rule = <
     }
     // TypeScript can't check this assignment because the `Step` union has
     // too many members to match `kind` against. It's safe for the same
-    // reason as in `named`: `message` goes with `kind`, and every
-    // `PlainStepKind` belongs to a variant with exactly these fields.
+    // reason as in `named`: every `PlainStepKind` belongs to a variant with
+    // exactly these fields.
     return {
       kind,
-      message,
       before: info.node,
       after: replacement.after,
       substeps: replacement.substeps,

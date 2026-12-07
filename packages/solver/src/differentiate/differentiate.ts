@@ -24,7 +24,6 @@ export function differentiate(node: types.Node): DraftStep | void {
 
       substeps.push({
         kind: StepKind.Differentiate,
-        message: 'differentiate',
         before: node,
         after,
         substeps: termSteps,
@@ -56,7 +55,6 @@ export function differentiate(node: types.Node): DraftStep | void {
       if (node.name === 'x') {
         return {
           kind: StepKind.Differentiate,
-          message: 'differentiate',
           before: node,
           after: builders.number('1'),
           substeps: [],
@@ -71,7 +69,6 @@ export function differentiate(node: types.Node): DraftStep | void {
       }
       substeps.push({
         kind: StepKind.Differentiate,
-        message: 'differentiate',
         before: node,
         after: builders.neg(argStep.after),
         substeps: [argStep],
@@ -82,7 +79,6 @@ export function differentiate(node: types.Node): DraftStep | void {
       if (util.isNumber(node)) {
         return {
           kind: StepKind.Differentiate,
-          message: 'differentiate',
           before: node,
           after: builders.number('0'),
           substeps: [],
@@ -102,7 +98,6 @@ export function differentiate(node: types.Node): DraftStep | void {
   if (substeps.length > 0) {
     return {
       kind: StepKind.Differentiate,
-      message: 'differentiate',
       before: node,
       after: sol,
       substeps,

@@ -74,7 +74,6 @@ export function solveSystem(
   const eqn2SubbedIndex =
     substeps.push({
       kind: StepKind.Substitute,
-      message: 'substitute',
       before: eqn2,
       after: eqn2Subbed,
       substeps: [],
@@ -120,7 +119,6 @@ export function solveSystem(
   const sol1SubbedIndex =
     substeps.push({
       kind: StepKind.Substitute,
-      message: 'substitute',
       before: sol1,
       after: sol1Subbed,
       substeps: [],
@@ -143,7 +141,6 @@ export function solveSystem(
 
   return {
     kind: StepKind.SolveSystem,
-    message: 'solve system',
     before: builders.sequence([eqn1, eqn2]),
     // With one solution, list the answers in the sorted order of the
     // variables. Otherwise `sol2` is a relation between numbers, e.g. `0 = -6`

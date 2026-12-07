@@ -39,7 +39,6 @@ export const dividePowers = rule({
   id: 'divide-powers',
   purpose: 'simplify',
   kind: StepKind.DividePowers,
-  message: 'divide powers',
   match: div(bind('numerator'), bind('denominator')),
   replace: ({ numerator, denominator }) => {
     const numMap = byBase(numerator);

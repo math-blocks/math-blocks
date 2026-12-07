@@ -46,7 +46,6 @@ export function expandPow(
 
   const expandStep: DraftStep = {
     kind: StepKind.PowerIsRepeatedMultiplication,
-    message: 'a power is repeated multiplication',
     before: node,
     after: mul,
     substeps: [],
@@ -66,7 +65,6 @@ export function expandPow(
 
   return {
     kind: StepKind.ExpandPower,
-    message: 'expand power',
     before: node,
     after: distributeStep.after,
     substeps: [expandStep, distributeStep],

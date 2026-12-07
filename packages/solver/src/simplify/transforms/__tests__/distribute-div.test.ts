@@ -1,7 +1,7 @@
 import { types, util } from '@math-blocks/semantic';
 
 import { applyRule, parse, print } from '../../../test-util';
-import type { DraftStep } from '../../../types';
+import { StepKind, type DraftStep } from '../../../types';
 
 import { distributeDiv as _distributeDiv } from '../distribute-div';
 
@@ -22,7 +22,7 @@ describe('distribute division', () => {
 
     const step = distributeDiv(ast);
 
-    expect(step.message).toEqual('distribute division');
+    expect(step.kind).toEqual(StepKind.DistributeDivision);
     expect(print(step.after)).toMatchInlineSnapshot(
       `"\\frac{a}{c}+\\frac{b}{c}"`,
     );
@@ -34,7 +34,7 @@ describe('distribute division', () => {
 
     const step = distributeDiv(ast);
 
-    expect(step.message).toEqual('distribute division');
+    expect(step.kind).toEqual(StepKind.DistributeDivision);
     expect(print(step.after)).toMatchInlineSnapshot(
       `"\\frac{a}{c}-\\frac{b}{c}"`,
     );
@@ -46,7 +46,7 @@ describe('distribute division', () => {
 
     const step = distributeDiv(ast);
 
-    expect(step.message).toEqual('distribute division');
+    expect(step.kind).toEqual(StepKind.DistributeDivision);
     expect(print(step.after)).toMatchInlineSnapshot(
       `"-\\frac{a}{c}-\\frac{b}{c}"`,
     );
@@ -58,7 +58,7 @@ describe('distribute division', () => {
 
     const step = distributeDiv(ast);
 
-    expect(step.message).toEqual('distribute division');
+    expect(step.kind).toEqual(StepKind.DistributeDivision);
     expect(print(step.after)).toMatchInlineSnapshot(
       `"-\\frac{a}{c}+\\frac{b}{c}"`,
     );

@@ -210,7 +210,6 @@ describe('the checks', () => {
       const substeps = afters.map((after) => {
         const step = {
           kind: StepKind.EvaluateAddition,
-          message: 'evaluate addition',
           before,
           after,
           substeps: [],
@@ -220,7 +219,6 @@ describe('the checks', () => {
       });
       return {
         kind: StepKind.SimplifyExpression,
-        message: 'simplify expression',
         before: node,
         after: before,
         substeps,

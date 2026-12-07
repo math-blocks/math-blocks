@@ -92,7 +92,6 @@ export const mulByNumber = (
 
   return {
     kind: StepKind.DoSameOperationToBothSides,
-    message: 'do the same operation to both sides',
     before,
     after,
     substeps: [],

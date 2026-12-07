@@ -24,7 +24,6 @@ simplified.
 ```typescript
 type Step = {
     kind: StepKind;
-    message: string;
     before: types.Node;
     after: types.Node;
     substeps: Step[];

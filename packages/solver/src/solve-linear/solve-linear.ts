@@ -33,7 +33,6 @@ export function solveLinear(
   if (isSolvedFor(node, ident) && util.isNumber(node.args[1])) {
     return {
       kind: StepKind.SolveForVariable,
-      message: 'solve for variable',
       before: node,
       after: node,
       substeps: [],
@@ -45,7 +44,6 @@ export function solveLinear(
   if (isSolvedFor(node, ident) && util.isNumber(node.args[0])) {
     return {
       kind: StepKind.SolveForVariable,
-      message: 'solve for variable',
       before: node,
       after: node,
       substeps: [],
@@ -65,7 +63,6 @@ export function solveLinear(
   if (isSolvedFor(rel, ident)) {
     return {
       kind: StepKind.SolveForVariable,
-      message: 'solve for variable',
       before: node,
       after: rel,
       substeps,
@@ -79,7 +76,6 @@ export function solveLinear(
   if (!sideHasIdent(rel.args[0], ident) && !sideHasIdent(rel.args[1], ident)) {
     return {
       kind: StepKind.SolveForVariable,
-      message: 'solve for variable',
       before: node,
       after: rel,
       substeps,
@@ -236,7 +232,6 @@ const isolateVariable = (dir: 'left' | 'right'): Strategy =>
 
     return named(
       StepKind.IsolateVariable,
-      'isolate the variable',
       seq(removeCoeff, tryS(simplifyBothSides)),
     );
   });
@@ -281,7 +276,6 @@ export const solveLinearStrategy = (ident: types.Identifier): Strategy =>
       return seq(
         named(
           StepKind.MoveTermsToOneSide,
-          'move terms to one side',
           seq(moveEach(termsToMove, dir), moveVariableTermLeft(ident)),
         ),
         isolateVariable(dir),
@@ -414,7 +408,6 @@ const moveTerm = (
 
   return {
     kind: StepKind.DoSameOperationToBothSides,
-    message: 'do the same operation to both sides',
     operation: leftTerm.type === 'Neg' ? 'add' : 'sub',
     value,
     before: node,
