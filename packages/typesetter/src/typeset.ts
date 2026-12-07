@@ -13,7 +13,11 @@ import { typesetLimits } from './typesetters/limits';
 import { typesetRoot } from './typesetters/root';
 import { typesetSubsup } from './typesetters/subsup';
 import { typesetTable } from './typesetters/table';
-import { typesetAtom, typesetOperatorName } from './typesetters/atom';
+import {
+  typesetAtom,
+  typesetOperatorName,
+  typesetSpace,
+} from './typesetters/atom';
 
 import type { Path } from '@math-blocks/editor';
 import type { Context, HBox, Dim, Node } from './types';
@@ -229,8 +233,11 @@ const typesetNode = (
     case 'char': {
       // Trees made before operator names existed store a function name, such
       // as "sin", as one char.
-      return [...node.value].length > 1
-        ? typesetOperatorName(node, context)
+      if ([...node.value].length > 1) {
+        return typesetOperatorName(node, context);
+      }
+      return Editor.spacing.isSpace(node.value)
+        ? typesetSpace(node, context)
         : typesetAtom(node, context);
     }
     default:
@@ -414,10 +421,17 @@ const typesetNodes = (
       context,
     );
     prevLayoutNode = spaced;
-    prevChild = child;
+    // As in TeX, explicit space doesn't change how the atoms on either side
+    // of it are spaced, e.g. the - in `=\,-1` is still unary.
+    if (!isSpaceChar(child)) {
+      prevChild = child;
+    }
     return spaced;
   });
 };
+
+const isSpaceChar = (node: Editor.types.CharNode): boolean =>
+  node.type === 'char' && Editor.spacing.isSpace(node.value);
 
 // An HBox of `nodes`, which are `node` and the kerns around it. The box takes
 // over `node`'s id and style, so that cancel overlays are continuous even when

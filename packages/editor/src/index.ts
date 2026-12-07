@@ -2,11 +2,13 @@ import * as builders from './char/builders';
 import * as types from './char/types';
 import * as util from './char/util';
 import * as transforms from './char/transforms';
+import * as spacing from './char/spacing';
 import { NodeType, AccentType, isAccentType } from './shared-types';
 
 export {
   builders,
   transforms,
+  spacing,
   types,
   util,
   NodeType,
