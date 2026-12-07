@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { div, mul, rest, v } from '../../rewrite/pattern';
+import { div, mul, rest, bind } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import { StepKind } from '../../types';
 
@@ -21,7 +21,7 @@ export const mulFraction = rule({
   message: 'multiply fraction(s)',
   match: mul(
     rest('before'),
-    div(v('numerator'), v('denominator')),
+    div(bind('numerator'), bind('denominator')),
     rest('after'),
   ),
   replace: (_bindings, { node }) => {

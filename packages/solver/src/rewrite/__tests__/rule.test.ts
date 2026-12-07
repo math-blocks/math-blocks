@@ -5,7 +5,7 @@ import { parse, print } from '../../test-util';
 import { StepKind, type DraftStep } from '../../types';
 
 import { named, repeat } from '../combinators';
-import { add, mul, num, pow, rest, v } from '../pattern';
+import { add, mul, num, pow, rest, bind } from '../pattern';
 import { rule } from '../rule';
 import { fromRule, rootContext, run } from '../trace';
 import { oncebu } from '../traversals';
@@ -20,7 +20,7 @@ const mulByZero = rule({
   purpose: 'simplify',
   kind: StepKind.MultiplyingByZeroIsZero,
   message: 'multiplying by zero is equivalent to zero',
-  match: mul(rest('before'), v('z'), rest('after')),
+  match: mul(rest('before'), bind('z'), rest('after')),
   condition: ({ z }) => isZero(z),
   replace: num('0'),
 });
@@ -30,8 +30,8 @@ const removePowOne = rule({
   purpose: 'simplify',
   kind: StepKind.DropPowerOfOne,
   message: 'drop power of one',
-  match: pow(v('base'), num('1')),
-  replace: v('base'),
+  match: pow(bind('base'), num('1')),
+  replace: bind('base'),
 });
 
 // Drops one zero term at a time.
@@ -76,7 +76,7 @@ describe('rule', () => {
       purpose: 'simplify',
       kind: StepKind.MultiplyingByZeroIsZero,
       message: 'multiplying by zero is equivalent to zero',
-      match: mul(rest('before'), v('z'), rest('after')),
+      match: mul(rest('before'), bind('z'), rest('after')),
       condition: ({ z }) => isZero(z),
       replace: mul(rest('before'), rest('after')),
     });
@@ -103,7 +103,7 @@ describe('rule', () => {
       purpose: 'transform',
       kind: StepKind.SimplifyExpression,
       message: 'simplify expression',
-      match: add(v('a'), v('b')),
+      match: add(bind('a'), bind('b')),
       replace: ({ a, b }, { node, context }) => {
         seen.push(`${print(node)} at depth ${context.path.length}`);
         return Semantic.builders.add([b, a]);
@@ -120,7 +120,7 @@ describe('rule', () => {
       purpose: 'simplify',
       kind: StepKind.SimplifyExpression,
       message: 'simplify expression',
-      match: pow(v('base'), v('exp')),
+      match: pow(bind('base'), bind('exp')),
       replace: ({ base, exp }) =>
         isZero(exp) ? undefined : { after: base, substeps: [substep] },
     });
@@ -137,8 +137,8 @@ describe('rule', () => {
         purpose: 'transform',
         kind: StepKind.SimplifyExpression,
         message: 'simplify expression',
-        match: v('x'),
-        replace: v('x'),
+        match: bind('x'),
+        replace: bind('x'),
       }).matches,
     ).toBeUndefined();
   });
@@ -154,8 +154,8 @@ describe('rule', () => {
       kind: StepKind.DropPowerOfOne,
       // @ts-expect-error: not the message of `DropPowerOfOne` steps.
       message: 'drop the power of one',
-      match: pow(v('base'), num('1')),
-      replace: v('base'),
+      match: pow(bind('base'), num('1')),
+      replace: bind('base'),
     });
   });
 
@@ -165,19 +165,19 @@ describe('rule', () => {
       purpose: 'simplify',
       kind: StepKind.DropPowerOfOne,
       message: 'drop power of one',
-      match: pow(v('base'), num('1')),
+      match: pow(bind('base'), num('1')),
       // @ts-expect-error: the pattern doesn't bind `exp`.
       condition: ({ exp }) => isZero(exp),
-      replace: v('base'),
+      replace: bind('base'),
     });
     rule({
       id: 'typo',
       purpose: 'simplify',
       kind: StepKind.DropPowerOfOne,
       message: 'drop power of one',
-      match: pow(v('base'), num('1')),
+      match: pow(bind('base'), num('1')),
       // @ts-expect-error: the pattern doesn't bind `bse`.
-      replace: v('bse'),
+      replace: bind('bse'),
     });
     rule({
       id: 'typo',
@@ -186,7 +186,7 @@ describe('rule', () => {
       message: 'drop power of one',
       match: mul(rest('factors')),
       // @ts-expect-error: `factors` is a run of nodes, not one node.
-      replace: v('factors'),
+      replace: bind('factors'),
     });
   });
 

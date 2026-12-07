@@ -1,4 +1,4 @@
-import { num, pow, v } from '../../rewrite/pattern';
+import { num, pow, bind } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import { StepKind } from '../../types';
 
@@ -8,6 +8,6 @@ export const removePowOne = rule({
   purpose: 'simplify',
   kind: StepKind.DropPowerOfOne,
   message: 'drop power of one',
-  match: pow(v('base'), num('1')),
-  replace: v('base'),
+  match: pow(bind('base'), num('1')),
+  replace: bind('base'),
 });
