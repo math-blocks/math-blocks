@@ -152,6 +152,24 @@ describe('rule', () => {
       condition: ({ exp }) => isZero(exp),
       replace: v('base'),
     });
+    rule({
+      id: 'typo',
+      purpose: 'simplify',
+      kind: StepKind.DropPowerOfOne,
+      message: 'drop power of one',
+      match: pow(v('base'), num('1')),
+      // @ts-expect-error: the pattern doesn't bind `bse`.
+      replace: v('bse'),
+    });
+    rule({
+      id: 'typo',
+      purpose: 'simplify',
+      kind: StepKind.DropPowerOfOne,
+      message: 'drop power of one',
+      match: mul(rest('factors')),
+      // @ts-expect-error: `factors` is a run of nodes, not one node.
+      replace: v('factors'),
+    });
   });
 
   test('the engine builds steps with substeps from rule applications', () => {
