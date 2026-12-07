@@ -50,7 +50,31 @@ describe('distribute division', () => {
     expect(print(step.after)).toMatchInlineSnapshot(
       `"-\\frac{a}{c}-\\frac{b}{c}"`,
     );
-    expect(step.substeps).toHaveLength(0);
+    expect(
+      step.substeps.map((substep) => [
+        substep.message,
+        print(substep.before),
+        print(substep.after),
+      ]),
+    ).toMatchInlineSnapshot(`
+      [
+        [
+          "divide each term",
+          "\\frac{a+b}{-c}",
+          "\\frac{a}{-c}+\\frac{b}{-c}",
+        ],
+        [
+          "dividing a positive by a negative is negative",
+          "\\frac{a}{-c}",
+          "-\\frac{a}{c}",
+        ],
+        [
+          "dividing a positive by a negative is negative",
+          "\\frac{b}{-c}",
+          "-\\frac{b}{c}",
+        ],
+      ]
+    `);
   });
 
   test('\\frac{a-b}{-c}', () => {
@@ -62,6 +86,30 @@ describe('distribute division', () => {
     expect(print(step.after)).toMatchInlineSnapshot(
       `"-\\frac{a}{c}+\\frac{b}{c}"`,
     );
-    expect(step.substeps).toHaveLength(0);
+    expect(
+      step.substeps.map((substep) => [
+        substep.message,
+        print(substep.before),
+        print(substep.after),
+      ]),
+    ).toMatchInlineSnapshot(`
+      [
+        [
+          "divide each term",
+          "\\frac{a-b}{-c}",
+          "\\frac{a}{-c}-\\frac{b}{-c}",
+        ],
+        [
+          "dividing a positive by a negative is negative",
+          "\\frac{a}{-c}",
+          "-\\frac{a}{c}",
+        ],
+        [
+          "dividing two negatives is a positive",
+          "-\\frac{b}{-c}",
+          "\\frac{b}{c}",
+        ],
+      ]
+    `);
   });
 });

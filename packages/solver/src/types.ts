@@ -36,6 +36,9 @@ export enum StepKind {
   ComputeNewCoefficients = 'compute-new-coefficients',
   SimplifyTerms = 'simplify-terms',
   DistributeDivision = 'distribute-division',
+  DivideEachTerm = 'divide-each-term',
+  DividingTwoNegativesIsPositive = 'dividing-two-negatives-is-positive',
+  DividingPositiveByNegativeIsNegative = 'dividing-positive-by-negative-is-negative',
   NegationIsMultiplyingByNegativeOne = 'negation-is-multiplying-by-negative-one',
   MultiplyEachTerm = 'multiply-each-term',
   Distribute = 'distribute',
@@ -272,6 +275,17 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.ComputeNewCoefficients, 'compute new coefficients', TNode>
   | StepType<StepKind.SimplifyTerms, 'simplify terms', TNode>
   | StepType<StepKind.DistributeDivision, 'distribute division', TNode>
+  | StepType<StepKind.DivideEachTerm, 'divide each term', TNode>
+  | StepType<
+      StepKind.DividingTwoNegativesIsPositive,
+      'dividing two negatives is a positive',
+      TNode
+    >
+  | StepType<
+      StepKind.DividingPositiveByNegativeIsNegative,
+      'dividing a positive by a negative is negative',
+      TNode
+    >
   | StepType<
       StepKind.NegationIsMultiplyingByNegativeOne,
       'negation is the same as multiplying by negative one',

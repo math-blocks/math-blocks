@@ -20,6 +20,9 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.ComputeNewCoefficients:
     case StepKind.SimplifyTerms:
     case StepKind.DistributeDivision:
+    case StepKind.DivideEachTerm:
+    case StepKind.DividingTwoNegativesIsPositive:
+    case StepKind.DividingPositiveByNegativeIsNegative:
     case StepKind.NegationIsMultiplyingByNegativeOne:
     case StepKind.MultiplyEachTerm:
     case StepKind.Distribute:
