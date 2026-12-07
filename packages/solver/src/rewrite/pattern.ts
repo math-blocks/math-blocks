@@ -5,19 +5,19 @@ type Node = Semantic.types.Node;
 type NodeType = Semantic.types.Node['type'];
 
 /**
- * What a pattern's variables matched: a node for each `bind` variable and a
- * list of nodes for each `rest` variable.
+ * What a match bound: a node for each `bind` pattern and a list of nodes for
+ * each `rest` pattern, by name.
  */
 export type Bindings = { readonly [name: string]: Node | readonly Node[] };
 
-/** Bindings with no variables, the bindings of a pattern without any. */
+/** No bindings: the bindings of a pattern without `bind` or `rest`. */
 export type NoBindings = Record<never, never>;
 
 /**
  * A pattern for the semantic AST, built with `bind`, `rest`, `lit`, `num`,
  * `add`, `mul`, `div`, `pow`, `neg`, `eq` and `node`.
  *
- * `B` lists the variables the pattern binds and what each binds to, so
+ * `B` lists the names the pattern binds and what each is bound to, so
  * conditions and replacements that take a match's bindings are type-checked
  * against the pattern. It's only there for the type checker: no pattern has
  * a `bindings` property.
@@ -64,7 +64,7 @@ type NodePattern = {
    */
   readonly fields: { readonly [name: string]: FieldPattern };
   /**
-   * Patterns for the node's `args`, which may include `rest` variables, or
+   * Patterns for the node's `args`, which may include `rest` patterns, or
    * `undefined` to match any `args`.
    */
   readonly args?: readonly Pattern[];
@@ -113,9 +113,9 @@ export const DEFAULT_MAX_ATTEMPTS = 2000;
  * first. That's allowed, but matching such patterns can be slow, since
  * matching modulo associativity and commutativity is NP-complete in general.
  *
- * A variable can have a test, such as `bind('zero', isZero)`, that the node
+ * A `bind` can have a test, such as `bind('zero', isZero)`, that the node
  * must pass. It does the same as checking the node in a rule's condition,
- * but it's checked as soon as the variable meets a node, so a pattern such
+ * but it's checked as soon as the `bind` meets a node, so a pattern such
  * as `mul(rest('before'), bind('zero', isZero), rest('after'))` doesn't build
  * the bindings of every factor only for the condition to turn them down.
  *
@@ -130,11 +130,11 @@ export const bind = <N extends string>(
   test ? { kind: 'bind', name, test } : { kind: 'bind', name };
 
 /**
- * A rest variable: matches any run of arguments, including an empty one, in
- * the arguments of an n-ary pattern such as `add` or `mul`, and binds them to
- * `name`. It can't be used anywhere else.
+ * Binds any run of arguments, including an empty one, to `name`, in the
+ * arguments of an n-ary pattern such as `add` or `mul`. It can't be used
+ * anywhere else.
  *
- * In a pattern whose arguments match in order, a rest variable tries the
+ * In a pattern whose arguments match in order, a `rest` tries the
  * shortest run first, so `mul(rest('before'), bind('x'), rest('after'))` matches
  * `x` at each factor from left to right.
  *
@@ -196,9 +196,9 @@ const checkFields = (
  *   A field with no entry matches anything. A string, number or boolean
  *   matches a field equal to it.
  * @param args Patterns for the node's `args`, which may include `rest`
- *   variables, or `undefined` to match any `args`.
+ *   patterns, or `undefined` to match any `args`.
  * @returns The pattern.
- * @throws If a field is a `rest` variable or is called `args`.
+ * @throws If a field is a `rest` pattern or is called `args`.
  */
 export const node = <
   F extends { readonly [name: string]: FieldPattern },
@@ -229,7 +229,7 @@ const asNode = (value: Node | string | number | boolean): Node => {
  * As a template, it builds the sum with `Semantic.builders.add`, so a sum of
  * one term is that term and a sum of none is `0`.
  *
- * @param terms Patterns for the terms, which may include `rest` variables.
+ * @param terms Patterns for the terms, which may include `rest` patterns.
  * @returns The pattern.
  */
 export const add = <const Ps extends readonly Pattern[]>(
@@ -248,7 +248,7 @@ export const add = <const Ps extends readonly Pattern[]>(
  * writing it.
  *
  * @param factors Patterns for the factors, which may include `rest`
- *   variables.
+ *   patterns.
  * @returns The pattern.
  */
 export const mul = <const Ps extends readonly Pattern[]>(
@@ -333,10 +333,9 @@ export const eq = <L extends Bindings, R extends Bindings>(
 
 /**
  * Makes an n-ary pattern, such as `add(...)` or `mul(...)`, match its
- * arguments in any order. Each argument pattern that isn't a `rest` variable
- * matches a different argument of the node, and the pattern's `rest`
- * variable, if it has one, matches the arguments left over, in the order they
- * appear. Without this, arguments match in the order they appear, so steps
+ * arguments in any order. Each argument pattern that isn't a `rest` matches
+ * a different argument of the node, and the pattern's `rest`, if it has one,
+ * binds the arguments left over, in the order they appear. Without this, arguments match in the order they appear, so steps
  * keep the student's order of terms.
  *
  * Trying every order can take a long time, so at most `maxAttempts`
@@ -349,8 +348,8 @@ export const eq = <L extends Bindings, R extends Bindings>(
  * @param options `maxAttempts`: the most attempts to make. Defaults to
  *   `DEFAULT_MAX_ATTEMPTS`.
  * @returns The pattern.
- * @throws If `pattern` has no argument patterns, has more than one `rest`
- *   variable, or `maxAttempts` isn't a positive integer.
+ * @throws If `pattern` has no argument patterns, has more than one `rest`,
+ *   or `maxAttempts` isn't a positive integer.
  */
 export const commutative = <B extends Bindings>(
   pattern: Pattern<B>,
@@ -362,7 +361,7 @@ export const commutative = <B extends Bindings>(
   }
   if (pattern.args.filter((p) => p.kind === 'rest').length > 1) {
     throw new TypeError(
-      'commutative: a pattern can have at most one rest variable',
+      'commutative: a pattern can have at most one rest pattern',
     );
   }
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1) {
@@ -389,7 +388,7 @@ const addBinding = (
 };
 
 // Whether `pattern` matches a node in at most one way: it has no `rest`
-// variables and no `commutative` args anywhere inside it. Such a pattern is
+// patterns and no `commutative` args anywhere inside it. Such a pattern is
 // matched by `matchOne`, without generators. Cached by pattern, since rules
 // match the same patterns over and over.
 const deterministic = new WeakMap<Pattern, boolean>();
@@ -452,7 +451,7 @@ const matchOne = (
         ? bindings
         : undefined;
     case 'rest':
-      // `isDeterministic` is false for a rest variable, so `matchAll` never
+      // `isDeterministic` is false for a `rest`, so `matchAll` never
       // passes one here.
       return undefined;
     case 'node': {
@@ -495,8 +494,8 @@ const matchOne = (
   }
 };
 
-// Every match of `pattern` at `value`, as the bindings of its variables
-// added to `bindings`. A pattern that can match in at most one way is
+// Every match of `pattern` at `value`, as its bindings added to
+// `bindings`. A pattern that can match in at most one way is
 // matched by `matchOne`, without a generator.
 const matchAll = (
   pattern: Pattern,
@@ -512,8 +511,8 @@ const matchAll = (
     const bound = matchOne(pattern, value, bindings);
     return bound ? [bound] : [];
   }
-  // Variables and literals match in at most one way, so this is a node
-  // pattern with a rest variable or commutative args somewhere inside.
+  // `bind` and literal patterns match in at most one way, so this is a node
+  // pattern with a `rest` or commutative args somewhere inside.
   return matchNode(pattern as NodePattern, value, bindings);
 };
 
@@ -567,7 +566,7 @@ function* matchFields(
 }
 
 // Whether `pattern` might match `value`, from a quick look at its root: the
-// node's type, or a variable's test. `false` means it can't.
+// node's type, or a `bind`'s test. `false` means it can't.
 const mightMatch = (pattern: Pattern, value: Node): boolean => {
   switch (pattern.kind) {
     case 'bind':
@@ -582,8 +581,8 @@ const mightMatch = (pattern: Pattern, value: Node): boolean => {
 };
 
 // What `matchInOrder` needs to know about each position `i` of a list of
-// argument patterns: how many of the patterns after it aren't rest
-// variables, whether any of them is one, and whether `patterns[i..]` can be
+// argument patterns: how many of the patterns after it aren't `rest`
+// patterns, whether any of them is one, and whether `patterns[i..]` can be
 // matched by `matchOne`, one argument each. Cached by list.
 type InOrderInfo = {
   readonly needed: readonly number[];
@@ -623,7 +622,7 @@ function* matchInOrder(
 ): Generator<Bindings> {
   const info = inOrderInfo(patterns);
   if (info.deterministicFrom[i]) {
-    // No rest variables are left, so each pattern takes the next argument.
+    // No `rest` patterns are left, so each pattern takes the next argument.
     if (args.length - j !== patterns.length - i) {
       return;
     }
@@ -638,8 +637,8 @@ function* matchInOrder(
   }
   const pattern = patterns[i];
   if (pattern.kind === 'rest') {
-    // Every pattern after this one that isn't a rest variable needs an
-    // argument of its own. If no rest variable comes after this one, they
+    // Every pattern after this one that isn't a `rest` needs an argument
+    // of its own. If no `rest` comes after this one, they
     // need exactly that many, so the run has only one possible length.
     const last = args.length - info.needed[i];
     const first = info.restAfter[i] ? j : Math.max(j, last);
@@ -666,8 +665,8 @@ function* matchInOrder(
 }
 
 // Matches `patterns` against `args` in any order. Each pattern that isn't a
-// rest variable gets an argument of its own, and the rest variable, if any,
-// gets the arguments left over, in order. `budget.left` counts down the
+// `rest` gets an argument of its own, and the `rest`, if any, gets the
+// arguments left over, in order. `budget.left` counts down the
 // attempts still allowed, where an attempt is one pattern tried at one
 // argument, so failed partial assignments use it up too.
 function* matchUnordered(
@@ -723,21 +722,21 @@ function* matchUnordered(
 }
 
 /**
- * Every way `pattern` matches `value`, as the bindings of its variables.
+ * Every way `pattern` matches `value`, as the bindings of each match.
  *
  * Matches are found in a fixed order: fields before args, and each argument
- * pattern tried at each argument from left to right, with rest variables
- * taking the shortest run first. A pattern with a rest variable or
- * commutative args finds its matches lazily, as they're asked for; any other
- * pattern matches in at most one way, which is found straight away. A pattern without variables
- * that matches yields one empty set of bindings. Different ways of matching
+ * pattern tried at each argument from left to right, with `rest` patterns
+ * taking the shortest run first. A pattern with a `rest` or commutative args
+ * finds its matches lazily, as they're asked for; any other pattern matches
+ * in at most one way, which is found straight away. A pattern without `bind`
+ * or `rest` that matches gives one empty set of bindings. Different ways of matching
  * can give the same bindings, such as `add(rest('a'), bind('x'), rest('b'))`
  * against a sum with the same term twice; each is yielded.
  *
  * @param pattern The pattern.
  * @param value The node to match it against.
  * @returns The bindings of each match.
- * @throws If a `rest` variable is used anywhere but in an argument list.
+ * @throws If a `rest` is used anywhere but in an argument list.
  */
 export const match = <B extends Bindings>(
   pattern: Pattern<B>,
@@ -750,7 +749,7 @@ export const match = <B extends Bindings>(
  * @param pattern The pattern.
  * @param value The node to match it against.
  * @returns The bindings of the first match, or `undefined`.
- * @throws If a `rest` variable is used anywhere but in an argument list.
+ * @throws If a `rest` is used anywhere but in an argument list.
  */
 export const matchFirst = <B extends Bindings>(
   pattern: Pattern<B>,
@@ -764,7 +763,7 @@ export const matchFirst = <B extends Bindings>(
 
 /**
  * The types of node that `pattern` can match, or `undefined` if it can match
- * a node of any type (a variable).
+ * a node of any type (a `bind`).
  *
  * @param pattern The pattern.
  * @returns The node types.
@@ -810,16 +809,16 @@ const instantiateField = (
   typeof field === 'object' ? instantiate(field, bindings) : field;
 
 /**
- * Builds the node that `template` describes, putting in what each variable
- * is bound to. A `rest` variable's nodes become arguments of the node around
- * it. Each literal is copied with new ids, so that nodes in different
+ * Builds the node that `template` describes, putting in what each `bind`
+ * and `rest` is bound to. A `rest`'s nodes become arguments of the node
+ * around it. Each literal is copied with new ids, so that nodes in different
  * results never share an id.
  *
  * @param template A pattern built with `bind`, `rest`, `lit`, `num` and the
  *   helpers for particular node types, such as `add`, `mul` and `pow`.
- * @param bindings What the template's variables are bound to.
+ * @param bindings What each name in the template is bound to.
  * @returns The node.
- * @throws If a variable isn't bound, a `rest` variable isn't one of the args
+ * @throws If a name isn't bound, a `rest` isn't one of the args
  *   of an n-ary template, or the template uses a pattern from `node()` or
  *   `commutative()`, which say what to match, not what to build.
  */
