@@ -73,7 +73,7 @@ type NodePattern = {
    * (see `commutative`). `undefined` means they match in the order they
    * appear.
    */
-  readonly commutative?: { readonly maxPermutations: number };
+  readonly commutative?: { readonly maxAttempts: number };
   /**
    * Builds a node of this type from its instantiated fields and args, for
    * using the pattern as a template (see `instantiate`). Only the helpers
@@ -99,10 +99,11 @@ export type MergedBindings<Ps extends readonly Pattern[]> = NoBindings &
   UnionToIntersection<BindingsOf<Ps[number]>>;
 
 /**
- * The most orders a commutative pattern tries by default. See
- * `commutative`.
+ * The most attempts a commutative pattern makes by default, where an attempt
+ * is one argument pattern tried at one argument. Trying every order of six
+ * argument patterns takes 1,956 attempts. See `commutative`.
  */
-export const DEFAULT_MAX_PERMUTATIONS = 720;
+export const DEFAULT_MAX_ATTEMPTS = 2000;
 
 /**
  * A variable: matches any node and binds it to `name`.
@@ -338,22 +339,24 @@ export const eq = <L extends Bindings, R extends Bindings>(
  * appear. Without this, arguments match in the order they appear, so steps
  * keep the student's order of terms.
  *
- * Trying every order can take a long time, so at most `maxPermutations`
- * ways of assigning the argument patterns to arguments are tried. Matches
- * that would only be found after that are silently left out.
+ * Trying every order can take a long time, so at most `maxAttempts`
+ * attempts are made, where an attempt is one argument pattern tried at one
+ * argument. Attempts that fail partway through an assignment count too, so
+ * the cap bounds the work even when nothing matches. Matches that would only
+ * be found after that are silently left out.
  *
  * @param pattern An n-ary pattern.
- * @param options `maxPermutations`: the most assignments to try. Defaults to
- *   `DEFAULT_MAX_PERMUTATIONS`.
+ * @param options `maxAttempts`: the most attempts to make. Defaults to
+ *   `DEFAULT_MAX_ATTEMPTS`.
  * @returns The pattern.
  * @throws If `pattern` has no argument patterns, has more than one `rest`
- *   variable, or `maxPermutations` isn't a positive integer.
+ *   variable, or `maxAttempts` isn't a positive integer.
  */
 export const commutative = <B extends Bindings>(
   pattern: Pattern<B>,
-  options: { readonly maxPermutations?: number } = {},
+  options: { readonly maxAttempts?: number } = {},
 ): Pattern<B> => {
-  const { maxPermutations = DEFAULT_MAX_PERMUTATIONS } = options;
+  const { maxAttempts = DEFAULT_MAX_ATTEMPTS } = options;
   if (pattern.kind !== 'node' || !pattern.args) {
     throw new TypeError('commutative: the pattern must have argument patterns');
   }
@@ -362,12 +365,12 @@ export const commutative = <B extends Bindings>(
       'commutative: a pattern can have at most one rest variable',
     );
   }
-  if (!Number.isInteger(maxPermutations) || maxPermutations < 1) {
+  if (!Number.isInteger(maxAttempts) || maxAttempts < 1) {
     throw new RangeError(
-      `commutative: maxPermutations must be a positive integer, got ${maxPermutations}`,
+      `commutative: maxAttempts must be a positive integer, got ${maxAttempts}`,
     );
   }
-  return { ...pattern, commutative: { maxPermutations } };
+  return { ...pattern, commutative: { maxAttempts } };
 };
 
 // Binds `name` to `value`, or checks `value` against what `name` is already
@@ -442,7 +445,7 @@ function* matchFields(
     }
     yield* pattern.commutative
       ? matchUnordered(pattern.args, args, bindings, {
-          left: pattern.commutative.maxPermutations,
+          left: pattern.commutative.maxAttempts,
         })
       : matchInOrder(pattern.args, 0, args, 0, bindings);
     return;
@@ -524,7 +527,8 @@ function* matchInOrder(
 // Matches `patterns` against `args` in any order. Each pattern that isn't a
 // rest variable gets an argument of its own, and the rest variable, if any,
 // gets the arguments left over, in order. `budget.left` counts down the
-// assignments still allowed.
+// attempts still allowed, where an attempt is one pattern tried at one
+// argument, so failed partial assignments use it up too.
 function* matchUnordered(
   patterns: readonly Pattern[],
   args: readonly Node[],
@@ -544,10 +548,6 @@ function* matchUnordered(
 
   function* place(i: number, b: Bindings): Generator<Bindings> {
     if (i === elements.length) {
-      if (budget.left <= 0) {
-        return;
-      }
-      budget.left--;
       if (!restPattern) {
         yield b;
         return;
@@ -566,6 +566,7 @@ function* matchUnordered(
       if (used[k]) {
         continue;
       }
+      budget.left--;
       for (const bound of matchAt(elements[i], args[k], b)) {
         used[k] = true;
         try {
