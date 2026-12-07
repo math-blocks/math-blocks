@@ -132,41 +132,77 @@ describe('Unicode spacing', () => {
     expect(glyphXs(scene.content).map((g) => g.char)).toEqual([A, B]);
   });
 
-  test("the space's box takes the char's id", () => {
-    const space = b.char(THIN_SPACE);
-    const box = typeset(b.row([b.char('a'), space]), makeContext(), {
-      showCursor: false,
-    });
-    const ids: number[] = [];
-    const visit = (node: SceneNode): void => {
-      if (node.type === 'group') {
-        if (node.id !== undefined) {
-          ids.push(node.id);
-        }
-        node.children.forEach(visit);
+  // The left edge and width of the hitbox for the node with `id`, from the
+  // left edge of the scene.
+  const hitboxOf = (
+    node: SceneNode,
+    id: number,
+    offset = 0,
+  ): { x: number; width: number } | undefined => {
+    if (node.type !== 'group') {
+      return undefined;
+    }
+    const x = offset + node.x;
+    if (node.id === id) {
+      return { x, width: node.bounds.width };
+    }
+    for (const child of node.children) {
+      const found = hitboxOf(child, id, x);
+      if (found) {
+        return found;
       }
+    }
+    return undefined;
+  };
+
+  // A space anywhere in a row, including first or alone, gets its own box
+  // with its id, and a click in the middle of it lands on it.
+  describe.each([
+    ['first in the row', [EM_SPACE, 'a', 'b'], 0],
+    ['between two letters', ['a', EM_SPACE, 'b'], 1],
+    ['last in the row', ['a', 'b', EM_SPACE], 2],
+    ['alone in the row', [EM_SPACE], 0],
+  ])('a space %s', (_name, chars, index) => {
+    const makeRow = (): {
+      row: Editor.types.CharRow;
+      space: Editor.types.CharAtom;
+    } => {
+      const nodes = chars.map((c) => b.char(c));
+      return { row: b.row(nodes), space: nodes[index] };
     };
-    visit(box.hitboxes);
-    expect(ids).toContain(space.id);
+
+    test('has a box as wide as the space, with its id', () => {
+      const { row, space } = makeRow();
+      const scene = typeset(row, makeContext());
+      expect(hitboxOf(scene.hitboxes, space.id)?.width).toBeCloseTo(
+        FONT_SIZE,
+        6,
+      );
+    });
+
+    test('is where a click in the middle of it lands', () => {
+      const { row, space } = makeRow();
+      const scene = typeset(row, makeContext());
+      const box = hitboxOf(scene.hitboxes, space.id);
+      if (!box) {
+        throw new Error('No hitbox for the space');
+      }
+      // Halfway across the space, on the baseline.
+      const point = { x: box.x + box.width / 2, y: scene.content.y };
+      expect(findIntersections(point, scene.hitboxes)).toContainEqual(
+        expect.objectContaining({ type: 'content', id: space.id }),
+      );
+    });
   });
 
-  test('a click in the middle of a space lands on it', () => {
-    const space = b.char(EM_SPACE);
-    const scene = typeset(
-      b.row([b.char('a'), space, b.char('b')]),
-      makeContext(),
-    );
-    const aEnd = xOf(['a', EM_SPACE, 'b'], A);
-    const bStart = xOf(['a', EM_SPACE, 'b'], B);
-    // Halfway across the space, on the baseline.
-    const point = {
-      x: (aEnd + bStart) / 2 + FONT_SIZE / 4,
-      y: scene.content.y,
-    };
-    const intersections = findIntersections(point, scene.hitboxes);
-    expect(intersections).toContainEqual(
-      expect.objectContaining({ type: 'content', id: space.id }),
-    );
+  test('a minus after a space at the start of a row is unary', () => {
+    // A thin space before the minus in `\,-1` doesn't make it binary, so
+    // the minus gets no space around it.
+    const minus = '\u2212';
+    const withSpace =
+      xOf([THIN_SPACE, minus, '1'], '1') - xOf([THIN_SPACE, minus, '1'], minus);
+    const without = xOf([minus, '1'], '1') - xOf([minus, '1'], minus);
+    expect(withSpace).toBeCloseTo(without, 6);
   });
 
   test("a space doesn't make a minus after a relation binary", () => {
