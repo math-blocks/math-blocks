@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { add, neg, rest, v } from '../../rewrite/pattern';
+import { add, neg, rest, bind } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import { StepKind } from '../../types';
 
@@ -17,9 +17,9 @@ export const addNegToSub = rule({
   kind: StepKind.AddingInverseIsSubtraction,
   message: 'adding the inverse is the same as subtraction',
   match: add(
-    v('first'),
+    bind('first'),
     rest('before'),
-    neg(v('arg'), { subtraction: false }),
+    neg(bind('arg'), { subtraction: false }),
     rest('after'),
   ),
   replace: (_bindings, { node }) =>
