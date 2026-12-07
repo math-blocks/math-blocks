@@ -287,6 +287,20 @@ describe('instantiate', () => {
     expect(print(instantiate(eq(v('a'), num('1')), bindings))).toEqual('x=1');
   });
 
+  test('copies literals with new ids', () => {
+    const template = add(num('0'), v('a'));
+    const first = instantiate(template, { a: parse('x') });
+    const second = instantiate(template, { a: parse('x') });
+    if (
+      first.type !== Semantic.NodeType.Add ||
+      second.type !== Semantic.NodeType.Add
+    ) {
+      throw new Error('expected sums');
+    }
+    expect(first.args[0].id).not.toEqual(second.args[0].id);
+    expect(Semantic.util.deepEquals(first.args[0], second.args[0])).toBe(true);
+  });
+
   test('throws for unbound variables and match-only patterns', () => {
     expect(() => instantiate(v('a'), {})).toThrow(TypeError);
     expect(() => instantiate(add(rest('a')), { a: parse('x') })).toThrow(
