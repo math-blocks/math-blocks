@@ -199,7 +199,14 @@ expression around the results:
   anywhere, so it's usually given `tryS(...)`.
 - `oncebu(s)`: applies `s` once, at the first node where it applies, searching
   each node's children (left to right) before the node itself.
-- `oncetd(s)`: the same, but searching each node before its children.
+- `oncebuSkippingFailures(s, contextKey)`: `oncebu(s)`, but it remembers the
+  subtrees where `s` applied nowhere and skips them next time. Repeated, each
+  step only searches the nodes the last step rebuilt, the path from the root
+  to the node it rewrote, instead of the whole expression. It's only the same
+  as `oncebu(s)` when nodes aren't changed in place and `contextKey` captures
+  everything `s` reads from `context.path`. `simplify()` uses it.
+- `oncetd(s)`: the same as `oncebu`, but searching each node before its
+  children.
 - `innermost(s, { max })`: `repeat(oncebu(s), { max })`, so each step is at
   the leftmost-innermost node where `s` applies.
 

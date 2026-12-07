@@ -129,6 +129,68 @@ export const oncebu = (strategy: Strategy): Strategy =>
   };
 
 /**
+ * `oncebu(strategy)`, but it remembers each subtree where `strategy` applied
+ * nowhere and skips that subtree when it meets it again. When `oncebu` is
+ * repeated, as in `repeat(oncebu(strategy))`, each step only rebuilds the
+ * nodes on the path from the root to the node it rewrote, and the subtrees
+ * beside that path are the same objects as before. So after the first
+ * search, a search costs about as much as that path instead of the whole
+ * expression.
+ *
+ * This is only the same as `oncebu(strategy)` if:
+ *
+ * - Nodes aren't changed in place, so that a subtree that's the same object
+ *   is the same expression.
+ * - Whether `strategy` applies anywhere in a subtree depends only on the
+ *   subtree and on `contextKey` of its root's context. Within the subtree,
+ *   the contexts are made from that context and the subtree itself, so
+ *   `contextKey` has to capture what `strategy` reads from `context.path`
+ *   at every node in the subtree, not just at its root.
+ * - `strategy` fails by yielding nothing, not by throwing, and gives the
+ *   same answer every time. Running out of budget throws, so it doesn't
+ *   leave a subtree remembered as failed.
+ *
+ * The remembered subtrees are held weakly, keyed by node, so each strategy
+ * that this returns keeps its own record for as long as the nodes live, and
+ * reuses it across runs.
+ *
+ * @param strategy The strategy to apply once.
+ * @param contextKey Sums up what `strategy` reads from a context, so that
+ *   two contexts with the same key give the same result in every subtree.
+ * @returns The strategy.
+ */
+export const oncebuSkippingFailures = (
+  strategy: Strategy,
+  contextKey: (node: Node, context: Context) => string,
+): Strategy => {
+  // The context keys under which each subtree had nowhere `strategy`
+  // applies.
+  const failedIn = new WeakMap<Node, Set<string>>();
+  const search: Strategy = function* (node, context): Generator<Branch> {
+    const key = contextKey(node, context);
+    const failed = failedIn.get(node);
+    if (failed?.has(key) === true) {
+      return;
+    }
+    let applied = false;
+    for (const branch of choice(one(search), strategy)(node, context)) {
+      applied = true;
+      yield branch;
+    }
+    // A search that threw, or that the caller stopped after a branch, never
+    // gets here.
+    if (!applied) {
+      if (failed === undefined) {
+        failedIn.set(node, new Set([key]));
+      } else {
+        failed.add(key);
+      }
+    }
+  };
+  return search;
+};
+
+/**
  * Applies `strategy` once, at the first node where it applies, searching
  * top-down: a node is tried before its children, and the children's
  * subtrees are searched in property order. Fails if `strategy` applies
