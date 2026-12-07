@@ -48,8 +48,8 @@ describe('expandPow', () => {
     // `distribute` always handles a product of two sums today, so stub it to
     // check that we don't return a half-expanded (x + 1)(x + 1).
     const spy = vi
-      .spyOn(Distribute, 'distribute')
-      .mockReturnValueOnce(undefined);
+      .spyOn(Distribute.distribute, 'apply')
+      .mockReturnValueOnce([]);
 
     expect(expandPow(parse('(x + 1)^2'), [])).toBeUndefined();
     expect(spy).toHaveBeenCalledTimes(1);

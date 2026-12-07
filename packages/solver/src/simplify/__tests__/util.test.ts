@@ -1,8 +1,6 @@
-import * as Semantic from '@math-blocks/semantic';
-
 import { parse, print } from '../../test-util';
 
-import { simplifyMul, isNegative } from '../util';
+import { multiplyMonomials, isNegative } from '../util';
 
 describe('isNegative', () => {
   test.each`
@@ -49,9 +47,7 @@ describe('mul', () => {
     ${'-ab'} | ${'-xy'} | ${'abxy'}
     ${'ab'}  | ${'-xy'} | ${'-abxy'}
   `('($a)($b) = $prod', ({ a, b, prod }) => {
-    const result = simplifyMul(
-      Semantic.builders.mul([parse(a), parse(b)]) as Semantic.types.Mul,
-    );
+    const result = multiplyMonomials(parse(a), parse(b));
 
     expect(print(result)).toEqual(prod);
   });

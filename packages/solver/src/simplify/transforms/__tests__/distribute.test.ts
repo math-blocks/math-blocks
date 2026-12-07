@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { parse, print } from '../../../test-util';
+import { applyRule, parse, print } from '../../../test-util';
 import { applyStep, applySteps } from '../../../apply';
 import type { DraftStep } from '../../../types';
 
@@ -31,7 +31,7 @@ const distribute = (node: Semantic.types.Node): DraftStep => {
   if (!Semantic.util.isNumeric(node)) {
     throw new Error('node is not a NumericNode');
   }
-  const result = _distribute(node, []);
+  const result = applyRule(_distribute, node);
   if (!result) {
     throw new Error('no step returned');
   }
@@ -39,6 +39,39 @@ const distribute = (node: Semantic.types.Node): DraftStep => {
 };
 
 describe('distribution', () => {
+  test("a negation that can't be distributed gets no substep", () => {
+    // `-x` comes before the term that's distributed. Distributing used to
+    // record "negation is the same as multiplying by negative one" for it
+    // even though it was left as it was.
+    const ast = parse('-x + 2(y + 1)');
+
+    const step = distribute(ast);
+
+    expect(print(step.after)).toMatchInlineSnapshot(`"-x+2y+2"`);
+    expect(step.substeps.map((substep) => substep.message)).toEqual([
+      'multiply each term',
+      'multiply monomials',
+    ]);
+    expect(print(applySteps(ast, step.substeps))).toEqual(print(step.after));
+  });
+
+  test('the multiply each term step starts from the product as written', () => {
+    // An explicit product stays explicit after its subtractions are
+    // rewritten as adding the inverse.
+    const ast = Semantic.builders.mul([parse('x - 1'), parse('2')], false);
+
+    const step = distribute(ast);
+
+    const multiply = step.substeps.find(
+      (substep) => substep.message === 'multiply each term',
+    );
+    if (!multiply || multiply.before.type !== Semantic.NodeType.Mul) {
+      throw new Error('expected a multiply each term step from a product');
+    }
+    expect(multiply.before.implicit).toBe(false);
+    expect(multiply.before.id).toEqual(ast.id);
+  });
+
   test('a(b + c) -> ab + ac', () => {
     const ast = parse('a(b + c)');
 

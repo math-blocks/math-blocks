@@ -1,6 +1,6 @@
 import { types, util } from '@math-blocks/semantic';
 
-import { parse, print } from '../../../test-util';
+import { applyRule, parse, print } from '../../../test-util';
 import type { DraftStep } from '../../../types';
 
 import { distributeDiv as _distributeDiv } from '../distribute-div';
@@ -9,7 +9,7 @@ const distributeDiv = (node: types.Node): DraftStep => {
   if (!util.isNumeric(node)) {
     throw new Error('node is not a NumericNode');
   }
-  const result = _distributeDiv(node);
+  const result = applyRule(_distributeDiv, node);
   if (!result) {
     throw new Error('no step returned');
   }

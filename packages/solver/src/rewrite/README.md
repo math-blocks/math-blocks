@@ -209,6 +209,18 @@ expression around the results:
   children.
 - `innermost(s, { max })`: `repeat(oncebu(s), { max })`, so each step is at
   the leftmost-innermost node where `s` applies.
+- `atArg(i, s)`: applies `s` to argument `i` of a node, such as one factor of
+  a product.
+- `atTerm(i, s)`: applies `s` to term `i` of a sum, or to the node itself if
+  it isn't a sum. A sum that the term becomes is spliced into the sum, the
+  way `applyStep` applies such a step, unless `{ splice: false }` is passed.
+
+`toRule(id, purpose, s)` in `trace.ts` turns a strategy whose steps each
+finish it, such as one from `named`, into a rule, so that a strategy built
+from small rules can be used where `simplify` expects a rule. `distribute`
+and `collect-like-terms` are built this way: each is `named(kind, message,
+seq(...))` over small rules, so their substeps are the steps the engine
+takes rather than steps pushed onto an array by hand.
 
 Children are visited in property order, the same order as
 `Semantic.util.traverse`. Every node is visited, including non-numeric nodes

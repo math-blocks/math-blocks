@@ -4,8 +4,15 @@ import { parse, print } from '../../test-util';
 import { StepKind, type DraftStep } from '../../types';
 
 import { choice, guard, tryS } from '../combinators';
-import { fromRule, rootContext, run } from '../trace';
-import { bottomup, innermost, oncebu, oncetd } from '../traversals';
+import { fromRule, rootContext, run, toRule } from '../trace';
+import {
+  atArg,
+  atTerm,
+  bottomup,
+  innermost,
+  oncebu,
+  oncetd,
+} from '../traversals';
 import type { Branch, Context, Rule, Strategy } from '../types';
 
 type Node = Semantic.types.Node;
@@ -342,5 +349,86 @@ describe('innermost', () => {
     expect(visits.filter((v) => v.node === '3+3')).toEqual([
       { node: '3+3', path: [] },
     ]);
+  });
+});
+
+describe('atArg and atTerm', () => {
+  // Rewrites `x` to `a + b`, and nothing else.
+  const xToSum: Strategy = (node) =>
+    node.type === Semantic.NodeType.Identifier && node.name === 'x'
+      ? [
+          {
+            type: 'step',
+            step: {
+              kind: StepKind.SimplifyExpression,
+              message: 'simplify expression',
+              before: node,
+              after: parse('a + b'),
+              substeps: [],
+            },
+            path: [],
+            node: parse('a + b'),
+            next: () => [{ type: 'done', node: parse('a + b') }],
+          },
+        ]
+      : [];
+
+  const result = (strategy: Strategy, input: string): string | undefined => {
+    const derivation = run(strategy, parse(input));
+    return derivation && print(derivation.node);
+  };
+
+  test('atArg rewrites one argument and keeps the node around it', () => {
+    expect(result(atArg(1, xToSum), '(y)(x)')).toEqual('y(a+b)');
+    expect(result(atArg(0, xToSum), '(y)(x)')).toBeUndefined();
+    expect(result(atArg(2, xToSum), '(y)(x)')).toBeUndefined();
+  });
+
+  test('atTerm splices a sum into the sum it rewrites a term of', () => {
+    expect(result(atTerm(1, xToSum), '1 + x + 2')).toEqual('1+a+b+2');
+  });
+
+  test('atTerm keeps the sum as one term when asked to', () => {
+    expect(result(atTerm(1, xToSum, { splice: false }), '1 + x + 2')).toEqual(
+      '1+(a+b)+2',
+    );
+  });
+
+  test('atTerm treats a node that is not a sum as its only term', () => {
+    expect(result(atTerm(0, xToSum), 'x')).toEqual('a+b');
+    expect(result(atTerm(1, xToSum), 'x')).toBeUndefined();
+  });
+
+  test('atTerm leaves an unchanged sum term where it is', () => {
+    const sum = Semantic.builders.add([
+      parse('1'),
+      parse('y + z'),
+    ]) as Semantic.types.Add;
+    const derivation = run(atTerm(1, tryS(xToSum)), sum);
+    expect(derivation?.node).toBe(sum);
+  });
+});
+
+describe('toRule', () => {
+  test('yields the step of each alternative of a strategy', () => {
+    const rule = toRule('x-to-sum', 'transform', (node) =>
+      node.type === Semantic.NodeType.Identifier
+        ? fromRule({
+            id: 'inner',
+            purpose: 'transform',
+            *apply(n) {
+              yield {
+                kind: StepKind.SimplifyExpression,
+                message: 'simplify expression',
+                before: n,
+                after: parse('1'),
+                substeps: [],
+              };
+            },
+          })(node, rootContext())
+        : [],
+    );
+    expect([...rule.apply(parse('x'), rootContext())]).toHaveLength(1);
+    expect([...rule.apply(parse('2'), rootContext())]).toHaveLength(0);
   });
 });
