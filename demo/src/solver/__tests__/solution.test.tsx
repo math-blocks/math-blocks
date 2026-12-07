@@ -403,6 +403,13 @@ describe('SolutionSteps', () => {
     // Focusing it from the keyboard still shows its colours.
     fireEvent.focus(note());
     expect(linkedLines()).toHaveLength(2);
+    fireEvent.blur(note());
+
+    // Even after a press that's released off the note.
+    fireEvent.pointerDown(note());
+    fireEvent.pointerUp(document.body);
+    fireEvent.focus(note());
+    expect(linkedLines()).toHaveLength(2);
   });
 
   test('moving off a hovered step shows the focused note’s colours again', () => {

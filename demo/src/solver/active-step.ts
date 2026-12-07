@@ -66,17 +66,20 @@ export const useNoteActivation = (
   { activate, deactivate }: ActiveStep,
 ): React.HTMLAttributes<HTMLElement> => {
   // Whether a pointer is pressed on the note. A browser focuses what's
-  // clicked between pointerdown and pointerup.
+  // clicked between pointerdown and pointerup. The pointer can be released
+  // off the note, so the release is heard on the window.
   const pressed = React.useRef(false);
-  const release = (): void => {
-    pressed.current = false;
-  };
   return {
     onPointerDown: () => {
       pressed.current = true;
+      const release = (): void => {
+        pressed.current = false;
+        window.removeEventListener('pointerup', release, true);
+        window.removeEventListener('pointercancel', release, true);
+      };
+      window.addEventListener('pointerup', release, true);
+      window.addEventListener('pointercancel', release, true);
     },
-    onPointerUp: release,
-    onPointerCancel: release,
     onFocus: () => {
       if (!pressed.current) {
         activate(view, recalls, 'focus');
