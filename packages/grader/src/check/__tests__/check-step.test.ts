@@ -216,6 +216,13 @@ describe('checkStep', () => {
       });
     });
 
+    it("returns the next step's reason when only it can't be solved", () => {
+      expect(check('x = 2', 'x^3 = 8')).toEqual({
+        status: 'unknown',
+        reason: 'unsolved-relation',
+      });
+    });
+
     it('returns unknown for cubic equations', () => {
       expect(check('x^3 = 8', 'x = 2')).toEqual({
         status: 'unknown',
