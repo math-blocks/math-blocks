@@ -143,6 +143,10 @@ describe('rule', () => {
     ).toBeUndefined();
   });
 
+  // The next two tests are checked by the type checker, not at run time:
+  // each `@ts-expect-error` is the assertion. `pnpm typecheck`, which CI
+  // runs, fails if the line under one of them type-checks, so these tests
+  // fail if `rule()` stops rejecting that mistake.
   test('checks the message against the kind', () => {
     rule({
       id: 'typo',
