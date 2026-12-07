@@ -65,6 +65,10 @@ const xOf = (chars: readonly string[], char: string): number => {
   return glyph.x;
 };
 
+const THIN_SPACE = '\u2009';
+const EM_SPACE = '\u2003';
+const NO_BREAK_SPACE = '\u00A0';
+
 const A = getMathItalicChar('a');
 const B = getMathItalicChar('b');
 
@@ -87,7 +91,8 @@ describe('Unicode spacing', () => {
   test("a no-break space is as wide as the font's space", () => {
     const { font } = fontData;
     const space = font.getGlyphMetrics(font.getGlyphID(' '));
-    const spaced = xOf(['a', '\u00A0', 'b'], B) - xOf(['a', '\u00A0', 'b'], A);
+    const spaced =
+      xOf(['a', NO_BREAK_SPACE, 'b'], B) - xOf(['a', NO_BREAK_SPACE, 'b'], A);
     const unspaced = xOf(['a', 'b'], B) - xOf(['a', 'b'], A);
     expect(spaced - unspaced).toBeCloseTo(
       (space.advance / font.head.unitsPerEm) * FONT_SIZE,
@@ -113,7 +118,7 @@ describe('Unicode spacing', () => {
     };
     const width = (chars: readonly string[]): number =>
       typeset(b.row(chars.map((c) => b.char(c))), context).content.bounds.width;
-    expect(width(['a', '\u00A0', 'b']) - width(['a', 'b'])).toBeCloseTo(
+    expect(width(['a', NO_BREAK_SPACE, 'b']) - width(['a', 'b'])).toBeCloseTo(
       FONT_SIZE / 4,
       6,
     );
@@ -121,14 +126,14 @@ describe('Unicode spacing', () => {
 
   test('a space draws no glyph', () => {
     const scene = typeset(
-      b.row([b.char('a'), b.char('\u2003'), b.char('b')]),
+      b.row([b.char('a'), b.char(EM_SPACE), b.char('b')]),
       makeContext(),
     );
     expect(glyphXs(scene.content).map((g) => g.char)).toEqual([A, B]);
   });
 
   test("the space's box takes the char's id", () => {
-    const space = b.char('\u2009');
+    const space = b.char(THIN_SPACE);
     const box = typeset(b.row([b.char('a'), space]), makeContext(), {
       showCursor: false,
     });
@@ -146,13 +151,13 @@ describe('Unicode spacing', () => {
   });
 
   test('a click in the middle of a space lands on it', () => {
-    const space = b.char('\u2003');
+    const space = b.char(EM_SPACE);
     const scene = typeset(
       b.row([b.char('a'), space, b.char('b')]),
       makeContext(),
     );
-    const aEnd = xOf(['a', '\u2003', 'b'], A);
-    const bStart = xOf(['a', '\u2003', 'b'], B);
+    const aEnd = xOf(['a', EM_SPACE, 'b'], A);
+    const bStart = xOf(['a', EM_SPACE, 'b'], B);
     // Halfway across the space, on the baseline.
     const point = {
       x: (aEnd + bStart) / 2 + FONT_SIZE / 4,
@@ -168,14 +173,14 @@ describe('Unicode spacing', () => {
     // In `x=\,-1` the minus is still unary, so it gets no space around it.
     const minus = '−';
     const withSpace =
-      xOf(['x', '=', '\u2009', minus, '1'], '1') -
-      xOf(['x', '=', '\u2009', minus, '1'], '=');
+      xOf(['x', '=', THIN_SPACE, minus, '1'], '1') -
+      xOf(['x', '=', THIN_SPACE, minus, '1'], '=');
     const without =
       xOf(['x', '=', minus, '1'], '1') - xOf(['x', '=', minus, '1'], '=');
     expect(withSpace - without).toBeCloseTo((3 / 18) * FONT_SIZE, 6);
   });
 
   test('a space needs no glyph groups', () => {
-    expect(glyphGroupsForRow(b.row([b.char('\u2009')]))).toEqual([]);
+    expect(glyphGroupsForRow(b.row([b.char(THIN_SPACE)]))).toEqual([]);
   });
 });
