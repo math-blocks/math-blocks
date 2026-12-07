@@ -240,7 +240,12 @@ const distributeTerm =
  */
 const distributeStrategy: Strategy = guard(
   (node, context) => {
-    if (!Semantic.util.isNumeric(node)) {
+    // Checking for a term to distribute first is cheaper than `isNumeric`,
+    // which walks the whole expression, and most nodes have none.
+    if (
+      !Semantic.util.getTerms(node).some(canDistribute) ||
+      !Semantic.util.isNumeric(node)
+    ) {
       return false;
     }
     // The parent handles the distribution in this case to ensure that
