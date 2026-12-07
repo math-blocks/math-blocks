@@ -68,7 +68,21 @@ describe('rule', () => {
 
   test('skips matches that fail the condition', () => {
     expect(stepsOf(mulByZero, '2x')).toEqual([]);
-    expect(stepsOf(mulByZero, '2x0').map((s) => print(s.after))).toEqual(['0']);
+    // Each match drops a different factor, so a step from a match that
+    // fails the condition, `z` bound to `2` or `x`, would show up as a
+    // different result. Only the match with `z` bound to `0` gives a step.
+    const dropZeroFactor = rule({
+      id: 'drop-zero-factor',
+      purpose: 'simplify',
+      kind: StepKind.MultiplyingByZeroIsZero,
+      message: 'multiplying by zero is equivalent to zero',
+      match: mul(rest('before'), v('z'), rest('after')),
+      condition: ({ z }) => isZero(z),
+      replace: mul(rest('before'), rest('after')),
+    });
+    expect(stepsOf(dropZeroFactor, '2x0').map((s) => print(s.after))).toEqual([
+      '2x',
+    ]);
   });
 
   test('yields one step per match, in order', () => {
