@@ -44,6 +44,12 @@ describe('match', () => {
       expect(printMatches(v('a'), 'x + 1')).toEqual(['a=x+1']);
     });
 
+    test('a variable with a test only matches nodes that pass it', () => {
+      const number = v('n', Semantic.util.isNumber);
+      expect(printMatches(number, '2')).toEqual(['n=2']);
+      expect(printMatches(number, 'x')).toEqual([]);
+    });
+
     test('a literal matches a deeply equal node, ignoring ids', () => {
       expect(printMatches(lit(parse('x + 1')), 'x + 1')).toEqual(['']);
       expect(printMatches(lit(parse('x + 1')), 'x + 2')).toEqual([]);
@@ -159,6 +165,50 @@ describe('match', () => {
       expect(() => node(Semantic.NodeType.Power, { base: rest('a') })).toThrow(
         TypeError,
       );
+    });
+
+    test('a rest variable nested in a field or argument still matches', () => {
+      // A field pattern with a rest variable inside.
+      const powOfSum = pow(add(rest('terms')), v('exp'));
+      expect(printMatches(powOfSum, '(a+b)^2')).toEqual(['terms=[a, b] exp=2']);
+      expect(printMatches(powOfSum, 'x^2')).toEqual([]);
+      expect(printMatches(powOfSum, 'x')).toEqual([]);
+      // A field compared to a value, beside a field with a rest variable.
+      const subtractedSum = node(Semantic.NodeType.Neg, {
+        subtraction: true,
+        arg: add(rest('terms')),
+      });
+      const sum = parse('b + c');
+      expect(
+        [...match(subtractedSum, Semantic.builders.neg(sum, true))].map(
+          printBindings,
+        ),
+      ).toEqual(['terms=[b, c]']);
+      expect([
+        ...match(subtractedSum, Semantic.builders.neg(sum, false)),
+      ]).toEqual([]);
+      // A field that isn't a node, and a node without args.
+      expect(
+        printMatches(
+          node(Semantic.NodeType.Identifier, { name: add(rest('t')) }),
+          'x',
+        ),
+      ).toEqual([]);
+      expect(
+        printMatches(
+          node(Semantic.NodeType.Power, {}, [add(rest('t'))]),
+          'x^2',
+        ),
+      ).toEqual([]);
+      // Arguments after one with a rest variable inside.
+      const productThenTerm = add(mul(rest('factors')), v('x'));
+      expect(printMatches(productThenTerm, 'ab + c')).toEqual([
+        'factors=[a, b] x=c',
+      ]);
+      expect(printMatches(productThenTerm, 'ab + c + d')).toEqual([]);
+      expect(
+        printMatches(add(v('a'), v('b'), mul(rest('factors'))), 'a + b'),
+      ).toEqual([]);
     });
 
     test('a pattern only matches the type it names', () => {
@@ -306,6 +356,18 @@ describe('rootTypes', () => {
     expect(rootTypes(pow(v('b'), num('1')))).toEqual([Semantic.NodeType.Power]);
     expect(rootTypes(num('1'))).toEqual([Semantic.NodeType.Number]);
     expect(rootTypes(v('a'))).toBeUndefined();
+  });
+
+  test('a root with an index is indexed under Root, and matches its index', () => {
+    const cubeRoot = node(Semantic.NodeType.Root, {
+      radicand: v('r'),
+      index: num('3'),
+    });
+    // Only the type of the pattern's root node counts, not its fields, so
+    // the pattern is tried at every root and its index is checked then.
+    expect(rootTypes(cubeRoot)).toEqual([Semantic.NodeType.Root]);
+    expect(printMatches(cubeRoot, '\\sqrt[3]{x}')).toEqual(['r=x']);
+    expect(printMatches(cubeRoot, '\\sqrt{x}')).toEqual([]);
   });
 });
 

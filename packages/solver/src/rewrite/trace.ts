@@ -74,19 +74,34 @@ export function* mapNode(
  * A strategy that applies `rule` at the node it's given and then finishes.
  * It has one alternative for each step the rule yields, in the same order.
  */
-export const fromRule = (rule: Rule): Strategy =>
-  function* (node, context): Generator<StepBranch> {
-    for (const step of rule.apply(node, context)) {
-      chargeStep();
-      yield {
-        type: 'step',
-        step,
-        path: context.path,
-        node: step.after,
-        next: () => done(step.after),
-      };
-    }
+export const fromRule =
+  (rule: Rule): Strategy =>
+  (node, context) => {
+    const steps = rule.apply(node, context);
+    // Most rules don't apply at most nodes. A rule that says so with an
+    // empty array fails here without starting a generator.
+    return Array.isArray(steps) && steps.length === 0
+      ? fail()
+      : stepBranches(steps, context);
   };
+
+// The branches of a rule's steps, as `fromRule` reports them. Each step is
+// charged to the budget when it's reported.
+function* stepBranches(
+  steps: Iterable<DraftStep>,
+  context: Context,
+): Generator<StepBranch> {
+  for (const step of steps) {
+    chargeStep();
+    yield {
+      type: 'step',
+      step,
+      path: context.path,
+      node: step.after,
+      next: () => done(step.after),
+    };
+  }
+}
 
 /**
  * Walks the tree of derivations in `trace` depth-first, preferred
