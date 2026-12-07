@@ -11,7 +11,7 @@ const { NodeType } = Semantic;
  *
  * It multiplies every fraction in the product in one step.
  */
-// TODO: Don't multiply (3/2)(n) to 3n/2
+// TODO(#1230): Don't multiply (3/2)(n) to 3n/2
 export const mulFraction = rule({
   id: 'mul-fraction',
   purpose: 'simplify',
