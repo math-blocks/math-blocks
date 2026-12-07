@@ -677,6 +677,7 @@ describe('spacing', () => {
   });
 
   test('a letter after \\quad is kept apart from the command name', () => {
+    // U+2003 em space
     expect(printChars('a', '\u2003', 'b', '\u2003', '1')).toEqual(
       'a\\quad b\\quad1',
     );
