@@ -18,7 +18,7 @@ import {
   pow,
   rest,
   rootTypes,
-  v,
+  bind,
   type Bindings,
   type Pattern,
 } from '../pattern';
@@ -41,11 +41,11 @@ const printBindings = (bindings: Bindings): string =>
 describe('match', () => {
   describe('variables and literals', () => {
     test('a variable matches any node', () => {
-      expect(printMatches(v('a'), 'x + 1')).toEqual(['a=x+1']);
+      expect(printMatches(bind('a'), 'x + 1')).toEqual(['a=x+1']);
     });
 
     test('a variable with a test only matches nodes that pass it', () => {
-      const number = v('n', Semantic.util.isNumber);
+      const number = bind('n', Semantic.util.isNumber);
       expect(printMatches(number, '2')).toEqual(['n=2']);
       expect(printMatches(number, 'x')).toEqual([]);
     });
@@ -62,15 +62,17 @@ describe('match', () => {
     });
 
     test('node patterns check the type and each field', () => {
-      expect(printMatches(pow(v('base'), num('1')), 'x^1')).toEqual(['base=x']);
-      expect(printMatches(pow(v('base'), num('1')), 'x^2')).toEqual([]);
-      expect(printMatches(pow(v('base'), num('1')), 'x')).toEqual([]);
+      expect(printMatches(pow(bind('base'), num('1')), 'x^1')).toEqual([
+        'base=x',
+      ]);
+      expect(printMatches(pow(bind('base'), num('1')), 'x^2')).toEqual([]);
+      expect(printMatches(pow(bind('base'), num('1')), 'x')).toEqual([]);
     });
 
     test('a field pattern can be a value to compare', () => {
-      const sub = neg(v('a'), { subtraction: true });
-      const plain = neg(v('a'), { subtraction: false });
-      const either = neg(v('a'));
+      const sub = neg(bind('a'), { subtraction: true });
+      const plain = neg(bind('a'), { subtraction: false });
+      const either = neg(bind('a'));
       const difference = parse('x - y');
       if (difference.type !== Semantic.NodeType.Add) {
         throw new Error('expected a sum');
@@ -86,20 +88,20 @@ describe('match', () => {
         node.type === Semantic.NodeType.Number;
       expect(
         printMatches(
-          mul(rest('before'), v('n', isNumber), rest('after')),
+          mul(rest('before'), bind('n', isNumber), rest('after')),
           '(2)(x)(3)',
         ),
       ).toEqual(['before=[] n=2 after=[x, 3]', 'before=[2, x] n=3 after=[]']);
     });
 
     test('a repeated variable only matches equal nodes', () => {
-      const square = mul(v('a'), v('a'));
+      const square = mul(bind('a'), bind('a'));
       expect(printMatches(square, '(x+1)(x+1)')).toEqual(['a=x+1']);
       expect(printMatches(square, '(x+1)(x+2)')).toEqual([]);
     });
 
     test('eq matches the two sides of an equation', () => {
-      expect(printMatches(eq(v('left'), v('right')), '2x = 5')).toEqual([
+      expect(printMatches(eq(bind('left'), bind('right')), '2x = 5')).toEqual([
         'left=2x right=5',
       ]);
     });
@@ -107,7 +109,7 @@ describe('match', () => {
     test('div matches the numerator and denominator', () => {
       expect(
         printMatches(
-          div(v('n'), div(v('a'), v('b'))),
+          div(bind('n'), div(bind('a'), bind('b'))),
           '\\frac{x}{\\frac{1}{y}}',
         ),
       ).toEqual(['n=x a=1 b=y']);
@@ -117,7 +119,7 @@ describe('match', () => {
   describe('rest variables', () => {
     test('match any run of arguments, shortest first', () => {
       expect(
-        printMatches(mul(rest('before'), v('x'), rest('after')), '2xy'),
+        printMatches(mul(rest('before'), bind('x'), rest('after')), '2xy'),
       ).toEqual([
         'before=[] x=2 after=[x, y]',
         'before=[2] x=x after=[y]',
@@ -126,12 +128,12 @@ describe('match', () => {
     });
 
     test('match empty runs', () => {
-      expect(printMatches(add(rest('terms'), v('last')), 'a + b')).toEqual([
+      expect(printMatches(add(rest('terms'), bind('last')), 'a + b')).toEqual([
         'terms=[a] last=b',
       ]);
-      expect(printMatches(add(v('a'), v('b'), rest('more')), 'a + b')).toEqual([
-        'a=a b=b more=[]',
-      ]);
+      expect(
+        printMatches(add(bind('a'), bind('b'), rest('more')), 'a + b'),
+      ).toEqual(['a=a b=b more=[]']);
     });
 
     test('two rest variables split the arguments every way', () => {
@@ -149,7 +151,11 @@ describe('match', () => {
     });
 
     test('nested patterns can bind inside a segment match', () => {
-      const pattern = add(rest('before'), mul(num('0'), v('x')), rest('after'));
+      const pattern = add(
+        rest('before'),
+        mul(num('0'), bind('x')),
+        rest('after'),
+      );
       expect(printMatches(pattern, 'a + 0b + c + 0d')).toEqual([
         'before=[a] x=b after=[c, 0d]',
         'before=[a, 0b, c] x=d after=[]',
@@ -157,7 +163,7 @@ describe('match', () => {
     });
 
     test("without commutativity, arguments match in the order they're in", () => {
-      expect(printMatches(add(v('x'), num('1')), '1 + x')).toEqual([]);
+      expect(printMatches(add(bind('x'), num('1')), '1 + x')).toEqual([]);
     });
 
     test('a rest variable outside an argument list throws', () => {
@@ -169,7 +175,7 @@ describe('match', () => {
 
     test('a rest variable nested in a field or argument still matches', () => {
       // A field pattern with a rest variable inside.
-      const powOfSum = pow(add(rest('terms')), v('exp'));
+      const powOfSum = pow(add(rest('terms')), bind('exp'));
       expect(printMatches(powOfSum, '(a+b)^2')).toEqual(['terms=[a, b] exp=2']);
       expect(printMatches(powOfSum, 'x^2')).toEqual([]);
       expect(printMatches(powOfSum, 'x')).toEqual([]);
@@ -201,13 +207,13 @@ describe('match', () => {
         ),
       ).toEqual([]);
       // Arguments after one with a rest variable inside.
-      const productThenTerm = add(mul(rest('factors')), v('x'));
+      const productThenTerm = add(mul(rest('factors')), bind('x'));
       expect(printMatches(productThenTerm, 'ab + c')).toEqual([
         'factors=[a, b] x=c',
       ]);
       expect(printMatches(productThenTerm, 'ab + c + d')).toEqual([]);
       expect(
-        printMatches(add(v('a'), v('b'), mul(rest('factors'))), 'a + b'),
+        printMatches(add(bind('a'), bind('b'), mul(rest('factors'))), 'a + b'),
       ).toEqual([]);
     });
 
@@ -216,28 +222,33 @@ describe('match', () => {
     });
 
     test('more argument patterns than arguments don’t match', () => {
-      expect(printMatches(add(v('a'), v('b'), v('c')), 'x + y')).toEqual([]);
+      expect(
+        printMatches(add(bind('a'), bind('b'), bind('c')), 'x + y'),
+      ).toEqual([]);
     });
 
     test('args patterns and node patterns only match nodes', () => {
       // A power has no args, and an identifier's name is a string.
       expect(
-        printMatches(node(Semantic.NodeType.Power, {}, [v('a')]), 'x^2'),
+        printMatches(node(Semantic.NodeType.Power, {}, [bind('a')]), 'x^2'),
       ).toEqual([]);
       expect(
-        printMatches(node(Semantic.NodeType.Identifier, { name: v('a') }), 'x'),
+        printMatches(
+          node(Semantic.NodeType.Identifier, { name: bind('a') }),
+          'x',
+        ),
       ).toEqual([]);
       expect(() =>
-        node(Semantic.NodeType.Add, { args: v('a') }, undefined),
+        node(Semantic.NodeType.Add, { args: bind('a') }, undefined),
       ).toThrow(TypeError);
     });
   });
 
   describe('commutative', () => {
     test('arguments match in any order', () => {
-      expect(printMatches(commutative(add(v('x'), num('1'))), '1 + y')).toEqual(
-        ['x=y'],
-      );
+      expect(
+        printMatches(commutative(add(bind('x'), num('1'))), '1 + y'),
+      ).toEqual(['x=y']);
     });
 
     test('a rest variable gets the arguments left over, in order', () => {
@@ -247,10 +258,9 @@ describe('match', () => {
     });
 
     test('every assignment of patterns to arguments is tried', () => {
-      expect(printMatches(commutative(mul(v('a'), v('b'))), '(x)(y)')).toEqual([
-        'a=x b=y',
-        'a=y b=x',
-      ]);
+      expect(
+        printMatches(commutative(mul(bind('a'), bind('b'))), '(x)(y)'),
+      ).toEqual(['a=x b=y', 'a=y b=x']);
     });
 
     test('maxAttempts counts attempts that fail partway', () => {
@@ -264,10 +274,10 @@ describe('match', () => {
       // 10 * 9 * 8 * 7 = 5,040 tests.
       const pattern = commutative(
         add(
-          v('a', counted(true)),
-          v('b', counted(true)),
-          v('c', counted(true)),
-          v('d', counted(false)),
+          bind('a', counted(true)),
+          bind('b', counted(true)),
+          bind('c', counted(true)),
+          bind('d', counted(false)),
         ),
         { maxAttempts: 100 },
       );
@@ -278,7 +288,7 @@ describe('match', () => {
 
     test('maxAttempts caps the attempts made', () => {
       const pattern = (max: number): Pattern =>
-        commutative(add(v('a'), v('b'), v('c')), { maxAttempts: max });
+        commutative(add(bind('a'), bind('b'), bind('c')), { maxAttempts: max });
       // All 3! = 6 assignments take 3 + 6 + 6 = 15 attempts.
       expect(printMatches(pattern(15), 'x + y + z')).toHaveLength(6);
       expect(printMatches(pattern(14), 'x + y + z')).toHaveLength(5);
@@ -292,21 +302,21 @@ describe('match', () => {
     });
 
     test('rejects a pattern without args or with two rest variables, and a bad cap', () => {
-      expect(() => commutative(v('a'))).toThrow(TypeError);
-      expect(() => commutative(add(v('a'), rest('r'), rest('s')))).toThrow(
+      expect(() => commutative(bind('a'))).toThrow(TypeError);
+      expect(() => commutative(add(bind('a'), rest('r'), rest('s')))).toThrow(
         TypeError,
       );
-      expect(() => commutative(add(v('a')), { maxAttempts: 0 })).toThrow(
+      expect(() => commutative(add(bind('a')), { maxAttempts: 0 })).toThrow(
         RangeError,
       );
     });
 
     test('too few or too many arguments don’t match', () => {
-      expect(printMatches(commutative(add(v('a'), v('b'))), 'x+y+z')).toEqual(
-        [],
-      );
       expect(
-        printMatches(commutative(add(v('a'), v('b'), rest('r'))), 'x'),
+        printMatches(commutative(add(bind('a'), bind('b'))), 'x+y+z'),
+      ).toEqual([]);
+      expect(
+        printMatches(commutative(add(bind('a'), bind('b'), rest('r'))), 'x'),
       ).toEqual([]);
     });
   });
@@ -320,7 +330,7 @@ describe('match', () => {
     const product = Semantic.builders.mul(factors, true);
     let seen = 0;
     for (const bindings of match(
-      mul(rest('before'), v('x'), rest('after')),
+      mul(rest('before'), bind('x'), rest('after')),
       product,
     )) {
       seen++;
@@ -331,13 +341,15 @@ describe('match', () => {
   });
 
   test('matchFirst returns the first match or undefined', () => {
-    expect(matchFirst(pow(v('b'), v('e')), parse('x^2'))?.e).toBeDefined();
-    expect(matchFirst(pow(v('b'), v('e')), parse('x'))).toBeUndefined();
+    expect(
+      matchFirst(pow(bind('b'), bind('e')), parse('x^2'))?.e,
+    ).toBeDefined();
+    expect(matchFirst(pow(bind('b'), bind('e')), parse('x'))).toBeUndefined();
   });
 
   test('bindings are typed by the pattern', () => {
     const bindings = matchFirst(
-      mul(rest('before'), pow(v('base'), v('exp')), rest('after')),
+      mul(rest('before'), pow(bind('base'), bind('exp')), rest('after')),
       parse('2x^3'),
     );
     if (!bindings) {
@@ -353,14 +365,16 @@ describe('match', () => {
 
 describe('rootTypes', () => {
   test('gives the type a pattern matches, or undefined for any type', () => {
-    expect(rootTypes(pow(v('b'), num('1')))).toEqual([Semantic.NodeType.Power]);
+    expect(rootTypes(pow(bind('b'), num('1')))).toEqual([
+      Semantic.NodeType.Power,
+    ]);
     expect(rootTypes(num('1'))).toEqual([Semantic.NodeType.Number]);
-    expect(rootTypes(v('a'))).toBeUndefined();
+    expect(rootTypes(bind('a'))).toBeUndefined();
   });
 
   test('a root with an index is indexed under Root, and matches its index', () => {
     const cubeRoot = node(Semantic.NodeType.Root, {
-      radicand: v('r'),
+      radicand: bind('r'),
       index: num('3'),
     });
     // Only the type of the pattern's root node counts, not its fields, so
@@ -387,23 +401,25 @@ describe('instantiate', () => {
 
   test('builds sums and products with the builders', () => {
     const bindings = { a: parse('x'), none: [] };
-    expect(print(instantiate(add(rest('none'), v('a')), bindings))).toEqual(
+    expect(print(instantiate(add(rest('none'), bind('a')), bindings))).toEqual(
       'x',
     );
     expect(print(instantiate(add(rest('none')), bindings))).toEqual('0');
     expect(print(instantiate(mul(rest('none')), bindings))).toEqual('1');
-    expect(print(instantiate(pow(v('a'), num('2')), bindings))).toEqual(
+    expect(print(instantiate(pow(bind('a'), num('2')), bindings))).toEqual(
       'x^{2}',
     );
-    expect(print(instantiate(neg(v('a')), bindings))).toEqual('-x');
-    expect(print(instantiate(div(num('1'), v('a')), bindings))).toEqual(
+    expect(print(instantiate(neg(bind('a')), bindings))).toEqual('-x');
+    expect(print(instantiate(div(num('1'), bind('a')), bindings))).toEqual(
       '\\frac{1}{x}',
     );
-    expect(print(instantiate(eq(v('a'), num('1')), bindings))).toEqual('x=1');
+    expect(print(instantiate(eq(bind('a'), num('1')), bindings))).toEqual(
+      'x=1',
+    );
   });
 
   test('copies literals with new ids', () => {
-    const template = add(num('0'), v('a'));
+    const template = add(num('0'), bind('a'));
     const first = instantiate(template, { a: parse('x') });
     const second = instantiate(template, { a: parse('x') });
     if (
@@ -431,7 +447,7 @@ describe('instantiate', () => {
   });
 
   test('throws for unbound variables and match-only patterns', () => {
-    expect(() => instantiate(v('a'), {})).toThrow(TypeError);
+    expect(() => instantiate(bind('a'), {})).toThrow(TypeError);
     expect(() => instantiate(rest('a'), { a: [parse('x')] })).toThrow(
       TypeError,
     );
@@ -442,7 +458,7 @@ describe('instantiate', () => {
       instantiate(node(Semantic.NodeType.Mul, { implicit: true }), {}),
     ).toThrow(TypeError);
     expect(() =>
-      instantiate(commutative(add(v('a'), v('b'))), {
+      instantiate(commutative(add(bind('a'), bind('b'))), {
         a: parse('x'),
         b: parse('y'),
       }),

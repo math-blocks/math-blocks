@@ -5,7 +5,7 @@ type Node = Semantic.types.Node;
 type NodeType = Semantic.types.Node['type'];
 
 /**
- * What a pattern's variables matched: a node for each `v` variable and a
+ * What a pattern's variables matched: a node for each `bind` variable and a
  * list of nodes for each `rest` variable.
  */
 export type Bindings = { readonly [name: string]: Node | readonly Node[] };
@@ -14,7 +14,7 @@ export type Bindings = { readonly [name: string]: Node | readonly Node[] };
 export type NoBindings = Record<never, never>;
 
 /**
- * A pattern for the semantic AST, built with `v`, `rest`, `lit`, `num`,
+ * A pattern for the semantic AST, built with `bind`, `rest`, `lit`, `num`,
  * `add`, `mul`, `div`, `pow`, `neg`, `eq` and `node`.
  *
  * `B` lists the variables the pattern binds and what each binds to, so
@@ -31,7 +31,7 @@ type PatternBody =
       /** Matches any node and binds it to `name`. */
       readonly kind: 'var';
       readonly name: string;
-      /** A test the node must pass, if any. See `v`. */
+      /** A test the node must pass, if any. See `bind`. */
       readonly test?: (node: Node) => boolean;
     }
   | {
@@ -113,17 +113,17 @@ export const DEFAULT_MAX_ATTEMPTS = 2000;
  * first. That's allowed, but matching such patterns can be slow, since
  * matching modulo associativity and commutativity is NP-complete in general.
  *
- * A variable can have a test, such as `v('zero', isZero)`, that the node
+ * A variable can have a test, such as `bind('zero', isZero)`, that the node
  * must pass. It does the same as checking the node in a rule's condition,
  * but it's checked as soon as the variable meets a node, so a pattern such
- * as `mul(rest('before'), v('zero', isZero), rest('after'))` doesn't build
+ * as `mul(rest('before'), bind('zero', isZero), rest('after'))` doesn't build
  * the bindings of every factor only for the condition to turn them down.
  *
  * @param name The name to bind the node to.
  * @param test A test the node must pass, if any.
  * @returns The pattern.
  */
-export const v = <N extends string>(
+export const bind = <N extends string>(
   name: N,
   test?: (node: Node) => boolean,
 ): Pattern<{ readonly [K in N]: Node }> =>
@@ -135,7 +135,7 @@ export const v = <N extends string>(
  * `name`. It can't be used anywhere else.
  *
  * In a pattern whose arguments match in order, a rest variable tries the
- * shortest run first, so `mul(rest('before'), v('x'), rest('after'))` matches
+ * shortest run first, so `mul(rest('before'), bind('x'), rest('after'))` matches
  * `x` at each factor from left to right.
  *
  * @param name The name to bind the arguments to.
@@ -375,7 +375,7 @@ export const commutative = <B extends Bindings>(
 
 // Binds `name` to `value`, or checks `value` against what `name` is already
 // bound to. Returns undefined if they differ.
-const bind = (
+const addBinding = (
   bindings: Bindings,
   name: string,
   value: Node | readonly Node[],
@@ -446,7 +446,7 @@ const matchOne = (
     case 'var':
       return pattern.test && !pattern.test(value)
         ? undefined
-        : bind(bindings, pattern.name, value);
+        : addBinding(bindings, pattern.name, value);
     case 'literal':
       return Semantic.util.deepEquals(pattern.node, value)
         ? bindings
@@ -650,7 +650,7 @@ function* matchInOrder(
       if (next && k < args.length && !mightMatch(next, args[k])) {
         continue;
       }
-      const bound = bind(bindings, pattern.name, args.slice(j, k));
+      const bound = addBinding(bindings, pattern.name, args.slice(j, k));
       if (bound) {
         yield* matchInOrder(patterns, i + 1, args, k, bound);
       }
@@ -693,7 +693,7 @@ function* matchUnordered(
         yield b;
         return;
       }
-      const bound = bind(
+      const bound = addBinding(
         b,
         (restPattern as { readonly name: string }).name,
         args.filter((_arg, k) => !used[k]),
@@ -731,7 +731,7 @@ function* matchUnordered(
  * commutative args finds its matches lazily, as they're asked for; any other
  * pattern matches in at most one way, which is found straight away. A pattern without variables
  * that matches yields one empty set of bindings. Different ways of matching
- * can give the same bindings, such as `add(rest('a'), v('x'), rest('b'))`
+ * can give the same bindings, such as `add(rest('a'), bind('x'), rest('b'))`
  * against a sum with the same term twice; each is yielded.
  *
  * @param pattern The pattern.
@@ -815,7 +815,7 @@ const instantiateField = (
  * it. Each literal is copied with new ids, so that nodes in different
  * results never share an id.
  *
- * @param template A pattern built with `v`, `rest`, `lit`, `num` and the
+ * @param template A pattern built with `bind`, `rest`, `lit`, `num` and the
  *   helpers for particular node types, such as `add`, `mul` and `pow`.
  * @param bindings What the template's variables are bound to.
  * @returns The node.
