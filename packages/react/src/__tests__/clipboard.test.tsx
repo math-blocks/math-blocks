@@ -178,7 +178,9 @@ describe('rowFromClipboard', () => {
   );
 
   test('reads TeX with commands the editor has no node for', () => {
-    expect(tex('\\int_0^1 f(x)\\,dx')).toBe('\\int_{0}^{1}f\\left(x\\right)dx');
+    expect(tex('\\int_0^1 f(x)\\,dx')).toBe(
+      '\\int_{0}^{1}f\\left(x\\right)\\,dx',
+    );
     expect(tex('\\text{if }x\\in\\mathbb{R}')).toBe('ifx\\in\\mathbb{R}');
   });
 

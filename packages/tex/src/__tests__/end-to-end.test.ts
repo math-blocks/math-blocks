@@ -78,6 +78,15 @@ describe('Editor.parse(Tex.parse(...))', () => {
     });
   });
 
+  describe('spacing', () => {
+    test("spaces don't change the math", () => {
+      expectParse(
+        '2x\\,+\\;y\\quad=\\qquad z~\\hspace{0.0417em}',
+        b.eq([b.add([b.mul([num('2'), x], true), y]), z]),
+      );
+    });
+  });
+
   describe('unrecognized chars', () => {
     test('throws instead of dropping them', () => {
       expect(() => parse('a?b')).toThrow("Unexpected character '?'");

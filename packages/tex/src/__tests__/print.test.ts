@@ -660,6 +660,7 @@ describe('spacing', () => {
   test.each([
     ['\u2009', 'thin space', '\\,'],
     ['\u205F', 'medium mathematical space', '\\:'],
+    ['\u2005', 'four-per-em space', '\\;'],
     ['\u2002', 'en space', '\\enspace '],
     ['\u2003', 'em space', '\\quad '],
     ['\u00A0', 'no-break space', '~'],
@@ -670,10 +671,31 @@ describe('spacing', () => {
   test.each([
     ['\u200A', 'hair space', '0.0417em'],
     ['\u2004', 'three-per-em space', '0.3333em'],
-    ['\u2005', 'four-per-em space', '0.25em'],
     ['\u2006', 'six-per-em space', '0.1667em'],
   ])('%s (%s) prints as an \\hspace of %s', (char, _name, width) => {
     expect(printChars('a', char, 'b')).toEqual(`a\\hspace{${width}}b`);
+  });
+
+  test.each([
+    ['\u200A', 'hair space'],
+    ['\u2009', 'thin space'],
+    ['\u205F', 'medium mathematical space'],
+    ['\u2004', 'three-per-em space'],
+    ['\u2005', 'four-per-em space'],
+    ['\u2002', 'en space'],
+    ['\u2003', 'em space'],
+    ['\u00A0', 'no-break space'],
+  ])('%s (%s) is parsed back from what it prints as', (char) => {
+    const tex = printChars('a', char, 'b');
+    const chars = parse(tex).children.map((child) =>
+      child.type === 'char' ? child.value : child.type,
+    );
+    expect(chars).toEqual(['a', char, 'b']);
+  });
+
+  test('a six-per-em space is parsed back as a thin space, which is as wide', () => {
+    const tex = printChars('a', '\u2006', 'b');
+    expect(parse(tex).children[1]).toMatchObject({ value: '\u2009' });
   });
 
   test('a letter after \\quad is kept apart from the command name', () => {
