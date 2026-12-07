@@ -56,11 +56,10 @@ export function expandPow(
   // a term in a sum.  `distribute` always handles a product of two sums.  If
   // that ever changes, we leave the power alone rather than return
   // (x + 1)(x + 1), which mulToPow would turn straight back into (x + 1)^2.
-  let distributeStep: DraftStep | undefined;
-  for (const step of distribute.apply(mul, { path: [] })) {
-    distributeStep = step;
-    break;
-  }
+  // Only the first step is wanted: it distributes the first sum over the
+  // second.
+  const steps = distribute.apply(mul, { path: [] })[Symbol.iterator]();
+  const distributeStep: DraftStep | undefined = steps.next().value;
   if (!distributeStep) {
     return undefined;
   }
