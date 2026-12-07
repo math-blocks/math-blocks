@@ -15,7 +15,6 @@ export const addNegToSub = rule({
   id: 'add-neg-to-sub',
   purpose: 'simplify',
   kind: StepKind.AddingInverseIsSubtraction,
-  message: 'adding the inverse is the same as subtraction',
   match: add(
     bind('first'),
     rest('before'),

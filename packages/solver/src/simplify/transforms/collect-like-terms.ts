@@ -8,7 +8,6 @@ import {
   seq,
   tryS,
   type PlainStepKind,
-  type StepMessage,
 } from '../../rewrite/combinators';
 import { bind, type Pattern } from '../../rewrite/pattern';
 import { rule, type Replacement } from '../../rewrite/rule';
@@ -30,7 +29,6 @@ import { addFractionsSteps } from './add-fractions';
  *
  * @param id The rule's id.
  * @param kind The kind of step.
- * @param message The step's debug label.
  * @param match The pattern the sum must match.
  * @param replace Works out the step's result and substeps from the sum, or
  *   returns `undefined` if there's nothing to do.
@@ -39,7 +37,6 @@ import { addFractionsSteps } from './add-fractions';
 const phase = <K extends PlainStepKind>(
   id: string,
   kind: K,
-  message: StepMessage<K>,
   match: Pattern,
   replace: (node: types.Node) => Replacement | undefined,
 ): Strategy =>
@@ -48,7 +45,6 @@ const phase = <K extends PlainStepKind>(
       id,
       purpose: 'simplify',
       kind,
-      message,
       match,
       replace: (_bindings, { node }) => replace(node),
     }),
@@ -63,49 +59,42 @@ const anyNode = bind('node');
 const reorderLikeTerms = phase(
   'reorder-like-terms',
   StepKind.ReorderLikeTerms,
-  'reorder terms so that like terms are beside each other',
   anySum,
   (node) => orderTerms(node as types.Add),
 );
 const addNumberTerms = phase(
   'add-number-terms',
   StepKind.EvaluateAddition,
-  'evaluate addition',
   anySum,
   (node) => addNumbers(node as types.Add),
 );
 const writeCoefficients = phase(
   'write-coefficients',
   StepKind.WriteCoefficients,
-  'write the coefficients',
   anySum,
   (node) => writeCoeffs(node as types.Add),
 );
 const factorVariableParts = phase(
   'factor-variable-parts',
   StepKind.FactorVariablePartOfLikeTerms,
-  'factor variable part of like terms',
   anySum,
   (node) => groupTerms(node as types.Add),
 );
 const computeNewCoefficients = phase(
   'compute-new-coefficients',
   StepKind.ComputeNewCoefficients,
-  'compute new coefficients',
   anyNode,
   (node) => evaluteCoeffs(node),
 );
 const dropZeroTermsStep = phase(
   'drop-zero-terms',
   StepKind.DropAddingZero,
-  'drop adding zero',
   anyNode,
   (node) => dropZeroTerms(node),
 );
 const simplifyTermsStep = phase(
   'simplify-terms',
   StepKind.SimplifyTerms,
-  'simplify terms',
   anyNode,
   (node) => simplifyTerms(node),
 );
@@ -137,7 +126,6 @@ const collectLikeTermsStrategy: Strategy = guard(
   hasLikeTerms,
   named(
     StepKind.CollectLikeTerms,
-    'collect like terms',
     seq(
       tryS(reorderLikeTerms),
       tryS(addNumberTerms),
@@ -546,18 +534,15 @@ const evaluteCoeffs = (node: types.Node): Replacement | undefined => {
         sum.type === NodeType.Mul
           ? {
               kind: StepKind.EvaluateMultiplication,
-              message: 'evaluate multiplication',
               ...common,
             }
           : sum.type === NodeType.Div
             ? {
                 kind: StepKind.EvaluateDivision,
-                message: 'evaluate division',
                 ...common,
               }
             : {
                 kind: StepKind.EvaluateAddition,
-                message: 'evaluate addition',
                 ...common,
               },
       ]);

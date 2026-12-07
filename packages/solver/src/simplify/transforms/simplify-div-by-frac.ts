@@ -25,7 +25,6 @@ export const simplifyDivByFrac = rule({
   id: 'simplify-div-by-frac',
   purpose: 'simplify',
   kind: StepKind.DividingByFractionIsMultiplyingByReciprocal,
-  message: 'dividing by a fraction is the same as multiplyin by the reciprocal',
   match: div(bind('numerator'), bind('denominator')),
   replace: ({ numerator, denominator }) => {
     const reciprocal = getReciprocal(denominator);

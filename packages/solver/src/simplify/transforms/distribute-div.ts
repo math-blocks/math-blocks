@@ -12,7 +12,6 @@ export const distributeDiv = rule({
   id: 'distribute-div',
   purpose: 'expand',
   kind: StepKind.DistributeDivision,
-  message: 'distribute division',
   match: div(add(rest('terms')), bind('denominator')),
   replace: ({ terms, denominator }) => {
     // Each term gets its own copy of the denominator, so that no two nodes in

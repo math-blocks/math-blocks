@@ -95,7 +95,6 @@ export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
 
   return {
     kind: StepKind.ReduceFraction,
-    message: 'reduce fraction',
     before: node,
     after,
     substeps: [],

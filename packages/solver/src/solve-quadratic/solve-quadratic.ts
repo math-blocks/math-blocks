@@ -49,7 +49,6 @@ export function solveQuadratic(
   const seq = builders.sequence(relations);
   const splitStep: DraftStep = {
     kind: StepKind.SplitFactoredEquation,
-    message: 'split factored equation',
     before: builders.eq([factoredLeft, zero]),
     after: seq,
     substeps: [],
@@ -80,7 +79,6 @@ export function solveQuadratic(
 
   return {
     kind: StepKind.SolveQuadratic,
-    message: 'solve quadratic',
     before,
     after,
     substeps: substeps,

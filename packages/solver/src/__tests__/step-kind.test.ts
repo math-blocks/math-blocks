@@ -143,7 +143,7 @@ describe('StepKind', () => {
     }
   });
 
-  test('message is still set (deprecated) and matches the kind', () => {
+  test('steps have no message: callers word them from the kind', () => {
     const solution = solved(
       solveProblem({
         type: 'SolveLinearRelation',
@@ -153,6 +153,6 @@ describe('StepKind', () => {
     );
     const step = solution.steps[0];
     expect(step?.kind).toEqual(StepKind.SolveForVariable);
-    expect(step?.message).toEqual('solve for variable');
+    expect(step).not.toHaveProperty('message');
   });
 });
