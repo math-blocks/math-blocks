@@ -30,13 +30,13 @@ export type CheckStepResult =
   | ({
       /** The solver couldn't solve one of the steps, so we can't tell. */
       readonly status: 'unknown';
-    } & UnknownReason);
+    } & UnsolvedReason);
 
 /**
  * Why `checkStep` couldn't tell whether a step is valid. These are codes for
  * the app to word (and translate) itself, not text to show.
  */
-export type UnknownReason =
+export type UnsolvedReason =
   | {
       /**
        * The solver ran out of its budget. `limit` says which one, but a
@@ -63,7 +63,7 @@ type Solved =
       readonly kind: 'expression' | 'relation';
       readonly answer: Semantic.types.Node;
     }
-  | ({ readonly kind: 'unsolved' } & UnknownReason);
+  | ({ readonly kind: 'unsolved' } & UnsolvedReason);
 
 const RELATION_TYPES: readonly string[] = [
   NodeType.Equals,
