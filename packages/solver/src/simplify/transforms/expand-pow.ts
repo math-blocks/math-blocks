@@ -58,8 +58,8 @@ export function expandPow(
   // (x + 1)(x + 1), which mulToPow would turn straight back into (x + 1)^2.
   // Only the first step is wanted: it distributes the first sum over the
   // second.
-  const steps = distribute.apply(mul, { path: [] })[Symbol.iterator]();
-  const distributeStep: DraftStep | undefined = steps.next().value;
+  const first = distribute.apply(mul, { path: [] })[Symbol.iterator]().next();
+  const distributeStep = first.done ? undefined : first.value;
   if (!distributeStep) {
     return undefined;
   }
