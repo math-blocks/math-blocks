@@ -224,3 +224,37 @@ subterm.
 
 `derivationsOf(trace)` in `trace.ts` lazily lists every complete derivation of
 a trace. `named` uses it to find the derivations it groups.
+
+## Patterns
+
+`pattern.ts` matches patterns against the semantic AST, so rules can say
+what they rewrite declaratively instead of checking node types by hand:
+
+- `bind('a')` matches any node and binds it to `a`. Using the same name twice
+  makes the pattern non-linear: the second occurrence only matches a node
+  equal to the first.
+- `rest('terms')` matches any run of arguments, including none, in an n-ary
+  node such as `Add` or `Mul`, and binds them as a list.
+- `lit(node)` and `num('1')` match equal nodes (ids and locations are
+  ignored).
+- `add`, `mul`, `div`, `pow`, `neg` and `eq` match nodes of those types, and
+  `node(type, fields, args)` matches any other type.
+
+`match(pattern, node)` gives the bindings of every match, so a rule can offer
+one step per match. A pattern with a `rest` or commutative args finds them
+lazily; any other pattern matches in at most one way, which is found without
+a generator. Arguments match in the order they appear, so steps keep the student's order of terms.
+`commutative(pattern)` lets a pattern match its arguments in any order. That
+can take a long time (matching modulo associativity and commutativity is
+NP-complete in general, and so is matching non-linear patterns), so it makes
+at most `maxAttempts` attempts. An attempt is one argument pattern tried at
+one argument, and attempts in assignments that fail partway count too.
+
+The bindings are typed: `match(mul(rest('before'), bind('z')), node)` yields
+`{ before: readonly Node[]; z: Node }`. A pattern built from the helpers can
+also be used as a template: `instantiate(template, bindings)` builds the node
+it describes, splicing in each `rest`'s nodes.
+
+`rootTypes(pattern)` gives the node types a pattern can match, and
+`indexByNodeType` in `rule-index.ts` groups rules by those types, so that
+`simplify` only tries the rules that can match a node's type at that node.

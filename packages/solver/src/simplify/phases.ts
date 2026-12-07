@@ -2,6 +2,7 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { choice, guard } from '../rewrite/combinators';
 import { fail, firstDerivationOf, fromRule } from '../rewrite/trace';
+import { indexByNodeType } from '../rewrite/rule-index';
 import { innermost } from '../rewrite/traversals';
 import type { Branch, Context, Strategy } from '../rewrite/types';
 import { StepKind, type DraftStep } from '../types';
@@ -520,16 +521,14 @@ export const phasedRules = (
           : guardedRule(rule),
     })),
   );
+  const rulesFor = indexByNodeType(rules, ({ rule }) => rule.matches);
   const byType = new Map<string, Strategy>();
-  for (const type of new Set(rules.flatMap(({ rule }) => rule.matches))) {
-    byType.set(
-      type,
-      choice(
-        ...rules
-          .filter(({ rule }) => rule.matches.includes(type))
-          .map(({ strategy }) => strategy),
-      ),
-    );
+  for (const { rule } of rules) {
+    for (const type of rule.matches) {
+      if (!byType.has(type)) {
+        byType.set(type, choice(...rulesFor(type).map((r) => r.strategy)));
+      }
+    }
   }
   return (node, context) => byType.get(node.type)?.(node, context) ?? fail();
 };
