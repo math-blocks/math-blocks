@@ -9,7 +9,6 @@ import { inputsFromTests } from '../../testing/corpus';
 import { randomExpression, seeds } from '../../testing/random';
 
 import { simplify } from '../simplify';
-import { evalMul, evalAdd, evalDiv } from '../transforms/eval';
 import { collectLikeTerms } from '../transforms/collect-like-terms';
 import { distribute } from '../transforms/distribute';
 import { expandPow } from '../transforms/expand-pow';
@@ -48,11 +47,11 @@ const transforms: readonly (readonly [
   ['distribute-div', distributeDiv, '\\frac{a+b}{c}'],
   ['collect-like-terms', collectLikeTerms, '3x + 4x'],
   ['drop-parens', undefined, '(x + 1) + 4'],
-  ['eval-mul', evalMul, '(3)(3)'],
-  ['eval-add', evalAdd, '1 + 4'],
+  ['eval-mul', undefined, '(3)(3)'],
+  ['eval-add', undefined, '1 + 4'],
   ['reduce-fraction', reduceFraction, '\\frac{4}{6}'],
   ['mul-fraction', undefined, '\\frac{1}{2} * \\frac{x}{3}'],
-  ['eval-div', evalDiv, '\\frac{6}{2}'],
+  ['eval-div', undefined, '\\frac{6}{2}'],
   ['mul-to-pow', mulToPow, '(x)(x)'],
   ['multiply-powers', undefined, 'x^2x^3'],
   ['divide-powers', undefined, '\\frac{x^5}{x^3}'],
@@ -71,6 +70,9 @@ const ruleAfters: { readonly [id: string]: string } = {
   'divide-powers': 'x^{5-3}',
   'remove-pow-one': 'x',
   'add-neg-to-sub': 'x-1',
+  'eval-mul': '9',
+  'eval-add': '5',
+  'eval-div': '3',
 };
 
 const ruleFor = (id: string): Rule => {
