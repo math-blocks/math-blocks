@@ -27,10 +27,35 @@ export type CheckStepResult =
       readonly prevAnswer: Semantic.types.Node;
       readonly nextAnswer: Semantic.types.Node;
     }
-  | {
+  | ({
       /** The solver couldn't solve one of the steps, so we can't tell. */
       readonly status: 'unknown';
-      readonly reason: string;
+    } & UnsolvedReason);
+
+/**
+ * Why `checkStep` couldn't tell whether a step is valid. These are codes for
+ * the app to word (and translate) itself, not text to show.
+ */
+export type UnsolvedReason =
+  | {
+      /**
+       * The solver ran out of its budget. `limit` says which one, but a
+       * student can't act on it, so an app will usually show one message
+       * for all of them, such as "This is too complicated to check".
+       */
+      readonly reason: 'gave-up';
+      readonly limit: Solver.GaveUpReason;
+    }
+  | {
+      /**
+       * - 'not-one-variable': a step is an equation or inequality, but the
+       *   two steps don't share exactly one variable, such as `x + y = 5`,
+       *   or `x + 1 = 3` followed by `y + 1 = 3`.
+       * - 'unsolved-relation': the solver can't solve the equation or
+       *   inequality, such as a cubic, a quadratic inequality, or one with
+       *   the variable in an exponent or a denominator.
+       */
+      readonly reason: 'not-one-variable' | 'unsolved-relation';
     };
 
 type Solved =
@@ -38,7 +63,7 @@ type Solved =
       readonly kind: 'expression' | 'relation';
       readonly answer: Semantic.types.Node;
     }
-  | { readonly kind: 'unsolved'; readonly reason: string };
+  | ({ readonly kind: 'unsolved' } & UnsolvedReason);
 
 const RELATION_TYPES: readonly string[] = [
   NodeType.Equals,
@@ -283,23 +308,6 @@ const polynomialDegree = (
   return termDegree(node);
 };
 
-/**
- * @param gaveUp What the solver returned when it ran out of budget.
- * @returns Why the step can't be checked, for an `unknown` result.
- */
-const gaveUpReason = (gaveUp: Solver.GaveUp): string => {
-  switch (gaveUp.reason) {
-    case 'steps':
-      return 'the solver gave up: the problem needs too many steps';
-    case 'size':
-      return 'the solver gave up: the problem needs too many nodes';
-    case 'depth':
-      return 'the solver gave up: the problem is nested too deeply';
-    case 'time':
-      return 'the solver gave up: it took too long';
-  }
-};
-
 const solveRelation = (
   relation: Semantic.types.NumericRelation,
   variable: Semantic.types.Identifier,
@@ -376,18 +384,15 @@ const solve = (
 ): Solved => {
   if (isNumericRelation(node)) {
     if (!variable) {
-      return {
-        kind: 'unsolved',
-        reason: 'relations must contain exactly one variable',
-      };
+      return { kind: 'unsolved', reason: 'not-one-variable' };
     }
     const answer = solveRelation(node, variable);
     if (Solver.isGaveUp(answer)) {
-      return { kind: 'unsolved', reason: gaveUpReason(answer) };
+      return { kind: 'unsolved', reason: 'gave-up', limit: answer.reason };
     }
     return answer
       ? { kind: 'relation', answer }
-      : { kind: 'unsolved', reason: "the solver couldn't solve the relation" };
+      : { kind: 'unsolved', reason: 'unsolved-relation' };
   }
 
   // `simplify` returns nothing when there's nothing left to simplify, in
@@ -397,7 +402,7 @@ const solve = (
     expression: node,
   });
   if (Solver.isGaveUp(solution)) {
-    return { kind: 'unsolved', reason: gaveUpReason(solution) };
+    return { kind: 'unsolved', reason: 'gave-up', limit: solution.reason };
   }
   return { kind: 'expression', answer: solution ? solution.answer : node };
 };
@@ -597,11 +602,13 @@ export const checkStep = (
 
   const prevSolved = solve(prev, variable);
   if (prevSolved.kind === 'unsolved') {
-    return { status: 'unknown', reason: prevSolved.reason };
+    const { kind: _, ...reason } = prevSolved;
+    return { status: 'unknown', ...reason };
   }
   const nextSolved = solve(next, variable);
   if (nextSolved.kind === 'unsolved') {
-    return { status: 'unknown', reason: nextSolved.reason };
+    const { kind: _, ...reason } = nextSolved;
+    return { status: 'unknown', ...reason };
   }
 
   // If either answer isn't numeric, compare how they're written instead.
