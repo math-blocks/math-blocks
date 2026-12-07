@@ -6,7 +6,6 @@ import { builders, types, util } from '@math-blocks/semantic';
 import { cloneNode } from '../node-utils';
 import { StepKind, DraftStep, NumberOfSolutions, NodeLink } from '../types';
 
-import { hasActiveBudget, isGaveUp, withBudget } from '../rewrite/budget';
 import { identity, named, seq, tryS } from '../rewrite/combinators';
 import { fail as failTrace, fromRule, run } from '../rewrite/trace';
 import type { Strategy } from '../rewrite/types';
@@ -54,9 +53,9 @@ export function solveLinear(
     };
   }
 
-  const derivation = runWithinBudget(() =>
-    run(solveLinearStrategy(ident), node),
-  );
+  // Steps count against the active budget, if there is one, as `simplify`'s
+  // do. Without one nothing is counted, as before the rewrite engine.
+  const derivation = run(solveLinearStrategy(ident), node);
   if (!derivation) {
     return;
   }
@@ -94,25 +93,6 @@ export function solveLinear(
   // Otherwise callers would get an answer such as `-x > 2` that looks solved.
   return;
 }
-
-/**
- * Runs `f` within the active budget, or within a budget of its own with the
- * default limits if there's none, as `simplify` does.
- *
- * @param f The work to do.
- * @returns What `f` returns.
- * @throws If there's no active budget and `f` runs out of the one it gets.
- */
-const runWithinBudget = <T>(f: () => T): T => {
-  if (hasActiveBudget()) {
-    return f();
-  }
-  const result = withBudget(undefined, f);
-  if (isGaveUp(result)) {
-    throw new Error(`solveLinear gave up: it ran out of ${result.reason}`);
-  }
-  return result;
-};
 
 /**
  * Whether a term of `side` contains `ident`.
@@ -157,7 +137,8 @@ const fromNode =
 
 /**
  * Moves each term in `terms` from one side to the other, simplifying both
- * sides after each move. Fails if a move leaves nothing to simplify.
+ * sides after each move. Fails if a move leaves nothing to simplify. The
+ * move itself can't fail: `moveTerm` always returns a step.
  */
 const moveEach = (
   terms: readonly types.Node[],
@@ -367,16 +348,13 @@ const moveTerm = (
   // This is the identifier we don't want to move
   // TODO: change this so that we pass the term we want to move
   termToMove: types.Node,
-): DraftStep<types.NumericRelation> | undefined => {
+): DraftStep<types.NumericRelation> => {
   if (dir === 'left') {
     const reversedNode = builders.numRel(
       [node.args[1], node.args[0]],
       node.type,
     );
     const reversedStep = moveTerm(reversedNode, 'right', termToMove);
-    if (!reversedStep) {
-      return;
-    }
     const rel = reversedStep.after;
     return {
       ...reversedStep,

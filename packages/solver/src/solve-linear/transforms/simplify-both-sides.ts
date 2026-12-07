@@ -1,7 +1,7 @@
 import type * as Semantic from '@math-blocks/semantic';
 
 import { seq, tryS } from '../../rewrite/combinators';
-import { derivationsOf } from '../../rewrite/trace';
+import { firstDerivationOf } from '../../rewrite/trace';
 import { atArg } from '../../rewrite/traversals';
 import type { Branch, Strategy } from '../../rewrite/types';
 import { getSimplifyStrategy } from '../../simplify/simplify';
@@ -41,7 +41,8 @@ const relabel = (
  *   step.
  *
  * Fails if neither side changed. `left` and `right` each take at most one
- * step, such as a step from `named`.
+ * step, such as a step from `named`. Only their first derivation is used, so
+ * a later strategy that fails doesn't make them run again to try another.
  *
  * @param both The kind and message of a step that changed both sides.
  * @param left The strategy for the left side.
@@ -55,10 +56,11 @@ export const onBothSides = (
 ): Strategy =>
   function* (node, context): Generator<Branch> {
     const sides = seq(tryS(atArg(0, left)), tryS(atArg(1, right)));
-    for (const { steps, node: after } of derivationsOf(sides(node, context))) {
-      if (steps.length === 0) {
-        continue;
-      }
+    const derivation = firstDerivationOf(sides(node, context));
+    // The first derivation applies each side's strategy where it can, so if
+    // it has no steps, neither side changed.
+    if (derivation && derivation.steps.length > 0) {
+      const { steps, node: after } = derivation;
       // `links` is left out, so `finishStep` composes them from the
       // substeps.
       const step = (
@@ -76,13 +78,18 @@ export const onBothSides = (
     }
   };
 
+// Built on first use, like `getSimplifyStrategy`'s own strategy, because
+// simplify.ts and the simplify rules import each other, so the rules may not
+// be defined yet when this module loads.
+let simplifyBothSidesStrategy: Strategy | undefined;
+
 /**
  * Simplifies each side of a relation, as a step of kind `SimplifyBothSides`
  * with a step for each side, or a step for the one side that changed. Fails
  * if neither side can be simplified.
  */
-export const simplifyBothSides: Strategy = (node, context) =>
-  onBothSides(
+export const simplifyBothSides: Strategy = (node, context) => {
+  simplifyBothSidesStrategy ??= onBothSides(
     { kind: StepKind.SimplifyBothSides, message: 'simplify both sides' },
     relabel(
       StepKind.SimplifyLeftHandSide,
@@ -94,7 +101,9 @@ export const simplifyBothSides: Strategy = (node, context) =>
       'simplify the right hand side',
       getSimplifyStrategy(),
     ),
-  )(node, context);
+  );
+  return simplifyBothSidesStrategy(node, context);
+};
 
 /**
  * `simplifyBothSides` for a single relation, outside a strategy.
