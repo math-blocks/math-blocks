@@ -9,6 +9,7 @@ import { applyStep } from './apply';
 import { getValueIds, getValues, groupLinks } from './links';
 import { getNodes } from './node-utils';
 import { isGaveUp, type GaveUp } from './rewrite/budget';
+import type { Rule } from './rewrite/types';
 import type { DraftStep, Step } from './types';
 
 export const print = (node: types.Node): string => {
@@ -148,4 +149,24 @@ export const solved = <T>(result: T | GaveUp | void): T => {
     );
   }
   return result;
+};
+
+/**
+ * The first step `rule` yields at `node`, the step `simplify` would take
+ * with it there.
+ *
+ * @param rule The rule to apply.
+ * @param node The node to apply it to.
+ * @param path The node's ancestors, root first.
+ * @returns The step, or `undefined` if the rule doesn't apply.
+ */
+export const applyRule = (
+  rule: Rule,
+  node: types.Node,
+  path: readonly types.Node[] = [],
+): DraftStep | undefined => {
+  for (const step of rule.apply(node, { path })) {
+    return step;
+  }
+  return undefined;
 };

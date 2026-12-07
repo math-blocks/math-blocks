@@ -1,6 +1,8 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type DraftStep } from '../../types';
+import { div, v } from '../../rewrite/pattern';
+import { rule } from '../../rewrite/rule';
+import { StepKind } from '../../types';
 
 const getReciprocal = (
   node: Semantic.types.Node,
@@ -15,26 +17,20 @@ const getReciprocal = (
   }
 };
 
-export function simplifyDivByFrac(node: Semantic.types.Node): DraftStep | void {
-  if (node.type !== Semantic.NodeType.Div) {
-    return undefined;
-  }
-
-  const [num, den] = node.args;
-  const reciprocal = getReciprocal(den);
-
-  if (!reciprocal) {
-    return undefined;
-  }
-
-  const after = Semantic.builders.mul([num, reciprocal], true /* implicit */);
-
-  return {
-    kind: StepKind.DividingByFractionIsMultiplyingByReciprocal,
-    message:
-      'dividing by a fraction is the same as multiplyin by the reciprocal',
-    before: node,
-    after,
-    substeps: [],
-  };
-}
+/**
+ * `\frac{a}{\frac{b}{c}} -> a(\frac{c}{b})`, also when the denominator is
+ * a negated fraction.
+ */
+export const simplifyDivByFrac = rule({
+  id: 'simplify-div-by-frac',
+  purpose: 'simplify',
+  kind: StepKind.DividingByFractionIsMultiplyingByReciprocal,
+  message: 'dividing by a fraction is the same as multiplyin by the reciprocal',
+  match: div(v('numerator'), v('denominator')),
+  replace: ({ numerator, denominator }) => {
+    const reciprocal = getReciprocal(denominator);
+    return reciprocal
+      ? Semantic.builders.mul([numerator, reciprocal], true /* implicit */)
+      : undefined;
+  },
+});

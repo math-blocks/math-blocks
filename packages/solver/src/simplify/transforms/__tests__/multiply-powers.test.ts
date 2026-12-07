@@ -1,4 +1,4 @@
-import { parse, print } from '../../../test-util';
+import { applyRule, parse, print } from '../../../test-util';
 
 import { multiplyPowers } from '../multiply-powers';
 
@@ -15,7 +15,7 @@ describe('multiplyPowers', () => {
     ${'x^2 * y^n * x^3 * y^m'} | ${'x^{2+3}*y^{n+m}'}
     ${'(x + 1)^2 * (1 + x)^3'} | ${'(x+1)^{2+3}'}
   `('multiplyPowers($input) -> $output', ({ input, output }) => {
-    const result = multiplyPowers(parse(input));
+    const result = applyRule(multiplyPowers, parse(input));
 
     if (!result) {
       throw new Error('no result');

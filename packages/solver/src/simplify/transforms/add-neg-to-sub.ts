@@ -1,28 +1,35 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type DraftStep } from '../../types';
+import { add, neg, rest, v } from '../../rewrite/pattern';
+import { rule } from '../../rewrite/rule';
+import { StepKind } from '../../types';
 
 const { NodeType } = Semantic;
 
-export function addNegToSub(node: Semantic.types.Node): DraftStep | void {
-  const terms = Semantic.util.getTerms(node);
-  let changed = false;
-  const newTerms = terms.map((term, index) => {
-    if (index > 0 && term.type === NodeType.Neg && !term.subtraction) {
-      changed = true;
-      return Semantic.builders.neg(term.arg, true);
-    } else {
-      return term;
-    }
-  });
-  if (!changed) {
-    return undefined;
-  }
-  return {
-    kind: StepKind.AddingInverseIsSubtraction,
-    message: 'adding the inverse is the same as subtraction',
-    before: node,
-    after: Semantic.builders.add(newTerms),
-    substeps: [],
-  };
-}
+/**
+ * `a + -b + -c -> a - b - c`
+ *
+ * It rewrites every added negation after the first term in one step.
+ */
+export const addNegToSub = rule({
+  id: 'add-neg-to-sub',
+  purpose: 'simplify',
+  kind: StepKind.AddingInverseIsSubtraction,
+  message: 'adding the inverse is the same as subtraction',
+  match: add(
+    v('first'),
+    rest('before'),
+    neg(v('arg'), { subtraction: false }),
+    rest('after'),
+  ),
+  replace: (_bindings, { node }) =>
+    Semantic.builders.add(
+      Semantic.util
+        .getTerms(node)
+        .map((term, index) =>
+          index > 0 && term.type === NodeType.Neg && !term.subtraction
+            ? Semantic.builders.neg(term.arg, true)
+            : term,
+        ),
+    ),
+});

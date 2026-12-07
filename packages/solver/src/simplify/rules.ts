@@ -1,5 +1,6 @@
 import { NodeType } from '@math-blocks/semantic';
 
+import type { PatternRule } from '../rewrite/rule';
 import type { Rule, RulePurpose } from '../rewrite/types';
 import type { Transform } from '../types';
 
@@ -113,18 +114,40 @@ const fromTransform = (
   },
 });
 
-export const dropAddIdentityRule = fromTransform(
+/**
+ * Adds what `simplify` needs to know to a rule made with `rule()`.
+ *
+ * @param id The rule's id, which must be the one `rule` was given.
+ * @param group Which group the rule belongs to.  See `SimplifyGroup`.
+ * @param patternRule The rule.
+ * @returns The rule, with its group, and the node types its pattern
+ *   matches as `matches`.
+ * @throws If `patternRule` has a different id, or its pattern can match a
+ *   node of any type, which `phasedRules` can't index.
+ */
+const fromPatternRule = (
+  id: SimplifyRuleId,
+  group: SimplifyGroup,
+  patternRule: PatternRule,
+): SimplifyRule => {
+  const { matches } = patternRule;
+  if (patternRule.id !== id) {
+    throw new Error(`expected the rule '${id}', got '${patternRule.id}'`);
+  }
+  if (!matches) {
+    throw new Error(`'${id}' can match any node, so it can't be indexed`);
+  }
+  return { ...patternRule, id, group, matches };
+};
+
+export const dropAddIdentityRule = fromPatternRule(
   'drop-add-identity',
-  'simplify',
   'tidy',
-  [NodeType.Add],
   dropAddIdentity,
 );
-export const simplifyDivByFracRule = fromTransform(
+export const simplifyDivByFracRule = fromPatternRule(
   'simplify-div-by-frac',
-  'simplify',
   'expand',
-  [NodeType.Div],
   simplifyDivByFrac,
 );
 export const simplifyMulRule = fromTransform(
@@ -134,11 +157,9 @@ export const simplifyMulRule = fromTransform(
   [NodeType.Mul],
   simplifyMul,
 );
-export const mulByZeroIsZeroRule = fromTransform(
+export const mulByZeroIsZeroRule = fromPatternRule(
   'mul-by-zero-is-zero',
-  'simplify',
   'evaluate',
-  [NodeType.Mul],
   mulByZeroIsZero,
 );
 export const expandPowRule = fromTransform(
@@ -171,11 +192,9 @@ export const collectLikeTermsRule = fromTransform(
   [NodeType.Add],
   collectLikeTerms,
 );
-export const dropParensRule = fromTransform(
+export const dropParensRule = fromPatternRule(
   'drop-parens',
-  'simplify',
   'cosmetic',
-  [NodeType.Add],
   dropParens,
 );
 export const evalMulRule = fromTransform(
@@ -199,11 +218,9 @@ export const reduceFractionRule = fromTransform(
   [NodeType.Div],
   reduceFraction,
 );
-export const mulFractionRule = fromTransform(
+export const mulFractionRule = fromPatternRule(
   'mul-fraction',
-  'simplify',
   'evaluate',
-  [NodeType.Mul],
   mulFraction,
 );
 export const evalDivRule = fromTransform(
@@ -220,32 +237,24 @@ export const mulToPowRule = fromTransform(
   [NodeType.Mul],
   mulToPow,
 );
-export const multiplyPowersRule = fromTransform(
+export const multiplyPowersRule = fromPatternRule(
   'multiply-powers',
-  'simplify',
   'evaluate',
-  [NodeType.Mul],
   multiplyPowers,
 );
-export const dividePowersRule = fromTransform(
+export const dividePowersRule = fromPatternRule(
   'divide-powers',
-  'simplify',
   'evaluate',
-  [NodeType.Div],
   dividePowers,
 );
-export const removePowOneRule = fromTransform(
+export const removePowOneRule = fromPatternRule(
   'remove-pow-one',
-  'simplify',
   'tidy',
-  [NodeType.Power],
   removePowOne,
 );
-export const addNegToSubRule = fromTransform(
+export const addNegToSubRule = fromPatternRule(
   'add-neg-to-sub',
-  'simplify',
   'cosmetic',
-  [NodeType.Add],
   addNegToSub,
 );
 

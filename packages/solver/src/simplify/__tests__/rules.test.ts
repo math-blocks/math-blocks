@@ -9,23 +9,14 @@ import { inputsFromTests } from '../../testing/corpus';
 import { randomExpression, seeds } from '../../testing/random';
 
 import { simplify } from '../simplify';
-import { addNegToSub } from '../transforms/add-neg-to-sub';
-import { dropParens } from '../transforms/drop-parens';
-import { dropAddIdentity } from '../transforms/drop-add-identity';
 import { evalMul, evalAdd, evalDiv } from '../transforms/eval';
 import { collectLikeTerms } from '../transforms/collect-like-terms';
 import { distribute } from '../transforms/distribute';
 import { expandPow } from '../transforms/expand-pow';
 import { distributeDiv } from '../transforms/distribute-div';
 import { reduceFraction } from '../transforms/reduce-fraction';
-import { mulFraction } from '../transforms/mul-fraction';
 import { simplifyMul } from '../transforms/simplify-mul';
-import { mulByZeroIsZero } from '../transforms/mul-by-zero-is-zero';
-import { simplifyDivByFrac } from '../transforms/simplify-div-by-frac';
-import { removePowOne } from '../transforms/remove-pow-one';
 import { mulToPow } from '../transforms/mul-to-pow';
-import { multiplyPowers } from '../transforms/multiply-powers';
-import { dividePowers } from '../transforms/divide-powers';
 
 import {
   SIMPLIFY_GROUPS,
@@ -38,29 +29,34 @@ import {
 
 type Node = Semantic.types.Node;
 
-// Every transform `simplify()` uses, with the id of its rule and an input it
+// Every rule `simplify()` uses, with the transform it wraps and an input it
 // rewrites. The tests below check that each rule wraps the transform next to
-// it, and that this table and `simplifyRules` list the same rules.
-const transforms: readonly (readonly [string, Transform, string])[] = [
-  ['drop-add-identity', dropAddIdentity, 'x + 0'],
-  ['simplify-div-by-frac', simplifyDivByFrac, '\\frac{a}{\\frac{b}{c}}'],
+// it, and that this table and `simplifyRules` list the same rules. Rules made
+// with `rule()` have no transform (`undefined`).
+const transforms: readonly (readonly [
+  string,
+  Transform | undefined,
+  string,
+])[] = [
+  ['drop-add-identity', undefined, 'x + 0'],
+  ['simplify-div-by-frac', undefined, '\\frac{a}{\\frac{b}{c}}'],
   ['simplify-mul', simplifyMul, '1x'],
-  ['mul-by-zero-is-zero', mulByZeroIsZero, '0x'],
+  ['mul-by-zero-is-zero', undefined, '0x'],
   ['expand-pow', expandPow, '(x + 1)^2'],
   ['distribute', distribute, '3(x + 1)'],
   ['distribute-div', distributeDiv, '\\frac{a+b}{c}'],
   ['collect-like-terms', collectLikeTerms, '3x + 4x'],
-  ['drop-parens', dropParens, '(x + 1) + 4'],
+  ['drop-parens', undefined, '(x + 1) + 4'],
   ['eval-mul', evalMul, '(3)(3)'],
   ['eval-add', evalAdd, '1 + 4'],
   ['reduce-fraction', reduceFraction, '\\frac{4}{6}'],
-  ['mul-fraction', mulFraction, '\\frac{1}{2} * \\frac{x}{3}'],
+  ['mul-fraction', undefined, '\\frac{1}{2} * \\frac{x}{3}'],
   ['eval-div', evalDiv, '\\frac{6}{2}'],
   ['mul-to-pow', mulToPow, '(x)(x)'],
-  ['multiply-powers', multiplyPowers, 'x^2x^3'],
-  ['divide-powers', dividePowers, '\\frac{x^5}{x^3}'],
-  ['remove-pow-one', removePowOne, 'x^1'],
-  ['add-neg-to-sub', addNegToSub, 'x + -1'],
+  ['multiply-powers', undefined, 'x^2x^3'],
+  ['divide-powers', undefined, '\\frac{x^5}{x^3}'],
+  ['remove-pow-one', undefined, 'x^1'],
+  ['add-neg-to-sub', undefined, 'x + -1'],
 ];
 
 const ruleFor = (id: string): Rule => {
@@ -168,14 +164,20 @@ describe('groups', () => {
 
 describe('each rule', () => {
   test.each(transforms)(
-    '%s yields exactly the step its transform returns',
+    '%s yields exactly the step its transform returns, if it has one',
     (id, transform, input) => {
       const node = parse(input);
       const context = rootContext();
 
-      const expected = transform(node, context.path, simplify);
-
       const steps = stepsOf(ruleFor(id), node, context);
+      if (!transform) {
+        // A rule made with `rule()`: check it rewrites the input.
+        expect(steps.length).toBeGreaterThan(0);
+        expect(steps[0].before).toBe(node);
+        return;
+      }
+
+      const expected = transform(node, context.path, simplify);
 
       // Make sure the input exercises the transform.
       if (!expected) {
@@ -204,7 +206,7 @@ describe('each rule', () => {
       const node = parse('x');
       const context = rootContext();
 
-      expect(transform(node, context.path, simplify)).toBeUndefined();
+      expect(transform?.(node, context.path, simplify)).toBeUndefined();
       expect(stepsOf(ruleFor(id), node, context)).toEqual([]);
     },
   );

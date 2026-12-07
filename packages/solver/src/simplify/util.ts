@@ -123,3 +123,12 @@ export const simplifyMul = (
 
   return after;
 };
+
+/**
+ * @param node A node.
+ * @returns Whether `node` is zero, written as `0` or as a negation of zero
+ *   such as `-0` or `--0`.
+ */
+export const isZero = (node: Semantic.types.Node): boolean =>
+  (node.type === Semantic.NodeType.Number && node.value === '0') ||
+  (node.type === Semantic.NodeType.Neg && isZero(node.arg));

@@ -2,7 +2,7 @@ import { getId } from '@math-blocks/core';
 import * as Semantic from '@math-blocks/semantic';
 
 type Node = Semantic.types.Node;
-type NodeType = Semantic.types.Node['type'];
+type NodeType = Semantic.NodeType;
 
 /**
  * What a pattern's variables matched: a node for each `v` variable and a
@@ -600,7 +600,8 @@ export const rootTypes = (
     case 'rest':
       return undefined;
     case 'literal':
-      return [pattern.node.type];
+      // Every node's `type` is one of the `NodeType` values.
+      return [pattern.node.type as NodeType];
     case 'node':
       return [pattern.type];
   }
