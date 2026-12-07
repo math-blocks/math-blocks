@@ -16,8 +16,7 @@ export const dropAddIdentity = rule({
   purpose: 'simplify',
   kind: StepKind.DropAddingZero,
   message: 'drop adding zero',
-  match: add(rest('before'), v('zero'), rest('after')),
-  condition: ({ zero }) => isZero(zero),
+  match: add(rest('before'), v('zero', isZero), rest('after')),
   replace: (_bindings, { node }) =>
     Semantic.builders.add(
       Semantic.util.getTerms(node).filter((term) => !isZero(term)),
