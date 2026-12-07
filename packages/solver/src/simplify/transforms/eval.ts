@@ -40,8 +40,7 @@ const { isNumber, isNumeric } = Semantic.util;
  * Multiplies the factors of a product that are numbers, without touching the
  * others, e.g. `(2)(x)(3)(y) -> 6xy`.
  *
- * It matches two number factors, then multiplies every number factor in one
- * step and puts the result first.
+ * It multiplies every number factor in one step and puts the result first.
  */
 // TODO: figure out why using our local version of getFactors breaks things.
 export const evalMul = rule({
@@ -49,9 +48,9 @@ export const evalMul = rule({
   purpose: 'simplify',
   kind: StepKind.EvaluateMultiplication,
   message: 'evaluate multiplication',
-  match: mul(rest('before'), v('a'), rest('between'), v('b'), rest('after')),
-  condition: ({ a, b }, { node }) =>
-    isNumber(a) && isNumber(b) && isNumeric(node),
+  match: mul(rest('factors')),
+  condition: ({ factors }, { node }) =>
+    factors.filter(isNumber).length > 1 && isNumeric(node),
   replace: (_bindings, { node }) => {
     const factors = Semantic.util.getFactors(node);
     const coeff = evalNode(Semantic.builders.mul(factors.filter(isNumber)));
@@ -67,17 +66,16 @@ export const evalMul = rule({
  * e.g. `6 + x + 4 -> x + 10`. When every term is a number and some are
  * fractions, the step has substeps, e.g. `1/3 + 2 -> 1/3 + 6/3 -> 7/3`.
  *
- * It matches two number terms, then adds every number term in one step and
- * puts the result last.
+ * It adds every number term in one step and puts the result last.
  */
 export const evalAdd = rule({
   id: 'eval-add',
   purpose: 'simplify',
   kind: StepKind.EvaluateAddition,
   message: 'evaluate addition',
-  match: add(rest('before'), v('a'), rest('between'), v('b'), rest('after')),
-  condition: ({ a, b }, { node }) =>
-    isNumber(a) && isNumber(b) && isNumeric(node),
+  match: add(rest('terms')),
+  condition: ({ terms }, { node }) =>
+    terms.filter(isNumber).length > 1 && isNumeric(node),
   replace: (_bindings, { node }) => {
     const terms = Semantic.util.getTerms(node);
     const numericTerms = terms.filter(isNumber);
