@@ -1,6 +1,6 @@
 import { util, types, builders, NodeType } from '@math-blocks/semantic';
 
-import { mul, rest, v } from '../../rewrite/pattern';
+import { mul, rest } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import { StepKind } from '../../types';
 
@@ -15,8 +15,8 @@ const baseKey = (node: types.Node): string => util.normalize(getBase(node));
 /**
  * `x^2 \cdot y \cdot x^3 -> x^{2+3} \cdot y`, and `x \cdot x^2 -> x^{1+2}`
  *
- * It matches two factors with the same base, then combines every group of
- * factors with the same base in one step, keeping the position of each
+ * When two factors have the same base, it combines every group of factors
+ * with the same base in one step, keeping the position of each
  * group's first factor.
  */
 export const multiplyPowers = rule({
@@ -24,8 +24,9 @@ export const multiplyPowers = rule({
   purpose: 'simplify',
   kind: StepKind.MultiplyPowers,
   message: 'multiply powers',
-  match: mul(rest('before'), v('a'), rest('between'), v('b'), rest('after')),
-  condition: ({ a, b }) => baseKey(a) === baseKey(b),
+  match: mul(rest('factors')),
+  condition: ({ factors }) =>
+    new Set(factors.map(baseKey)).size < factors.length,
   replace: (_bindings, { node }) => {
     // A mapping from base to array of factors with that base
     const map: Map<string, types.Node[]> = new Map();
