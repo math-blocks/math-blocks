@@ -375,6 +375,46 @@ describe('SolutionSteps', () => {
     expect(note.querySelector('[style*="--link-"]')).toBeNull();
   });
 
+  test('clicking a step’s note or its button doesn’t leave its colours on', () => {
+    render(<SystemSolution />);
+
+    const linkedLines = (): HTMLElement[] =>
+      screen
+        .getAllByTestId('solution-line')
+        .filter((line) => line.hasAttribute('data-linked'));
+    // Step 3's note has a button that shows its substeps.
+    const note = (): HTMLElement => screen.getAllByTestId('step-note')[2];
+    const button = (): HTMLElement => within(note()).getByRole('button');
+
+    // A click focuses what it presses, between pointerdown and pointerup.
+    // Hovering shows the step's colours while the pointer is over it, so
+    // focus mustn't keep them on after it moves off.
+    const press = (target: HTMLElement): void => {
+      fireEvent.pointerDown(target);
+      fireEvent.focus(target);
+      fireEvent.pointerUp(target);
+    };
+
+    press(note());
+    expect(linkedLines()).toEqual([]);
+    fireEvent.blur(note());
+
+    press(button());
+    expect(linkedLines()).toEqual([]);
+    fireEvent.blur(button());
+
+    // Focusing it from the keyboard still shows its colours.
+    fireEvent.focus(note());
+    expect(linkedLines()).toHaveLength(2);
+    fireEvent.blur(note());
+
+    // Even after a press that's released off the note.
+    fireEvent.pointerDown(note());
+    fireEvent.pointerUp(document.body);
+    fireEvent.focus(note());
+    expect(linkedLines()).toHaveLength(2);
+  });
+
   test('moving off a hovered step shows the focused note’s colours again', () => {
     render(<SystemSolution />);
 
