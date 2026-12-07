@@ -268,9 +268,10 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
   // regions side-by-side without them being merged into one.
   type CancelRegion = {
     id: number;
-    // The strike is drawn in the colour of the nodes it crosses when they all
-    // have the same one, as `\\textcolor{red}{\\cancel{x}}` strikes in red in
-    // TeX. When their colours differ, it's drawn in the default colour.
+    // The strike is drawn in the context's cancelColor, if it's set. Otherwise
+    // it's drawn in the colour of the nodes it crosses when they all have the
+    // same one, as `\\textcolor{red}{\\cancel{x}}` strikes in red in TeX, and
+    // in the default colour when their colours differ.
     color: string | undefined;
     mixedColors: boolean;
     xMin: number;
@@ -281,10 +282,11 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
 
   let cancelRegion: CancelRegion | null = null;
 
-  const cancelStyle = (region: CancelRegion): Line['style'] =>
-    region.color !== undefined && !region.mixedColors
-      ? { stroke: region.color }
-      : {};
+  const cancelStyle = (region: CancelRegion): Line['style'] => {
+    const color =
+      context.cancelColor ?? (region.mixedColors ? undefined : region.color);
+    return color !== undefined ? { stroke: color } : {};
+  };
 
   const sections = [];
   if (box.content.type === 'static') {
@@ -845,6 +847,8 @@ type Options = {
   // The color a selection is highlighted with. Defaults to the system's
   // Highlight color.
   readonly selectionColor?: string;
+  // The color to draw every cancel strike in. See the typesetter's Options.
+  readonly cancelColor?: string;
   readonly debug?: boolean;
   // Which end of a selection that spans some nodes is its focus. Defaults to
   // 'end'.
@@ -865,6 +869,8 @@ type Context = {
   readonly showCursor: boolean;
   readonly showActivePlaceholder: boolean;
   readonly selectionColor: string;
+  // See Options.
+  readonly cancelColor: string | undefined;
   readonly inSelection: boolean;
   readonly selectionFocus: 'start' | 'end';
   // The position of the current box's origin in the scene. Groups are
@@ -966,6 +972,7 @@ export const processBox = (
     showActivePlaceholder:
       options.showActivePlaceholder ?? !!options.showCursor,
     selectionColor: options.selectionColor ?? 'Highlight',
+    cancelColor: options.cancelColor,
     inSelection: false,
     selectionFocus: options.selectionFocus ?? 'end',
     glyphStrokeWidth: options.glyphStrokeWidth ?? 0,
