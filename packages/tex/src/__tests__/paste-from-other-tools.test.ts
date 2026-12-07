@@ -114,6 +114,7 @@ describe('TeX from other tools', () => {
     // A space is an argument, as it is in TeX.
     ['x^\\,', 'x^{\\,}'],
     ['\\sqrt\\, x', '\\sqrt{\\,}x'],
+    ['x^\\qquad', 'x^{\\quad\\quad}'],
     ['\\left \\langle u\\right \\rangle', '\\left\\langle u\\right\\rangle'],
   ])('%s', (tex, expected) => {
     expect(print(parse(tex))).toBe(expected);
