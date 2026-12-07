@@ -2,7 +2,7 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { cloneNode } from '../../node-utils';
 import { choice, guard, named, seq, tryS } from '../../rewrite/combinators';
-import { add, mul, neg, rest, v } from '../../rewrite/pattern';
+import { add, mul, neg, rest, bind } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import { fromRule, toRule } from '../../rewrite/trace';
 import { atArg, atTerm } from '../../rewrite/traversals';
@@ -34,8 +34,8 @@ const subtractionIsAddingInverse = rule({
   purpose: 'transform',
   kind: StepKind.SubtractionIsAddingInverse,
   message: 'subtraction is the same as adding the inverse',
-  match: neg(v('arg'), { subtraction: true }),
-  replace: neg(v('arg')),
+  match: neg(bind('arg'), { subtraction: true }),
+  replace: neg(bind('arg')),
 });
 
 /** `a + -b -> a - b`, for one term of a sum. */
@@ -44,8 +44,8 @@ const addingInverseIsSubtraction = rule({
   purpose: 'transform',
   kind: StepKind.AddingInverseIsSubtraction,
   message: 'adding the inverse is the same as subtraction',
-  match: neg(v('arg'), { subtraction: false }),
-  replace: neg(v('arg'), { subtraction: true }),
+  match: neg(bind('arg'), { subtraction: false }),
+  replace: neg(bind('arg'), { subtraction: true }),
 });
 
 /**
@@ -83,7 +83,7 @@ const multiplyEachTermLeft = rule({
   purpose: 'expand',
   kind: StepKind.MultiplyEachTerm,
   message: 'multiply each term',
-  match: mul(add(rest('terms')), v('factor')),
+  match: mul(add(rest('terms')), bind('factor')),
   replace: ({ terms, factor }) => ({
     ...multiplyTerms(terms, factor, false),
     substeps: [],
@@ -96,7 +96,7 @@ const multiplyEachTermRight = rule({
   purpose: 'expand',
   kind: StepKind.MultiplyEachTerm,
   message: 'multiply each term',
-  match: mul(v('factor'), add(rest('terms'))),
+  match: mul(bind('factor'), add(rest('terms'))),
   replace: ({ terms, factor }) => ({
     ...multiplyTerms(terms, factor, true),
     substeps: [],
@@ -118,7 +118,7 @@ const multiplyingTwoNegatives = rule({
   purpose: 'simplify',
   kind: StepKind.MultiplyingTwoNegativesIsPositive,
   message: 'multiplying two negatives is a positive',
-  match: mul(v('a'), v('b')),
+  match: mul(bind('a'), bind('b')),
   condition: ({ a, b }) => isNeg(a) && isNeg(b),
   replace: ({ a, b }, { node }) => productOf(a, b, node),
 });
@@ -129,7 +129,7 @@ const multiplyingNegativeByPositive = rule({
   purpose: 'simplify',
   kind: StepKind.MultiplyingNegativeByPositiveIsNegative,
   message: 'multiplying a negative by a positive is negative',
-  match: mul(v('a'), v('b')),
+  match: mul(bind('a'), bind('b')),
   condition: ({ a, b }) => isNeg(a) !== isNeg(b),
   replace: ({ a, b }, { node }) => productOf(a, b, node),
 });
@@ -140,7 +140,7 @@ const multiplyingMonomials = rule({
   purpose: 'simplify',
   kind: StepKind.MultiplyMonomials,
   message: 'multiply monomials',
-  match: mul(v('a'), v('b')),
+  match: mul(bind('a'), bind('b')),
   condition: ({ a, b }) => !isNeg(a) && !isNeg(b),
   replace: ({ a, b }, { node }) => productOf(a, b, node),
 });

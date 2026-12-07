@@ -1,7 +1,7 @@
 import * as Semantic from '@math-blocks/semantic';
 
 import { cloneNode, getNodes } from '../../node-utils';
-import { add, div, rest, v } from '../../rewrite/pattern';
+import { add, div, rest, bind } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import { StepKind, type NodeLink } from '../../types';
 
@@ -13,7 +13,7 @@ export const distributeDiv = rule({
   purpose: 'expand',
   kind: StepKind.DistributeDivision,
   message: 'distribute division',
-  match: div(add(rest('terms')), v('denominator')),
+  match: div(add(rest('terms')), bind('denominator')),
   replace: ({ terms, denominator }) => {
     // Each term gets its own copy of the denominator, so that no two nodes in
     // the result share an id.
