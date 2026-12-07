@@ -106,7 +106,8 @@ describe('TeX from other tools', () => {
     ['\\text{x\\alpha}', 'x\\alpha'],
     ['\\text{\\foo}', 'foo'],
     ['\\text{a\\\\b}', 'ab'],
-    // A command that gives nothing, with nothing after it.
+    // A command that gives nothing, with nothing after it. `\!` is a negative
+    // thin space, which no code point stands for, so it's left out.
     ['x^\\!', 'x^{}'],
     ['\\sqrt\\! x', '\\sqrt{x}'],
     ['{\\sqrt\\!}', '\\sqrt{}'],
