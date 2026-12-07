@@ -1,0 +1,158 @@
+import * as Semantic from '@math-blocks/semantic';
+
+import type { DraftStep } from '../types';
+
+import type { PlainStepKind, StepMessage } from './combinators';
+import {
+  instantiate,
+  match,
+  rootTypes,
+  type Bindings,
+  type Pattern,
+} from './pattern';
+import type { Context, Rule, RulePurpose } from './types';
+
+type Node = Semantic.types.Node;
+
+/** A replacement that comes with steps of its own, such as `evalAdd`'s. */
+export type Replacement = {
+  /** What the matched node becomes. */
+  readonly after: Node;
+  /** The steps from the matched node to `after`, as the step's substeps. */
+  readonly substeps: readonly DraftStep[];
+};
+
+/**
+ * What a replacement function is given besides the match's bindings.
+ */
+export type MatchInfo = {
+  /** The node the pattern matched. */
+  readonly node: Node;
+  /** Where the node is. */
+  readonly context: Context;
+};
+
+/** How to describe a declarative rule to `rule`. */
+export type RuleSpec<K extends PlainStepKind, B extends Bindings> = {
+  /** Stable identifier, e.g. 'mul-by-zero-is-zero'. */
+  readonly id: string;
+  /** What the rule is for. See `RulePurpose`. */
+  readonly purpose: RulePurpose;
+  /** The kind of step the rule takes. */
+  readonly kind: K;
+  /** The debug label of the rule's steps, checked against `kind`. */
+  readonly message: StepMessage<K>;
+  /** The pattern the node must match. See `pattern.ts`. */
+  readonly match: Pattern<B>;
+  /**
+   * Whether the rule may rewrite this match. Conditions fail closed: return
+   * `true` only when the condition is known to hold. If it can't be shown,
+   * such as `x ≠ 0` for an `x` nothing is known about, return `false`, and
+   * the rule doesn't fire. Leave it out to allow every match.
+   */
+  readonly condition?: (bindings: B, info: MatchInfo) => boolean;
+  /**
+   * What the node becomes: a template built from the pattern helpers, which
+   * `instantiate` fills in with the match's bindings, or a function, for
+   * rules that need code, such as computing a gcd. A function can return
+   * `undefined` when it finds the match can't be rewritten after all, or a
+   * `Replacement` to give the step substeps.
+   */
+  readonly replace:
+    | Pattern
+    | ((bindings: B, info: MatchInfo) => Node | Replacement | undefined);
+};
+
+/** A rule made by `rule`, which also says which nodes it can match. */
+export type PatternRule = Rule & {
+  /** The pattern the rule matches. */
+  readonly pattern: Pattern;
+  /**
+   * The types of node the pattern can match, or `undefined` if it can match
+   * any node. See `rootTypes`.
+   */
+  readonly matches: readonly Node['type'][] | undefined;
+};
+
+const toReplacement = (
+  result: Node | Replacement | undefined,
+): Replacement | undefined =>
+  result === undefined
+    ? undefined
+    : 'after' in result && 'substeps' in result
+      ? result
+      : { after: result, substeps: [] };
+
+/**
+ * Makes a rule from a pattern, a condition and a replacement:
+ *
+ * ```ts
+ * const mulByZeroIsZero = rule({
+ *   id: 'mul-by-zero-is-zero',
+ *   purpose: 'simplify',
+ *   kind: StepKind.MultiplyingByZeroIsZero,
+ *   message: 'multiplying by zero is equivalent to zero',
+ *   match: mul(rest('before'), v('z'), rest('after')),
+ *   condition: ({ z }) => isZero(z),
+ *   replace: num('0'),
+ * });
+ * ```
+ *
+ * The rule yields one step for each match that meets the condition, in the
+ * order `match` finds them, with the node as the step's `before` and the
+ * replacement as its `after`. A match whose replacement equals an earlier
+ * step's `after` is skipped, so `0 \cdot x \cdot 0` gives one step, not one
+ * for each zero. Steps leave out `links`, so `finishStep` fills them in.
+ *
+ * @param spec The rule's id, purpose, kind, message, pattern, condition and
+ *   replacement. See `RuleSpec`.
+ * @returns The rule.
+ * @throws If `spec.replace` is a pattern that can't be used as a template.
+ *   That's thrown when the rule is first applied, by `instantiate`.
+ */
+export const rule = <K extends PlainStepKind, B extends Bindings>(
+  spec: RuleSpec<K, B>,
+): PatternRule => {
+  const { id, purpose, kind, message, condition, replace } = spec;
+  const pattern = spec.match;
+  return {
+    id,
+    purpose,
+    pattern,
+    matches: rootTypes(pattern),
+    *apply(node, context) {
+      const info: MatchInfo = { node, context };
+      const afters: Node[] = [];
+      for (const bindings of match(pattern, node)) {
+        if (condition && !condition(bindings, info)) {
+          continue;
+        }
+        const replacement = toReplacement(
+          typeof replace === 'function'
+            ? replace(bindings, info)
+            : instantiate(replace, bindings),
+        );
+        if (
+          !replacement ||
+          afters.some((after) =>
+            Semantic.util.deepEquals(after, replacement.after),
+          )
+        ) {
+          continue;
+        }
+        afters.push(replacement.after);
+        // TypeScript can't check this assignment because the `Step` union
+        // has too many members to match `kind` against. It's safe for the
+        // same reason as in `named`: `message` goes with `kind`, and every
+        // `PlainStepKind` belongs to a variant with exactly these fields.
+        yield {
+          kind,
+          message,
+          before: node,
+          after: replacement.after,
+          substeps: replacement.substeps,
+        } as unknown as DraftStep;
+      }
+    },
+  };
+};
