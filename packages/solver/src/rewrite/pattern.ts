@@ -495,6 +495,16 @@ const matchOne = (
   }
 };
 
+/**
+ * Whether `pattern` matches a node in at most one way: it has no `rest`
+ * variables and no `commutative` args anywhere inside it.
+ *
+ * @param pattern The pattern.
+ * @returns Whether `match` gives it at most one match.
+ */
+export const matchesAtMostOnce = (pattern: Pattern): boolean =>
+  isDeterministic(pattern);
+
 // Every match of `pattern` at `value`, as the bindings of its variables
 // added to `bindings`. A pattern that can match in at most one way is
 // matched by `matchOne`, without a generator.
