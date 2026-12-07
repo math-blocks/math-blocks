@@ -1,12 +1,12 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { choice, guard, named, repeat, tryS } from '../rewrite/combinators';
-import { fromRule, run } from '../rewrite/trace';
+import { guard, named, repeat, tryS } from '../rewrite/combinators';
+import { run } from '../rewrite/trace';
 import { bottomup } from '../rewrite/traversals';
 import type { Branch, Strategy } from '../rewrite/types';
 import { StepKind, type DraftStep } from '../types';
 
-import { simplifyRules } from './rules';
+import { phasedRules, simplifyPhases, type SimplifyPhase } from './phases';
 
 // TODO:
 // - negOfNegIsPos
@@ -22,22 +22,22 @@ const progress = (strategy: Strategy): Strategy =>
     }
   };
 
-// `simplify()` as a strategy:
-//
-//   named(repeat≤10(bottomup(repeat≤10(choice(rules)) at numeric nodes)))
-//
-// At each numeric node, on the way back up the tree, the first rule that
-// applies wins, and the rules are tried again at the same node up to 10
-// times. A rewritten node's new children aren't simplified until the next
-// pass. The outer loop repeats the pass up to 10 times, until a pass takes
-// no steps.
-//
-// It's built on first use because `rules.ts` imports `simplify` from this
-// module (each rule passes it to its transform), so `simplifyRules` may not
-// be initialized yet when this module is evaluated.
-let simplifyStrategy: Strategy | undefined;
-const getSimplifyStrategy = (): Strategy => {
-  simplifyStrategy ??= named(
+/**
+ * Builds `simplify()` as a strategy:
+ *
+ *   named(repeat≤10(bottomup(repeat≤10(phased rules) at numeric nodes)))
+ *
+ * At each numeric node, on the way back up the tree, the first phase with a
+ * rule that applies wins (see `phases.ts`), and the rules are tried again at
+ * the same node up to 10 times. A rewritten node's new children aren't
+ * simplified until the next pass. The outer loop repeats the pass up to 10
+ * times, until a pass takes no steps.
+ *
+ * @param phases The phases to try at each node, first to last.
+ * @returns The strategy.
+ */
+export const simplifyStrategy = (phases: readonly SimplifyPhase[]): Strategy =>
+  named(
     StepKind.SimplifyExpression,
     'simplify expression',
     repeat(
@@ -48,7 +48,7 @@ const getSimplifyStrategy = (): Strategy => {
               // TODO: get rid of this check so that we can simplify other
               // types of expressions, e.g. logic expressions.
               Semantic.util.isNumeric,
-              repeat(choice(...simplifyRules.map(fromRule)), { max: 10 }),
+              repeat(phasedRules(phases), { max: 10 }),
             ),
           ),
         ),
@@ -56,7 +56,14 @@ const getSimplifyStrategy = (): Strategy => {
       { max: 10 },
     ),
   );
-  return simplifyStrategy;
+
+// Built on first use because `rules.ts` imports `simplify` from this module
+// (each rule passes it to its transform), so the rules may not be
+// initialized yet when this module is evaluated.
+let defaultStrategy: Strategy | undefined;
+const getSimplifyStrategy = (): Strategy => {
+  defaultStrategy ??= simplifyStrategy(simplifyPhases());
+  return defaultStrategy;
 };
 
 // TODO: Make simplify configurable so that we can get different behaviours.

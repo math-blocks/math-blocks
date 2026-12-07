@@ -45,8 +45,31 @@ export const SIMPLIFY_GROUPS: readonly SimplifyGroup[] = [
   'cosmetic',
 ];
 
+/** The id of each rule that `simplify` uses. */
+export type SimplifyRuleId =
+  | 'drop-add-identity'
+  | 'simplify-div-by-frac'
+  | 'simplify-mul'
+  | 'mul-by-zero-is-zero'
+  | 'expand-pow'
+  | 'distribute'
+  | 'distribute-div'
+  | 'collect-like-terms'
+  | 'drop-parens'
+  | 'eval-mul'
+  | 'eval-add'
+  | 'reduce-fraction'
+  | 'mul-fraction'
+  | 'eval-div'
+  | 'mul-to-pow'
+  | 'multiply-powers'
+  | 'divide-powers'
+  | 'remove-pow-one'
+  | 'add-neg-to-sub';
+
 /** A rule that `simplify` uses, with the group it belongs to. */
 export type SimplifyRule = Rule & {
+  readonly id: SimplifyRuleId;
   readonly group: SimplifyGroup;
 };
 
@@ -62,7 +85,7 @@ export type SimplifyRule = Rule & {
  * @returns The rule.
  */
 const fromTransform = (
-  id: string,
+  id: SimplifyRuleId,
   purpose: RulePurpose,
   group: SimplifyGroup,
   transform: Transform,
@@ -194,23 +217,20 @@ export const addNegToSubRule = fromTransform(
 );
 
 /**
- * The rules `simplify()` tries at each node, in order. The first one that
- * applies wins, so the order matters; see the comments below.
+ * The rules `simplify()` uses. Their order doesn't matter: `phases.ts` says
+ * which rule `simplify()` applies when more than one applies at a node.
  */
 export const simplifyRules: readonly SimplifyRule[] = [
   dropAddIdentityRule,
-
   simplifyDivByFracRule,
-  simplifyMulRule, // We do this first so that we don't repeat what it does in other transforms
+  simplifyMulRule,
   mulByZeroIsZeroRule,
-
   expandPowRule,
   distributeRule,
   distributeDivRule,
   collectLikeTermsRule,
   dropParensRule,
-
-  evalMulRule, // we want to eval multiplication before mulToPower to avoid (3)(3) -> 3^2
+  evalMulRule,
   evalAddRule,
   reduceFractionRule,
   mulFractionRule,
@@ -219,9 +239,6 @@ export const simplifyRules: readonly SimplifyRule[] = [
   multiplyPowersRule,
   dividePowersRule,
   removePowOneRule,
-
-  // We put this last so that we don't covert 3 + -(x + 1) to 3 - (x + 1)
-  // before distributing.
   addNegToSubRule,
 ];
 
