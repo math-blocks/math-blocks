@@ -43,6 +43,11 @@ export type SimplifyPhase = {
   /** The group every rule of the phase belongs to. */
   readonly group: SimplifyGroup;
   readonly rules: readonly SimplifyRule[];
+  /**
+   * Whether the phase holds the deferred tidy rules, which `simplify` only
+   * tries once no other rule applies anywhere in the expression.
+   */
+  readonly deferred: boolean;
 };
 
 const isZero = (node: Node): boolean =>
@@ -216,15 +221,12 @@ export const blockingGuards = (
  *   its own. Mess that
  *   no step made, such as `x + 0` in the input, is tidied as if deferred.
  * - 'immediate': as its own step, as soon as it can. At each node it's tried
- *   before any other rule.
- * - 'deferred': as its own step, once nothing else can be done. At each node
- *   it's tried only when no expand or evaluate rule applies there, so `(3)(3)`
- *   is evaluated to `9` rather than written as `3^2`.
- *
- * `simplify` applies rules node by node, so "as soon as it can" and "once
- * nothing else can be done" are decided at each node. A strategy that takes
- * one step at a time over the whole expression decides them over the whole
- * expression instead.
+ *   before any other rule, and `simplify` searches the expression from the
+ *   bottom up after every step, so it tidies the first mess it finds.
+ * - 'deferred': as its own step, once nothing else can be done: only when no
+ *   other rule applies anywhere in the expression. So `(3)(3)` is evaluated
+ *   to `9` rather than written as `3^2`, and `(x + 1)(x + 3)` shows
+ *   `xx + 4x + 3` before `x^2 + 4x + 3`.
  */
 export type TidyTiming = 'attached' | 'immediate' | 'deferred';
 
@@ -237,17 +239,21 @@ export type TidyTimings = {
 };
 
 /**
- * The timings that reproduce what `simplify` has always done: `x + 0`, `1x`
- * and negative factors are tidied first, and repeated factors and powers of
- * one once the arithmetic is done. No rule is attached, so distributing
- * `x(x + 1)` gives `xx + x`, and `xx -> x^2` is a step of its own after it.
+ * The timings `simplify` uses: `x + 0`, `1x`, negative factors and powers of
+ * one are tidied first, and repeated factors once the arithmetic is done. No
+ * rule is attached, so distributing `x(x + 1)` gives `xx + x`, and
+ * `xx -> x^2` is a step of its own after it.
+ *
+ * Powers of one are tidied first because the arithmetic rules can't evaluate
+ * a power: `3^1 + 12` would throw if `3^1` were still there when the sum is
+ * evaluated.
  */
 export const DEFAULT_TIDY_TIMINGS: TidyTimings = {
   rules: {
     'drop-add-identity': 'immediate',
     'simplify-mul': 'immediate',
     'mul-to-pow': 'deferred',
-    'remove-pow-one': 'deferred',
+    'remove-pow-one': 'immediate',
   },
 };
 
@@ -347,6 +353,7 @@ export const simplifyPhases = (
   PHASES.map((phase) => ({
     name: phase.name,
     group: phase.group,
+    deferred: phase.group === 'tidy' && phase.timing === 'deferred',
     rules:
       phase.group === 'tidy'
         ? simplifyRules.filter((rule) => {

@@ -54,18 +54,17 @@ describe('timingOf', () => {
 
 describe('the default timings', () => {
   // `simplify` builds its strategy from `simplifyPhases()` with no attached
-  // rules. These two tests pin down what the default timings give, so that
-  // `simplify` takes the same steps as it did before timings existed.
-  test('put each tidy rule in the phase it was in before timings existed', () => {
+  // rules, so these two tests pin down which phases `simplify` uses.
+  test('put each tidy rule in the phase simplify uses', () => {
     expect(
       simplifyPhases(DEFAULT_TIDY_TIMINGS).map(
         (phase) => `${phase.name}: ${phase.rules.map((r) => r.id).join(', ')}`,
       ),
     ).toEqual([
-      'tidy first: drop-add-identity, simplify-mul',
+      'tidy first: drop-add-identity, simplify-mul, remove-pow-one',
       'expand: simplify-div-by-frac, expand-pow, distribute, distribute-div',
       'evaluate: mul-by-zero-is-zero, collect-like-terms, eval-mul, eval-add, reduce-fraction, mul-fraction, eval-div, multiply-powers, divide-powers',
-      'tidy last: mul-to-pow, remove-pow-one',
+      'tidy last: mul-to-pow',
       'cosmetic: drop-parens, add-neg-to-sub',
     ]);
   });
@@ -88,6 +87,16 @@ describe('immediate', () => {
 });
 
 describe('deferred', () => {
+  test('tidies only when no other rule applies anywhere', () => {
+    // `xx` comes before `1 + 2`, but is only written as a power once the
+    // sum has been evaluated.
+    expect(stepsWith(DEFAULT_TIDY_TIMINGS, 'xx + 1 + 2')).toEqual([
+      'collect-like-terms: xx+1+2 -> xx+3',
+      '  evaluate-addition: xx+1+2 -> xx+3',
+      'repeated-multiplication-is-power: xx -> x^{2}',
+    ]);
+  });
+
   test('tidies only when no expand or evaluate rule applies at the node', () => {
     // `simplify-mul` is immediate by default.
     expect(stepsWith(DEFAULT_TIDY_TIMINGS, '1*5')).toEqual([

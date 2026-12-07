@@ -4,6 +4,7 @@ import { applyStep, applySteps } from '../../apply';
 import type { DraftStep } from '../../types';
 import { parse, print, printSteps } from '../../test-util';
 
+import { isGaveUp, withBudget } from '../../rewrite/budget';
 import { simplify as _simplify } from '../simplify';
 
 const printFullSubsteps = (step: DraftStep): string[] => {
@@ -199,7 +200,7 @@ describe('simplify', () => {
       expect(step.substeps.map((substep) => substep.message)).toEqual([
         'collect like terms',
         'multiply fraction(s)',
-        'reduce fraction',
+        'simplify multiplication',
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{x}{6}"`);
     });
@@ -214,7 +215,7 @@ describe('simplify', () => {
         'reduce fraction',
         'collect like terms',
         'multiply fraction(s)',
-        'reduce fraction',
+        'simplify multiplication',
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{x}{6}"`);
     });
@@ -229,7 +230,7 @@ describe('simplify', () => {
         'reduce fraction',
         'collect like terms',
         'multiply fraction(s)',
-        'reduce fraction',
+        'simplify multiplication',
       ]);
       expect(print(result.after)).toMatchInlineSnapshot(`"-\\frac{x}{6}"`);
 
@@ -248,7 +249,7 @@ describe('simplify', () => {
           "\\frac{x}{-2} => -\\frac{x}{2}",
           "-\\frac{x}{2}+\\frac{x}{3} => -\\frac{1}{6}x",
           "\\frac{1}{6}x => \\frac{1x}{6}",
-          "\\frac{1x}{6} => \\frac{x}{6}",
+          "1x => x",
         ]
       `);
     });
@@ -1187,22 +1188,30 @@ describe('simplify', () => {
   });
 
   describe('long derivations', () => {
-    // This takes about 9,500 steps. It used to overflow the call stack,
-    // because the stack grew with the number of steps.
-    test('(x+y)^2 five times finishes without overflowing the stack', () => {
+    // A thousand steps, one per product. The call stack used to grow with
+    // the number of steps; the rewrite engine's own tests take 10,000 steps
+    // (`combinators.test.ts`, `trace.test.ts`), but each step here searches
+    // the whole expression, so that many would take minutes.
+    test('a thousand steps finish without overflowing the stack', () => {
       // Built from a variable rather than a `parse('...')` literal, so that
-      // the harness tests (`testing/corpus.ts`) don't pick it up: checking
-      // all of its steps takes them minutes.
-      const input = '(x+y)^2'.repeat(5);
+      // the harness tests (`testing/corpus.ts`) don't pick it up.
+      const input = Array.from(
+        { length: 1_000 },
+        (_, i) => `(${i + 2})(3)`,
+      ).join('+');
       const ast = parse(input);
 
-      expect(() => simplify(ast)).not.toThrow();
-    }, 30_000);
+      const result = withBudget(
+        { steps: 2_000, size: 100_000, time: 60_000 },
+        () => simplify(ast),
+      );
 
-    // Traversals recurse once per level of the expression. Chrome and Node
-    // manage about 1,000 to 1,350 levels of this and SpiderMonkey (Firefox's
-    // engine) about 850, so this fails if each level starts to use much more
-    // stack. See "Call stack" in the rewrite engine's README.
+      expect(result).toMatchObject({ substeps: { length: 1_001 } });
+    }, 60_000);
+
+    // Traversals recurse once per level of the expression. Node manages about
+    // 1,000 levels of this, so this fails if each level starts to use much
+    // more stack. See "Call stack" in the rewrite engine's README.
     test('2(2(…(x + 1))) 500 levels deep finishes without overflowing', () => {
       let ast: Semantic.types.Node = Semantic.builders.add([
         Semantic.builders.identifier('x'),
@@ -1212,7 +1221,12 @@ describe('simplify', () => {
         ast = Semantic.builders.mul([Semantic.builders.number('2'), ast], true);
       }
 
-      expect(() => simplify(ast)).not.toThrow();
-    }, 30_000);
+      const result = withBudget(
+        { steps: 10_000, size: 100_000, depth: 1_000, time: 60_000 },
+        () => simplify(ast),
+      );
+
+      expect(isGaveUp(result)).toBe(false);
+    }, 60_000);
   });
 });
