@@ -4,6 +4,7 @@ import type { DraftStep } from '../types';
 
 import type { PlainStepKind, StepMessage } from './combinators';
 import {
+  cannotMatch,
   instantiate,
   match,
   matchesAtMostOnce,
@@ -174,6 +175,25 @@ export const rule = <
       substeps: replacement.substeps,
     } as unknown as DraftStep;
   };
+  // Every step, one for each match with a different result.
+  const applyEach = function* (
+    node: Node,
+    context: Context,
+  ): Generator<DraftStep> {
+    const info: MatchInfo = { node, context };
+    const afters: Node[] = [];
+    for (const bindings of match(pattern, node)) {
+      const step = stepFor(bindings, info);
+      if (
+        !step ||
+        afters.some((after) => Semantic.util.deepEquals(after, step.after))
+      ) {
+        continue;
+      }
+      afters.push(step.after);
+      yield step;
+    }
+  };
   return {
     id,
     purpose,
@@ -190,22 +210,9 @@ export const rule = <
           }
           return [];
         }
-      : function* (node, context) {
-          const info: MatchInfo = { node, context };
-          const afters: Node[] = [];
-          for (const bindings of match(pattern, node)) {
-            const step = stepFor(bindings, info);
-            if (
-              !step ||
-              afters.some((after) =>
-                Semantic.util.deepEquals(after, step.after),
-              )
-            ) {
-              continue;
-            }
-            afters.push(step.after);
-            yield step;
-          }
-        },
+      : (node, context) =>
+          // Skip starting the generator where the pattern clearly can't
+          // match, such as a product with no factor that could be zero.
+          cannotMatch(pattern, node) ? [] : applyEach(node, context),
   };
 };
