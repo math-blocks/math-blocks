@@ -1,7 +1,7 @@
 import type * as Semantic from '@math-blocks/semantic';
 
 import { choice, repeat } from './combinators';
-import { bind, mapNode } from './trace';
+import { andThen, mapNode } from './trace';
 import type { Branch, Context, Strategy, Trace } from './types';
 
 type Node = Semantic.types.Node;
@@ -85,7 +85,7 @@ export const bottomup =
           return strategy(current, context);
         }
         const slot = slots[i];
-        return bind(
+        return andThen(
           mapNode(bottomup(strategy)(getChild(current, slot), inner), (child) =>
             setChild(current, slot, child),
           ),
