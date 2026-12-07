@@ -3,8 +3,8 @@ import * as Semantic from '@math-blocks/semantic';
 import { hasActiveBudget, isGaveUp, withBudget } from '../rewrite/budget';
 import { choice, guard, named, repeat } from '../rewrite/combinators';
 import { run } from '../rewrite/trace';
-import { oncebu } from '../rewrite/traversals';
-import type { Strategy } from '../rewrite/types';
+import { oncebu, oncebuSkippingFailures } from '../rewrite/traversals';
+import type { Context, Strategy } from '../rewrite/types';
 import { StepKind, type DraftStep } from '../types';
 
 import type { SimplifyRule } from './rules';
@@ -28,6 +28,37 @@ import {
 export const MAX_STEPS_WITHOUT_BUDGET = 100;
 
 /**
+ * What simplify's rules read from a node's context, as a string, so that
+ * each step can skip the subtrees where no rule applied in the last step
+ * (see `oncebuSkippingFailures`). Two rules look at a node's ancestors:
+ *
+ * - `distribute` leaves a product or a negation whose parent is a sum to the
+ *   sum.
+ * - `expand-pow` leaves a power alone anywhere inside a fraction.
+ *
+ * So the parent's type and whether any ancestor is a fraction are all that
+ * matter. A rule that reads more of `context.path` has to be added here, or
+ * a step can miss a node where it applies. The test "skipping subtrees where
+ * no rule applied doesn't change the output" in `simplify.test.ts` checks
+ * this on the test inputs and random expressions.
+ *
+ * @param _node The node the context is for. The key doesn't depend on it.
+ * @param context The node's context.
+ * @returns The key.
+ */
+export const simplifyContextKey = (
+  _node: Semantic.types.Node,
+  context: Context,
+): string => {
+  const { path } = context;
+  const parent = path.length > 0 ? path[path.length - 1].type : '';
+  const inFraction = path.some(
+    (ancestor) => ancestor.type === Semantic.NodeType.Div,
+  );
+  return `${parent}:${inFraction}`;
+};
+
+/**
  * Builds `simplify()` as a strategy that takes one step at a time:
  *
  *   named(repeat(choice(oncebu(phased rules), oncebu(deferred phase))))
@@ -46,23 +77,30 @@ export const MAX_STEPS_WITHOUT_BUDGET = 100;
  * @param attached Tidy rules to apply as part of each step of the other
  *   rules. See `TidyTiming`.
  * @param max The most steps to take.
+ * @param skipFailures Whether each step skips the subtrees where no rule
+ *   applied in an earlier step (see `simplifyContextKey`). It doesn't change
+ *   the steps, only how long they take to find. Tests turn it off to check
+ *   that.
  * @returns The strategy.
  */
 export const simplifyStrategy = (
   phases: readonly SimplifyPhase[],
   attached: readonly SimplifyRule[] = [],
   max: number = MAX_STEPS_WITHOUT_BUDGET,
+  skipFailures: boolean = true,
 ): Strategy => {
   // One step at the first numeric node where one of `ps` applies.
-  const oneStep = (ps: readonly SimplifyPhase[]): Strategy =>
-    oncebu(
-      guard(
-        // TODO: get rid of this check so that we can simplify other
-        // types of expressions, e.g. logic expressions.
-        Semantic.util.isNumeric,
-        phasedRules(ps, attached),
-      ),
+  const oneStep = (ps: readonly SimplifyPhase[]): Strategy => {
+    const atNode = guard(
+      // TODO: get rid of this check so that we can simplify other
+      // types of expressions, e.g. logic expressions.
+      Semantic.util.isNumeric,
+      phasedRules(ps, attached),
     );
+    return skipFailures
+      ? oncebuSkippingFailures(atNode, simplifyContextKey)
+      : oncebu(atNode);
+  };
   return named(
     StepKind.SimplifyExpression,
     'simplify expression',

@@ -5,7 +5,15 @@ import type { DraftStep } from '../../types';
 import { parse, print, printSteps } from '../../test-util';
 
 import { isGaveUp, withBudget } from '../../rewrite/budget';
-import { simplify as _simplify } from '../simplify';
+import { run } from '../../rewrite/trace';
+import { inputsFromTests } from '../../testing/corpus';
+import { randomExpression, seeds } from '../../testing/random';
+import { simplifyPhases } from '../phases';
+import {
+  MAX_STEPS_WITHOUT_BUDGET,
+  simplify as _simplify,
+  simplifyStrategy,
+} from '../simplify';
 
 const printFullSubsteps = (step: DraftStep): string[] => {
   let current = step.before;
@@ -1189,9 +1197,8 @@ describe('simplify', () => {
 
   describe('long derivations', () => {
     // A thousand steps, one per product. The call stack used to grow with
-    // the number of steps; the rewrite engine's own tests take 10,000 steps
-    // (`combinators.test.ts`, `trace.test.ts`), but each step here searches
-    // the whole expression, so that many would take minutes.
+    // the number of steps. The rewrite engine's own tests take 10,000 steps
+    // (`combinators.test.ts`, `trace.test.ts`).
     test('a thousand steps finish without overflowing the stack', () => {
       // Built from a variable rather than a `parse('...')` literal, so that
       // the harness tests (`testing/corpus.ts`) don't pick it up.
@@ -1207,11 +1214,15 @@ describe('simplify', () => {
       );
 
       expect(result).toMatchObject({ substeps: { length: 1_001 } });
-    }, 60_000);
+    });
 
     // Traversals recurse once per level of the expression. Node manages about
     // 1,000 levels of this, so this fails if each level starts to use much
     // more stack. See "Call stack" in the rewrite engine's README.
+    //
+    // It takes a few seconds: every step rewrites a node 500 levels down,
+    // so it rebuilds all 500 nodes above it, and none of the subtrees a step
+    // skips (see `oncebuSkippingFailures`) are left to save time.
     test('2(2(…(x + 1))) 500 levels deep finishes without overflowing', () => {
       let ast: Semantic.types.Node = Semantic.builders.add([
         Semantic.builders.identifier('x'),
@@ -1228,5 +1239,61 @@ describe('simplify', () => {
 
       expect(isGaveUp(result)).toBe(false);
     }, 60_000);
+  });
+
+  describe('skipping subtrees where no rule applied', () => {
+    // Each step skips the subtrees where no rule applied in an earlier step,
+    // which is only right if `simplifyContextKey` captures everything the
+    // rules read from a node's ancestors.
+    test("doesn't change the output", { timeout: 60_000 }, () => {
+      const inputs: { label: string; node: Semantic.types.Node }[] = [];
+      for (const input of inputsFromTests()) {
+        try {
+          inputs.push({ label: input, node: parse(input) });
+        } catch {
+          // Some test inputs are deliberately invalid.
+        }
+      }
+      for (const seed of seeds({ runs: 500 })) {
+        inputs.push({
+          label: `randomExpression(${seed})`,
+          node: randomExpression(seed),
+        });
+      }
+      const phases = simplifyPhases();
+      // One strategy for every input, as `simplify` uses, so that what it
+      // remembers from one input carries over to the next.
+      const skipping = simplifyStrategy(phases);
+      const searching = simplifyStrategy(
+        phases,
+        [],
+        MAX_STEPS_WITHOUT_BUDGET,
+        false,
+      );
+      const output = (
+        strategy: typeof skipping,
+        node: Semantic.types.Node,
+      ): string => {
+        try {
+          return JSON.stringify(
+            run(strategy, node)?.steps[0],
+            (key, value: unknown) =>
+              key === 'id' || key === 'links' ? undefined : value,
+          );
+        } catch (e) {
+          // Some inputs make a rule throw (known bugs). Both should throw
+          // the same error.
+          return `threw ${String(e)}`;
+        }
+      };
+
+      const changed = inputs
+        .filter(
+          ({ node }) => output(skipping, node) !== output(searching, node),
+        )
+        .map(({ label }) => label);
+
+      expect(changed).toEqual([]);
+    });
   });
 });
