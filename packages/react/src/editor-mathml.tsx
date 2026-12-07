@@ -185,7 +185,11 @@ const printChildren = (children: readonly Node[]): Printed[] => {
         children[next] !== undefined &&
         isArgument(children[next])
       ) {
-        printed.push({ element: <mo>{APPLY_FUNCTION}</mo>, cancel });
+        // It's crossed out with the argument, as it is with no space.
+        printed.push({
+          element: <mo>{APPLY_FUNCTION}</mo>,
+          cancel: children[next].style.cancel,
+        });
       }
       for (const element of printSpaces(spaces)) {
         printed.push({ element, cancel });

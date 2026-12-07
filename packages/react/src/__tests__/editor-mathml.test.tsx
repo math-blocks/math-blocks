@@ -175,6 +175,14 @@ describe('HiddenMathml', () => {
       );
     });
 
+    test('the function application is crossed out with the argument, not the space', () => {
+      expect(mathml(parseTex('\\sin\\cancel{\\,}x'))).toEqual(
+        '<mi>sin</mi><mo>\u2061</mo>' +
+          '<menclose notation="updiagonalstrike"><mspace width="0.1667em"></mspace></menclose>' +
+          '<mi>x</mi>',
+      );
+    });
+
     test('a crossed-out space is crossed out with what is next to it', () => {
       expect(mathml(parseTex('\\cancel{a\\,b}'))).toEqual(
         '<menclose notation="updiagonalstrike"><mi>a</mi><mspace width="0.1667em"></mspace><mi>b</mi></menclose>',
