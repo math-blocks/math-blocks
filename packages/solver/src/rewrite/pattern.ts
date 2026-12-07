@@ -1,3 +1,4 @@
+import { getId } from '@math-blocks/core';
 import * as Semantic from '@math-blocks/semantic';
 
 type Node = Semantic.types.Node;
@@ -605,6 +606,26 @@ export const rootTypes = (
   }
 };
 
+const isNode = (value: unknown): value is Node =>
+  typeof value === 'object' && value !== null && 'type' in value;
+
+// A deep copy of `node` with new ids, so that a template's literal doesn't
+// put the same node, with the same id, in every result.
+const copyWithNewIds = (node: Node): Node => {
+  const copy: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node) as [string, unknown][]) {
+    copy[key] = Array.isArray(value)
+      ? (value as unknown[]).map((item) =>
+          isNode(item) ? copyWithNewIds(item) : item,
+        )
+      : isNode(value)
+        ? copyWithNewIds(value)
+        : value;
+  }
+  copy.id = getId();
+  return copy as unknown as Node;
+};
+
 const instantiateField = (
   field: FieldPattern,
   bindings: Bindings,
@@ -614,7 +635,8 @@ const instantiateField = (
 /**
  * Builds the node that `template` describes, putting in what each variable
  * is bound to. A `rest` variable's nodes become arguments of the node around
- * it. Literals are copied as they are.
+ * it. Each literal is copied with new ids, so that nodes in different
+ * results never share an id.
  *
  * @param template A pattern built with `v`, `rest`, `lit`, `num` and the
  *   helpers for particular node types, such as `add`, `mul` and `pow`.
@@ -640,7 +662,7 @@ export const instantiate = (template: Pattern, bindings: Bindings): Node => {
         `instantiate: rest('${template.name}') can only be one of the args of an n-ary template`,
       );
     case 'literal':
-      return template.node;
+      return copyWithNewIds(template.node);
     case 'node': {
       if (!template.build || template.commutative) {
         throw new TypeError(
