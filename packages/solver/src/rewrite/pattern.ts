@@ -106,7 +106,7 @@ export type MergedBindings<Ps extends readonly Pattern[]> = NoBindings &
 export const DEFAULT_MAX_ATTEMPTS = 2000;
 
 /**
- * A variable: matches any node and binds it to `name`.
+ * Binds any node to `name`.
  *
  * A name used more than once in a pattern makes the pattern non-linear: the
  * second occurrence only matches a node that `Semantic.util.deepEquals` the
