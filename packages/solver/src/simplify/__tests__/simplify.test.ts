@@ -1091,8 +1091,8 @@ describe('simplify', () => {
 
       expect(printFullSubsteps(step)).toMatchInlineSnapshot(`
         [
-          "-\\frac{1}{6}*6",
-          "-(\\frac{1}{6}*6)",
+          "-\\frac{1}{6}\\cdot6",
+          "-(\\frac{1}{6}\\cdot6)",
           "-1",
         ]
       `);

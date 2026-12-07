@@ -25,9 +25,9 @@ describe('collect like terms', () => {
 
     expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
       [
-        "(2*3)(x)+y+y",
-        "(2*3)(x)+1y+1y - write the coefficients",
-        "(2*3)(x)+(1+1)y - factor variable part of like terms",
+        "(2\\cdot3)(x)+y+y",
+        "(2\\cdot3)(x)+1y+1y - write the coefficients",
+        "(2\\cdot3)(x)+(1+1)y - factor variable part of like terms",
         "6x+2y - compute new coefficients",
       ]
     `);
@@ -619,7 +619,7 @@ describe('adding fractions with other coefficients', () => {
 
     expect(printSteps(compute.before, compute.substeps)).toMatchInlineSnapshot(`
       [
-        "(2*3)(x)+(\\frac{1}{2}+\\frac{1}{3})y",
+        "(2\\cdot3)(x)+(\\frac{1}{2}+\\frac{1}{3})y",
         "6x+(\\frac{1}{2}+\\frac{1}{3})y - evaluate multiplication",
         "6x+(\\frac{3}{6}+\\frac{2}{6})y - write the fractions with a common denominator",
         "6x+\\frac{5}{6}y - add the numerators",

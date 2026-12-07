@@ -49,12 +49,12 @@ describe('randomExpression', () => {
   test.each([
     [1, 'y^{1}+xx'],
     [2, '((5+\\frac{7}{3}+x)(1+0+-6))^{2}-6-12'],
-    [3, 'x+\\frac{4}{9}*8*y-11+-10'],
+    [3, 'x+\\frac{4}{9}\\cdot8\\cdot y-11+-10'],
     [4, '6--8'],
     [5, '\\frac{x}{\\frac{y^{2}}{x}}'],
     [6, 'x+-12'],
     [7, '12'],
-    [8, '-\\frac{x*7*12}{x+\\frac{5}{6}}'],
+    [8, '-\\frac{x\\cdot7\\cdot12}{x+\\frac{5}{6}}'],
   ])('seed %i makes %s', (seed, expected) => {
     expect(print(randomExpression(seed))).toBe(expected);
   });

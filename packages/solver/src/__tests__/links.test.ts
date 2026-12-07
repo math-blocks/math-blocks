@@ -128,7 +128,7 @@ describe('composeLinks', () => {
 
     expect(
       composeLinks(t0, t2, substeps).map((link) => printLink(link, [t0, t2])),
-    ).toEqual(['[10, 2*2]', '[-6, 2*2]']);
+    ).toEqual(['[10, 2\\cdot2]', '[-6, 2\\cdot2]']);
   });
 
   it('drops a node that was added and then removed', () => {
