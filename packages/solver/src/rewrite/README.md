@@ -257,8 +257,9 @@ pattern's variables, so a rule can offer one step per match. Arguments match
 in the order they appear, so steps keep the student's order of terms.
 `commutative(pattern)` lets a pattern match its arguments in any order. That
 can take a long time (matching modulo associativity and commutativity is
-NP-complete in general, and so is matching non-linear patterns), so it tries
-at most `maxPermutations` assignments of argument patterns to arguments.
+NP-complete in general, and so is matching non-linear patterns), so it makes
+at most `maxAttempts` attempts. An attempt is one argument pattern tried at
+one argument, and attempts in assignments that fail partway count too.
 
 The bindings are typed: `match(mul(rest('before'), v('z')), node)` yields
 `{ before: readonly Node[]; z: Node }`. A pattern built from the helpers can

@@ -8,6 +8,7 @@ import {
   match,
   rootTypes,
   type Bindings,
+  type NoBindings,
   type Pattern,
 } from './pattern';
 import type { Context, Rule, RulePurpose } from './types';
@@ -38,8 +39,15 @@ export type MatchInfo = {
   readonly context: Context;
 };
 
-/** How to describe a declarative rule to `rule`. */
-export type RuleSpec<K extends PlainStepKind, B extends Bindings> = {
+/**
+ * How to describe a declarative rule to `rule`. `B` is what `match` binds,
+ * and `T` is what a template `replace` uses.
+ */
+export type RuleSpec<
+  K extends PlainStepKind,
+  B extends Bindings,
+  T extends Bindings = NoBindings,
+> = {
   /** Stable identifier, e.g. 'mul-by-zero-is-zero'. */
   readonly id: string;
   /** What the rule is for. See `RulePurpose`. */
@@ -65,9 +73,29 @@ export type RuleSpec<K extends PlainStepKind, B extends Bindings> = {
    * `Replacement` to give the step substeps.
    */
   readonly replace:
-    | Pattern
+    | Pattern<T>
     | ((bindings: B, info: MatchInfo) => Node | Replacement | undefined);
 };
+
+// The variables a template uses that `match` doesn't bind, or binds to
+// something else, such as a `v` for a `rest`.
+type UnboundTemplateVariables<B extends Bindings, T extends Bindings> = {
+  [Name in keyof T]: Name extends keyof B
+    ? B[Name] extends T[Name]
+      ? never
+      : Name
+    : Name;
+}[keyof T];
+
+// Makes `rule`'s argument fail to type-check when its template uses a
+// variable that `match` doesn't bind, naming the variable in the error.
+type TemplateCheck<B extends Bindings, T extends Bindings> = [
+  UnboundTemplateVariables<B, T>,
+] extends [never]
+  ? unknown
+  : {
+      readonly replace: `replace uses variables match doesn't bind: ${UnboundTemplateVariables<B, T> & string}`;
+    };
 
 /** A rule made by `rule`, which also says which nodes it can match. */
 export type PatternRule = Rule & {
@@ -117,8 +145,12 @@ const toReplacement = (
  * @throws If `spec.replace` is a pattern that can't be used as a template.
  *   That's thrown when the rule is first applied, by `instantiate`.
  */
-export const rule = <K extends PlainStepKind, B extends Bindings>(
-  spec: RuleSpec<K, B>,
+export const rule = <
+  K extends PlainStepKind,
+  B extends Bindings,
+  T extends Bindings = NoBindings,
+>(
+  spec: RuleSpec<K, B, T> & TemplateCheck<B, T>,
 ): PatternRule => {
   const { id, purpose, kind, message, condition, replace } = spec;
   const pattern = spec.match;
