@@ -79,9 +79,9 @@ export type RuleSpec<
     | ((bindings: B, info: MatchInfo) => Node | Replacement | undefined);
 };
 
-// The variables a template uses that `match` doesn't bind, or binds to
+// The names a template uses that `match` doesn't bind, or binds to
 // something else, such as a `bind` for a `rest`.
-type UnboundTemplateVariables<B extends Bindings, T extends Bindings> = {
+type UnboundTemplateNames<B extends Bindings, T extends Bindings> = {
   [Name in keyof T]: Name extends keyof B
     ? B[Name] extends T[Name]
       ? never
@@ -90,13 +90,13 @@ type UnboundTemplateVariables<B extends Bindings, T extends Bindings> = {
 }[keyof T];
 
 // Makes `rule`'s argument fail to type-check when its template uses a
-// variable that `match` doesn't bind, naming the variable in the error.
+// name that `match` doesn't bind, giving the name in the error.
 type TemplateCheck<B extends Bindings, T extends Bindings> = [
-  UnboundTemplateVariables<B, T>,
+  UnboundTemplateNames<B, T>,
 ] extends [never]
   ? unknown
   : {
-      readonly replace: `replace uses variables match doesn't bind: ${UnboundTemplateVariables<B, T> & string}`;
+      readonly replace: `replace uses names match doesn't bind: ${UnboundTemplateNames<B, T> & string}`;
     };
 
 /** A rule made by `rule`, which also says which nodes it can match. */

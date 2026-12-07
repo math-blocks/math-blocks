@@ -40,12 +40,12 @@ const printBindings = (bindings: Bindings): string =>
     .join(' ');
 
 describe('match', () => {
-  describe('variables and literals', () => {
-    test('a variable matches any node', () => {
+  describe('bind and literal patterns', () => {
+    test('bind matches any node', () => {
       expect(printMatches(bind('a'), 'x + 1')).toEqual(['a=x+1']);
     });
 
-    test('a variable with a test only matches nodes that pass it', () => {
+    test('bind with a test only matches nodes that pass it', () => {
       const number = bind('n', Semantic.util.isNumber);
       expect(printMatches(number, '2')).toEqual(['n=2']);
       expect(printMatches(number, 'x')).toEqual([]);
@@ -84,7 +84,7 @@ describe('match', () => {
       expect([...match(either, term)]).toHaveLength(1);
     });
 
-    test("a variable's test must pass", () => {
+    test("a bind's test must pass", () => {
       const isNumber = (node: Node): boolean =>
         node.type === Semantic.NodeType.Number;
       expect(
@@ -95,7 +95,7 @@ describe('match', () => {
       ).toEqual(['before=[] n=2 after=[x, 3]', 'before=[2, x] n=3 after=[]']);
     });
 
-    test('a repeated variable only matches equal nodes', () => {
+    test('a repeated name only matches equal nodes', () => {
       const square = mul(bind('a'), bind('a'));
       expect(printMatches(square, '(x+1)(x+1)')).toEqual(['a=x+1']);
       expect(printMatches(square, '(x+1)(x+2)')).toEqual([]);
@@ -117,7 +117,7 @@ describe('match', () => {
     });
   });
 
-  describe('rest variables', () => {
+  describe('rest patterns', () => {
     test('match any run of arguments, shortest first', () => {
       expect(
         printMatches(mul(rest('before'), bind('x'), rest('after')), '2xy'),
@@ -137,7 +137,7 @@ describe('match', () => {
       ).toEqual(['a=a b=b more=[]']);
     });
 
-    test('two rest variables split the arguments every way', () => {
+    test('two rest patterns split the arguments every way', () => {
       expect(printMatches(add(rest('a'), rest('b')), 'x + y')).toEqual([
         'a=[] b=[x, y]',
         'a=[x] b=[y]',
@@ -167,20 +167,20 @@ describe('match', () => {
       expect(printMatches(add(bind('x'), num('1')), '1 + x')).toEqual([]);
     });
 
-    test('a rest variable outside an argument list throws', () => {
+    test('a rest pattern outside an argument list throws', () => {
       expect(() => [...match(rest('a'), parse('x'))]).toThrow(TypeError);
       expect(() => node(Semantic.NodeType.Power, { base: rest('a') })).toThrow(
         TypeError,
       );
     });
 
-    test('a rest variable nested in a field or argument still matches', () => {
-      // A field pattern with a rest variable inside.
+    test('a rest pattern nested in a field or argument still matches', () => {
+      // A field pattern with a rest pattern inside.
       const powOfSum = pow(add(rest('terms')), bind('exp'));
       expect(printMatches(powOfSum, '(a+b)^2')).toEqual(['terms=[a, b] exp=2']);
       expect(printMatches(powOfSum, 'x^2')).toEqual([]);
       expect(printMatches(powOfSum, 'x')).toEqual([]);
-      // A field compared to a value, beside a field with a rest variable.
+      // A field compared to a value, beside a field with a rest pattern.
       const subtractedSum = node(Semantic.NodeType.Neg, {
         subtraction: true,
         arg: add(rest('terms')),
@@ -207,7 +207,7 @@ describe('match', () => {
           'x^2',
         ),
       ).toEqual([]);
-      // Arguments after one with a rest variable inside.
+      // Arguments after one with a rest pattern inside.
       const productThenTerm = add(mul(rest('factors')), bind('x'));
       expect(printMatches(productThenTerm, 'ab + c')).toEqual([
         'factors=[a, b] x=c',
@@ -252,7 +252,7 @@ describe('match', () => {
       ).toEqual(['x=y']);
     });
 
-    test('a rest variable gets the arguments left over, in order', () => {
+    test('a rest pattern gets the arguments left over, in order', () => {
       expect(
         printMatches(commutative(add(num('0'), rest('others'))), 'a + 0 + b'),
       ).toEqual(['others=[a, b]']);
@@ -302,7 +302,7 @@ describe('match', () => {
       ]);
     });
 
-    test('rejects a pattern without args or with two rest variables, and a bad cap', () => {
+    test('rejects a pattern without args or with two rest patterns, and a bad cap', () => {
       expect(() => commutative(bind('a'))).toThrow(TypeError);
       expect(() => commutative(add(bind('a'), rest('r'), rest('s')))).toThrow(
         TypeError,
@@ -387,7 +387,7 @@ describe('rootTypes', () => {
 });
 
 describe('instantiate', () => {
-  test('puts in bound variables and splices rest variables', () => {
+  test('puts in bindings and splices rest patterns', () => {
     const bindings = matchFirst(
       add(rest('before'), num('0'), rest('after')),
       parse('a + 0 + b + c'),
@@ -447,7 +447,7 @@ describe('instantiate', () => {
     expect(Semantic.util.deepEquals(copy, literal)).toBe(true);
   });
 
-  test('throws for unbound variables and match-only patterns', () => {
+  test('throws for unbound names and match-only patterns', () => {
     expect(() => instantiate(bind('a'), {})).toThrow(TypeError);
     expect(() => instantiate(rest('a'), { a: [parse('x')] })).toThrow(
       TypeError,
