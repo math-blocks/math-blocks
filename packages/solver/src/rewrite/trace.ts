@@ -36,7 +36,7 @@ export const fail = (): Trace => [];
  * that derivation finished at. Steps are passed through as they're read, and
  * `next` only runs when a derivation's `done` branch is reached.
  */
-export function* bind(
+export function* andThen(
   trace: Trace,
   next: (node: Node) => Trace,
 ): Generator<Branch> {
@@ -44,7 +44,7 @@ export function* bind(
     if (branch.type === 'done') {
       yield* next(branch.node);
     } else {
-      yield { ...branch, next: () => bind(branch.next(), next) };
+      yield { ...branch, next: () => andThen(branch.next(), next) };
     }
   }
 }

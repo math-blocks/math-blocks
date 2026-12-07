@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { add, rest, v } from '../../rewrite/pattern';
+import { add, rest, bind } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import { StepKind } from '../../types';
 import { isZero } from '../util';
@@ -16,7 +16,7 @@ export const dropAddIdentity = rule({
   purpose: 'simplify',
   kind: StepKind.DropAddingZero,
   message: 'drop adding zero',
-  match: add(rest('before'), v('zero', isZero), rest('after')),
+  match: add(rest('before'), bind('zero', isZero), rest('after')),
   replace: (_bindings, { node }) =>
     Semantic.builders.add(
       Semantic.util.getTerms(node).filter((term) => !isZero(term)),

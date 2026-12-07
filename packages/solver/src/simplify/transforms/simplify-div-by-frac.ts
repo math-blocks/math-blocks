@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { div, v } from '../../rewrite/pattern';
+import { div, bind } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import { StepKind } from '../../types';
 
@@ -26,7 +26,7 @@ export const simplifyDivByFrac = rule({
   purpose: 'simplify',
   kind: StepKind.DividingByFractionIsMultiplyingByReciprocal,
   message: 'dividing by a fraction is the same as multiplyin by the reciprocal',
-  match: div(v('numerator'), v('denominator')),
+  match: div(bind('numerator'), bind('denominator')),
   replace: ({ numerator, denominator }) => {
     const reciprocal = getReciprocal(denominator);
     return reciprocal

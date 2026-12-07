@@ -1,6 +1,6 @@
 import { util, types, builders, NodeType } from '@math-blocks/semantic';
 
-import { div, v } from '../../rewrite/pattern';
+import { div, bind } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import { StepKind } from '../../types';
 
@@ -40,7 +40,7 @@ export const dividePowers = rule({
   purpose: 'simplify',
   kind: StepKind.DividePowers,
   message: 'divide powers',
-  match: div(v('numerator'), v('denominator')),
+  match: div(bind('numerator'), bind('denominator')),
   replace: ({ numerator, denominator }) => {
     const numMap = byBase(numerator);
     const denMap = byBase(denominator);

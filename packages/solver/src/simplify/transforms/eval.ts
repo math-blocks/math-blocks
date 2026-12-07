@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { add, div, mul, rest, v } from '../../rewrite/pattern';
+import { add, div, mul, rest, bind } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import { StepKind } from '../../types';
 
@@ -111,7 +111,7 @@ export const evalDiv = rule({
   purpose: 'simplify',
   kind: StepKind.EvaluateDivision,
   message: 'evaluate division',
-  match: div(v('numerator'), v('denominator')),
+  match: div(bind('numerator'), bind('denominator')),
   condition: ({ numerator }, { node }) =>
     isNumber(node) && !Semantic.util.deepEquals(numerator, ONE),
   replace: ({ numerator, denominator }, { node }) => {

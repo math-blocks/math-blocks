@@ -10,7 +10,7 @@ import {
   type PlainStepKind,
   type StepMessage,
 } from '../../rewrite/combinators';
-import { v, type Pattern } from '../../rewrite/pattern';
+import { bind, type Pattern } from '../../rewrite/pattern';
 import { rule, type Replacement } from '../../rewrite/rule';
 import { fromRule } from '../../rewrite/trace';
 import type { Rule, Strategy } from '../../rewrite/types';
@@ -57,8 +57,8 @@ const phase = <K extends PlainStepKind>(
 // A variable with a test, not `add(rest('terms'))`: the phases only need to
 // know the node is a sum, and a pattern without rest variables is matched
 // without a generator.
-const anySum = v('sum', (node) => node.type === NodeType.Add);
-const anyNode = v('node');
+const anySum = bind('sum', (node) => node.type === NodeType.Add);
+const anyNode = bind('node');
 
 const reorderLikeTerms = phase(
   'reorder-like-terms',

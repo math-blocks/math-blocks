@@ -1,4 +1,4 @@
-import { mul, num, rest, v } from '../../rewrite/pattern';
+import { mul, num, rest, bind } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import { StepKind } from '../../types';
 import { isZero } from '../util';
@@ -9,6 +9,6 @@ export const mulByZeroIsZero = rule({
   purpose: 'simplify',
   kind: StepKind.MultiplyingByZeroIsZero,
   message: 'multiplying by zero is equivalent to zero',
-  match: mul(rest('before'), v('zero', isZero), rest('after')),
+  match: mul(rest('before'), bind('zero', isZero), rest('after')),
   replace: num('0'),
 });
