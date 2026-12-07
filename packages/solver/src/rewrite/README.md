@@ -240,11 +240,10 @@ what they rewrite declaratively instead of checking node types by hand:
 - `add`, `mul`, `div`, `pow`, `neg` and `eq` match nodes of those types, and
   `node(type, fields, args)` matches any other type.
 
-`match(pattern, node)` gives every match, as the bindings of the pattern's
-variables, so a rule can offer one step per match. A pattern with rest
-variables or commutative args finds them lazily; any other pattern matches in
-at most one way, which is found without a generator. Arguments match
-in the order they appear, so steps keep the student's order of terms.
+`match(pattern, node)` gives the bindings of every match, so a rule can offer
+one step per match. A pattern with a `rest` or commutative args finds them
+lazily; any other pattern matches in at most one way, which is found without
+a generator. Arguments match in the order they appear, so steps keep the student's order of terms.
 `commutative(pattern)` lets a pattern match its arguments in any order. That
 can take a long time (matching modulo associativity and commutativity is
 NP-complete in general, and so is matching non-linear patterns), so it makes
@@ -254,7 +253,7 @@ one argument, and attempts in assignments that fail partway count too.
 The bindings are typed: `match(mul(rest('before'), bind('z')), node)` yields
 `{ before: readonly Node[]; z: Node }`. A pattern built from the helpers can
 also be used as a template: `instantiate(template, bindings)` builds the node
-it describes, splicing in each `rest` variable's nodes.
+it describes, splicing in each `rest`'s nodes.
 
 `rootTypes(pattern)` gives the node types a pattern can match, and
 `indexByNodeType` in `rule-index.ts` groups rules by those types, so that
