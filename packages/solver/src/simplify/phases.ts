@@ -1,7 +1,7 @@
 import * as Semantic from '@math-blocks/semantic';
 
 import { choice, guard } from '../rewrite/combinators';
-import { firstDerivationOf, fromRule } from '../rewrite/trace';
+import { fail, firstDerivationOf, fromRule } from '../rewrite/trace';
 import { innermost } from '../rewrite/traversals';
 import type { Branch, Context, Strategy } from '../rewrite/types';
 import { StepKind, type DraftStep } from '../types';
@@ -496,6 +496,10 @@ const withAttachedTidy = (
  * A strategy that applies one rule at the node it's given: the first phase
  * with a rule that applies, and that phase's rule.
  *
+ * It only tries the rules whose `matches` include the node's type, in the
+ * same order, so each node costs a few rules instead of all of them. The
+ * rules for each type are looked up when the strategy is built.
+ *
  * @param phases The phases to try, first to last.
  * @param attached Tidy rules to apply as part of each step of a rule that
  *   isn't a tidy rule. See `TidyTiming`.
@@ -504,15 +508,28 @@ const withAttachedTidy = (
 export const phasedRules = (
   phases: readonly SimplifyPhase[],
   attached: readonly SimplifyRule[] = [],
-): Strategy =>
-  choice(
-    ...phases.map((phase) =>
-      choice(
-        ...phase.rules.map((rule) =>
-          attached.length > 0 && rule.group !== 'tidy'
-            ? withAttachedTidy(guardedRule(rule), attached)
-            : guardedRule(rule),
-        ),
-      ),
-    ),
+): Strategy => {
+  // Every rule in phase order. Left-biased choice is associative, so trying
+  // them one after another is the same as trying each phase's rules in turn.
+  const rules = phases.flatMap((phase) =>
+    phase.rules.map((rule) => ({
+      rule,
+      strategy:
+        attached.length > 0 && rule.group !== 'tidy'
+          ? withAttachedTidy(guardedRule(rule), attached)
+          : guardedRule(rule),
+    })),
   );
+  const byType = new Map<string, Strategy>();
+  for (const type of new Set(rules.flatMap(({ rule }) => rule.matches))) {
+    byType.set(
+      type,
+      choice(
+        ...rules
+          .filter(({ rule }) => rule.matches.includes(type))
+          .map(({ strategy }) => strategy),
+      ),
+    );
+  }
+  return (node, context) => byType.get(node.type)?.(node, context) ?? fail();
+};

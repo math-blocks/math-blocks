@@ -5,6 +5,8 @@ import { finishStep } from '../../links';
 import { parse, print, printLinks } from '../../test-util';
 import { fromRule, rootContext, run } from '../../rewrite/trace';
 import type { Context, Rule } from '../../rewrite/types';
+import { inputsFromTests } from '../../testing/corpus';
+import { randomExpression, seeds } from '../../testing/random';
 
 import { simplify } from '../simplify';
 import { addNegToSub } from '../transforms/add-neg-to-sub';
@@ -268,4 +270,79 @@ describe('expandPowRule', () => {
   test('declines a power inside a fraction', () => {
     expect(stepsOf(expandPowRule, node, { path: [div] })).toEqual([]);
   });
+});
+
+describe('matches', () => {
+  // `simplify` only tries a rule at the node types in its `matches`, so a
+  // type missing from the list would silently drop steps. This tries every
+  // rule at every node of the test inputs, random expressions and every
+  // step's result, and lists each rule that rewrote a type it doesn't list.
+  test(
+    'lists every type of node each rule rewrites',
+    { timeout: 60_000 },
+    () => {
+      const roots: Semantic.types.Node[] = [];
+      for (const input of inputsFromTests()) {
+        try {
+          roots.push(parse(input));
+        } catch {
+          // Some test inputs are deliberately invalid.
+        }
+      }
+      for (const seed of seeds({ runs: 300 })) {
+        roots.push(randomExpression(seed));
+      }
+      const nodes: { node: Semantic.types.Node; context: Context }[] = [];
+      const collect = (
+        node: Semantic.types.Node,
+        path: readonly Semantic.types.Node[],
+      ): void => {
+        nodes.push({ node, context: { path } });
+        for (const value of Object.values(node) as unknown[]) {
+          for (const child of Array.isArray(value) ? value : [value]) {
+            if (
+              typeof child === 'object' &&
+              child !== null &&
+              'type' in child
+            ) {
+              collect(child as Semantic.types.Node, [...path, node]);
+            }
+          }
+        }
+      };
+      for (const root of roots) {
+        collect(root, []);
+        let step: DraftStep | void = undefined;
+        try {
+          step = simplify(root);
+        } catch {
+          // Some inputs make a rule throw (known bugs), or run out of budget.
+        }
+        for (const substep of step?.substeps ?? []) {
+          collect(substep.after, []);
+        }
+      }
+
+      const unlisted = new Set<string>();
+      for (const rule of simplifyRules) {
+        for (const { node, context } of nodes) {
+          if ((rule.matches as readonly string[]).includes(node.type)) {
+            continue;
+          }
+          let rewrites = false;
+          try {
+            rewrites = !rule.apply(node, context)[Symbol.iterator]().next()
+              .done;
+          } catch {
+            // A rule that throws here has the same bug wherever it's tried.
+          }
+          if (rewrites) {
+            unlisted.add(`${rule.id} rewrote a ${node.type}`);
+          }
+        }
+      }
+
+      expect([...unlisted]).toEqual([]);
+    },
+  );
 });
