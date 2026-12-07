@@ -505,6 +505,41 @@ const matchOne = (
 export const matchesAtMostOnce = (pattern: Pattern): boolean =>
   isDeterministic(pattern);
 
+/**
+ * Whether a quick look shows that `pattern` can't match `value`, without
+ * starting to match it: the node's type is wrong, it has too few arguments
+ * for the pattern's argument patterns that aren't `rest` variables, or one
+ * of those finds no argument whose type or test it could match. `false`
+ * means only that the pattern might match.
+ *
+ * @param pattern The pattern.
+ * @param value The node.
+ * @returns Whether `match` is sure to find no match.
+ */
+export const cannotMatch = (pattern: Pattern, value: Node): boolean => {
+  if (pattern.kind !== 'node') {
+    return !mightMatch(pattern, value);
+  }
+  if (value.type !== pattern.type) {
+    return true;
+  }
+  if (!pattern.args) {
+    return false;
+  }
+  const args = 'args' in value ? value.args : undefined;
+  if (!Array.isArray(args)) {
+    return true;
+  }
+  const elements = pattern.args.filter((p) => p.kind !== 'rest');
+  return (
+    elements.length > args.length ||
+    elements.some(
+      (element) =>
+        !(args as readonly Node[]).some((arg) => mightMatch(element, arg)),
+    )
+  );
+};
+
 // Every match of `pattern` at `value`, as the bindings of its variables
 // added to `bindings`. A pattern that can match in at most one way is
 // matched by `matchOne`, without a generator.
