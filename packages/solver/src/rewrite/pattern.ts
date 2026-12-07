@@ -388,42 +388,152 @@ const bind = (
   return { ...bindings, [name]: value };
 };
 
-function* matchAt(
+// Whether `pattern` matches a node in at most one way: it has no `rest`
+// variables and no `commutative` args anywhere inside it. Such a pattern is
+// matched by `matchOne`, without generators. Cached by pattern, since rules
+// match the same patterns over and over.
+const deterministic = new WeakMap<Pattern, boolean>();
+
+const isDeterministic = (pattern: Pattern): boolean => {
+  let result = deterministic.get(pattern);
+  if (result === undefined) {
+    switch (pattern.kind) {
+      case 'var':
+      case 'literal':
+        result = true;
+        break;
+      case 'rest':
+        result = false;
+        break;
+      case 'node':
+        result =
+          !pattern.commutative &&
+          Object.values(pattern.fields).every(
+            (field) => typeof field !== 'object' || isDeterministic(field),
+          ) &&
+          (pattern.args ?? []).every(isDeterministic);
+    }
+    deterministic.set(pattern, result);
+  }
+  return result;
+};
+
+// The entries of each node pattern's `fields`, cached for the same reason.
+const fieldEntries = new WeakMap<
+  NodePattern,
+  readonly (readonly [string, FieldPattern])[]
+>();
+
+const fieldsOf = (
+  pattern: NodePattern,
+): readonly (readonly [string, FieldPattern])[] => {
+  let entries = fieldEntries.get(pattern);
+  if (!entries) {
+    entries = Object.entries(pattern.fields);
+    fieldEntries.set(pattern, entries);
+  }
+  return entries;
+};
+
+// The one match of a pattern that `isDeterministic`, or `undefined` if
+// there's none. Like `matchFields`, it checks fields before args.
+const matchOne = (
   pattern: Pattern,
   value: Node,
   bindings: Bindings,
-): Generator<Bindings> {
+): Bindings | undefined => {
   switch (pattern.kind) {
-    case 'var': {
-      if (pattern.test && !pattern.test(value)) {
-        return;
-      }
-      const bound = bind(bindings, pattern.name, value);
-      if (bound) {
-        yield bound;
-      }
-      return;
-    }
-    case 'rest':
-      throw new TypeError(
-        `rest('${pattern.name}') can only be one of the args of an n-ary pattern`,
-      );
+    case 'var':
+      return pattern.test && !pattern.test(value)
+        ? undefined
+        : bind(bindings, pattern.name, value);
     case 'literal':
-      if (Semantic.util.deepEquals(pattern.node, value)) {
-        yield bindings;
-      }
-      return;
-    case 'node':
+      return Semantic.util.deepEquals(pattern.node, value)
+        ? bindings
+        : undefined;
+    case 'rest':
+      // `isDeterministic` is false for a rest variable, so `matchAll` never
+      // passes one here.
+      return undefined;
+    case 'node': {
       if (value.type !== pattern.type) {
-        return;
+        return undefined;
       }
-      yield* matchFields(
-        pattern,
-        value,
-        Object.entries(pattern.fields),
-        0,
-        bindings,
-      );
+      let b: Bindings | undefined = bindings;
+      for (const [name, fieldPattern] of fieldsOf(pattern)) {
+        const field: unknown = (value as Record<string, unknown>)[name];
+        if (typeof fieldPattern !== 'object') {
+          if (field !== fieldPattern) {
+            return undefined;
+          }
+          continue;
+        }
+        if (
+          typeof field !== 'object' ||
+          field === null ||
+          Array.isArray(field)
+        ) {
+          return undefined;
+        }
+        b = matchOne(fieldPattern, field as Node, b);
+        if (!b) {
+          return undefined;
+        }
+      }
+      if (!pattern.args) {
+        return b;
+      }
+      const args = 'args' in value ? value.args : undefined;
+      if (!Array.isArray(args) || args.length !== pattern.args.length) {
+        return undefined;
+      }
+      for (let i = 0; i < args.length && b; i++) {
+        b = matchOne(pattern.args[i], args[i] as Node, b);
+      }
+      return b;
+    }
+  }
+};
+
+/**
+ * Whether `pattern` matches a node in at most one way: it has no `rest`
+ * variables and no `commutative` args anywhere inside it.
+ *
+ * @param pattern The pattern.
+ * @returns Whether `match` gives it at most one match.
+ */
+export const matchesAtMostOnce = (pattern: Pattern): boolean =>
+  isDeterministic(pattern);
+
+// Every match of `pattern` at `value`, as the bindings of its variables
+// added to `bindings`. A pattern that can match in at most one way is
+// matched by `matchOne`, without a generator.
+const matchAll = (
+  pattern: Pattern,
+  value: Node,
+  bindings: Bindings,
+): Iterable<Bindings> => {
+  if (pattern.kind === 'rest') {
+    throw new TypeError(
+      `rest('${pattern.name}') can only be one of the args of an n-ary pattern`,
+    );
+  }
+  if (isDeterministic(pattern)) {
+    const bound = matchOne(pattern, value, bindings);
+    return bound ? [bound] : [];
+  }
+  // Variables and literals match in at most one way, so this is a node
+  // pattern with a rest variable or commutative args somewhere inside.
+  return matchNode(pattern as NodePattern, value, bindings);
+};
+
+function* matchNode(
+  pattern: NodePattern,
+  value: Node,
+  bindings: Bindings,
+): Generator<Bindings> {
+  if (value.type === pattern.type) {
+    yield* matchFields(pattern, value, fieldsOf(pattern), 0, bindings);
   }
 }
 
@@ -461,7 +571,7 @@ function* matchFields(
   if (typeof field !== 'object' || field === null || Array.isArray(field)) {
     return;
   }
-  for (const bound of matchAt(fieldPattern, field as Node, bindings)) {
+  for (const bound of matchAll(fieldPattern, field as Node, bindings)) {
     yield* matchFields(pattern, value, fields, index + 1, bound);
   }
 }
@@ -481,6 +591,38 @@ const mightMatch = (pattern: Pattern, value: Node): boolean => {
   }
 };
 
+// What `matchInOrder` needs to know about each position `i` of a list of
+// argument patterns: how many of the patterns after it aren't rest
+// variables, whether any of them is one, and whether `patterns[i..]` can be
+// matched by `matchOne`, one argument each. Cached by list.
+type InOrderInfo = {
+  readonly needed: readonly number[];
+  readonly restAfter: readonly boolean[];
+  readonly deterministicFrom: readonly boolean[];
+};
+
+const inOrderInfos = new WeakMap<readonly Pattern[], InOrderInfo>();
+
+const inOrderInfo = (patterns: readonly Pattern[]): InOrderInfo => {
+  let info = inOrderInfos.get(patterns);
+  if (!info) {
+    const n = patterns.length;
+    const needed: number[] = new Array<number>(n + 1).fill(0);
+    const restAfter: boolean[] = new Array<boolean>(n + 1).fill(false);
+    const deterministicFrom: boolean[] = new Array<boolean>(n + 1).fill(true);
+    for (let i = n - 1; i >= 0; i--) {
+      const next = patterns[i + 1] as Pattern | undefined;
+      needed[i] = needed[i + 1] + (next && next.kind !== 'rest' ? 1 : 0);
+      restAfter[i] = restAfter[i + 1] || next?.kind === 'rest';
+      deterministicFrom[i] =
+        deterministicFrom[i + 1] && isDeterministic(patterns[i]);
+    }
+    info = { needed, restAfter, deterministicFrom };
+    inOrderInfos.set(patterns, info);
+  }
+  return info;
+};
+
 // Matches `patterns[i..]` against `args[j..]`, in order.
 function* matchInOrder(
   patterns: readonly Pattern[],
@@ -489,21 +631,30 @@ function* matchInOrder(
   j: number,
   bindings: Bindings,
 ): Generator<Bindings> {
-  if (i === patterns.length) {
-    if (j === args.length) {
-      yield bindings;
+  const info = inOrderInfo(patterns);
+  if (info.deterministicFrom[i]) {
+    // No rest variables are left, so each pattern takes the next argument.
+    if (args.length - j !== patterns.length - i) {
+      return;
+    }
+    let b: Bindings | undefined = bindings;
+    for (let n = i; n < patterns.length && b; n++) {
+      b = matchOne(patterns[n], args[j + n - i], b);
+    }
+    if (b) {
+      yield b;
     }
     return;
   }
   const pattern = patterns[i];
   if (pattern.kind === 'rest') {
     // Every pattern after this one that isn't a rest variable needs an
-    // argument of its own.
-    const needed = patterns
-      .slice(i + 1)
-      .filter((p) => p.kind !== 'rest').length;
+    // argument of its own. If no rest variable comes after this one, they
+    // need exactly that many, so the run has only one possible length.
+    const last = args.length - info.needed[i];
+    const first = info.restAfter[i] ? j : Math.max(j, last);
     const next = patterns[i + 1] as Pattern | undefined;
-    for (let k = j; k <= args.length - needed; k++) {
+    for (let k = first; k <= last; k++) {
       // Skip a split where the next pattern can't match the argument after
       // the run, without building the run.
       if (next && k < args.length && !mightMatch(next, args[k])) {
@@ -519,7 +670,7 @@ function* matchInOrder(
   if (j === args.length) {
     return;
   }
-  for (const bound of matchAt(pattern, args[j], bindings)) {
+  for (const bound of matchAll(pattern, args[j], bindings)) {
     yield* matchInOrder(patterns, i + 1, args, j + 1, bound);
   }
 }
@@ -567,7 +718,7 @@ function* matchUnordered(
         continue;
       }
       budget.left--;
-      for (const bound of matchAt(elements[i], args[k], b)) {
+      for (const bound of matchAll(elements[i], args[k], b)) {
         used[k] = true;
         try {
           yield* place(i + 1, bound);
@@ -584,9 +735,11 @@ function* matchUnordered(
 /**
  * Every way `pattern` matches `value`, as the bindings of its variables.
  *
- * Matches are found lazily, in a fixed order: fields before args, and each
- * argument pattern tried at each argument from left to right, with rest
- * variables taking the shortest run first. A pattern without variables
+ * Matches are found in a fixed order: fields before args, and each argument
+ * pattern tried at each argument from left to right, with rest variables
+ * taking the shortest run first. A pattern with a rest variable or
+ * commutative args finds its matches lazily, as they're asked for; any other
+ * pattern matches in at most one way, which is found straight away. A pattern without variables
  * that matches yields one empty set of bindings. Different ways of matching
  * can give the same bindings, such as `add(rest('a'), v('x'), rest('b'))`
  * against a sum with the same term twice; each is yielded.
@@ -596,12 +749,10 @@ function* matchUnordered(
  * @returns The bindings of each match.
  * @throws If a `rest` variable is used anywhere but in an argument list.
  */
-export function* match<B extends Bindings>(
+export const match = <B extends Bindings>(
   pattern: Pattern<B>,
   value: Node,
-): Generator<B> {
-  yield* matchAt(pattern, value, {}) as Generator<B>;
-}
+): Iterable<B> => matchAll(pattern, value, {}) as Iterable<B>;
 
 /**
  * The first way `pattern` matches `value`, if there is one.
