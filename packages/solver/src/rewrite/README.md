@@ -271,7 +271,7 @@ const mulByZeroIsZero = rule({
   purpose: 'simplify',
   kind: StepKind.MultiplyingByZeroIsZero,
   message: 'multiplying by zero is equivalent to zero',
-  match: mul(rest('before'), v('z'), rest('after')),
+  match: mul(rest('before'), bind('z'), rest('after')),
   condition: ({ z }) => isZero(z),
   replace: num('0'),
 });

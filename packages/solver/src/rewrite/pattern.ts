@@ -113,10 +113,10 @@ export const DEFAULT_MAX_ATTEMPTS = 2000;
  * first. That's allowed, but matching such patterns can be slow, since
  * matching modulo associativity and commutativity is NP-complete in general.
  *
- * A variable can have a test, such as `bind('zero', isZero)`, that the node
+ * A variable can have a test, such as `addBinding('zero', isZero)`, that the node
  * must pass. It does the same as checking the node in a rule's condition,
  * but it's checked as soon as the variable meets a node, so a pattern such
- * as `mul(rest('before'), bind('zero', isZero), rest('after'))` doesn't build
+ * as `mul(rest('before'), addBinding('zero', isZero), rest('after'))` doesn't build
  * the bindings of every factor only for the condition to turn them down.
  *
  * @param name The name to bind the node to.
@@ -135,7 +135,7 @@ export const bind = <N extends string>(
  * `name`. It can't be used anywhere else.
  *
  * In a pattern whose arguments match in order, a rest variable tries the
- * shortest run first, so `mul(rest('before'), bind('x'), rest('after'))` matches
+ * shortest run first, so `mul(rest('before'), addBinding('x'), rest('after'))` matches
  * `x` at each factor from left to right.
  *
  * @param name The name to bind the arguments to.
@@ -776,7 +776,7 @@ function* matchUnordered(
  * commutative args finds its matches lazily, as they're asked for; any other
  * pattern matches in at most one way, which is found straight away. A pattern without variables
  * that matches yields one empty set of bindings. Different ways of matching
- * can give the same bindings, such as `add(rest('a'), bind('x'), rest('b'))`
+ * can give the same bindings, such as `add(rest('a'), addBinding('x'), rest('b'))`
  * against a sum with the same term twice; each is yielded.
  *
  * @param pattern The pattern.

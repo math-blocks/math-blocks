@@ -74,7 +74,7 @@ export type RuleSpec<
 };
 
 // The variables a template uses that `match` doesn't bind, or binds to
-// something else, such as a `v` for a `rest`.
+// something else, such as a `bind` for a `rest`.
 type UnboundTemplateVariables<B extends Bindings, T extends Bindings> = {
   [Name in keyof T]: Name extends keyof B
     ? B[Name] extends T[Name]
@@ -122,7 +122,7 @@ const toReplacement = (
  *   purpose: 'simplify',
  *   kind: StepKind.MultiplyingByZeroIsZero,
  *   message: 'multiplying by zero is equivalent to zero',
- *   match: mul(rest('before'), v('z'), rest('after')),
+ *   match: mul(rest('before'), bind('z'), rest('after')),
  *   condition: ({ z }) => isZero(z),
  *   replace: num('0'),
  * });

@@ -476,12 +476,16 @@ describe('cannotMatch', () => {
     // Only the type is checked, so a number that isn't 0 might be.
     expect(cannotMatch(zeroFactor, parse('2x'))).toBe(false);
     expect(cannotMatch(zeroFactor, parse('x + 0'))).toBe(true);
-    expect(cannotMatch(mul(v('a'), v('b'), v('c')), parse('xy'))).toBe(true);
+    expect(cannotMatch(mul(bind('a'), bind('b'), bind('c')), parse('xy'))).toBe(
+      true,
+    );
     expect(
-      cannotMatch(node(Semantic.NodeType.Power, {}, [v('a')]), parse('x^2')),
+      cannotMatch(node(Semantic.NodeType.Power, {}, [bind('a')]), parse('x^2')),
     ).toBe(true);
-    expect(cannotMatch(pow(v('b'), num('1')), parse('x^2'))).toBe(false);
-    expect(cannotMatch(v('n', Semantic.util.isNumber), parse('x'))).toBe(true);
-    expect(cannotMatch(v('n'), parse('x'))).toBe(false);
+    expect(cannotMatch(pow(bind('b'), num('1')), parse('x^2'))).toBe(false);
+    expect(cannotMatch(bind('n', Semantic.util.isNumber), parse('x'))).toBe(
+      true,
+    );
+    expect(cannotMatch(bind('n'), parse('x'))).toBe(false);
   });
 });
