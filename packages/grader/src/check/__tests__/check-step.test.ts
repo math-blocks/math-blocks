@@ -174,12 +174,15 @@ describe('checkStep', () => {
       const result = check('x + y = 5', 'x = 5 - y');
       expect(result).toEqual({
         status: 'unknown',
-        reason: 'relations must contain exactly one variable',
+        reason: 'not-one-variable',
       });
     });
 
     it('returns unknown when the variable changes', () => {
-      expect(statusOf('x + 1 = 3', 'y + 1 = 3')).toBe('unknown');
+      expect(check('x + 1 = 3', 'y + 1 = 3')).toEqual({
+        status: 'unknown',
+        reason: 'not-one-variable',
+      });
     });
 
     it('returns unknown when the solver gives up', () => {
@@ -188,7 +191,8 @@ describe('checkStep', () => {
 
       expect(check(input, 'x')).toEqual({
         status: 'unknown',
-        reason: 'the solver gave up: the problem needs too many nodes',
+        reason: 'gave-up',
+        limit: 'size',
       });
     });
 
@@ -197,7 +201,8 @@ describe('checkStep', () => {
 
       expect(check(input, 'x = -1')).toEqual({
         status: 'unknown',
-        reason: 'the solver gave up: the problem needs too many nodes',
+        reason: 'gave-up',
+        limit: 'size',
       });
     });
 
@@ -206,12 +211,16 @@ describe('checkStep', () => {
 
       expect(check(input, 'x')).toEqual({
         status: 'unknown',
-        reason: 'the solver gave up: the problem is nested too deeply',
+        reason: 'gave-up',
+        limit: 'depth',
       });
     });
 
     it('returns unknown for cubic equations', () => {
-      expect(statusOf('x^3 = 8', 'x = 2')).toBe('unknown');
+      expect(check('x^3 = 8', 'x = 2')).toEqual({
+        status: 'unknown',
+        reason: 'unsolved-relation',
+      });
     });
 
     it('returns unknown when the variable is in an exponent or denominator', () => {
