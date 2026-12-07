@@ -31,8 +31,9 @@ import { addFractionsSteps } from './add-fractions';
  * @param id The rule's id.
  * @param kind The kind of step.
  * @param message The step's debug label.
- * @param phase Works out the step from the sum, or returns `undefined` if
- *   there's nothing to do.
+ * @param match The pattern the sum must match.
+ * @param replace Works out the step's result and substeps from the sum, or
+ *   returns `undefined` if there's nothing to do.
  * @returns A strategy that takes the step at the node it's given, or fails.
  */
 const phase = <K extends PlainStepKind>(
