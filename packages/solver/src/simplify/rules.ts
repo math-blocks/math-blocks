@@ -1,3 +1,5 @@
+import { NodeType } from '@math-blocks/semantic';
+
 import type { Rule, RulePurpose } from '../rewrite/types';
 import type { Transform } from '../types';
 
@@ -71,6 +73,13 @@ export type SimplifyRuleId =
 export type SimplifyRule = Rule & {
   readonly id: SimplifyRuleId;
   readonly group: SimplifyGroup;
+  /**
+   * The types of node the rule can rewrite. `simplify` only tries the rule
+   * at nodes of these types (see `phasedRules`), so a type left out here
+   * means a step that's silently never taken. A test in `rules.test.ts`
+   * checks that no rule rewrites a node of a type it doesn't list.
+   */
+  readonly matches: readonly NodeType[];
 };
 
 /**
@@ -81,6 +90,7 @@ export type SimplifyRule = Rule & {
  * @param id The rule's id, e.g. 'drop-add-identity'.
  * @param purpose What the rule is for.  See `RulePurpose`.
  * @param group Which group the rule belongs to.  See `SimplifyGroup`.
+ * @param matches The types of node the transform can rewrite.
  * @param transform The transform to wrap.
  * @returns The rule.
  */
@@ -88,11 +98,13 @@ const fromTransform = (
   id: SimplifyRuleId,
   purpose: RulePurpose,
   group: SimplifyGroup,
+  matches: readonly NodeType[],
   transform: Transform,
 ): SimplifyRule => ({
   id,
   purpose,
   group,
+  matches,
   *apply(node, context) {
     const step = transform(node, context.path, simplify);
     if (step) {
@@ -105,114 +117,135 @@ export const dropAddIdentityRule = fromTransform(
   'drop-add-identity',
   'simplify',
   'tidy',
+  [NodeType.Add],
   dropAddIdentity,
 );
 export const simplifyDivByFracRule = fromTransform(
   'simplify-div-by-frac',
   'simplify',
   'expand',
+  [NodeType.Div],
   simplifyDivByFrac,
 );
 export const simplifyMulRule = fromTransform(
   'simplify-mul',
   'simplify',
   'tidy',
+  [NodeType.Mul],
   simplifyMul,
 );
 export const mulByZeroIsZeroRule = fromTransform(
   'mul-by-zero-is-zero',
   'simplify',
   'evaluate',
+  [NodeType.Mul],
   mulByZeroIsZero,
 );
 export const expandPowRule = fromTransform(
   'expand-pow',
   'expand',
   'expand',
+  [NodeType.Power],
   expandPow,
 );
 export const distributeRule = fromTransform(
   'distribute',
   'expand',
   'expand',
+  // A sum distributes its terms, and a product or negation distributes
+  // itself unless it's a term of a sum.
+  [NodeType.Add, NodeType.Mul, NodeType.Neg],
   distribute,
 );
 export const distributeDivRule = fromTransform(
   'distribute-div',
   'expand',
   'expand',
+  [NodeType.Div],
   distributeDiv,
 );
 export const collectLikeTermsRule = fromTransform(
   'collect-like-terms',
   'simplify',
   'evaluate',
+  [NodeType.Add],
   collectLikeTerms,
 );
 export const dropParensRule = fromTransform(
   'drop-parens',
   'simplify',
   'cosmetic',
+  [NodeType.Add],
   dropParens,
 );
 export const evalMulRule = fromTransform(
   'eval-mul',
   'simplify',
   'evaluate',
+  [NodeType.Mul],
   evalMul,
 );
 export const evalAddRule = fromTransform(
   'eval-add',
   'simplify',
   'evaluate',
+  [NodeType.Add],
   evalAdd,
 );
 export const reduceFractionRule = fromTransform(
   'reduce-fraction',
   'simplify',
   'evaluate',
+  [NodeType.Div],
   reduceFraction,
 );
 export const mulFractionRule = fromTransform(
   'mul-fraction',
   'simplify',
   'evaluate',
+  [NodeType.Mul],
   mulFraction,
 );
 export const evalDivRule = fromTransform(
   'eval-div',
   'simplify',
   'evaluate',
+  [NodeType.Div],
   evalDiv,
 );
 export const mulToPowRule = fromTransform(
   'mul-to-pow',
   'simplify',
   'tidy',
+  [NodeType.Mul],
   mulToPow,
 );
 export const multiplyPowersRule = fromTransform(
   'multiply-powers',
   'simplify',
   'evaluate',
+  [NodeType.Mul],
   multiplyPowers,
 );
 export const dividePowersRule = fromTransform(
   'divide-powers',
   'simplify',
   'evaluate',
+  [NodeType.Div],
   dividePowers,
 );
 export const removePowOneRule = fromTransform(
   'remove-pow-one',
   'simplify',
   'tidy',
+  [NodeType.Power],
   removePowOne,
 );
 export const addNegToSubRule = fromTransform(
   'add-neg-to-sub',
   'simplify',
   'cosmetic',
+  [NodeType.Add],
   addNegToSub,
 );
 
