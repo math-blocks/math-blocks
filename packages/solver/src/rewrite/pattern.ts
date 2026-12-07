@@ -29,7 +29,7 @@ export type Pattern<B extends Bindings = Bindings> = PatternBody & {
 type PatternBody =
   | {
       /** Matches any node and binds it to `name`. */
-      readonly kind: 'var';
+      readonly kind: 'bind';
       readonly name: string;
       /** A test the node must pass, if any. See `bind`. */
       readonly test?: (node: Node) => boolean;
@@ -127,7 +127,7 @@ export const bind = <N extends string>(
   name: N,
   test?: (node: Node) => boolean,
 ): Pattern<{ readonly [K in N]: Node }> =>
-  test ? { kind: 'var', name, test } : { kind: 'var', name };
+  test ? { kind: 'bind', name, test } : { kind: 'bind', name };
 
 /**
  * A rest variable: matches any run of arguments, including an empty one, in
@@ -398,7 +398,7 @@ const isDeterministic = (pattern: Pattern): boolean => {
   let result = deterministic.get(pattern);
   if (result === undefined) {
     switch (pattern.kind) {
-      case 'var':
+      case 'bind':
       case 'literal':
         result = true;
         break;
@@ -443,7 +443,7 @@ const matchOne = (
   bindings: Bindings,
 ): Bindings | undefined => {
   switch (pattern.kind) {
-    case 'var':
+    case 'bind':
       return pattern.test && !pattern.test(value)
         ? undefined
         : addBinding(bindings, pattern.name, value);
@@ -570,7 +570,7 @@ function* matchFields(
 // node's type, or a variable's test. `false` means it can't.
 const mightMatch = (pattern: Pattern, value: Node): boolean => {
   switch (pattern.kind) {
-    case 'var':
+    case 'bind':
       return !pattern.test || pattern.test(value);
     case 'rest':
       return true;
@@ -773,7 +773,7 @@ export const rootTypes = (
   pattern: Pattern,
 ): readonly NodeType[] | undefined => {
   switch (pattern.kind) {
-    case 'var':
+    case 'bind':
     case 'rest':
       return undefined;
     case 'literal':
@@ -825,7 +825,7 @@ const instantiateField = (
  */
 export const instantiate = (template: Pattern, bindings: Bindings): Node => {
   switch (template.kind) {
-    case 'var': {
+    case 'bind': {
       const value = bindings[template.name];
       if (value === undefined || Array.isArray(value)) {
         throw new TypeError(
