@@ -304,3 +304,15 @@ const mulByZeroIsZero = rule({
 The rule yields one step per match that meets the condition, skipping a match
 whose result equals an earlier one. Its `matches` field gives the node types
 its pattern can match, for `indexByNodeType`.
+
+## Equations
+
+`solve-linear/solve-linear.ts` solves a linear relation with
+`solveLinearStrategy(ident)`, a labelled sequence of phases, each of which
+becomes a step with substeps: simplify both sides, move terms to one side,
+and isolate the variable. Each move and each multiplication or division of
+both sides is a rule, and `onBothSides` in
+`solve-linear/transforms/simplify-both-sides.ts` applies a strategy to each
+side of a relation (with `atArg`) and records what it did as one step.
+Strategies built with `fromNode` decide their next step from the relation
+the steps before them produced, such as which terms to move.
