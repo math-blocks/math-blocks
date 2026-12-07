@@ -25,6 +25,8 @@ declare namespace JSX {
     readonly munder: MathmlProps;
     readonly munderover: MathmlProps;
     readonly menclose: MathmlProps & { readonly notation?: string };
+    readonly mspace: MathmlProps & { readonly width?: string };
+    readonly mtext: MathmlProps;
     readonly mtable: MathmlProps;
     readonly mtr: MathmlProps;
     readonly mtd: MathmlProps;
