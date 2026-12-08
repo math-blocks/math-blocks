@@ -7,6 +7,7 @@ import type { Transform } from '../types';
 import { simplify } from './simplify';
 import { addNegToSub } from './transforms/add-neg-to-sub';
 import { subNegToAdd } from './transforms/sub-neg-to-add';
+import { cancelDoubleNeg } from './transforms/cancel-double-neg';
 import { dropParens } from './transforms/drop-parens';
 import { dropAddIdentity } from './transforms/drop-add-identity';
 import { evalMul, evalAdd, evalDiv } from './transforms/eval';
@@ -37,7 +38,8 @@ import { evalRoot, multiplyRoots, simplifyRadical } from './transforms/roots';
  *   (`6/8 -> 3/4`), exponents (`x^2 x^3 -> x^5`) or like terms
  *   (`2x + 3x -> 5x`).
  * - 'tidy': removes clutter that other steps leave behind, without doing any
- *   arithmetic, e.g. `1x -> x`, `x + 0 -> x`, `x^1 -> x` or `xx -> x^2`.
+ *   arithmetic, e.g. `1x -> x`, `x + 0 -> x`, `x^1 -> x`, `--x -> x` or
+ *   `xx -> x^2`.
  * - 'cosmetic': changes only how the expression is written, e.g.
  *   `a + -b -> a - b`, or dropping parentheses that aren't needed.
  */
@@ -76,7 +78,8 @@ export type SimplifyRuleId =
   | 'eval-root'
   | 'simplify-radical'
   | 'multiply-roots'
-  | 'regroup-factors';
+  | 'regroup-factors'
+  | 'cancel-double-neg';
 
 /** A rule that `simplify` uses, with the group it belongs to. */
 export type SimplifyRule = Rule & {
@@ -261,6 +264,11 @@ export const regroupFactorsRule = fromPatternRule(
   'expand',
   regroupFactors,
 );
+export const cancelDoubleNegRule = fromPatternRule(
+  'cancel-double-neg',
+  'tidy',
+  cancelDoubleNeg,
+);
 
 /**
  * The rules `simplify()` uses. Their order doesn't matter: `phases.ts` says
@@ -291,6 +299,7 @@ export const simplifyRules: readonly SimplifyRule[] = [
   simplifyRadicalRule,
   multiplyRootsRule,
   regroupFactorsRule,
+  cancelDoubleNegRule,
 ];
 
 /**

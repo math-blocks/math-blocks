@@ -30,29 +30,7 @@ type Node = Semantic.types.Node;
  * Problems with a step that's known to be wrong.  Remove a case once its bug
  * is fixed: the test fails if a listed case passes.
  */
-const KNOWN_WRONG: ReadonlySet<string> = new Set([
-  // TODO(#1247): double negative factors are treated as a single negative.
-  'randomEquation(87): SolveLinearRelation for x',
-  'randomEquation(94): SolveLinearRelation for x',
-  'randomEquation(100): SolveLinearRelation for x',
-  'randomEquation(144): SolveLinearRelation for x',
-  'randomEquation(207): SolveLinearRelation for x',
-  'randomEquation(231): SolveLinearRelation for x',
-  'randomExpression(16): SimplifyExpression',
-  'randomExpression(217): SimplifyExpression',
-  'randomEquation(268): SolveLinearRelation for x',
-
-  // TODO(#1252): distributing a fraction writes a repeating decimal.
-  'randomEquation(56): SolveLinearRelation for x',
-  'randomEquation(119): SolveLinearRelation for x',
-  'randomExpression(2): SimplifyExpression',
-  'randomExpression(18): SimplifyExpression',
-  'randomExpression(114): SimplifyExpression',
-  'randomExpression(241): SimplifyExpression',
-  'randomExpression(242): SimplifyExpression',
-  'randomExpression(261): SimplifyExpression',
-  'randomExpression(300): SimplifyExpression',
-]);
+const KNOWN_WRONG: ReadonlySet<string> = new Set([]);
 
 /**
  * Errors the solver is known to throw.  A case that throws one of these is

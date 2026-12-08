@@ -21,17 +21,16 @@ differently.
 | drop-add-identity | distribute | 1 | phase: tidy first | `0-(2x+5)` at `0-(2x+5)`: `-2x-5` vs. `-2x-5` |
 | drop-add-identity | collect-like-terms | 1 | guard on drop-add-identity: no-subtracted-negative | `-(0-y--10)` at `0-y--10`: `y-10` vs. `-10+y` |
 | drop-add-identity | eval-add | 1 | guard on eval-add: only-number-terms | `x+0-7+y*11+-y` at `x+0-7+y*11+-y`: `x-7+10y` vs. `x+10y-7` |
-| drop-add-identity | add-neg-to-sub | 1 | phase: tidy first | `--(-0+-9)` at `-0+-9`: `---9` vs. `--(-9)` |
 | simplify-div-by-frac | reduce-fraction | 1 | phase: expand | `\frac{-2}{\frac{1}{y}}` at `\frac{-2}{\frac{1}{y}}`: `-2y` vs. `-2y` |
 | simplify-mul | eval-mul | 4 | phase: tidy first | `\frac{1}{12*1*y}` at `12*1*y`: `\frac{1}{12*y}` vs. `\frac{1}{12y}` |
 | simplify-mul | mul-fraction | 9 | phase: tidy first | `(\frac{1}{x})(-\frac{y}{1})` at `(\frac{1}{x})(-\frac{y}{1})`: `-\frac{y}{x}` vs. `\frac{-y}{x}` |
-| distribute-div | reduce-fraction | 2 | phase: expand | `(\frac{4-\frac{12}{11}+3-x}{-12})^{0}` at `\frac{4-\frac{12}{11}+3-x}{-12}`: `(-\frac{65}{132}+\frac{x}{12})^{0}` vs. `(-0.49(24)+\frac{x}{12})^{0}` |
+| distribute-div | reduce-fraction | 1 | phase: expand | `(\frac{\frac{\frac{6}{8}+2}{x}}{\frac{x*5}{12}})^{2}` at `\frac{\frac{6}{8}+2}{x}`: `\frac{\frac{81}{5x^{2}}}{5x^{2}}+\frac{\frac{432}{5x^{2}}}{5x^{2}}+\frac{\frac{576}{5x^{2}}}{5x^{2}}` vs. `(\frac{33}{5x^{2}})^{2}` |
 | collect-like-terms | eval-add | 23 | guard on eval-add: only-number-terms | `6+4+x` at `6+4+x`: `10+x` vs. `x+10` |
 | collect-like-terms | sub-neg-to-add | 1 | phase: tidy first | `-(0-y--10)` at `0-y--10`: `-10+y` vs. `y-10` |
 | eval-mul | mul-fraction | 1 | guard on mul-fraction: fewer-than-two-number-factors | `-2-(\frac{2}{9}*x*(1+-\frac{12}{11}))` at `\frac{2}{9}*x*(1+-\frac{12}{11})`: `-2+\frac{2x}{99}` vs. `-2+\frac{\frac{2x}{11}}{9}` |
 | eval-mul | mul-to-pow | 3 | phase: evaluate | `(3)(3)` at `(3)(3)`: `9` vs. `3^{2}` |
 | eval-mul | multiply-powers | 3 | guard on multiply-powers: fewer-than-two-number-factors, no-repeated-factor | `(3)(3)` at `(3)(3)`: `9` vs. `3^{2}` |
-| eval-add | add-neg-to-sub | 3 | guard on eval-add: only-number-terms<br>phase: evaluate | `--(-0+-9)` at `-0+-9`: `---9` vs. `--(-9)` |
+| eval-add | add-neg-to-sub | 2 | guard on eval-add: only-number-terms | `x+0-7+y*11+-y` at `x+0-7+y*11+-y`: `x+10y-7` vs. `x-7+10y` |
 | eval-add | sub-neg-to-add | 2 | guard on eval-add: only-number-terms | `(10--10--y)^{2}` at `10--10--y`: `y^{2}+40y+400` vs. `400+40y+y^{2}` |
 | reduce-fraction | divide-powers | 25 | guard on divide-powers: reduce-fraction-does-not-apply | `\frac{1}{1}` at `\frac{1}{1}`: `1` vs. `1^{0}` |
 | eval-div | divide-powers | 6 | guard on eval-div: reduce-fraction-does-not-apply; divide-powers: reduce-fraction-does-not-apply | `\frac{3}{3}` at `\frac{3}{3}`: `1` vs. `3^{0}` |
@@ -44,6 +43,6 @@ the rules has a bug. A pair can be in both tables, with different inputs.
 
 | First rule | Second rule | Inputs | Wrong | Smallest example |
 | --- | --- | --- | --- | --- |
-| simplify-div-by-frac | eval-div | 1 | first | `\frac{3}{-\frac{2}{-10}}` at `\frac{3}{-\frac{2}{-10}}`: `-15` vs. `15` |
+| simplify-div-by-frac | reduce-fraction | 1 | second | `\frac{3}{-\frac{2}{-10}}` at `\frac{3}{-\frac{2}{-10}}`: `15` vs. `-15` |
 | distribute-div | reduce-fraction | 1 | second | `\frac{2-8}{y^{2}}` at `\frac{2-8}{y^{2}}`: `\frac{2}{y^{2}}-\frac{8}{y^{2}}` vs. `\frac{6}{y^{2}}` |
 | reduce-fraction | eval-div | 1 | first | `\frac{3}{-\frac{2}{-10}}` at `\frac{3}{-\frac{2}{-10}}`: `-15` vs. `15` |
