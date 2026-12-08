@@ -1,6 +1,7 @@
 # @math-blocks/grader
 
-Checks whether a step a student writes is valid.
+Checks whether a step a student writes is valid, and generates worked
+solutions for expression problems.
 
 It depends on `@math-blocks/semantic` and `@math-blocks/solver`.
 
@@ -44,3 +45,32 @@ contradictions.
 
 `checkStep` only says whether a step is valid. It doesn't say which rule the
 student applied, or what mistake they made.
+
+```typescript
+generateSolution(problem: ExpressionProblem, options?: GenerateSolutionOptions): GenerateSolutionResult
+```
+
+Generates a worked solution for an action on an expression, for hints and
+"Show me how". `problem.action` is one of `'evaluate'` (with `values` to put
+in for the variables), `'expand'`, `'factor'` or `'simplify'`.
+
+Each step is one line a student could write. It has the whole expression
+`before` and `after` it, a `kind` (a solver `StepKind`, for the app to word as
+a hint), and the solver's own `step`, whose `before` and `after` are just the
+part that changes.
+
+- An evaluate problem's first step, `StepKind.Substitute`, puts in all the
+  values at once, e.g. `8a - 1 + 0.5b` to `8(1/4) - 1 + 0.5(10)`.
+- A solver step that only groups others is replaced by its substeps.
+- A step whose `after` prints the same as its `before` is left out. Pass
+  `options.print` to use the app's own printer; the default ignores ids and
+  treats `Mul[Neg[3.5], x]` and `Neg[Mul[3.5, x]]` as the same `-3.5x`.
+- Pass the student's latest correct step as `options.from` to get the rest of
+  the solution from there. If it's a line of the solution, the solution
+  continues along it; otherwise it's worked out again from the student's
+  step.
+
+The result's `status` is `'solved'` (with `steps` and `answer`),
+`'not-equivalent'` (`from` isn't equivalent to the problem's expression),
+`'gave-up'` (with `limit`) or `'unsupported'` (the solver can't do the action
+on that expression).
