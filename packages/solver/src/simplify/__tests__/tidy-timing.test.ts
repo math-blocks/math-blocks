@@ -61,7 +61,7 @@ describe('the default timings', () => {
         (phase) => `${phase.name}: ${phase.rules.map((r) => r.id).join(', ')}`,
       ),
     ).toEqual([
-      'tidy first: drop-add-identity, simplify-mul, remove-pow-one, sub-neg-to-add',
+      'tidy first: drop-add-identity, simplify-mul, remove-pow-one, sub-neg-to-add, cancel-double-neg',
       'expand: simplify-div-by-frac, expand-pow, distribute, distribute-div, regroup-factors',
       'evaluate: mul-by-zero-is-zero, collect-like-terms, eval-mul, eval-add, reduce-fraction, mul-fraction, eval-div, multiply-powers, divide-powers, eval-root, simplify-radical, multiply-roots',
       'tidy last: mul-to-pow',

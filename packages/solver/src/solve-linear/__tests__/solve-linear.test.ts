@@ -450,6 +450,17 @@ describe('solveLinear', () => {
     `);
   });
 
+  describe('double negatives', () => {
+    test.each([
+      ['x=--1', 'x=1'],
+      ['--x=3', 'x=3'],
+      ['2x=---4', 'x=-2'],
+    ])('%s -> %s', (input, expected) => {
+      const result = solveLinear(parseNumRel(input), builders.identifier('x'));
+      expect(result && print(result.after)).toEqual(expected);
+    });
+  });
+
   describe('decimal coefficients', () => {
     test.each([
       // The reciprocal of 0.5 is a whole number, so both sides are
@@ -461,6 +472,15 @@ describe('solveLinear', () => {
       ['1.3x+7.8-3.2x=10', 'x=-\\frac{22}{19}'],
       ['-1.9x=2.2', 'x=-\\frac{22}{19}'],
       ['-2.5x>1', 'x\\lt-0.4'],
+      // A negative coefficient whose reciprocal is a whole number, alone on
+      // either side, with or without a constant beside it.
+      ['-0.5x=2.5', 'x=-5'],
+      ['2.5=-0.5x', '-5=x'],
+      ['2-0.5x=2.5', 'x=-1'],
+      ['2.5=2-0.5x', '-1=x'],
+      ['2.5=2-0.25x', '-2=x'],
+      ['0.5=-0.5x+0', '-1=x'],
+      ['-0.5x<1', 'x\\gt-2'],
     ])('%s -> %s', (input, expected) => {
       const result = solveLinear(parseNumRel(input), builders.identifier('x'));
       expect(result && print(result.after)).toEqual(expected);

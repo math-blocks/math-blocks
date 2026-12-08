@@ -58,6 +58,7 @@ const transforms: readonly (readonly [
   ['simplify-radical', undefined, '\\sqrt{75}'],
   ['multiply-roots', undefined, '\\sqrt{2}\\sqrt{3}'],
   ['regroup-factors', undefined, '(2x)(3x)'],
+  ['cancel-double-neg', undefined, '--x'],
 ];
 
 // What each rule made with `rule()` rewrites its input in `transforms` to.
@@ -72,6 +73,7 @@ const ruleAfters: { readonly [id: string]: string } = {
   'remove-pow-one': 'x',
   'add-neg-to-sub': 'x-1',
   'sub-neg-to-add': 'x+1',
+  'cancel-double-neg': 'x',
   'eval-mul': '9',
   'eval-add': '5',
   'eval-div': '3',
@@ -176,6 +178,7 @@ describe('groups', () => {
         'mul-to-pow',
         'remove-pow-one',
         'sub-neg-to-add',
+        'cancel-double-neg',
       ],
       cosmetic: ['drop-parens', 'add-neg-to-sub'],
     });

@@ -20,7 +20,6 @@ differently.
 | --- | --- | --- | --- | --- |
 | drop-add-identity | distribute | 1 | phase: tidy first | `0-(2x+5)` at `0-(2x+5)`: `-2x-5` vs. `-2x-5` |
 | drop-add-identity | collect-like-terms | 1 | guard on drop-add-identity: no-subtracted-negative | `-(0-y--10)` at `0-y--10`: `y-10` vs. `-10+y` |
-| drop-add-identity | add-neg-to-sub | 1 | phase: tidy first | `--(-0+-9)` at `-0+-9`: `---9` vs. `--(-9)` |
 | simplify-div-by-frac | reduce-fraction | 1 | phase: expand | `\frac{-2}{\frac{1}{y}}` at `\frac{-2}{\frac{1}{y}}`: `-2y` vs. `-2y` |
 | simplify-mul | eval-mul | 4 | phase: tidy first | `\frac{1}{12*1*y}` at `12*1*y`: `\frac{1}{12*y}` vs. `\frac{1}{12y}` |
 | simplify-mul | mul-fraction | 9 | phase: tidy first | `(\frac{1}{x})(-\frac{y}{1})` at `(\frac{1}{x})(-\frac{y}{1})`: `-\frac{y}{x}` vs. `\frac{-y}{x}` |
@@ -30,7 +29,7 @@ differently.
 | eval-mul | mul-fraction | 1 | guard on mul-fraction: fewer-than-two-number-factors | `-2-(\frac{2}{9}*x*(1+-\frac{12}{11}))` at `\frac{2}{9}*x*(1+-\frac{12}{11})`: `-2+\frac{2x}{99}` vs. `-2+\frac{\frac{2x}{11}}{9}` |
 | eval-mul | mul-to-pow | 3 | phase: evaluate | `(3)(3)` at `(3)(3)`: `9` vs. `3^{2}` |
 | eval-mul | multiply-powers | 3 | guard on multiply-powers: fewer-than-two-number-factors, no-repeated-factor | `(3)(3)` at `(3)(3)`: `9` vs. `3^{2}` |
-| eval-add | add-neg-to-sub | 2 | guard on eval-add: only-number-terms<br>phase: evaluate | `--(-0+-9)` at `-0+-9`: `---9` vs. `--(-9)` |
+| eval-add | add-neg-to-sub | 1 | guard on eval-add: only-number-terms | `--(11-x+y+-\frac{2}{3})` at `11-x+y+-\frac{2}{3}`: `-x+y+\frac{31}{3}` vs. `\frac{31}{3}-x+y` |
 | eval-add | sub-neg-to-add | 2 | guard on eval-add: only-number-terms | `(10--10--y)^{2}` at `10--10--y`: `y^{2}+40y+400` vs. `400+40y+y^{2}` |
 | reduce-fraction | divide-powers | 25 | guard on divide-powers: reduce-fraction-does-not-apply | `\frac{1}{1}` at `\frac{1}{1}`: `1` vs. `1^{0}` |
 | eval-div | divide-powers | 6 | guard on eval-div: reduce-fraction-does-not-apply; divide-powers: reduce-fraction-does-not-apply | `\frac{3}{3}` at `\frac{3}{3}`: `1` vs. `3^{0}` |
@@ -43,7 +42,7 @@ the rules has a bug. A pair can be in both tables, with different inputs.
 
 | First rule | Second rule | Inputs | Wrong | Smallest example |
 | --- | --- | --- | --- | --- |
-| simplify-div-by-frac | eval-div | 1 | first | `\frac{3}{-\frac{2}{-10}}` at `\frac{3}{-\frac{2}{-10}}`: `-15` vs. `15` |
+| simplify-div-by-frac | reduce-fraction | 1 | second | `\frac{3}{-\frac{2}{-10}}` at `\frac{3}{-\frac{2}{-10}}`: `15` vs. `-15` |
 | distribute-div | reduce-fraction | 1 | second | `\frac{2-8}{y^{2}}` at `\frac{2-8}{y^{2}}`: `\frac{2}{y^{2}}-\frac{8}{y^{2}}` vs. `\frac{6}{y^{2}}` |
 | collect-like-terms | eval-add | 1 | both | `x-(-8*1)+-(x*-8)-2+8` at `x-(-8*1)+-(x*-8)-2+8`: `14` vs. `2x+14` |
 | collect-like-terms | add-neg-to-sub | 1 | both | `x-(-8*1)+-(x*-8)-2+8` at `x-(-8*1)+-(x*-8)-2+8`: `14` vs. `2x+14` |
