@@ -105,20 +105,30 @@ describe('multiplication option', () => {
     },
   );
 
-  test("'parens' keeps a dot before a power of a number", () => {
-    // Side by side, `2 · 3^2` would read as `23^2`.
-    const product = builders.mul([
-      builders.number('2'),
-      builders.pow(builders.number('3'), builders.number('2')),
-    ]);
-    const sum = builders.add([product, builders.identifier('x')]);
-    expect(print(restyleMultiplication(sum, null, 'parens'))).toBe('2*3^{2}+x');
-    const other = builders.mul([
-      builders.number('2'),
-      builders.pow(builders.identifier('x'), builders.number('2')),
-    ]);
-    expect(print(restyleMultiplication(other, null, 'parens'))).toBe('2x^{2}');
-  });
+  test.each<MultiplicationStyle>(['parens', 'cdot'])(
+    "'%s' keeps a dot before a power of a number",
+    (multiplication) => {
+      // Side by side, `2 · 3^2` would read as `23^2`.
+      const product = builders.mul(
+        [
+          builders.number('2'),
+          builders.pow(builders.number('3'), builders.number('2')),
+        ],
+        true,
+      );
+      const sum = builders.add([product, builders.identifier('x')]);
+      expect(print(restyleMultiplication(sum, null, multiplication))).toBe(
+        '2*3^{2}+x',
+      );
+      const other = builders.mul([
+        builders.number('2'),
+        builders.pow(builders.identifier('x'), builders.number('2')),
+      ]);
+      expect(print(restyleMultiplication(other, null, multiplication))).toBe(
+        '2x^{2}',
+      );
+    },
+  );
 
   test('keeps the ids, so the links still match', () => {
     const options: SolveOptions = { multiplication: 'cdot' };

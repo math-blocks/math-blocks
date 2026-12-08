@@ -53,7 +53,7 @@ const cantBeImplicit = (node: Mul): boolean =>
 
 const restyleMul = (node: Mul, style: MultiplicationStyle): Mul => {
   const implicit =
-    style === 'parens' ? !cantBeImplicit(node) : !needsParens(node);
+    !cantBeImplicit(node) && (style === 'parens' || !needsParens(node));
   return implicit === node.implicit ? node : { ...node, implicit };
 };
 
