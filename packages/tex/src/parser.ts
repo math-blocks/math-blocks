@@ -451,21 +451,16 @@ class Parser {
         while (terminator !== 'end' && this.index < this.input.length) {
           const cellStart = this.index;
           [cell, terminator] = this.parseRow(['&', '\\', 'end']);
-          // An empty cell can be written as `{}`, e.g. at the bottom of a
-          // one-column matrix, where nothing at all would read as a `\\`
-          // that ends the last row.
-          const isEmptyGroup = /^\s*\{\s*\}\s*\\end$/.test(
-            this.input.slice(cellStart, this.index),
-          );
           if (
             terminator === 'end' &&
             rowCount > 0 &&
             currentCol === 0 &&
-            cell.children.length === 0 &&
-            !isEmptyGroup
+            /^\s*\\end$/.test(this.input.slice(cellStart, this.index))
           ) {
             // A `\\` right before `\end` ends the last row rather than
-            // starting a new one, as it does in TeX.
+            // starting a new one, as it does in TeX.  An empty last row is
+            // written with something in it, e.g. `{}` at the bottom of a
+            // one-column matrix, which parses to nothing.
             break;
           }
           if (terminator === '&') {

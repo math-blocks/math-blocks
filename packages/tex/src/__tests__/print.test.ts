@@ -425,6 +425,30 @@ describe('matrices', () => {
     );
   });
 
+  test.each(['{}', ' { } ', '{{}}', '{}{}', '\\textcolor{red}{}'])(
+    'a one-column matrix with %s as its last cell keeps its last row',
+    (last) => {
+      expect(
+        strip(parse(`\\begin{pmatrix}a\\\\${last}\\end{pmatrix}`)),
+      ).toEqual(
+        strip(
+          row([
+            matrix([row([char('a')]), row([])], 1, 2, {
+              left: char('('),
+              right: char(')'),
+            }),
+          ]),
+        ),
+      );
+    },
+  );
+
+  test('a \\\\ before \\end with only spaces after it ends the last row', () => {
+    expect(strip(parse('\\begin{matrix}a\\\\ \\end{matrix}'))).toEqual(
+      strip(row([matrix([row([char('a')])], 1, 1)])),
+    );
+  });
+
   test('a one-column matrix with an empty cell above the last', () => {
     const node = matrix([row([]), row([char('a')])], 1, 2);
     const tex = print(row([node]));
