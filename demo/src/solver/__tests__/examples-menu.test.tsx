@@ -76,6 +76,7 @@ describe('ExamplesMenu', () => {
       '2x + 3y − 7 = x − y + 1, two variables',
       'x² + 5x + 6 = 0',
       'x² − x − 6 = 0',
+      'e² − 5e + 6 = 0, e is a variable',
       'f(x) = x³ − 4x² + 5, function',
       'g(x) = 1/x + 2x, function',
       'y = x² − 6x + 1, graph',
