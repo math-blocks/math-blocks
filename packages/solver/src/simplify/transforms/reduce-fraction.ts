@@ -1,5 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
+import { toDecimal, usesDecimals } from '../eval-number';
 import { isNegative } from '../util';
 
 import { StepKind, type DraftStep } from '../../types';
@@ -68,8 +69,20 @@ export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
         )
       : Semantic.builders.mul(denVars, true);
 
+  // A fraction of decimals whose quotient ends is written as a decimal, e.g.
+  // `\frac{x}{2.5} -> 0.4x`, not `\frac{2x}{5}`.
+  const decimal =
+    denVars.length === 0 && coeff.d !== 1 && usesDecimals(node)
+      ? toDecimal(Number(coeff.n), Number(coeff.d))
+      : undefined;
+
   let after: Semantic.types.Node;
-  if (Semantic.util.deepEquals(den, Semantic.builders.number('1'))) {
+  if (decimal !== undefined) {
+    after = Semantic.builders.mul(
+      [Semantic.builders.number(decimal), ...numVars],
+      true,
+    );
+  } else if (Semantic.util.deepEquals(den, Semantic.builders.number('1'))) {
     // a / 1 -> a
     after = num;
   } else if (commonFactors.length === 0 && coeff.equals(1)) {
