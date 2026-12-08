@@ -23,6 +23,8 @@ import { removePowOne } from './transforms/remove-pow-one';
 import { mulToPow } from './transforms/mul-to-pow';
 import { multiplyPowers } from './transforms/multiply-powers';
 import { dividePowers } from './transforms/divide-powers';
+import { regroupFactors } from './transforms/regroup-factors';
+import { evalRoot, multiplyRoots, simplifyRadical } from './transforms/roots';
 
 /**
  * What a `simplify` rule does to an expression, so that strategies can refer
@@ -70,7 +72,11 @@ export type SimplifyRuleId =
   | 'divide-powers'
   | 'remove-pow-one'
   | 'add-neg-to-sub'
-  | 'sub-neg-to-add';
+  | 'sub-neg-to-add'
+  | 'eval-root'
+  | 'simplify-radical'
+  | 'multiply-roots'
+  | 'regroup-factors';
 
 /** A rule that `simplify` uses, with the group it belongs to. */
 export type SimplifyRule = Rule & {
@@ -239,6 +245,22 @@ export const subNegToAddRule = fromPatternRule(
   'tidy',
   subNegToAdd,
 );
+export const evalRootRule = fromPatternRule('eval-root', 'evaluate', evalRoot);
+export const simplifyRadicalRule = fromPatternRule(
+  'simplify-radical',
+  'evaluate',
+  simplifyRadical,
+);
+export const multiplyRootsRule = fromPatternRule(
+  'multiply-roots',
+  'evaluate',
+  multiplyRoots,
+);
+export const regroupFactorsRule = fromPatternRule(
+  'regroup-factors',
+  'expand',
+  regroupFactors,
+);
 
 /**
  * The rules `simplify()` uses. Their order doesn't matter: `phases.ts` says
@@ -265,6 +287,10 @@ export const simplifyRules: readonly SimplifyRule[] = [
   removePowOneRule,
   addNegToSubRule,
   subNegToAddRule,
+  evalRootRule,
+  simplifyRadicalRule,
+  multiplyRootsRule,
+  regroupFactorsRule,
 ];
 
 /**

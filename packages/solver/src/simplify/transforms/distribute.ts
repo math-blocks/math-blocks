@@ -108,7 +108,7 @@ const isSum = (node: Node): boolean => node.type === NodeType.Add;
 // not a number, a fraction, a negation or a product, all of which the other
 // rules for products rewrite first.
 const isMonomialFactor = (factor: Node): boolean =>
-  !Semantic.util.isNumber(factor) &&
+  !Semantic.util.isRational(factor) &&
   factor.type !== NodeType.Div &&
   factor.type !== NodeType.Neg &&
   factor.type !== NodeType.Mul;
@@ -127,7 +127,7 @@ const isTidyProduct = (factors: readonly Node[]): boolean =>
   factors.every(
     (factor, i) =>
       (i === 0
-        ? Semantic.util.isNumber(factor) || isMonomialFactor(factor)
+        ? Semantic.util.isRational(factor) || isMonomialFactor(factor)
         : isMonomialFactor(factor)) &&
       !factors
         .slice(i + 1)

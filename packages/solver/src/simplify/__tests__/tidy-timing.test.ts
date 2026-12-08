@@ -62,8 +62,8 @@ describe('the default timings', () => {
       ),
     ).toEqual([
       'tidy first: drop-add-identity, simplify-mul, remove-pow-one, sub-neg-to-add',
-      'expand: simplify-div-by-frac, expand-pow, distribute, distribute-div',
-      'evaluate: mul-by-zero-is-zero, collect-like-terms, eval-mul, eval-add, reduce-fraction, mul-fraction, eval-div, multiply-powers, divide-powers',
+      'expand: simplify-div-by-frac, expand-pow, distribute, distribute-div, regroup-factors',
+      'evaluate: mul-by-zero-is-zero, collect-like-terms, eval-mul, eval-add, reduce-fraction, mul-fraction, eval-div, multiply-powers, divide-powers, eval-root, simplify-radical, multiply-roots',
       'tidy last: mul-to-pow',
       'cosmetic: drop-parens, add-neg-to-sub',
     ]);

@@ -465,7 +465,7 @@ function getCoeff(node: types.Node): Fraction {
     return getCoeff(node.arg).neg();
   }
   const factors = getFactors(node);
-  const constFactors = factors.filter((factor) => util.isNumber(factor));
+  const constFactors = factors.filter((factor) => util.isRational(factor));
   builders.mul(constFactors, true);
   return util.evalNode(builders.mul(constFactors, true));
 }

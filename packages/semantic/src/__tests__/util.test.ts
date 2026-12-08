@@ -4,6 +4,57 @@ import type * as types from '../types';
 import type { Node } from '../types';
 
 describe('util', () => {
+  describe('isRational', () => {
+    test.each([
+      ['a number', builders.number('2')],
+      ['a negative number', builders.neg(builders.number('2'))],
+      ['a fraction', builders.div(builders.number('3'), builders.number('4'))],
+      [
+        'a sum of numbers',
+        builders.add([builders.number('2'), builders.number('3')]),
+      ],
+      [
+        'a product of numbers',
+        builders.mul([builders.number('2'), builders.number('3')]),
+      ],
+      [
+        'a power with a whole number exponent',
+        builders.pow(builders.number('2'), builders.number('3')),
+      ],
+    ])('%s is rational', (_, node) => {
+      expect(util.isRational(node)).toBe(true);
+    });
+
+    test.each([
+      ['a square root', builders.sqrt(builders.number('3'))],
+      [
+        'a cube root',
+        builders.root(builders.number('8'), builders.number('3')),
+      ],
+      [
+        'a product with a root',
+        builders.mul([
+          builders.number('2'),
+          builders.sqrt(builders.number('3')),
+        ]),
+      ],
+      [
+        'a power with a fraction exponent',
+        builders.pow(
+          builders.number('2'),
+          builders.div(builders.number('1'), builders.number('2')),
+        ),
+      ],
+      ['a variable', builders.identifier('x')],
+    ])('%s is not rational', (_, node) => {
+      expect(util.isRational(node)).toBe(false);
+    });
+
+    test('a root of a number is still a number', () => {
+      expect(util.isNumber(builders.sqrt(builders.number('3')))).toBe(true);
+    });
+  });
+
   describe('isNumber', () => {
     test('positive numbers are numbers', () => {
       const ast = builders.number('2');

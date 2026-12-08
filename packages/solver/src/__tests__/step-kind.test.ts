@@ -47,6 +47,12 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.SimplifyMultiplication:
     case StepKind.WriteAsOneFraction:
     case StepKind.MultiplyByReciprocal:
+    case StepKind.EvaluateRoot:
+    case StepKind.SimplifyRadical:
+    case StepKind.FactorRadicand:
+    case StepKind.SplitRoot:
+    case StepKind.MultiplyRadicals:
+    case StepKind.RegroupFactors:
     case StepKind.MoveTermsToOneSide:
     case StepKind.SimplifyBothSides:
     case StepKind.SimplifyLeftHandSide:

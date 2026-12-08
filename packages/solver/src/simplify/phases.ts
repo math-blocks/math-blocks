@@ -17,6 +17,7 @@ import {
   simplifyRules,
 } from './rules';
 import { negatedBySubtraction } from './transforms/sub-neg-to-add';
+import { hasRootsToMultiply } from './transforms/roots';
 
 type Node = Semantic.types.Node;
 
@@ -63,7 +64,7 @@ const ruleById = (id: SimplifyRuleId): SimplifyRule | undefined =>
   simplifyRules.find((rule) => rule.id === id);
 
 const numberFactorCount = (node: Node): number =>
-  Semantic.util.getFactors(node).filter(Semantic.util.isNumber).length;
+  Semantic.util.getFactors(node).filter(Semantic.util.isRational).length;
 
 // Each guard below says which rule goes first when two rules of the same
 // phase could both apply at a node.
@@ -109,7 +110,8 @@ export const noSubtractedNegative: RuleGuard = {
  */
 export const onlyNumberTerms: RuleGuard = {
   name: 'only-number-terms',
-  allows: (node) => Semantic.util.getTerms(node).every(Semantic.util.isNumber),
+  allows: (node) =>
+    Semantic.util.getTerms(node).every(Semantic.util.isRational),
 };
 
 /**
@@ -150,6 +152,16 @@ export const noFractionFactor: RuleGuard = {
 };
 
 /**
+ * `multiply-roots` multiplies roots with the same index before
+ * `multiply-powers` adds exponents, so `x\sqrt{2}x^2\sqrt{3}` becomes
+ * `x\sqrt{2 \cdot 3}x^2` first.
+ */
+export const noRootsToMultiply: RuleGuard = {
+  name: 'no-roots-to-multiply',
+  allows: (node) => !hasRootsToMultiply(Semantic.util.getFactors(node)),
+};
+
+/**
  * Dividing by a fraction is rewritten as multiplying by its reciprocal
  * before the division is split up, so `\frac{x+y}{\frac{5}{2}}` becomes
  * `(x+y)(\frac{2}{5})`, not `\frac{x}{\frac{5}{2}} + \frac{y}{\frac{5}{2}}`.
@@ -162,32 +174,56 @@ export const denominatorNotFraction: RuleGuard = {
 };
 
 /**
+ * A guard that allows a rule only where the rule `id` doesn't apply.
+ *
+ * @param name The guard's name.
+ * @param id The rule that goes first.
+ * @returns The guard.
+ */
+const ruleDoesNotApply = (name: string, id: SimplifyRuleId): RuleGuard => {
+  let rule: SimplifyRule | undefined;
+  // Whether the rule applies at each node it's been tried at. Several rules
+  // can ask at the same node, and nodes aren't changed in place, so each node
+  // only needs trying once.
+  const appliesAt = new WeakMap<Node, boolean>();
+  return {
+    name,
+    allows: (node, context) => {
+      let applies = appliesAt.get(node);
+      if (applies === undefined) {
+        // Looked up on first use: `rules.ts` and `simplify.ts` import each
+        // other, so the rules may not exist yet when this module loads.
+        rule ??= ruleById(id);
+        const steps = rule?.apply(node, context)[Symbol.iterator]();
+        applies = steps ? !steps.next().done : false;
+        steps?.return?.();
+        appliesAt.set(node, applies);
+      }
+      return !applies;
+    },
+  };
+};
+
+/**
  * `reduce-fraction` reduces every fraction it can, so `\frac{6}{3}` and
  * `\frac{x}{x}` are reduced to `2` and `1`, not evaluated or written as
  * `x^{1-1}`. The rules with this guard handle the fractions it can't.
  */
-let reduceFraction: SimplifyRule | undefined;
-// Whether reduce-fraction applies at each node it's been tried at. Both
-// eval-div and divide-powers ask at the same Div nodes, and nodes aren't
-// changed in place, so each node only needs trying once.
-const reduceFractionApplies = new WeakMap<Node, boolean>();
+export const reduceFractionDoesNotApply: RuleGuard = ruleDoesNotApply(
+  'reduce-fraction-does-not-apply',
+  'reduce-fraction',
+);
 
-export const reduceFractionDoesNotApply: RuleGuard = {
-  name: 'reduce-fraction-does-not-apply',
-  allows: (node, context) => {
-    let applies = reduceFractionApplies.get(node);
-    if (applies === undefined) {
-      // Looked up on first use: `rules.ts` and `simplify.ts` import each
-      // other, so the rules may not exist yet when this module loads.
-      reduceFraction ??= ruleById('reduce-fraction');
-      const steps = reduceFraction?.apply(node, context)[Symbol.iterator]();
-      applies = steps ? !steps.next().done : false;
-      steps?.return?.();
-      reduceFractionApplies.set(node, applies);
-    }
-    return !applies;
-  },
-};
+/**
+ * `distribute` multiplies out a product with a sum as a factor before
+ * `regroup-factors` regroups it, so `(ab)(xy - yz)` becomes `abxy - abyz`,
+ * not `ab(xy - yz)`. A product that `distribute` leaves alone until it's
+ * tidy, such as `(2x)(3x)(x + 1)`, is regrouped first.
+ */
+export const distributeDoesNotApply: RuleGuard = ruleDoesNotApply(
+  'distribute-does-not-apply',
+  'distribute',
+);
 
 /**
  * The guards on each rule, by rule id. A rule without an entry has no
@@ -197,6 +233,7 @@ export const RULE_GUARDS: ReadonlyMap<SimplifyRuleId, readonly RuleGuard[]> =
   new Map<SimplifyRuleId, readonly RuleGuard[]>([
     ['distribute', [noZeroFactor]],
     ['distribute-div', [denominatorNotFraction]],
+    ['regroup-factors', [noZeroFactor, distributeDoesNotApply]],
     ['eval-mul', [noZeroFactor]],
     ['eval-add', [noSumTerm, onlyNumberTerms]],
     ['mul-fraction', [noZeroFactor, fewerThanTwoNumberFactors]],
@@ -208,7 +245,12 @@ export const RULE_GUARDS: ReadonlyMap<SimplifyRuleId, readonly RuleGuard[]> =
         fewerThanTwoNumberFactors,
         noRepeatedFactor,
         noFractionFactor,
+        noRootsToMultiply,
       ],
+    ],
+    [
+      'multiply-roots',
+      [noZeroFactor, fewerThanTwoNumberFactors, noFractionFactor],
     ],
     ['divide-powers', [reduceFractionDoesNotApply]],
     ['add-neg-to-sub', [noSumTerm]],
@@ -322,7 +364,13 @@ const PHASES: readonly PhaseSpec[] = [
   {
     name: 'expand',
     group: 'expand',
-    ids: ['simplify-div-by-frac', 'expand-pow', 'distribute', 'distribute-div'],
+    ids: [
+      'simplify-div-by-frac',
+      'expand-pow',
+      'distribute',
+      'distribute-div',
+      'regroup-factors',
+    ],
   },
   {
     name: 'evaluate',
@@ -337,6 +385,9 @@ const PHASES: readonly PhaseSpec[] = [
       'eval-div',
       'multiply-powers',
       'divide-powers',
+      'eval-root',
+      'simplify-radical',
+      'multiply-roots',
     ],
   },
   // After the arithmetic, so that `(3)(3)` is evaluated to `9` rather than

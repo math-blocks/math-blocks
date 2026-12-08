@@ -48,10 +48,10 @@ export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
 
   // TODO: extract numeric factors from numerator and denominator and reduce them
 
-  const numNums = numFactors.filter(Semantic.util.isNumber);
-  const denNums = denFactors.filter(Semantic.util.isNumber);
-  const numVars = numFactors.filter((node) => !Semantic.util.isNumber(node));
-  const denVars = denFactors.filter((node) => !Semantic.util.isNumber(node));
+  const numNums = numFactors.filter(Semantic.util.isRational);
+  const denNums = denFactors.filter(Semantic.util.isRational);
+  const numVars = numFactors.filter((node) => !Semantic.util.isRational(node));
+  const denVars = denFactors.filter((node) => !Semantic.util.isRational(node));
 
   const numCoeff = Semantic.util.evalNode(Semantic.builders.mul(numNums, true));
   const denCoeff = Semantic.util.evalNode(Semantic.builders.mul(denNums, true));
