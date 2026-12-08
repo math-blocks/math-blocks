@@ -194,11 +194,11 @@ describe('generateSolution', () => {
     });
 
     it('leaves out a negative coefficient being rewritten', () => {
-      // `(-3.5)(x)` is `Mul[Neg[3.5], x]`, which the solver rewrites as
-      // `Neg[Mul[3.5, x]]`. Both are written `-3.5x`.
+      // `(-3.5)(x)` is `Mul[Neg[3.5], x]`. Rewriting it as `Neg[Mul[3.5, x]]`
+      // doesn't change how it's written, `-3.5x`, so it isn't a line.
       const result = act('simplify', '(-3.5)(x) + 2 - 2.5');
       expect(lines(result)).toEqual([
-        'evaluate-addition: -3.5x + 2 - 2.5 -> -3.5x - 1 / 2',
+        'evaluate-addition: -3.5x + 2 - 2.5 -> -3.5x - 0.5',
       ]);
       expectChained(result, '(-3.5)(x) + 2 - 2.5');
     });
