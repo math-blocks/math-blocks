@@ -39,17 +39,15 @@
             <g transform="translate(152.82,0)" id="15">
                 <use aria-hidden="true" href="#mbR1-STIX2-102" transform="translate(15,0) scale(0.06,-0.06)"></use>
             </g>
-            <g transform="translate(226.02,0)" id="21">
-                <g transform="translate(0,-15.48)" id="18">
-                    <g transform="translate(0,-11.64)" id="19">
-                        <use id="16" aria-hidden="true" href="#mbR1-STIX2-309" transform="translate(4.08,0) scale(0.06,-0.06)"></use>
-                    </g>
-                    <g transform="translate(0,0)">
-                        <line x1="0" y1="0" x2="41.7" y2="0" stroke="currentColor" stroke-width="4.08" stroke-linecap="butt"></line>
-                    </g>
-                    <g transform="translate(0,39.96)" id="20">
-                        <use id="17" aria-hidden="true" href="#mbR1-STIX2-310" transform="translate(5.55,0) scale(0.06,-0.06)"></use>
-                    </g>
+            <g transform="translate(226.02,-15.48)" id="18">
+                <g transform="translate(0,-11.64)" id="19">
+                    <use id="16" aria-hidden="true" href="#mbR1-STIX2-309" transform="translate(4.08,0) scale(0.06,-0.06)"></use>
+                </g>
+                <g transform="translate(0,0)">
+                    <line x1="0" y1="0" x2="41.7" y2="0" stroke="currentColor" stroke-width="4.08" stroke-linecap="butt"></line>
+                </g>
+                <g transform="translate(0,39.96)" id="20">
+                    <use id="17" aria-hidden="true" href="#mbR1-STIX2-310" transform="translate(5.55,0) scale(0.06,-0.06)"></use>
                 </g>
             </g>
         </g>

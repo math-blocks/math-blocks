@@ -607,7 +607,10 @@ describe('function names', () => {
   test('\\operatorname with something other than letters keeps it', () => {
     const node = parse('\\operatorname{f_1}');
 
-    expect(node.children[0].type).toBe('row');
+    expect(node.children.map((child) => child.type)).toEqual([
+      'char',
+      'subsup',
+    ]);
   });
 });
 
