@@ -385,8 +385,7 @@ export type Solution<T extends Semantic.types.Node = Semantic.types.Node> = {
 
 /**
  * The value to put in place of each variable, by the variable's name, e.g.
- * `{ a: 1/4, b: 10 }`. A variable with a subscript, such as `c_1`, is a
- * different variable from `c`, and doesn't get its value.
+ * `{ a: 1/4, b: 10 }`.
  */
 export type Values = Readonly<Record<string, Semantic.types.Node>>;
 
@@ -398,12 +397,6 @@ type EvaluateExpression = {
    * value here are replaced by it, and the result is simplified.
    */
   readonly values: Values;
-};
-
-type ExpandExpression = {
-  readonly type: 'ExpandExpression';
-  /** The expression to expand, such as `(x + 2)(x + 3)`. */
-  readonly expression: Semantic.types.Node;
 };
 
 type FactorPolynomial = {
@@ -454,7 +447,6 @@ type Differentiate = {
 export type Problem =
   | Differentiate
   | EvaluateExpression
-  | ExpandExpression
   | FactorPolynomial
   | SimplifyExpression
   | SolveLinearRelation

@@ -52,22 +52,20 @@ checkExpressionStep(
   problem: ExpressionProblem,
   prev: Semantic.types.Node,
   next: Semantic.types.Node,
-  options?: { answerForms?: readonly AnswerForm[] },
 ): CheckExpressionStepResult
 ```
 
-Checks a step of a problem that asks for an expression to be rewritten. The
-problem is the solver's own `Problem`, so the same object gives the solver's
-solution for hints. `problem.type` is one of:
+Checks a step of a problem that asks for an expression to be rewritten.
+`problem.kind` is one of:
 
-- `'EvaluateExpression'`, with the variables' `values`, such as `8a - 1 + 0.5b` when
+- `'evaluate'`, with the variables' `values`, such as `8a - 1 + 0.5b` when
   `a = 1/4` and `b = 10`. A step is correct when it equals `prev` once
   `prev` has the values that `next` put in. A variable counts as put in
   once it no longer appears in `next`, so substituting some or all of the
   values is correct, but replacing a variable in only some of the places it
   appears isn't.
-- `'ExpandExpression'`, such as `(x + 2)(x + 3)`, and `'FactorPolynomial'`,
-  such as `x^2 - 3x - 10`. A step is correct when it's equivalent to `prev`.
+- `'expand'`, such as `(x + 2)(x + 3)`, and `'factor'`, such as
+  `x^2 - 3x - 10`. A step is correct when it's equivalent to `prev`.
 
 Expressions are compared by their exact values at several random rational
 points, so term and factor order don't matter. Expressions with anything
@@ -89,7 +87,7 @@ correct with `unsubstituted: ['d']`, and the next step,
 `5(1/5) + (1/5)(15)`, has `unsubstituted: []`. A variable with a subscript,
 such as `c_1`, is a different variable from `c`.
 
-`options.answerForms` lists the forms that count as the answer:
+`problem.answerForms` lists the forms that count as the answer:
 
 | Form                         | The answer               | Needs simplifying       | Not the answer       |
 | ---------------------------- | ------------------------ | ----------------------- | -------------------- |

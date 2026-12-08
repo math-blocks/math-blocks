@@ -7,7 +7,6 @@ export {
 export type {
   AnswerForm,
   AnswerStatus,
-  CheckExpressionStepOptions,
   CheckExpressionStepResult,
   ExpressionProblem,
 } from './check/check-expression-step';

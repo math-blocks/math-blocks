@@ -174,8 +174,6 @@ const actionLabel = (problem: Solver.Problem): LabelPart[] => {
       ];
     case 'EvaluateExpression':
       return [text('Evaluate')];
-    case 'ExpandExpression':
-      return [text('Expand')];
     case 'FactorPolynomial':
       return [text('Factor')];
     case 'SimplifyExpression':

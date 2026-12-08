@@ -21,16 +21,6 @@ describe('solveProblem', () => {
     expect(print(result.answer)).toMatchInlineSnapshot(`"(x+2)(x+3)"`);
   });
 
-  it('should expand expressions', () => {
-    const problem: Problem = {
-      type: 'ExpandExpression',
-      expression: parse('(x+2)(x+3)'),
-    };
-    const result = solved(solveProblem(problem));
-
-    expect(print(result.answer)).toMatchInlineSnapshot(`"x^{2}+5x+6"`);
-  });
-
   it('should simplify numeric expressions', () => {
     const problem: Problem = {
       type: 'SimplifyExpression',
