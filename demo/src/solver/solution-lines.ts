@@ -48,6 +48,21 @@ export type LinkColours = ReadonlyMap<number, string>;
 // `demo-page.module.css`.
 const LINK_COLOURS = ['var(--link-a)', 'var(--link-b)', 'var(--link-c)'];
 
+// The colour of the d/dx's that differentiating each term splits one d/dx
+// into. It's apart from `LINK_COLOURS`, so that it never matches a term.
+const DERIVATIVE_COLOUR = 'var(--link-d)';
+
+// The colour of the text, for the parts of a coloured node that would
+// otherwise take its colour, e.g. the operators between the terms that
+// `d/dx(x^3 - 4x^2)` differentiates.
+const TEXT_COLOUR = 'var(--text)';
+
+const isDerivative = (
+  node: Semantic.types.Node,
+): node is Semantic.types.Diff | Semantic.types.PartialDiff =>
+  node.type === Semantic.NodeType.Derivative ||
+  node.type === Semantic.NodeType.PartialDerivative;
+
 // The steps with substeps whose links are worth colouring, because they're
 // one operation on the terms they change. Other steps with substeps, such as
 // 'solve for variable' or 'simplify both sides', chain several operations,
@@ -67,6 +82,10 @@ const ONE_OPERATION_KINDS: ReadonlySet<Solver.Step['kind']> = new Set([
  *
  * The colours start at `offset` in `LINK_COLOURS` and wrap around, so that
  * neighbouring steps can start on different colours.
+ *
+ * Differentiating each term also gives the d/dx before it and each term's
+ * own d/dx a colour of their own, so that the terms keep their colours
+ * inside them, e.g. `d/dx(x^3 - 4x^2)` -> `d/dx(x^3) - d/dx(4x^2)`.
  */
 export const linkColours = (step: Solver.Step, offset = 0): LinkColours => {
   const colours = new Map<number, string>();
@@ -80,6 +99,19 @@ export const linkColours = (step: Solver.Step, offset = 0): LinkColours => {
         colours.set(id, LINK_COLOURS[(offset + index) % LINK_COLOURS.length]);
       }
     });
+  if (step.kind === Solver.StepKind.SumRule) {
+    const terms = Semantic.util
+      .getTerms(step.after)
+      .map((term) => (term.type === 'Neg' ? term.arg : term));
+    for (const node of [step.before, ...terms]) {
+      if (isDerivative(node)) {
+        colours.set(node.id, DERIVATIVE_COLOUR);
+        if (!colours.has(node.arg.id)) {
+          colours.set(node.arg.id, TEXT_COLOUR);
+        }
+      }
+    }
+  }
   return colours;
 };
 
