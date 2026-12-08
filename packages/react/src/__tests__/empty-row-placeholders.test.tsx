@@ -135,6 +135,44 @@ describe('MathEditor', () => {
     expect(statesIn(container)).toEqual(['idle', 'idle']);
   });
 
+  // The height of the cursor in the empty numerator of a focused editor with
+  // `emptyRowPlaceholders`, or in its numerator "1" when `filled` is set.
+  const cursorHeightIn = (
+    emptyRowPlaceholders: EmptyRowPlaceholders,
+    filled = false,
+  ): number => {
+    const { container, input } = setupEditor({
+      row: row([frac(filled ? [char('1')] : [], [])]),
+      emptyRowPlaceholders,
+    });
+    focus(input);
+    act(() => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+      );
+    });
+    const cursor = container.querySelector('rect.blink');
+    if (!cursor) {
+      throw new Error('No cursor');
+    }
+    return Number(cursor.getAttribute('height'));
+  };
+
+  test.each<EmptyRowPlaceholders>(['solid', 'none'])(
+    'the cursor in an empty row is as tall as in a row with content with "%s"',
+    (placeholders) => {
+      expect(cursorHeightIn(placeholders)).toBeCloseTo(
+        cursorHeightIn(placeholders, true),
+      );
+    },
+  );
+
+  test('the cursor in an empty row is inset inside a "dashed" placeholder', () => {
+    expect(cursorHeightIn('dashed')).toBeLessThan(
+      cursorHeightIn('dashed', true),
+    );
+  });
+
   test('a read-only editor never shows a placeholder as active', () => {
     const { container, input } = setupEditor({
       row: row([frac([], [])]),

@@ -277,7 +277,7 @@ describe('empty row placeholders', () => {
       );
     });
 
-    test("reaches past the top and the bottom of the placeholder's outline", () => {
+    test("reaches past the top and the bottom of the placeholder's outline by default", () => {
       const scene = render(b.row([b.frac([], [])]), {
         selection: makeSelection([0, 1], 0),
       });
@@ -287,6 +287,26 @@ describe('empty row placeholders', () => {
       expect(cursor.cy + cursor.height).toBeGreaterThan(
         active.cy + active.height,
       );
+    });
+
+    test("stays inside the placeholder's outline when it's inset", () => {
+      const scene = render(
+        b.row([b.frac([], [])]),
+        { selection: makeSelection([0, 1], 0) },
+        { showCursor: true, placeholderCursor: 'inset' },
+      );
+      const active = placeholdersOf(scene)[1];
+      const [cursor] = cursorsOf(scene);
+      expect(cursor.cx).toBeGreaterThan(active.cx);
+      expect(cursor.cy).toBeGreaterThan(active.cy);
+      expect(cursor.cy + cursor.height).toBeLessThan(active.cy + active.height);
+      // scene.cursor, which the editor scrolls to, is the same box.
+      expect(scene.cursor).toEqual({
+        x: cursor.cx,
+        y: cursor.cy,
+        width: cursor.width,
+        height: cursor.height,
+      });
     });
 
     test('is shorter in a subscript, where the font is smaller', () => {

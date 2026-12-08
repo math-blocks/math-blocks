@@ -8,7 +8,7 @@ import { useFontData } from './font-data-context';
 import { useFontSettings } from './font-settings';
 import type { CssFontSettings } from './font-settings';
 import { useMissingGlyphs } from './use-missing-glyphs';
-import SceneRenderer from './scene-renderer';
+import SceneRenderer, { placeholderCursorFor } from './scene-renderer';
 import type { EmptyRowPlaceholders } from './scene-renderer';
 import { HiddenMathml } from './editor-mathml';
 import { useRendererSelection } from './use-renderer-selection';
@@ -165,6 +165,7 @@ export const MathRenderer = React.forwardRef<SVGSVGElement, Props>(
     const options: Typesetter.Options = {
       showCursor: props.showCursor,
       showActivePlaceholder: false,
+      placeholderCursor: placeholderCursorFor(emptyRowPlaceholders),
       selectionColor: highlightColor,
     };
 

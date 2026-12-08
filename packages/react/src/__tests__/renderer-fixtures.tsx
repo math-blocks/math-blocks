@@ -8,7 +8,7 @@ import type { FontData } from '@math-blocks/opentype';
 import { macros } from '@math-blocks/tex';
 
 import MathRenderer from '../math-renderer';
-import SceneRenderer from '../scene-renderer';
+import SceneRenderer, { placeholderCursorFor } from '../scene-renderer';
 import { FontDataContext } from '../font-data-context';
 
 const { row, char: glyph, frac, limits, root, subsup, macro } = Editor.builders;
@@ -770,6 +770,7 @@ const renderActiveEmptyRows = (
   const scene = Typesetter.typeset(emptyRows(), context, {
     showCursor: true,
     showActivePlaceholder: true,
+    placeholderCursor: placeholderCursorFor(placeholders),
   });
   return (
     <SceneRenderer scene={scene} style={style} placeholders={placeholders} />

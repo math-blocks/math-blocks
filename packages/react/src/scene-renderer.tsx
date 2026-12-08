@@ -68,6 +68,18 @@ const getPath = (font: OpenType.Font, glyphID: number): string => {
  */
 export type EmptyRowPlaceholders = 'dashed' | 'solid' | 'none';
 
+/**
+ * How tall the cursor is drawn in an empty row with `placeholders`. A dashed
+ * placeholder keeps its outline in the row the cursor is in, so the cursor is
+ * inset to stay inside it. A solid one disappears there, so the cursor is as
+ * tall as it is anywhere else, and doesn't grow when the first character is
+ * typed.
+ */
+export const placeholderCursorFor = (
+  placeholders: EmptyRowPlaceholders,
+): SceneGraph.PlaceholderCursor =>
+  placeholders === 'dashed' ? 'inset' : 'full';
+
 // What the draw functions need besides the node they draw.
 //
 // Glyph IDs are only unique within a font, so definitions are keyed by font

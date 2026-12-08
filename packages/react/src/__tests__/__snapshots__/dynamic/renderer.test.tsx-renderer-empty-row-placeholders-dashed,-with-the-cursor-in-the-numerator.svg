@@ -58,7 +58,7 @@
             <g transform="translate(133.41,-15.48)" id="4">
                 <g transform="translate(0,-24.84)" id="5">
                     <rect x="6.479999999999999" y="-40.32" width="33.3" height="42.78" rx="2" style="fill:var(--math-placeholder-active-background, var(--_math-placeholder-active-background, #eaf1fd));stroke:var(--math-placeholder-active-border-color, var(--_math-placeholder-active-border-color, #2f6fdf));stroke-width:var(--math-placeholder-border-width, var(--_math-placeholder-border-width, 1.5px));stroke-dasharray:3 2" data-placeholder="active" aria-hidden="true"></rect>
-                    <rect x="10.974999999999998" y="-46.2" width="1" height="60" class="blink" stroke="none"></rect>
+                    <rect x="10.974999999999998" y="-35.1864" width="1" height="32.5128" class="blink" stroke="none"></rect>
                 </g>
                 <g transform="translate(0,0)">
                     <line x1="0" y1="0" x2="46.25999999999999" y2="0" stroke="currentColor" stroke-width="4.08" stroke-linecap="butt"></line>
