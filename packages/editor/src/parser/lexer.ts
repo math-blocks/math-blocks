@@ -256,6 +256,11 @@ const CONSTANT_CHARS: ReadonlySet<string> = new Set([
   '\u2102', // ℂ
 ]);
 
+// ∂ is lexed as an identifier so that the parser can read ∂z/∂x as a partial
+// derivative when `ParseOptions.derivatives` is set.  Anywhere else the
+// parser rejects it.
+export const PARTIAL = '\u2202';
+
 /**
  * Returns whether `value` is a char that's lexed as a single-letter
  * identifier: a latin letter, a lowercase Greek letter, or a constant.
@@ -263,7 +268,9 @@ const CONSTANT_CHARS: ReadonlySet<string> = new Set([
  * the operator of a limits node.
  */
 const isIdentifierChar = (value: string): boolean =>
-  /^[a-zA-Z\u03B1-\u03C9]$/.test(value) || CONSTANT_CHARS.has(value);
+  /^[a-zA-Z\u03B1-\u03C9]$/.test(value) ||
+  CONSTANT_CHARS.has(value) ||
+  value === PARTIAL;
 
 const isDigit = (value: string | undefined): boolean =>
   value !== undefined && /^[0-9]$/.test(value);

@@ -6,6 +6,7 @@ import type { Mutable } from 'utility-types';
 
 import * as Lexer from './lexer';
 import { unsupported } from './lexer';
+import { applyOperators, checkLeftovers, readDerivative } from './derivatives';
 import { functions, isFunctionName, listOperators } from './functions';
 import { locFromRange } from '../token/util';
 import { TokenKind } from '../token/types';
@@ -1237,7 +1238,8 @@ const readNames = (
 ): Semantic.types.Node => {
   const functionNames = new Set(options.functions ?? []);
   const constantNames = new Set<string>(options.constants ?? []);
-  if (functionNames.size === 0 && constantNames.size === 0) {
+  const derivatives = options.derivatives ?? false;
+  if (functionNames.size === 0 && constantNames.size === 0 && !derivatives) {
     return node;
   }
   return Semantic.util.traverse(node, {
@@ -1248,6 +1250,9 @@ const readNames = (
         constantNames.has(current.name)
       ) {
         return NAMED_CONSTANTS[current.name as NamedConstant](current.loc);
+      }
+      if (derivatives && current.type === Semantic.NodeType.Div) {
+        return readDerivative(current);
       }
       if (current.type !== Semantic.NodeType.Mul || !current.implicit) {
         return undefined;
@@ -1284,12 +1289,14 @@ const readNames = (
           args.push(arg);
         }
       }
-      if (!changed) {
+      const applied = derivatives ? applyOperators(args) : undefined;
+      if (!changed && !applied) {
         return undefined;
       }
-      return args.length === 1
-        ? args[0]
-        : Semantic.builders.mul(args, true, current.loc);
+      const result = applied ?? args;
+      return result.length === 1
+        ? result[0]
+        : Semantic.builders.mul(result, true, current.loc);
     },
   });
 };
@@ -1335,6 +1342,17 @@ export type ParseOptions = {
    * and a constant otherwise.
    */
   readonly constants?: readonly NamedConstant[];
+  /**
+   * Whether fractions in Leibniz's notation are derivatives: `dy/dx` and
+   * `d²y/dx²` become `Derivative` nodes, and `∂z/∂x` and `∂²z/∂x∂y` become
+   * `PartialDerivative` nodes.  The operator `d/dx` applies to the
+   * parentheses right after it, as in `d/dx (x² + 1)`, or else to the rest
+   * of the product, as in `d/dx x²`.
+   *
+   * When it's `false`, the default, `d` is a variable like any other, so
+   * `dy/dx` is a fraction, and `∂` throws.
+   */
+  readonly derivatives?: boolean;
 };
 
 /**
@@ -1361,5 +1379,7 @@ export const parse = (
   // restrictions.
   const result = editorParser.parse(tokenRow.children);
 
-  return removeExcessParens(readNames(result, options));
+  const named = readNames(result, options);
+  checkLeftovers(named, options.derivatives ?? false);
+  return removeExcessParens(named);
 };

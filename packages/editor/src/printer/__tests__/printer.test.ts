@@ -5,6 +5,7 @@ import * as types from '../../char/types';
 import * as Util from '../../char/util';
 import { toEqualEditorNode } from '../../test-util';
 
+import { parse } from '../../parser/parser';
 import { print } from '../printer';
 
 const { NodeType } = Semantic;
@@ -885,6 +886,38 @@ describe('print derivatives', () => {
     expect(text(print(b.partialdiff(b.add([x, z]), [x], [one])))).toBe(
       'frac[∂][∂x]delimited[x+z]',
     );
+  });
+
+  // A node without its ids and locations, which differ between a node and
+  // its parsed copy.
+  const withoutIds = (node: Semantic.types.Node): unknown =>
+    JSON.parse(
+      JSON.stringify(node, (key, value: unknown) =>
+        key === 'id' || key === 'loc' ? undefined : value,
+      ),
+    );
+
+  test('Leibniz forms parse back with derivatives on', () => {
+    const y = b.identifier('y');
+    const z = b.identifier('z');
+    const two = b.number('2');
+    const nodes = [
+      b.diff(y, x, one),
+      b.diff(y, x, two),
+      b.diff(b.add([b.pow(x, two), one]), x, one),
+      b.partialdiff(z, [x], [one]),
+      b.partialdiff(z, [x, y], [one, one]),
+      b.partialdiff(b.mul([b.pow(x, two), y], true), [x], [one]),
+    ];
+    for (const node of nodes) {
+      const row = print(node);
+      if (row.type !== 'row') {
+        throw new Error('expected a row');
+      }
+      expect(withoutIds(parse(row, { derivatives: true }))).toEqual(
+        withoutIds(node),
+      );
+    }
   });
 
   test('a subtracted derivative, without more parentheses', () => {
