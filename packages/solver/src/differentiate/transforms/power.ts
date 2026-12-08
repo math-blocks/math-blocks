@@ -11,7 +11,6 @@ export const powerRule = (
     if (node.base.name === variable) {
       return {
         kind: StepKind.PowerRule,
-        message: 'power rule',
         before: node,
         after: builders.mul(
           [
@@ -36,7 +35,6 @@ export const powerRule = (
 
       return {
         kind: StepKind.ChainRule,
-        message: 'chain rule',
         before: node,
         after: builders.mul([step.after, node], true),
         substeps: [step],

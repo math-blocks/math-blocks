@@ -162,7 +162,6 @@ export const differentiateRelation = (
   const derivative = d(expression);
   substeps.push({
     kind: StepKind.Differentiate,
-    message: 'differentiate',
     before: relation,
     after: builders.eq([lhs, derivative]),
     substeps: [],
@@ -197,7 +196,6 @@ export const differentiateRelation = (
     const sum = builders.add(terms.map(({ inSum }) => inSum));
     substeps.push({
       kind: StepKind.SumRule,
-      message: 'sum rule',
       before: derivative,
       after: sum,
       substeps: [],
@@ -225,7 +223,6 @@ export const differentiateRelation = (
 
   return {
     kind: StepKind.Differentiate,
-    message: 'differentiate',
     before: relation,
     after: builders.eq([lhs, result]),
     substeps,
@@ -259,7 +256,6 @@ const termStep = (
     default:
       return {
         kind: StepKind.Differentiate,
-        message: 'differentiate',
         before,
         after,
         substeps: [],

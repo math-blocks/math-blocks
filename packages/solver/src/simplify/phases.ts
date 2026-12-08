@@ -415,17 +415,10 @@ const MAX_ATTACHED_STEPS = 100;
 // its first substep. Giving that substep the same kind as the step would show
 // the same description twice, so these kinds get a narrower one. A kind not
 // listed keeps its own.
-const REWRITE_SUBSTEP_KINDS: Partial<
-  Record<StepKind, { readonly kind: StepKind; readonly message: string }>
-> = {
-  [StepKind.MultiplyFractions]: {
-    kind: StepKind.WriteAsOneFraction,
-    message: 'write as one fraction',
-  },
-  [StepKind.DividingByFractionIsMultiplyingByReciprocal]: {
-    kind: StepKind.MultiplyByReciprocal,
-    message: 'multiply by the reciprocal',
-  },
+const REWRITE_SUBSTEP_KINDS: Partial<Record<StepKind, StepKind>> = {
+  [StepKind.MultiplyFractions]: StepKind.WriteAsOneFraction,
+  [StepKind.DividingByFractionIsMultiplyingByReciprocal]:
+    StepKind.MultiplyByReciprocal,
 };
 
 /**
@@ -437,7 +430,7 @@ const REWRITE_SUBSTEP_KINDS: Partial<
  */
 const rewriteSubstep = (step: DraftStep): DraftStep => {
   const kind = REWRITE_SUBSTEP_KINDS[step.kind];
-  return kind ? ({ ...step, ...kind } as DraftStep) : step;
+  return kind ? ({ ...step, kind } as DraftStep) : step;
 };
 
 /**

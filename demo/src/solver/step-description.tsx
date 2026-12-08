@@ -112,8 +112,7 @@ const sideText = (side: Side): string =>
 
 /**
  * What a step does, as a sentence. The demo owns this text: it maps each
- * `StepKind` to its own wording instead of showing the solver's debug
- * `message`, as a real app would to translate it.
+ * `StepKind` to its own wording, as a real app would to translate it.
  */
 export const describeStep = (
   step: Solver.Step,

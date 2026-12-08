@@ -47,7 +47,6 @@ export const evalMul = rule({
   id: 'eval-mul',
   purpose: 'simplify',
   kind: StepKind.EvaluateMultiplication,
-  message: 'evaluate multiplication',
   match: mul(rest('factors')),
   condition: ({ factors }, { node }) =>
     factors.filter(isNumber).length > 1 && isNumeric(node),
@@ -72,7 +71,6 @@ export const evalAdd = rule({
   id: 'eval-add',
   purpose: 'simplify',
   kind: StepKind.EvaluateAddition,
-  message: 'evaluate addition',
   match: add(rest('terms')),
   condition: ({ terms }, { node }) =>
     terms.filter(isNumber).length > 1 && isNumeric(node),
@@ -110,7 +108,6 @@ export const evalDiv = rule({
   id: 'eval-div',
   purpose: 'simplify',
   kind: StepKind.EvaluateDivision,
-  message: 'evaluate division',
   match: div(bind('numerator'), bind('denominator')),
   condition: ({ numerator }, { node }) =>
     isNumber(node) && !Semantic.util.deepEquals(numerator, ONE),

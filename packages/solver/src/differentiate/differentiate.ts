@@ -24,7 +24,6 @@ export function differentiate(
   if (!containsIdentifier(node, variable)) {
     return {
       kind: StepKind.Differentiate,
-      message: 'differentiate',
       before: node,
       after: builders.number('0'),
       substeps: [],
@@ -44,7 +43,6 @@ export function differentiate(
 
       substeps.push({
         kind: StepKind.Differentiate,
-        message: 'differentiate',
         before: node,
         after,
         substeps: termSteps,
@@ -75,7 +73,6 @@ export function differentiate(
     case 'Identifier': {
       return {
         kind: StepKind.Differentiate,
-        message: 'differentiate',
         before: node,
         after: builders.number(node.name === variable ? '1' : '0'),
         substeps: [],
@@ -88,7 +85,6 @@ export function differentiate(
       }
       substeps.push({
         kind: StepKind.Differentiate,
-        message: 'differentiate',
         before: node,
         after: builders.neg(argStep.after),
         substeps: [argStep],
@@ -99,7 +95,6 @@ export function differentiate(
       if (util.isNumber(node)) {
         return {
           kind: StepKind.Differentiate,
-          message: 'differentiate',
           before: node,
           after: builders.number('0'),
           substeps: [],
@@ -122,7 +117,6 @@ export function differentiate(
   if (substeps.length > 0) {
     return {
       kind: StepKind.Differentiate,
-      message: 'differentiate',
       before: node,
       after: sol,
       substeps,

@@ -47,11 +47,11 @@ describe('differentiateRelation', () => {
       [
         "f(x)=x^{3}-4x^{2}+5",
         "f′(x)=\\frac{d}{dx}(x^{3}-4x^{2}+5) - differentiate",
-        "f′(x)=\\frac{d}{dx}(x^{3})-\\frac{d}{dx}(4x^{2})+\\frac{d}{dx}(5) - sum rule",
-        "f′(x)=3x^{2}-\\frac{d}{dx}(4x^{2})+\\frac{d}{dx}(5) - power rule",
-        "f′(x)=3x^{2}-8x+\\frac{d}{dx}(5) - power rule",
+        "f′(x)=\\frac{d}{dx}(x^{3})-\\frac{d}{dx}(4x^{2})+\\frac{d}{dx}(5) - sum-rule",
+        "f′(x)=3x^{2}-\\frac{d}{dx}(4x^{2})+\\frac{d}{dx}(5) - power-rule",
+        "f′(x)=3x^{2}-8x+\\frac{d}{dx}(5) - power-rule",
         "f′(x)=3x^{2}-8x+0 - differentiate",
-        "f′(x)=3x^{2}-8x - simplify expression",
+        "f′(x)=3x^{2}-8x - simplify-expression",
       ]
     `);
   });
@@ -67,8 +67,8 @@ describe('differentiateRelation', () => {
       [
         "y=\\frac{1}{x}+2x",
         "\\frac{dy}{dx}=\\frac{d}{dx}(\\frac{1}{x}+2x) - differentiate",
-        "\\frac{dy}{dx}=\\frac{d}{dx}(\\frac{1}{x})+\\frac{d}{dx}(2x) - sum rule",
-        "\\frac{dy}{dx}=\\frac{-1}{x^{2}}+\\frac{d}{dx}(2x) - quotient rule",
+        "\\frac{dy}{dx}=\\frac{d}{dx}(\\frac{1}{x})+\\frac{d}{dx}(2x) - sum-rule",
+        "\\frac{dy}{dx}=\\frac{-1}{x^{2}}+\\frac{d}{dx}(2x) - quotient-rule",
         "\\frac{dy}{dx}=\\frac{-1}{x^{2}}+2 - differentiate",
       ]
     `);
@@ -82,7 +82,7 @@ describe('differentiateRelation', () => {
       [
         "y=4x^{3}",
         "\\frac{dy}{dx}=\\frac{d}{dx}(4x^{3}) - differentiate",
-        "\\frac{dy}{dx}=12x^{2} - power rule",
+        "\\frac{dy}{dx}=12x^{2} - power-rule",
       ]
     `);
   });

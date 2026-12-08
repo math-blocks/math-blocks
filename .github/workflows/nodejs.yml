@@ -109,6 +109,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: typecheck
         run: pnpm typecheck
+      - name: type tests
+        run: pnpm test:types
 
   test:
     permissions:

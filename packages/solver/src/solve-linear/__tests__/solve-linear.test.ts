@@ -813,8 +813,8 @@ describe('solveLinear strategies', () => {
     expect(printSteps(isolate.before, isolate.substeps)).toMatchInlineSnapshot(`
       [
         "\\frac{7x}{3}=-3",
-        "\\frac{3}{7}*\\frac{7x}{3}=\\frac{3}{7}*-3 - do the same operation to both sides",
-        "x=-\\frac{9}{7} - simplify both sides",
+        "\\frac{3}{7}*\\frac{7x}{3}=\\frac{3}{7}*-3 - do-same-operation-to-both-sides",
+        "x=-\\frac{9}{7} - simplify-both-sides",
       ]
     `);
     expect(print(result.after)).toMatchInlineSnapshot(`"x=-\\frac{9}{7}"`);

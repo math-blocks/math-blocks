@@ -15,7 +15,6 @@ export const dropParens = rule({
   id: 'drop-parens',
   purpose: 'simplify',
   kind: StepKind.DropParentheses,
-  message: 'drop parentheses',
   match: add(rest('before'), add(rest('inner')), rest('after')),
   condition: (_bindings, { node }) => Semantic.util.isNumeric(node),
   replace: (_bindings, { node }) =>
