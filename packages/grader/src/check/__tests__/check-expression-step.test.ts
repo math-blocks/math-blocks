@@ -169,6 +169,40 @@ describe('checkExpressionStep', () => {
       Semantic.builders.mul([Semantic.builders.number('2'), sqrtX()], true),
     );
     expect(result).toEqual({ status: 'correct', answer: 'none' });
+    expect(
+      checkExpressionStep(
+        problem,
+        Semantic.builders.add([sqrtX(), sqrtX()]),
+        Semantic.builders.mul([Semantic.builders.number('3'), sqrtX()], true),
+      ),
+    ).toEqual({ status: 'incorrect' });
+  });
+
+  it('falls back to the solver for powers that are not whole numbers', () => {
+    const problem: ExpressionProblem = { kind: 'expand' };
+    expect(check(problem, 'x^(1/2) + x^(1/2)', '2x^(1/2)')).toEqual({
+      status: 'correct',
+      answer: 'none',
+    });
+  });
+
+  it('compares big expansions exactly', () => {
+    // At random rational points, the expansion's numerators and denominators
+    // pass `Number.MAX_SAFE_INTEGER`.
+    const binomial = (n: number, k: number): number =>
+      k === 0 ? 1 : (binomial(n, k - 1) * (n - k + 1)) / k;
+    const expansion = Array.from({ length: 13 }, (_, k) => {
+      const coefficient = binomial(12, k);
+      return `${coefficient === 1 ? '' : coefficient}x^${12 - k}y^${k}`;
+    }).join(' + ');
+    const problem: ExpressionProblem = { kind: 'expand' };
+    expect(check(problem, '(x + y)^12', expansion)).toEqual({
+      status: 'correct',
+      answer: 'needs-simplifying',
+    });
+    expect(
+      check(problem, '(x + y)^12', expansion.replace('924', '925')).status,
+    ).toBe('incorrect');
   });
 
   it('skips points where a side divides by zero', () => {
@@ -191,6 +225,7 @@ describe('getAnswerStatus', () => {
     ['7', 'standard-form-polynomial', 'final'],
     ['x^2 + x^2', 'standard-form-polynomial', 'needs-simplifying'],
     ['x * x + 1', 'standard-form-polynomial', 'needs-simplifying'],
+    ['2 * 3x', 'standard-form-polynomial', 'needs-simplifying'],
     ['x^1 + 1', 'standard-form-polynomial', 'needs-simplifying'],
     ['x^2 + 0', 'standard-form-polynomial', 'needs-simplifying'],
     ['(x + 1)^2', 'standard-form-polynomial', 'none'],
@@ -203,6 +238,8 @@ describe('getAnswerStatus', () => {
     ['(x - 4)^2', 'power-of-binomial', 'final'],
     ['3(x - 4)^2', 'power-of-binomial', 'final'],
     ['(x - 4)^1', 'power-of-binomial', 'none'],
+    ['(x + 2x)^2', 'power-of-binomial', 'none'],
+    ['(x - 4/1)^2', 'power-of-binomial', 'needs-simplifying'],
     ['(x - 4)(x - 4)', 'power-of-binomial', 'none'],
   ])('%s in %s is %s', (input, form, status) => {
     expect(getAnswerStatus(Testing.parse(input), [form])).toBe(status);

@@ -127,23 +127,81 @@ const substitute = (node: Node, values: ReadonlyMap<string, Node>): Node =>
       n.type === NodeType.Identifier ? values.get(n.name) : undefined,
   });
 
-// Powers above this are left to the solver, since `fraction.js` uses
-// floating-point numbers for numerators and denominators, which lose
-// precision once they get big.
+// Powers above this are left to the solver, to keep the numbers small.
 const MAX_EXPONENT = 12;
 
 class Unsupported extends Error {}
 
+class DivisionByZero extends Error {}
+
+/**
+ * An exact rational number, `n / d` in lowest terms with `d > 0`. It uses
+ * `bigint`s, since the products in an expanded polynomial quickly pass
+ * `Number.MAX_SAFE_INTEGER`, where `fraction.js`'s floating-point numerators
+ * and denominators would lose precision.
+ */
+type Rational = { readonly n: bigint; readonly d: bigint };
+
+const ZERO = BigInt(0);
+const ONE = BigInt(1);
+
+const gcd = (a: bigint, b: bigint): bigint => {
+  let x = a < ZERO ? -a : a;
+  let y = b < ZERO ? -b : b;
+  while (y !== ZERO) {
+    [x, y] = [y, x % y];
+  }
+  return x;
+};
+
+const rational = (n: bigint, d: bigint): Rational => {
+  if (d === ZERO) {
+    throw new DivisionByZero();
+  }
+  const sign = d < ZERO ? -ONE : ONE;
+  const g = gcd(n, d) || ONE;
+  return { n: (sign * n) / g, d: (sign * d) / g };
+};
+
+/** Reads a number as written, such as `12` or `0.25`. */
+const parseNumber = (value: string): Rational => {
+  const match = /^([0-9]*)(?:\.([0-9]*))?$/.exec(value);
+  if (!match) {
+    throw new Unsupported();
+  }
+  const [, whole, decimals = ''] = match;
+  return rational(
+    BigInt(whole + decimals || '0'),
+    BigInt(10) ** BigInt(decimals.length),
+  );
+};
+
+const add = (a: Rational, b: Rational): Rational =>
+  rational(a.n * b.d + b.n * a.d, a.d * b.d);
+
+const mul = (a: Rational, b: Rational): Rational =>
+  rational(a.n * b.n, a.d * b.d);
+
+const div = (a: Rational, b: Rational): Rational =>
+  rational(a.n * b.d, a.d * b.n);
+
+const pow = (base: Rational, exp: number): Rational => {
+  let result = rational(ONE, ONE);
+  for (let i = 0; i < Math.abs(exp); i++) {
+    result = mul(result, base);
+  }
+  return exp < 0 ? div(rational(ONE, ONE), result) : result;
+};
+
 /**
  * Evaluates `node` exactly, with each variable replaced by its value in
  * `point`. Throws `Unsupported` for anything other than the four operations
- * and whole-number powers, and lets `fraction.js` throw when dividing by
- * zero.
+ * and whole-number powers, and `DivisionByZero` when dividing by zero.
  */
-const evalAt = (node: Node, point: ReadonlyMap<string, Value>): Value => {
+const evalAt = (node: Node, point: ReadonlyMap<string, Rational>): Rational => {
   switch (node.type) {
     case NodeType.Number:
-      return Semantic.util.evalNode(node);
+      return parseNumber(node.value);
     case NodeType.Identifier: {
       const value = point.get(node.name);
       if (!value) {
@@ -151,30 +209,32 @@ const evalAt = (node: Node, point: ReadonlyMap<string, Value>): Value => {
       }
       return value;
     }
-    case NodeType.Neg:
-      return evalAt(node.arg, point).neg();
+    case NodeType.Neg: {
+      const value = evalAt(node.arg, point);
+      return { n: -value.n, d: value.d };
+    }
     case NodeType.Add:
       return node.args
         .slice(1)
         .reduce(
-          (sum, arg) => sum.add(evalAt(arg, point)),
+          (sum, arg) => add(sum, evalAt(arg, point)),
           evalAt(node.args[0], point),
         );
     case NodeType.Mul:
       return node.args
         .slice(1)
         .reduce(
-          (product, arg) => product.mul(evalAt(arg, point)),
+          (product, arg) => mul(product, evalAt(arg, point)),
           evalAt(node.args[0], point),
         );
     case NodeType.Div:
-      return evalAt(node.args[0], point).div(evalAt(node.args[1], point));
+      return div(evalAt(node.args[0], point), evalAt(node.args[1], point));
     case NodeType.Power: {
       const exp = evalNumber(node.exp);
       if (exp?.d !== 1 || exp.n > MAX_EXPONENT) {
         throw new Unsupported();
       }
-      return evalAt(node.base, point).pow(exp);
+      return pow(evalAt(node.base, point), exp.s * exp.n);
     }
     default:
       throw new Unsupported();
@@ -209,33 +269,30 @@ const MIN_POINTS = 4;
 const equalAtRandomPoints = (a: Node, b: Node): boolean | undefined => {
   const names = [...new Set([...getVariableNames(a), ...getVariableNames(b)])];
   const random = makeRandom(0x5eed);
-  const randomValue = (): Value => {
+  const randomValue = (): Rational => {
     const numerator = Math.floor(random() * 19) - 9 || 10;
     const denominator = Math.floor(random() * 5) + 1;
-    return Semantic.util.evalNode(
-      Semantic.builders.div(
-        Semantic.builders.number(String(numerator)),
-        Semantic.builders.number(String(denominator)),
-      ),
-    );
+    return rational(BigInt(numerator), BigInt(denominator));
   };
 
   let compared = 0;
   for (let i = 0; i < POINTS; i++) {
     const point = new Map(names.map((name) => [name, randomValue()]));
-    let aValue: Value;
-    let bValue: Value;
+    let aValue: Rational;
+    let bValue: Rational;
     try {
       aValue = evalAt(a, point);
       bValue = evalAt(b, point);
     } catch (e) {
+      if (e instanceof DivisionByZero) {
+        continue;
+      }
       if (e instanceof Unsupported) {
         return undefined;
       }
-      // Division by zero at this point.
-      continue;
+      throw e;
     }
-    if (!aValue.equals(bValue)) {
+    if (aValue.n !== bValue.n || aValue.d !== bValue.d) {
       return false;
     }
     compared++;
@@ -283,6 +340,13 @@ const isNumberNode = (node: Node): boolean =>
   getVariableNames(node).size === 0 && evalNumber(node) !== undefined;
 
 /**
+ * Returns the factors of `node`, including those of nested products, such
+ * as `2`, `3` and `x` for `2 \cdot 3x`.
+ */
+const flattenFactors = (node: Node): Node[] =>
+  node.type === NodeType.Mul ? node.args.flatMap(flattenFactors) : [node];
+
+/**
  * Reads `node` as a monomial, such as `5`, `-x`, `3x^2 y` or `1/2 x`, or
  * returns `undefined` if it isn't one.
  */
@@ -301,7 +365,7 @@ const toMonomial = (node: Node): Monomial | undefined => {
   const numbers: Node[] = [];
   const powers = new Map<string, number>();
   let simplified = true;
-  for (const factor of Semantic.util.getFactors(node)) {
+  for (const factor of flattenFactors(node)) {
     if (isNumberNode(factor)) {
       numbers.push(factor);
       continue;
