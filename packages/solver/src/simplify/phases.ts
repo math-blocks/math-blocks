@@ -298,8 +298,8 @@ export type TidyTimings = {
 
 /**
  * The timings `simplify` uses: `x + 0`, `1x`, negative factors, subtracting
- * a negative and powers of one are tidied first, and repeated factors once
- * the arithmetic is done. No rule is attached, so distributing `x(x + 1)`
+ * a negative, the negative of a negative and powers of one are tidied first,
+ * and repeated factors once the arithmetic is done. No rule is attached, so distributing `x(x + 1)`
  * gives `xx + x`, and `xx -> x^2` is a step of its own after it.
  *
  * Powers of one are tidied first because the arithmetic rules can't evaluate
@@ -316,6 +316,7 @@ export const DEFAULT_TIDY_TIMINGS: TidyTimings = {
     'mul-to-pow': 'deferred',
     'remove-pow-one': 'immediate',
     'sub-neg-to-add': 'immediate',
+    'cancel-double-neg': 'immediate',
   },
 };
 

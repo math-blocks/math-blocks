@@ -990,6 +990,31 @@ describe('simplify', () => {
     });
   });
 
+  describe('the negative of a negative', () => {
+    test.each([
+      ['--x', 'x'],
+      ['---9', '-9'],
+      ['1 + --x', '1+x'],
+      ['--6 * 5', '30'],
+    ])('%s -> %s', (input, output) => {
+      const step = simplify(parse(input));
+
+      expect(step.substeps[0].kind).toEqual(
+        StepKind.NegativeOfNegativeIsPositive,
+      );
+      expect(print(step.after)).toEqual(output);
+    });
+
+    // Show Your Work builds `--(-9)` without parentheses.
+    test('--(-9) -> -9', () => {
+      const { neg, number } = Semantic.builders;
+
+      const step = simplify(neg(neg(neg(number('9')))));
+
+      expect(print(step.after)).toEqual('-9');
+    });
+  });
+
   describe('adding fractions', () => {
     test('2 + -\\frac{3}{7} -> \\frac{11}{7}', () => {
       const ast = parse('2 + -\\frac{3}{7}');

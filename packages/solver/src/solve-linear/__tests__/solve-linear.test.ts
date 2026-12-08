@@ -450,6 +450,17 @@ describe('solveLinear', () => {
     `);
   });
 
+  describe('double negatives', () => {
+    test.each([
+      ['x=--1', 'x=1'],
+      ['--x=3', 'x=3'],
+      ['2x=---4', 'x=-2'],
+    ])('%s -> %s', (input, expected) => {
+      const result = solveLinear(parseNumRel(input), builders.identifier('x'));
+      expect(result && print(result.after)).toEqual(expected);
+    });
+  });
+
   describe('decimal coefficients', () => {
     test.each([
       // The reciprocal of 0.5 is a whole number, so both sides are

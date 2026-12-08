@@ -89,6 +89,7 @@ test('every rule has a purpose', () => {
   ).toMatchInlineSnapshot(`
     {
       "add-neg-to-sub": "simplify",
+      "cancel-double-neg": "simplify",
       "collect-like-terms": "simplify",
       "distribute": "expand",
       "distribute-div": "expand",
