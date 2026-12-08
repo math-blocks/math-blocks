@@ -13,6 +13,7 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.SimplifyExpression:
     case StepKind.AddingInverseIsSubtraction:
     case StepKind.SubtractingNegativeIsAdding:
+    case StepKind.NegativeOfNegativeIsPositive:
     case StepKind.CollectLikeTerms:
     case StepKind.SubtractionIsAddingInverse:
     case StepKind.ReorderLikeTerms:
