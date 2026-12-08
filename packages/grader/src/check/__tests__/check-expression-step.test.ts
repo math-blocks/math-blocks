@@ -262,6 +262,22 @@ describe('checkExpressionStep', () => {
     ).toBe('correct');
   });
 
+  it('falls back to the solver for a subscript that is not a number or a letter', () => {
+    const { builders } = Semantic;
+    const c = builders.identifier('c');
+    // c_{n+1}
+    const cn1 = builders.identifier(
+      'c',
+      builders.add([builders.identifier('n'), builders.number('1')]),
+    );
+    const result = checkExpressionStep(
+      { kind: 'expand' },
+      builders.add([c, cn1]),
+      builders.mul([builders.number('2'), c]),
+    );
+    expect(result.status).not.toBe('correct');
+  });
+
   it('falls back to the solver for expressions it cannot evaluate', () => {
     const problem: ExpressionProblem = { kind: 'expand' };
     const sqrtX = (): Semantic.types.Node =>
