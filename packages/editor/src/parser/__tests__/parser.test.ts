@@ -1785,3 +1785,100 @@ describe('EditorParser', () => {
     });
   });
 });
+
+describe('functions and constants', () => {
+  // A row from text, where `(…)` is a pair of delimiters, and `^c` and `_c`
+  // are a superscript and a subscript of one char.
+  const toRow = (text: string): types.CharRow => {
+    const children: types.CharNode[] = [];
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (c === '(') {
+        let end = i;
+        for (let depth = 0; end < text.length; end++) {
+          depth += text[end] === '(' ? 1 : text[end] === ')' ? -1 : 0;
+          if (depth === 0) {
+            break;
+          }
+        }
+        children.push(
+          builders.delimited(
+            toRow(text.slice(i + 1, end)).children,
+            char('('),
+            char(')'),
+          ),
+        );
+        i = end;
+      } else if (c === '^' || c === '_') {
+        const script = [char(text[i + 1])];
+        children.push(
+          c === '^' ? subsup(undefined, script) : subsup(script, undefined),
+        );
+        i++;
+      } else {
+        children.push(char(c));
+      }
+    }
+    return row(children);
+  };
+  const parse = (
+    input: string,
+    options: parser.ParseOptions = {},
+  ): Semantic.types.Node => parser.parse(toRow(input), options);
+
+  test('a listed letter followed by parentheses is a function', () => {
+    expect(parse('f(x)=x^2', { functions: ['f'] })).toMatchInlineSnapshot(`
+      (Equals
+        (func f x)
+        (Power :base x :exp 2))
+    `);
+  });
+
+  test('a function can take several arguments', () => {
+    expect(parse('f(x,y)', { functions: ['f'] })).toMatchInlineSnapshot(
+      `(func f x y)`,
+    );
+  });
+
+  test('a function in a sum or a power', () => {
+    expect(parse('g(t)+g(2t)', { functions: ['g'] })).toMatchInlineSnapshot(`
+      (Add
+        (func g t)
+        (func g (mul.imp 2 t)))
+    `);
+    expect(parse('f(x)^2', { functions: ['f'] })).toMatchInlineSnapshot(`
+      (Power
+        :base (func f x)
+        :exp 2)
+    `);
+  });
+
+  test('a letter that is not listed is a product', () => {
+    expect(parse('a(x)=6', { functions: ['f'] })).toMatchInlineSnapshot(`
+      (Equals
+        (mul.imp a x)
+        6)
+    `);
+    expect(parse('f(x)')).toMatchInlineSnapshot(`(mul.imp f x)`);
+  });
+
+  test('a function of a function', () => {
+    expect(parse('f(g(x))', { functions: ['f', 'g'] })).toMatchInlineSnapshot(
+      `(func f (func g x))`,
+    );
+  });
+
+  test('a listed letter without parentheses is a variable', () => {
+    expect(parse('fx', { functions: ['f'] })).toMatchInlineSnapshot(
+      `(mul.imp f x)`,
+    );
+  });
+
+  test('a listed constant is a constant', () => {
+    const base = (node: Semantic.types.Node): string =>
+      node.type === NodeType.Power ? node.base.type : node.type;
+    expect(base(parse('e^x', { constants: ['e'] }))).toBe('E');
+    expect(base(parse('e^x'))).toBe(NodeType.Identifier);
+    expect(base(parse('e_1', { constants: ['e'] }))).toBe(NodeType.Identifier);
+  });
+});

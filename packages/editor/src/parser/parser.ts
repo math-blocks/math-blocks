@@ -1216,6 +1216,79 @@ const removeExcessParens = (node: Semantic.types.Node): Semantic.types.Node => {
 };
 
 /**
+ * A letter that `ParseOptions.constants` can make a constant, and the node
+ * it becomes.
+ */
+const NAMED_CONSTANTS = {
+  e: Semantic.builders.e, // Euler's number
+} satisfies Record<string, (loc?: SourceLocation) => Semantic.types.Node>;
+
+export type NamedConstant = keyof typeof NAMED_CONSTANTS;
+
+/**
+ * Reads the letters that `options` names as functions or constants: `f`
+ * followed by parentheses becomes a `Function` node, and `e` becomes an `E`
+ * node. It runs before `removeExcessParens`, while `f(x)` is still `f` times
+ * `(x)`, so that it can tell `f(x)` from `fx`.
+ */
+const readNames = (
+  node: Semantic.types.Node,
+  options: ParseOptions,
+): Semantic.types.Node => {
+  const functionNames = new Set(options.functions ?? []);
+  const constantNames = new Set<string>(options.constants ?? []);
+  if (functionNames.size === 0 && constantNames.size === 0) {
+    return node;
+  }
+  return Semantic.util.traverse(node, {
+    exit: (current) => {
+      if (
+        current.type === Semantic.NodeType.Identifier &&
+        !current.subscript &&
+        constantNames.has(current.name)
+      ) {
+        return NAMED_CONSTANTS[current.name as NamedConstant](current.loc);
+      }
+      if (current.type !== Semantic.NodeType.Mul || !current.implicit) {
+        return undefined;
+      }
+      const args: Semantic.types.Node[] = [];
+      let changed = false;
+      for (let i = 0; i < current.args.length; i++) {
+        const func = current.args[i];
+        const next = current.args[i + 1];
+        if (
+          func.type === Semantic.NodeType.Identifier &&
+          !func.subscript &&
+          functionNames.has(func.name) &&
+          next?.type === Semantic.NodeType.Parens
+        ) {
+          const inner = next.arg;
+          const funcArgs = inner.type === 'Sequence' ? inner.args : [inner];
+          args.push(
+            Semantic.builders.function(
+              func,
+              funcArgs,
+              locFromRange(func.loc, next.loc),
+            ),
+          );
+          changed = true;
+          i++;
+        } else {
+          args.push(func);
+        }
+      }
+      if (!changed) {
+        return undefined;
+      }
+      return args.length === 1
+        ? args[0]
+        : Semantic.builders.mul(args, true, current.loc);
+    },
+  });
+};
+
+/**
  * Options for {@link parse}.
  */
 export type ParseOptions = {
@@ -1235,6 +1308,25 @@ export type ParseOptions = {
    * identifiers, so `sinx` is `s·i·n·x`.
    */
   readonly requireBackslash?: boolean;
+  /**
+   * The letters that name functions, e.g. `['f', 'g']`. One of them followed
+   * by parentheses is a function application, so `f(x)` is a `Function` node
+   * with the argument `x`, and `f(x, y)` has two arguments. Any other letter
+   * followed by parentheses is a product, so `a(x)` is `a·x`, and so is
+   * `f(x)` when `f` isn't listed. A listed letter without parentheses after
+   * it, as in `fx`, is still a variable.
+   *
+   * What `f(x)` means depends on the problem: it's a function in
+   * `f(x) = x^2`, but could well be a product in `a(b + c)`. So it's up to
+   * the caller. The default is none, so every letter is a variable.
+   */
+  readonly functions?: readonly string[];
+  /**
+   * The letters that stand for a constant instead of a variable. `'e'` makes
+   * `e` Euler's number, an `E` node, as in `y = e^x`. Leave it out where `e`
+   * is a variable, as in factoring `e^2 - 4`. The default is none.
+   */
+  readonly constants?: readonly NamedConstant[];
 };
 
 /**
@@ -1261,5 +1353,5 @@ export const parse = (
   // restrictions.
   const result = editorParser.parse(tokenRow.children);
 
-  return removeExcessParens(result);
+  return removeExcessParens(readNames(result, options));
 };

@@ -826,3 +826,42 @@ describe('print an ellipsis', () => {
     expect(values(print(b.ellipsis()))).toEqual(['…']);
   });
 });
+
+describe('print functions and constants', () => {
+  const b = Semantic.builders;
+  const x = b.identifier('x');
+  const values = (row: types.CharRow): string[] =>
+    row.children.map((node) =>
+      node.type === 'char'
+        ? node.value
+        : node.type === 'delimited'
+          ? `(${node.children[0].children
+              .map((child) =>
+                child.type === 'char' ? child.value : child.type,
+              )
+              .join('')})`
+          : node.type,
+    );
+
+  test('a function application', () => {
+    expect(values(print(b.function(b.identifier('f'), [x])))).toEqual([
+      'f',
+      '(x)',
+    ]);
+    expect(
+      values(print(b.function(b.identifier('f'), [x, b.identifier('y')]))),
+    ).toEqual(['f', '(x,y)']);
+  });
+
+  test("Euler's number", () => {
+    expect(values(print(b.pow(b.e(), x)))).toEqual(['e', 'subsup']);
+  });
+
+  test('a negated function, without more parentheses', () => {
+    expect(values(print(b.neg(b.function(b.identifier('f'), [x]))))).toEqual([
+      '−',
+      'f',
+      '(x)',
+    ]);
+  });
+});
