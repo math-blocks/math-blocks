@@ -16,14 +16,22 @@ export const print = (node: types.Node): string => {
   return texPrint(editorPrint(node), { simpleDelimiters: true });
 };
 
-export const parse = (str: string): types.Node => {
+export const parse = (str: string): types.Node => parseWith(str);
+
+/**
+ * Like `parse`, with `Editor.parse`'s options, e.g. `{ constants: ['e'] }`.
+ */
+export const parseWith = (
+  str: string,
+  options?: Parameters<typeof editorParse>[1],
+): types.Node => {
   const row = texParse(
     str
       .replaceAll('(', '\\left(')
       .replaceAll(')', '\\right)')
       .replaceAll('-', '−'),
   );
-  return editorParse(row);
+  return editorParse(row, options);
 };
 
 /**

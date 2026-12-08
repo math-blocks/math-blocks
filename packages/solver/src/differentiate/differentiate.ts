@@ -63,7 +63,11 @@ export function differentiate(
       break;
     }
     case 'Mul': {
-      const step = productRule(recurse, node);
+      const step = productRule(
+        recurse,
+        node,
+        (factor) => !containsIdentifier(factor, variable),
+      );
       if (step) {
         substeps.push(step);
       }

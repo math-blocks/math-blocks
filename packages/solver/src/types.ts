@@ -382,13 +382,18 @@ type SolveSystemOfEquations = {
 type Differentiate = {
   readonly type: 'Differentiate';
   /**
-   * An equation that defines a function, `f(x) = …`, with a `Function` node
-   * on the left, or a curve, `y = …`, with an identifier on the left.
-   * `getApplicableProblems` turns the `f(x)` that the editor parses as `f`
-   * times `x` into a `Function` node.
+   * The equation to differentiate: one that defines a function, such as
+   * `f(x) = x^2` with a `Function` node on the left (see `Editor.parse`'s
+   * `functions` option); an equation in two variables, such as `y = x^2` or
+   * `x = 2y + 3`; or one in three or more, solved for one of them, such as
+   * `z = x^2 y`, whose derivatives are partial.
    */
   readonly relation: Semantic.types.Eq;
-  /** The variable to differentiate with respect to. */
+  /**
+   * The variable to differentiate with respect to. In an equation in two
+   * variables, the other one is the one that depends on it, and the equation
+   * is solved for that one first if it isn't already.
+   */
   readonly variable: Semantic.types.Identifier;
 };
 

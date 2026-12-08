@@ -870,6 +870,17 @@ describe('print derivatives', () => {
     expect(text(print(b.diff(sum, x, one)))).toBe('frac[d][dx]delimited[x+1]');
   });
 
+  test('a partial derivative, as a fraction', () => {
+    const z = b.identifier('z');
+    expect(text(print(b.partialdiff(z, [x], [one])))).toBe('frac[∂z][∂x]');
+    expect(
+      text(print(b.partialdiff(f(x, b.identifier('y')), [x], [one]))),
+    ).toBe('frac[∂f][∂x]');
+    expect(text(print(b.partialdiff(b.add([x, z]), [x], [one])))).toBe(
+      'frac[∂][∂x]delimited[x+z]',
+    );
+  });
+
   test('a subtracted derivative, without more parentheses', () => {
     const square = b.pow(x, b.number('2'));
     const sum = b.add([

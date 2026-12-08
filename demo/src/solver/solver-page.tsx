@@ -20,6 +20,7 @@ import type { Example } from './examples';
 import ProblemActions from './problem-actions';
 import { getExampleProblem, getProblemState } from './problem-state';
 import SolutionSteps from './solution';
+import { PARSE_OPTIONS } from './parse-options';
 import { buildSolution, toggleStep } from './solution-lines';
 import type { Solution } from './solution-lines';
 import styles from './solver-page.module.css';
@@ -30,7 +31,7 @@ const initialInput = Tex.parse(EXAMPLE_GROUPS[0].examples[0].tex);
 
 const safeParse = (input: Editor.types.CharRow): Semantic.types.Node | null => {
   try {
-    return Editor.parse(input);
+    return Editor.parse(input, PARSE_OPTIONS);
   } catch {
     return null;
   }
@@ -126,7 +127,11 @@ const SolverPage: React.FunctionComponent = () => {
       const row = Tex.parse(example.tex);
       setEditorRow(row);
       setInput(row);
-      const problem = getExampleProblem(safeParse(row), example.action);
+      const problem = getExampleProblem(
+        safeParse(row),
+        example.action,
+        example.variable,
+      );
       if (problem) {
         showResult(problem);
       } else {

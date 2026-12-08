@@ -209,6 +209,7 @@ export const print = (
           expr.arg.type === Semantic.NodeType.Power || // pow has a higher precedence
           expr.arg.type === Semantic.NodeType.Function ||
           expr.arg.type === Semantic.NodeType.Derivative ||
+          expr.arg.type === Semantic.NodeType.PartialDerivative ||
           expr.arg.type === 'E'
         ) {
           result = builders.row([
@@ -330,6 +331,53 @@ export const print = (
           ],
           [makeChar('d'), ...power(_getChildren(style, bvar))],
         );
+        result = isName
+          ? fraction
+          : builders.row([
+              fraction,
+              builders.delimited(
+                _getChildren(style, arg),
+                makeChar('('),
+                makeChar(')'),
+              ),
+            ]);
+        break;
+      }
+      case Semantic.NodeType.PartialDerivative: {
+        // ∂z/∂x, or ∂/∂x(x²y) for an expression. A function's arguments are
+        // left out, as in ∂f/∂x.
+        const { arg, bvars, degrees } = expr;
+        const partial = (): types.CharAtom => makeChar('\u2202');
+        const name = arg.type === Semantic.NodeType.Function ? arg.func : arg;
+        const isName = name.type === Semantic.NodeType.Identifier;
+        const order = degrees.reduce(
+          (sum, degree) =>
+            sum +
+            (degree.type === Semantic.NodeType.Number
+              ? Number(degree.value)
+              : NaN),
+          0,
+        );
+        const denominator = bvars.flatMap((bvar, index) => {
+          const degree = degrees[index];
+          const once =
+            degree?.type === Semantic.NodeType.Number && degree.value === '1';
+          return [
+            partial(),
+            ..._getChildren(style, bvar),
+            ...(once || !degree
+              ? []
+              : [builders.subsup(undefined, _getChildren(style, degree))]),
+          ];
+        });
+        const numerator = [
+          partial(),
+          ...(order === 1 || Number.isNaN(order)
+            ? []
+            : [builders.subsup(undefined, [makeChar(String(order))])]),
+          ...(isName ? _getChildren(style, name) : []),
+        ];
+        const fraction = builders.frac(numerator, denominator);
         result = isName
           ? fraction
           : builders.row([

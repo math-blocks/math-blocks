@@ -1,8 +1,8 @@
 import { builders, types, util } from '@math-blocks/semantic';
 
 import {
-  definitionRelation,
-  getDefinition,
+  getFunctionDefinition,
+  getVariableNames,
 } from './differentiate/differentiate-relation';
 import { isGaveUp } from './rewrite/budget';
 import { isLinear } from './solve-linear/solve-linear';
@@ -41,18 +41,6 @@ export type ApplicableProblems = {
   readonly problems: readonly Problem[];
 };
 
-const getVariables = (node: types.Node): string[] => {
-  const names = new Set<string>();
-  util.traverse(node, {
-    enter: (n) => {
-      if (n.type === 'Identifier') {
-        names.add(n.name);
-      }
-    },
-  });
-  return [...names].sort();
-};
-
 /**
  * Every problem that could fit `node`, before checking that `solveProblem`
  * can solve it.
@@ -65,25 +53,26 @@ const getCandidates = (
     return [{ type: 'SolveSystemOfEquations', equations: node }];
   }
 
-  const definition = getDefinition(node);
-  const differentiate: Problem[] = definition
-    ? [
-        {
+  // Differentiate with respect to each variable. `solveProblem` works out
+  // whether that makes sense, e.g. not for `x^2 = 4` or for `f` in
+  // `f(x) = x^2`.
+  const differentiate: Problem[] =
+    node.type === 'Equals'
+      ? variables.map((name) => ({
           type: 'Differentiate',
-          relation: definitionRelation(definition),
-          variable: definition.variable,
-        },
-      ]
-    : [];
+          relation: node,
+          variable: builders.identifier(name),
+        }))
+      : [];
 
   // `f(x) = …` defines `f`, so there's nothing to solve for: `f` isn't a
   // variable and `x` is whatever we choose.
-  if (definition?.name.type === 'Function') {
+  if (getFunctionDefinition(node)) {
     return differentiate;
   }
 
   if (util.isNumericRelation(node)) {
-    const candidates: Problem[] = [...differentiate];
+    const candidates: Problem[] = [];
     for (const name of variables) {
       const variable = builders.identifier(name);
       candidates.push({
@@ -99,7 +88,7 @@ const getCandidates = (
         });
       }
     }
-    return candidates;
+    return [...candidates, ...differentiate];
   }
 
   if (util.isNumeric(node)) {
@@ -119,7 +108,7 @@ const getKind = (
   variables: readonly string[],
   problems: readonly Problem[],
 ): NodeKind => {
-  if (getDefinition(node)?.name.type === 'Function') {
+  if (getFunctionDefinition(node)) {
     return 'function';
   }
 
@@ -167,7 +156,7 @@ const PROBE_TIME_LIMIT = 200;
  * `node`, so `x + 1` can't be simplified and `x = 3` can't be solved for x.
  */
 export function getApplicableProblems(node: types.Node): ApplicableProblems {
-  const variables = getVariables(node);
+  const variables = getVariableNames(node);
 
   const problems = getCandidates(node, variables).filter((problem) => {
     const solution = solveProblem(problem, {

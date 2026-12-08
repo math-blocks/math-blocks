@@ -132,20 +132,18 @@ const describeExpression = (
  */
 const describe = (
   node: Semantic.types.Node,
-  { kind, variables, problems }: Solver.ApplicableProblems,
+  { kind, variables }: Solver.ApplicableProblems,
 ): LabelPart[] => {
   const inVariables =
     variables.length > 0 ? [text(' in '), ...listVariables(variables)] : [];
   switch (kind) {
     case 'expression':
       return describeExpression(node, variables);
-    case 'function': {
-      // The variable it's a function of, e.g. x in f(x) = x^2.
-      const of = problems.find((problem) => problem.type === 'Differentiate');
-      return of
-        ? [text('A function of '), variable(of.variable.name)]
+    case 'function':
+      // The variables it's a function of, e.g. x in f(x) = x^2.
+      return variables.length > 0
+        ? [text('A function of '), ...listVariables(variables)]
         : [text('A function')];
-    }
     case 'system of linear equations':
     case 'system of equations': {
       const count = node.type === 'Sequence' ? node.args.length : 0;
@@ -170,7 +168,10 @@ const describe = (
 const actionLabel = (problem: Solver.Problem): LabelPart[] => {
   switch (problem.type) {
     case 'Differentiate':
-      return [text('Differentiate')];
+      return [
+        text('Differentiate with respect to '),
+        variable(problem.variable.name),
+      ];
     case 'FactorPolynomial':
       return [text('Factor')];
     case 'SimplifyExpression':
@@ -225,14 +226,21 @@ export const uniqueActions = (
 export const getExampleProblem = (
   node: Semantic.types.Node | null,
   action: Solver.Problem['type'],
+  // The variable the action is for, e.g. the x in "Differentiate with respect
+  // to x". Any variable will do when it's left out.
+  variableName?: string,
 ): Solver.Problem | undefined => {
   if (!node) {
     return undefined;
   }
   const { kind, problems } = Solver.getApplicableProblems(node);
   return (
-    problems.find((problem) => problem.type === action) ??
-    uniqueActions(problems, kind)[0]?.problem
+    problems.find(
+      (problem) =>
+        problem.type === action &&
+        (variableName === undefined ||
+          ('variable' in problem && problem.variable.name === variableName)),
+    ) ?? uniqueActions(problems, kind)[0]?.problem
   );
 };
 

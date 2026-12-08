@@ -1,190 +1,204 @@
 import { builders, types, util } from '@math-blocks/semantic';
 
 import { applyStep } from '../apply';
+import { getChildren } from '../node-utils';
 import { simplify } from '../simplify/simplify';
-import { containsIdentifier } from '../solve-linear/solve-linear';
+import {
+  containsIdentifier,
+  isSolvedFor,
+  solveLinear,
+} from '../solve-linear/solve-linear';
 import { StepKind, type DraftStep, type NodeLink } from '../types';
 
 import { differentiate } from './differentiate';
 
 /**
- * What an equation such as `f(x) = x^2` or `y = x^2` defines: a function,
- * whose derivative is written `f'(x)`, or a curve, whose derivative is
- * written `dy/dx`.
+ * The names of `node`'s variables, sorted. A function's name, such as the `f`
+ * in `f(x)`, isn't a variable, and neither is a constant such as `e` when
+ * it's an `E` node.
  */
-export type Definition = {
-  // The left side as the solver writes it: `f(x)` as a `Function` node, or
-  // the identifier `y`.
-  readonly name: types.Function | types.Identifier;
-  readonly expression: types.Node;
-  readonly variable: types.Identifier;
-};
-
-const isSingleLetter = (node: types.Node): node is types.Identifier =>
-  node.type === 'Identifier' && node.name.length === 1 && !node.subscript;
-
-// Whether `inner` was written inside delimiters that `outer` isn't inside, by
-// the paths in their locations: the editor drops the parentheses in `f(x)`
-// when it parses it, but `x`'s location still points inside them.
-const isInsideDelimiters = (inner: types.Node, outer: types.Node): boolean =>
-  inner.loc != null &&
-  outer.loc != null &&
-  inner.loc.path.length > outer.loc.path.length;
-
-// `f(x)` as a `Function` node, or as the editor parses it: `f` times `x`, with
-// `x` written in parentheses. Without them, `ax` is a product, not `a(x)`.
-const getFunctionParts = (
-  node: types.Node,
-): [func: types.Identifier, arg: types.Identifier] | undefined => {
-  if (node.type === 'Function') {
-    const [arg] = node.args;
-    if (isSingleLetter(node.func) && node.args.length === 1 && arg) {
-      return isSingleLetter(arg) ? [node.func, arg] : undefined;
-    }
-    return undefined;
-  }
-  if (node.type !== 'Mul' || !node.implicit || node.args.length !== 2) {
-    return undefined;
-  }
-  const [func, arg] = node.args;
-  if (arg.type === 'Parens') {
-    return isSingleLetter(func) && isSingleLetter(arg.arg)
-      ? [func, arg.arg]
-      : undefined;
-  }
-  return isSingleLetter(func) &&
-    isSingleLetter(arg) &&
-    isInsideDelimiters(arg, func)
-    ? [func, arg]
-    : undefined;
-};
-
-const getVariableNames = (node: types.Node): Set<string> => {
+export const getVariableNames = (node: types.Node): string[] => {
   const names = new Set<string>();
-  util.traverse(node, {
-    enter: (n) => {
-      if (n.type === 'Identifier') {
-        names.add(n.name);
-      }
-    },
-  });
-  return names;
+  const visit = (n: types.Node): void => {
+    if (n.type === 'Identifier') {
+      names.add(n.name);
+    } else if (n.type === 'Function') {
+      n.args.forEach(visit);
+    } else {
+      getChildren(n).forEach(visit);
+    }
+  };
+  visit(node);
+  return [...names].sort();
 };
 
 /**
- * Reads `node` as the definition of a function, `f(x) = …`, whose right side
- * doesn't use `f`; or of a curve, `y = …`, whose right side uses one variable
- * other than `y`. Returns undefined for any other node.
- *
- * Only the whole equation says what `f(x)` means. The editor parses `f(x)`
- * as `f` times `x`, and that's right in some problems. Here `f(x)` is the
- * left side of a function definition, so it's read as one: a single letter
- * written right before a single-letter variable in parentheses, with no `f`
- * on the right side. `ax = 6` has no parentheses, so it stays a product. Elsewhere, `f(x)` could
- * be a function application, such as `f(3)` once `x` has a value, or a
- * product. Semantic's `Function` node stands for both a definition and an
- * application for now.
+ * Reads `node` as the definition of a function, such as `f(x) = x^2` or
+ * `f(x, y) = xy`: a `Function` node whose arguments are variables, equal to
+ * an expression that doesn't use the function. `Editor.parse` only makes a
+ * `Function` node for the letters its `functions` option names, so whether
+ * `f(x)` is a function is the caller's choice: `a(x) = 6` is a product unless
+ * `a` is listed.
  */
-export const getDefinition = (node: types.Node): Definition | undefined => {
+export const getFunctionDefinition = (
+  node: types.Node,
+):
+  | {
+      readonly func: types.Function;
+      readonly args: readonly types.Identifier[];
+      readonly expression: types.Node;
+    }
+  | undefined => {
   if (node.type !== 'Equals' || node.args.length !== 2) {
     return undefined;
   }
-  const [left, right] = node.args;
+  const [func, expression] = node.args;
+  if (
+    func.type !== 'Function' ||
+    func.func.type !== 'Identifier' ||
+    !func.args.every((arg) => arg.type === 'Identifier') ||
+    containsIdentifier(expression, func.func.name)
+  ) {
+    return undefined;
+  }
+  return { func, args: func.args, expression };
+};
 
-  const parts = getFunctionParts(left);
-  if (parts) {
-    const [func, arg] = parts;
-    if (containsIdentifier(right, func.name)) {
-      return undefined;
+/**
+ * What differentiating `relation` with respect to `wrt` works on: the
+ * quantity that depends on `wrt` (the `f(x)` in `f(x) = …` or the `y` in
+ * `y = …`), the expression it equals, and whether its derivative is a
+ * partial one, because it depends on more variables than `wrt`.
+ *
+ * - `f(x) = …` or `f(x, y) = …`: `wrt` has to be one of its arguments.
+ * - An equation in two variables with one of them on its own on one side,
+ *   such as `y = x^2` or `x = 2y + 3`: the dependent variable is the one
+ *   that isn't `wrt`. When the equation isn't solved for it yet, `solve` is
+ *   the step that solves it, if it's linear.
+ * - An equation in three or more variables, such as `z = x^2 y`: the
+ *   dependent variable is the one on the left, which the right side has to
+ *   be in terms of.
+ */
+const getDependent = (
+  relation: types.Eq,
+  wrt: types.Identifier,
+):
+  | {
+      readonly dependent: types.Node;
+      readonly expression: types.Node;
+      readonly partial: boolean;
+      readonly solve?: DraftStep;
     }
-    return {
-      name:
-        left.type === 'Function'
-          ? left
-          : builders.function(func, [builders.identifier(arg.name)]),
-      expression: right,
-      variable: builders.identifier(arg.name),
-    };
+  | undefined => {
+  if (relation.args.length !== 2) {
+    return undefined;
+  }
+  const definition = getFunctionDefinition(relation);
+  if (definition) {
+    const { func, args, expression } = definition;
+    return args.some((arg) => arg.name === wrt.name)
+      ? { dependent: func, expression, partial: args.length > 1 }
+      : undefined;
   }
 
-  // `x = 2y + 3` is more likely an equation to solve than a curve, and `e` is
-  // Euler's number when differentiating, as it is on the right side.
-  if (isSingleLetter(left) && left.name !== 'x' && left.name !== 'e') {
-    const names = getVariableNames(right);
-    names.delete('e');
-    if (names.size !== 1 || names.has(left.name)) {
+  const [left, right] = relation.args;
+  const names = getVariableNames(relation);
+  if (!names.includes(wrt.name)) {
+    return undefined;
+  }
+  // An equation in two variables has to have one of them on its own on one
+  // side, like the equation of a graph, `y = …` or `x = …`. Something like
+  // `2x + 3y = 7` is an equation to solve rather than a graph to
+  // differentiate.
+  const isLone = (side: types.Node): boolean => side.type === 'Identifier';
+  if (names.length === 2 && (isLone(left) || isLone(right))) {
+    const other = builders.identifier(names.find((n) => n !== wrt.name)!);
+    const solve: DraftStep | undefined = isSolvedFor(relation, other)
+      ? undefined
+      : (solveLinear(relation, other) ?? undefined);
+    const solved = (solve?.after ?? relation) as types.Eq;
+    if (!isSolvedFor(solved, other)) {
       return undefined;
     }
-    const [name] = names;
+    // The variable can be on either side, e.g. `x/2 - 3/2 = y`. Its
+    // derivative goes on the left.
+    const [solvedLeft, solvedRight] = solved.args;
+    const onLeft =
+      solvedLeft.type === 'Identifier' && solvedLeft.name === other.name;
     return {
-      name: left,
-      expression: right,
-      variable: builders.identifier(name),
+      dependent: onLeft ? solvedLeft : solvedRight,
+      expression: onLeft ? solvedRight : solvedLeft,
+      partial: false,
+      solve,
     };
   }
-
+  if (
+    names.length > 2 &&
+    left.type === 'Identifier' &&
+    left.name !== wrt.name &&
+    !containsIdentifier(right, left.name)
+  ) {
+    return { dependent: left, expression: right, partial: true };
+  }
   return undefined;
 };
 
 /**
- * The relation that `definition` was read from, with `f(x)` as a `Function`
- * node.
- */
-export const definitionRelation = (definition: Definition): types.Eq =>
-  builders.eq([definition.name, definition.expression]);
-
-/**
- * Differentiates the function or curve that `relation` defines, e.g.
- * `f(x) = x^2 + 3x` gives `f'(x) = 2x + 3` and `y = x^2 + 3x` gives
- * `dy/dx = 2x + 3`.
+ * Differentiates `relation` with respect to `wrt`, e.g. `f(x) = x^2 + 3x`
+ * gives `f'(x) = 2x + 3`, `y = x^2 + 3x` gives `dy/dx = 2x + 3`, and
+ * `z = x^2 y` gives `∂z/∂x = 2xy`. See `getDependent` for the relations it
+ * reads, and what it differentiates in each.
  *
  * Its substeps:
+ * - `StepKind.SolveForVariable`, when the relation has to be solved for the
+ *   dependent variable first, e.g. `x = 2y + 3` with respect to `x`.
  * - `StepKind.Differentiate`: differentiate both sides, e.g.
  *   `f'(x) = d/dx(x^2 + 3x)`.
  * - `StepKind.SumRule`: when the right side is a sum, differentiate each term,
  *   e.g. `d/dx(x^2) + d/dx(3x)`.
  * - A step for each term, named for the rule it uses, such as
- *   `StepKind.PowerRule`, or `StepKind.Differentiate` for a constant or a
- *   constant multiple of the variable.
+ *   `StepKind.PowerRule`, or `StepKind.Differentiate` for a constant or the
+ *   variable itself.
  * - `StepKind.SimplifyExpression`, when the terms' derivatives can be
  *   simplified.
  *
- * Returns nothing when `relation` doesn't define a function or a curve in
- * `variable`, or when the solver can't differentiate one of its terms.
+ * Returns nothing when `relation` isn't one of those relations, or when the
+ * solver can't differentiate one of its terms.
  */
 export const differentiateRelation = (
   relation: types.Node,
-  variable: types.Identifier,
+  wrt: types.Identifier,
 ): DraftStep | void => {
-  const definition = getDefinition(relation);
-  if (
-    relation.type !== 'Equals' ||
-    !definition ||
-    definition.variable.name !== variable.name
-  ) {
+  if (relation.type !== 'Equals') {
     return;
   }
-  const { name, expression } = definition;
+  const found = getDependent(relation, wrt);
+  if (!found) {
+    return;
+  }
+  const { dependent, expression, partial, solve } = found;
+
+  const substeps: DraftStep[] = solve ? [solve] : [];
+  const given = solve ? solve.after : relation;
+
   // Each derivative gets its own `dx`, since a node's id is only in a tree
   // once.
-  const d = (node: types.Node): types.Diff =>
-    builders.diff(
-      node,
-      builders.identifier(variable.name),
-      builders.number('1'),
-    );
+  const d = (node: types.Node): types.Node => {
+    const bvar = builders.identifier(wrt.name);
+    return partial
+      ? builders.partialdiff(node, [bvar], [builders.number('1')])
+      : builders.diff(node, bvar, builders.number('1'));
+  };
 
-  const substeps: DraftStep[] = [];
-
-  const lhs = d(name);
+  const lhs = d(dependent);
   const derivative = d(expression);
   substeps.push({
     kind: StepKind.Differentiate,
-    before: relation,
+    before: given,
     after: builders.eq([lhs, derivative]),
     substeps: [],
     links: [
-      [name.id, lhs.id],
+      [dependent.id, lhs.id],
       [expression.id, derivative.id],
     ],
   });
@@ -224,7 +238,7 @@ export const differentiateRelation = (
   }
 
   for (const { inner, diff } of terms) {
-    const step = differentiate(inner, variable.name);
+    const step = differentiate(inner, wrt.name);
     if (!step) {
       return;
     }
