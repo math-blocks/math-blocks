@@ -232,9 +232,10 @@ const getGroups = (terms: readonly types.Node[]): Groups => {
  * Whether a factor is a number that can be part of a term's coefficient, e.g.
  * `6` or `1/9`.  A power of a number, e.g. `7^3`, is left in the variable part
  * until it's been evaluated, since the coefficients are computed without
- * evaluating powers.
+ * evaluating powers.  `util.isNumber` and `util.isRational` both accept
+ * powers, and `util.isNumber` accepts roots too.
  */
-const isNumber = (node: types.Node): boolean =>
+const isCoeffNumber = (node: types.Node): boolean =>
   util.isRational(node) &&
   !getNodes(node).some((child) => child.type === NodeType.Power);
 
@@ -243,11 +244,11 @@ const isNumber = (node: types.Node): boolean =>
  * `null` if the term is a number.
  */
 const getVarPart = (term: types.Node): types.Node | null => {
-  if (isNumber(term)) {
+  if (isCoeffNumber(term)) {
     return null;
   }
   const factors = fancyGetFactors(term);
-  const nonNumericFactors = factors.filter((f) => !isNumber(f));
+  const nonNumericFactors = factors.filter((f) => !isCoeffNumber(f));
   return builders.mul(nonNumericFactors, true);
 };
 
@@ -385,8 +386,8 @@ const splitFactors = (
 } => {
   const factors = util.getFactors(node);
   return {
-    numbers: factors.filter(isNumber),
-    others: factors.filter((factor) => !isNumber(factor)),
+    numbers: factors.filter(isCoeffNumber),
+    others: factors.filter((factor) => !isCoeffNumber(factor)),
   };
 };
 
@@ -413,7 +414,10 @@ const withExplicitCoeff = (node: types.Node): types.Node => {
   const { numbers, others } = splitFactors(node);
   // The coefficient is in front when every number comes before every other
   // factor, e.g. `2 · 1/3 · x` but not `2 · x · 3`.
-  if (factors.slice(0, numbers.length).every(isNumber) && numbers.length > 0) {
+  if (
+    factors.slice(0, numbers.length).every(isCoeffNumber) &&
+    numbers.length > 0
+  ) {
     return node;
   }
   return builders.mul(
@@ -466,7 +470,7 @@ const getSignedCoeff = (
   copy: (coeff: types.Node) => types.Node = (coeff) => coeff,
 ): { readonly coeff: types.Node; readonly signed: types.Node } => {
   const { sign, abs } = splitSign(term);
-  const coeff = isNumber(abs) ? abs : getCoeff(abs);
+  const coeff = isCoeffNumber(abs) ? abs : getCoeff(abs);
   const signed = withSign(sign === 'sub' && first ? 'neg' : sign, copy(coeff));
   return { coeff, signed };
 };
@@ -515,7 +519,7 @@ const groupTerms = (node: types.Add): Replacement | undefined => {
         }
       }
       const valueVars = fancyGetFactors(abs).filter(
-        (factor) => !isNumber(factor),
+        (factor) => !isCoeffNumber(factor),
       );
       if (valueVars.length === varFactors.length) {
         valueVars.forEach((factor, i) => {
@@ -556,7 +560,7 @@ const evaluteCoeffs = (node: types.Node): Replacement | undefined => {
   const newTerms = util.getTerms(node).map((term, index) => {
     if (
       term.type !== NodeType.Mul ||
-      !isNumber(term.args[0]) ||
+      !isCoeffNumber(term.args[0]) ||
       // Leave a coefficient that's already in its simplest form, e.g. `3`,
       // as it is, so that it keeps its id.
       util.deepEquals(evalNode(term.args[0]), term.args[0])
