@@ -262,6 +262,20 @@ describe('checkExpressionStep', () => {
     ).toBe('correct');
   });
 
+  it('treats a product of subscripted variables as simplified', () => {
+    const { builders } = Semantic;
+    const c = builders.identifier('c');
+    const c1 = builders.identifier('c', builders.number('1'));
+    const sq = (n: Semantic.types.Node): Semantic.types.Node =>
+      builders.pow(n, builders.number('2'));
+    const forms: AnswerForm[] = ['standard-form-polynomial'];
+    expect(getAnswerStatus(builders.mul([c, c1]), forms)).toBe('final');
+    expect(getAnswerStatus(builders.mul([sq(c), sq(c1)]), forms)).toBe('final');
+    expect(getAnswerStatus(builders.mul([c1, c1]), forms)).toBe(
+      'needs-simplifying',
+    );
+  });
+
   it('falls back to the solver for a subscript that is not a number or a letter', () => {
     const { builders } = Semantic;
     const c = builders.identifier('c');

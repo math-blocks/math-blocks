@@ -430,23 +430,24 @@ const toMonomial = (node: Node): Monomial | undefined => {
       numbers.push(factor);
       continue;
     }
-    let name: string;
+    let name: string | undefined;
     let exp = 1;
     if (factor.type === NodeType.Identifier) {
-      name = factor.name;
+      name = variableKey(factor);
     } else if (
       factor.type === NodeType.Power &&
       factor.base.type === NodeType.Identifier &&
       factor.exp.type === NodeType.Number &&
       /^[0-9]+$/.test(factor.exp.value)
     ) {
-      name = factor.base.name;
+      name = variableKey(factor.base);
       exp = Number(factor.exp.value);
       if (exp < 2) {
         // `x^1` and `x^0` need simplifying.
         simplified = false;
       }
-    } else {
+    }
+    if (name === undefined) {
       return undefined;
     }
     if (powers.has(name)) {
