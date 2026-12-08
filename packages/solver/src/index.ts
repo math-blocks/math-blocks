@@ -15,6 +15,7 @@ export type {
   Solution,
   SolveOptions,
   Step,
+  Values,
 } from './types';
 export { groupLinks } from './links';
 export type { LinkGroup } from './links';
