@@ -64,6 +64,7 @@ const examplesByTex = new Map(
 // What a problem starts from, which the solution's first line shows.
 const problemNode = (problem: Solver.Problem): Semantic.types.Node => {
   switch (problem.type) {
+    case 'EvaluateExpression':
     case 'FactorPolynomial':
     case 'SimplifyExpression':
       return problem.expression;

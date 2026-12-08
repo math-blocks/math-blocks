@@ -172,6 +172,8 @@ const actionLabel = (problem: Solver.Problem): LabelPart[] => {
         text('Differentiate with respect to '),
         variable(problem.variable.name),
       ];
+    case 'EvaluateExpression':
+      return [text('Evaluate')];
     case 'FactorPolynomial':
       return [text('Factor')];
     case 'SimplifyExpression':

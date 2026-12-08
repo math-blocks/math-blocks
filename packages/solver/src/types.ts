@@ -100,6 +100,11 @@ export enum StepKind {
   SolveSystem = 'solve-system',
   Substitute = 'substitute',
 
+  // evaluating expressions
+  // Puts in the values of an expression's variables. With more than one
+  // value, its substeps are 'substitute' steps, one per variable.
+  SubstituteValues = 'substitute-values',
+
   // differentiation
   Differentiate = 'differentiate',
   PowerRule = 'power-rule',
@@ -330,6 +335,14 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
       TNode,
       { readonly original: TNode; readonly substitution: TNode }
     >
+  | StepType<
+      StepKind.SubstituteValues,
+      TNode,
+      {
+        /** The values it puts in, by variable name. */
+        readonly values: Values;
+      }
+    >
   | StepType<StepKind.SplitFactoredEquation, TNode>
   | StepType<StepKind.SplitLinearTerm, TNode>
   | StepType<StepKind.Factor, TNode> // TODO: update this to say what factor we're extract from an expression
@@ -368,6 +381,22 @@ export type Solution<T extends Semantic.types.Node = Semantic.types.Node> = {
    * other problems.
    */
   readonly numberOfSolutions?: NumberOfSolutions;
+};
+
+/**
+ * The value to put in place of each variable, by the variable's name, e.g.
+ * `{ a: 1/4, b: 10 }`.
+ */
+export type Values = Readonly<Record<string, Semantic.types.Node>>;
+
+type EvaluateExpression = {
+  readonly type: 'EvaluateExpression';
+  readonly expression: Semantic.types.Node;
+  /**
+   * The value of each variable. The variables of `expression` that have a
+   * value here are replaced by it, and the result is simplified.
+   */
+  readonly values: Values;
 };
 
 type FactorPolynomial = {
@@ -417,6 +446,7 @@ type Differentiate = {
 
 export type Problem =
   | Differentiate
+  | EvaluateExpression
   | FactorPolynomial
   | SimplifyExpression
   | SolveLinearRelation
