@@ -4,7 +4,7 @@ import { add, div, mul, rest, bind } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import { StepKind } from '../../types';
 
-import { evalNumber } from '../eval-number';
+import { evalNumber, isDecimal } from '../eval-number';
 
 import { addFractionsSteps } from './add-fractions';
 
@@ -74,8 +74,8 @@ const ONE = Semantic.builders.number('1');
 /**
  * Evaluates a fraction of numbers, e.g. `\frac{6}{4} -> \frac{3}{2}` or
  * `\frac{6}{2} -> 3`, or a division of decimals, e.g.
- * `\frac{1}{2.5} -> 0.4`. It leaves alone a fraction whose numerator is one
- * and whose denominator is a whole number, and one that's already in lowest
+ * `\frac{1}{2.5} -> 0.4`. It leaves alone a fraction whose numerator is one,
+ * unless its denominator is a decimal, and one that's already in lowest
  * terms.
  */
 // TODO: if the fraction is in lowest terms or otherwise can't be modified,
@@ -87,11 +87,7 @@ export const evalDiv = rule({
   match: div(bind('numerator'), bind('denominator')),
   condition: ({ numerator, denominator }, { node }) =>
     isNumber(node) &&
-    !(
-      Semantic.util.deepEquals(numerator, ONE) &&
-      denominator.type === Semantic.NodeType.Number &&
-      !denominator.value.includes('.')
-    ),
+    (!Semantic.util.deepEquals(numerator, ONE) || isDecimal(denominator)),
   replace: ({ numerator, denominator }, { node }) => {
     const result = Semantic.util.evalNode(node);
     // TODO: handle negative fractions

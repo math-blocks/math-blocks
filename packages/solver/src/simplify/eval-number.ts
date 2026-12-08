@@ -1,7 +1,11 @@
 import { types, builders, util, NodeType } from '@math-blocks/semantic';
 
+/** Whether `node` is a number written as a decimal, e.g. `2.5`. */
+export const isDecimal = (node: types.Node): boolean =>
+  node.type === NodeType.Number && node.value.includes('.');
+
 const isInteger = (node: types.Node): boolean =>
-  node.type === NodeType.Number && !node.value.includes('.');
+  node.type === NodeType.Number && !isDecimal(node);
 
 /**
  * Whether `node` has a fraction with a whole number for its denominator in
@@ -29,7 +33,7 @@ export const usesDecimals = (node: types.Node): boolean => {
   let decimal = false;
   util.traverse(node, {
     enter: (child) => {
-      if (child.type === NodeType.Number && child.value.includes('.')) {
+      if (isDecimal(child)) {
         decimal = true;
       }
     },
