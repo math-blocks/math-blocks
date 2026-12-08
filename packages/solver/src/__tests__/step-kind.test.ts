@@ -80,6 +80,8 @@ const describeKind = (step: DraftStep): string => {
       return `${step.kind} (${step.side})`;
     case StepKind.Substitute:
       return `${step.kind} (${step.substitution.type})`;
+    case StepKind.SubstituteValues:
+      return `${step.kind} (${Object.keys(step.values).join(', ')})`;
     default: {
       const unreachable: never = step;
       return unreachable;

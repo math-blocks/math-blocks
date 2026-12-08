@@ -22,6 +22,17 @@ Simplifies an expression.  It will return `undefined` if the expression is alrea
 simplified.
 
 ```typescript
+solveProblem({ type: 'EvaluateExpression', expression, values: { a, b } });
+```
+
+Evaluates an expression: a `'substitute-values'` step puts in the value of each
+variable that has one, e.g. `8a - 1 + 0.5b` to `8(1/4) - 1 + 0.5(10)`, and a
+`'simplify-expression'` step simplifies the result.  With more than one value,
+the substitute step has a `'substitute'` substep for each variable, in the order
+of `values`.  An expression with all of its values in already, such as a
+student's step part way through, is only simplified.
+
+```typescript
 type Step = {
     kind: StepKind;
     before: types.Node;
