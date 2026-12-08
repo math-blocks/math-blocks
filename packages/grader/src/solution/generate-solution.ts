@@ -230,7 +230,7 @@ const flatten = (
  * lines whose `after` prints the same as their `before`. Returns `undefined`
  * if a step can't be found in the expression it should change.
  */
-const toLines = (
+export const toLines = (
   start: Semantic.types.Node,
   steps: readonly Solver.Step[],
   answer: Semantic.types.Node,
@@ -313,10 +313,8 @@ const factor = (
   if (!factored || Solver.isGaveUp(factored)) {
     return factored;
   }
-  if (factored.steps.length === 0) {
-    // Simplifying didn't give a polynomial the solver can factor.
-    return undefined;
-  }
+  // When simplifying gave a product, such as `2x^2` for `xx + xx`, there's
+  // nothing left to factor.
   return {
     steps: [...simplified.steps, ...factored.steps],
     answer: factored.answer,

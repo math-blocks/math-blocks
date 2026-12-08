@@ -1,9 +1,10 @@
 import * as Semantic from '@math-blocks/semantic';
 import { StepKind } from '@math-blocks/solver';
+import type { Step } from '@math-blocks/solver';
 
 import * as Testing from '../../testing';
 
-import { generateSolution } from '../generate-solution';
+import { generateSolution, toLines } from '../generate-solution';
 import type {
   ExpressionProblem,
   GenerateSolutionOptions,
@@ -236,6 +237,85 @@ describe('generateSolution', () => {
         evaluate('8a - 1 + 0.5b', { a: '1/4', b: '10' }, '2 - 1 + 6').status,
       ).toBe('not-equivalent');
     });
+  });
+
+  describe('limits', () => {
+    test.each(['evaluate', 'expand', 'factor', 'simplify'] as const)(
+      '%s gives up when the solver runs out of steps',
+      (action) => {
+        const expression = parse('(x + 2)(x + 3) + 4x(x - 1)');
+        const problem: ExpressionProblem =
+          action === 'evaluate'
+            ? { action, expression, values: { x: parse('2') } }
+            : { action, expression };
+        const result = generate(problem, { limits: { steps: 1 } });
+        expect(result).toEqual({ status: 'gave-up', limit: 'steps' });
+      },
+    );
+  });
+
+  describe('factor (more)', () => {
+    it('stops after simplifying when that gives a product', () => {
+      const result = act('factor', 'xx + xx');
+      expect(Testing.print(solved(result).answer)).toBe('2x^2');
+      expectChained(result, 'xx + xx');
+    });
+  });
+
+  describe('unsupported', () => {
+    it("says when the solver can't factor a polynomial", () => {
+      expect(act('factor', 'x^2 + 1').status).toBe('unsupported');
+    });
+
+    it("says when simplifying doesn't give a polynomial it can factor", () => {
+      expect(act('factor', 'x^2 + x + x + 1 + 1').status).toBe('unsupported');
+    });
+  });
+
+  describe('from (more)', () => {
+    it('gives the whole solution when from is the expression as written', () => {
+      const all = lines(act('expand', '(x + 2)(x + 3)'));
+      expect(lines(act('expand', '(x + 2)(x + 3)', '(x + 2)(x + 3)'))).toEqual(
+        all,
+      );
+    });
+
+    it('simplifies an evaluate step that has all of its values in', () => {
+      const result = evaluate(
+        '8a - 1 + 0.5b',
+        { a: '1/4', b: '10' },
+        '2 + 0.5(10) - 1',
+      );
+      expect(solved(result).steps[0].kind).not.toBe(StepKind.Substitute);
+      expect(Testing.print(solved(result).answer)).toBe('6');
+    });
+  });
+});
+
+describe('toLines', () => {
+  const step = (
+    kind: StepKind,
+    before: Semantic.types.Node,
+    after: Semantic.types.Node,
+    substeps: readonly Step[] = [],
+  ): Step => ({ kind, before, after, substeps, links: [] }) as Step;
+
+  it("keeps a step whole when one of its substeps can't be found", () => {
+    const start = parse('2 + 3 + 4');
+    const end = parse('9');
+    const lost = step(StepKind.EvaluateAddition, parse('5'), parse('5'));
+    const group = step(StepKind.SimplifyExpression, start, end, [lost]);
+    const result = toLines(start, [group], end, writtenForm);
+    expect(result?.steps.map((s) => s.kind)).toEqual([
+      StepKind.SimplifyExpression,
+    ]);
+    expect(Testing.print(result!.answer)).toBe('9');
+  });
+
+  it("gives nothing when a step can't be found at all", () => {
+    const start = parse('2 + 3 + 4');
+    const lost = step(StepKind.EvaluateAddition, parse('5 + 6'), parse('11'));
+    expect(toLines(start, [lost], parse('9'), writtenForm)).toBeUndefined();
   });
 });
 
