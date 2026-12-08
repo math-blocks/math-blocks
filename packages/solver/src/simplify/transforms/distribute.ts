@@ -19,7 +19,6 @@ const negationIsMultiplyingByNegativeOne = rule({
   id: 'negation-is-multiplying-by-negative-one',
   purpose: 'transform',
   kind: StepKind.NegationIsMultiplyingByNegativeOne,
-  message: 'negation is the same as multiplying by negative one',
   match: neg(add(rest('terms'))),
   replace: (_bindings, { node }) =>
     Semantic.builders.mul(
@@ -33,7 +32,6 @@ const subtractionIsAddingInverse = rule({
   id: 'subtraction-is-adding-inverse',
   purpose: 'transform',
   kind: StepKind.SubtractionIsAddingInverse,
-  message: 'subtraction is the same as adding the inverse',
   match: neg(bind('arg'), { subtraction: true }),
   replace: neg(bind('arg')),
 });
@@ -43,7 +41,6 @@ const addingInverseIsSubtraction = rule({
   id: 'adding-inverse-is-subtraction',
   purpose: 'transform',
   kind: StepKind.AddingInverseIsSubtraction,
-  message: 'adding the inverse is the same as subtraction',
   match: neg(bind('arg'), { subtraction: false }),
   replace: neg(bind('arg'), { subtraction: true }),
 });
@@ -82,7 +79,6 @@ const multiplyEachTermLeft = rule({
   id: 'multiply-each-term-left',
   purpose: 'expand',
   kind: StepKind.MultiplyEachTerm,
-  message: 'multiply each term',
   match: mul(add(rest('terms')), bind('factor')),
   replace: ({ terms, factor }) => ({
     ...multiplyTerms(terms, factor, false),
@@ -95,7 +91,6 @@ const multiplyEachTermRight = rule({
   id: 'multiply-each-term-right',
   purpose: 'expand',
   kind: StepKind.MultiplyEachTerm,
-  message: 'multiply each term',
   match: mul(bind('factor'), add(rest('terms'))),
   replace: ({ terms, factor }) => ({
     ...multiplyTerms(terms, factor, true),
@@ -117,7 +112,6 @@ const multiplyingTwoNegatives = rule({
   id: 'multiplying-two-negatives',
   purpose: 'simplify',
   kind: StepKind.MultiplyingTwoNegativesIsPositive,
-  message: 'multiplying two negatives is a positive',
   match: mul(bind('a'), bind('b')),
   condition: ({ a, b }) => isNeg(a) && isNeg(b),
   replace: ({ a, b }, { node }) => productOf(a, b, node),
@@ -128,7 +122,6 @@ const multiplyingNegativeByPositive = rule({
   id: 'multiplying-negative-by-positive',
   purpose: 'simplify',
   kind: StepKind.MultiplyingNegativeByPositiveIsNegative,
-  message: 'multiplying a negative by a positive is negative',
   match: mul(bind('a'), bind('b')),
   condition: ({ a, b }) => isNeg(a) !== isNeg(b),
   replace: ({ a, b }, { node }) => productOf(a, b, node),
@@ -139,7 +132,6 @@ const multiplyingMonomials = rule({
   id: 'multiply-monomials',
   purpose: 'simplify',
   kind: StepKind.MultiplyMonomials,
-  message: 'multiply monomials',
   match: mul(bind('a'), bind('b')),
   condition: ({ a, b }) => !isNeg(a) && !isNeg(b),
   replace: ({ a, b }, { node }) => productOf(a, b, node),
@@ -263,11 +255,7 @@ const distributeStrategy: Strategy = guard(
     const index = Semantic.util.getTerms(node).findIndex(canDistribute);
     return index === -1
       ? []
-      : named(
-          StepKind.Distribute,
-          'distribute',
-          distributeTerm(index),
-        )(node, context);
+      : named(StepKind.Distribute, distributeTerm(index))(node, context);
   },
 );
 

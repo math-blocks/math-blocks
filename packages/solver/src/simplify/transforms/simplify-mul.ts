@@ -29,7 +29,6 @@ export const simplifyMul = rule({
   id: 'simplify-mul',
   purpose: 'simplify',
   kind: StepKind.SimplifyMultiplication,
-  message: 'simplify multiplication',
   match: mul(rest('factors')),
   condition: ({ factors }) =>
     // This seems like a weird exception to have on this rule.

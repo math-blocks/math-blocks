@@ -27,7 +27,6 @@ type Node = Semantic.types.Node;
 const step = (before: Node, after: Node): DraftStep => ({
   // The kind is arbitrary; these tests don't look at it.
   kind: StepKind.SimplifyExpression,
-  message: 'simplify expression',
   before,
   after,
   substeps: [],
@@ -109,7 +108,7 @@ describe('fromRule', () => {
     );
 
     expectStep(branch);
-    expect(branch.step.message).toEqual('drop adding zero');
+    expect(branch.step.kind).toEqual(StepKind.DropAddingZero);
     expect(toArray(branch.next())).toEqual([
       { type: 'done', node: branch.node },
     ]);

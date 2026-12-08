@@ -10,22 +10,17 @@ import { StepKind, type DraftStep } from '../../types';
 type Node = Semantic.types.Node;
 
 /**
- * `strategy`, with each of its steps relabelled as `kind` and `message`.
+ * `strategy`, with each of its steps relabelled as `kind`.
  *
  * @param kind The new kind.
- * @param message The new message, which must go with `kind`.
  * @param strategy A strategy.
  * @returns The strategy.
  */
-const relabel = (
-  kind: StepKind,
-  message: string,
-  strategy: Strategy,
-): Strategy =>
+const relabel = (kind: StepKind, strategy: Strategy): Strategy =>
   function* (node, context): Generator<Branch> {
     for (const branch of strategy(node, context)) {
       yield branch.type === 'step'
-        ? { ...branch, step: { ...branch.step, kind, message } as DraftStep }
+        ? { ...branch, step: { ...branch.step, kind } as DraftStep }
         : branch;
     }
   };
@@ -44,13 +39,13 @@ const relabel = (
  * step, such as a step from `named`. Only their first derivation is used, so
  * a later strategy that fails doesn't make them run again to try another.
  *
- * @param both The kind and message of a step that changed both sides.
+ * @param both The kind of step to take when both sides changed.
  * @param left The strategy for the left side.
  * @param right The strategy for the right side.
  * @returns The strategy.
  */
 export const onBothSides = (
-  both: { readonly kind: StepKind; readonly message: string },
+  both: StepKind,
   left: Strategy,
   right: Strategy,
 ): Strategy =>
@@ -66,7 +61,7 @@ export const onBothSides = (
       const step = (
         steps.length === 1
           ? { ...steps[0], before: node, after, substeps: steps[0].substeps }
-          : { ...both, before: node, after, substeps: steps }
+          : { kind: both, before: node, after, substeps: steps }
       ) as DraftStep;
       yield {
         type: 'step',
@@ -90,17 +85,9 @@ let simplifyBothSidesStrategy: Strategy | undefined;
  */
 export const simplifyBothSides: Strategy = (node, context) => {
   simplifyBothSidesStrategy ??= onBothSides(
-    { kind: StepKind.SimplifyBothSides, message: 'simplify both sides' },
-    relabel(
-      StepKind.SimplifyLeftHandSide,
-      'simplify the left hand side',
-      getSimplifyStrategy(),
-    ),
-    relabel(
-      StepKind.SimplifyRightHandSide,
-      'simplify the right hand side',
-      getSimplifyStrategy(),
-    ),
+    StepKind.SimplifyBothSides,
+    relabel(StepKind.SimplifyLeftHandSide, getSimplifyStrategy()),
+    relabel(StepKind.SimplifyRightHandSide, getSimplifyStrategy()),
   );
   return simplifyBothSidesStrategy(node, context);
 };

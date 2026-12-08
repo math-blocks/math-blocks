@@ -19,7 +19,6 @@ export const productRule = (
     const sol = builders.mul([...numFactors, step.after], true);
     return {
       kind: StepKind.Differentiate,
-      message: 'differentiate',
       before: node,
       after: sol,
       substeps: [step],
@@ -54,7 +53,6 @@ export const productRule = (
 
     return {
       kind: StepKind.ProductRule,
-      message: 'product rule',
       before: node,
       after: sol,
       substeps: [leftStep, rightStep],
