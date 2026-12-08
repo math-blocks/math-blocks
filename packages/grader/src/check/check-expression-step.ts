@@ -80,6 +80,13 @@ export type CheckExpressionStepResult =
       /** `next` is a valid step from `prev`. */
       readonly status: 'correct';
       readonly answer: AnswerStatus;
+      /**
+       * For an `'evaluate'` problem, the variables that have values but that
+       * `next` hasn't substituted yet, in alphabetical order, such as `['d']`
+       * for `5(1/5) + (1/5)d` when `c = 1/5` and `d = 15`. It's empty once
+       * every value is in. Other kinds of problem leave it out.
+       */
+      readonly unsubstituted?: readonly string[];
     }
   | {
       /** `next` isn't a valid step from `prev`. */
@@ -121,10 +128,38 @@ const evalNumber = (node: Node): Value | undefined => {
   }
 };
 
-const substitute = (node: Node, values: ReadonlyMap<string, Node>): Node =>
+/**
+ * Whether `n` is a variable that has a value. A variable with a subscript,
+ * such as `a_1`, is a different variable from `a`, so it never has `a`'s
+ * value.
+ */
+const hasValue = (
+  n: Node,
+  values: Readonly<Record<string, Node>>,
+): n is Semantic.types.Identifier =>
+  n.type === NodeType.Identifier &&
+  !n.subscript &&
+  Object.hasOwn(values, n.name);
+
+/** The names of the variables in `node` that have values. */
+const getNamesWithValues = (
+  node: Node,
+  values: Readonly<Record<string, Node>>,
+): Set<string> => {
+  const names = new Set<string>();
   Semantic.util.traverse(node, {
-    exit: (n) =>
-      n.type === NodeType.Identifier ? values.get(n.name) : undefined,
+    exit: (n) => {
+      if (hasValue(n, values)) {
+        names.add(n.name);
+      }
+    },
+  });
+  return names;
+};
+
+const substitute = (node: Node, values: Readonly<Record<string, Node>>): Node =>
+  Semantic.util.traverse(node, {
+    exit: (n) => (hasValue(n, values) ? values[n.name] : undefined),
   });
 
 // Powers above this are left to the solver, to keep the numbers small.
@@ -591,27 +626,29 @@ export const checkExpressionStep = (
   next: Node,
 ): CheckExpressionStepResult => {
   let expected = prev;
+  let unsubstituted: string[] | undefined;
   if (problem.kind === 'evaluate') {
-    const nextVars = getVariableNames(next);
-    const putIn = new Map<string, Node>();
-    for (const name of getVariableNames(prev)) {
-      const value = problem.values[name];
-      if (value && !nextVars.has(name)) {
-        putIn.set(name, value);
+    const { values } = problem;
+    const nextNames = getNamesWithValues(next, values);
+    const putIn: Record<string, Node> = {};
+    for (const name of getNamesWithValues(prev, values)) {
+      if (!nextNames.has(name)) {
+        putIn[name] = values[name];
       }
     }
     expected = substitute(prev, putIn);
+    unsubstituted = [...nextNames].sort();
   }
 
   const comparison = compareExpressions(expected, next);
   if (comparison !== 'equivalent') {
     return comparison;
   }
-  return {
-    status: 'correct',
-    answer: getAnswerStatus(
-      next,
-      problem.answerForms ?? DEFAULT_ANSWER_FORMS[problem.kind],
-    ),
-  };
+  const answer = getAnswerStatus(
+    next,
+    problem.answerForms ?? DEFAULT_ANSWER_FORMS[problem.kind],
+  );
+  return unsubstituted
+    ? { status: 'correct', answer, unsubstituted }
+    : { status: 'correct', answer };
 };

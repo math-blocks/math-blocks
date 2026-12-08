@@ -58,11 +58,84 @@ describe('checkExpressionStep', () => {
     });
 
     test.each([
-      ['2 - 1 + 5', '6', 'final'],
-      ['8a - 1 + 0.5b', '2 - 1 + 0.5b', 'none'],
-      ['8a - 1 + 0.5b', '8(1/4) - 1 + 0.5 * 10', 'needs-simplifying'],
-    ])('%s -> %s: the answer is %s', (prev, next, answer) => {
-      expect(check(problem, prev, next)).toEqual({ status: 'correct', answer });
+      ['2 - 1 + 5', '6', 'final', []],
+      ['8a - 1 + 0.5b', '2 - 1 + 0.5b', 'none', ['b']],
+      ['8a - 1 + 0.5b', '0.5b + 8a - 1', 'none', ['a', 'b']],
+      ['8a - 1 + 0.5b', '8(1/4) - 1 + 0.5 * 10', 'needs-simplifying', []],
+    ])('%s -> %s: the answer is %s', (prev, next, answer, unsubstituted) => {
+      expect(check(problem, prev, next)).toEqual({
+        status: 'correct',
+        answer,
+        unsubstituted,
+      });
+    });
+
+    describe('substituting one variable at a time', () => {
+      // 5c + cd when c = 1/5 and d = 15
+      const cd: ExpressionProblem = {
+        kind: 'evaluate',
+        values: { c: Testing.parse('1/5'), d: Testing.parse('15') },
+      };
+
+      test.each([
+        ['5c + cd', '5(1/5) + (1/5)d', 'none', ['d']],
+        ['5c + cd', '5c + c(15)', 'none', ['c']],
+        ['5(1/5) + (1/5)d', '5(1/5) + (1/5)(15)', 'needs-simplifying', []],
+        ['5c + c(15)', '5(1/5) + (1/5)(15)', 'needs-simplifying', []],
+        ['5(1/5) + (1/5)d', '1 + (1/5)d', 'none', ['d']],
+        ['5(1/5) + (1/5)(15)', '1 + 3', 'needs-simplifying', []],
+        ['1 + 3', '4', 'final', []],
+      ])('%s -> %s is correct', (prev, next, answer, unsubstituted) => {
+        expect(check(cd, prev, next)).toEqual({
+          status: 'correct',
+          answer,
+          unsubstituted,
+        });
+      });
+
+      test.each([
+        // The wrong value for `c`.
+        ['5c + cd', '5(1/3) + (1/3)d'],
+        // The wrong value for `d`.
+        ['5(1/5) + (1/5)d', '5(1/5) + (1/5)(5)'],
+        // Putting a variable back.
+        ['5(1/5) + (1/5)(15)', '5(1/5) + (1/5)d'],
+      ])('%s -> %s is incorrect', (prev, next) => {
+        expect(check(cd, prev, next).status).toBe('incorrect');
+      });
+
+      it('accepts the substeps that generateSolution writes', () => {
+        const steps = ['5c + cd', '(5)(1/5) + (1/5)d', '(5)(1/5) + (1/5)(15)'];
+        expect(check(cd, steps[0], steps[1]).status).toBe('correct');
+        expect(check(cd, steps[1], steps[2]).status).toBe('correct');
+      });
+
+      it('does not give a subscripted variable the value', () => {
+        const { builders } = Semantic;
+        // c + c_1
+        const c1 = (): Semantic.types.Identifier =>
+          builders.identifier('c', builders.number('1'));
+        const prev = builders.add([builders.identifier('c'), c1()]);
+        const next = builders.add([Testing.parse('1/5'), c1()]);
+        const wrong = builders.add([
+          builders.identifier('c'),
+          Testing.parse('1/5'),
+        ]);
+        expect(checkExpressionStep(cd, prev, next)).toEqual({
+          status: 'correct',
+          answer: 'none',
+          unsubstituted: [],
+        });
+        expect(checkExpressionStep(cd, prev, wrong).status).toBe('incorrect');
+      });
+
+      it('ignores variables that have no value', () => {
+        expect(check(cd, '5c + x', '5(1/5) + x')).toEqual({
+          status: 'correct',
+          answer: 'none',
+          unsubstituted: [],
+        });
+      });
     });
 
     it('asks for a fraction to be simplified', () => {
@@ -73,14 +146,17 @@ describe('checkExpressionStep', () => {
       expect(check(half, 'x/2', '5/2')).toEqual({
         status: 'correct',
         answer: 'final',
+        unsubstituted: [],
       });
       expect(check(half, '2x/4', '10/4')).toEqual({
         status: 'correct',
         answer: 'needs-simplifying',
+        unsubstituted: [],
       });
       expect(check(half, 'x/2', '2.5')).toEqual({
         status: 'correct',
         answer: 'final',
+        unsubstituted: [],
       });
     });
   });

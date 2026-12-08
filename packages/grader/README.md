@@ -80,6 +80,13 @@ The result's `status` is `'correct'`, `'incorrect'` or `'unknown'` (with a
   `\frac{10}{4}` or `x^2 + 3x + 2x + 6`.
 - `'none'`: it isn't in any answer form yet.
 
+For an evaluate problem, a correct step also lists the variables it still
+hasn't substituted, in alphabetical order, as `unsubstituted`. For
+`5c + cd` when `c = 1/5` and `d = 15`, the step `5(1/5) + (1/5)d` is
+correct with `unsubstituted: ['d']`, and the next step,
+`5(1/5) + (1/5)(15)`, has `unsubstituted: []`. A variable with a subscript,
+such as `c_1`, is a different variable from `c`.
+
 `problem.answerForms` lists the forms that count as the answer:
 
 | Form                         | The answer               | Needs simplifying       | Not the answer       |
