@@ -31,28 +31,6 @@ export function solveLinear(
     return;
   }
 
-  // Checks if the equation is already solved for the variable.
-  if (isSolvedFor(node, ident) && util.isNumber(node.args[1])) {
-    return {
-      kind: StepKind.SolveForVariable,
-      before: node,
-      after: node,
-      substeps: [],
-      numberOfSolutions: NumberOfSolutions.One,
-    };
-  }
-
-  // Checks if the equation is already solved for the variable.
-  if (isSolvedFor(node, ident) && util.isNumber(node.args[0])) {
-    return {
-      kind: StepKind.SolveForVariable,
-      before: node,
-      after: node,
-      substeps: [],
-      numberOfSolutions: NumberOfSolutions.One,
-    };
-  }
-
   // Steps count against the active budget, if there is one, as `simplify`'s
   // do. Without one nothing is counted, as before the rewrite engine.
   const derivation = run(solveLinearStrategy(ident), node);
@@ -62,6 +40,9 @@ export function solveLinear(
   const { steps: substeps } = derivation;
   const rel = derivation.node as types.NumericRelation;
 
+  // This also covers a relation that's solved to begin with. If its other
+  // side still needs simplifying, e.g. `x = \frac{12}{2}`, the strategy
+  // simplifies it; otherwise there are no substeps.
   if (isSolvedFor(rel, ident)) {
     return {
       kind: StepKind.SolveForVariable,
