@@ -197,22 +197,17 @@ export const applyOperators = (args: readonly Node[]): Node[] | undefined => {
 };
 
 /**
- * Throws if `node` still has a `∂`, or, when derivatives are read, an
- * operator d/dx with nothing after it to differentiate.
+ * Throws if `node` still has a `∂` that isn't part of a partial derivative,
+ * or an operator d/dx with nothing after it to differentiate.  It's only
+ * needed when derivatives are read: otherwise the lexer rejects `∂`.
  */
-export const checkLeftovers = (node: Node, derivatives: boolean): void => {
+export const checkLeftovers = (node: Node): void => {
   Semantic.util.traverse(node, {
     enter: (current) => {
       if (current.type === NodeType.Identifier && current.name === PARTIAL) {
-        unsupported(
-          PARTIAL,
-          derivatives
-            ? 'write a partial derivative as ∂z/∂x'
-            : 'turn on derivatives in the parse options to read ∂z/∂x',
-        );
+        unsupported(PARTIAL, 'write a partial derivative as \u2202z/\u2202x');
       }
-      const leibniz = derivatives ? readLeibniz(current) : undefined;
-      if (leibniz?.rest.length === 0) {
+      if (readLeibniz(current)?.rest.length === 0) {
         throw new Error(
           'A derivative operator such as d/dx needs something after it to differentiate',
         );

@@ -233,6 +233,7 @@ const UNSUPPORTED_CHARS: Record<string, string | undefined> = {
  */
 export type LexOptions = {
   readonly requireBackslash?: boolean;
+  readonly derivatives?: boolean;
 };
 
 // The names of functions and operators, such as `sin`, `ln` or `mod`, that
@@ -256,9 +257,9 @@ const CONSTANT_CHARS: ReadonlySet<string> = new Set([
   '\u2102', // ℂ
 ]);
 
-// ∂ is lexed as an identifier so that the parser can read ∂z/∂x as a partial
-// derivative when `ParseOptions.derivatives` is set.  Anywhere else the
-// parser rejects it.
+// ∂ is lexed as an identifier when `ParseOptions.derivatives` is set, so
+// that the parser can read ∂z/∂x as a partial derivative.  The parser
+// rejects any other ∂, and without the option the lexer rejects it.
 export const PARTIAL = '\u2202';
 
 /**
@@ -326,6 +327,7 @@ const tokenizeChars = (
   path: readonly number[],
   offset: number,
   wordNames: readonly string[],
+  derivatives: boolean,
 ): readonly TokenAtom[] => {
   const tokens: TokenAtom[] = [];
   const valueAt = (index: number): string | undefined => chars[index]?.value;
@@ -443,6 +445,13 @@ const tokenizeChars = (
       continue;
     }
 
+    if (value === PARTIAL && !derivatives) {
+      unsupported(
+        PARTIAL,
+        'turn on derivatives in the parse options to read \u2202z/\u2202x',
+      );
+    }
+
     if (isIdentifierChar(value)) {
       tokens.push(identifier(value, loc(i, i + 1)));
       i++;
@@ -471,14 +480,30 @@ const lexChildren = (
       chars.push(node);
     } else {
       const offset = index - chars.length;
-      tokens.push(...tokenizeChars(chars, path, offset, wordNames));
+      tokens.push(
+        ...tokenizeChars(
+          chars,
+          path,
+          offset,
+          wordNames,
+          options.derivatives ?? false,
+        ),
+      );
       tokens.push(lex(node, path, index, options));
       chars = [];
     }
   });
 
   const offset = nodes.length - chars.length;
-  tokens.push(...tokenizeChars(chars, path, offset, wordNames));
+  tokens.push(
+    ...tokenizeChars(
+      chars,
+      path,
+      offset,
+      wordNames,
+      options.derivatives ?? false,
+    ),
+  );
 
   return tokens;
 };

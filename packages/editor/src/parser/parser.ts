@@ -1380,6 +1380,8 @@ export const parse = (
   const result = editorParser.parse(tokenRow.children);
 
   const named = readNames(result, options);
-  checkLeftovers(named, options.derivatives ?? false);
+  if (options.derivatives) {
+    checkLeftovers(named);
+  }
   return removeExcessParens(named);
 };
