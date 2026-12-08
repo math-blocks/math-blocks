@@ -247,11 +247,6 @@ const KNOWN_WRONG: ReadonlySet<string> = new Set([
   // TODO(#1247): double negative factors are treated as a single negative.
   'simplify-div-by-frac / eval-div',
   'reduce-fraction / eval-div',
-  // TODO(#1248): collecting like terms ignores a coefficient after the
-  // variable, e.g. the -8 in `x*-8`.  Both results come out wrong.
-  'collect-like-terms / eval-add',
-  'collect-like-terms / add-neg-to-sub',
-  'collect-like-terms / sub-neg-to-add',
   // TODO(#1259): reduce-fraction drops the sign of a numeric numerator.
   'distribute-div / reduce-fraction',
 ]);

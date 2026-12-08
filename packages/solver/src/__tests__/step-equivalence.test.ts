@@ -40,16 +40,7 @@ const KNOWN_WRONG: ReadonlySet<string> = new Set([
   'randomEquation(231): SolveLinearRelation for x',
   'randomExpression(16): SimplifyExpression',
   'randomExpression(217): SimplifyExpression',
-  // This one also has the bug below.
   'randomEquation(268): SolveLinearRelation for x',
-
-  // TODO(#1248): collecting like terms ignores a coefficient written after
-  // the variable.
-  'randomEquation(29): SolveLinearRelation for x',
-  'randomEquation(129): SolveLinearRelation for x',
-  'randomEquation(149): SolveLinearRelation for x',
-  'randomExpression(231): SimplifyExpression',
-  'randomExpression(282): SimplifyExpression',
 
   // TODO(#1252): distributing a fraction writes a repeating decimal.
   'randomEquation(56): SolveLinearRelation for x',
