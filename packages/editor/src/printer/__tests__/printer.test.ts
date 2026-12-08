@@ -827,7 +827,7 @@ describe('print an ellipsis', () => {
   });
 });
 
-describe('print functions and derivatives', () => {
+describe('print derivatives', () => {
   const b = Semantic.builders;
   const x = b.identifier('x');
   const one = b.number('1');
@@ -852,11 +852,6 @@ describe('print functions and derivatives', () => {
   };
   const f = (...args: Semantic.types.Node[]): Semantic.types.Function =>
     b.function(b.identifier('f'), args);
-
-  test('a function application', () => {
-    expect(text(print(f(x)))).toBe('fdelimited[x]');
-    expect(text(print(f(x, b.identifier('y'))))).toBe('fdelimited[x,y]');
-  });
 
   test("a function's derivative, with primes", () => {
     expect(text(print(b.diff(f(x), x, one)))).toBe('f′delimited[x]');
@@ -884,5 +879,44 @@ describe('print functions and derivatives', () => {
     expect(text(print(sum))).toBe(
       'frac[d][dx]delimited[xsubsup[][2]]−frac[d][dx]delimited[1]',
     );
+  });
+});
+
+describe('print functions and constants', () => {
+  const b = Semantic.builders;
+  const x = b.identifier('x');
+  const values = (row: types.CharRow): string[] =>
+    row.children.map((node) =>
+      node.type === 'char'
+        ? node.value
+        : node.type === 'delimited'
+          ? `(${node.children[0].children
+              .map((child) =>
+                child.type === 'char' ? child.value : child.type,
+              )
+              .join('')})`
+          : node.type,
+    );
+
+  test('a function application', () => {
+    expect(values(print(b.function(b.identifier('f'), [x])))).toEqual([
+      'f',
+      '(x)',
+    ]);
+    expect(
+      values(print(b.function(b.identifier('f'), [x, b.identifier('y')]))),
+    ).toEqual(['f', '(x,y)']);
+  });
+
+  test("Euler's number", () => {
+    expect(values(print(b.pow(b.e(), x)))).toEqual(['e', 'subsup']);
+  });
+
+  test('a negated function, without more parentheses', () => {
+    expect(values(print(b.neg(b.function(b.identifier('f'), [x]))))).toEqual([
+      '−',
+      'f',
+      '(x)',
+    ]);
   });
 });

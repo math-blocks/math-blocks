@@ -208,7 +208,8 @@ export const print = (
           (expr.arg.type === Semantic.NodeType.Mul && expr.arg.implicit) ||
           expr.arg.type === Semantic.NodeType.Power || // pow has a higher precedence
           expr.arg.type === Semantic.NodeType.Function ||
-          expr.arg.type === Semantic.NodeType.Derivative
+          expr.arg.type === Semantic.NodeType.Derivative ||
+          expr.arg.type === 'E'
         ) {
           result = builders.row([
             makeChar('\u2212'),
@@ -260,7 +261,8 @@ export const print = (
 
         if (
           base.type === Semantic.NodeType.Identifier ||
-          base.type === Semantic.NodeType.Number
+          base.type === Semantic.NodeType.Number ||
+          base.type === 'E'
         ) {
           result = builders.row([
             ..._getChildren(style, base),
@@ -338,6 +340,10 @@ export const print = (
                 makeChar(')'),
               ),
             ]);
+        break;
+      }
+      case 'E': {
+        result = makeChar('e');
         break;
       }
       case Semantic.NodeType.Pi: {
