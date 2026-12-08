@@ -31,15 +31,12 @@ type Node = Semantic.types.Node;
  * is fixed: the test fails if a listed case passes.
  */
 const KNOWN_WRONG: ReadonlySet<string> = new Set([
-  // TODO(#1247): double negative factors are treated as a single negative.
-  // This one also has the bug below.
-  'randomEquation(268): SolveLinearRelation for x',
-
   // TODO(#1248): collecting like terms ignores a coefficient written after
   // the variable.
   'randomEquation(29): SolveLinearRelation for x',
   'randomEquation(129): SolveLinearRelation for x',
   'randomEquation(149): SolveLinearRelation for x',
+  'randomEquation(268): SolveLinearRelation for x',
   'randomExpression(231): SimplifyExpression',
   'randomExpression(282): SimplifyExpression',
 
