@@ -280,6 +280,8 @@ export const describeStep = (
       return 'Use the quotient rule';
     case Solver.StepKind.ChainRule:
       return 'Use the chain rule';
+    case Solver.StepKind.SumRule:
+      return 'Differentiate each term';
   }
 };
 

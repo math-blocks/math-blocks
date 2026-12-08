@@ -132,13 +132,20 @@ const describeExpression = (
  */
 const describe = (
   node: Semantic.types.Node,
-  { kind, variables }: Solver.ApplicableProblems,
+  { kind, variables, problems }: Solver.ApplicableProblems,
 ): LabelPart[] => {
   const inVariables =
     variables.length > 0 ? [text(' in '), ...listVariables(variables)] : [];
   switch (kind) {
     case 'expression':
       return describeExpression(node, variables);
+    case 'function': {
+      // The variable it's a function of, e.g. x in f(x) = x^2.
+      const of = problems.find((problem) => problem.type === 'Differentiate');
+      return of
+        ? [text('A function of '), variable(of.variable.name)]
+        : [text('A function')];
+    }
     case 'system of linear equations':
     case 'system of equations': {
       const count = node.type === 'Sequence' ? node.args.length : 0;
@@ -162,6 +169,8 @@ const describe = (
 
 const actionLabel = (problem: Solver.Problem): LabelPart[] => {
   switch (problem.type) {
+    case 'Differentiate':
+      return [text('Differentiate')];
     case 'FactorPolynomial':
       return [text('Factor')];
     case 'SimplifyExpression':

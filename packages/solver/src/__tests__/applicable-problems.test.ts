@@ -34,6 +34,10 @@ describe('getApplicableProblems', () => {
     ${'3x-y=6, x+2y=-1'}  | ${'system of linear equations'} | ${['x', 'y']} | ${['SolveSystemOfEquations']}
     ${'x^2+y=6, x+2y=-1'} | ${'system of equations'}        | ${['x', 'y']} | ${[]}
     ${'x+1, x+2'}         | ${'other'}                      | ${['x']}      | ${[]}
+    ${'f(x)=x^2+3x'}      | ${'function'}                   | ${['f', 'x']} | ${['Differentiate x']}
+    ${'f(x)=2x+1'}        | ${'function'}                   | ${['f', 'x']} | ${['Differentiate x']}
+    ${'y=x^2+3x'}         | ${'equation'}                   | ${['x', 'y']} | ${['Differentiate x']}
+    ${'y=2x+3'}           | ${'linear equation'}            | ${['x', 'y']} | ${['Differentiate x', 'SolveLinearRelation x']}
   `('$input', ({ input, kind, variables, problems }) => {
     expect(summarize(input)).toEqual({ kind, variables, problems });
   });
@@ -46,6 +50,28 @@ describe('getApplicableProblems', () => {
       {
         type: 'SolveLinearRelation',
         relation: node,
+        variable: expect.objectContaining({ type: 'Identifier', name: 'x' }),
+      },
+    ]);
+  });
+
+  it('reads f(x) in a function definition as a function', () => {
+    const { problems } = getApplicableProblems(parse('f(x)=x^2'));
+
+    expect(problems).toEqual([
+      {
+        type: 'Differentiate',
+        relation: expect.objectContaining({
+          type: 'Equals',
+          args: [
+            expect.objectContaining({
+              type: 'Function',
+              func: expect.objectContaining({ name: 'f' }),
+              args: [expect.objectContaining({ name: 'x' })],
+            }),
+            expect.objectContaining({ type: 'Power' }),
+          ],
+        }),
         variable: expect.objectContaining({ type: 'Identifier', name: 'x' }),
       },
     ]);

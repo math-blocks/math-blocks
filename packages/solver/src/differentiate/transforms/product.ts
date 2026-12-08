@@ -16,7 +16,10 @@ export const productRule = (
     if (!step) {
       return;
     }
-    const sol = builders.mul([...numFactors, step.after], true);
+    const sol = builders.mul(
+      [...numFactors, ...util.getFactors(step.after)],
+      true,
+    );
     return {
       kind: StepKind.Differentiate,
       message: 'differentiate',

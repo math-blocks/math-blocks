@@ -206,7 +206,9 @@ export const print = (
           expr.arg.type === Semantic.NodeType.Div ||
           (expr.arg.type === Semantic.NodeType.Neg && !expr.arg.subtraction) ||
           (expr.arg.type === Semantic.NodeType.Mul && expr.arg.implicit) ||
-          expr.arg.type === Semantic.NodeType.Power // pow has a higher precedence
+          expr.arg.type === Semantic.NodeType.Power || // pow has a higher precedence
+          expr.arg.type === Semantic.NodeType.Function ||
+          expr.arg.type === Semantic.NodeType.Derivative
         ) {
           result = builders.row([
             makeChar('\u2212'),
@@ -274,6 +276,68 @@ export const print = (
             builders.subsup(undefined, _getChildren(style, exp)),
           ]);
         }
+        break;
+      }
+      case Semantic.NodeType.Function: {
+        // f(x), or f(x, y) with more than one argument.
+        result = builders.row([
+          ..._getChildren(style, expr.func),
+          builders.delimited(
+            _getArgs(style, expr.args),
+            makeChar('('),
+            makeChar(')'),
+          ),
+        ]);
+        break;
+      }
+      case Semantic.NodeType.Derivative: {
+        const { arg, bvar, degree } = expr;
+        const order =
+          degree.type === Semantic.NodeType.Number ? Number(degree.value) : NaN;
+        // Lagrange's notation for a function of the variable, e.g. f′(x).
+        if (
+          arg.type === Semantic.NodeType.Function &&
+          Number.isInteger(order) &&
+          order >= 1 &&
+          order <= 3
+        ) {
+          result = builders.row([
+            ..._getChildren(style, arg.func),
+            ...Array.from({ length: order }, () => makeChar('\u2032')),
+            builders.delimited(
+              _getArgs(style, arg.args),
+              makeChar('('),
+              makeChar(')'),
+            ),
+          ]);
+          break;
+        }
+        // Leibniz's notation otherwise: dy/dx, or d/dx(x² + 3x).
+        const power = (children: types.CharNode[]): types.CharNode[] =>
+          order === 1
+            ? children
+            : [
+                ...children,
+                builders.subsup(undefined, _getChildren(style, degree)),
+              ];
+        const isName = arg.type === Semantic.NodeType.Identifier;
+        const fraction = builders.frac(
+          [
+            ...power([makeChar('d')]),
+            ...(isName ? _getChildren(style, arg) : []),
+          ],
+          [makeChar('d'), ...power(_getChildren(style, bvar))],
+        );
+        result = isName
+          ? fraction
+          : builders.row([
+              fraction,
+              builders.delimited(
+                _getChildren(style, arg),
+                makeChar('('),
+                makeChar(')'),
+              ),
+            ]);
         break;
       }
       case Semantic.NodeType.Pi: {
@@ -351,6 +415,16 @@ export const print = (
 
     return children;
   };
+
+  // A function's arguments, separated by commas.
+  const _getArgs = (
+    context: types.Style,
+    args: readonly Semantic.types.Node[],
+  ): types.CharNode[] =>
+    args.flatMap((arg, index) => [
+      ...(index > 0 ? [{ ...builders.char(','), style: context }] : []),
+      ..._getChildren(context, arg),
+    ]);
 
   const node = _print({}, expr);
   if (node.type === 'row') {

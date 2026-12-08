@@ -6,15 +6,35 @@ import { powerRule } from './transforms/power';
 import { productRule } from './transforms/product';
 import { quotientRule } from './transforms/quotient';
 import { simplify } from '../simplify/simplify';
+import { containsIdentifier } from '../solve-linear/solve-linear';
 
-// TODO: provide a way to specify which variable we're differentiating with respect to
-export function differentiate(node: types.Node): DraftStep | void {
+/**
+ * Differentiates `node` with respect to `variable`, treating every other
+ * identifier as a constant, except `e`, which is Euler's number.
+ */
+export function differentiate(
+  node: types.Node,
+  variable = 'x',
+): DraftStep | void {
   const substeps: DraftStep[] = [];
+  const recurse = (arg: types.Node): DraftStep | void =>
+    differentiate(arg, variable);
+
+  // Anything without the variable in it is a constant.
+  if (!containsIdentifier(node, variable)) {
+    return {
+      kind: StepKind.Differentiate,
+      message: 'differentiate',
+      before: node,
+      after: builders.number('0'),
+      substeps: [],
+    };
+  }
 
   switch (node.type) {
     case 'Add': {
       const termSteps = node.args
-        .map(differentiate)
+        .map(recurse)
         .filter((step) => step !== undefined);
       const after = builders.add(
         termSteps
@@ -32,40 +52,37 @@ export function differentiate(node: types.Node): DraftStep | void {
       break;
     }
     case 'Power': {
-      const step = powerRule(differentiate, node);
+      const step = powerRule(recurse, node, variable);
       if (step) {
         substeps.push(step);
       }
       break;
     }
     case 'Mul': {
-      const step = productRule(differentiate, node);
+      const step = productRule(recurse, node);
       if (step) {
         substeps.push(step);
       }
       break;
     }
     case 'Div': {
-      const step = quotientRule(differentiate, node);
+      const step = quotientRule(recurse, node);
       if (step) {
         substeps.push(step);
       }
       break;
     }
     case 'Identifier': {
-      if (node.name === 'x') {
-        return {
-          kind: StepKind.Differentiate,
-          message: 'differentiate',
-          before: node,
-          after: builders.number('1'),
-          substeps: [],
-        };
-      }
-      break;
+      return {
+        kind: StepKind.Differentiate,
+        message: 'differentiate',
+        before: node,
+        after: builders.number(node.name === variable ? '1' : '0'),
+        substeps: [],
+      };
     }
     case 'Neg': {
-      const argStep = differentiate(node.arg);
+      const argStep = recurse(node.arg);
       if (!argStep) {
         return;
       }
@@ -91,7 +108,10 @@ export function differentiate(node: types.Node): DraftStep | void {
     }
   }
 
-  // TODO: simplify
+  if (substeps.length === 0) {
+    return;
+  }
+
   let sol = substeps[substeps.length - 1].after;
   const step = simplify(sol);
   if (step) {

@@ -1,5 +1,9 @@
 import { builders, types, util } from '@math-blocks/semantic';
 
+import {
+  definitionRelation,
+  getDefinition,
+} from './differentiate/differentiate-relation';
 import { isGaveUp } from './rewrite/budget';
 import { isLinear } from './solve-linear/solve-linear';
 import { solveProblem } from './solve-problem';
@@ -9,10 +13,12 @@ import type { Problem } from './types';
 /**
  * What kind of thing a node is, as far as the solver is concerned, e.g. a
  * linear equation or a system of linear equations. A relation that the solver
- * can't classify more closely is an `equation` or an `inequality`.
+ * can't classify more closely is an `equation` or an `inequality`. A
+ * `function` is the definition of one, such as `f(x) = x^2`.
  */
 export type NodeKind =
   | 'expression'
+  | 'function'
   | 'linear equation'
   | 'linear inequality'
   | 'quadratic equation'
@@ -59,8 +65,25 @@ const getCandidates = (
     return [{ type: 'SolveSystemOfEquations', equations: node }];
   }
 
+  const definition = getDefinition(node);
+  const differentiate: Problem[] = definition
+    ? [
+        {
+          type: 'Differentiate',
+          relation: definitionRelation(definition),
+          variable: definition.variable,
+        },
+      ]
+    : [];
+
+  // `f(x) = …` defines `f`, so there's nothing to solve for: `f` isn't a
+  // variable and `x` is whatever we choose.
+  if (definition?.name.type === 'Function') {
+    return differentiate;
+  }
+
   if (util.isNumericRelation(node)) {
-    const candidates: Problem[] = [];
+    const candidates: Problem[] = [...differentiate];
     for (const name of variables) {
       const variable = builders.identifier(name);
       candidates.push({
@@ -96,6 +119,10 @@ const getKind = (
   variables: readonly string[],
   problems: readonly Problem[],
 ): NodeKind => {
+  if (getDefinition(node)?.name.type === 'Function') {
+    return 'function';
+  }
+
   if (node.type === 'Sequence') {
     if (!node.args.every((arg) => arg.type === 'Equals')) {
       return 'other';

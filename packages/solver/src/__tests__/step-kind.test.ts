@@ -61,6 +61,7 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.ProductRule:
     case StepKind.QuotientRule:
     case StepKind.ChainRule:
+    case StepKind.SumRule:
       return step.kind;
     case StepKind.SolveForVariable:
     case StepKind.SolveSystem:

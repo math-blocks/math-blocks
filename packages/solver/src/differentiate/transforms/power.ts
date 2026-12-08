@@ -5,9 +5,10 @@ import { StepKind, type DraftStep } from '../../types';
 export const powerRule = (
   differentiate: (node: types.Node) => DraftStep | void,
   node: types.Pow,
+  variable: string,
 ): DraftStep | void => {
   if (node.base.type === 'Identifier') {
-    if (node.base.name === 'x') {
+    if (node.base.name === variable) {
       return {
         kind: StepKind.PowerRule,
         message: 'power rule',

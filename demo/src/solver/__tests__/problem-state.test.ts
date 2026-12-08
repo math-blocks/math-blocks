@@ -64,6 +64,20 @@ describe('getProblemState', () => {
     });
   });
 
+  test('a function definition can be differentiated', () => {
+    expect(summarize('f(x) = x^3 − 4x^2 + 5')).toEqual({
+      description: 'A function of x',
+      actions: ['Differentiate'],
+    });
+  });
+
+  test('the equation of a graph can be differentiated', () => {
+    expect(summarize('y = x^2 − 6x + 1')).toEqual({
+      description: 'An equation in x and y',
+      actions: ['Differentiate'],
+    });
+  });
+
   test('a quadratic expression that is already simplified can only be factored', () => {
     expect(summarize('x^2 + 5x + 6')).toEqual({
       description: 'A quadratic expression in x',

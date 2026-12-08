@@ -57,6 +57,7 @@ const problemNode = (problem: Solver.Problem): Semantic.types.Node => {
     case 'FactorPolynomial':
     case 'SimplifyExpression':
       return problem.expression;
+    case 'Differentiate':
     case 'SolveLinearRelation':
     case 'SolveQuadraticEquation':
       return problem.relation;
@@ -167,9 +168,10 @@ const SolverPage: React.FunctionComponent = () => {
             <>
               <code>@math-blocks/solver</code> works on the semantic tree that{' '}
               <code>parse</code> reads from the editor. It factors and
-              simplifies expressions, and solves linear and quadratic equations
-              and systems of equations, keeping each step so that it can be
-              shown. Expand a step to see its substeps.
+              simplifies expressions, solves linear and quadratic equations and
+              systems of equations, and differentiates functions and the
+              equations of graphs, keeping each step so that it can be shown.
+              Expand a step to see its substeps.
             </>
           }
         >

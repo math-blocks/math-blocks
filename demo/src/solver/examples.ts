@@ -76,6 +76,35 @@ export const EXAMPLE_GROUPS: readonly ExampleGroup[] = [
     ],
   },
   {
+    name: 'Derivatives',
+    examples: [
+      {
+        tex: 'f(x) = x^3 − 4x^2 + 5',
+        label: 'f(x) = x³ − 4x² + 5',
+        action: 'Differentiate',
+        note: 'function',
+      },
+      {
+        tex: 'g(x) = \\frac{1}{x} + 2x',
+        label: 'g(x) = 1/x + 2x',
+        action: 'Differentiate',
+        note: 'function',
+      },
+      {
+        tex: 'y = x^2 − 6x + 1',
+        label: 'y = x² − 6x + 1',
+        action: 'Differentiate',
+        note: 'graph',
+      },
+      {
+        tex: 'y = 4x^3 + \\frac{x^2}{2}',
+        label: 'y = 4x³ + x²/2',
+        action: 'Differentiate',
+        note: 'graph',
+      },
+    ],
+  },
+  {
     name: 'Simplify or factor',
     examples: [
       {

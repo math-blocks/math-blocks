@@ -82,7 +82,8 @@ describe('differentiate', () => {
       expect(printSteps(result)).toMatchInlineSnapshot(`
         [
           "3x^{2}",
-          "(3)(2x) - differentiate",
+          "(3)(2)(x) - differentiate",
+          "6x - simplify expression",
         ]
       `);
     });
@@ -93,7 +94,8 @@ describe('differentiate', () => {
       expect(printSteps(result)).toMatchInlineSnapshot(`
         [
           "(x^{2})(3)",
-          "(3)(2x) - differentiate",
+          "(3)(2)(x) - differentiate",
+          "6x - simplify expression",
         ]
       `);
     });

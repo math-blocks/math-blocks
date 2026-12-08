@@ -826,3 +826,63 @@ describe('print an ellipsis', () => {
     expect(values(print(b.ellipsis()))).toEqual(['…']);
   });
 });
+
+describe('print functions and derivatives', () => {
+  const b = Semantic.builders;
+  const x = b.identifier('x');
+  const one = b.number('1');
+  // The chars as text, with a fraction, delimiters or a superscript as its
+  // type and its rows.
+  const text = (node: types.CharNode | null): string => {
+    if (!node) {
+      return '';
+    }
+    switch (node.type) {
+      case 'char':
+        return node.value;
+      case 'row':
+        return node.children.map(text).join('');
+      case 'frac':
+      case 'delimited':
+      case 'subsup':
+        return `${node.type}[${node.children.map(text).join('][')}]`;
+      default:
+        return node.type;
+    }
+  };
+  const f = (...args: Semantic.types.Node[]): Semantic.types.Function =>
+    b.function(b.identifier('f'), args);
+
+  test('a function application', () => {
+    expect(text(print(f(x)))).toBe('fdelimited[x]');
+    expect(text(print(f(x, b.identifier('y'))))).toBe('fdelimited[x,y]');
+  });
+
+  test("a function's derivative, with primes", () => {
+    expect(text(print(b.diff(f(x), x, one)))).toBe('f′delimited[x]');
+    expect(text(print(b.diff(f(x), x, b.number('2'))))).toBe('f′′delimited[x]');
+  });
+
+  test("a variable's derivative, as a fraction", () => {
+    expect(text(print(b.diff(b.identifier('y'), x, one)))).toBe('frac[dy][dx]');
+    expect(text(print(b.diff(b.identifier('y'), x, b.number('2'))))).toBe(
+      'frac[dsubsup[][2]y][dxsubsup[][2]]',
+    );
+  });
+
+  test("an expression's derivative, with the expression in parentheses", () => {
+    const sum = b.add([x, one]);
+    expect(text(print(b.diff(sum, x, one)))).toBe('frac[d][dx]delimited[x+1]');
+  });
+
+  test('a subtracted derivative, without more parentheses', () => {
+    const square = b.pow(x, b.number('2'));
+    const sum = b.add([
+      b.diff(square, x, one),
+      b.neg(b.diff(one, x, one), true),
+    ]);
+    expect(text(print(sum))).toBe(
+      'frac[d][dx]delimited[xsubsup[][2]]−frac[d][dx]delimited[1]',
+    );
+  });
+});

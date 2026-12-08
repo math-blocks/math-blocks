@@ -95,6 +95,7 @@ export enum StepKind {
   ProductRule = 'product-rule',
   QuotientRule = 'quotient-rule',
   ChainRule = 'chain-rule',
+  SumRule = 'sum-rule',
 }
 
 /**
@@ -391,7 +392,8 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.PowerRule, 'power rule', TNode>
   | StepType<StepKind.ProductRule, 'product rule', TNode>
   | StepType<StepKind.QuotientRule, 'quotient rule', TNode>
-  | StepType<StepKind.ChainRule, 'chain rule', TNode>;
+  | StepType<StepKind.ChainRule, 'chain rule', TNode>
+  | StepType<StepKind.SumRule, 'sum rule', TNode>;
 
 /**
  * Options for a solve: `simplify`, `solveLinear`, `solveQuadratic` or
@@ -450,7 +452,21 @@ type SolveSystemOfEquations = {
   readonly equations: Semantic.types.Sequence;
 };
 
+type Differentiate = {
+  readonly type: 'Differentiate';
+  /**
+   * An equation that defines a function, `f(x) = …`, with a `Function` node
+   * on the left, or a curve, `y = …`, with an identifier on the left.
+   * `getApplicableProblems` turns the `f(x)` that the editor parses as `f`
+   * times `x` into a `Function` node.
+   */
+  readonly relation: Semantic.types.Eq;
+  /** The variable to differentiate with respect to. */
+  readonly variable: Semantic.types.Identifier;
+};
+
 export type Problem =
+  | Differentiate
   | FactorPolynomial
   | SimplifyExpression
   | SolveLinearRelation
