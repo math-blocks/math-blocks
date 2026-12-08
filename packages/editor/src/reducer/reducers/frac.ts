@@ -47,10 +47,13 @@ const isPartOfLargeOperator = (
   return isLargeOperator(children[i]);
 };
 
-// Separators that end the numerator, along with operators and large
-// operators. They aren't operators, so `isOperator` doesn't include them: the
-// typesetter would put space on both sides of them.
-const SEPARATORS = [',', ';', ':'];
+// Characters that end the numerator, along with operators and large
+// operators. `isOperator` doesn't include them, because the typesetter would
+// space them as operators: the separators aren't operators, and the middle dot
+// that `*` inserts (U+00B7) is typeset as it is. It ends the numerator like
+// \cdot (U+22C5) and \times do, so typing `1*5/5` puts only the second 5
+// over the bar.
+const NUMERATOR_STOPS = [',', ';', ':', '\u00B7'];
 
 export const frac = (state: State): State => {
   const { selection, row } = state;
@@ -88,7 +91,7 @@ export const frac = (state: State): State => {
 
     if (
       child.type === 'char' &&
-      (isOperator(child) || SEPARATORS.includes(child.value))
+      (isOperator(child) || NUMERATOR_STOPS.includes(child.value))
     ) {
       break;
     }
