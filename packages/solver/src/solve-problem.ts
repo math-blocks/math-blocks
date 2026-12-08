@@ -102,7 +102,12 @@ const solve = (problem: Problem): Solution | void => {
     return;
   }
 
-  if (problem.type === 'SimplifyExpression') {
+  // Expanding multiplies out the products and collects like terms, which is
+  // what simplifying does.
+  if (
+    problem.type === 'SimplifyExpression' ||
+    problem.type === 'ExpandExpression'
+  ) {
     const step = simplify(problem.expression);
     if (step) {
       return {

@@ -1,4 +1,5 @@
 import * as Semantic from '@math-blocks/semantic';
+import * as Solver from '@math-blocks/solver';
 
 import { checkStep } from './check-step';
 import type { UnsolvedReason } from './check-step';
@@ -35,34 +36,32 @@ export type AnswerForm =
 
 /**
  * A problem that asks a student to rewrite an expression, as opposed to
- * solving an equation.
+ * solving an equation: the solver's `EvaluateExpression`, `ExpandExpression`
+ * or `FactorPolynomial` problem. The same problem gives the solver's
+ * solution, for hints.
  *
- * `answerForms` lists the forms that count as the answer. It defaults to
- * `['simplified-number']` for `'evaluate'`, `['standard-form-polynomial']`
- * for `'expand'`, and `['product-of-binomials', 'power-of-binomial']` for
- * `'factor'`.
+ * Its `expression` is the expression the problem started from. The steps
+ * that `checkExpressionStep` compares are passed to it separately.
  */
-export type ExpressionProblem =
-  | {
-      /**
-       * Evaluate an expression for the given values, such as `8a - 1 + 0.5b`
-       * when `a = 1/4` and `b = 10`.
-       */
-      readonly kind: 'evaluate';
-      /** The value of each variable, by name. */
-      readonly values: Readonly<Record<string, Node>>;
-      readonly answerForms?: readonly AnswerForm[];
-    }
-  | {
-      /** Expand an expression, such as `(x + 2)(x + 3)`. */
-      readonly kind: 'expand';
-      readonly answerForms?: readonly AnswerForm[];
-    }
-  | {
-      /** Factor an expression, such as `x^2 - 3x - 10`. */
-      readonly kind: 'factor';
-      readonly answerForms?: readonly AnswerForm[];
-    };
+export type ExpressionProblem = Extract<
+  Solver.Problem,
+  {
+    readonly type:
+      | 'EvaluateExpression'
+      | 'ExpandExpression'
+      | 'FactorPolynomial';
+  }
+>;
+
+export type CheckExpressionStepOptions = {
+  /**
+   * The forms that count as the answer. It defaults to
+   * `['simplified-number']` for `EvaluateExpression`,
+   * `['standard-form-polynomial']` for `ExpandExpression`, and
+   * `['product-of-binomials', 'power-of-binomial']` for `FactorPolynomial`.
+   */
+  readonly answerForms?: readonly AnswerForm[];
+};
 
 /**
  * Whether a correct step is the answer:
@@ -98,11 +97,11 @@ export type CheckExpressionStepResult =
     } & UnsolvedReason);
 
 const DEFAULT_ANSWER_FORMS: Readonly<
-  Record<ExpressionProblem['kind'], readonly AnswerForm[]>
+  Record<ExpressionProblem['type'], readonly AnswerForm[]>
 > = {
-  evaluate: ['simplified-number'],
-  expand: ['standard-form-polynomial'],
-  factor: ['product-of-binomials', 'power-of-binomial'],
+  EvaluateExpression: ['simplified-number'],
+  ExpandExpression: ['standard-form-polynomial'],
+  FactorPolynomial: ['product-of-binomials', 'power-of-binomial'],
 };
 
 type Value = ReturnType<typeof Semantic.util.evalNode>;
@@ -159,17 +158,14 @@ const evalNumber = (node: Node): Value | undefined => {
  */
 const hasValue = (
   n: Node,
-  values: Readonly<Record<string, Node>>,
+  values: Solver.Values,
 ): n is Semantic.types.Identifier =>
   n.type === NodeType.Identifier &&
   !n.subscript &&
   Object.hasOwn(values, n.name);
 
 /** The names of the variables in `node` that have values. */
-const getNamesWithValues = (
-  node: Node,
-  values: Readonly<Record<string, Node>>,
-): Set<string> => {
+const getNamesWithValues = (node: Node, values: Solver.Values): Set<string> => {
   const names = new Set<string>();
   Semantic.util.traverse(node, {
     exit: (n) => {
@@ -181,7 +177,7 @@ const getNamesWithValues = (
   return names;
 };
 
-const substitute = (node: Node, values: Readonly<Record<string, Node>>): Node =>
+const substitute = (node: Node, values: Solver.Values): Node =>
   Semantic.util.traverse(node, {
     exit: (n) => (hasValue(n, values) ? values[n.name] : undefined),
   });
@@ -650,10 +646,11 @@ export const checkExpressionStep = (
   problem: ExpressionProblem,
   prev: Node,
   next: Node,
+  options: CheckExpressionStepOptions = {},
 ): CheckExpressionStepResult => {
   let expected = prev;
   let unsubstituted: string[] | undefined;
-  if (problem.kind === 'evaluate') {
+  if (problem.type === 'EvaluateExpression') {
     const { values } = problem;
     const nextNames = getNamesWithValues(next, values);
     const putIn: Record<string, Node> = {};
@@ -672,7 +669,7 @@ export const checkExpressionStep = (
   }
   const answer = getAnswerStatus(
     next,
-    problem.answerForms ?? DEFAULT_ANSWER_FORMS[problem.kind],
+    options.answerForms ?? DEFAULT_ANSWER_FORMS[problem.type],
   );
   return unsubstituted
     ? { status: 'correct', answer, unsubstituted }

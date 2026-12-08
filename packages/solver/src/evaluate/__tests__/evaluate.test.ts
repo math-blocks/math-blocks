@@ -1,3 +1,4 @@
+import { builders } from '@math-blocks/semantic';
 import type { types } from '@math-blocks/semantic';
 
 import { parse, print, printLinks, solved } from '../../test-util';
@@ -96,6 +97,20 @@ describe('EvaluateExpression', () => {
       StepKind.SimplifyExpression,
     ]);
     expect(print(result.answer)).toBe('6');
+  });
+
+  it("doesn't give a subscripted variable the value of the variable", () => {
+    const c1 = builders.identifier('c', builders.number('1'));
+    const result = solved(
+      solveProblem({
+        type: 'EvaluateExpression',
+        expression: builders.add([builders.identifier('c'), c1]),
+        values: { c: parse('2') },
+      }),
+    );
+    const after = result.steps[0].after as types.Add;
+    expect(print(after.args[0])).toBe('2');
+    expect(after.args[1]).toEqual(c1);
   });
 
   it('gives nothing for a number with no variables to put in', () => {

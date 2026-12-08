@@ -9,6 +9,18 @@ import type {
   ExpressionProblem,
 } from '../check-expression-step';
 
+/** An expand problem. Only its type matters to `checkExpressionStep`. */
+const EXPAND: ExpressionProblem = {
+  type: 'ExpandExpression',
+  expression: Testing.parse('(x + 2)(x + 3)'),
+};
+
+/** A factor problem. Only its type matters to `checkExpressionStep`. */
+const FACTOR: ExpressionProblem = {
+  type: 'FactorPolynomial',
+  expression: Testing.parse('x^2 - 3x - 10') as Semantic.types.Add,
+};
+
 const check = (
   problem: ExpressionProblem,
   prev: string,
@@ -20,7 +32,8 @@ describe('checkExpressionStep', () => {
   describe('evaluate', () => {
     // 8a - 1 + 0.5b when a = 1/4 and b = 10
     const problem: ExpressionProblem = {
-      kind: 'evaluate',
+      type: 'EvaluateExpression',
+      expression: Testing.parse('8a - 1 + 0.5b'),
       values: { a: Testing.parse('1/4'), b: Testing.parse('10') },
     };
     const expression = '8a - 1 + 0.5b';
@@ -73,7 +86,8 @@ describe('checkExpressionStep', () => {
     describe('substituting one variable at a time', () => {
       // 5c + cd when c = 1/5 and d = 15
       const cd: ExpressionProblem = {
-        kind: 'evaluate',
+        type: 'EvaluateExpression',
+        expression: Testing.parse('5c + cd'),
         values: { c: Testing.parse('1/5'), d: Testing.parse('15') },
       };
 
@@ -140,7 +154,8 @@ describe('checkExpressionStep', () => {
 
     it('asks for a fraction to be simplified', () => {
       const half: ExpressionProblem = {
-        kind: 'evaluate',
+        type: 'EvaluateExpression',
+        expression: Testing.parse('x/2'),
         values: { x: Testing.parse('5') },
       };
       expect(check(half, 'x/2', '5/2')).toEqual({
@@ -162,7 +177,7 @@ describe('checkExpressionStep', () => {
   });
 
   describe('expand', () => {
-    const problem: ExpressionProblem = { kind: 'expand' };
+    const problem = EXPAND;
 
     test.each([
       ['(x + 2)(x + 3)', 'x(x + 3) + 2(x + 3)', 'none'],
@@ -192,7 +207,7 @@ describe('checkExpressionStep', () => {
   });
 
   describe('factor', () => {
-    const problem: ExpressionProblem = { kind: 'factor' };
+    const problem = FACTOR;
 
     test.each([
       ['x^2 - 3x - 10', 'x^2 + 2x - 5x - 10', 'none'],
@@ -220,18 +235,28 @@ describe('checkExpressionStep', () => {
     });
 
     it('accepts only the answer forms it is given', () => {
-      const powerOnly: ExpressionProblem = {
-        kind: 'factor',
-        answerForms: ['power-of-binomial'],
+      const powerOnly = { answerForms: ['power-of-binomial'] } as const;
+      const expression = Testing.parse('x^2 - 8x + 16') as Semantic.types.Add;
+      const problem: ExpressionProblem = {
+        type: 'FactorPolynomial',
+        expression,
       };
-      expect(check(powerOnly, 'x^2 - 8x + 16', '(x - 4)^2')).toEqual({
-        status: 'correct',
-        answer: 'final',
-      });
-      expect(check(powerOnly, 'x^2 - 8x + 16', '(x - 4)(x - 4)')).toEqual({
-        status: 'correct',
-        answer: 'none',
-      });
+      expect(
+        checkExpressionStep(
+          problem,
+          expression,
+          Testing.parse('(x - 4)^2'),
+          powerOnly,
+        ),
+      ).toEqual({ status: 'correct', answer: 'final' });
+      expect(
+        checkExpressionStep(
+          problem,
+          expression,
+          Testing.parse('(x - 4)(x - 4)'),
+          powerOnly,
+        ),
+      ).toEqual({ status: 'correct', answer: 'none' });
     });
   });
 
@@ -240,7 +265,7 @@ describe('checkExpressionStep', () => {
     const c = builders.identifier('c');
     const c1 = builders.identifier('c', builders.number('1'));
     const cn = builders.identifier('c', builders.identifier('n'));
-    const problem: ExpressionProblem = { kind: 'expand' };
+    const problem = EXPAND;
     // c + c_1 isn't 2c, and c_1 + c_n isn't 2c_1.
     expect(
       checkExpressionStep(
@@ -285,7 +310,7 @@ describe('checkExpressionStep', () => {
       builders.add([builders.identifier('n'), builders.number('1')]),
     );
     const result = checkExpressionStep(
-      { kind: 'expand' },
+      EXPAND,
       builders.add([c, cn1]),
       builders.mul([builders.number('2'), c]),
     );
@@ -293,7 +318,7 @@ describe('checkExpressionStep', () => {
   });
 
   it('falls back to the solver for expressions it cannot evaluate', () => {
-    const problem: ExpressionProblem = { kind: 'expand' };
+    const problem = EXPAND;
     const sqrtX = (): Semantic.types.Node =>
       Semantic.builders.sqrt(Semantic.builders.identifier('x'));
     const result = checkExpressionStep(
@@ -312,7 +337,7 @@ describe('checkExpressionStep', () => {
   });
 
   it('falls back to the solver for powers that are not whole numbers', () => {
-    const problem: ExpressionProblem = { kind: 'expand' };
+    const problem = EXPAND;
     expect(check(problem, 'x^(1/2) + x^(1/2)', '2x^(1/2)')).toEqual({
       status: 'correct',
       answer: 'none',
@@ -328,7 +353,7 @@ describe('checkExpressionStep', () => {
       const coefficient = binomial(12, k);
       return `${coefficient === 1 ? '' : coefficient}x^${12 - k}y^${k}`;
     }).join(' + ');
-    const problem: ExpressionProblem = { kind: 'expand' };
+    const problem = EXPAND;
     expect(check(problem, '(x + y)^12', expansion)).toEqual({
       status: 'correct',
       answer: 'needs-simplifying',
@@ -339,7 +364,7 @@ describe('checkExpressionStep', () => {
   });
 
   it('skips points where a side divides by zero', () => {
-    const problem: ExpressionProblem = { kind: 'expand' };
+    const problem = EXPAND;
     expect(check(problem, '(x^2 - 1) / (x - 1)', 'x + 1').status).toBe(
       'correct',
     );
