@@ -149,11 +149,11 @@ describe('attached', () => {
 
   test("gives a reciprocal step's rewrite its own kind too", () => {
     expect(
-      stepsWith({ group: 'attached' }, '\\frac{-2}{\\frac{1}{y}}').slice(0, 3),
+      stepsWith({ group: 'attached' }, '\\frac{2}{-\\frac{1}{y}}').slice(0, 3),
     ).toEqual([
-      'dividing-by-fraction-is-multiplying-by-reciprocal: \\frac{-2}{\\frac{1}{y}} -> -(2)(\\frac{y}{1})',
-      '  multiply-by-reciprocal: \\frac{-2}{\\frac{1}{y}} -> (-2)(\\frac{y}{1})',
-      '  simplify-multiplication: (-2)(\\frac{y}{1}) -> -(2)(\\frac{y}{1})',
+      'dividing-by-fraction-is-multiplying-by-reciprocal: \\frac{2}{-\\frac{1}{y}} -> -(2)(\\frac{y}{1})',
+      '  multiply-by-reciprocal: \\frac{2}{-\\frac{1}{y}} -> (2)(-\\frac{y}{1})',
+      '  simplify-multiplication: (2)(-\\frac{y}{1}) -> -(2)(\\frac{y}{1})',
     ]);
   });
 

@@ -33,10 +33,6 @@ const KNOWN_GROWTH: ReadonlySet<string> = new Set([
   'multiply-powers',
   'mul-to-pow',
   'divide-powers',
-
-  // TODO(#1251): reduce-fraction pulls a negative out of a fraction without
-  // removing it, e.g. `\frac{5 \cdot -y}{9 + -x} -> -\frac{(5)(-y)}{9 + -x}`.
-  'reduce-fraction',
 ]);
 
 /**
