@@ -1,3 +1,4 @@
+import type Fraction from 'fraction.js';
 import { types, builders, util, NodeType } from '@math-blocks/semantic';
 
 /** Whether `node` is a number written as a decimal, e.g. `2.5`. */
@@ -76,6 +77,30 @@ export const toDecimal = (n: number, d: number): string | undefined => {
 };
 
 /**
+ * Writes a rational number as a node: a decimal when `decimal` is set and the
+ * decimal ends, otherwise a fraction in lowest terms or a whole number, with
+ * a negation in front if it's negative, e.g. `-\frac{3}{4}`, `0.5` or `-2`.
+ *
+ * @param value The number.
+ * @param decimal Whether to write it as a decimal where it can be.
+ * @returns The node.
+ */
+export const toNumberNode = (value: Fraction, decimal: boolean): types.Node => {
+  const n = Number(value.n);
+  const d = Number(value.d);
+
+  const asDecimal = d !== 1 && decimal ? toDecimal(n, d) : undefined;
+  const abs =
+    d === 1
+      ? builders.number(String(n))
+      : asDecimal !== undefined
+        ? builders.number(asDecimal)
+        : builders.div(builders.number(String(n)), builders.number(String(d)));
+
+  return value.s < 0 && n !== 0 ? builders.neg(abs) : abs;
+};
+
+/**
  * Evaluates an expression of numbers, such as `1.3 - 3.2` or `1/3 + 2`, as a
  * number, a fraction, or either one negated.
  *
@@ -86,18 +111,5 @@ export const toDecimal = (n: number, d: number): string | undefined => {
  * @param node The expression.
  * @returns The value as a node.
  */
-export const evalNumber = (node: types.Node): types.Node => {
-  const value = util.evalNode(node);
-  const n = Number(value.n);
-  const d = Number(value.d);
-
-  const decimal = d !== 1 && usesDecimals(node) ? toDecimal(n, d) : undefined;
-  const abs =
-    d === 1
-      ? builders.number(String(n))
-      : decimal !== undefined
-        ? builders.number(decimal)
-        : builders.div(builders.number(String(n)), builders.number(String(d)));
-
-  return value.s < 0 && n !== 0 ? builders.neg(abs) : abs;
-};
+export const evalNumber = (node: types.Node): types.Node =>
+  toNumberNode(util.evalNode(node), usesDecimals(node));

@@ -49,8 +49,8 @@ export const multiplyMonomials = (
 
   let after: Semantic.types.Node;
   if (
-    Semantic.util.isNumber(aFactors[0]) &&
-    Semantic.util.isNumber(bFactors[0])
+    Semantic.util.isRational(aFactors[0]) &&
+    Semantic.util.isRational(bFactors[0])
   ) {
     // TODO: make the number builder handle fractions or evalNode to
     // everything for us.
@@ -65,14 +65,14 @@ export const multiplyMonomials = (
         true,
       ),
     );
-  } else if (Semantic.util.isNumber(aFactors[0])) {
+  } else if (Semantic.util.isRational(aFactors[0])) {
     after = withSign(
       Semantic.builders.mul(
         [aFactors[0], ...aFactors.slice(1), ...bFactors],
         true,
       ),
     );
-  } else if (Semantic.util.isNumber(bFactors[0])) {
+  } else if (Semantic.util.isRational(bFactors[0])) {
     after = withSign(
       Semantic.builders.mul(
         [bFactors[0], ...aFactors, ...bFactors.slice(1)],
@@ -87,7 +87,7 @@ export const multiplyMonomials = (
     after.type === NodeType.Neg ? after.arg : after,
   );
   if (
-    Semantic.util.isNumber(factors[0]) &&
+    Semantic.util.isRational(factors[0]) &&
     Semantic.util.deepEquals(factors[0], Semantic.builders.number('1'))
   ) {
     after = withSign(Semantic.builders.mul(factors.slice(1), true));

@@ -153,6 +153,18 @@ export const EXAMPLE_GROUPS: readonly ExampleGroup[] = [
         note: 'simplify',
       },
       {
+        tex: '\\sqrt{12} + \\sqrt{27}',
+        label: '√12 + √27',
+        action: 'SimplifyExpression',
+        note: 'simplify',
+      },
+      {
+        tex: '2\\sqrt{3} \\cdot 5\\sqrt{6}',
+        label: '2√3 · 5√6',
+        action: 'SimplifyExpression',
+        note: 'simplify',
+      },
+      {
         tex: 'x^2 + 5x + 6',
         label: 'x² + 5x + 6',
         action: 'FactorPolynomial',

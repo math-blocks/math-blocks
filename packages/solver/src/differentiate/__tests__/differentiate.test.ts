@@ -156,6 +156,7 @@ describe('differentiate', () => {
         [
           "e^{x^{2}}",
           "(2x)(e^{x^{2}}) - chain-rule",
+          "2xe^{x^{2}} - simplify-expression",
         ]
       `);
     });
