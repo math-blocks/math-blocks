@@ -168,8 +168,8 @@ type Box = {
 
 // The cursor inside the placeholder `rect`. It's as tall as the cursor in a
 // row with content, from `top` down to `top + height`, so that it doesn't
-// grow when the first character is typed. The placeholder is only as tall as
-// a digit, so the cursor reaches past its outline at the top and the bottom.
+// grow when the first character is typed. The placeholder is a little taller
+// than the cursor (see Layout.makeEmptyRowPlaceholder), so it fits inside.
 const getPlaceholderCursor = (rect: Box, top: number, height: number): Box => {
   const insetX = Math.max(
     PLACEHOLDER_CURSOR_MIN_INSET_X,
@@ -237,18 +237,13 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
     fontData: { font },
   } = context;
   const { fontSize } = box;
-  const parenMetrics = font.getGlyphMetrics(font.getGlyphID(')'));
-  // This assumes that parenMetrics.height < font.head.unitsPerEm
-  const overshoot = (font.head.unitsPerEm - parenMetrics.height) / 2;
-
-  // The cursor spans `ascent` above the baseline and `cursorHeight` in all. A
-  // glyph stroke makes glyphs taller by half the stroke at the top and at the
-  // bottom, so the cursor grows by the same amount.
+  // The cursor spans `ascent` above the baseline and `cursorHeight` in all.
   const stroke = context.glyphStrokeWidth * fontSize;
-  const ascent =
-    ((parenMetrics.bearingY + overshoot) * fontSize) / font.head.unitsPerEm +
-    stroke / 2;
-  const cursorHeight = fontSize + stroke;
+  const { ascent, height: cursorHeight } = Layout.getCursorMetrics(
+    font,
+    fontSize,
+    stroke,
+  );
   // Cancel lines are rules, as thick as a fraction bar: the font's rule
   // thickness, plus the glyph stroke to match the stroked glyphs they cross.
   // See Layout.ruleThickness.
