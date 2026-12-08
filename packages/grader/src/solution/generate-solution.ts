@@ -61,6 +61,13 @@ export type SolutionStep = {
    * variables that are still in its `before`.
    */
   readonly values?: Values;
+  /**
+   * When the `StepKind.Substitute` step puts in more than one value, a
+   * `StepKind.Substitute` substep for each of them, one variable at a time,
+   * in the order of the problem's `values`. The first substep's `before` is
+   * this step's `before`, and the last one's `after` is this step's `after`.
+   */
+  readonly substeps?: readonly SolutionStep[];
 };
 
 export type GenerateSolutionOptions = {
@@ -344,12 +351,26 @@ const solveFrom = (
           remaining[name] = value;
         }
       }
-      const substituted = substitute(start, remaining);
+      // Put in one variable's value at a time, so that each one can be its
+      // own substep.
+      const substeps: SolutionStep[] = [];
+      let substituted = start;
+      for (const [name, value] of Object.entries(remaining)) {
+        const after = substitute(substituted, { [name]: value });
+        substeps.push({
+          kind: Solver.StepKind.Substitute,
+          before: substituted,
+          after,
+          values: { [name]: value },
+        });
+        substituted = after;
+      }
       const first: SolutionStep = {
         kind: Solver.StepKind.Substitute,
         before: start,
         after: substituted,
         values: remaining,
+        ...(substeps.length > 1 ? { substeps } : {}),
       };
       const rest = simplify(substituted, options, print);
       if (!rest || Solver.isGaveUp(rest)) {
@@ -382,8 +403,9 @@ const toResult = (outcome: Outcome): GenerateSolutionResult => {
  * and after it, so an app can give a hint for the next step or show how to
  * do it.
  *
- * - An evaluate problem's first step puts in all of the values at once, e.g.
- *   `8a - 1 + 0.5b` to `8(1/4) - 1 + 0.5(10)` for `a = 1/4`, `b = 10`.
+ * - An evaluate problem's first step puts in all of the values, e.g.
+ *   `8a - 1 + 0.5b` to `8(1/4) - 1 + 0.5(10)` for `a = 1/4`, `b = 10`. With
+ *   more than one value, its `substeps` put them in one at a time.
  * - A solver step that only groups others is replaced by its substeps.
  * - A step whose `after` prints the same as its `before` is left out.
  * - With `options.from`, the solution continues from the student's step.

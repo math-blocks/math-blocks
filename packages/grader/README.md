@@ -60,7 +60,8 @@ a hint), and the solver's own `step`, whose `before` and `after` are just the
 part that changes.
 
 - An evaluate problem's first step, `StepKind.Substitute`, puts in all the
-  values at once, e.g. `8a - 1 + 0.5b` to `8(1/4) - 1 + 0.5(10)`.
+  values, e.g. `8a - 1 + 0.5b` to `8(1/4) - 1 + 0.5(10)`. With more than one
+  value, its `substeps` put them in one variable at a time.
 - A solver step that only groups others is replaced by its substeps.
 - A step whose `after` prints the same as its `before` is left out. Pass
   `options.print` to use the app's own printer; the default ignores ids and

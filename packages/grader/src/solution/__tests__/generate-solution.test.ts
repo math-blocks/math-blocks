@@ -99,6 +99,30 @@ describe('generateSolution', () => {
       expect(Testing.print(steps[1].step!.before)).toBe('(8)(1 / 4)');
     });
 
+    it('puts in one value at a time as substeps', () => {
+      const { steps } = solved(
+        evaluate('8a - 1 + 0.5b', { a: '1/4', b: '10' }),
+      );
+      const substeps = steps[0].substeps ?? [];
+      expect(
+        substeps.map(
+          (step) =>
+            `${step.kind} ${Object.keys(step.values ?? {}).join()}: ${Testing.print(step.before)} -> ${Testing.print(step.after)}`,
+        ),
+      ).toEqual([
+        'substitute a: 8a - 1 + 0.5b -> (8)(1 / 4) - 1 + 0.5b',
+        'substitute b: (8)(1 / 4) - 1 + 0.5b -> (8)(1 / 4) - 1 + (0.5)(10)',
+      ]);
+      expect(substeps[0].before).toBe(steps[0].before);
+      expect(substeps[1].after).toBe(steps[0].after);
+    });
+
+    it('has no substeps when it puts in one value', () => {
+      const { steps } = solved(evaluate('2a + 1', { a: '3' }));
+      expect(steps[0].kind).toBe(StepKind.Substitute);
+      expect(steps[0].substeps).toBeUndefined();
+    });
+
     it('gives each copy of a value its own ids', () => {
       const { steps } = solved(evaluate('a + a', { a: '2' }));
       const after = steps[0].after;
