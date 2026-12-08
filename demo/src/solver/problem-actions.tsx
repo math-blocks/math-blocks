@@ -79,7 +79,8 @@ const ProblemActions = (props: Props): React.ReactElement => {
           <p className={styles.noteText}>
             The solver can’t do anything with this yet. It solves linear
             equations, quadratic equations in one variable and systems of linear
-            equations, and it simplifies and factors expressions.{' '}
+            equations, differentiates functions and graphs, and simplifies and
+            factors expressions.{' '}
             <button
               type="button"
               className={styles.link}

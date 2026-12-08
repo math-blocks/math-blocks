@@ -20,7 +20,9 @@ import type { Example } from './examples';
 import ProblemActions from './problem-actions';
 import { getExampleProblem, getProblemState } from './problem-state';
 import SolutionSteps from './solution';
-import { PARSE_OPTIONS } from './parse-options';
+import { DEFAULT_SETTINGS, toParseOptions } from './parse-options';
+import type { SolverSettings } from './parse-options';
+import { SettingsPanel } from './settings-panel';
 import { buildSolution, toggleStep } from './solution-lines';
 import type { Solution } from './solution-lines';
 import styles from './solver-page.module.css';
@@ -29,9 +31,12 @@ const operators = Object.keys(macros).filter((key) => key === macros[key]);
 
 const initialInput = Tex.parse(EXAMPLE_GROUPS[0].examples[0].tex);
 
-const safeParse = (input: Editor.types.CharRow): Semantic.types.Node | null => {
+const safeParse = (
+  input: Editor.types.CharRow,
+  settings: SolverSettings,
+): Semantic.types.Node | null => {
   try {
-    return Editor.parse(input, PARSE_OPTIONS);
+    return Editor.parse(input, toParseOptions(settings));
   } catch {
     return null;
   }
@@ -70,6 +75,9 @@ const problemNode = (problem: Solver.Problem): Semantic.types.Node => {
 const SolverPage: React.FunctionComponent = () => {
   // The row the math field starts from, which an example replaces.
   const [editorRow, setEditorRow] = React.useState(initialInput);
+  // How letters are read, from the Settings panel or the last example.
+  const [settings, setSettings] =
+    React.useState<SolverSettings>(DEFAULT_SETTINGS);
   const [input, setInput] = React.useState(initialInput);
   const [answer, setAnswer] = React.useState<Editor.types.CharRow | null>(null);
   const [solution, setSolution] = React.useState<Solution | null>(null);
@@ -80,7 +88,10 @@ const SolverPage: React.FunctionComponent = () => {
   const [error, setError] = React.useState<string | null>(null);
   const examplesMenuRef = React.useRef<ExamplesMenuHandle>(null);
 
-  const ast = React.useMemo(() => safeParse(input), [input]);
+  const ast = React.useMemo(
+    () => safeParse(input, settings),
+    [input, settings],
+  );
   const problemState = React.useMemo(() => getProblemState(ast), [ast]);
   const currentExample = React.useMemo(
     () => examplesByTex.get(Tex.print(input)) ?? null,
@@ -127,8 +138,12 @@ const SolverPage: React.FunctionComponent = () => {
       const row = Tex.parse(example.tex);
       setEditorRow(row);
       setInput(row);
+      // An example reads its letters its own way, e.g. `e` as a variable
+      // when factoring, and the other examples go back to the defaults.
+      const exampleSettings = example.settings ?? DEFAULT_SETTINGS;
+      setSettings(exampleSettings);
       const problem = getExampleProblem(
-        safeParse(row),
+        safeParse(row, exampleSettings),
         example.action,
         example.variable,
       );
@@ -211,6 +226,7 @@ const SolverPage: React.FunctionComponent = () => {
               onSolve={showResult}
               onShowExamples={() => examplesMenuRef.current?.open()}
             />
+            <SettingsPanel settings={settings} onChange={setSettings} />
             {error && (
               <p className={pageStyles.error} role="alert">
                 {error}

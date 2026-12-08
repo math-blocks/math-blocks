@@ -1,5 +1,7 @@
 import type * as Solver from '@math-blocks/solver';
 
+import type { SolverSettings } from './parse-options';
+
 export type Example = {
   // The problem as TeX, which Tex.parse turns into the editor's row.
   readonly tex: string;
@@ -10,6 +12,9 @@ export type Example = {
   // The variable the action is for, when it could be for more than one, e.g.
   // the variable to differentiate with respect to.
   readonly variable?: string;
+  // How it reads its letters, when that isn't `DEFAULT_SETTINGS`, e.g. `e`
+  // as a variable. Picking the example applies them.
+  readonly settings?: SolverSettings;
   // A word after the problem in the menu, where its group doesn't say what
   // the solver does with it.
   readonly note?: string;
@@ -75,6 +80,13 @@ export const EXAMPLE_GROUPS: readonly ExampleGroup[] = [
         tex: 'x^2 − x − 6 = 0',
         label: 'x² − x − 6 = 0',
         action: 'SolveQuadraticEquation',
+      },
+      {
+        tex: 'e^2 − 5e + 6 = 0',
+        label: 'e² − 5e + 6 = 0',
+        action: 'SolveQuadraticEquation',
+        note: 'e is a variable',
+        settings: { functions: ['f', 'g', 'h'], eIsConstant: false },
       },
     ],
   },

@@ -9,11 +9,13 @@ import {
   labelText,
   uniqueActions,
 } from '../problem-state';
-import { PARSE_OPTIONS } from '../parse-options';
+import { DEFAULT_SETTINGS, toParseOptions } from '../parse-options';
 import type { ProblemState } from '../problem-state';
 
 const stateOf = (tex: string): ProblemState =>
-  getProblemState(Editor.parse(Tex.parse(tex), PARSE_OPTIONS));
+  getProblemState(
+    Editor.parse(Tex.parse(tex), toParseOptions(DEFAULT_SETTINGS)),
+  );
 
 // The description and the buttons' labels as text, main action first.
 const summarize = (
