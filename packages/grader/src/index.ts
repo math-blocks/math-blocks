@@ -1,10 +1,12 @@
 export { checkStep } from './check/check-step';
 export type { CheckStepResult, UnsolvedReason } from './check/check-step';
-export { generateSolution } from './solution/generate-solution';
+export {
+  checkExpressionStep,
+  getAnswerStatus,
+} from './check/check-expression-step';
 export type {
+  AnswerForm,
+  AnswerStatus,
+  CheckExpressionStepResult,
   ExpressionProblem,
-  GenerateSolutionOptions,
-  GenerateSolutionResult,
-  SolutionStep,
-  Values,
-} from './solution/generate-solution';
+} from './check/check-expression-step';

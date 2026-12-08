@@ -1,7 +1,6 @@
 # @math-blocks/grader
 
-Checks whether a step a student writes is valid, and generates worked
-solutions for expression problems.
+Checks whether a step a student writes is valid.
 
 It depends on `@math-blocks/semantic` and `@math-blocks/solver`.
 
@@ -46,32 +45,58 @@ contradictions.
 `checkStep` only says whether a step is valid. It doesn't say which rule the
 student applied, or what mistake they made.
 
+### Expression problems
+
 ```typescript
-generateSolution(problem: ExpressionProblem, options?: GenerateSolutionOptions): GenerateSolutionResult
+checkExpressionStep(
+  problem: ExpressionProblem,
+  prev: Semantic.types.Node,
+  next: Semantic.types.Node,
+): CheckExpressionStepResult
 ```
 
-Generates a worked solution for an action on an expression, for hints and
-"Show me how". `problem.action` is one of `'evaluate'` (with `values` to put
-in for the variables), `'expand'`, `'factor'` or `'simplify'`.
+Checks a step of a problem that asks for an expression to be rewritten.
+`problem.kind` is one of:
 
-Each step is one line a student could write. It has the whole expression
-`before` and `after` it, a `kind` (a solver `StepKind`, for the app to word as
-a hint), and the solver's own `step`, whose `before` and `after` are just the
-part that changes.
+- `'evaluate'`, with the variables' `values`, such as `8a - 1 + 0.5b` when
+  `a = 1/4` and `b = 10`. A step is correct when it equals `prev` once
+  `prev` has the values that `next` put in. A variable counts as put in
+  once it no longer appears in `next`, so substituting some or all of the
+  values is correct, but replacing a variable in only some of the places it
+  appears isn't.
+- `'expand'`, such as `(x + 2)(x + 3)`, and `'factor'`, such as
+  `x^2 - 3x - 10`. A step is correct when it's equivalent to `prev`.
 
-- An evaluate problem's first step, `StepKind.Substitute`, puts in all the
-  values, e.g. `8a - 1 + 0.5b` to `8(1/4) - 1 + 0.5(10)`. With more than one
-  value, its `substeps` put them in one variable at a time.
-- A solver step that only groups others is replaced by its substeps.
-- A step whose `after` prints the same as its `before` is left out. Pass
-  `options.print` to use the app's own printer; the default ignores ids and
-  treats `Mul[Neg[3.5], x]` and `Neg[Mul[3.5, x]]` as the same `-3.5x`.
-- Pass the student's latest correct step as `options.from` to get the rest of
-  the solution from there. If it's a line of the solution, the solution
-  continues along it; otherwise it's worked out again from the student's
-  step.
+Expressions are compared by their exact values at several random rational
+points, so term and factor order don't matter. Expressions with anything
+other than the four operations and whole-number powers, such as roots, are
+compared with the solver instead, as in `checkStep`.
 
-The result's `status` is `'solved'` (with `steps` and `answer`),
-`'not-equivalent'` (`from` isn't equivalent to the problem's expression),
-`'gave-up'` (with `limit`) or `'unsupported'` (the solver can't do the action
-on that expression).
+The result's `status` is `'correct'`, `'incorrect'` or `'unknown'` (with a
+`reason`, as for `checkStep`). A correct step also has an `answer`:
+
+- `'final'`: the step is in one of the answer forms and fully simplified.
+- `'needs-simplifying'`: it's in an answer form but not simplified, such as
+  `\frac{10}{4}` or `x^2 + 3x + 2x + 6`.
+- `'none'`: it isn't in any answer form yet.
+
+For an evaluate problem, a correct step also lists the variables it still
+hasn't substituted, in alphabetical order, as `unsubstituted`. For
+`5c + cd` when `c = 1/5` and `d = 15`, the step `5(1/5) + (1/5)d` is
+correct with `unsubstituted: ['d']`, and the next step,
+`5(1/5) + (1/5)(15)`, has `unsubstituted: []`. A variable with a subscript,
+such as `c_1`, is a different variable from `c`.
+
+`problem.answerForms` lists the forms that count as the answer:
+
+| Form                         | The answer               | Needs simplifying       | Not the answer       |
+| ---------------------------- | ------------------------ | ----------------------- | -------------------- |
+| `'simplified-number'`        | `5/2`, `2.5`             | `10/4`, `5 \cdot 1/2`   | `x`                  |
+| `'standard-form-polynomial'` | `x^2 + 5x + 6`           | `x^2 + 3x + 2x + 6`     | `6 + 5x + x^2`       |
+| `'product-of-binomials'`     | `(x + 2)(x - 5)`, either order, `2(x + 2)(x - 5)` | `(x + 4/2)(x - 5)` | `(x - 4)^2`, `x(x - 5)` |
+| `'power-of-binomial'`        | `(x - 4)^2`              | `(x - 4/1)^2`           | `(x - 4)(x - 4)`     |
+
+The defaults are `'simplified-number'` for evaluate,
+`'standard-form-polynomial'` for expand, and both binomial forms for factor.
+`getAnswerStatus(node, answerForms)` checks a node against the forms on its
+own, without checking its value.
