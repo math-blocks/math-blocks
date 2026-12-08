@@ -28,6 +28,23 @@ describe('simplify multiplication', () => {
     },
   );
 
+  // A negated product is split into its factors, so that the coefficients
+  // can be multiplied together.
+  test.each`
+    input            | output
+    ${'(-2)(-0.5x)'} | ${'(2)(0.5)(x)'}
+    ${'-2*-ab'}      | ${'2*a*b'}
+    ${'(--6)(5)'}    | ${'(6)(5)'}
+  `('$input -> $output', ({ input, output }) => {
+    const result = applyRule(simplifyMul, parse(input));
+
+    if (!result) {
+      throw new Error('no result');
+    }
+
+    expect(print(result.after)).toEqual(output);
+  });
+
   // `mulByZeroIsZero` handles these, so that `0 * -1` becomes 0, not -0.
   test.each(['(0)(-1)', '(-1)(0)', '(0)(-a)'])(
     'leaves %s with a zero factor alone',

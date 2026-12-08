@@ -32,14 +32,7 @@ type Node = Semantic.types.Node;
  */
 const KNOWN_WRONG: ReadonlySet<string> = new Set([
   // TODO(#1247): double negative factors are treated as a single negative.
-  'randomEquation(87): SolveLinearRelation for x',
-  'randomEquation(94): SolveLinearRelation for x',
-  'randomEquation(100): SolveLinearRelation for x',
   'randomEquation(144): SolveLinearRelation for x',
-  'randomEquation(207): SolveLinearRelation for x',
-  'randomEquation(231): SolveLinearRelation for x',
-  'randomExpression(16): SimplifyExpression',
-  'randomExpression(217): SimplifyExpression',
   // This one also has the bug below.
   'randomEquation(268): SolveLinearRelation for x',
 

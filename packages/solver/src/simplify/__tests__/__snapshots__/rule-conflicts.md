@@ -43,7 +43,7 @@ the rules has a bug. A pair can be in both tables, with different inputs.
 
 | First rule | Second rule | Inputs | Wrong | Smallest example |
 | --- | --- | --- | --- | --- |
-| simplify-div-by-frac | eval-div | 1 | first | `\frac{3}{-\frac{2}{-10}}` at `\frac{3}{-\frac{2}{-10}}`: `-15` vs. `15` |
+| simplify-div-by-frac | reduce-fraction | 1 | second | `\frac{3}{-\frac{2}{-10}}` at `\frac{3}{-\frac{2}{-10}}`: `15` vs. `-15` |
 | distribute-div | reduce-fraction | 1 | second | `\frac{2-8}{y^{2}}` at `\frac{2-8}{y^{2}}`: `\frac{2}{y^{2}}-\frac{8}{y^{2}}` vs. `\frac{6}{y^{2}}` |
 | collect-like-terms | eval-add | 1 | both | `x-(-8*1)+-(x*-8)-2+8` at `x-(-8*1)+-(x*-8)-2+8`: `14` vs. `2x+14` |
 | collect-like-terms | add-neg-to-sub | 1 | both | `x-(-8*1)+-(x*-8)-2+8` at `x-(-8*1)+-(x*-8)-2+8`: `14` vs. `2x+14` |
