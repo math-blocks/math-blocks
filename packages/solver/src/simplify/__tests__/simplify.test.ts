@@ -134,6 +134,7 @@ describe('simplify', () => {
         [
           "2x--3x",
           "2x--3x - simplify-multiplication",
+          "2x+3x - subtracting-negative-is-adding",
           "5x - collect-like-terms",
         ]
       `);
@@ -146,6 +147,7 @@ describe('simplify', () => {
 
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.SubtractingNegativeIsAdding,
         StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"5x"`);
@@ -912,6 +914,47 @@ describe('simplify', () => {
     });
   });
 
+  describe('subtracting a negative', () => {
+    test.each([
+      ['2 - -3', '5'],
+      ['3k + 1 - -1', '3k+2'],
+      ['x - -3', 'x+3'],
+      ['3k - -1', '3k+1'],
+      ['5k + -2k - -1', '3k+1'],
+      ['x - -3 - -2y', 'x+3+2y'],
+      ['0 - -4', '4'],
+    ])('%s -> %s', (input, output) => {
+      const step = simplify(parse(input));
+
+      expect(step.substeps[0].kind).toEqual(
+        StepKind.SubtractingNegativeIsAdding,
+      );
+      expect(print(step.after)).toEqual(output);
+    });
+
+    test('5k + -2k - -1 adds 1 before collecting like terms', () => {
+      const ast = parse('5k + -2k - -1');
+
+      const step = simplify(ast);
+
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+        [
+          "5k+-2k--1",
+          "5k+-2k+1 - subtracting-negative-is-adding",
+          "3k+1 - collect-like-terms",
+        ]
+      `);
+    });
+
+    test('leaves subtracting a positive alone', () => {
+      const step = simplify(parse('x - 3 + -2'));
+
+      expect(step.substeps.map((substep) => substep.kind)).not.toContain(
+        StepKind.SubtractingNegativeIsAdding,
+      );
+    });
+  });
+
   describe('adding fractions', () => {
     test('2 + -\\frac{3}{7} -> \\frac{11}{7}', () => {
       const ast = parse('2 + -\\frac{3}{7}');
@@ -946,18 +989,16 @@ describe('simplify', () => {
       `);
     });
 
-    test('\\frac{1}{3} - -2 keeps both signs on the rewritten 2', () => {
+    test('\\frac{1}{3} - -2 adds 2 after rewriting the subtraction', () => {
       const ast = parse('\\frac{1}{3} - -2');
 
       const step = simplify(ast);
 
-      expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{7}{3}"`);
-      const [add] = step.substeps;
-      expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "\\frac{1}{3}--2",
-          "\\frac{1}{3}--\\frac{6}{3} - write-with-common-denominator",
-          "\\frac{7}{3} - add-numerators",
+          "\\frac{1}{3}+2 - subtracting-negative-is-adding",
+          "\\frac{7}{3} - evaluate-addition",
         ]
       `);
     });
