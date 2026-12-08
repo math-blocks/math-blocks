@@ -47,16 +47,13 @@ export const simplifyMul = rule({
       (f) => !Semantic.util.deepEquals(one, f),
     );
 
-    if (
-      isNegativeLeadingFactor(factors) &&
-      newFactors.length === unsigned.length
-    ) {
-      return undefined;
-    }
-
+    // A lone negative first factor stays where it is, so it doesn't count
+    // as a change.
+    const droppedOnes = newFactors.length < unsigned.length;
     const changed =
-      factors.some((f) => f.type === NodeType.Neg) ||
-      newFactors.length < unsigned.length;
+      droppedOnes ||
+      (factors.some((f) => f.type === NodeType.Neg) &&
+        !isNegativeLeadingFactor(factors));
     if (!changed) {
       return undefined;
     }

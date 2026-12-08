@@ -1,9 +1,9 @@
 import * as Semantic from '@math-blocks/semantic';
 
 import { add, rest } from '../../rewrite/pattern';
-import { isNegativeLeadingFactor } from '../util';
 import { rule } from '../../rewrite/rule';
 import { StepKind } from '../../types';
+import { isNegativeLeadingFactor } from '../util';
 
 const { NodeType } = Semantic;
 
@@ -25,9 +25,7 @@ export const negatedBySubtraction = (
   }
   if (arg.type === NodeType.Mul && isNegativeLeadingFactor(arg.args)) {
     const [first, ...others] = arg.args;
-    if (first.type === NodeType.Neg) {
-      return Semantic.builders.mul([first.arg, ...others], arg.implicit);
-    }
+    return Semantic.builders.mul([first.arg, ...others], arg.implicit);
   }
   return undefined;
 };

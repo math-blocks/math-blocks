@@ -110,7 +110,7 @@ export const isZero = (node: Semantic.types.Node): boolean =>
  */
 export const isNegativeLeadingFactor = (
   factors: readonly Semantic.types.Node[],
-): boolean => {
+): factors is readonly [Semantic.types.Neg, ...Semantic.types.Node[]] => {
   const [first, ...others] = factors;
   return (
     first?.type === NodeType.Neg &&
