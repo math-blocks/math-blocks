@@ -256,17 +256,16 @@ export type TidyTimings = {
 
 /**
  * The timings `simplify` uses: `x + 0`, `1x`, negative factors, subtracting
- * a negative and powers of one are tidied first, and repeated factors once the arithmetic is done. No
- * rule is attached, so distributing `x(x + 1)` gives `xx + x`, and
- * `xx -> x^2` is a step of its own after it.
+ * a negative and powers of one are tidied first, and repeated factors once
+ * the arithmetic is done. No rule is attached, so distributing `x(x + 1)`
+ * gives `xx + x`, and `xx -> x^2` is a step of its own after it.
  *
  * Powers of one are tidied first because the arithmetic rules can't evaluate
  * a power: `3^1 + 12` would throw if `3^1` were still there when the sum is
  * evaluated.
  *
- * Subtracting a negative is tidied first so that `2 - (-3)` shows
- * `2 + 3` before `5`, and `5k + (-2k) - (-1)` collects to `3k + 1`, not
- * `3k - (-1)`.
+ * Subtracting a negative is tidied first so that `2 - (-3)` shows `2 + 3`
+ * before `5`, and `5k + (-2k) - (-1)` collects to `3k + 1`, not `3k - (-1)`.
  */
 export const DEFAULT_TIDY_TIMINGS: TidyTimings = {
   rules: {
