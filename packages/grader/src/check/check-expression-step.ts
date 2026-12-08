@@ -107,12 +107,36 @@ const DEFAULT_ANSWER_FORMS: Readonly<
 
 type Value = ReturnType<typeof Semantic.util.evalNode>;
 
+/**
+ * A key that tells variables apart, including by their subscript, so `c`,
+ * `c_1` and `c_n` are three different variables. Returns `undefined` for a
+ * subscript other than a number or a single letter, such as `c_{n+1}`.
+ */
+const variableKey = (n: Semantic.types.Identifier): string | undefined => {
+  const sub = n.subscript;
+  if (!sub) {
+    return n.name;
+  }
+  if (sub.type === NodeType.Number) {
+    return `${n.name}_${sub.value}`;
+  }
+  if (sub.type === NodeType.Identifier && !sub.subscript) {
+    return `${n.name}_${sub.name}`;
+  }
+  return undefined;
+};
+
+/**
+ * The keys of the variables in `node`, as `variableKey` gives them. A
+ * variable whose subscript has no key is listed by its name, so that the
+ * node still counts as having variables.
+ */
 const getVariableNames = (node: Node): Set<string> => {
   const names = new Set<string>();
   Semantic.util.traverse(node, {
     exit: (n) => {
       if (n.type === NodeType.Identifier) {
-        names.add(n.name);
+        names.add(variableKey(n) ?? n.name);
       }
     },
   });
@@ -238,7 +262,8 @@ const evalAt = (node: Node, point: ReadonlyMap<string, Rational>): Rational => {
     case NodeType.Number:
       return parseNumber(node.value);
     case NodeType.Identifier: {
-      const value = point.get(node.name);
+      const key = variableKey(node);
+      const value = key === undefined ? undefined : point.get(key);
       if (!value) {
         throw new Unsupported();
       }

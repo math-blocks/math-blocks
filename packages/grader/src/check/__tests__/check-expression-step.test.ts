@@ -235,6 +235,33 @@ describe('checkExpressionStep', () => {
     });
   });
 
+  it('tells subscripted variables apart', () => {
+    const { builders } = Semantic;
+    const c = builders.identifier('c');
+    const c1 = builders.identifier('c', builders.number('1'));
+    const cn = builders.identifier('c', builders.identifier('n'));
+    const problem: ExpressionProblem = { kind: 'expand' };
+    // c + c_1 isn't 2c, and c_1 + c_n isn't 2c_1.
+    expect(
+      checkExpressionStep(
+        problem,
+        builders.add([c, c1]),
+        builders.mul([builders.number('2'), c]),
+      ).status,
+    ).toBe('incorrect');
+    expect(
+      checkExpressionStep(
+        problem,
+        builders.add([c1, cn]),
+        builders.mul([builders.number('2'), c1]),
+      ).status,
+    ).toBe('incorrect');
+    expect(
+      checkExpressionStep(problem, builders.add([c1, c]), builders.add([c, c1]))
+        .status,
+    ).toBe('correct');
+  });
+
   it('falls back to the solver for expressions it cannot evaluate', () => {
     const problem: ExpressionProblem = { kind: 'expand' };
     const sqrtX = (): Semantic.types.Node =>
