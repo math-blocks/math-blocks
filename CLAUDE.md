@@ -36,6 +36,7 @@
   - Pure logic, like the reducer, parser, solver and typesetter, gets Vitest unit tests next to the code.
   - Components get React Testing Library tests in `packages/react/src/__tests__/`. That covers keyboard shortcuts, clicks, focus, the keypad, copying and pasting through `ClipboardEvent`, the selection model, and props and data attributes.
   - Layout gets SVG snapshot tests (`renderer.test.tsx`).
+  - Types, such as an API rejecting a bad argument at compile time, get TSTyche tests in `*.typetest.ts` files next to the code (`pnpm test:types`). Pair each `.not.toBeCallableWith()` with a `toBeCallableWith()` that changes only the bad part, so the test can't pass on an unrelated error. Don't use a bare `@ts-expect-error` as an assertion in a Vitest test.
 - Add an e2e test in `e2e/` only when the behaviour needs a real browser, which jsdom can't fake:
   - **Real layout and hit-testing:** measured bounding boxes, scrolling, a drag over glyphs at real coordinates, or `elementFromPoint`.
   - **Native text selection** across HTML and SVG: `caretPositionFromPoint`, the page's selection highlight, or `::selection` colours read from the browser.
