@@ -135,6 +135,27 @@ export const EXAMPLE_GROUPS: readonly ExampleGroup[] = [
         variable: 'x',
         note: 'partial',
       },
+      {
+        tex: 'y = (x^2 + 1)(3x − 2)',
+        label: 'y = (x² + 1)(3x − 2)',
+        action: 'Differentiate',
+        variable: 'x',
+        note: 'product rule',
+      },
+      {
+        tex: 'f(x) = \\frac{x}{x + 1}',
+        label: 'f(x) = x/(x + 1)',
+        action: 'Differentiate',
+        variable: 'x',
+        note: 'quotient rule',
+      },
+      {
+        tex: 'y = e^{x^2}',
+        label: 'y = e^(x²)',
+        action: 'Differentiate',
+        variable: 'x',
+        note: 'chain rule',
+      },
     ],
   },
   {
