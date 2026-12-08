@@ -251,11 +251,9 @@ const KNOWN_WRONG: ReadonlySet<string> = new Set([
   // variable, e.g. the -8 in `x*-8`.  Both results come out wrong.
   'collect-like-terms / eval-add',
   'collect-like-terms / add-neg-to-sub',
+  'collect-like-terms / sub-neg-to-add',
   // TODO(#1259): reduce-fraction drops the sign of a numeric numerator.
   'distribute-div / reduce-fraction',
-  // TODO(#1280): reduce-fraction flips the sign when a factor of the
-  // numerator is negative.
-  'reduce-fraction / divide-powers',
 ]);
 
 const code = (node: Node): string => `\`${printForFailure(node)}\``;

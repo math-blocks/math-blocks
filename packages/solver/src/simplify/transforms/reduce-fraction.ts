@@ -7,9 +7,16 @@ import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
 
+const unsign = (node: Semantic.types.Node): Semantic.types.Node =>
+  node.type === NodeType.Neg && !node.subtraction ? unsign(node.arg) : node;
+
+const unsignedFactors = (
+  node: Semantic.types.Node,
+): readonly Semantic.types.Node[] =>
+  Semantic.util.getFactors(unsign(node)).map(unsign);
+
 // TODO:
 // - powers
-// - negative factors
 export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
   if (node.type !== NodeType.Div) {
     return undefined;
@@ -25,14 +32,11 @@ export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
     return;
   }
 
-  let numFactors: readonly Semantic.types.Node[] =
-    node.args[0].type === NodeType.Neg
-      ? Semantic.util.getFactors(node.args[0].arg)
-      : Semantic.util.getFactors(node.args[0]);
-  let denFactors: readonly Semantic.types.Node[] =
-    node.args[1].type === NodeType.Neg
-      ? Semantic.util.getFactors(node.args[1].arg)
-      : Semantic.util.getFactors(node.args[1]);
+  // The signs of the factors are counted in `resultIsNegative`, so the
+  // factors themselves are compared without them, e.g. `(-a)(b)` and `ab`
+  // have the same factors.
+  let numFactors = unsignedFactors(node.args[0]);
+  let denFactors = unsignedFactors(node.args[1]);
 
   const resultIsNegative =
     isNegative(node.args[0]) !== isNegative(node.args[1]);

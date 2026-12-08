@@ -95,12 +95,7 @@ const problems = (
  * Inputs whose problems are known.  Remove a case once its bug is fixed:
  * the test fails if a listed case passes.
  */
-const KNOWN: ReadonlySet<string> = new Set([
-  // TODO(#1251): reduce-fraction flips the sign of a fraction repeatedly.
-  'randomExpression(136)',
-  'randomExpression(379)',
-  'randomExpression(758)',
-]);
+const KNOWN: ReadonlySet<string> = new Set([]);
 
 /**
  * Errors `simplify` is known to throw.  A case that throws one of these is

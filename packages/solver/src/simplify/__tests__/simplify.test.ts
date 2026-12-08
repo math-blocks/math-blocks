@@ -133,7 +133,6 @@ describe('simplify', () => {
       expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "2x--3x",
-          "2x--3x - simplify-multiplication",
           "2x+3x - subtracting-negative-is-adding",
           "5x - collect-like-terms",
         ]
@@ -937,14 +936,12 @@ describe('simplify', () => {
 
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
-        StepKind.SimplifyMultiplication, // TODO: elide this step
         StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-ac"`);
 
       expect(printFullSubsteps(step)).toMatchInlineSnapshot(`
         [
-          "\\frac{-abc}{b}",
           "\\frac{-abc}{b}",
           "-ac",
         ]
@@ -1184,14 +1181,12 @@ describe('simplify', () => {
       expect(print(applySteps(ast, step.substeps))).toEqual('-1');
 
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
-        StepKind.SimplifyMultiplication, // TODO: elide this step
         StepKind.EvaluateMultiplication,
       ]);
 
       expect(printFullSubsteps(step)).toMatchInlineSnapshot(`
         [
           "-\\frac{1}{6}*6",
-          "-(\\frac{1}{6}*6)",
           "-1",
         ]
       `);
