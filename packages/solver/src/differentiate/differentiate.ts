@@ -32,9 +32,15 @@ export function differentiate(
 
   switch (node.type) {
     case 'Add': {
-      const termSteps = node.args
-        .map(recurse)
-        .filter((step) => step !== undefined);
+      const termSteps: DraftStep[] = [];
+      for (const term of node.args) {
+        const step = recurse(term);
+        // A term it can't differentiate would be left out of the sum.
+        if (!step) {
+          return;
+        }
+        termSteps.push(step);
+      }
       const after = builders.add(
         termSteps
           .map((step) => step.after)

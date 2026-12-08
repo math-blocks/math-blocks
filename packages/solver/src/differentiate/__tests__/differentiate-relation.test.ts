@@ -25,6 +25,8 @@ describe('getDefinition', () => {
     'f(x) = f + x',
     'f(x + 1) = x',
     'f(x) + 1 = 2x',
+    'ax = 6',
+    'x = 2y + 3',
     'y = x + z',
     'y = y^2 + x',
     'y = 5',
@@ -91,5 +93,8 @@ describe('differentiateRelation', () => {
     expect(differentiateRelation(parse('y = t^2'), x)).toBeUndefined();
     expect(differentiateRelation(parse('y = \\sqrt{x}'), x)).toBeUndefined();
     expect(differentiateRelation(parse('x^2 = 4'), x)).toBeUndefined();
+    expect(
+      differentiateRelation(parse('y = 3(x^2 + \\sqrt{x})'), x),
+    ).toBeUndefined();
   });
 });

@@ -23,7 +23,16 @@ export type Definition = {
 const isSingleLetter = (node: types.Node): node is types.Identifier =>
   node.type === 'Identifier' && node.name.length === 1 && !node.subscript;
 
-// `f(x)` as the editor parses it: `f` times `x`, or `f` times `(x)`.
+// Whether `inner` was written inside delimiters that `outer` isn't inside, by
+// the paths in their locations: the editor drops the parentheses in `f(x)`
+// when it parses it, but `x`'s location still points inside them.
+const isInsideDelimiters = (inner: types.Node, outer: types.Node): boolean =>
+  inner.loc != null &&
+  outer.loc != null &&
+  inner.loc.path.length > outer.loc.path.length;
+
+// `f(x)` as a `Function` node, or as the editor parses it: `f` times `x`, with
+// `x` written in parentheses. Without them, `ax` is a product, not `a(x)`.
 const getFunctionParts = (
   node: types.Node,
 ): [func: types.Identifier, arg: types.Identifier] | undefined => {
@@ -37,9 +46,17 @@ const getFunctionParts = (
   if (node.type !== 'Mul' || !node.implicit || node.args.length !== 2) {
     return undefined;
   }
-  const [func, rawArg] = node.args;
-  const arg = rawArg.type === 'Parens' ? rawArg.arg : rawArg;
-  return isSingleLetter(func) && isSingleLetter(arg) ? [func, arg] : undefined;
+  const [func, arg] = node.args;
+  if (arg.type === 'Parens') {
+    return isSingleLetter(func) && isSingleLetter(arg.arg)
+      ? [func, arg.arg]
+      : undefined;
+  }
+  return isSingleLetter(func) &&
+    isSingleLetter(arg) &&
+    isInsideDelimiters(arg, func)
+    ? [func, arg]
+    : undefined;
 };
 
 const getVariableNames = (node: types.Node): Set<string> => {
@@ -62,8 +79,8 @@ const getVariableNames = (node: types.Node): Set<string> => {
  * Only the whole equation says what `f(x)` means. The editor parses `f(x)`
  * as `f` times `x`, and that's right in some problems. Here `f(x)` is the
  * left side of a function definition, so it's read as one: a single letter
- * written right before a single-letter variable in parentheses, or before
- * the variable itself, with no `f` on the right side. Elsewhere, `f(x)` could
+ * written right before a single-letter variable in parentheses, with no `f`
+ * on the right side. `ax = 6` has no parentheses, so it stays a product. Elsewhere, `f(x)` could
  * be a function application, such as `f(3)` once `x` has a value, or a
  * product. Semantic's `Function` node stands for both a definition and an
  * application for now.
@@ -90,9 +107,10 @@ export const getDefinition = (node: types.Node): Definition | undefined => {
     };
   }
 
-  if (isSingleLetter(left)) {
+  // `x = 2y + 3` is more likely an equation to solve than a curve, and `e` is
+  // Euler's number when differentiating, as it is on the right side.
+  if (isSingleLetter(left) && left.name !== 'x' && left.name !== 'e') {
     const names = getVariableNames(right);
-    // `e` is Euler's number when differentiating.
     names.delete('e');
     if (names.size !== 1 || names.has(left.name)) {
       return undefined;

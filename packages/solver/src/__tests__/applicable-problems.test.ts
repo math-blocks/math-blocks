@@ -38,6 +38,8 @@ describe('getApplicableProblems', () => {
     ${'f(x)=2x+1'}        | ${'function'}                   | ${['f', 'x']} | ${['Differentiate x']}
     ${'y=x^2+3x'}         | ${'equation'}                   | ${['x', 'y']} | ${['Differentiate x']}
     ${'y=2x+3'}           | ${'linear equation'}            | ${['x', 'y']} | ${['Differentiate x', 'SolveLinearRelation x']}
+    ${'ax=6'}             | ${'equation'}                   | ${['a', 'x']} | ${[]}
+    ${'x=2y+3'}           | ${'linear equation'}            | ${['x', 'y']} | ${['SolveLinearRelation y']}
   `('$input', ({ input, kind, variables, problems }) => {
     expect(summarize(input)).toEqual({ kind, variables, problems });
   });
