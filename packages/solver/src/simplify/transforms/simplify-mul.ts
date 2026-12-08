@@ -30,6 +30,11 @@ const unsignedFactors = (
  * Moves the signs of a product's factors to the front and drops factors of
  * one, e.g. `(a)(b)(-c) -> -abc`, `(-a)(-b) -> ab` and `1x -> x`.
  *
+ * A negated factor that's itself a product is split into its factors, e.g.
+ * `(-2)(-0.5x) -> 2*0.5*x`, so that the other rules can multiply the numbers
+ * together. A nested product, `2(0.5x)`, is left alone by every rule. The
+ * split adds factors, which counts as a change even when no sign moves.
+ *
  * This rule should be tried before the other rules for products, so that
  * they don't have to handle as many cases.
  *
