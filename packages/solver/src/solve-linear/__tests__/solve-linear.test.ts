@@ -450,6 +450,37 @@ describe('solveLinear', () => {
     `);
   });
 
+  describe('decimal coefficients', () => {
+    test.each([
+      // The reciprocal of 0.5 is a whole number, so both sides are
+      // multiplied by it.
+      ['0.5x+1.25=3', 'x=3.5'],
+      ['1.5x=4.5', 'x=3'],
+      ['2.5x\\le1', 'x\\leq0.4'],
+      // Dividing by -1.9 gives a repeating decimal, so it's a fraction.
+      ['1.3x+7.8-3.2x=10', 'x=-\\frac{22}{19}'],
+      ['-1.9x=2.2', 'x=-\\frac{22}{19}'],
+      ['-2.5x>1', 'x\\lt-0.4'],
+    ])('%s -> %s', (input, expected) => {
+      const result = solveLinear(parseNumRel(input), builders.identifier('x'));
+      expect(result && print(result.after)).toEqual(expected);
+    });
+
+    it('divides by a decimal coefficient as it is written', () => {
+      const result = solveLinear(
+        parseNumRel('-1.9x=2.2'),
+        builders.identifier('x'),
+      )!;
+      expect(concreteSteps(result).map((step) => print(step.after)))
+        .toMatchInlineSnapshot(`
+          [
+            "\\frac{-1.9x}{-1.9}=\\frac{2.2}{-1.9}",
+            "x=-\\frac{22}{19}",
+          ]
+        `);
+    });
+  });
+
   it('(2+\\frac{y}{3})+2y=-1', () => {
     const before = parseNumRel('(2+\\frac{y}{3})+2y=-1');
     const ident = builders.identifier('y');

@@ -985,6 +985,33 @@ describe('simplify', () => {
     });
   });
 
+  describe('decimals', () => {
+    // A sum or product of decimals stays a decimal, as long as it ends.
+    test.each([
+      ['1.3b+7.8-3.2b', '-1.9b+7.8'],
+      ['1.3b-3.2b', '-1.9b'],
+      ['0.4+0.3', '0.7'],
+      ['0.5x+1.25x', '1.75x'],
+      ['1.5x+2.5x', '4x'],
+      ['0.1\\cdot0.2', '0.02'],
+      ['0.5(2x+0.4)', 'x+0.2'],
+      ['\\frac{1}{2.5}', '0.4'],
+      ['\\frac{x}{2.5}', '0.4x'],
+      ['\\frac{1}{-2.5}', '-0.4'],
+    ])('%s -> %s', (input, expected) => {
+      expect(print(simplify(parse(input)).after)).toEqual(expected);
+    });
+
+    // With a fraction among the inputs, the result is a fraction.
+    test.each([
+      ['\\frac{1}{3}+0.5', '\\frac{5}{6}'],
+      ['\\frac{1}{4}+0.5', '\\frac{3}{4}'],
+      ['\\frac{1}{3}x+0.5x', '\\frac{5x}{6}'],
+    ])('%s -> %s', (input, expected) => {
+      expect(print(simplify(parse(input)).after)).toEqual(expected);
+    });
+  });
+
   describe('evaluate division', () => {
     test('\\frac{4}{6} -> \\frac{2}{3}', () => {
       const ast = parse('\\frac{4}{6}');

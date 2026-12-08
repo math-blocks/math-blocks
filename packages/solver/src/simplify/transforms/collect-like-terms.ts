@@ -22,6 +22,8 @@ import {
   type NodeLink,
 } from '../../types';
 
+import { evalNumber as evalNode } from '../eval-number';
+
 import { addFractionsSteps } from './add-fractions';
 
 /**
@@ -673,21 +675,4 @@ const fancyGetFactors = (arg: types.Node): readonly types.Node[] => {
   }
 
   return factors;
-};
-
-/**
- * Returns either a number, fraction (div), or negative (neg) node.
- */
-const evalNode = (node: types.Node): types.Node => {
-  const value = util.evalNode(node);
-
-  const newValue =
-    value.d === 1
-      ? builders.number(value.n.toString())
-      : builders.div(
-          builders.number(value.n.toString()),
-          builders.number(value.d.toString()),
-        );
-
-  return value.s === -1 ? builders.neg(newValue) : newValue;
 };
