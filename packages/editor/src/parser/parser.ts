@@ -1255,8 +1255,14 @@ const readNames = (
       const args: Semantic.types.Node[] = [];
       let changed = false;
       for (let i = 0; i < current.args.length; i++) {
-        const func = current.args[i];
+        const arg = current.args[i];
         const next = current.args[i + 1];
+        // Children are read first, so a letter that's also in `constants` is
+        // already a constant here. A function wins when parentheses follow.
+        const func =
+          arg.type === 'E'
+            ? Semantic.builders.identifier('e', undefined, arg.loc)
+            : arg;
         if (
           func.type === Semantic.NodeType.Identifier &&
           !func.subscript &&
@@ -1275,7 +1281,7 @@ const readNames = (
           changed = true;
           i++;
         } else {
-          args.push(func);
+          args.push(arg);
         }
       }
       if (!changed) {
@@ -1324,7 +1330,9 @@ export type ParseOptions = {
   /**
    * The letters that stand for a constant instead of a variable. `'e'` makes
    * `e` Euler's number, an `E` node, as in `y = e^x`. Leave it out where `e`
-   * is a variable, as in factoring `e^2 - 4`. The default is none.
+   * is a variable, as in factoring `e^2 - 4`. The default is none. A letter
+   * in both lists is a function when parentheses follow it, as in `e(x)`,
+   * and a constant otherwise.
    */
   readonly constants?: readonly NamedConstant[];
 };
