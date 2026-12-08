@@ -111,6 +111,7 @@ test('every rule has a purpose', () => {
       "remove-pow-one": "simplify",
       "simplify-div-by-frac": "simplify",
       "simplify-mul": "simplify",
+      "sub-neg-to-add": "simplify",
     }
   `);
 });

@@ -130,6 +130,8 @@ export const describeStep = (
       return 'Simplify';
     case Solver.StepKind.AddingInverseIsSubtraction:
       return 'Write adding a negative as subtraction';
+    case Solver.StepKind.SubtractingNegativeIsAdding:
+      return 'Write subtracting a negative as adding';
     case Solver.StepKind.CollectLikeTerms:
       return 'Collect like terms';
     case Solver.StepKind.SubtractionIsAddingInverse:
