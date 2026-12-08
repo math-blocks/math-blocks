@@ -1,5 +1,7 @@
 import * as Semantic from '@math-blocks/semantic';
 
+import { toNumberNode, usesDecimals } from './eval-number';
+
 const { NodeType } = Semantic;
 
 // TODO: backport the change to @math-blocks/semantic
@@ -43,7 +45,7 @@ export const multiplyMonomials = (
     b.type === NodeType.Neg ? b.arg : b,
   );
 
-  const resultIsNeg = (a.type === NodeType.Neg) !== (b.type === NodeType.Neg);
+  let resultIsNeg = (a.type === NodeType.Neg) !== (b.type === NodeType.Neg);
   const withSign = (product: Semantic.types.Node): Semantic.types.Node =>
     resultIsNeg ? Semantic.builders.neg(product) : product;
 
@@ -52,13 +54,20 @@ export const multiplyMonomials = (
     Semantic.util.isRational(aFactors[0]) &&
     Semantic.util.isRational(bFactors[0])
   ) {
-    // TODO: make the number builder handle fractions or evalNode to
-    // everything for us.
-    const coeff = Semantic.builders.number(
-      Semantic.util
-        .evalNode(Semantic.builders.mul([aFactors[0], bFactors[0]]))
-        .toString(),
-    );
+    // Write the product of the coefficients as a fraction, or as a decimal
+    // when they're written as decimals, e.g. `2 * \frac{1}{3} -> \frac{2}{3}`
+    // and `0.5 * 3 -> 1.5`. Its sign goes with the sign of the result.
+    const product = Semantic.builders.mul([aFactors[0], bFactors[0]]);
+    const value = Semantic.util.evalNode(product);
+    if (value.s < 0) {
+      resultIsNeg = !resultIsNeg;
+    }
+    // `toNumberNode` writes whole numbers with `String`, which uses exponent
+    // notation for very large ones, so those keep `fraction.js`'s digits.
+    const coeff =
+      value.d === 1
+        ? Semantic.builders.number(value.abs().toString())
+        : toNumberNode(value.abs(), usesDecimals(product));
     after = withSign(
       Semantic.builders.mul(
         [coeff, ...aFactors.slice(1), ...bFactors.slice(1)],

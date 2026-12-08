@@ -35,7 +35,6 @@ const KNOWN_WRONG: ReadonlySet<string> = new Set([
   'randomEquation(87): SolveLinearRelation for x',
   'randomEquation(94): SolveLinearRelation for x',
   'randomEquation(100): SolveLinearRelation for x',
-  'randomEquation(144): SolveLinearRelation for x',
   'randomEquation(207): SolveLinearRelation for x',
   'randomEquation(231): SolveLinearRelation for x',
   'randomExpression(16): SimplifyExpression',
@@ -50,17 +49,6 @@ const KNOWN_WRONG: ReadonlySet<string> = new Set([
   'randomEquation(149): SolveLinearRelation for x',
   'randomExpression(231): SimplifyExpression',
   'randomExpression(282): SimplifyExpression',
-
-  // TODO(#1252): distributing a fraction writes a repeating decimal.
-  'randomEquation(56): SolveLinearRelation for x',
-  'randomEquation(119): SolveLinearRelation for x',
-  'randomExpression(2): SimplifyExpression',
-  'randomExpression(18): SimplifyExpression',
-  'randomExpression(114): SimplifyExpression',
-  'randomExpression(241): SimplifyExpression',
-  'randomExpression(242): SimplifyExpression',
-  'randomExpression(261): SimplifyExpression',
-  'randomExpression(300): SimplifyExpression',
 ]);
 
 /**

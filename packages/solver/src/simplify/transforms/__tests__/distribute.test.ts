@@ -39,6 +39,19 @@ const distribute = (node: Semantic.types.Node): DraftStep => {
 };
 
 describe('distribution', () => {
+  test.each`
+    input                       | output
+    ${'2(\\frac{1}{3} + x)'}    | ${'\\frac{2}{3}+2x'}
+    ${'(\\frac{1}{3} + x)(-5)'} | ${'-\\frac{5}{3}-5x'}
+    ${'0.5(3 + x)'}             | ${'1.5+0.5x'}
+  `('$input writes the product of its numbers exactly', ({ input, output }) => {
+    // Multiplying a fraction by a whole number used to give a repeating
+    // decimal, such as `0.(6)`, which can't be parsed.
+    const step = distribute(parse(input));
+
+    expect(print(step.after)).toEqual(output);
+  });
+
   test("a negation that can't be distributed gets no substep", () => {
     // `-x` comes before the term that's distributed. Distributing used to
     // record "negation is the same as multiplying by negative one" for it
