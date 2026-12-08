@@ -72,15 +72,6 @@ const unchangedSteps = (node: Semantic.types.Node): string[] => {
     .map((step) => `${step.kind}: ${print(step.before)}`);
 };
 
-const inputs = [
-  '-3.5x=2-2.5-4x',
-  '-2x+3=5',
-  '4-3x=-5x+1',
-  '2x-(-3)(x)=6',
-  '(6)(-5)+100',
-  '-2x+5x',
-];
-
 describe('negative coefficients', () => {
   test('the first step of -3.5x=2-2.5-4x changes how it is written', () => {
     const ast = parseWithNegativeCoefficients('-3.5x=2-2.5-4x');
@@ -91,13 +82,27 @@ describe('negative coefficients', () => {
     ).toMatchInlineSnapshot(`"evaluate-addition: 2-2.5-4x -> -0.5-4x"`);
   });
 
-  test.each(inputs)('no step of %s leaves it written the same', (input) => {
+  test.each([
+    '-3.5x=2-2.5-4x',
+    '-2x+3=5',
+    '4-3x=-5x+1',
+    '2x-(-3)(x)=6',
+    '(6)(-5)+100',
+    '-2x+5x',
+  ])('no step of %s leaves it written the same', (input) => {
     const ast = parseWithNegativeCoefficients(input);
     expect(solveProblem(problemFor(ast))).toBeDefined();
     expect(unchangedSteps(ast)).toEqual([]);
   });
 
-  test.each(inputs)(
+  test.each([
+    '-3.5x=2-2.5-4x',
+    '-2x+3=5',
+    '4-3x=-5x+1',
+    '2x-(-3)(x)=6',
+    '(6)(-5)+100',
+    '-2x+5x',
+  ])(
     'solving %s again after each step, printed and parsed, makes progress',
     (input) => {
       let current = parseWithNegativeCoefficients(input);
