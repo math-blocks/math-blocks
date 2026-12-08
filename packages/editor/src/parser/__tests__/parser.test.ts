@@ -1962,6 +1962,14 @@ describe('functions and constants', () => {
     });
 
     test('d/dx applies to the rest of the product without parentheses', () => {
+      expect(parse('[d|dx]x^2y', on)).toMatchInlineSnapshot(`
+        (Derivative
+          :arg (mul.imp
+            (Power :base x :exp 2)
+            y)
+          :bvar x
+          :degree 1)
+      `);
       expect(parse('[d|dx]x^2', on)).toMatchInlineSnapshot(`
         (Derivative
           :arg (Power :base x :exp 2)
@@ -1994,6 +2002,20 @@ describe('functions and constants', () => {
       expect(parse('[\u2202^2z|\u2202x\u2202y]', on)).toMatchInlineSnapshot(
         `(PartialDerivative :arg z :bvars (x y) :degrees (1 1))`,
       );
+    });
+
+    test('other fractions stay fractions', () => {
+      for (const input of [
+        '[1|x]',
+        '[x|dx]',
+        '[dy|x]',
+        '[dy|xd]',
+        '[dy|d2]',
+        '[d^ny|dx^n]',
+        '[d^2y|dxdt]',
+      ]) {
+        expect(parse(input, on).type).toBe(NodeType.Div);
+      }
     });
 
     test('orders that do not match are a fraction', () => {
