@@ -410,10 +410,12 @@ const withExplicitCoeff = (node: types.Node): types.Node => {
     return builders.mul([builders.div(coeff, den), ...others], true);
   }
   const factors = util.getFactors(node);
-  if (isNumber(factors[0])) {
+  const { numbers, others } = splitFactors(node);
+  // The coefficient is in front when every number comes before every other
+  // factor, e.g. `2 · 1/3 · x` but not `2 · x · 3`.
+  if (factors.slice(0, numbers.length).every(isNumber) && numbers.length > 0) {
     return node;
   }
-  const { numbers, others } = splitFactors(node);
   return builders.mul(
     [...(numbers.length === 0 ? [builders.number('1')] : numbers), ...others],
     true,

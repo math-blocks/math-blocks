@@ -670,6 +670,22 @@ describe('a coefficient written after the variable', () => {
     expect(print(step.after)).toMatchInlineSnapshot(`"7x"`);
   });
 
+  test('2 \\cdot x \\cdot 3 - x -> 5x', () => {
+    const ast = parse('2 \\cdot x \\cdot 3 - x');
+
+    const step = collectLikeTerms(ast);
+
+    expect(print(step.after)).toMatchInlineSnapshot(`"5x"`);
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+      [
+        "2*x*3-x",
+        "(2)(3)(x)-1x - write-coefficients",
+        "(2*3-1)x - factor-variable-part-of-like-terms",
+        "5x - compute-new-coefficients",
+      ]
+    `);
+  });
+
   test('a power of a number is left until it has been evaluated', () => {
     expect(
       applyRule(_collectLikeTerms, parse('x \\cdot 7^3 + x')),
