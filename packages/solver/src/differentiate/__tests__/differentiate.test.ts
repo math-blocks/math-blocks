@@ -1,5 +1,5 @@
 import { DraftStep } from '../../types';
-import { parse, print } from '../../test-util';
+import { parse, parseWith, print } from '../../test-util';
 
 import { differentiate } from '../differentiate';
 
@@ -82,7 +82,8 @@ describe('differentiate', () => {
       expect(printSteps(result)).toMatchInlineSnapshot(`
         [
           "3x^{2}",
-          "(3)(2x) - differentiate",
+          "(3)(2)(x) - differentiate",
+          "6x - simplify-expression",
         ]
       `);
     });
@@ -93,7 +94,8 @@ describe('differentiate', () => {
       expect(printSteps(result)).toMatchInlineSnapshot(`
         [
           "(x^{2})(3)",
-          "(3)(2x) - differentiate",
+          "(3)(2)(x) - differentiate",
+          "6x - simplify-expression",
         ]
       `);
     });
@@ -111,8 +113,17 @@ describe('differentiate', () => {
   });
 
   describe('exponential functions', () => {
+    test('a power with the variable in its exponent is not supported', () => {
+      expect(differentiate(parse('x^x'))).toBeUndefined();
+      expect(differentiate(parse('x^(2x)'))).toBeUndefined();
+    });
+
+    test('a variable named e is a constant base', () => {
+      expect(differentiate(parse('e^x'))).toBeUndefined();
+    });
+
     test('e^x', () => {
-      const node = parse('e^x');
+      const node = parseWith('e^x', { constants: ['e'] });
       const result = differentiate(node)!;
 
       expect(printSteps(result)).toMatchInlineSnapshot(`
@@ -125,7 +136,7 @@ describe('differentiate', () => {
     });
 
     test('e^(-x)', () => {
-      const node = parse('e^(-x)');
+      const node = parseWith('e^(-x)', { constants: ['e'] });
       const result = differentiate(node)!;
 
       expect(printSteps(result)).toMatchInlineSnapshot(`
@@ -138,7 +149,7 @@ describe('differentiate', () => {
     });
 
     test('e^(x^2)', () => {
-      const node = parse('e^(x^2)');
+      const node = parseWith('e^(x^2)', { constants: ['e'] });
       const result = differentiate(node)!;
 
       expect(printSteps(result)).toMatchInlineSnapshot(`
@@ -152,7 +163,7 @@ describe('differentiate', () => {
 
   describe('product rule', () => {
     test('xe^x', () => {
-      const node = parse('xe^x');
+      const node = parseWith('xe^x', { constants: ['e'] });
       const result = differentiate(node)!;
 
       expect(printSteps(result)).toMatchInlineSnapshot(`

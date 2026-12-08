@@ -1,5 +1,6 @@
 import { types, util } from '@math-blocks/semantic';
 
+import { differentiateRelation } from './differentiate/differentiate-relation';
 import { factor } from './factor/factor';
 import { simplify } from './simplify/simplify';
 import {
@@ -56,6 +57,17 @@ export function solveProblem(
 }
 
 const solve = (problem: Problem): Solution | void => {
+  if (problem.type === 'Differentiate') {
+    const step = differentiateRelation(problem.relation, problem.variable);
+    if (step) {
+      return {
+        steps: [finishStep(step)],
+        answer: step.after,
+      };
+    }
+    return;
+  }
+
   if (problem.type === 'FactorPolynomial') {
     if (problem.expression.type !== 'Add') {
       return;

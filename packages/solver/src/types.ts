@@ -95,6 +95,7 @@ export enum StepKind {
   ProductRule = 'product-rule',
   QuotientRule = 'quotient-rule',
   ChainRule = 'chain-rule',
+  SumRule = 'sum-rule',
 }
 
 /**
@@ -318,7 +319,8 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.PowerRule, TNode>
   | StepType<StepKind.ProductRule, TNode>
   | StepType<StepKind.QuotientRule, TNode>
-  | StepType<StepKind.ChainRule, TNode>;
+  | StepType<StepKind.ChainRule, TNode>
+  | StepType<StepKind.SumRule, TNode>;
 
 /**
  * Options for a solve: `simplify`, `solveLinear`, `solveQuadratic` or
@@ -377,7 +379,26 @@ type SolveSystemOfEquations = {
   readonly equations: Semantic.types.Sequence;
 };
 
+type Differentiate = {
+  readonly type: 'Differentiate';
+  /**
+   * The equation to differentiate: one that defines a function, such as
+   * `f(x) = x^2` with a `Function` node on the left (see `Editor.parse`'s
+   * `functions` option); an equation in two variables, such as `y = x^2` or
+   * `x = 2y + 3`; or one in three or more, solved for one of them, such as
+   * `z = x^2 y`, whose derivatives are partial.
+   */
+  readonly relation: Semantic.types.Eq;
+  /**
+   * The variable to differentiate with respect to. In an equation in two
+   * variables, the other one is the one that depends on it, and the equation
+   * is solved for that one first if it isn't already.
+   */
+  readonly variable: Semantic.types.Identifier;
+};
+
 export type Problem =
+  | Differentiate
   | FactorPolynomial
   | SimplifyExpression
   | SolveLinearRelation

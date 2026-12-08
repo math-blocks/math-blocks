@@ -7,6 +7,9 @@ export type Example = {
   readonly label: string;
   // What the solver does with it.
   readonly action: Solver.Problem['type'];
+  // The variable the action is for, when it could be for more than one, e.g.
+  // the variable to differentiate with respect to.
+  readonly variable?: string;
   // A word after the problem in the menu, where its group doesn't say what
   // the solver does with it.
   readonly note?: string;
@@ -72,6 +75,53 @@ export const EXAMPLE_GROUPS: readonly ExampleGroup[] = [
         tex: 'x^2 − x − 6 = 0',
         label: 'x² − x − 6 = 0',
         action: 'SolveQuadraticEquation',
+      },
+    ],
+  },
+  {
+    name: 'Derivatives',
+    examples: [
+      {
+        tex: 'f(x) = x^3 − 4x^2 + 5',
+        label: 'f(x) = x³ − 4x² + 5',
+        action: 'Differentiate',
+        variable: 'x',
+        note: 'function',
+      },
+      {
+        tex: 'g(x) = \\frac{1}{x} + 2x',
+        label: 'g(x) = 1/x + 2x',
+        action: 'Differentiate',
+        variable: 'x',
+        note: 'function',
+      },
+      {
+        tex: 'y = x^2 − 6x + 1',
+        label: 'y = x² − 6x + 1',
+        action: 'Differentiate',
+        variable: 'x',
+        note: 'graph',
+      },
+      {
+        tex: 'y = e^x + x^2',
+        label: 'y = eˣ + x²',
+        action: 'Differentiate',
+        variable: 'x',
+        note: 'graph',
+      },
+      {
+        tex: 'x = 2y + 3',
+        label: 'x = 2y + 3',
+        action: 'Differentiate',
+        variable: 'x',
+        note: 'with respect to x',
+      },
+      {
+        tex: 'z = x^2y + 3y',
+        label: 'z = x²y + 3y',
+        action: 'Differentiate',
+        variable: 'x',
+        note: 'partial',
       },
     ],
   },
