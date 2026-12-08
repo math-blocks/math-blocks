@@ -80,6 +80,13 @@ export type CheckExpressionStepResult =
       /** `next` is a valid step from `prev`. */
       readonly status: 'correct';
       readonly answer: AnswerStatus;
+      /**
+       * For an `'evaluate'` problem, the variables that have values but that
+       * `next` hasn't substituted yet, in alphabetical order, such as `['d']`
+       * for `5(1/5) + (1/5)d` when `c = 1/5` and `d = 15`. It's empty once
+       * every value is in. Other kinds of problem leave it out.
+       */
+      readonly unsubstituted?: readonly string[];
     }
   | {
       /** `next` isn't a valid step from `prev`. */
@@ -100,12 +107,36 @@ const DEFAULT_ANSWER_FORMS: Readonly<
 
 type Value = ReturnType<typeof Semantic.util.evalNode>;
 
+/**
+ * A key that tells variables apart, including by their subscript, so `c`,
+ * `c_1` and `c_n` are three different variables. Returns `undefined` for a
+ * subscript other than a number or a single letter, such as `c_{n+1}`.
+ */
+const variableKey = (n: Semantic.types.Identifier): string | undefined => {
+  const sub = n.subscript;
+  if (!sub) {
+    return n.name;
+  }
+  if (sub.type === NodeType.Number) {
+    return `${n.name}_${sub.value}`;
+  }
+  if (sub.type === NodeType.Identifier && !sub.subscript) {
+    return `${n.name}_${sub.name}`;
+  }
+  return undefined;
+};
+
+/**
+ * The keys of the variables in `node`, as `variableKey` gives them. A
+ * variable whose subscript has no key is listed by its name, so that the
+ * node still counts as having variables.
+ */
 const getVariableNames = (node: Node): Set<string> => {
   const names = new Set<string>();
   Semantic.util.traverse(node, {
     exit: (n) => {
       if (n.type === NodeType.Identifier) {
-        names.add(n.name);
+        names.add(variableKey(n) ?? n.name);
       }
     },
   });
@@ -121,10 +152,38 @@ const evalNumber = (node: Node): Value | undefined => {
   }
 };
 
-const substitute = (node: Node, values: ReadonlyMap<string, Node>): Node =>
+/**
+ * Whether `n` is a variable that has a value. A variable with a subscript,
+ * such as `a_1`, is a different variable from `a`, so it never has `a`'s
+ * value.
+ */
+const hasValue = (
+  n: Node,
+  values: Readonly<Record<string, Node>>,
+): n is Semantic.types.Identifier =>
+  n.type === NodeType.Identifier &&
+  !n.subscript &&
+  Object.hasOwn(values, n.name);
+
+/** The names of the variables in `node` that have values. */
+const getNamesWithValues = (
+  node: Node,
+  values: Readonly<Record<string, Node>>,
+): Set<string> => {
+  const names = new Set<string>();
   Semantic.util.traverse(node, {
-    exit: (n) =>
-      n.type === NodeType.Identifier ? values.get(n.name) : undefined,
+    exit: (n) => {
+      if (hasValue(n, values)) {
+        names.add(n.name);
+      }
+    },
+  });
+  return names;
+};
+
+const substitute = (node: Node, values: Readonly<Record<string, Node>>): Node =>
+  Semantic.util.traverse(node, {
+    exit: (n) => (hasValue(n, values) ? values[n.name] : undefined),
   });
 
 // Powers above this are left to the solver, to keep the numbers small.
@@ -203,7 +262,8 @@ const evalAt = (node: Node, point: ReadonlyMap<string, Rational>): Rational => {
     case NodeType.Number:
       return parseNumber(node.value);
     case NodeType.Identifier: {
-      const value = point.get(node.name);
+      const key = variableKey(node);
+      const value = key === undefined ? undefined : point.get(key);
       if (!value) {
         throw new Unsupported();
       }
@@ -370,23 +430,24 @@ const toMonomial = (node: Node): Monomial | undefined => {
       numbers.push(factor);
       continue;
     }
-    let name: string;
+    let name: string | undefined;
     let exp = 1;
     if (factor.type === NodeType.Identifier) {
-      name = factor.name;
+      name = variableKey(factor);
     } else if (
       factor.type === NodeType.Power &&
       factor.base.type === NodeType.Identifier &&
       factor.exp.type === NodeType.Number &&
       /^[0-9]+$/.test(factor.exp.value)
     ) {
-      name = factor.base.name;
+      name = variableKey(factor.base);
       exp = Number(factor.exp.value);
       if (exp < 2) {
         // `x^1` and `x^0` need simplifying.
         simplified = false;
       }
-    } else {
+    }
+    if (name === undefined) {
       return undefined;
     }
     if (powers.has(name)) {
@@ -591,27 +652,29 @@ export const checkExpressionStep = (
   next: Node,
 ): CheckExpressionStepResult => {
   let expected = prev;
+  let unsubstituted: string[] | undefined;
   if (problem.kind === 'evaluate') {
-    const nextVars = getVariableNames(next);
-    const putIn = new Map<string, Node>();
-    for (const name of getVariableNames(prev)) {
-      const value = problem.values[name];
-      if (value && !nextVars.has(name)) {
-        putIn.set(name, value);
+    const { values } = problem;
+    const nextNames = getNamesWithValues(next, values);
+    const putIn: Record<string, Node> = {};
+    for (const name of getNamesWithValues(prev, values)) {
+      if (!nextNames.has(name)) {
+        putIn[name] = values[name];
       }
     }
     expected = substitute(prev, putIn);
+    unsubstituted = [...nextNames].sort();
   }
 
   const comparison = compareExpressions(expected, next);
   if (comparison !== 'equivalent') {
     return comparison;
   }
-  return {
-    status: 'correct',
-    answer: getAnswerStatus(
-      next,
-      problem.answerForms ?? DEFAULT_ANSWER_FORMS[problem.kind],
-    ),
-  };
+  const answer = getAnswerStatus(
+    next,
+    problem.answerForms ?? DEFAULT_ANSWER_FORMS[problem.kind],
+  );
+  return unsubstituted
+    ? { status: 'correct', answer, unsubstituted }
+    : { status: 'correct', answer };
 };
