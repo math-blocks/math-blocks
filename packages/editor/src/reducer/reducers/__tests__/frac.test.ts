@@ -3,6 +3,7 @@ import * as b from '../../../char/builders';
 import { toEqualEditorNode } from '../../../test-util';
 import { getReducer } from '../../reducer';
 import * as SelectionUtils from '../../selection-utils';
+import { textToActions } from '../../text-to-actions';
 
 import type { CharNode } from '../../../char/types';
 import type { Action, State } from '../../types';
@@ -356,6 +357,49 @@ describe('frac', () => {
 
       expect(newState.row).toEqualEditorNode(
         b.row([b.frac([b.char('x'), b.subsup(undefined, [b.char('2')])], [])]),
+      );
+    });
+  });
+
+  describe('after an explicit product', () => {
+    // Types `text` with the cursor ending up after it, then presses `/`. `*`
+    // types a middle dot (U+00B7); \cdot and \times insert U+22C5 and U+00D7.
+    const typeThenSlash = (text: string): State =>
+      [...textToActions(text), { type: 'Fraction' } as const].reduce(reducer, {
+        row: b.row([]),
+        selection: SelectionUtils.makeSelection([], 0),
+        selecting: false,
+      });
+
+    it.each([
+      ['1*5', [b.char('1'), b.char('\u00B7')], [b.char('5')]],
+      ['2*3x', [b.char('2'), b.char('\u00B7')], [b.char('3'), b.char('x')]],
+      [
+        'a+b*c',
+        [b.char('a'), b.char('+'), b.char('b'), b.char('\u00B7')],
+        [b.char('c')],
+      ],
+      ['1\u22C55', [b.char('1'), b.char('\u22C5')], [b.char('5')]],
+      ['1\u00D75', [b.char('1'), b.char('\u00D7')], [b.char('5')]],
+    ])(
+      'should stop at the last multiplication sign in %s',
+      (text, before, numerator) => {
+        const newState = typeThenSlash(text);
+
+        expect(newState.row).toEqualEditorNode(
+          b.row([...before, b.frac(numerator, [])]),
+        );
+        expect(newState.selection).toEqual(
+          SelectionUtils.makeSelection([before.length, 1], 0),
+        );
+      },
+    );
+
+    it('should still take an implicit product whole', () => {
+      const newState = typeThenSlash('2x');
+
+      expect(newState.row).toEqualEditorNode(
+        b.row([b.frac([b.char('2'), b.char('x')], [])]),
       );
     });
   });

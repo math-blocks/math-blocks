@@ -279,6 +279,7 @@ export const isOperator = (atom: types.CharAtom): boolean => {
     '\u00B1', // \pm
     '\u2213', // \mp
     '\u00D7', // \times
+    '\u00B7', // · middle dot, which `*` types
     '\u22C5', // \cdot
     '\u00F7', // \div
     '=',
