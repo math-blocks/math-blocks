@@ -32,6 +32,7 @@
   --link-a: #b4530a;
   --link-b: #7a3fb0;
   --link-c: #0f6e67;
+  --link-d: #2458b8;
 
   color-scheme: light;
 }
@@ -72,6 +73,7 @@
   --link-a: #f2a35e;
   --link-b: #c9a2f2;
   --link-c: #5cc8bc;
+  --link-d: #7fb0f5;
 
   color-scheme: dark;
 }

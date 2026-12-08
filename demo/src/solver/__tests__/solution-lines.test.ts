@@ -232,6 +232,41 @@ describe('buildSolution', () => {
     }
   });
 
+  test('differentiating each term gives the d/dx’s a colour of their own', () => {
+    const given = Editor.parse(Tex.parse('f(x) = x^3 − 4x^2 + 5'), {
+      functions: ['f'],
+    }) as Semantic.types.Eq;
+    const result = solve({
+      type: 'Differentiate',
+      relation: given,
+      variable: Semantic.builders.identifier('x'),
+    });
+    const find = (views: readonly StepView[]): StepView | undefined =>
+      views
+        .flatMap((view) => [view, ...view.substeps])
+        .find((view) => view.step.kind === Solver.StepKind.SumRule);
+    const view = find(buildSolution(given, result.steps).steps);
+    if (!view) {
+      throw new Error('no sum rule step');
+    }
+    const { before, after } = view.step;
+    const colour = (node: Semantic.types.Node): string | undefined =>
+      view.colours.get(node.id);
+    const terms = Semantic.util
+      .getTerms(after)
+      .map((term) => (term.type === 'Neg' ? term.arg : term));
+
+    // The d/dx before and each term's d/dx share a colour, which no term has.
+    expect(colour(before)).toEqual('var(--link-d)');
+    expect(terms.map(colour)).toEqual(terms.map(() => 'var(--link-d)'));
+    // Each term keeps its own colour inside its d/dx.
+    const inner = terms.map((term) =>
+      colour((term as Semantic.types.Diff).arg),
+    );
+    expect(new Set(inner).size).toEqual(3);
+    expect(inner).not.toContain('var(--link-d)');
+  });
+
   test('skips steps whose line prints the same before and after', () => {
     const given = parse('3x − y = 6, x + 2y = −1');
     const result = solve({
