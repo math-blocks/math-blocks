@@ -5,6 +5,7 @@ import * as types from '../../char/types';
 import * as Util from '../../char/util';
 import { toEqualEditorNode } from '../../test-util';
 
+import { parse } from '../../parser/parser';
 import { print } from '../printer';
 
 const { NodeType } = Semantic;
@@ -783,5 +784,189 @@ describe('print', () => {
         }
       `);
     });
+  });
+});
+
+describe('print an ellipsis', () => {
+  const b = Semantic.builders;
+  const values = (row: types.CharRow): string[] =>
+    row.children.map((node) => (node.type === 'char' ? node.value : node.type));
+
+  test('in a product, as centred dots', () => {
+    const product = b.mul(
+      [b.identifier('a'), b.ellipsis(), b.identifier('z')],
+      true,
+    );
+    expect(values(print(product))).toEqual(['a', '⋯', 'z']);
+  });
+
+  test('in a sum, as centred dots', () => {
+    expect(values(print(b.add([b.number('1'), b.ellipsis()])))).toEqual([
+      '1',
+      '+',
+      '⋯',
+    ]);
+  });
+
+  test('after a minus sign in a sum, as centred dots', () => {
+    const sum = b.add([b.number('1'), b.neg(b.ellipsis(), true)]);
+    expect(values(print(sum))).toEqual(['1', '\u2212', '⋯']);
+  });
+
+  test('negated in a list, as low dots', () => {
+    const list = b.sequence([b.number('1'), b.neg(b.ellipsis())]);
+    expect(values(print(list))).toContain('…');
+  });
+
+  test('in a list, as low dots', () => {
+    const list = b.sequence([b.number('1'), b.ellipsis(), b.identifier('n')]);
+    expect(values(print(list))).toContain('…');
+  });
+
+  test('on its own, as low dots', () => {
+    expect(values(print(b.ellipsis()))).toEqual(['…']);
+  });
+});
+
+describe('print derivatives', () => {
+  const b = Semantic.builders;
+  const x = b.identifier('x');
+  const one = b.number('1');
+  // The chars as text, with a fraction, delimiters or a superscript as its
+  // type and its rows.
+  const text = (node: types.CharNode | null): string => {
+    if (!node) {
+      return '';
+    }
+    switch (node.type) {
+      case 'char':
+        return node.value;
+      case 'row':
+        return node.children.map(text).join('');
+      case 'frac':
+      case 'delimited':
+      case 'subsup':
+        return `${node.type}[${node.children.map(text).join('][')}]`;
+      default:
+        return node.type;
+    }
+  };
+  const f = (...args: Semantic.types.Node[]): Semantic.types.Function =>
+    b.function(b.identifier('f'), args);
+
+  test("a function's derivative, with primes", () => {
+    expect(text(print(b.diff(f(x), x, one)))).toBe('f′delimited[x]');
+    expect(text(print(b.diff(f(x), x, b.number('2'))))).toBe('f′′delimited[x]');
+  });
+
+  test("a function's derivative with respect to another variable, as a fraction", () => {
+    const y = b.identifier('y');
+    expect(text(print(b.diff(f(x), y, one)))).toBe('frac[df][dy]');
+    expect(text(print(b.diff(f(x, y), x, one)))).toBe('frac[df][dx]');
+  });
+
+  test("a variable's derivative, as a fraction", () => {
+    expect(text(print(b.diff(b.identifier('y'), x, one)))).toBe('frac[dy][dx]');
+    expect(text(print(b.diff(b.identifier('y'), x, b.number('2'))))).toBe(
+      'frac[dsubsup[][2]y][dxsubsup[][2]]',
+    );
+  });
+
+  test("an expression's derivative, with the expression in parentheses", () => {
+    const sum = b.add([x, one]);
+    expect(text(print(b.diff(sum, x, one)))).toBe('frac[d][dx]delimited[x+1]');
+  });
+
+  test('a partial derivative, as a fraction', () => {
+    const z = b.identifier('z');
+    expect(text(print(b.partialdiff(z, [x], [one])))).toBe('frac[∂z][∂x]');
+    expect(
+      text(print(b.partialdiff(f(x, b.identifier('y')), [x], [one]))),
+    ).toBe('frac[∂f][∂x]');
+    expect(text(print(b.partialdiff(b.add([x, z]), [x], [one])))).toBe(
+      'frac[∂][∂x]delimited[x+z]',
+    );
+  });
+
+  // A node without its ids and locations, which differ between a node and
+  // its parsed copy.
+  const withoutIds = (node: Semantic.types.Node): unknown =>
+    JSON.parse(
+      JSON.stringify(node, (key, value: unknown) =>
+        key === 'id' || key === 'loc' ? undefined : value,
+      ),
+    );
+
+  test('Leibniz forms parse back with derivatives on', () => {
+    const y = b.identifier('y');
+    const z = b.identifier('z');
+    const two = b.number('2');
+    const nodes = [
+      b.diff(y, x, one),
+      b.diff(y, x, two),
+      b.diff(b.add([b.pow(x, two), one]), x, one),
+      b.partialdiff(z, [x], [one]),
+      b.partialdiff(z, [x, y], [one, one]),
+      b.partialdiff(b.mul([b.pow(x, two), y], true), [x], [one]),
+    ];
+    for (const node of nodes) {
+      const row = print(node);
+      if (row.type !== 'row') {
+        throw new Error('expected a row');
+      }
+      expect(withoutIds(parse(row, { derivatives: true }))).toEqual(
+        withoutIds(node),
+      );
+    }
+  });
+
+  test('a subtracted derivative, without more parentheses', () => {
+    const square = b.pow(x, b.number('2'));
+    const sum = b.add([
+      b.diff(square, x, one),
+      b.neg(b.diff(one, x, one), true),
+    ]);
+    expect(text(print(sum))).toBe(
+      'frac[d][dx]delimited[xsubsup[][2]]−frac[d][dx]delimited[1]',
+    );
+  });
+});
+
+describe('print functions and constants', () => {
+  const b = Semantic.builders;
+  const x = b.identifier('x');
+  const values = (row: types.CharRow): string[] =>
+    row.children.map((node) =>
+      node.type === 'char'
+        ? node.value
+        : node.type === 'delimited'
+          ? `(${node.children[0].children
+              .map((child) =>
+                child.type === 'char' ? child.value : child.type,
+              )
+              .join('')})`
+          : node.type,
+    );
+
+  test('a function application', () => {
+    expect(values(print(b.function(b.identifier('f'), [x])))).toEqual([
+      'f',
+      '(x)',
+    ]);
+    expect(
+      values(print(b.function(b.identifier('f'), [x, b.identifier('y')]))),
+    ).toEqual(['f', '(x,y)']);
+  });
+
+  test("Euler's number", () => {
+    expect(values(print(b.pow(b.e(), x)))).toEqual(['e', 'subsup']);
+  });
+
+  test('a negated function, without more parentheses', () => {
+    expect(values(print(b.neg(b.function(b.identifier('f'), [x]))))).toEqual([
+      '−',
+      'f',
+      '(x)',
+    ]);
   });
 });

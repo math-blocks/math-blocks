@@ -16,7 +16,6 @@ export const quotientRule = (
 
     return {
       kind: StepKind.Differentiate,
-      message: 'differentiate',
       before: node,
       after: builders.div(step.after, den),
       substeps: [step],
@@ -40,7 +39,6 @@ export const quotientRule = (
 
   return {
     kind: StepKind.QuotientRule,
-    message: 'quotient rule',
     before: node,
     after: after,
     substeps: [numStep, denStep],

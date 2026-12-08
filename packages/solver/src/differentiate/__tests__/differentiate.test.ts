@@ -1,12 +1,12 @@
 import { DraftStep } from '../../types';
-import { parse, print } from '../../test-util';
+import { parse, parseWith, print } from '../../test-util';
 
 import { differentiate } from '../differentiate';
 
 const printSteps = (result: DraftStep): string[] => {
   return [
     print(result.before),
-    ...result.substeps.map((step) => `${print(step.after)} - ${step.message}`),
+    ...result.substeps.map((step) => `${print(step.after)} - ${step.kind}`),
   ];
 };
 
@@ -18,8 +18,8 @@ describe('differentiate', () => {
       expect(printSteps(result)).toMatchInlineSnapshot(`
         [
           "x^{3}",
-          "3x^{3-1} - power rule",
-          "3x^{2} - simplify expression",
+          "3x^{3-1} - power-rule",
+          "3x^{2} - simplify-expression",
         ]
       `);
     });
@@ -30,7 +30,7 @@ describe('differentiate', () => {
       expect(printSteps(result)).toMatchInlineSnapshot(`
         [
           "x^{n}",
-          "nx^{n-1} - power rule",
+          "nx^{n-1} - power-rule",
         ]
       `);
     });
@@ -59,8 +59,8 @@ describe('differentiate', () => {
       expect(printSteps(result)).toMatchInlineSnapshot(`
         [
           "x^{-1}",
-          "-1x^{-1-1} - power rule",
-          "-x^{-2} - simplify expression",
+          "-1x^{-1-1} - power-rule",
+          "-x^{-2} - simplify-expression",
         ]
       `);
     });
@@ -82,7 +82,8 @@ describe('differentiate', () => {
       expect(printSteps(result)).toMatchInlineSnapshot(`
         [
           "3x^{2}",
-          "(3)(2x) - differentiate",
+          "(3)(2)(x) - differentiate",
+          "6x - simplify-expression",
         ]
       `);
     });
@@ -93,7 +94,8 @@ describe('differentiate', () => {
       expect(printSteps(result)).toMatchInlineSnapshot(`
         [
           "(x^{2})(3)",
-          "(3)(2x) - differentiate",
+          "(3)(2)(x) - differentiate",
+          "6x - simplify-expression",
         ]
       `);
     });
@@ -111,40 +113,49 @@ describe('differentiate', () => {
   });
 
   describe('exponential functions', () => {
+    test('a power with the variable in its exponent is not supported', () => {
+      expect(differentiate(parse('x^x'))).toBeUndefined();
+      expect(differentiate(parse('x^(2x)'))).toBeUndefined();
+    });
+
+    test('a variable named e is a constant base', () => {
+      expect(differentiate(parse('e^x'))).toBeUndefined();
+    });
+
     test('e^x', () => {
-      const node = parse('e^x');
+      const node = parseWith('e^x', { constants: ['e'] });
       const result = differentiate(node)!;
 
       expect(printSteps(result)).toMatchInlineSnapshot(`
         [
           "e^{x}",
-          "1e^{x} - chain rule",
-          "e^{x} - simplify expression",
+          "1e^{x} - chain-rule",
+          "e^{x} - simplify-expression",
         ]
       `);
     });
 
     test('e^(-x)', () => {
-      const node = parse('e^(-x)');
+      const node = parseWith('e^(-x)', { constants: ['e'] });
       const result = differentiate(node)!;
 
       expect(printSteps(result)).toMatchInlineSnapshot(`
         [
           "e^{-x}",
-          "-1e^{-x} - chain rule",
-          "-e^{-x} - simplify expression",
+          "-1e^{-x} - chain-rule",
+          "-e^{-x} - simplify-expression",
         ]
       `);
     });
 
     test('e^(x^2)', () => {
-      const node = parse('e^(x^2)');
+      const node = parseWith('e^(x^2)', { constants: ['e'] });
       const result = differentiate(node)!;
 
       expect(printSteps(result)).toMatchInlineSnapshot(`
         [
           "e^{x^{2}}",
-          "(2x)(e^{x^{2}}) - chain rule",
+          "(2x)(e^{x^{2}}) - chain-rule",
         ]
       `);
     });
@@ -152,13 +163,13 @@ describe('differentiate', () => {
 
   describe('product rule', () => {
     test('xe^x', () => {
-      const node = parse('xe^x');
+      const node = parseWith('xe^x', { constants: ['e'] });
       const result = differentiate(node)!;
 
       expect(printSteps(result)).toMatchInlineSnapshot(`
         [
           "xe^{x}",
-          "e^{x}+xe^{x} - product rule",
+          "e^{x}+xe^{x} - product-rule",
         ]
       `);
     });
@@ -172,8 +183,8 @@ describe('differentiate', () => {
       expect(printSteps(result)).toMatchInlineSnapshot(`
         [
           "\\frac{x}{1+x}",
-          "\\frac{1(1+x)-(x)(1)}{(1+x)^{2}} - quotient rule",
-          "\\frac{1}{(1+x)^{2}} - simplify expression",
+          "\\frac{1(1+x)-(x)(1)}{(1+x)^{2}} - quotient-rule",
+          "\\frac{1}{(1+x)^{2}} - simplify-expression",
         ]
       `);
     });
@@ -186,7 +197,7 @@ describe('differentiate', () => {
         [
           "\\frac{1+x}{1}",
           "\\frac{1}{1} - differentiate",
-          "1 - simplify expression",
+          "1 - simplify-expression",
         ]
       `);
     });

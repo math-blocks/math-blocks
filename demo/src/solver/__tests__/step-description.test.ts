@@ -14,7 +14,7 @@ const evaluateAdditionTexts = (tex: string): unknown[] => {
     type: 'SimplifyExpression',
     expression: parse(tex),
   });
-  if (!result) {
+  if (!result || Solver.isGaveUp(result)) {
     throw new Error('no solution');
   }
   const walk = (steps: readonly Solver.Step[]): Solver.Step[] =>

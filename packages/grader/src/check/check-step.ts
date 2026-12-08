@@ -27,10 +27,35 @@ export type CheckStepResult =
       readonly prevAnswer: Semantic.types.Node;
       readonly nextAnswer: Semantic.types.Node;
     }
-  | {
+  | ({
       /** The solver couldn't solve one of the steps, so we can't tell. */
       readonly status: 'unknown';
-      readonly reason: string;
+    } & UnsolvedReason);
+
+/**
+ * Why `checkStep` couldn't tell whether a step is valid. These are codes for
+ * the app to word (and translate) itself, not text to show.
+ */
+export type UnsolvedReason =
+  | {
+      /**
+       * The solver ran out of its budget. `limit` says which one, but a
+       * student can't act on it, so an app will usually show one message
+       * for all of them, such as "This is too complicated to check".
+       */
+      readonly reason: 'gave-up';
+      readonly limit: Solver.GaveUpReason;
+    }
+  | {
+      /**
+       * - 'not-one-variable': a step is an equation or inequality, but the
+       *   two steps don't share exactly one variable, such as `x + y = 5`,
+       *   or `x + 1 = 3` followed by `y + 1 = 3`.
+       * - 'unsolved-relation': the solver can't solve the equation or
+       *   inequality, such as a cubic, a quadratic inequality, or one with
+       *   the variable in an exponent or a denominator.
+       */
+      readonly reason: 'not-one-variable' | 'unsolved-relation';
     };
 
 type Solved =
@@ -38,7 +63,7 @@ type Solved =
       readonly kind: 'expression' | 'relation';
       readonly answer: Semantic.types.Node;
     }
-  | { readonly kind: 'unsolved'; readonly reason: string };
+  | ({ readonly kind: 'unsolved' } & UnsolvedReason);
 
 const RELATION_TYPES: readonly string[] = [
   NodeType.Equals,
@@ -286,7 +311,7 @@ const polynomialDegree = (
 const solveRelation = (
   relation: Semantic.types.NumericRelation,
   variable: Semantic.types.Identifier,
-): Semantic.types.Node | undefined => {
+): Semantic.types.Node | Solver.GaveUp | undefined => {
   if (relation.args.length !== 2) {
     // Chained relations such as `1 < x < 3` aren't supported.
     return undefined;
@@ -304,6 +329,9 @@ const solveRelation = (
     type: 'SimplifyExpression',
     expression: difference,
   });
+  if (Solver.isGaveUp(simplified)) {
+    return simplified;
+  }
   const leftSide = simplified ? simplified.answer : difference;
   const degree = polynomialDegree(leftSide, variable);
 
@@ -318,6 +346,9 @@ const solveRelation = (
       relation: Semantic.builders.eq([leftSide, Semantic.builders.number('0')]),
       variable,
     });
+    if (Solver.isGaveUp(quadratic)) {
+      return quadratic;
+    }
     // Check the answer, since the solver can return a step that doesn't
     // isolate the variable.
     return quadratic && isSolvedFor(quadratic.answer, variable)
@@ -337,6 +368,9 @@ const solveRelation = (
     relation,
     variable,
   });
+  if (Solver.isGaveUp(linear)) {
+    return linear;
+  }
   // As above, check that the variable is isolated rather than trusting the
   // solver's answer.
   return linear && isSolvedFor(linear.answer, variable)
@@ -350,15 +384,15 @@ const solve = (
 ): Solved => {
   if (isNumericRelation(node)) {
     if (!variable) {
-      return {
-        kind: 'unsolved',
-        reason: 'relations must contain exactly one variable',
-      };
+      return { kind: 'unsolved', reason: 'not-one-variable' };
     }
     const answer = solveRelation(node, variable);
+    if (Solver.isGaveUp(answer)) {
+      return { kind: 'unsolved', reason: 'gave-up', limit: answer.reason };
+    }
     return answer
       ? { kind: 'relation', answer }
-      : { kind: 'unsolved', reason: "the solver couldn't solve the relation" };
+      : { kind: 'unsolved', reason: 'unsolved-relation' };
   }
 
   // `simplify` returns nothing when there's nothing left to simplify, in
@@ -367,6 +401,9 @@ const solve = (
     type: 'SimplifyExpression',
     expression: node,
   });
+  if (Solver.isGaveUp(solution)) {
+    return { kind: 'unsolved', reason: 'gave-up', limit: solution.reason };
+  }
   return { kind: 'expression', answer: solution ? solution.answer : node };
 };
 
@@ -565,11 +602,13 @@ export const checkStep = (
 
   const prevSolved = solve(prev, variable);
   if (prevSolved.kind === 'unsolved') {
-    return { status: 'unknown', reason: prevSolved.reason };
+    const { kind: _, ...reason } = prevSolved;
+    return { status: 'unknown', ...reason };
   }
   const nextSolved = solve(next, variable);
   if (nextSolved.kind === 'unsolved') {
-    return { status: 'unknown', reason: nextSolved.reason };
+    const { kind: _, ...reason } = nextSolved;
+    return { status: 'unknown', ...reason };
   }
 
   // If either answer isn't numeric, compare how they're written instead.

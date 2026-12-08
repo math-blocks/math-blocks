@@ -9,10 +9,13 @@ import {
   labelText,
   uniqueActions,
 } from '../problem-state';
+import { DEFAULT_SETTINGS, toParseOptions } from '../parse-options';
 import type { ProblemState } from '../problem-state';
 
 const stateOf = (tex: string): ProblemState =>
-  getProblemState(Editor.parse(Tex.parse(tex)));
+  getProblemState(
+    Editor.parse(Tex.parse(tex), toParseOptions(DEFAULT_SETTINGS)),
+  );
 
 // The description and the buttons' labels as text, main action first.
 const summarize = (
@@ -61,6 +64,35 @@ describe('getProblemState', () => {
     expect(summarize('x^2 + 5x + 6 = 0')).toEqual({
       description: 'A quadratic equation in x',
       actions: ['Solve for x'],
+    });
+  });
+
+  test('a function definition can be differentiated with respect to each variable', () => {
+    expect(summarize('f(x) = x^3 − 4x^2 + 5')).toEqual({
+      description: 'A function of x',
+      actions: ['Differentiate with respect to x'],
+    });
+    expect(summarize('f(x, y) = x^2y')).toEqual({
+      description: 'A function of x and y',
+      actions: [
+        'Differentiate with respect to x',
+        'Differentiate with respect to y',
+      ],
+    });
+  });
+
+  test('the equation of a graph can be differentiated', () => {
+    expect(summarize('y = x^2 − 6x + 1')).toEqual({
+      description: 'An equation in x and y',
+      actions: ['Differentiate with respect to x'],
+    });
+    expect(summarize('x = 2y + 3')).toEqual({
+      description: 'A linear equation in x and y',
+      actions: [
+        'Solve for y',
+        'Differentiate with respect to x',
+        'Differentiate with respect to y',
+      ],
     });
   });
 

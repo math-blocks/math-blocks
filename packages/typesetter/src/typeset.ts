@@ -13,7 +13,11 @@ import { typesetLimits } from './typesetters/limits';
 import { typesetRoot } from './typesetters/root';
 import { typesetSubsup } from './typesetters/subsup';
 import { typesetTable } from './typesetters/table';
-import { typesetAtom } from './typesetters/atom';
+import {
+  typesetAtom,
+  typesetOperatorName,
+  typesetSpace,
+} from './typesetters/atom';
 
 import type { Path } from '@math-blocks/editor';
 import type { Context, HBox, Dim, Node } from './types';
@@ -223,13 +227,54 @@ const typesetNode = (
       const typesetChild = getTypesetChildFromNodes(node.children, path);
       return typesetTable(typesetChild, node, context);
     }
+    case 'operatorName': {
+      return typesetOperatorName(node, context);
+    }
     case 'char': {
-      return typesetAtom(node, context);
+      // Trees made before operator names existed store a function name, such
+      // as "sin", as one char.
+      if ([...node.value].length > 1) {
+        return typesetOperatorName(node, context);
+      }
+      return Editor.spacing.isSpace(node.value)
+        ? typesetSpace(node, context)
+        : typesetAtom(node, context);
     }
     default:
       throw new UnreachableCaseError(node);
   }
 };
+
+// Whether the node is an operator name, such as sin. Trees made before
+// operator names existed store one as a char with several letters.
+const isOperatorName = (node: Editor.types.CharNode | undefined): boolean =>
+  node?.type === 'operatorName' ||
+  (node?.type === 'char' && [...node.value].length > 1);
+
+const OPENING_CHARS = ['(', '[', '{', '⟨', '|'];
+const CLOSING_CHARS = [')', ']', '}', '⟩', '|'];
+
+// Whether there's a thin space between `prev` and an operator name after it.
+// As in TeX, there is one after punctuation and after a closing delimiter,
+// as in `a, \sin x` and `(a+b)\sin x`, but not after a binary operator, a
+// relation or an opening delimiter.
+const spacedBeforeOperatorName = (prev: Editor.types.CharNode): boolean =>
+  prev.type !== 'char' ||
+  !(Editor.util.isOperator(prev) || OPENING_CHARS.includes(prev.value));
+
+// Whether there's a thin space between an operator name, with its scripts if
+// it has any, and `next`: only when `next` is an ordinary char, such as the x
+// in `\sin x`. A fraction or a delimited group is spaced as it would be after
+// any other char.
+const spacedAfterOperatorName = (
+  next: Editor.types.CharNode | undefined,
+): boolean =>
+  next?.type === 'char' &&
+  !isOperatorName(next) &&
+  !Editor.util.isOperator(next) &&
+  !OPENING_CHARS.includes(next.value) &&
+  !CLOSING_CHARS.includes(next.value) &&
+  ![',', ';'].includes(next.value);
 
 const findSequencePositions = (
   operators: readonly string[],
@@ -337,18 +382,56 @@ const typesetNodes = (
       return spaced;
     }
 
+    // An operator name, such as sin, is an Op atom, so it gets a thin space
+    // on each side, as in the table on page 170 of the TeXbook, except next
+    // to a binary operator, a relation, a delimiter or punctuation, or at the
+    // start of the row. When it has scripts, such as `\\sin^2 x`, the space
+    // after it goes after them.
+    const thinSpace = (): Node =>
+      Layout.makeKern(Layout.fontSizeForContext(context) / 6);
+    const endsOperatorName =
+      isOperatorName(child) ||
+      (child.type === NodeType.SubSup && isOperatorName(nodes[index - 1]));
+    const before =
+      isOperatorName(child) && prevChild !== undefined
+        ? spacedBeforeOperatorName(prevChild)
+        : false;
+    const after =
+      endsOperatorName && nextChild?.type !== NodeType.SubSup
+        ? spacedAfterOperatorName(nextChild)
+        : false;
+    const padded =
+      before || after
+        ? wrapWithKerns(
+            result,
+            [
+              ...(before ? [thinSpace()] : []),
+              result,
+              ...(after ? [thinSpace()] : []),
+            ],
+            context,
+          )
+        : result;
+
     const spaced = addSpaceAfterLargeOperator(
-      result,
+      padded,
       nodes,
       index,
       positions,
       context,
     );
     prevLayoutNode = spaced;
-    prevChild = child;
+    // As in TeX, explicit space doesn't change how the atoms on either side
+    // of it are spaced, e.g. the - in `=\,-1` is still unary.
+    if (!isSpaceChar(child)) {
+      prevChild = child;
+    }
     return spaced;
   });
 };
+
+const isSpaceChar = (node: Editor.types.CharNode): boolean =>
+  node.type === 'char' && Editor.spacing.isSpace(node.value);
 
 // An HBox of `nodes`, which are `node` and the kerns around it. The box takes
 // over `node`'s id and style, so that cancel overlays are continuous even when
@@ -477,7 +560,8 @@ const addSpaceAfterLargeOperator = (
   }
   const mu = spaceAfterLargeOperator(
     nodes[index + 1],
-    namedOperators.some((pos) => pos.start === index + 1),
+    namedOperators.some((pos) => pos.start === index + 1) ||
+      isOperatorName(nodes[index + 1]),
     context,
   );
   if (mu === 0) {
@@ -516,7 +600,8 @@ const shouldHavePadding = (
     if (
       !prevNode ||
       (prevNode.type === 'char' && Editor.util.isOperator(prevNode)) ||
-      isLargeOperator(prevNode)
+      isLargeOperator(prevNode) ||
+      isOperatorName(prevNode)
     ) {
       return false;
     }

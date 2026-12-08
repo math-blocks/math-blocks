@@ -91,7 +91,64 @@ const crossOut = (
 type Printed = {
   readonly element: React.ReactElement;
   readonly cancel: number | undefined;
+  // Whether the element is a function name, such as sin, or one with
+  // scripts, such as sin², which an argument can follow.
+  readonly functionName?: boolean;
 };
+
+// U+2061 FUNCTION APPLICATION, an invisible operator between a function name
+// and its argument, so that screen readers read `sin x` as "sine of x" and
+// not as sin times x.
+const APPLY_FUNCTION = '\u2061';
+
+// Whether `node`, right after a function name, is its argument, such as the
+// x in `sin x` or the parens in `ln(x+1)`, rather than an operator or
+// punctuation.
+const isArgument = (node: Node): boolean =>
+  node.type !== NodeType.SubSup &&
+  !isSpace(node) &&
+  !(
+    node.type === 'char' &&
+    (Editor.util.isOperator(node) ||
+      [')', ']', '}', ',', ';'].includes(node.value))
+  );
+
+const isSpace = (node: Node | undefined): boolean =>
+  node?.type === 'char' && Editor.spacing.isSpace(node.value);
+
+// A width in em, as `<mspace>` takes it, rounded to 4 decimal places.
+const em = (width: number): string => `${Number(width.toFixed(4))}em`;
+
+// The elements for a run of Unicode spaces, such as U+2009 thin space: one
+// <mspace> for each run of fixed-width spaces, with their widths added up,
+// which screen readers skip, and an <mtext> for each no-break space, whose
+// width is the font's space. The widths come from the table the typesetter
+// uses, so the space a screen reader is given matches the one that's drawn.
+const printSpaces = (
+  spaces: readonly Editor.types.CharAtom[],
+): React.ReactElement[] => {
+  const elements: React.ReactElement[] = [];
+  let width = 0;
+  for (const space of spaces) {
+    if (space.value === Editor.spacing.NO_BREAK_SPACE) {
+      if (width > 0) {
+        elements.push(<mspace width={em(width)} />);
+        width = 0;
+      }
+      elements.push(<mtext>{Editor.spacing.NO_BREAK_SPACE}</mtext>);
+    } else {
+      width += Editor.spacing.SPACE_WIDTHS[space.value];
+    }
+  }
+  if (width > 0) {
+    elements.push(<mspace width={em(width)} />);
+  }
+  return elements;
+};
+
+// Whether the name is one that's applied to an argument, such as sin or max,
+// rather than a binary operator, such as mod.
+const isFunction = (name: string): boolean => name !== 'mod';
 
 // A row's children in order, with digits merged into numbers, letters that
 // spell a named operator merged into one <mi>, and each subsup wrapped around
@@ -103,6 +160,42 @@ const printChildren = (children: readonly Node[]): Printed[] => {
   while (i < children.length) {
     const child = children[i];
     const { cancel } = child.style;
+
+    const last = printed[printed.length - 1];
+    if (last?.functionName && isArgument(child)) {
+      printed.push({ element: <mo>{APPLY_FUNCTION}</mo>, cancel });
+    }
+
+    if (isSpace(child)) {
+      // Spaces next to each other, crossed out alike, such as the two em
+      // spaces that `\qquad` is.
+      const spaces: Editor.types.CharAtom[] = [];
+      while (isSpace(children[i]) && children[i].style.cancel === cancel) {
+        spaces.push(children[i] as Editor.types.CharAtom);
+        i++;
+      }
+      // A function name's argument can come after the space, as in
+      // `\sin\,x`. The function application goes right after the name.
+      let next = i;
+      while (isSpace(children[next])) {
+        next++;
+      }
+      if (
+        last?.functionName &&
+        children[next] !== undefined &&
+        isArgument(children[next])
+      ) {
+        // It's crossed out with the argument, as it is with no space.
+        printed.push({
+          element: <mo>{APPLY_FUNCTION}</mo>,
+          cancel: children[next].style.cancel,
+        });
+      }
+      for (const element of printSpaces(spaces)) {
+        printed.push({ element, cancel });
+      }
+      continue;
+    }
 
     if (child.type === 'char' && isDigit(child.value)) {
       // Digits next to each other, and a decimal point between them, are one
@@ -131,15 +224,23 @@ const printChildren = (children: readonly Node[]): Printed[] => {
 
     const name = namedOperatorAt(children, i);
     if (name) {
-      printed.push({ element: <mi>{name}</mi>, cancel });
+      printed.push({
+        element: <mi>{name}</mi>,
+        cancel,
+        functionName: isFunction(name),
+      });
       i += name.length;
       continue;
     }
 
     if (child.type === NodeType.SubSup) {
-      const base = printed.pop() ?? { element: <mrow />, cancel };
+      const base: Printed = printed.pop() ?? { element: <mrow />, cancel };
       if (base.cancel === cancel) {
-        printed.push({ element: printSubSup(base.element, child), cancel });
+        printed.push({
+          element: printSubSup(base.element, child),
+          cancel,
+          functionName: base.functionName,
+        });
       } else {
         // The base and its scripts are crossed out differently, so each is
         // crossed out on its own, inside the script element.
@@ -150,13 +251,23 @@ const printChildren = (children: readonly Node[]): Printed[] => {
             cancel,
           ),
           cancel: undefined,
+          functionName: base.functionName,
         });
       }
       i++;
       continue;
     }
 
-    printed.push({ element: printNode(child), cancel });
+    printed.push({
+      element: printNode(child),
+      cancel,
+      // An operator name, or a name stored as one char as older trees have
+      // it.
+      functionName:
+        (child.type === 'operatorName' ||
+          (child.type === 'char' && [...child.value].length > 1)) &&
+        isFunction(child.value),
+    });
     i++;
   }
   return printed;
@@ -297,6 +408,8 @@ const printNode = (node: Node): React.ReactElement => {
   switch (node.type) {
     case 'char':
       return char(node.value);
+    case 'operatorName':
+      return <mi>{node.value}</mi>;
     case NodeType.Row:
       return printRow(node);
     case NodeType.Frac: {

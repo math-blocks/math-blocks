@@ -2,8 +2,11 @@ export const macros: Record<string, string> = {
   infty: '\u221e',
   ldots: '\u2026',
   cdots: '\u22ef',
+  partial: '\u2202',
+  nabla: '\u2207',
 
   // named functions
+  exp: 'exp',
   log: 'log',
   ln: 'ln',
   arg: 'arg',
@@ -80,6 +83,7 @@ export const macros: Record<string, string> = {
   supeq: '\u2287',
   supseteq: '\u2287',
   approx: '\u2248',
+  equiv: '\u2261',
   perp: '\u22a5',
   parallel: '\u2225',
 
@@ -87,6 +91,18 @@ export const macros: Record<string, string> = {
   cup: '\u222a',
   cap: '\u2229',
   emptyset: '\u2205',
+
+  // logic
+  forall: '\u2200',
+  exists: '\u2203',
+
+  // delimiters
+  langle: '\u27e8',
+  rangle: '\u27e9',
+  lfloor: '\u230a',
+  rfloor: '\u230b',
+  lceil: '\u2308',
+  rceil: '\u2309',
 
   // arrows
   // `to` comes before `rightarrow` so that the printer prints '\u2192' as
@@ -123,7 +139,7 @@ export const macros: Record<string, string> = {
 
   // hyperbolic functions
   // `\sech`, `\csch` and the inverses aren't in standard LaTeX, but they're
-  // common.
+  // common.  `Tex.print` prints them with `\operatorname`.
   sinh: 'sinh',
   cosh: 'cosh',
   tanh: 'tanh',

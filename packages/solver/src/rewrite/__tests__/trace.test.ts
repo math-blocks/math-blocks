@@ -27,26 +27,17 @@ type Node = Semantic.types.Node;
 const step = (before: Node, after: Node): DraftStep => ({
   // The kind is arbitrary; these tests don't look at it.
   kind: StepKind.SimplifyExpression,
-  message: 'simplify expression',
   before,
   after,
   substeps: [],
 });
 
-// Wraps an existing transform as a rule.
-const dropAddIdentityRule: Rule = {
-  id: 'drop-add-identity',
-  *apply(node) {
-    const result = dropAddIdentity(node);
-    if (result) {
-      yield result;
-    }
-  },
-};
+const dropAddIdentityRule: Rule = dropAddIdentity;
 
 // A rule that can rewrite any node to 1 or to 2, preferring 1.
 const oneOrTwo: Rule = {
   id: 'one-or-two',
+  purpose: 'transform',
   *apply(node) {
     yield step(node, Semantic.builders.number('1'));
     yield step(node, Semantic.builders.number('2'));
@@ -55,6 +46,7 @@ const oneOrTwo: Rule = {
 
 const failing: Rule = {
   id: 'failing',
+  purpose: 'transform',
   *apply() {
     // never applies
   },
@@ -116,7 +108,7 @@ describe('fromRule', () => {
     );
 
     expectStep(branch);
-    expect(branch.step.message).toEqual('drop adding zero');
+    expect(branch.step.kind).toEqual(StepKind.DropAddingZero);
     expect(toArray(branch.next())).toEqual([
       { type: 'done', node: branch.node },
     ]);
@@ -137,6 +129,7 @@ describe('fromRule', () => {
     const seen: Context[] = [];
     const rule: Rule = {
       id: 'spy',
+      purpose: 'transform',
       *apply(node, context) {
         seen.push(context);
         yield step(node, node);
@@ -174,6 +167,7 @@ describe('fromRule', () => {
     let produced = 0;
     const rule: Rule = {
       id: 'counting',
+      purpose: 'transform',
       *apply(node) {
         for (;;) {
           produced++;
@@ -227,6 +221,29 @@ describe('run', () => {
     const result = run(strategy, parse('x'));
 
     expect(result?.steps.map((s) => print(s.after))).toEqual(['2']);
+  });
+
+  test('follows a derivation of 10,000 steps without overflowing the stack', () => {
+    // Each step's `next` is a new trace, the way combinators build them.
+    const count = (n: number): Trace => {
+      if (n === 10_000) {
+        return done(Semantic.builders.number(String(n)));
+      }
+      const after = Semantic.builders.number(String(n + 1));
+      return [
+        {
+          type: 'step',
+          step: step(Semantic.builders.number(String(n)), after),
+          path: [],
+          node: after,
+          next: () => count(n + 1),
+        },
+      ];
+    };
+
+    expect(run(() => count(0), parse('0'))?.steps).toHaveLength(10_000);
+    expect(firstDerivationOf(count(0))?.steps).toHaveLength(10_000);
+    expect([...derivationsOf(count(0))][0].steps).toHaveLength(10_000);
   });
 
   test('only computes the branches on the preferred path', () => {

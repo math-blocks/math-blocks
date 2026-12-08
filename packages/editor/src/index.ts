@@ -2,11 +2,13 @@ import * as builders from './char/builders';
 import * as types from './char/types';
 import * as util from './char/util';
 import * as transforms from './char/transforms';
+import * as spacing from './char/spacing';
 import { NodeType, AccentType, isAccentType } from './shared-types';
 
 export {
   builders,
   transforms,
+  spacing,
   types,
   util,
   NodeType,
@@ -16,7 +18,7 @@ export {
 
 export { print } from './printer/printer';
 export { parse } from './parser/parser';
-export type { ParseOptions } from './parser/parser';
+export type { NamedConstant, ParseOptions } from './parser/parser';
 export { getReducer } from './reducer/reducer';
 export { charToAction, textToActions } from './reducer/text-to-actions';
 export type {

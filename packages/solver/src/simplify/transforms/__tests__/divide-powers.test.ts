@@ -1,4 +1,4 @@
-import { parse, print } from '../../../test-util';
+import { applyRule, parse, print } from '../../../test-util';
 
 import { dividePowers } from '../divide-powers';
 
@@ -19,7 +19,7 @@ describe('dividePowers', () => {
     ${'\\frac{(x + 1)^2}{(1 + x)^3}'} | ${'(x+1)^{2-3}'}
     ${'\\frac{x^2 y}{x^3}'}           | ${'x^{2-3}y'}
   `('dividePowers($input) -> $output', ({ input, output }) => {
-    const result = dividePowers(parse(input));
+    const result = applyRule(dividePowers, parse(input));
 
     if (!result) {
       throw new Error('no result');

@@ -11,7 +11,7 @@ import type { OneOrMore } from '@math-blocks/core';
 
 import * as types from '../char/types';
 
-import { WORD_OPERATORS } from './functions';
+import { WORD_OPERATORS, listOperators } from './functions';
 
 import { TokenKind } from '../token/types';
 import { NodeType } from '../shared-types';
@@ -233,13 +233,14 @@ const UNSUPPORTED_CHARS: Record<string, string | undefined> = {
  */
 export type LexOptions = {
   readonly requireBackslash?: boolean;
+  readonly derivatives?: boolean;
 };
 
 // The names of functions and operators, such as `sin`, `ln` or `mod`, that
 // are recognized when they're typed one letter at a time, longest first.
 // They're matched case-sensitively, and the longest name that matches wins,
-// so `arcsin` isn't `a`, `r`, `c`, `sin`.  A name in a single char, such as
-// the char that `Tex.parse` creates for `\ln`, is always a word.
+// so `arcsin` isn't `a`, `r`, `c`, `sin`.  An operator name, such as the
+// one `Tex.parse` creates for `\ln`, is always a word.
 const WORD_NAMES: readonly string[] = [...WORD_OPERATORS].sort(
   (a, b) => [...b].length - [...a].length,
 );
@@ -256,6 +257,11 @@ const CONSTANT_CHARS: ReadonlySet<string> = new Set([
   '\u2102', // ℂ
 ]);
 
+// ∂ is lexed as an identifier when `ParseOptions.derivatives` is set, so
+// that the parser can read ∂z/∂x as a partial derivative.  The parser
+// rejects any other ∂, and without the option the lexer rejects it.
+export const PARTIAL = '\u2202';
+
 /**
  * Returns whether `value` is a char that's lexed as a single-letter
  * identifier: a latin letter, a lowercase Greek letter, or a constant.
@@ -263,7 +269,9 @@ const CONSTANT_CHARS: ReadonlySet<string> = new Set([
  * the operator of a limits node.
  */
 const isIdentifierChar = (value: string): boolean =>
-  /^[a-zA-Z\u03B1-\u03C9]$/.test(value) || CONSTANT_CHARS.has(value);
+  /^[a-zA-Z\u03B1-\u03C9]$/.test(value) ||
+  CONSTANT_CHARS.has(value) ||
+  value === PARTIAL;
 
 const isDigit = (value: string | undefined): boolean =>
   value !== undefined && /^[0-9]$/.test(value);
@@ -309,16 +317,17 @@ const PRODUCT_CHARS = ['\u220f', '\u03a0'];
  *   `wordNames` that matches is a single identifier.  `wordNames` is empty
  *   when the `requireBackslash` option is set.
  *
- * Most chars hold a single character, but `Tex.parse` creates a single char
- * for each named function, e.g. "\\sin" becomes a char with the value "sin".
- * Those become a single identifier token.  The parser decides whether the
- * identifier is a function it knows about.
+ * A char holds a single character, but trees made before operator names
+ * existed hold a named function in one char, e.g. a char with the value
+ * "sin".  Those become a single identifier token, like an operator name.  The
+ * parser decides whether the identifier is a function it knows about.
  */
 const tokenizeChars = (
   chars: readonly types.Char[],
   path: readonly number[],
   offset: number,
   wordNames: readonly string[],
+  derivatives: boolean,
 ): readonly TokenAtom[] => {
   const tokens: TokenAtom[] = [];
   const valueAt = (index: number): string | undefined => chars[index]?.value;
@@ -436,6 +445,13 @@ const tokenizeChars = (
       continue;
     }
 
+    if (value === PARTIAL && !derivatives) {
+      unsupported(
+        PARTIAL,
+        'turn on derivatives in the parse options to read \u2202z/\u2202x',
+      );
+    }
+
     if (isIdentifierChar(value)) {
       tokens.push(identifier(value, loc(i, i + 1)));
       i++;
@@ -464,14 +480,30 @@ const lexChildren = (
       chars.push(node);
     } else {
       const offset = index - chars.length;
-      tokens.push(...tokenizeChars(chars, path, offset, wordNames));
+      tokens.push(
+        ...tokenizeChars(
+          chars,
+          path,
+          offset,
+          wordNames,
+          options.derivatives ?? false,
+        ),
+      );
       tokens.push(lex(node, path, index, options));
       chars = [];
     }
   });
 
   const offset = nodes.length - chars.length;
-  tokens.push(...tokenizeChars(chars, path, offset, wordNames));
+  tokens.push(
+    ...tokenizeChars(
+      chars,
+      path,
+      offset,
+      wordNames,
+      options.derivatives ?? false,
+    ),
+  );
 
   return tokens;
 };
@@ -542,8 +574,18 @@ const lex = (
       ) {
         inner = product(loc);
       } else if (node.inner.type === 'row') {
-        // TODO: check that the row corresponds to "lim"
-        inner = atom({ type: 'token', name: TokenKind.Lim }, loc);
+        // `lim`, `max` and `min` are inserted as a row of the letters of
+        // their name.
+        const name = node.inner.children
+          .map((child) => (child.type === 'char' ? child.value : ''))
+          .join('');
+        if (name === 'lim') {
+          inner = atom({ type: 'token', name: TokenKind.Lim }, loc);
+        } else if (name in listOperators) {
+          inner = identifier(name, loc);
+        } else {
+          throw new Error('Invalid inner for limits');
+        }
       } else if (
         node.inner.type === 'char' &&
         node.inner.value in UNSUPPORTED_CHARS
@@ -636,6 +678,11 @@ const lex = (
         children: [lexRow(node.children[0], [...path, offset, 0], options)],
         loc: location(path, offset, offset + 1),
       };
+    case 'operatorName':
+      // An operator name is a function or operator however it was entered,
+      // even with `requireBackslash` set. The parser reports a name it
+      // doesn't know, such as `log2`, as unsupported.
+      return identifier(node.value, location(path, offset, offset + 1));
     case 'char':
       throw new Error('lexChildren coalesces chars, use it instead');
     default:

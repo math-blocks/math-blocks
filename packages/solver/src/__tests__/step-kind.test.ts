@@ -1,6 +1,6 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { parse } from '../test-util';
+import { parse, solved } from '../test-util';
 import { solveProblem } from '../solve-problem';
 import { DraftStep, StepKind } from '../types';
 import type { Problem } from '../types';
@@ -44,6 +44,8 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.WriteWithCommonDenominator:
     case StepKind.AddNumerators:
     case StepKind.SimplifyMultiplication:
+    case StepKind.WriteAsOneFraction:
+    case StepKind.MultiplyByReciprocal:
     case StepKind.MoveTermsToOneSide:
     case StepKind.SimplifyBothSides:
     case StepKind.SimplifyLeftHandSide:
@@ -59,6 +61,7 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.ProductRule:
     case StepKind.QuotientRule:
     case StepKind.ChainRule:
+    case StepKind.SumRule:
       return step.kind;
     case StepKind.SolveForVariable:
     case StepKind.SolveSystem:
@@ -132,10 +135,7 @@ describe('StepKind', () => {
       },
     ],
   ])('every step from %s has a known kind', (_, problem) => {
-    const solution = solveProblem(problem);
-    if (!solution) {
-      throw new Error('expected a solution');
-    }
+    const solution = solved(solveProblem(problem));
     const steps = allSteps(solution.steps);
     expect(steps.length).toBeGreaterThan(0);
     for (const step of steps) {
@@ -144,14 +144,16 @@ describe('StepKind', () => {
     }
   });
 
-  test('message is still set (deprecated) and matches the kind', () => {
-    const solution = solveProblem({
-      type: 'SolveLinearRelation',
-      relation: parse('2x + 5 = 10') as Semantic.types.NumericRelation,
-      variable: Semantic.builders.identifier('x'),
-    });
-    const step = solution?.steps[0];
+  test('steps have no message: callers word them from the kind', () => {
+    const solution = solved(
+      solveProblem({
+        type: 'SolveLinearRelation',
+        relation: parse('2x + 5 = 10') as Semantic.types.NumericRelation,
+        variable: Semantic.builders.identifier('x'),
+      }),
+    );
+    const step = solution.steps[0];
     expect(step?.kind).toEqual(StepKind.SolveForVariable);
-    expect(step?.message).toEqual('solve for variable');
+    expect(step).not.toHaveProperty('message');
   });
 });

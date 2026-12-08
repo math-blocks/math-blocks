@@ -1,8 +1,8 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { parse, print } from '../../../test-util';
+import { applyRule, parse, print } from '../../../test-util';
 import { applyStep, applySteps } from '../../../apply';
-import type { DraftStep } from '../../../types';
+import { StepKind, type DraftStep } from '../../../types';
 
 import { distribute as _distribute } from '../distribute';
 
@@ -31,7 +31,7 @@ const distribute = (node: Semantic.types.Node): DraftStep => {
   if (!Semantic.util.isNumeric(node)) {
     throw new Error('node is not a NumericNode');
   }
-  const result = _distribute(node, []);
+  const result = applyRule(_distribute, node);
   if (!result) {
     throw new Error('no step returned');
   }
@@ -39,19 +39,52 @@ const distribute = (node: Semantic.types.Node): DraftStep => {
 };
 
 describe('distribution', () => {
+  test("a negation that can't be distributed gets no substep", () => {
+    // `-x` comes before the term that's distributed. Distributing used to
+    // record "negation is the same as multiplying by negative one" for it
+    // even though it was left as it was.
+    const ast = parse('-x + 2(y + 1)');
+
+    const step = distribute(ast);
+
+    expect(print(step.after)).toMatchInlineSnapshot(`"-x+2y+2"`);
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.MultiplyEachTerm,
+      StepKind.MultiplyMonomials,
+    ]);
+    expect(print(applySteps(ast, step.substeps))).toEqual(print(step.after));
+  });
+
+  test('the multiply each term step starts from the product as written', () => {
+    // An explicit product stays explicit after its subtractions are
+    // rewritten as adding the inverse.
+    const ast = Semantic.builders.mul([parse('x - 1'), parse('2')], false);
+
+    const step = distribute(ast);
+
+    const multiply = step.substeps.find(
+      (substep) => substep.kind === StepKind.MultiplyEachTerm,
+    );
+    if (!multiply || multiply.before.type !== Semantic.NodeType.Mul) {
+      throw new Error('expected a multiply each term step from a product');
+    }
+    expect(multiply.before.implicit).toBe(false);
+    expect(multiply.before.id).toEqual(ast.id);
+  });
+
   test('a(b + c) -> ab + ac', () => {
     const ast = parse('a(b + c)');
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"ab+ac"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"ab+ac"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'multiply each term',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.MultiplyEachTerm,
     ]);
   });
 
@@ -60,14 +93,14 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"x+ab+ac"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"x+ab+ac"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'multiply each term',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.MultiplyEachTerm,
     ]);
   });
 
@@ -76,15 +109,15 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"3x+3"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"3x+3"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'multiply each term',
-      'multiply monomials',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.MultiplyEachTerm,
+      StepKind.MultiplyMonomials,
     ]);
     expect(printSubsteps(step)).toMatchInlineSnapshot(`
       [
@@ -99,16 +132,16 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"3x+3"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"3x+3"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'multiply each term',
-      'multiply monomials',
-      'multiply monomials',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.MultiplyEachTerm,
+      StepKind.MultiplyMonomials,
+      StepKind.MultiplyMonomials,
     ]);
     expect(printSubsteps(step)).toMatchInlineSnapshot(`
       [
@@ -133,18 +166,18 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"3x-3"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"3x-3"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'subtraction is the same as adding the inverse',
-      'multiply each term',
-      'multiply monomials',
-      'multiplying a negative by a positive is negative',
-      'adding the inverse is the same as subtraction',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.SubtractionIsAddingInverse,
+      StepKind.MultiplyEachTerm,
+      StepKind.MultiplyMonomials,
+      StepKind.MultiplyingNegativeByPositiveIsNegative,
+      StepKind.AddingInverseIsSubtraction,
     ]);
 
     expect(printFullSubsteps(step)).toMatchInlineSnapshot(`
@@ -164,15 +197,15 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"3x+3+4"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"3x+3+4"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'multiply each term',
-      'multiply monomials',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.MultiplyEachTerm,
+      StepKind.MultiplyMonomials,
     ]);
 
     expect(printSubsteps(step)).toMatchInlineSnapshot(`
@@ -196,14 +229,14 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"3x+3y+3z"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"3x+3y+3z"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'multiply each term',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.MultiplyEachTerm,
     ]);
   });
 
@@ -212,17 +245,17 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"-2x+6"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"-2x+6"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'subtraction is the same as adding the inverse',
-      'multiply each term',
-      'multiplying a negative by a positive is negative',
-      'multiplying two negatives is a positive',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.SubtractionIsAddingInverse,
+      StepKind.MultiplyEachTerm,
+      StepKind.MultiplyingNegativeByPositiveIsNegative,
+      StepKind.MultiplyingTwoNegativesIsPositive,
     ]);
 
     // we're printing both (-2)(x) and -(2x) as the same thing here
@@ -262,19 +295,19 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"3-x-1"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"3-x-1"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'negation is the same as multiplying by negative one',
-      'multiply each term',
-      'multiplying a negative by a positive is negative',
-      'multiplying a negative by a positive is negative',
-      'adding the inverse is the same as subtraction',
-      'adding the inverse is the same as subtraction',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.NegationIsMultiplyingByNegativeOne,
+      StepKind.MultiplyEachTerm,
+      StepKind.MultiplyingNegativeByPositiveIsNegative,
+      StepKind.MultiplyingNegativeByPositiveIsNegative,
+      StepKind.AddingInverseIsSubtraction,
+      StepKind.AddingInverseIsSubtraction,
     ]);
 
     expect(printSubsteps(step)).toMatchInlineSnapshot(`
@@ -306,18 +339,18 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"abxy-abyz"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"abxy-abyz"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'subtraction is the same as adding the inverse',
-      'multiply each term',
-      'multiply monomials',
-      'multiplying a negative by a positive is negative',
-      'adding the inverse is the same as subtraction',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.SubtractionIsAddingInverse,
+      StepKind.MultiplyEachTerm,
+      StepKind.MultiplyMonomials,
+      StepKind.MultiplyingNegativeByPositiveIsNegative,
+      StepKind.AddingInverseIsSubtraction,
     ]);
 
     expect(printSubsteps(step)).toMatchInlineSnapshot(`
@@ -347,17 +380,17 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"-abxy+abyz"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"-abxy+abyz"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'subtraction is the same as adding the inverse',
-      'multiply each term',
-      'multiplying a negative by a positive is negative',
-      'multiplying two negatives is a positive',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.SubtractionIsAddingInverse,
+      StepKind.MultiplyEachTerm,
+      StepKind.MultiplyingNegativeByPositiveIsNegative,
+      StepKind.MultiplyingTwoNegativesIsPositive,
     ]);
   });
 
@@ -367,15 +400,15 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"3x+3+4(x-1)"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"3x+3+4(x-1)"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'multiply each term',
-      'multiply monomials',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.MultiplyEachTerm,
+      StepKind.MultiplyMonomials,
     ]);
 
     expect(printFullSubsteps(step)).toMatchInlineSnapshot(`
@@ -392,15 +425,15 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"xx+x"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"xx+x"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'multiply each term',
-      'multiply monomials',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.MultiplyEachTerm,
+      StepKind.MultiplyMonomials,
     ]);
 
     expect(printFullSubsteps(step)).toMatchInlineSnapshot(`
@@ -417,17 +450,17 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"xx-x"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"xx-x"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'subtraction is the same as adding the inverse',
-      'multiply each term',
-      'multiplying a negative by a positive is negative',
-      'adding the inverse is the same as subtraction',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.SubtractionIsAddingInverse,
+      StepKind.MultiplyEachTerm,
+      StepKind.MultiplyingNegativeByPositiveIsNegative,
+      StepKind.AddingInverseIsSubtraction,
     ]);
 
     expect(printSubsteps(step)).toMatchInlineSnapshot(`
@@ -455,19 +488,19 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"0-2x-5"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"0-2x-5"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'negation is the same as multiplying by negative one',
-      'multiply each term',
-      'multiplying a negative by a positive is negative',
-      'multiplying a negative by a positive is negative',
-      'adding the inverse is the same as subtraction',
-      'adding the inverse is the same as subtraction',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.NegationIsMultiplyingByNegativeOne,
+      StepKind.MultiplyEachTerm,
+      StepKind.MultiplyingNegativeByPositiveIsNegative,
+      StepKind.MultiplyingNegativeByPositiveIsNegative,
+      StepKind.AddingInverseIsSubtraction,
+      StepKind.AddingInverseIsSubtraction,
     ]);
 
     expect(printSubsteps(step)).toMatchInlineSnapshot(`
@@ -499,18 +532,18 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.message).toEqual('distribute');
+    expect(step.kind).toEqual(StepKind.Distribute);
     expect(print(step.after)).toMatchInlineSnapshot(`"-2x-5"`);
     expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
       `"-2x-5"`,
     );
 
-    expect(step.substeps.map((substep) => substep.message)).toEqual([
-      'negation is the same as multiplying by negative one',
-      'multiply each term',
-      'multiplying a negative by a positive is negative',
-      'multiplying a negative by a positive is negative',
-      'adding the inverse is the same as subtraction',
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.NegationIsMultiplyingByNegativeOne,
+      StepKind.MultiplyEachTerm,
+      StepKind.MultiplyingNegativeByPositiveIsNegative,
+      StepKind.MultiplyingNegativeByPositiveIsNegative,
+      StepKind.AddingInverseIsSubtraction,
     ]);
 
     expect(printSubsteps(step)).toMatchInlineSnapshot(`

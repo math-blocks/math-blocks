@@ -1,4 +1,4 @@
-import { parse, print } from '../../../test-util';
+import { applyRule, parse, print } from '../../../test-util';
 
 import { simplifyMul } from '../simplify-mul';
 
@@ -11,7 +11,7 @@ describe('simplify multiplication', () => {
     ${'(-a)(-b)(-c)'} | ${'-abc'}
     ${'(-a)(bc)'}     | ${'-(a)(bc)'}
   `('isNegative($input) -> $output', ({ input, output }) => {
-    const result = simplifyMul(parse(input), []);
+    const result = applyRule(simplifyMul, parse(input));
 
     if (!result) {
       throw new Error('no result');
@@ -24,7 +24,7 @@ describe('simplify multiplication', () => {
   test.each(['(0)(-1)', '(-1)(0)', '(0)(-a)'])(
     'leaves %s with a zero factor alone',
     (input) => {
-      expect(simplifyMul(parse(input), [])).toBeUndefined();
+      expect(applyRule(simplifyMul, parse(input))).toBeUndefined();
     },
   );
 });

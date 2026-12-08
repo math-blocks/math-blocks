@@ -170,12 +170,19 @@ describe('rowFromClipboard', () => {
     expect(tex('\\frac{a}\n{b}\t+1')).toBe('\\frac{a}{b}+1');
   });
 
-  test.each([['\\notacommand'], ['x^'], ['}']])(
+  test.each([['\\left\\notadelimiter x\\right)'], ['x^'], ['}']])(
     'gives null for %j, which isn’t TeX it understands',
     (text) => {
       expect(rowFromClipboard(text)).toBe(null);
     },
   );
+
+  test('reads TeX with commands the editor has no node for', () => {
+    expect(tex('\\int_0^1 f(x)\\,dx')).toBe(
+      '\\int_{0}^{1}f\\left(x\\right)\\,dx',
+    );
+    expect(tex('\\text{if }x\\in\\mathbb{R}')).toBe('ifx\\in\\mathbb{R}');
+  });
 
   test('gives an empty row for empty text', () => {
     expect(rowFromClipboard('  ')?.children).toEqual([]);

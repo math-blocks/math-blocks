@@ -173,7 +173,6 @@ export const addFractionsSteps = (
     });
     steps.push({
       kind: StepKind.WriteWithCommonDenominator,
-      message: 'write the fractions with a common denominator',
       before: current,
       after,
       substeps: [],
@@ -186,7 +185,6 @@ export const addFractionsSteps = (
   const combined = place([sum.combined]);
   steps.push({
     kind: StepKind.AddNumerators,
-    message: 'add the numerators',
     before: current,
     after: combined.after,
     substeps: [],
@@ -200,7 +198,6 @@ export const addFractionsSteps = (
     const reduced = place([sum.reduced]);
     steps.push({
       kind: StepKind.ReduceFraction,
-      message: 'reduce fraction',
       before: current,
       after: reduced.after,
       substeps: [],

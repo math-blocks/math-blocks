@@ -5,60 +5,75 @@ import { finishStep } from '../../links';
 import { parse, print, printLinks } from '../../test-util';
 import { fromRule, rootContext, run } from '../../rewrite/trace';
 import type { Context, Rule } from '../../rewrite/types';
+import { inputsFromTests } from '../../testing/corpus';
+import { randomExpression, seeds } from '../../testing/random';
 
-import { simplify, simplifyTransforms } from '../simplify';
-import { addNegToSub } from '../transforms/add-neg-to-sub';
-import { dropParens } from '../transforms/drop-parens';
-import { dropAddIdentity } from '../transforms/drop-add-identity';
-import { evalMul, evalAdd, evalDiv } from '../transforms/eval';
-import { collectLikeTerms } from '../transforms/collect-like-terms';
-import { distribute } from '../transforms/distribute';
+import { simplify } from '../simplify';
 import { expandPow } from '../transforms/expand-pow';
-import { distributeDiv } from '../transforms/distribute-div';
 import { reduceFraction } from '../transforms/reduce-fraction';
-import { mulFraction } from '../transforms/mul-fraction';
-import { simplifyMul } from '../transforms/simplify-mul';
-import { mulByZeroIsZero } from '../transforms/mul-by-zero-is-zero';
-import { simplifyDivByFrac } from '../transforms/simplify-div-by-frac';
-import { removePowOne } from '../transforms/remove-pow-one';
 import { mulToPow } from '../transforms/mul-to-pow';
-import { multiplyPowers } from '../transforms/multiply-powers';
-import { dividePowers } from '../transforms/divide-powers';
 
 import {
+  SIMPLIFY_GROUPS,
   distributeRule,
   dropAddIdentityRule,
   expandPowRule,
+  rulesInGroup,
   simplifyRules,
 } from '../rules';
 
 type Node = Semantic.types.Node;
 
-// Every transform `simplify()` uses, with the id of its rule and an input it
+// Every rule `simplify()` uses, with the transform it wraps and an input it
 // rewrites. The tests below check that each rule wraps the transform next to
-// it, and that this table, `simplifyRules` and `simplifyTransforms` in
-// `simplify.ts` are all in the same order.
-const transforms: readonly (readonly [string, Transform, string])[] = [
-  ['drop-add-identity', dropAddIdentity, 'x + 0'],
-  ['simplify-div-by-frac', simplifyDivByFrac, '\\frac{a}{\\frac{b}{c}}'],
-  ['simplify-mul', simplifyMul, '1x'],
-  ['mul-by-zero-is-zero', mulByZeroIsZero, '0x'],
+// it, and that this table and `simplifyRules` list the same rules. Rules made
+// with `rule()` have no transform (`undefined`): `ruleAfters` gives what they
+// rewrite the input to instead.
+const transforms: readonly (readonly [
+  string,
+  Transform | undefined,
+  string,
+])[] = [
+  ['drop-add-identity', undefined, 'x + 0'],
+  ['simplify-div-by-frac', undefined, '\\frac{a}{\\frac{b}{c}}'],
+  ['simplify-mul', undefined, '1x'],
+  ['mul-by-zero-is-zero', undefined, '0x'],
   ['expand-pow', expandPow, '(x + 1)^2'],
-  ['distribute', distribute, '3(x + 1)'],
-  ['distribute-div', distributeDiv, '\\frac{a+b}{c}'],
-  ['collect-like-terms', collectLikeTerms, '3x + 4x'],
-  ['drop-parens', dropParens, '(x + 1) + 4'],
-  ['eval-mul', evalMul, '(3)(3)'],
-  ['eval-add', evalAdd, '1 + 4'],
+  ['distribute', undefined, '3(x + 1)'],
+  ['distribute-div', undefined, '\\frac{a+b}{c}'],
+  ['collect-like-terms', undefined, '3x + 4x'],
+  ['drop-parens', undefined, '(x + 1) + 4'],
+  ['eval-mul', undefined, '(3)(3)'],
+  ['eval-add', undefined, '1 + 4'],
   ['reduce-fraction', reduceFraction, '\\frac{4}{6}'],
-  ['mul-fraction', mulFraction, '\\frac{1}{2} * \\frac{x}{3}'],
-  ['eval-div', evalDiv, '\\frac{6}{2}'],
+  ['mul-fraction', undefined, '\\frac{1}{2} * \\frac{x}{3}'],
+  ['eval-div', undefined, '\\frac{6}{2}'],
   ['mul-to-pow', mulToPow, '(x)(x)'],
-  ['multiply-powers', multiplyPowers, 'x^2x^3'],
-  ['divide-powers', dividePowers, '\\frac{x^5}{x^3}'],
-  ['remove-pow-one', removePowOne, 'x^1'],
-  ['add-neg-to-sub', addNegToSub, 'x + -1'],
+  ['multiply-powers', undefined, 'x^2x^3'],
+  ['divide-powers', undefined, '\\frac{x^5}{x^3}'],
+  ['remove-pow-one', undefined, 'x^1'],
+  ['add-neg-to-sub', undefined, 'x + -1'],
 ];
+
+// What each rule made with `rule()` rewrites its input in `transforms` to.
+const ruleAfters: { readonly [id: string]: string } = {
+  'drop-add-identity': 'x',
+  'simplify-div-by-frac': '(a)(\\frac{c}{b})',
+  'mul-by-zero-is-zero': '0',
+  'drop-parens': 'x+1+4',
+  'mul-fraction': '\\frac{1x}{(2)(3)}',
+  'multiply-powers': 'x^{2+3}',
+  'divide-powers': 'x^{5-3}',
+  'remove-pow-one': 'x',
+  'add-neg-to-sub': 'x-1',
+  'eval-mul': '9',
+  'eval-add': '5',
+  'eval-div': '3',
+  'simplify-mul': 'x',
+  distribute: '3x+3',
+  'distribute-div': '\\frac{a}{c}+\\frac{b}{c}',
+  'collect-like-terms': '7x',
+};
 
 const ruleFor = (id: string): Rule => {
   const rule = simplifyRules.find((rule) => rule.id === id);
@@ -82,23 +97,10 @@ const stepsOf = (rule: Rule, node: Node, context: Context): DraftStep[] => [
 ];
 
 describe('simplifyRules', () => {
-  test('has a rule for every transform, in the order simplify() tries them', () => {
+  test('has a rule for every transform', () => {
     expect(simplifyRules.map((rule) => rule.id)).toEqual(
       transforms.map(([id]) => id),
     );
-  });
-
-  test('is in the same order as simplifyTransforms in simplify.ts', () => {
-    // The id of each transform simplify() uses, in the order it tries them.
-    const ids = simplifyTransforms.map((transform) => {
-      const entry = transforms.find(([, t]) => t === transform);
-      if (!entry) {
-        throw new Error('simplifyTransforms has a transform with no rule');
-      }
-      return entry[0];
-    });
-
-    expect(simplifyRules.map((rule) => rule.id)).toEqual(ids);
   });
 
   test('has unique ids', () => {
@@ -107,16 +109,93 @@ describe('simplifyRules', () => {
   });
 });
 
+describe('groups', () => {
+  test('every rule is in one of the groups', () => {
+    for (const rule of simplifyRules) {
+      expect(SIMPLIFY_GROUPS).toContain(rule.group);
+    }
+  });
+
+  test('rulesInGroup splits the rules into the groups, in their order', () => {
+    const grouped = SIMPLIFY_GROUPS.flatMap((group) => rulesInGroup(group));
+
+    expect(grouped).toHaveLength(simplifyRules.length);
+    expect(new Set(grouped)).toEqual(new Set(simplifyRules));
+    for (const group of SIMPLIFY_GROUPS) {
+      const rules = rulesInGroup(group);
+      expect(rules.every((rule) => rule.group === group)).toBe(true);
+      expect(rules).toEqual(
+        simplifyRules.filter((rule) => rules.includes(rule)),
+      );
+    }
+  });
+
+  test('each group holds these rules', () => {
+    expect(
+      Object.fromEntries(
+        SIMPLIFY_GROUPS.map((group) => [
+          group,
+          rulesInGroup(group).map((rule) => rule.id),
+        ]),
+      ),
+    ).toEqual({
+      expand: [
+        'simplify-div-by-frac',
+        'expand-pow',
+        'distribute',
+        'distribute-div',
+      ],
+      evaluate: [
+        'mul-by-zero-is-zero',
+        'collect-like-terms',
+        'eval-mul',
+        'eval-add',
+        'reduce-fraction',
+        'mul-fraction',
+        'eval-div',
+        'multiply-powers',
+        'divide-powers',
+      ],
+      tidy: [
+        'drop-add-identity',
+        'simplify-mul',
+        'mul-to-pow',
+        'remove-pow-one',
+      ],
+      cosmetic: ['drop-parens', 'add-neg-to-sub'],
+    });
+  });
+
+  test("every rule whose purpose is 'expand' is in the 'expand' group", () => {
+    // The 'expand' group also holds `simplify-div-by-frac`, whose purpose is
+    // 'simplify': it rewrites `a / (b/c)` as `a(c/b)` without making it
+    // bigger.
+    for (const rule of simplifyRules) {
+      if (rule.purpose === 'expand') {
+        expect(rule.group).toEqual('expand');
+      }
+    }
+  });
+});
+
 describe('each rule', () => {
   test.each(transforms)(
-    '%s yields exactly the step its transform returns',
+    '%s yields exactly the step its transform returns, if it has one',
     (id, transform, input) => {
       const node = parse(input);
       const context = rootContext();
 
-      const expected = transform(node, context.path, simplify);
-
       const steps = stepsOf(ruleFor(id), node, context);
+      if (!transform) {
+        // A rule made with `rule()`: check what it rewrites the input to.
+        expect(ruleAfters).toHaveProperty([id]);
+        expect(steps).toHaveLength(1);
+        expect(steps[0].before).toBe(node);
+        expect(print(steps[0].after)).toEqual(ruleAfters[id]);
+        return;
+      }
+
+      const expected = transform(node, context.path, simplify);
 
       // Make sure the input exercises the transform.
       if (!expected) {
@@ -145,7 +224,7 @@ describe('each rule', () => {
       const node = parse('x');
       const context = rootContext();
 
-      expect(transform(node, context.path, simplify)).toBeUndefined();
+      expect(transform?.(node, context.path, simplify)).toBeUndefined();
       expect(stepsOf(ruleFor(id), node, context)).toEqual([]);
     },
   );
@@ -211,4 +290,79 @@ describe('expandPowRule', () => {
   test('declines a power inside a fraction', () => {
     expect(stepsOf(expandPowRule, node, { path: [div] })).toEqual([]);
   });
+});
+
+describe('matches', () => {
+  // `simplify` only tries a rule at the node types in its `matches`, so a
+  // type missing from the list would silently drop steps. This tries every
+  // rule at every node of the test inputs, random expressions and every
+  // step's result, and lists each rule that rewrote a type it doesn't list.
+  test(
+    'lists every type of node each rule rewrites',
+    { timeout: 60_000 },
+    () => {
+      const roots: Semantic.types.Node[] = [];
+      for (const input of inputsFromTests()) {
+        try {
+          roots.push(parse(input));
+        } catch {
+          // Some test inputs are deliberately invalid.
+        }
+      }
+      for (const seed of seeds({ runs: 300 })) {
+        roots.push(randomExpression(seed));
+      }
+      const nodes: { node: Semantic.types.Node; context: Context }[] = [];
+      const collect = (
+        node: Semantic.types.Node,
+        path: readonly Semantic.types.Node[],
+      ): void => {
+        nodes.push({ node, context: { path } });
+        for (const value of Object.values(node) as unknown[]) {
+          for (const child of Array.isArray(value) ? value : [value]) {
+            if (
+              typeof child === 'object' &&
+              child !== null &&
+              'type' in child
+            ) {
+              collect(child as Semantic.types.Node, [...path, node]);
+            }
+          }
+        }
+      };
+      for (const root of roots) {
+        collect(root, []);
+        let step: DraftStep | void = undefined;
+        try {
+          step = simplify(root);
+        } catch {
+          // Some inputs make a rule throw (known bugs), or run out of budget.
+        }
+        for (const substep of step?.substeps ?? []) {
+          collect(substep.after, []);
+        }
+      }
+
+      const unlisted = new Set<string>();
+      for (const rule of simplifyRules) {
+        for (const { node, context } of nodes) {
+          if ((rule.matches as readonly string[]).includes(node.type)) {
+            continue;
+          }
+          let rewrites = false;
+          try {
+            rewrites = !rule.apply(node, context)[Symbol.iterator]().next()
+              .done;
+          } catch {
+            // A rule that throws here has the same bug wherever it's tried.
+          }
+          if (rewrites) {
+            unlisted.add(`${rule.id} rewrote a ${node.type}`);
+          }
+        }
+      }
+
+      expect([...unlisted]).toEqual([]);
+    },
+  );
 });

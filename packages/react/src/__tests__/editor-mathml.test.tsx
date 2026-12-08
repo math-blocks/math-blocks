@@ -51,7 +51,10 @@ describe('HiddenMathml', () => {
       '<munder><mo>lim</mo><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder><mi>x</mi>',
     ],
     // Outside a limits node it's a name, as sin is.
-    ['\\limsup_{n}a', '<msub><mi>limsup</mi><mi>n</mi></msub><mi>a</mi>'],
+    [
+      '\\limsup_{n}a',
+      '<msub><mi>limsup</mi><mi>n</mi></msub><mo>\u2061</mo><mi>a</mi>',
+    ],
     // An empty upper limit is left out.
     ['\\sum_{i}i', '<munder><mo>∑</mo><mi>i</mi></munder><mi>i</mi>'],
     ['\\int_0x', '<msub><mo>∫</mo><mn>0</mn></msub><mi>x</mi>'],
@@ -61,7 +64,7 @@ describe('HiddenMathml', () => {
       '<msubsup><mo>∫</mo><mn>0</mn><mn>1</mn></msubsup><mi>x</mi>',
     ],
     ['x_1^2', '<msubsup><mi>x</mi><mn>1</mn><mn>2</mn></msubsup>'],
-    ['\\sin x', '<mi>sin</mi><mi>x</mi>'],
+    ['\\sin x', '<mi>sin</mi><mo>\u2061</mo><mi>x</mi>'],
     ['\\hat{x}', '<mover accent="true"><mi>x</mi><mo>^</mo></mover>'],
     ['\\vec{v}', '<mover accent="true"><mi>v</mi><mo>→</mo></mover>'],
     [
@@ -80,8 +83,111 @@ describe('HiddenMathml', () => {
 
   test('a named operator typed letter by letter is one <mi>', () => {
     expect(mathml(row([...chars('sin'), char('x')]))).toEqual(
-      '<mi>sin</mi><mi>x</mi>',
+      '<mi>sin</mi><mo>\u2061</mo><mi>x</mi>',
     );
+  });
+
+  test('an operator name is one <mi>', () => {
+    expect(
+      mathml(row([Editor.builders.operatorName('rank'), char('A')])),
+    ).toEqual('<mi>rank</mi><mo>\u2061</mo><mi>A</mi>');
+  });
+
+  // U+2061 FUNCTION APPLICATION goes between a function name and its
+  // argument, so screen readers read "sine of x".
+  test.each([
+    [
+      'after the scripts of a name',
+      '\\sin^2x',
+      '<msup><mi>sin</mi><mn>2</mn></msup><mo>\u2061</mo><mi>x</mi>',
+    ],
+    [
+      'before parens',
+      '\\ln(x)',
+      '<mi>ln</mi><mo>\u2061</mo><mrow><mo fence="true" form="prefix">(</mo><mi>x</mi><mo fence="true" form="postfix">)</mo></mrow>',
+    ],
+    [
+      'not after mod, which is binary',
+      'x\\bmod n',
+      '<mi>x</mi><mi>mod</mi><mi>n</mi>',
+    ],
+    ['not before an operator', '\\sin+1', '<mi>sin</mi><mo>+</mo><mn>1</mn>'],
+    ['not at the end', '2\\sin', '<mn>2</mn><mi>sin</mi>'],
+  ])('function application %s', (_name, tex, expected) => {
+    expect(mathml(parseTex(tex))).toEqual(expected);
+  });
+
+  describe('Unicode spaces', () => {
+    test.each([
+      ['\u200A', 'hair space', '0.0417em'],
+      ['\u2009', 'thin space', '0.1667em'],
+      ['\u205F', 'medium mathematical space', '0.2222em'],
+      ['\u2005', 'four-per-em space', '0.25em'],
+      ['\u2004', 'three-per-em space', '0.3333em'],
+      ['\u2006', 'six-per-em space', '0.1667em'],
+      ['\u2002', 'en space', '0.5em'],
+      ['\u2003', 'em space', '1em'],
+    ])('%s (%s) is an <mspace> %s wide', (space, _name, width) => {
+      expect(mathml(row([char('a'), char(space), char('b')]))).toEqual(
+        `<mi>a</mi><mspace width="${width}"></mspace><mi>b</mi>`,
+      );
+    });
+
+    test('a no-break space is an <mtext>', () => {
+      expect(mathml(row([char('a'), char('\u00A0'), char('b')]))).toEqual(
+        '<mi>a</mi><mtext>\u00A0</mtext><mi>b</mi>',
+      );
+    });
+
+    test('a run of spaces is one <mspace> as wide as all of them', () => {
+      expect(mathml(parseTex('a\\qquad b'))).toEqual(
+        '<mi>a</mi><mspace width="2em"></mspace><mi>b</mi>',
+      );
+      expect(mathml(parseTex('a\\,\\:b'))).toEqual(
+        '<mi>a</mi><mspace width="0.3889em"></mspace><mi>b</mi>',
+      );
+    });
+
+    test('a no-break space splits a run of spaces', () => {
+      expect(mathml(parseTex('a\\quad~\\quad b'))).toEqual(
+        '<mi>a</mi><mspace width="1em"></mspace><mtext>\u00A0</mtext>' +
+          '<mspace width="1em"></mspace><mi>b</mi>',
+      );
+    });
+
+    test('the function application goes before a space after a name', () => {
+      expect(mathml(parseTex('\\sin\\,x'))).toEqual(
+        '<mi>sin</mi><mo>\u2061</mo><mspace width="0.1667em"></mspace><mi>x</mi>',
+      );
+    });
+
+    test('a space before an operator gets no function application', () => {
+      expect(mathml(parseTex('\\sin\\,+1'))).toEqual(
+        '<mi>sin</mi><mspace width="0.1667em"></mspace><mo>+</mo><mn>1</mn>',
+      );
+    });
+
+    test('spaces crossed out differently are separate', () => {
+      expect(mathml(parseTex('\\sin\\,\\cancel{\\,}x'))).toEqual(
+        '<mi>sin</mi><mo>\u2061</mo><mspace width="0.1667em"></mspace>' +
+          '<menclose notation="updiagonalstrike"><mspace width="0.1667em"></mspace></menclose>' +
+          '<mi>x</mi>',
+      );
+    });
+
+    test('the function application is crossed out with the argument, not the space', () => {
+      expect(mathml(parseTex('\\sin\\cancel{\\,}x'))).toEqual(
+        '<mi>sin</mi><mo>\u2061</mo>' +
+          '<menclose notation="updiagonalstrike"><mspace width="0.1667em"></mspace></menclose>' +
+          '<mi>x</mi>',
+      );
+    });
+
+    test('a crossed-out space is crossed out with what is next to it', () => {
+      expect(mathml(parseTex('\\cancel{a\\,b}'))).toEqual(
+        '<menclose notation="updiagonalstrike"><mi>a</mi><mspace width="0.1667em"></mspace><mi>b</mi></menclose>',
+      );
+    });
   });
 
   test('a crossed-out lim that has limits stays an <mi>', () => {

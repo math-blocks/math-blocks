@@ -110,6 +110,44 @@ describe('serializer', () => {
         `);
   });
 
+  describe('max and min', () => {
+    const { builders: b } = Semantic;
+    const x = b.identifier('x');
+    const S = b.identifier('S');
+
+    test.each([
+      ['a list', b.max([x, b.identifier('y'), b.number('1')]), '(Max x y 1)'],
+      ['a single arg', b.min([S]), '(Min S)'],
+      [
+        'an arg and a variable',
+        b.max([x], b.identifier('n')),
+        '(Max x :condition n)',
+      ],
+      [
+        'a list with grandchildren',
+        b.min([b.add([x, b.number('1')]), x]),
+        '(Min\n  (Add x 1)\n  x)',
+      ],
+      [
+        'an arg and a condition',
+        // max_{0 ≤ x ≤ 1} x^2
+        b.max(
+          [b.pow(x, b.number('2'))],
+          b.lte([b.number('0'), x, b.number('1')]),
+        ),
+        '(Max\n  (Power :base x :exp 2)\n  :condition (LessThanOrEquals 0 x 1))',
+      ],
+    ])('%s', (_, ast, expected) => {
+      expect(
+        serializer.print(
+          ast,
+          () => '',
+          (str) => `  ${str}`,
+        ),
+      ).toEqual(expected);
+    });
+  });
+
   test('infinity', () => {
     const ast: Semantic.types.Node = {
       type: NodeType.Infinity,
@@ -170,6 +208,35 @@ describe('serializer', () => {
     expect(printNode(ast)).toEqual(`(${type} x)`);
   });
 
+  test('derivative', () => {
+    const b = Semantic.builders;
+    const x = b.identifier('x');
+    expect(b.diff(b.identifier('y'), x, b.number('1'))).toMatchInlineSnapshot(
+      `(Derivative :arg y :bvar x :degree 1)`,
+    );
+    expect(b.diff(b.pow(x, b.number('2')), x, b.number('1')))
+      .toMatchInlineSnapshot(`
+      (Derivative
+        :arg (Power :base x :exp 2)
+        :bvar x
+        :degree 1)
+    `);
+  });
+
+  test('partial derivative', () => {
+    const b = Semantic.builders;
+    const one = b.number('1');
+    expect(
+      b.partialdiff(
+        b.identifier('z'),
+        [b.identifier('x'), b.identifier('y')],
+        [one, one],
+      ),
+    ).toMatchInlineSnapshot(
+      `(PartialDerivative :arg z :bvars (x y) :degrees (1 1))`,
+    );
+  });
+
   test('null', () => {
     expect(printNode(null)).toEqual('null');
   });
@@ -180,8 +247,6 @@ describe('serializer', () => {
     'Product',
     'Sum',
     'Limit',
-    'Derivative',
-    'PartialDerivative',
     'Integral',
     'DefiniteIntegral',
     'NotElementOf',

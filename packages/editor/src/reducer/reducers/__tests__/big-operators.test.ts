@@ -16,6 +16,8 @@ const reducer = getReducer({
   int: '∫',
   iint: '∬',
   lim: 'lim',
+  max: 'max',
+  min: 'min',
   infty: '∞',
 });
 
@@ -88,6 +90,20 @@ describe('big operators', () => {
       expect(state.row).toEqualEditorNode(b.row([lim('')]));
       expect(state.selection).toEqual(SelectionUtils.makeSelection([0, 0], 0));
     });
+
+    it.each(['max', 'min'])(
+      '\\%s inserts a limits node with only a lower limit',
+      (name) => {
+        const state = type(`\\${name} `);
+
+        expect(state.row).toEqualEditorNode(
+          b.row([b.limits(b.row(chars(name)), [])]),
+        );
+        expect(state.selection).toEqual(
+          SelectionUtils.makeSelection([0, 0], 0),
+        );
+      },
+    );
 
     it('typing the ∑ char inserts the same node', () => {
       const state = type('∑');

@@ -8,25 +8,35 @@ import {
 import { applyStep } from './apply';
 import { getValueIds, getValues, groupLinks } from './links';
 import { getNodes } from './node-utils';
+import { isGaveUp, type GaveUp } from './rewrite/budget';
+import type { Rule } from './rewrite/types';
 import type { DraftStep, Step } from './types';
 
 export const print = (node: types.Node): string => {
   return texPrint(editorPrint(node), { simpleDelimiters: true });
 };
 
-export const parse = (str: string): types.Node => {
+export const parse = (str: string): types.Node => parseWith(str);
+
+/**
+ * Like `parse`, with `Editor.parse`'s options, e.g. `{ constants: ['e'] }`.
+ */
+export const parseWith = (
+  str: string,
+  options?: Parameters<typeof editorParse>[1],
+): types.Node => {
   const row = texParse(
     str
       .replaceAll('(', '\\left(')
       .replaceAll(')', '\\right)')
       .replaceAll('-', '−'),
   );
-  return editorParse(row);
+  return editorParse(row, options);
 };
 
 /**
  * Applies `steps` to `node` one at a time and prints the whole expression
- * after each one, followed by the step's message.  The first line is `node`
+ * after each one, followed by the step's kind.  The first line is `node`
  * itself.  Use it to check a sequence of steps with a single snapshot, e.g.
  *
  *   expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot();
@@ -44,7 +54,7 @@ export const printSteps = (
     print(node),
     ...steps.map((step) => {
       current = applyStep(current, step);
-      return `${print(current)} - ${step.message}`;
+      return `${print(current)} - ${step.kind}`;
     }),
   ];
 };
@@ -127,4 +137,44 @@ export const checkLinks = (step: Step): void => {
     }
   }
   step.substeps.forEach(checkLinks);
+};
+
+/**
+ * Unwraps the result of a solve, for tests that expect it to succeed.
+ *
+ * @param result What `simplify`, `solveLinear`, `solveQuadratic` or
+ *   `solveProblem` returned.
+ * @returns `result`, if the solve succeeded.
+ * @throws If the solve returned nothing or gave up.
+ */
+export const solved = <T>(result: T | GaveUp | void): T => {
+  if (result === undefined) {
+    throw new Error('expected the solve to succeed, but it returned nothing');
+  }
+  if (isGaveUp(result)) {
+    throw new Error(
+      `expected the solve to succeed, but it ran out of ${result.reason}`,
+    );
+  }
+  return result;
+};
+
+/**
+ * The first step `rule` yields at `node`, the step `simplify` would take
+ * with it there.
+ *
+ * @param rule The rule to apply.
+ * @param node The node to apply it to.
+ * @param path The node's ancestors, root first.
+ * @returns The step, or `undefined` if the rule doesn't apply.
+ */
+export const applyRule = (
+  rule: Rule,
+  node: types.Node,
+  path: readonly types.Node[] = [],
+): DraftStep | undefined => {
+  for (const step of rule.apply(node, { path })) {
+    return step;
+  }
+  return undefined;
 };

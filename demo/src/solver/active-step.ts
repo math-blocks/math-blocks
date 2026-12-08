@@ -4,7 +4,8 @@ import type { StepView } from './solution-lines';
 
 /**
  * How a step was made active: by hovering over or tapping its line, by
- * focusing its note, or by being the step that the Step by step view is on.
+ * focusing its note from the keyboard, or by being the step that the Step
+ * by step view is on.
  */
 export type ActivationSource = 'pointer' | 'focus' | 'reveal';
 
@@ -58,6 +59,41 @@ export const activationHandlers = (
   },
   onClick: () => activate(view, recalls, 'pointer'),
 });
+
+/**
+ * Handlers for a step's note, which shows the step's colours while it's
+ * focused from the keyboard. Clicking the note, or the button in it, focuses
+ * it too, but a click is already a hover or a tap, so focus mustn't keep the
+ * colours on once the pointer moves off.
+ */
+export const useNoteActivation = (
+  view: StepView,
+  recalls: boolean,
+  { activate, deactivate }: ActiveStep,
+): React.HTMLAttributes<HTMLElement> => {
+  // Whether a pointer is pressed on the note. A browser focuses what's
+  // clicked between pointerdown and pointerup. The pointer can be released
+  // off the note, so the release is heard on the window.
+  const pressed = React.useRef(false);
+  return {
+    onPointerDown: () => {
+      pressed.current = true;
+      const release = (): void => {
+        pressed.current = false;
+        window.removeEventListener('pointerup', release, true);
+        window.removeEventListener('pointercancel', release, true);
+      };
+      window.addEventListener('pointerup', release, true);
+      window.addEventListener('pointercancel', release, true);
+    },
+    onFocus: () => {
+      if (!pressed.current) {
+        activate(view, recalls, 'focus');
+      }
+    },
+    onBlur: () => deactivate(view, 'focus'),
+  };
+};
 
 /**
  * The active step's state for a solution: the step hovered over or tapped,

@@ -78,6 +78,15 @@ describe('Editor.parse(Tex.parse(...))', () => {
     });
   });
 
+  describe('spacing', () => {
+    test("spaces don't change the math", () => {
+      expectParse(
+        '2x\\,+\\;y\\quad=\\qquad z~\\hspace{0.0417em}',
+        b.eq([b.add([b.mul([num('2'), x], true), y]), z]),
+      );
+    });
+  });
+
   describe('unrecognized chars', () => {
     test('throws instead of dropping them', () => {
       expect(() => parse('a?b')).toThrow("Unexpected character '?'");
@@ -259,7 +268,7 @@ describe('Editor.parse(Tex.parse(...))', () => {
       });
 
       test('an unsupported function throws', () => {
-        expect(() => parse('\\max x')).toThrow("'max' isn't supported yet");
+        expect(() => parse('\\gcd x')).toThrow("'gcd' isn't supported yet");
       });
 
       test('a subscript on a function other than log throws', () => {
@@ -425,6 +434,37 @@ describe('Editor.parse(Tex.parse(...))', () => {
     });
   });
 
+  // Editor.print doesn't handle Max and Min, or named functions in general,
+  // yet, so these only round trip through Tex.print of the editor tree.
+  describe('max and min round trip through Tex.print', () => {
+    test.each([
+      ['\\max(a, b, c)', '\\max\\left(a,b,c\\right)'],
+      ['\\min A', '\\min A'],
+      ['\\min_{x\\in A} x^2', '\\min_{x\\in A}x^{2}'],
+      ['\\max_{n} a_n', '\\max_{n}a_{n}'],
+    ])('%s prints as %s and re-parses to the same tree', (tex, expected) => {
+      const printed = texPrint(texParse(tex));
+      expect(printed).toEqual(expected);
+      expect(strip(parse(printed))).toEqual(strip(parse(tex)));
+    });
+  });
+
+  describe('ellipses print as low or centred dots by context', () => {
+    test.each([
+      ['1,2,\\ldots,n', '1, 2, \\ldots, n'],
+      ['1,2,\\cdots,n', '1, 2, \\ldots, n'],
+      ['1+2+\\ldots+n', '1+2+\\cdots+n'],
+      ['1+2+\\cdots+n', '1+2+\\cdots+n'],
+      ['a=\\ldots', 'a=\\cdots'],
+      ['\\ldots', '\\ldots'],
+    ])('%s prints as %s', (tex, expected) => {
+      const node = parse(tex);
+      const printed = print(node);
+      expect(printed).toEqual(expected);
+      expect(strip(parse(printed))).toEqual(strip(node));
+    });
+  });
+
   describe('symbols', () => {
     const A = b.identifier('A');
     const B = b.identifier('B');
@@ -504,6 +544,31 @@ describe('Editor.parse(Tex.parse(...))', () => {
       ['\\sum_{i=1}^{n} i', b.sum(i, i, num('1'), n)],
       ['\\sum_{i=1}^n i^2', b.sum(b.pow(i, num('2')), i, num('1'), n)],
       ['\\prod_{i=1}^{n} i', b.product(i, i, num('1'), n)],
+      // sums and products without full limits
+      ['\\sum x', b.sum(x)],
+      ['\\sum x^2', b.sum(b.pow(x, num('2')))],
+      ['\\sum xy', b.sum(b.mul([x, y], true))],
+      ['\\frac{\\sum x}{n}', b.div(b.sum(x), n)],
+      ['\\sum_i a_i', b.sum(b.identifier('a', i), i)],
+      ['\\prod_i a_i', b.product(b.identifier('a', i), i)],
+      [
+        '\\sum_{x\\in S} x',
+        b.sum(x, undefined, undefined, undefined, b.in(x, b.identifier('S'))),
+      ],
+      [
+        '\\sum_{i<j} a_i',
+        b.sum(
+          b.identifier('a', i),
+          undefined,
+          undefined,
+          undefined,
+          b.lt([i, b.identifier('j')]),
+        ),
+      ],
+      [
+        '\\sum_{i=1} i',
+        b.sum(i, undefined, undefined, undefined, b.eq([i, num('1')])),
+      ],
       ['\\prod_{i=1}^{\\infty} i', b.product(i, i, num('1'), b.infinity())],
       [
         '\\sum_{i=1}^n 2i+1',
@@ -521,6 +586,37 @@ describe('Editor.parse(Tex.parse(...))', () => {
       ['\\lim_{x\\to -1} x', b.limit(x, x, b.neg(b.number('1')), 'both')],
       ['\\lim_{x\\to 0^{+}} x', b.limit(x, x, b.number('0'), 'right')],
       ['\\lim_{x\\to 0^{-}} x', b.limit(x, x, b.number('0'), 'left')],
+
+      // max and min with a list of arguments
+      ['\\max(a, b, c)', b.max([a, b.identifier('b'), b.identifier('c')])],
+      ['\\min(1, x)', b.min([num('1'), x])],
+      ['\\max\\left(x, y\\right)', b.max([x, y])],
+      ['\\max(x, y)+1', b.add([b.max([x, y]), num('1')])],
+      ['\\max(x, y)^2', b.pow(b.max([x, y]), num('2'))],
+      ['2\\min(x, y)', b.mul([num('2'), b.min([x, y])], true)],
+      ['\\max(\\min(x, y), z)', b.max([b.min([x, y]), z])],
+      // max and min of a single argument, e.g. a set
+      ['\\max(A)', b.max([A])],
+      ['\\max A', b.max([A])],
+      ['\\min A+1', b.add([b.min([A]), num('1')])],
+      // an empty subscript is the same as none, as in TeX
+      ['\\max_{} A', b.max([A])],
+      // max and min with a condition in their subscript
+      ['\\max_{x\\in A} x^2', b.max([b.pow(x, num('2'))], b.in(x, A))],
+      [
+        '\\max_{x \\in A} f(x)',
+        b.max([b.mul([b.identifier('f'), x], true)], b.in(x, A)),
+      ],
+      [
+        // `0 \le x \le 1` is parsed as `(0 ≤ x) ≤ 1`, see LessThanOrEquals.
+        '\\min_{0 \\le x \\le 1} x^2',
+        b.min([b.pow(x, num('2'))], b.lte([b.lte([num('0'), x]), num('1')])),
+      ],
+      ['\\max_{n} a_n', b.max([b.identifier('a', n)], n)],
+      [
+        '\\max_{i} 2i+1',
+        b.add([b.max([b.mul([num('2'), i], true)], i), num('1')]),
+      ],
 
       // mod and det
       ['a\\mod n', b.mod(a, n)],
@@ -549,10 +645,15 @@ describe('Editor.parse(Tex.parse(...))', () => {
       ['\\iint x', "'∬' isn't supported yet"],
       ['\\iiint x', "'∭' isn't supported yet"],
 
+      // max and min without an argument
+      ['\\max', 'Missing argument for max'],
+      ['\\max()', 'Missing argument for max'],
+      ['\\min_{x}', 'Missing argument for min'],
+      ['\\max_{x\\in A}', 'Missing argument for max'],
+      ['\\max^2 x', "'max' can't have a superscript"],
+
       // named functions
       ['\\arg z', "'arg' isn't supported yet"],
-      ['\\min x', "'min' isn't supported yet"],
-      ['\\max x', "'max' isn't supported yet"],
       ['\\lcm x', "'lcm' isn't supported yet"],
       ['\\gcd x', "'gcd' isn't supported yet"],
       ['\\limsup x', "'limsup' isn't supported yet"],
@@ -597,8 +698,10 @@ describe('Editor.parse(Tex.parse(...))', () => {
       ['90^\\circ', "'∘' isn't supported yet"],
 
       // incomplete sums, products and limits
-      ['\\sum i', "'∑' needs a lower and an upper limit"],
-      ['\\prod_{i=1} i', "'∏' needs a lower and an upper limit"],
+      [
+        '\\sum^{n} i',
+        "The lower limit of '∑' must be of the form 'i=…', where 'i' is a variable",
+      ],
       ['\\sum_{i=1}^{n}', 'Missing argument for ∑'],
       [
         '\\sum_{1}^{n} i',

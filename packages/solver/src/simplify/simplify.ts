@@ -1,122 +1,174 @@
 import * as Semantic from '@math-blocks/semantic';
 
-import { StepKind, type DraftStep, type Transform } from '../types';
+import { hasActiveBudget, isGaveUp, withBudget } from '../rewrite/budget';
+import { choice, guard, named, repeat } from '../rewrite/combinators';
+import { run } from '../rewrite/trace';
+import { oncebu, oncebuSkippingFailures } from '../rewrite/traversals';
+import type { Context, Strategy } from '../rewrite/types';
+import { StepKind, type DraftStep } from '../types';
 
-import { addNegToSub } from './transforms/add-neg-to-sub';
-import { dropParens } from './transforms/drop-parens';
-import { dropAddIdentity } from './transforms/drop-add-identity';
-import { evalMul, evalAdd, evalDiv } from './transforms/eval';
-import { collectLikeTerms } from './transforms/collect-like-terms';
-import { distribute } from './transforms/distribute';
-import { expandPow } from './transforms/expand-pow';
-import { distributeDiv } from './transforms/distribute-div';
-import { reduceFraction } from './transforms/reduce-fraction';
-import { mulFraction } from './transforms/mul-fraction';
-import { simplifyMul } from './transforms/simplify-mul';
-import { mulByZeroIsZero } from './transforms/mul-by-zero-is-zero';
-import { simplifyDivByFrac } from './transforms/simplify-div-by-frac';
-import { removePowOne } from './transforms/remove-pow-one';
-
-import { mulToPow } from './transforms/mul-to-pow';
-import { multiplyPowers } from './transforms/multiply-powers';
-import { dividePowers } from './transforms/divide-powers';
-
-// The transforms `simplify()` tries at each node, in order. The first one
-// that applies wins, so the order matters; see the comments below.
-// `simplifyRules` in `rules.ts` must list the same transforms in the same
-// order, and its tests check that it does.
-export const simplifyTransforms: readonly Transform[] = [
-  dropAddIdentity,
-
-  simplifyDivByFrac,
-  simplifyMul, // We do this first so that we don't repeat what it does in other transforms
-  mulByZeroIsZero,
-
-  expandPow,
-  distribute,
-  distributeDiv,
-  collectLikeTerms,
-  dropParens,
-
-  evalMul, // we want to eval multiplication before mulToPower to avoid (3)(3) -> 3^2
-  evalAdd,
-  reduceFraction,
-  mulFraction,
-  evalDiv,
-  mulToPow,
-  multiplyPowers,
-  dividePowers,
-  removePowOne,
-
-  // We put this last so that we don't covert 3 + -(x + 1) to 3 - (x + 1)
-  // before distributing.
-  addNegToSub,
-];
+import type { SimplifyRule } from './rules';
+import {
+  attachedTidyRules,
+  type SimplifyPhase,
+  phasedRules,
+  simplifyPhases,
+  type TidyTimings,
+} from './phases';
 
 // TODO:
 // - negOfNegIsPos
 
+/**
+ * How many steps `simplifyStrategy` takes at most by default. `simplify`
+ * itself has no cap: a budget bounds it instead (see `rewrite/budget.ts`).
+ * This is for running the strategy directly, without a budget, as tests do.
+ * No test input needs more than 42 steps.
+ */
+export const MAX_STEPS_WITHOUT_BUDGET = 100;
+
+/**
+ * What simplify's rules read from a node's context, as a string, so that
+ * each step can skip the subtrees where no rule applied in the last step
+ * (see `oncebuSkippingFailures`). Two rules look at a node's ancestors:
+ *
+ * - `distribute` leaves a product or a negation whose parent is a sum to the
+ *   sum.
+ * - `expand-pow` leaves a power alone anywhere inside a fraction.
+ *
+ * So the parent's type and whether any ancestor is a fraction are all that
+ * matter. A rule that reads more of `context.path` has to be added here, or
+ * a step can miss a node where it applies. The test "skipping subtrees where
+ * no rule applied doesn't change the output" in `simplify.test.ts` checks
+ * this on the test inputs and random expressions.
+ *
+ * @param _node The node the context is for. The key doesn't depend on it.
+ * @param context The node's context.
+ * @returns The key.
+ */
+export const simplifyContextKey = (
+  _node: Semantic.types.Node,
+  context: Context,
+): string => {
+  const { path } = context;
+  const parent = path.length > 0 ? path[path.length - 1].type : '';
+  const inFraction = path.some(
+    (ancestor) => ancestor.type === Semantic.NodeType.Div,
+  );
+  return `${parent}:${inFraction}`;
+};
+
+/**
+ * Builds `simplify()` as a strategy that takes one step at a time:
+ *
+ *   named(repeat(choice(oncebu(phased rules), oncebu(deferred phase))))
+ *
+ * Each step searches the expression bottom-up, children before parents, for
+ * the first numeric node where a rule applies, and the first phase with a
+ * rule that applies there wins (see `phases.ts`). After each step the
+ * search starts again from the bottom, so a step that creates something to
+ * tidy or evaluate further down is followed up straight away.
+ *
+ * Deferred tidy rules are only tried when no other rule applies anywhere in
+ * the expression, so `(x + 1)(x + 3)` shows `xx + 4x + 3` before
+ * `x^2 + 4x + 3`.
+ *
+ * @param phases The phases to try at each node, first to last.
+ * @param attached Tidy rules to apply as part of each step of the other
+ *   rules. See `TidyTiming`.
+ * @param max The most steps to take.
+ * @param skipFailures Whether each step skips the subtrees where no rule
+ *   applied in an earlier step (see `simplifyContextKey`). It doesn't change
+ *   the steps, only how long they take to find. Tests turn it off to check
+ *   that.
+ * @returns The strategy.
+ */
+export const simplifyStrategy = (
+  phases: readonly SimplifyPhase[],
+  attached: readonly SimplifyRule[] = [],
+  max: number = MAX_STEPS_WITHOUT_BUDGET,
+  skipFailures: boolean = true,
+): Strategy => {
+  // One step at the first numeric node where one of `ps` applies.
+  const oneStep = (ps: readonly SimplifyPhase[]): Strategy => {
+    const atNode = guard(
+      // TODO: get rid of this check so that we can simplify other
+      // types of expressions, e.g. logic expressions.
+      Semantic.util.isNumeric,
+      phasedRules(ps, attached),
+    );
+    return skipFailures
+      ? oncebuSkippingFailures(atNode, simplifyContextKey)
+      : oncebu(atNode);
+  };
+  return named(
+    StepKind.SimplifyExpression,
+    repeat(
+      choice(
+        oneStep(phases.filter((phase) => !phase.deferred)),
+        oneStep(phases.filter((phase) => phase.deferred)),
+      ),
+      { max },
+    ),
+  );
+};
+
+/**
+ * `simplify()` as a strategy, with the tidy rules tidying at `timings`.
+ *
+ * @param timings When each tidy rule tidies. See `TidyTiming`.
+ * @returns The strategy.
+ */
+export const simplifyWithTimings = (timings: TidyTimings): Strategy =>
+  simplifyStrategy(simplifyPhases(timings), attachedTidyRules(timings));
+
+// Built on first use because `rules.ts` imports `simplify` from this module
+// (each rule passes it to its transform), so the rules may not be
+// initialized yet when this module is evaluated.
+let defaultStrategy: Strategy | undefined;
+/**
+ * `simplify()` as a strategy: it takes one step, of kind
+ * `SimplifyExpression`, with each simplification as a substep, or finishes
+ * without a step if there's nothing to simplify. It has no step cap of its
+ * own, so run it within a budget.
+ *
+ * @returns The strategy.
+ */
+export const getSimplifyStrategy = (): Strategy => {
+  // The budget bounds it, so it has no step cap of its own.
+  defaultStrategy ??= simplifyStrategy(
+    simplifyPhases(),
+    [],
+    Number.MAX_SAFE_INTEGER,
+  );
+  return defaultStrategy;
+};
+
+/**
+ * Simplifies `node`, within the active budget (see `rewrite/budget.ts`).
+ * Called outside a solve, such as from a test, it gets a budget of its own
+ * with the default limits.
+ *
+ * @param node The expression to simplify.
+ * @returns One step with each simplification as a substep, or nothing if
+ *   there's nothing to simplify.
+ * @throws If it's called outside a solve and runs out of budget, since there
+ *   is no caller to return a `GaveUp` result to. Within a solve, running out
+ *   ends the solve, which returns `GaveUp`.
+ */
 // TODO: Make simplify configurable so that we can get different behaviours.
 // For instance, someetimes we might not want to allow evaluation of expressions.
 export function simplify(node: Semantic.types.Node): DraftStep | void {
-  const substeps: DraftStep[] = [];
-
-  const path: Semantic.types.Node[] = [];
-  const enter = (node: Semantic.types.Node): void => {
-    path.push(node);
-  };
-
-  // The inner loop attempts to apply one or more transforms to nodes in the
-  // AST from the inside out.
-  const exit = (node: Semantic.types.Node): Semantic.types.Node | void => {
-    path.pop();
-    // TODO: get rid of this check so that we can simplify other types of
-    // expressions, e.g. logic expressions.
-    if (Semantic.util.isNumeric(node)) {
-      let current: Semantic.types.Node = node;
-      for (let i = 0; i < 10; i++) {
-        let step: DraftStep | void = undefined;
-        for (const transform of simplifyTransforms) {
-          step = transform(current, path, simplify);
-          // Multiple transforms can be applied to the current node.
-          if (step) {
-            break;
-          }
-        }
-
-        // None of the transforms suceeded
-        if (!step) {
-          return current;
-        }
-
-        // Update the current node so that we can attemp to transform
-        // it again.
-        current = step.after;
-        substeps.push(step);
-      }
-    }
-  };
-
-  // The outer loop traverses the tree multiple times until the inner loop
-  // is no longer making any changes to the AST.
-  let current = node;
-  for (let i = 0; i < 10; i++) {
-    const next = Semantic.util.traverseNumeric(current, { enter, exit });
-    if (next === current) {
-      break;
-    }
-    current = next;
+  // `named` groups all the steps into one, or takes no step if there were
+  // none.
+  const simplifyNode = (): DraftStep | void =>
+    run(getSimplifyStrategy(), node)?.steps[0];
+  if (hasActiveBudget()) {
+    return simplifyNode();
   }
-
-  if (substeps.length > 0) {
-    return {
-      kind: StepKind.SimplifyExpression,
-      message: 'simplify expression',
-      before: node,
-      after: current,
-      substeps,
-    };
+  const result = withBudget(undefined, simplifyNode);
+  if (isGaveUp(result)) {
+    throw new Error(`simplify gave up: it ran out of ${result.reason}`);
   }
-
-  return undefined;
+  return result;
 }

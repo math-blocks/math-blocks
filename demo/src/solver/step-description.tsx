@@ -112,8 +112,7 @@ const sideText = (side: Side): string =>
 
 /**
  * What a step does, as a sentence. The demo owns this text: it maps each
- * `StepKind` to its own wording instead of showing the solver's debug
- * `message`, as a real app would to translate it.
+ * `StepKind` to its own wording, as a real app would to translate it.
  */
 export const describeStep = (
   step: Solver.Step,
@@ -195,6 +194,10 @@ export const describeStep = (
       return 'Add the numerators';
     case Solver.StepKind.SimplifyMultiplication:
       return 'Simplify the multiplication';
+    case Solver.StepKind.WriteAsOneFraction:
+      return 'Write as one fraction';
+    case Solver.StepKind.MultiplyByReciprocal:
+      return 'Multiply by the reciprocal';
 
     // linear equations
     case Solver.StepKind.SolveForVariable: {
@@ -276,6 +279,8 @@ export const describeStep = (
       return 'Use the quotient rule';
     case Solver.StepKind.ChainRule:
       return 'Use the chain rule';
+    case Solver.StepKind.SumRule:
+      return 'Differentiate each term';
   }
 };
 

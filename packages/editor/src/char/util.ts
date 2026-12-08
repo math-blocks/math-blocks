@@ -15,6 +15,8 @@ export const isEqual = (
     return false;
   } else if (a.type === 'char' && b.type === 'char') {
     return a.value === b.value;
+  } else if (a.type === 'operatorName' && b.type === 'operatorName') {
+    return a.value === b.value;
   } else if (a.type === 'frac' && b.type === 'frac') {
     const [aNum, aDen] = a.children;
     const [bNum, bDen] = b.children;
@@ -171,6 +173,7 @@ export function nodeAtPath(
   } else {
     switch (root.type) {
       case 'char':
+      case 'operatorName':
         throw new Error('invalid path');
       case NodeType.SubSup: {
         const [head, ...tail] = path;
@@ -234,6 +237,7 @@ export function pathForNode(
   } else {
     switch (root.type) {
       case 'char':
+      case 'operatorName':
         return null;
       default: {
         for (let i = 0; i < root.children.length; i++) {
@@ -250,6 +254,15 @@ export function pathForNode(
     }
   }
 }
+
+/**
+ * Whether the node is a leaf, i.e. a char or an operator name, which has no
+ * children.
+ */
+export const isLeaf = (
+  node: types.CharNode,
+): node is types.CharAtom | types.CharOperatorName =>
+  node.type === 'char' || node.type === 'operatorName';
 
 export type HasChildren = types.CharRow;
 

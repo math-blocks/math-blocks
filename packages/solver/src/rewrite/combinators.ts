@@ -1,8 +1,8 @@
 import type * as Semantic from '@math-blocks/semantic';
 
-import type { DraftStep, StepKind } from '../types';
+import type { DraftStep } from '../types';
 
-import { derivationsOf, done, fail } from './trace';
+import { andThen, derivationsOf, done, fail } from './trace';
 import type { Branch, Context, Strategy, Trace } from './types';
 
 type Node = Semantic.types.Node;
@@ -11,7 +11,6 @@ type Node = Semantic.types.Node;
 // as `numberOfSolutions` for `StepKind.SolveForVariable`.
 type BaseStepField =
   | 'kind'
-  | 'message'
   | 'before'
   | 'after'
   | 'substeps'
@@ -20,8 +19,8 @@ type BaseStepField =
   | 'inputs';
 
 /**
- * The step kinds that need no fields beyond `kind`, `message`, `before`,
- * `after` and `substeps`. `named` only accepts these, because it can't supply
+ * The step kinds that need no fields beyond `kind`, `before`, `after` and
+ * `substeps`. `named` only accepts these, because it can't supply
  * the extra fields that other kinds (such as `StepKind.SolveForVariable`)
  * require.
  */
@@ -34,40 +33,20 @@ export type PlainStepKind = {
     : never;
 }[DraftStep['kind']];
 
-/** The `message` that goes with steps of kind `K`. */
-export type StepMessage<K extends StepKind> = Extract<
-  DraftStep,
-  { readonly kind: K }
->['message'];
-
 const plainStep = <K extends PlainStepKind>(
   kind: K,
-  message: StepMessage<K>,
   before: Node,
   after: Node,
   substeps: readonly DraftStep[],
 ): DraftStep =>
   // TypeScript can't check this assignment because the `Step` union has too
-  // many members to match `kind` against. It's safe: `message` goes with
-  // `kind`, and every `PlainStepKind` belongs to a variant with exactly these
-  // fields. `links` is left out, so `finishStep` composes it from the
-  // substeps' links.
-  ({ kind, message, before, after, substeps }) as unknown as DraftStep;
+  // many members to match `kind` against. It's safe: every `PlainStepKind`
+  // belongs to a variant with exactly these fields. `links` is left out, so
+  // `finishStep` composes it from the substeps' links.
+  ({ kind, before, after, substeps }) as unknown as DraftStep;
 
 /** Finishes at the node it's given without taking a step. Always succeeds. */
 export const identity: Strategy = (node) => done(node);
-
-// Continues every derivation in `trace` with `next`, starting from the node
-// that derivation finished at.
-function* bind(trace: Trace, next: (node: Node) => Trace): Generator<Branch> {
-  for (const branch of trace) {
-    if (branch.type === 'done') {
-      yield* next(branch.node);
-    } else {
-      yield { ...branch, next: () => bind(branch.next(), next) };
-    }
-  }
-}
 
 /**
  * Applies each strategy in turn, each to the result of the one before. Fails
@@ -78,13 +57,21 @@ function* bind(trace: Trace, next: (node: Node) => Trace): Generator<Branch> {
  * than as no alternatives (see "Dead ends" in the README). `run` backtracks
  * past it.
  */
-export const seq =
-  (...strategies: readonly Strategy[]): Strategy =>
-  (node, context) =>
-    strategies.reduceRight<(node: Node) => Trace>(
-      (rest, strategy) => (n) => bind(strategy(n, context), rest),
-      done,
+export const seq = (...strategies: readonly Strategy[]): Strategy => {
+  if (strategies.length === 0) {
+    return identity;
+  }
+  const last = strategies[strategies.length - 1];
+  return (node, context) =>
+    strategies.slice(0, -1).reduceRight<(node: Node) => Trace>(
+      (rest, strategy) => (n) => andThen(strategy(n, context), rest),
+      // The last strategy's trace is used as it is. Continuing it with
+      // `done` would wrap each of its steps' `next` in one more `andThen`, and
+      // in a right-recursive strategy such as `repeat` those wrappers pile
+      // up, one per step, until they overflow the call stack.
+      (n) => last(n, context),
     )(node);
+};
 
 /**
  * Left-biased choice: uses the first strategy that has any alternatives at
@@ -143,11 +130,10 @@ export const repeat = (
 };
 
 /**
- * Groups the steps of each derivation of `strategy` into one step of `kind`,
- * with `message` as its debug label. The grouped steps become that step's
- * `substeps`, and its `before` and `after` are the node before and after the
- * whole derivation. The step leaves out `links`, so `finishStep` composes
- * them from the substeps' links.
+ * Groups the steps of each derivation of `strategy` into one step of `kind`.
+ * The grouped steps become that step's `substeps`, and its `before` and
+ * `after` are the node before and after the whole derivation. The step
+ * leaves out `links`, so `finishStep` composes them from the substeps' links.
  *
  * There is one alternative for each complete derivation of `strategy`, in
  * the same order. A derivation with no steps finishes without a step, so
@@ -159,7 +145,6 @@ export const repeat = (
  */
 export const named = <K extends PlainStepKind>(
   kind: K,
-  message: StepMessage<K>,
   strategy: Strategy,
 ): Strategy =>
   function* (node, context): Generator<Branch> {
@@ -170,7 +155,7 @@ export const named = <K extends PlainStepKind>(
         const after = derivation.node;
         yield {
           type: 'step',
-          step: plainStep(kind, message, node, after, derivation.steps),
+          step: plainStep(kind, node, after, derivation.steps),
           path: context.path,
           node: after,
           next: () => done(after),

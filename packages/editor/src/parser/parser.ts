@@ -6,7 +6,8 @@ import type { Mutable } from 'utility-types';
 
 import * as Lexer from './lexer';
 import { unsupported } from './lexer';
-import { functions, isFunctionName } from './functions';
+import { applyOperators, checkLeftovers, readDerivative } from './derivatives';
+import { functions, isFunctionName, listOperators } from './functions';
 import { locFromRange } from '../token/util';
 import { TokenKind } from '../token/types';
 
@@ -90,10 +91,16 @@ const constants: Record<string, (loc?: SourceLocation) => Semantic.types.Node> =
     '\u2102': Semantic.builders.complexes, // ℂ
   };
 
+// Names that are applied like a function, e.g. `\sin x` or `\max(a, b)`.  A
+// function name ends the argument of the function before it, so
+// `\sin x \max(a, b)` is `sin(x)·max(a, b)`.
+const isFunctionLikeName = (name: string): boolean =>
+  isFunctionName(name) || name in listOperators;
+
 const isFunctionToken = (node: TokenNode): boolean =>
   node.type === 'token' &&
   node.name === TokenKind.Identifier &&
-  isFunctionName(node.value);
+  isFunctionLikeName(node.value);
 
 // `mod` is a binary operator, e.g. `a \mod n`, rather than a function.
 const isModToken = (node: TokenNode): boolean =>
@@ -211,9 +218,82 @@ const parseBigOperatorArg = (
 };
 
 /**
- * Parses a sum or product, e.g. `\sum_{i=0}^{n} i`, whose operator and
- * limits have already been consumed.  The lower limit must be of the form
- * `i=…`, where `i` is the bound variable.
+ * Parses an operator from `listOperators`, such as max, whose name has
+ * already been consumed.  It takes one of:
+ *
+ * - a list of arguments in parens, e.g. `\max(a, b, c)`.  The parens bind
+ *   tightly, so `\max(a, b)^2` is `(max(a, b))^2` and `\max(a, b) + 1` is
+ *   `max(a, b) + 1`.
+ * - a single argument, e.g. the set in `\max S` or `\max(S)`.  Without
+ *   parens it extends like a function's argument, so `\max S + 1` is
+ *   `max(S) + 1`.
+ * - a subscript holding a condition, followed by an expression, e.g.
+ *   `\max_{x \in S} f(x)` or `\min_{0 \le x \le 1} g(x)`.  The expression
+ *   extends like the argument of a sum.
+ */
+const parseListOperator = (
+  parser: EditorParser,
+  token: TokenNode,
+  name: string,
+  limits?: readonly [TokenRow, TokenRow | null],
+): Semantic.types.Node => {
+  const build = listOperators[name];
+  // The editor inserts `max` and `min` as a 'limits' node with an empty lower
+  // limit, so an empty lower limit there means there's no condition.  An
+  // empty subscript after a typed `max` is a mistake.
+  const [sub, sup] = limits
+    ? [limits[0].children.length > 0 ? limits[0] : null, limits[1]]
+    : consumeLimits(parser);
+  if (sup) {
+    throw new Error(`'${name}' can't have a superscript`);
+  }
+  if (sub) {
+    if (sub.children.length === 0) {
+      throw new Error(`The subscript of '${name}' can't be empty`);
+    }
+    const condition = editorParser.parse(sub.children);
+    const arg = parseBigOperatorArg(parser, name);
+    return build([arg], condition, locFromRange(token.loc, arg.loc));
+  }
+
+  const next = parser.peek();
+  if (
+    next.type === NodeType.Delimited &&
+    next.leftDelim.name === TokenKind.LeftParens
+  ) {
+    parser.consume();
+    const [inner] = next.children;
+    if (inner.children.length === 0) {
+      throw new Error(`Missing argument for ${name}`);
+    }
+    const list = editorParser.parse(inner.children);
+    const args: OneOrMore<Semantic.types.Node> =
+      list.type === 'Sequence' ? list.args : [list];
+    return build(args, undefined, locFromRange(token.loc, next.loc));
+  }
+
+  if (next.type === 'token' && !ARG_START_TOKENS.includes(next.name)) {
+    throw new Error(`Missing argument for ${name}`);
+  }
+  const arg = parser.parseWithOperator('func.arg');
+  return build([arg], undefined, locFromRange(token.loc, arg.loc));
+};
+
+/**
+ * Parses a sum or product whose operator and limits have already been
+ * consumed.  Which form it is depends on its limits:
+ *
+ * - `\sum_{i=1}^{n} a_i`: a lower limit of the form `i=…` and an upper
+ *   limit give the bound variable and its range.
+ * - `\sum_i a_i`: a lone variable as the lower limit is the bound variable,
+ *   with its range implied.
+ * - `\sum_{x \in S} x`, `\sum_{i<j} a_i a_j`: any other lower limit, without
+ *   an upper one, is a condition.  That includes `\sum_{i=1} i`, a lower bound
+ *   with no upper one, whose condition is `i = 1`.
+ * - `\sum x`: no limits at all, e.g. the sum over all data values in
+ *   statistics.
+ *
+ * An upper limit needs a lower limit of the form `i=…`.
  */
 const parseBigOperator = (
   parser: EditorParser,
@@ -223,32 +303,50 @@ const parseBigOperator = (
   loc: SourceLocation,
 ): Semantic.types.Node => {
   const symbol = kind === TokenKind.SummationOperator ? '\u2211' : '\u220F';
-  if (
-    !lower ||
-    !upper ||
-    lower.children.length === 0 ||
-    upper.children.length === 0
-  ) {
-    throw new Error(`'${symbol}' needs a lower and an upper limit`);
-  }
-  const lowerNode = editorParser.parse(lower.children);
-  if (
-    lowerNode.type !== Semantic.NodeType.Equals ||
-    lowerNode.args.length !== 2 ||
-    lowerNode.args[0].type !== Semantic.NodeType.Identifier
-  ) {
-    throw new Error(
-      `The lower limit of '${symbol}' must be of the form 'i=…', where 'i' is a variable`,
-    );
-  }
-  const [bvar, start] = lowerNode.args;
-  const end = editorParser.parse(upper.children);
-  const arg = parseBigOperatorArg(parser, symbol);
   const builder =
     kind === TokenKind.SummationOperator
       ? Semantic.builders.sum
       : Semantic.builders.product;
-  return builder(arg, bvar, start, end, locFromRange(loc, arg.loc));
+  const lowerNode =
+    lower && lower.children.length > 0
+      ? editorParser.parse(lower.children)
+      : undefined;
+  const upperNode =
+    upper && upper.children.length > 0
+      ? editorParser.parse(upper.children)
+      : undefined;
+
+  // With an upper limit, the lower limit must be `i=…`.  Without one, a
+  // lone identifier is the bound variable and anything else is a condition.
+  let bvar: Semantic.types.Identifier | undefined;
+  let start: Semantic.types.Node | undefined;
+  let condition: Semantic.types.Node | undefined;
+  if (upperNode) {
+    if (
+      lowerNode?.type !== Semantic.NodeType.Equals ||
+      lowerNode.args.length !== 2 ||
+      lowerNode.args[0].type !== Semantic.NodeType.Identifier
+    ) {
+      throw new Error(
+        `The lower limit of '${symbol}' must be of the form 'i=…', where 'i' is a variable`,
+      );
+    }
+    [bvar, start] = lowerNode.args;
+  } else if (lowerNode?.type === Semantic.NodeType.Identifier) {
+    bvar = lowerNode;
+  } else {
+    condition = lowerNode;
+  }
+
+  const arg = parseBigOperatorArg(parser, symbol);
+  return builder(
+    arg,
+    bvar,
+    start,
+    upperNode,
+    condition,
+    locFromRange(loc, arg.loc),
+  );
 };
 
 /**
@@ -361,6 +459,11 @@ const getPrefixParselet = (
           }
           if (isFunctionName(name)) {
             return { parse: (parser) => parseFunction(parser, node, name) };
+          }
+          if (name in listOperators) {
+            return {
+              parse: (parser) => parseListOperator(parser, node, name),
+            };
           }
           if (name === 'lim') {
             return {
@@ -494,6 +597,13 @@ const getPrefixParselet = (
           const [lower, upper] = node.children;
           if (inner.type === 'token' && inner.name === TokenKind.Lim) {
             return parseLimit(parser, lower, upper, node.loc);
+          }
+          if (
+            inner.type === 'token' &&
+            inner.name === TokenKind.Identifier &&
+            inner.value in listOperators
+          ) {
+            return parseListOperator(parser, node, inner.value, [lower, upper]);
           }
           if (
             inner.type === 'token' &&
@@ -857,7 +967,7 @@ const getInfixParselet = (
               },
             };
           }
-          if (isFunctionName(node.value)) {
+          if (isFunctionLikeName(node.value)) {
             return {
               op: 'mul.func',
               parse: (parser, left): Semantic.types.Node => {
@@ -1107,26 +1217,142 @@ const removeExcessParens = (node: Semantic.types.Node): Semantic.types.Node => {
 };
 
 /**
+ * A letter that `ParseOptions.constants` can make a constant, and the node
+ * it becomes.
+ */
+const NAMED_CONSTANTS = {
+  e: Semantic.builders.e, // Euler's number
+} satisfies Record<string, (loc?: SourceLocation) => Semantic.types.Node>;
+
+export type NamedConstant = keyof typeof NAMED_CONSTANTS;
+
+/**
+ * Reads the letters that `options` names as functions or constants: `f`
+ * followed by parentheses becomes a `Function` node, and `e` becomes an `E`
+ * node. It runs before `removeExcessParens`, while `f(x)` is still `f` times
+ * `(x)`, so that it can tell `f(x)` from `fx`.
+ */
+const readNames = (
+  node: Semantic.types.Node,
+  options: ParseOptions,
+): Semantic.types.Node => {
+  const functionNames = new Set(options.functions ?? []);
+  const constantNames = new Set<string>(options.constants ?? []);
+  const derivatives = options.derivatives ?? false;
+  if (functionNames.size === 0 && constantNames.size === 0 && !derivatives) {
+    return node;
+  }
+  return Semantic.util.traverse(node, {
+    exit: (current) => {
+      if (
+        current.type === Semantic.NodeType.Identifier &&
+        !current.subscript &&
+        constantNames.has(current.name)
+      ) {
+        return NAMED_CONSTANTS[current.name as NamedConstant](current.loc);
+      }
+      if (derivatives && current.type === Semantic.NodeType.Div) {
+        return readDerivative(current);
+      }
+      if (current.type !== Semantic.NodeType.Mul || !current.implicit) {
+        return undefined;
+      }
+      const args: Semantic.types.Node[] = [];
+      let changed = false;
+      for (let i = 0; i < current.args.length; i++) {
+        const arg = current.args[i];
+        const next = current.args[i + 1];
+        // Children are read first, so a letter that's also in `constants` is
+        // already a constant here. A function wins when parentheses follow.
+        const func =
+          arg.type === 'E'
+            ? Semantic.builders.identifier('e', undefined, arg.loc)
+            : arg;
+        if (
+          func.type === Semantic.NodeType.Identifier &&
+          !func.subscript &&
+          functionNames.has(func.name) &&
+          next?.type === Semantic.NodeType.Parens
+        ) {
+          const inner = next.arg;
+          const funcArgs = inner.type === 'Sequence' ? inner.args : [inner];
+          args.push(
+            Semantic.builders.function(
+              func,
+              funcArgs,
+              locFromRange(func.loc, next.loc),
+            ),
+          );
+          changed = true;
+          i++;
+        } else {
+          args.push(arg);
+        }
+      }
+      const applied = derivatives ? applyOperators(args) : undefined;
+      if (!changed && !applied) {
+        return undefined;
+      }
+      const result = applied ?? args;
+      return result.length === 1
+        ? result[0]
+        : Semantic.builders.mul(result, true, current.loc);
+    },
+  });
+};
+
+/**
  * Options for {@link parse}.
  */
 export type ParseOptions = {
   /**
    * Whether a function or operator name such as `sin`, `ln` or `mod` must
-   * come from a single char that holds the whole name, e.g. the char that
-   * `Tex.parse` creates for `\sin` or that the editor creates when `\sin` is
-   * typed.
+   * come from an operator name node, e.g. the one that `Tex.parse` creates
+   * for `\sin` or that the editor creates when `\sin` is typed.
    *
    * When it's `false`, the default, a name is also recognized when it's
    * typed one letter at a time, so `sinx` is `sin(x)`.  The longest name
    * that matches wins, and names are case-sensitive, so `arcsinx` is
    * `arcsin(x)` and `SINx` is `S·I·N·x`.  Typed names without a semantic
-   * node yet, such as `max`, throw `'max' isn't supported yet`, as `\max`
+   * node yet, such as `gcd`, throw `'gcd' isn't supported yet`, as `\gcd`
    * does.
    *
    * When it's `true`, letters typed one at a time are always single-letter
    * identifiers, so `sinx` is `s·i·n·x`.
    */
   readonly requireBackslash?: boolean;
+  /**
+   * The letters that name functions, e.g. `['f', 'g']`. One of them followed
+   * by parentheses is a function application, so `f(x)` is a `Function` node
+   * with the argument `x`, and `f(x, y)` has two arguments. Any other letter
+   * followed by parentheses is a product, so `a(x)` is `a·x`, and so is
+   * `f(x)` when `f` isn't listed. A listed letter without parentheses after
+   * it, as in `fx`, is still a variable.
+   *
+   * What `f(x)` means depends on the problem: it's a function in
+   * `f(x) = x^2`, but could well be a product in `a(b + c)`. So it's up to
+   * the caller. The default is none, so every letter is a variable.
+   */
+  readonly functions?: readonly string[];
+  /**
+   * The letters that stand for a constant instead of a variable. `'e'` makes
+   * `e` Euler's number, an `E` node, as in `y = e^x`. Leave it out where `e`
+   * is a variable, as in factoring `e^2 - 4`. The default is none. A letter
+   * in both lists is a function when parentheses follow it, as in `e(x)`,
+   * and a constant otherwise.
+   */
+  readonly constants?: readonly NamedConstant[];
+  /**
+   * Whether fractions in Leibniz's notation are derivatives: `dy/dx` and
+   * `d²y/dx²` become `Derivative` nodes, and `∂z/∂x` and `∂²z/∂x∂y` become
+   * `PartialDerivative` nodes.  The operator `d/dx` applies to the
+   * parentheses right after it, as in `d/dx (x² + 1)`, or else to the rest
+   * of the product, as in `d/dx x²`.
+   *
+   * When it's `false`, the default, `d` is a variable like any other, so
+   * `dy/dx` is a fraction, and `∂` throws.
+   */
+  readonly derivatives?: boolean;
 };
 
 /**
@@ -1153,5 +1379,9 @@ export const parse = (
   // restrictions.
   const result = editorParser.parse(tokenRow.children);
 
-  return removeExcessParens(result);
+  const named = readNames(result, options);
+  if (options.derivatives) {
+    checkLeftovers(named);
+  }
+  return removeExcessParens(named);
 };

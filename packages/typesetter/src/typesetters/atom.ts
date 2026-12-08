@@ -3,7 +3,41 @@ import type { Mutable } from 'utility-types';
 
 import * as Layout from '../layout';
 
-import type { Context, Glyph } from '../types';
+import type { Context, Glyph, HBox } from '../types';
+
+// The width of a no-break space, in em, when the font has no space glyph.
+const FALLBACK_SPACE_WIDTH = 1 / 4;
+
+// The width of a no-break space, in em: the advance of the font's space.
+const getFontSpaceWidth = (context: Context): number => {
+  const { font } = context.fontData;
+  try {
+    const { advance } = font.getGlyphMetrics(font.getGlyphID(' '));
+    return advance / font.head.unitsPerEm;
+  } catch {
+    return FALLBACK_SPACE_WIDTH;
+  }
+};
+
+/**
+ * Typesets a Unicode spacing char, such as U+2009 thin space, as a box with
+ * nothing in it, of the char's width at the current font size, the way TeX
+ * draws `\,`. The width doesn't come from the font, which may not have the
+ * char or may give it another width. The box takes the node's id and style,
+ * so the cursor can move over it and a cancel strike can cross it.
+ */
+export const typesetSpace = (
+  node: Editor.types.CharAtom,
+  context: Context,
+): HBox => {
+  const width =
+    Editor.spacing.SPACE_WIDTHS[node.value] ?? getFontSpaceWidth(context);
+  const kern = Layout.makeKern(width * Layout.fontSizeForContext(context));
+  const box = Layout.makeStaticHBox([kern], context) as Mutable<HBox>;
+  box.id = node.id;
+  box.style = node.style;
+  return box;
+};
 
 /**
  * Returns the math-italic character the typesetter draws for a Latin
@@ -41,4 +75,21 @@ export const typesetAtom = (
   glyph.style = node.style;
   glyph.pending = node.pending;
   return glyph;
+};
+
+/**
+ * Typesets an operator name, such as sin, as one upright word. The box takes
+ * the node's id and style, so the cursor moves over the whole word at once.
+ */
+export const typesetOperatorName = (
+  node: Editor.types.CharOperatorName | Editor.types.CharAtom,
+  context: Context,
+): HBox => {
+  const glyphs = [...node.value].map((letter) =>
+    Layout.makeGlyphForChar(letter, context),
+  );
+  const box = Layout.makeStaticHBox(glyphs, context) as Mutable<HBox>;
+  box.id = node.id;
+  box.style = node.style;
+  return box;
 };

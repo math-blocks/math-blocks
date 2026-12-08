@@ -1,7 +1,7 @@
 import { builders, types } from '@math-blocks/semantic';
 
 import { parse, print } from '../../../test-util';
-import type { DraftStep } from '../../../types';
+import { StepKind, type DraftStep } from '../../../types';
 
 import { divBothSides } from '../div-both-sides';
 
@@ -23,10 +23,8 @@ describe('divBothSides', () => {
     const before = parseNumRel('2x = 5');
     const step = transform(before);
 
-    if (step.message !== 'do the same operation to both sides') {
-      throw new Error(
-        "expected step.message to be 'do the same operation to both sides'",
-      );
+    if (step.kind !== StepKind.DoSameOperationToBothSides) {
+      throw new Error('expected a DoSameOperationToBothSides step');
     }
     expect(step.operation).toEqual('div');
     expect(print(step.value)).toMatchInlineSnapshot(`"2"`);
@@ -36,10 +34,8 @@ describe('divBothSides', () => {
     const before = parseNumRel('5 = 2x');
     const step = transform(before);
 
-    if (step.message !== 'do the same operation to both sides') {
-      throw new Error(
-        "expected step.message to be 'do the same operation to both sides'",
-      );
+    if (step.kind !== StepKind.DoSameOperationToBothSides) {
+      throw new Error('expected a DoSameOperationToBothSides step');
     }
     expect(step.operation).toEqual('div');
     expect(print(step.value)).toMatchInlineSnapshot(`"2"`);

@@ -2,7 +2,7 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { simplify, solveLinear, solveProblem } from '../index';
 import { composeLinks, diffLinks, finishStep, groupLinks } from '../links';
-import { checkLinks, parse, print, printLinks } from '../test-util';
+import { checkLinks, parse, print, printLinks, solved } from '../test-util';
 import { StepKind } from '../types';
 import type { DraftStep, NodeLink, Problem, Step } from '../types';
 
@@ -37,7 +37,6 @@ const printLink = (
 const leaf = (before: Semantic.types.Node, after: Semantic.types.Node): Step =>
   finishStep({
     kind: StepKind.SimplifyExpression,
-    message: 'simplify expression',
     before,
     after,
     substeps: [],
@@ -148,7 +147,6 @@ describe('composeLinks', () => {
     const substeps = [
       finishStep({
         kind: StepKind.SimplifyExpression,
-        message: 'simplify expression',
         before: t0,
         after: c,
         substeps: [],
@@ -181,7 +179,6 @@ describe('finishStep', () => {
     const after = builders.number('2');
     const draft: DraftStep = {
       kind: StepKind.SimplifyExpression,
-      message: 'simplify expression',
       before,
       after,
       substeps: [],
@@ -258,14 +255,14 @@ describe('groupLinks', () => {
 
 describe('links in solutions', () => {
   it('links the parts of each step that change', () => {
-    const step = simplify(parse('6+4+x'))!;
+    const step = solved(simplify(parse('6+4+x')));
 
     expect(printLinks(step)).toEqual(['6, 4 -> 10']);
   });
 
   it('composes the links of a parent step from its substeps', () => {
     const relation = parse('2x+6=10') as Semantic.types.NumericRelation;
-    const step = solveLinear(relation, builders.identifier('x'))!;
+    const step = solved(solveLinear(relation, builders.identifier('x')));
 
     expect(printLinks(step)).toMatchInlineSnapshot(`
       [
@@ -277,7 +274,7 @@ describe('links in solutions', () => {
   });
 
   it('links each group of like terms to the term it becomes', () => {
-    const step = simplify(parse('2+\\frac{y}{3}+2y'))!;
+    const step = solved(simplify(parse('2+\\frac{y}{3}+2y')));
 
     expect(print(step.after)).toMatchInlineSnapshot(`"2+\\frac{7y}{3}"`);
     expect(printLinks(step)).toMatchInlineSnapshot(`
@@ -292,7 +289,7 @@ describe('links in solutions', () => {
       step.kind === StepKind.FactorVariablePartOfLikeTerms
         ? step
         : step.substeps.map(find).find(Boolean);
-    const factor = find(simplify(parse('3x-y+y'))!)!;
+    const factor = find(solved(simplify(parse('3x-y+y'))))!;
 
     expect(print(factor.before)).toMatchInlineSnapshot(`"3x-1y+1y"`);
     expect(print(factor.after)).toMatchInlineSnapshot(`"3x+(-1+1)y"`);
@@ -306,7 +303,7 @@ describe('links in solutions', () => {
   });
 
   it('links two groups of like terms separately', () => {
-    const step = simplify(parse('3x+2y+x+y'))!;
+    const step = solved(simplify(parse('3x+2y+x+y')));
 
     expect(print(step.after)).toMatchInlineSnapshot(`"4x+3y"`);
     expect(printLinks(step)).toMatchInlineSnapshot(`
@@ -319,7 +316,7 @@ describe('links in solutions', () => {
 
   it('links a distributed factor to each copy, and each term to itself', () => {
     // a(b+c) -> ab+ac: three groups, so three colours.
-    const step = simplify(parse('a(b+c)'))!;
+    const step = solved(simplify(parse('a(b+c)')));
 
     expect(print(step.after)).toMatchInlineSnapshot(`"ab+ac"`);
     expect(printLinks(step)).toMatchInlineSnapshot(`
@@ -333,7 +330,7 @@ describe('links in solutions', () => {
 
   it('links the value added to both sides to each copy of it', () => {
     const relation = parse('2x+6=10') as Semantic.types.NumericRelation;
-    const step = solveLinear(relation, builders.identifier('x'))!;
+    const step = solved(solveLinear(relation, builders.identifier('x')));
     const move = step.substeps[0];
     const addToBothSides = move.substeps[0];
 
@@ -347,7 +344,7 @@ describe('links in solutions', () => {
 
   it('links only the added terms, not the term already in the equation', () => {
     const relation = parse('3x-y=6') as Semantic.types.NumericRelation;
-    const step = solveLinear(relation, builders.identifier('x'))!;
+    const step = solved(solveLinear(relation, builders.identifier('x')));
     const addToBothSides = step.substeps[0].substeps[0];
 
     expect(print(addToBothSides.after)).toMatchInlineSnapshot(`"3x-y+y=6+y"`);
@@ -360,7 +357,7 @@ describe('links in solutions', () => {
 
   it('links a compound value to each whole copy of it', () => {
     const relation = parse('5x=2x+9') as Semantic.types.NumericRelation;
-    const step = solveLinear(relation, builders.identifier('x'))!;
+    const step = solved(solveLinear(relation, builders.identifier('x')));
     const subtract = step.substeps[0].substeps[0];
 
     // The copies are linked as wholes: the demo colours a node's children
@@ -377,7 +374,7 @@ describe('links in solutions', () => {
     const relation = parse(
       '\\frac{2x}{2}=\\frac{4}{2}',
     ) as Semantic.types.NumericRelation;
-    const step = solveLinear(relation, builders.identifier('x'))!;
+    const step = solved(solveLinear(relation, builders.identifier('x')));
 
     expect(print(step.after)).toMatchInlineSnapshot(`"x=2"`);
     expect(printLinks(step.substeps[0])).toMatchInlineSnapshot(`
@@ -390,10 +387,12 @@ describe('links in solutions', () => {
   });
 
   it('links the steps of factoring a quadratic', () => {
-    const solution = solveProblem({
-      type: 'FactorPolynomial',
-      expression: parse('x^2+5x+6') as Semantic.types.Add,
-    })!;
+    const solution = solved(
+      solveProblem({
+        type: 'FactorPolynomial',
+        expression: parse('x^2+5x+6') as Semantic.types.Add,
+      }),
+    );
     const [step] = solution.steps;
 
     expect(
@@ -417,11 +416,13 @@ describe('links in solutions', () => {
   });
 
   it('links each factor to its own equation', () => {
-    const solution = solveProblem({
-      type: 'SolveQuadraticEquation',
-      relation: parse('x^2+5x+6=0') as Semantic.types.NumericRelation,
-      variable: builders.identifier('x'),
-    })!;
+    const solution = solved(
+      solveProblem({
+        type: 'SolveQuadraticEquation',
+        relation: parse('x^2+5x+6=0') as Semantic.types.NumericRelation,
+        variable: builders.identifier('x'),
+      }),
+    );
     const split = solution.steps[0].substeps.find(
       (substep) => substep.kind === StepKind.SplitFactoredEquation,
     )!;
@@ -437,10 +438,12 @@ describe('links in solutions', () => {
   });
 
   it('links a substituted variable to the expression that replaces it', () => {
-    const solution = solveProblem({
-      type: 'SolveSystemOfEquations',
-      equations: builders.sequence([parse('3x-y=6'), parse('x+2y=-1')]),
-    })!;
+    const solution = solved(
+      solveProblem({
+        type: 'SolveSystemOfEquations',
+        equations: builders.sequence([parse('3x-y=6'), parse('x+2y=-1')]),
+      }),
+    );
     const substitutions = solution.steps[0].substeps.filter(
       (substep) => substep.kind === StepKind.Substitute,
     );
@@ -494,7 +497,7 @@ describe('links in solutions', () => {
       },
     ],
   ])('every link of a %s solution is in its step', (_, problem) => {
-    const solution = solveProblem(problem)!;
+    const solution = solved(solveProblem(problem));
 
     for (const step of solution.steps) {
       expect(() => checkLinks(step)).not.toThrow();

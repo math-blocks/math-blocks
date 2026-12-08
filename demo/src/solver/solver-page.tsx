@@ -21,6 +21,13 @@ import type { Example } from './examples';
 import ProblemActions from './problem-actions';
 import { getExampleProblem, getProblemState } from './problem-state';
 import SolutionSteps from './solution';
+import {
+  DEFAULT_SETTINGS,
+  sameSettings,
+  toParseOptions,
+} from './parse-options';
+import type { SolverSettings } from './parse-options';
+import { SettingsPanel } from './settings-panel';
 import { buildSolution, toggleStep } from './solution-lines';
 import type { Solution } from './solution-lines';
 import StepControls from './step-controls';
@@ -91,9 +98,12 @@ const operators = Object.keys(macros).filter((key) => key === macros[key]);
 
 const initialInput = Tex.parse(EXAMPLE_GROUPS[0].examples[0].tex);
 
-const safeParse = (input: Editor.types.CharRow): Semantic.types.Node | null => {
+const safeParse = (
+  input: Editor.types.CharRow,
+  settings: SolverSettings,
+): Semantic.types.Node | null => {
   try {
-    return Editor.parse(input);
+    return Editor.parse(input, toParseOptions(settings));
   } catch {
     return null;
   }
@@ -115,6 +125,7 @@ const problemNode = (problem: Solver.Problem): Semantic.types.Node => {
     case 'FactorPolynomial':
     case 'SimplifyExpression':
       return problem.expression;
+    case 'Differentiate':
     case 'SolveLinearRelation':
     case 'SolveQuadraticEquation':
       return problem.relation;
@@ -126,6 +137,9 @@ const problemNode = (problem: Solver.Problem): Semantic.types.Node => {
 const SolverPage: React.FunctionComponent = () => {
   // The row the math field starts from, which an example replaces.
   const [editorRow, setEditorRow] = React.useState(initialInput);
+  // How letters are read, from the Settings panel or the last example.
+  const [settings, setSettings] =
+    React.useState<SolverSettings>(DEFAULT_SETTINGS);
   const [input, setInput] = React.useState(initialInput);
   const [answer, setAnswer] = React.useState<Editor.types.CharRow | null>(null);
   const [solution, setSolution] = React.useState<Solution | null>(null);
@@ -153,12 +167,21 @@ const SolverPage: React.FunctionComponent = () => {
     [solution, expanded],
   );
 
-  const ast = React.useMemo(() => safeParse(input), [input]);
-  const problemState = React.useMemo(() => getProblemState(ast), [ast]);
-  const currentExample = React.useMemo(
-    () => examplesByTex.get(Tex.print(input)) ?? null,
-    [input],
+  const ast = React.useMemo(
+    () => safeParse(input, settings),
+    [input, settings],
   );
+  const problemState = React.useMemo(() => getProblemState(ast), [ast]);
+  // An example counts only with its own settings, since they change what
+  // the problem is: e² − 5e + 6 = 0 is a quadratic in e only when e is a
+  // variable.
+  const currentExample = React.useMemo(() => {
+    const example = examplesByTex.get(Tex.print(input));
+    return example &&
+      sameSettings(example.settings ?? DEFAULT_SETTINGS, settings)
+      ? example
+      : null;
+  }, [input, settings]);
 
   const showSteps = React.useCallback(
     (given: Semantic.types.Node, steps: readonly Solver.Step[]) => {
@@ -274,6 +297,10 @@ const SolverPage: React.FunctionComponent = () => {
         setError('The solver couldn’t solve this.');
         return;
       }
+      if (Solver.isGaveUp(result)) {
+        setError('This is too complex for the solver to solve step by step.');
+        return;
+      }
       setAnswer(Editor.print(result.answer));
       showSteps(problemNode(problem), result.steps);
       setError(null);
@@ -289,7 +316,15 @@ const SolverPage: React.FunctionComponent = () => {
       const row = Tex.parse(example.tex);
       setEditorRow(row);
       setInput(row);
-      const problem = getExampleProblem(safeParse(row), example.action);
+      // An example reads its letters its own way, e.g. `e` as a variable
+      // when factoring, and the other examples go back to the defaults.
+      const exampleSettings = example.settings ?? DEFAULT_SETTINGS;
+      setSettings(exampleSettings);
+      const problem = getExampleProblem(
+        safeParse(row, exampleSettings),
+        example.action,
+        example.variable,
+      );
       if (problem) {
         showResult(problem);
       } else {
@@ -331,10 +366,11 @@ const SolverPage: React.FunctionComponent = () => {
             <>
               <code>@math-blocks/solver</code> works on the semantic tree that{' '}
               <code>parse</code> reads from the editor. It factors and
-              simplifies expressions, and solves linear and quadratic equations
-              and systems of equations, keeping each step so that it can be
-              shown. Expand a step to see its substeps, or pick Step by step to
-              go through the solution one step at a time.
+              simplifies expressions, solves linear and quadratic equations and
+              systems of equations, and differentiates functions and the
+              equations of graphs, keeping each step so that it can be shown.
+              Expand a step to see its substeps, or pick Step by step to go
+              through the solution one step at a time.
             </>
           }
         >
@@ -369,6 +405,7 @@ const SolverPage: React.FunctionComponent = () => {
               onSolve={showResult}
               onShowExamples={() => examplesMenuRef.current?.open()}
             />
+            <SettingsPanel settings={settings} onChange={setSettings} />
             {error && (
               <p className={pageStyles.error} role="alert">
                 {error}

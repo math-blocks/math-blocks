@@ -1,3 +1,5 @@
+import * as Semantic from '@math-blocks/semantic';
+
 import * as Testing from '../../testing';
 
 import { checkStep } from '../check-step';
@@ -172,16 +174,60 @@ describe('checkStep', () => {
       const result = check('x + y = 5', 'x = 5 - y');
       expect(result).toEqual({
         status: 'unknown',
-        reason: 'relations must contain exactly one variable',
+        reason: 'not-one-variable',
       });
     });
 
     it('returns unknown when the variable changes', () => {
-      expect(statusOf('x + 1 = 3', 'y + 1 = 3')).toBe('unknown');
+      expect(check('x + 1 = 3', 'y + 1 = 3')).toEqual({
+        status: 'unknown',
+        reason: 'not-one-variable',
+      });
+    });
+
+    it('returns unknown when the solver gives up', () => {
+      // This blows up when it's expanded, so the solver runs out of budget.
+      const input = '(((x+y)^2(x+y))^2(x+y))^2';
+
+      expect(check(input, 'x')).toEqual({
+        status: 'unknown',
+        reason: 'gave-up',
+        limit: 'size',
+      });
+    });
+
+    it('returns unknown when the solver gives up on an equation', () => {
+      const input = '(((x+1)^2(x+1))^2(x+1))^2 = 0';
+
+      expect(check(input, 'x = -1')).toEqual({
+        status: 'unknown',
+        reason: 'gave-up',
+        limit: 'size',
+      });
+    });
+
+    it('returns unknown when the input is nested too deeply', () => {
+      const input = `${'2('.repeat(150)}x+1${')'.repeat(150)}`;
+
+      expect(check(input, 'x')).toEqual({
+        status: 'unknown',
+        reason: 'gave-up',
+        limit: 'depth',
+      });
+    });
+
+    it("returns the next step's reason when only it can't be solved", () => {
+      expect(check('x = 2', 'x^3 = 8')).toEqual({
+        status: 'unknown',
+        reason: 'unsolved-relation',
+      });
     });
 
     it('returns unknown for cubic equations', () => {
-      expect(statusOf('x^3 = 8', 'x = 2')).toBe('unknown');
+      expect(check('x^3 = 8', 'x = 2')).toEqual({
+        status: 'unknown',
+        reason: 'unsolved-relation',
+      });
     });
 
     it('returns unknown when the variable is in an exponent or denominator', () => {
@@ -343,5 +389,23 @@ describe('checkStep', () => {
 
     expect(JSON.stringify(prev)).toBe(prevCopy);
     expect(JSON.stringify(next)).toBe(nextCopy);
+  });
+});
+
+describe('sums without bounds', () => {
+  // `\sum x` is the sum over all data values, as in statistics.  It can't be
+  // evaluated, but a step that moves it around is still checked.
+  const b = Semantic.builders;
+  const x = b.identifier('x');
+  const n = b.identifier('n');
+
+  test('\\frac{\\sum x}{n} is equivalent to \\frac{1}{n}\\sum x', () => {
+    const prev = b.div(b.sum(x), n);
+    const next = b.mul([b.div(b.number('1'), n), b.sum(x)], true);
+    expect(checkStep(prev, next).status).toBe('equivalent');
+  });
+
+  test('\\sum x is not equivalent to \\sum_x x', () => {
+    expect(checkStep(b.sum(x), b.sum(x, x)).status).not.toBe('equivalent');
   });
 });

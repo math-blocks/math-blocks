@@ -36,7 +36,7 @@ export const deleteForward = (state: State): State => {
 
   if (focus.offset < focusParent.children.length) {
     const nextNode = focusParent.children[focus.offset];
-    if (nextNode.type !== 'char') {
+    if (nextNode.type !== 'char' && nextNode.type !== 'operatorName') {
       return moveRight(state);
     }
     const newRow = PathUtils.spliceRowAtPath(

@@ -139,6 +139,20 @@ const print = (
     case 'ScalarProduct':
     case 'Sequence':
       return printArgs(ast.type, ast.args, serialize, indent);
+    case 'Max':
+    case 'Min': {
+      if (!ast.condition) {
+        return printArgs(ast.type, ast.args, serialize, indent);
+      }
+      // e.g. (Max x :condition n), or with each part on its own line.
+      const isLeaf = (node: Node): boolean =>
+        node.type === NodeType.Identifier || node.type === NodeType.Number;
+      const args = ast.args.map((arg) => print(arg, serialize, indent));
+      const condition = `:condition ${print(ast.condition, serialize, indent)}`;
+      return ast.args.every(isLeaf) && isLeaf(ast.condition)
+        ? `(${ast.type} ${args.join(' ')} ${condition})`
+        : `(${ast.type}\n${[...args, condition].map(indent).join('\n')})`;
+    }
     case 'Root': {
       const radicand = print(ast.radicand, serialize, indent);
       const index = print(ast.index, serialize, indent);
@@ -155,6 +169,27 @@ const print = (
       return hasGrandchildren
         ? `(${ast.type}\n${indent(`:base ${base}`)}\n${indent(`:exp ${exp}`)})`
         : `(${ast.type} :base ${base} :exp ${exp})`;
+    }
+    case 'Derivative':
+    case 'PartialDerivative': {
+      // e.g. (Derivative :arg y :bvar x :degree 1), or with the arg on its
+      // own line when it has children of its own.
+      const arg = print(ast.arg, serialize, indent);
+      const list = (nodes: readonly Node[]): string =>
+        `(${nodes.map((node) => print(node, serialize, indent)).join(' ')})`;
+      const rest =
+        ast.type === 'Derivative'
+          ? [
+              `:bvar ${print(ast.bvar, serialize, indent)}`,
+              `:degree ${print(ast.degree, serialize, indent)}`,
+            ]
+          : [`:bvars ${list(ast.bvars)}`, `:degrees ${list(ast.degrees)}`];
+      const isLeaf =
+        ast.arg.type === NodeType.Identifier ||
+        ast.arg.type === NodeType.Number;
+      return isLeaf
+        ? `(${ast.type} :arg ${arg} ${rest.join(' ')})`
+        : `(${ast.type}\n${[`:arg ${arg}`, ...rest].map(indent).join('\n')})`;
     }
     case 'Infinity':
     case 'Pi':
@@ -184,8 +219,6 @@ const print = (
     case 'Product':
     case 'Sum':
     case 'Limit':
-    case 'Derivative':
-    case 'PartialDerivative':
     case 'Integral':
     case 'DefiniteIntegral':
     case 'ElementOf':

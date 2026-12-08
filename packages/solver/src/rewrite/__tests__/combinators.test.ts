@@ -34,12 +34,12 @@ const numberRule = (
 ): Strategy => {
   const rule: Rule = {
     id,
+    purpose: 'transform',
     *apply(node) {
       for (const n of rewrite(valueOf(node))) {
         const step: DraftStep = {
           // The kind is arbitrary; these tests don't look at it.
           kind: StepKind.SimplifyExpression,
-          message: 'simplify expression',
           before: node,
           after: num(n),
           substeps: [],
@@ -222,6 +222,29 @@ describe('repeat', () => {
     expect(stepsOf(repeat(fork, { max: 2 }), 0)).toEqual([1, 2]);
   });
 
+  // The call stack must not grow with the number of steps. When it did,
+  // this overflowed after about 2,350 steps in Chrome and Node, and after
+  // about 550 in SpiderMonkey (Firefox's engine). See "Call stack" in the
+  // README.
+  test('takes 10,000 steps without overflowing the stack', () => {
+    const strategy = repeat(inc, { max: 10_000 });
+
+    expect(stepsOf(strategy, 0)?.at(-1)).toEqual(10_000);
+    expect(
+      run(named(StepKind.SimplifyExpression, strategy), num(0))?.steps[0]
+        .substeps,
+    ).toHaveLength(10_000);
+  });
+
+  test('a strategy after it takes 10,000 steps without overflowing', () => {
+    const strategy = seq(
+      repeat(inc, { max: 10_000 }),
+      repeat(inc, { max: 10_000 }),
+    );
+
+    expect(stepsOf(strategy, 0)?.at(-1)).toEqual(20_000);
+  });
+
   test('rejects a max that is negative or not an integer', () => {
     expect(() => repeat(inc, { max: -1 })).toThrow(RangeError);
     expect(() => repeat(inc, { max: 1.5 })).toThrow(RangeError);
@@ -230,10 +253,7 @@ describe('repeat', () => {
 
 describe('named', () => {
   test("groups a derivation's steps into one step", () => {
-    const result = run(
-      named(StepKind.Distribute, 'distribute', seq(inc, double)),
-      num(1),
-    );
+    const result = run(named(StepKind.Distribute, seq(inc, double)), num(1));
 
     expect(result?.steps).toHaveLength(1);
     const [step] = result?.steps ?? [];
@@ -247,8 +267,7 @@ describe('named', () => {
   test('nests inside another named step', () => {
     const strategy = named(
       StepKind.SimplifyExpression,
-      'simplify expression',
-      seq(named(StepKind.Distribute, 'distribute', seq(inc, inc)), double),
+      seq(named(StepKind.Distribute, seq(inc, inc)), double),
     );
 
     const [outer] = run(strategy, num(1))?.steps ?? [];
@@ -266,32 +285,22 @@ describe('named', () => {
 
   test('finishes without a step when the derivation has no steps', () => {
     const start = num(1);
-    expect(
-      run(named(StepKind.Distribute, 'distribute', identity), start),
-    ).toEqual({
+    expect(run(named(StepKind.Distribute, identity), start)).toEqual({
       steps: [],
       node: start,
     });
   });
 
   test('fails when the strategy fails', () => {
-    expect(
-      stepsOf(named(StepKind.Distribute, 'distribute', never), 1),
-    ).toBeUndefined();
+    expect(stepsOf(named(StepKind.Distribute, never), 1)).toBeUndefined();
   });
 
   test('has one alternative per complete derivation, skipping dead ends', () => {
-    expect(
-      firstStepsOf(named(StepKind.Distribute, 'distribute', fork), 1),
-    ).toEqual([2, 11]);
+    expect(firstStepsOf(named(StepKind.Distribute, fork), 1)).toEqual([2, 11]);
     // Only the derivation through 11 passes the guard.
     expect(
       firstStepsOf(
-        named(
-          StepKind.Distribute,
-          'distribute',
-          seq(fork, guard(above(5), inc)),
-        ),
+        named(StepKind.Distribute, seq(fork, guard(above(5), inc))),
         1,
       ),
     ).toEqual([12]);
@@ -301,9 +310,7 @@ describe('named', () => {
     const parent = num(0);
     const context: Context = { path: [parent] };
 
-    const [branch] = [
-      ...named(StepKind.Distribute, 'distribute', inc)(num(1), context),
-    ];
+    const [branch] = [...named(StepKind.Distribute, inc)(num(1), context)];
 
     expectStep(branch);
     expect(branch.path).toEqual([parent]);
@@ -311,24 +318,13 @@ describe('named', () => {
 
   test('leaves out links, so finishStep composes them from the substeps', () => {
     const [step] =
-      run(named(StepKind.Distribute, 'distribute', seq(inc, double)), num(1))
-        ?.steps ?? [];
+      run(named(StepKind.Distribute, seq(inc, double)), num(1))?.steps ?? [];
 
     expect(step.links).toBeUndefined();
     const finished = finishStep(step);
     expect(finished.links).toEqual(
       composeLinks(finished.before, finished.after, finished.substeps),
     );
-  });
-
-  test('only accepts kinds that need no extra fields', () => {
-    // @ts-expect-error: 'solve for variable' steps need numberOfSolutions
-    named(StepKind.SolveForVariable, 'solve for variable', inc);
-  });
-
-  test("only accepts the message that goes with the step's kind", () => {
-    // @ts-expect-error: 'collect like terms' is the message of another kind
-    named(StepKind.Distribute, 'collect like terms', inc);
   });
 });
 

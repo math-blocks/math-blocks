@@ -1,28 +1,13 @@
-import * as Semantic from '@math-blocks/semantic';
+import { mul, num, rest, bind } from '../../rewrite/pattern';
+import { rule } from '../../rewrite/rule';
+import { StepKind } from '../../types';
+import { isZero } from '../util';
 
-import { StepKind, type DraftStep } from '../../types';
-
-const { NodeType } = Semantic;
-
-const isZero = (node: Semantic.types.Node): boolean => {
-  if (node.type === NodeType.Number && node.value === '0') {
-    return true;
-  } else if (node.type === NodeType.Neg) {
-    return isZero(node.arg);
-  } else {
-    return false;
-  }
-};
-
-export function mulByZeroIsZero(node: Semantic.types.Node): DraftStep | void {
-  const factors = Semantic.util.getFactors(node);
-  if (factors.length > 1 && factors.some(isZero)) {
-    return {
-      kind: StepKind.MultiplyingByZeroIsZero,
-      message: 'multiplying by zero is equivalent to zero',
-      before: node,
-      after: Semantic.builders.number('0'),
-      substeps: [],
-    };
-  }
-}
+/** `2 \cdot 0 \cdot x -> 0`, including a factor of `-0`. */
+export const mulByZeroIsZero = rule({
+  id: 'mul-by-zero-is-zero',
+  purpose: 'simplify',
+  kind: StepKind.MultiplyingByZeroIsZero,
+  match: mul(rest('before'), bind('zero', isZero), rest('after')),
+  replace: num('0'),
+});

@@ -1,6 +1,6 @@
 import { toEqualMath } from '../../test-util';
 
-import { char, row } from '../builders';
+import { char, frac, operatorName, row } from '../builders';
 import * as util from '../util';
 
 expect.extend({ toEqualMath });
@@ -144,5 +144,28 @@ describe('row', () => {
       .row('a\u{1D465}-1')
       .children.map((node) => (node.type === 'char' ? node.value : null));
     expect(values).toEqual(['a', '\u{1D465}', '−', '1']);
+  });
+});
+
+describe('operator names', () => {
+  it('are equal when their names are', () => {
+    expect(util.isEqual(operatorName('sin'), operatorName('sin'))).toBe(true);
+    expect(util.isEqual(operatorName('sin'), operatorName('cos'))).toBe(false);
+    expect(util.isEqual(operatorName('x'), char('x'))).toBe(false);
+  });
+
+  it('are leaves', () => {
+    expect(util.isLeaf(operatorName('sin'))).toBe(true);
+    expect(util.isLeaf(char('x'))).toBe(true);
+    expect(util.isLeaf(row([]))).toBe(false);
+  });
+
+  it('have no path inside them', () => {
+    const name = operatorName('sin');
+    const tree = row([frac([name], [char('x')])]);
+    expect(util.pathForNode(tree, name)).toEqual([0, 0, 0]);
+    expect(util.pathForNode(name, char('x'))).toBeNull();
+    expect(util.nodeAtPath(tree, [0, 0, 0])).toBe(name);
+    expect(() => util.nodeAtPath(name, [0])).toThrow('invalid path');
   });
 });

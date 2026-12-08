@@ -10,6 +10,7 @@ import {
   ActiveStepContext,
   activationHandlers,
   useActiveStep,
+  useNoteActivation,
 } from './active-step';
 import { measureRowAxis } from './line-axis';
 import { colourNodes, focusedStep, printLine } from './solution-lines';
@@ -316,6 +317,7 @@ const Step = ({
     : focus != null && view.num !== focus && !view.num.startsWith(`${focus}.`);
   const recallDimmed = dimmed || state === 'previous';
   const recall = printLine(view.before) !== above;
+  const noteActivation = useNoteActivation(view, recall, activeStep);
   const canExpand = view.substeps.length > 0;
   const isExpanded = canExpand && expanded.has(view.num);
   const afterTag = view.tag ?? tag;
@@ -351,8 +353,7 @@ const Step = ({
       data-testid="step-note"
       data-num={view.num}
       tabIndex={0}
-      onFocus={() => activate(view, recall, 'focus')}
-      onBlur={() => deactivate(view, 'focus')}
+      {...noteActivation}
     >
       <span className={classNames(isCurrent && styles.currentTitle)}>
         {describeStepOnSide(

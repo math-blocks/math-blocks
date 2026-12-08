@@ -1,6 +1,7 @@
 import * as Semantic from '@math-blocks/semantic';
 
 import { parse, print } from '../../../test-util';
+import { StepKind } from '../../../types';
 
 import * as Distribute from '../distribute';
 import { expandPow } from '../expand-pow';
@@ -18,10 +19,10 @@ describe('expandPow', () => {
       throw new Error('no result');
     }
 
-    expect(result.message).toEqual('expand power');
-    expect(result.substeps.map((substep) => substep.message)).toEqual([
-      'a power is repeated multiplication',
-      'distribute',
+    expect(result.kind).toEqual(StepKind.ExpandPower);
+    expect(result.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.PowerIsRepeatedMultiplication,
+      StepKind.Distribute,
     ]);
     expect(print(result.substeps[0].after)).toEqual(
       print(parse(input.replace('^2', '').repeat(2))),
@@ -48,8 +49,8 @@ describe('expandPow', () => {
     // `distribute` always handles a product of two sums today, so stub it to
     // check that we don't return a half-expanded (x + 1)(x + 1).
     const spy = vi
-      .spyOn(Distribute, 'distribute')
-      .mockReturnValueOnce(undefined);
+      .spyOn(Distribute.distribute, 'apply')
+      .mockReturnValueOnce([]);
 
     expect(expandPow(parse('(x + 1)^2'), [])).toBeUndefined();
     expect(spy).toHaveBeenCalledTimes(1);

@@ -25,7 +25,7 @@ const systemSteps = (): readonly StepView[] => {
     type: 'SolveSystemOfEquations',
     equations: given as Semantic.types.Sequence,
   });
-  if (!result) {
+  if (!result || Solver.isGaveUp(result)) {
     throw new Error('no solution');
   }
   return buildSolution(given, result.steps).steps;

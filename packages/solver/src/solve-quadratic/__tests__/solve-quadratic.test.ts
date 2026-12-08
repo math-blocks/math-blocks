@@ -1,7 +1,7 @@
 import { types, builders } from '@math-blocks/semantic';
 
 import { parse, print } from '../../test-util';
-import { SectionKind, type DraftStep } from '../../types';
+import { SectionKind, StepKind, type DraftStep } from '../../types';
 
 import { solveQuadratic } from '../solve-quadratic';
 
@@ -38,7 +38,7 @@ describe('solveQuadtratic', () => {
     const ident = builders.identifier('x');
     const result = transform(before, ident);
 
-    expect(result.message).toEqual('solve quadratic');
+    expect(result.kind).toEqual(StepKind.SolveQuadratic);
     expect(printSteps(result)).toMatchInlineSnapshot(`
       [
         "x^{2}+5x+6=0",
@@ -77,7 +77,7 @@ describe('solveQuadtratic', () => {
     const ident = builders.identifier('t');
     const result = transform(before, ident);
 
-    expect(result.message).toEqual('solve quadratic');
+    expect(result.kind).toEqual(StepKind.SolveQuadratic);
     expect(printSteps(result)).toMatchInlineSnapshot(`
       [
         "t^{2}+5t+6\\gt0",
@@ -96,7 +96,7 @@ describe('solveQuadtratic', () => {
     const result = transform(before, ident);
 
     // TODO: '(-3x-1)(x-4)=0' should be '(-3x-1)(x-4)\\lt0'
-    expect(result.message).toEqual('solve quadratic');
+    expect(result.kind).toEqual(StepKind.SolveQuadratic);
     expect(printSteps(result)).toMatchInlineSnapshot(`
       [
         "-3x^{2}+11x+4\\lt0",
