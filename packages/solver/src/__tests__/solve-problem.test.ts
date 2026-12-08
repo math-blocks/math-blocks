@@ -63,6 +63,26 @@ describe('solveProblem', () => {
     },
   );
 
+  it.each([
+    ['x=\\frac{12}{2}', 'x', 'x=6'],
+    ['d=\\frac{6}{-3}', 'd', 'd=-2'],
+    ['b=(-4)(-1)', 'b', 'b=4'],
+    ['\\frac{12}{2}=x', 'x', '6=x'],
+  ])(
+    'should simplify the other side of an isolated variable: %s',
+    (input, variable, expected) => {
+      const problem: Problem = {
+        type: 'SolveLinearRelation',
+        relation: parseNumRel(input),
+        variable: Semantic.builders.identifier(variable),
+      };
+      const result = solved(solveProblem(problem));
+
+      expect(print(result.answer)).toEqual(expected);
+      expect(result.steps[0].substeps).toHaveLength(1);
+    },
+  );
+
   it('should solve quadratic equations', () => {
     const ast = parseNumRel('x^2+5x+6=0');
 

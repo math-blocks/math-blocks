@@ -731,6 +731,53 @@ describe('solveLinear', () => {
     expect(print(result.after)).toEqual(expected);
   });
 
+  // The variable is already alone on one side, but the other side still
+  // needs simplifying, as it does after dividing both sides by the
+  // coefficient and cancelling it one substep at a time.
+  it.each`
+    input                | variable | expected  | kind
+    ${'x=\\frac{12}{2}'} | ${'x'}   | ${'x=6'}  | ${StepKind.SimplifyRightHandSide}
+    ${'d=\\frac{6}{-3}'} | ${'d'}   | ${'d=-2'} | ${StepKind.SimplifyRightHandSide}
+    ${'b=(-4)(-1)'}      | ${'b'}   | ${'b=4'}  | ${StepKind.SimplifyRightHandSide}
+    ${'\\frac{12}{2}=x'} | ${'x'}   | ${'6=x'}  | ${StepKind.SimplifyLeftHandSide}
+  `(
+    'simplifies the other side of $input when $variable is isolated',
+    ({ input, variable, expected, kind }) => {
+      const result = solveLinear(
+        parseNumRel(input),
+        builders.identifier(variable),
+      )!;
+      expect(print(result.after)).toEqual(expected);
+      expect(result.numberOfSolutions).toEqual(NumberOfSolutions.One);
+      expect(result.substeps.map((step) => step.kind)).toEqual([kind]);
+    },
+  );
+
+  it('simplifies b = (-4)(-1) built without parens', () => {
+    const b = builders.identifier('b');
+    const before = builders.eq([
+      b,
+      builders.mul(
+        [
+          builders.neg(builders.number('4')),
+          builders.neg(builders.number('1')),
+        ],
+        false,
+      ),
+    ]);
+    const result = solveLinear(before, b)!;
+    expect(print(result.after)).toEqual('b=4');
+  });
+
+  it('leaves x = \\frac{1}{2} as it is', () => {
+    const result = solveLinear(
+      parseNumRel('x=\\frac{1}{2}'),
+      builders.identifier('x'),
+    )!;
+    expect(print(result.after)).toEqual('x=\\frac{1}{2}');
+    expect(result.substeps).toEqual([]);
+  });
+
   it("doesn't treat y = 3 as already solved for x", () => {
     const result = solveLinear(parseNumRel('y = 3'), builders.identifier('x'));
     expect(result?.numberOfSolutions).not.toEqual(NumberOfSolutions.One);
