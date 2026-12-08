@@ -170,6 +170,27 @@ const print = (
         ? `(${ast.type}\n${indent(`:base ${base}`)}\n${indent(`:exp ${exp}`)})`
         : `(${ast.type} :base ${base} :exp ${exp})`;
     }
+    case 'Derivative':
+    case 'PartialDerivative': {
+      // e.g. (Derivative :arg y :bvar x :degree 1), or with the arg on its
+      // own line when it has children of its own.
+      const arg = print(ast.arg, serialize, indent);
+      const list = (nodes: readonly Node[]): string =>
+        `(${nodes.map((node) => print(node, serialize, indent)).join(' ')})`;
+      const rest =
+        ast.type === 'Derivative'
+          ? [
+              `:bvar ${print(ast.bvar, serialize, indent)}`,
+              `:degree ${print(ast.degree, serialize, indent)}`,
+            ]
+          : [`:bvars ${list(ast.bvars)}`, `:degrees ${list(ast.degrees)}`];
+      const isLeaf =
+        ast.arg.type === NodeType.Identifier ||
+        ast.arg.type === NodeType.Number;
+      return isLeaf
+        ? `(${ast.type} :arg ${arg} ${rest.join(' ')})`
+        : `(${ast.type}\n${[`:arg ${arg}`, ...rest].map(indent).join('\n')})`;
+    }
     case 'Infinity':
     case 'Pi':
     case 'E':
@@ -198,8 +219,6 @@ const print = (
     case 'Product':
     case 'Sum':
     case 'Limit':
-    case 'Derivative':
-    case 'PartialDerivative':
     case 'Integral':
     case 'DefiniteIntegral':
     case 'ElementOf':

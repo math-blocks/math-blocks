@@ -1787,13 +1787,33 @@ describe('EditorParser', () => {
 });
 
 describe('functions and constants', () => {
-  // A row from text, where `(…)` is a pair of delimiters, and `^c` and `_c`
-  // are a superscript and a subscript of one char.
+  // A row from text, where `(…)` is a pair of delimiters, `[a|b]` is the
+  // fraction a/b, and `^c` and `_c` are a superscript and a subscript of one
+  // char.
   const toRow = (text: string): types.CharRow => {
     const children: types.CharNode[] = [];
     for (let i = 0; i < text.length; i++) {
       const c = text[i];
-      if (c === '(') {
+      if (c === '[') {
+        let end = i;
+        let bar = -1;
+        for (let depth = 0; end < text.length; end++) {
+          depth += text[end] === '[' ? 1 : text[end] === ']' ? -1 : 0;
+          if (depth === 1 && text[end] === '|') {
+            bar = end;
+          }
+          if (depth === 0) {
+            break;
+          }
+        }
+        children.push(
+          builders.frac(
+            toRow(text.slice(i + 1, bar)).children,
+            toRow(text.slice(bar + 1, end)).children,
+          ),
+        );
+        i = end;
+      } else if (c === '(') {
         let end = i;
         for (let depth = 0; end < text.length; end++) {
           depth += text[end] === '(' ? 1 : text[end] === ')' ? -1 : 0;
@@ -1887,5 +1907,150 @@ describe('functions and constants', () => {
     expect(parse('e(x)', options)).toMatchInlineSnapshot(`(func e x)`);
     const power = parse('e^x', options);
     expect(power.type === NodeType.Power && power.base.type).toBe('E');
+  });
+
+  describe('derivatives', () => {
+    const on = { derivatives: true, functions: ['f'] } as const;
+
+    test('dy/dx and d²y/dx²', () => {
+      expect(parse('[dy|dx]', on)).toMatchInlineSnapshot(
+        `(Derivative :arg y :bvar x :degree 1)`,
+      );
+      expect(parse('[d^2y|dx^2]', on)).toMatchInlineSnapshot(
+        `(Derivative :arg y :bvar x :degree 2)`,
+      );
+      expect(parse('[df|dx]=2x', on)).toMatchInlineSnapshot(`
+        (Equals
+          (Derivative :arg f :bvar x :degree 1)
+          (mul.imp 2 x))
+      `);
+    });
+
+    test('d/dx applies to the parentheses after it', () => {
+      expect(parse('[d|dx](x^2+1)', on)).toMatchInlineSnapshot(`
+        (Derivative
+          :arg (Add
+            (Power :base x :exp 2)
+            1)
+          :bvar x
+          :degree 1)
+      `);
+      expect(parse('y=3[d|dt](t^2)+1', on)).toMatchInlineSnapshot(`
+        (Equals
+          y
+          (Add
+            (mul.imp
+              3
+              (Derivative
+                :arg (Power :base t :exp 2)
+                :bvar t
+                :degree 1))
+            1))
+      `);
+      expect(parse('[d|dx](f(x))', on)).toMatchInlineSnapshot(`
+        (Derivative
+          :arg (func f x)
+          :bvar x
+          :degree 1)
+      `);
+      expect(parse('[d^2|dx^2](x^3)', on)).toMatchInlineSnapshot(`
+        (Derivative
+          :arg (Power :base x :exp 3)
+          :bvar x
+          :degree 2)
+      `);
+    });
+
+    test('d/dx applies to the rest of the product without parentheses', () => {
+      expect(parse('[d|dx]x^2y', on)).toMatchInlineSnapshot(`
+        (Derivative
+          :arg (mul.imp
+            (Power :base x :exp 2)
+            y)
+          :bvar x
+          :degree 1)
+      `);
+      expect(parse('[d|dx]x^2', on)).toMatchInlineSnapshot(`
+        (Derivative
+          :arg (Power :base x :exp 2)
+          :bvar x
+          :degree 1)
+      `);
+    });
+
+    test('an expression after the d in the numerator', () => {
+      expect(parse('[d(x^2)|dx]', on)).toMatchInlineSnapshot(`
+        (Derivative
+          :arg (Power :base x :exp 2)
+          :bvar x
+          :degree 1)
+      `);
+    });
+
+    test('partial derivatives', () => {
+      expect(parse('[\u2202z|\u2202x]', on)).toMatchInlineSnapshot(
+        `(PartialDerivative :arg z :bvars (x) :degrees (1))`,
+      );
+      expect(parse('[\u2202|\u2202x](x^2y)', on)).toMatchInlineSnapshot(`
+        (PartialDerivative
+          :arg (mul.imp
+            (Power :base x :exp 2)
+            y)
+          :bvars (x)
+          :degrees (1))
+      `);
+      expect(parse('[\u2202^2z|\u2202x\u2202y]', on)).toMatchInlineSnapshot(
+        `(PartialDerivative :arg z :bvars (x y) :degrees (1 1))`,
+      );
+    });
+
+    test('other fractions stay fractions', () => {
+      for (const input of [
+        '[1|x]',
+        '[x|dx]',
+        '[dy|x]',
+        '[dy|xd]',
+        '[dy|d2]',
+        '[d^ny|dx^n]',
+        '[d^2y|dxdt]',
+      ]) {
+        expect(parse(input, on).type).toBe(NodeType.Div);
+      }
+    });
+
+    test('orders that do not match are a fraction', () => {
+      expect(parse('[d^2y|dx]', on)).toMatchInlineSnapshot(`
+        (Div
+          (mul.imp
+            (Power :base d :exp 2)
+            y)
+          (mul.imp d x))
+      `);
+      expect(parse('[dy|dxdt]', on)).toMatchInlineSnapshot(`
+        (Div
+          (mul.imp d y)
+          (mul.imp d x d t))
+      `);
+    });
+
+    test('without the option, d is a variable and \u2202 throws', () => {
+      expect(parse('[dy|dx]')).toMatchInlineSnapshot(`
+        (Div
+          (mul.imp d y)
+          (mul.imp d x))
+      `);
+      expect(() => parse('[\u2202z|\u2202x]')).toThrow(
+        "'\u2202' isn't supported yet",
+      );
+    });
+
+    test('d/dx with nothing after it throws', () => {
+      expect(() => parse('[d|dx]', on)).toThrow(
+        'A derivative operator such as d/dx needs something after it',
+      );
+      expect(() => parse('\u2202x', on)).toThrow(
+        "'\u2202' isn't supported yet",
+      );
+    });
   });
 });
