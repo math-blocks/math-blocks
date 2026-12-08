@@ -235,8 +235,6 @@ describe('empty row placeholders', () => {
       expect(cursor.cx + cursor.width).toBeLessThan(
         active.cx + active.width / 2,
       );
-      expect(cursor.cy).toBeGreaterThan(active.cy);
-      expect(cursor.cy + cursor.height).toBeLessThan(active.cy + active.height);
       // scene.cursor, which the editor scrolls to, is the same box.
       expect(scene.cursor).toEqual({
         x: cursor.cx,
@@ -244,6 +242,62 @@ describe('empty row placeholders', () => {
         width: cursor.width,
         height: cursor.height,
       });
+    });
+  });
+
+  describe('the cursor in an empty row', () => {
+    // The height of the cursor at the start of the denominator of `frac`.
+    const cursorHeightIn = (
+      frac: Editor.types.CharFrac,
+      overrides: Partial<Context> = {},
+    ): number => {
+      const scene = render(b.row([frac]), {
+        selection: makeSelection([0, 1], 0),
+        ...overrides,
+      });
+      const cursors = cursorsOf(scene);
+      expect(cursors).toHaveLength(1);
+      return cursors[0].height;
+    };
+
+    test.each(FONTS)(
+      'is as tall as the cursor in a row with content in %s',
+      (file) => {
+        const overrides = { fontData: fonts[file] };
+        expect(cursorHeightIn(b.frac([], []), overrides)).toBeCloseTo(
+          cursorHeightIn(b.frac([], [b.char('2')]), overrides),
+        );
+      },
+    );
+
+    test('is as tall as the cursor in a row with content with a glyph stroke', () => {
+      const overrides = { glyphStrokeWidth: 0.02 };
+      expect(cursorHeightIn(b.frac([], []), overrides)).toBeCloseTo(
+        cursorHeightIn(b.frac([], [b.char('2')]), overrides),
+      );
+    });
+
+    test("reaches past the top and the bottom of the placeholder's outline", () => {
+      const scene = render(b.row([b.frac([], [])]), {
+        selection: makeSelection([0, 1], 0),
+      });
+      const active = placeholdersOf(scene)[1];
+      const [cursor] = cursorsOf(scene);
+      expect(cursor.cy).toBeLessThan(active.cy);
+      expect(cursor.cy + cursor.height).toBeGreaterThan(
+        active.cy + active.height,
+      );
+    });
+
+    test('is shorter in a subscript, where the font is smaller', () => {
+      const row = b.row([b.char('x'), b.subsup([], undefined)]);
+      const inSubscript = render(row, { selection: makeSelection([1, 0], 0) });
+      const inRow = render(b.row([b.char('x')]), {
+        selection: makeSelection([], 0),
+      });
+      const [subCursor] = cursorsOf(inSubscript);
+      const [rowCursor] = cursorsOf(inRow);
+      expect(subCursor.height).toBeLessThan(rowCursor.height);
     });
   });
 

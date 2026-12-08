@@ -153,14 +153,11 @@ export type LayoutCursor = {
 const CURSOR_WIDTH = 1;
 
 // The cursor in an empty row with a placeholder is drawn inside the
-// placeholder, near its left edge, and is shorter than the placeholder, so
-// that it doesn't touch its outline. These are the gaps between the cursor and
-// the placeholder's edges, as fractions of its width and height, with
-// minimums in pixels for small placeholders, e.g. in a subscript.
+// placeholder, near its left edge. This is the gap between the cursor and the
+// placeholder's left edge, as a fraction of its width, with a minimum in
+// pixels for small placeholders, e.g. in a subscript.
 const PLACEHOLDER_CURSOR_INSET_X = 0.15;
 const PLACEHOLDER_CURSOR_MIN_INSET_X = 3;
-const PLACEHOLDER_CURSOR_INSET_Y = 0.12;
-const PLACEHOLDER_CURSOR_MIN_INSET_Y = 2;
 
 type Box = {
   readonly x: number;
@@ -169,21 +166,20 @@ type Box = {
   readonly height: number;
 };
 
-// The cursor inside the placeholder `rect`.
-const getPlaceholderCursor = (rect: Box): Box => {
+// The cursor inside the placeholder `rect`. It's as tall as the cursor in a
+// row with content, from `top` down to `top + height`, so that it doesn't
+// grow when the first character is typed. The placeholder is only as tall as
+// a digit, so the cursor reaches past its outline at the top and the bottom.
+const getPlaceholderCursor = (rect: Box, top: number, height: number): Box => {
   const insetX = Math.max(
     PLACEHOLDER_CURSOR_MIN_INSET_X,
     rect.width * PLACEHOLDER_CURSOR_INSET_X,
   );
-  const insetY = Math.max(
-    PLACEHOLDER_CURSOR_MIN_INSET_Y,
-    rect.height * PLACEHOLDER_CURSOR_INSET_Y,
-  );
   return {
     x: rect.x + insetX - CURSOR_WIDTH / 2,
-    y: rect.y + insetY,
+    y: top,
     width: CURSOR_WIDTH,
-    height: rect.height - 2 * insetY,
+    height,
   };
 };
 
@@ -402,7 +398,9 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
           width: advance - 2 * margin,
           height: node.height + node.depth,
         };
-        const cursor = cursorInPlaceholder ? getPlaceholderCursor(rect) : null;
+        const cursor = cursorInPlaceholder
+          ? getPlaceholderCursor(rect, pen.y - ascent, cursorHeight)
+          : null;
         if (layer === 'content') {
           children.push({
             type: 'rect',
