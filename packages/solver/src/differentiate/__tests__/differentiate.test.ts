@@ -113,6 +113,11 @@ describe('differentiate', () => {
   });
 
   describe('exponential functions', () => {
+    test('a power with the variable in its exponent is not supported', () => {
+      expect(differentiate(parse('x^x'))).toBeUndefined();
+      expect(differentiate(parse('x^(2x)'))).toBeUndefined();
+    });
+
     test('a variable named e is a constant base', () => {
       expect(differentiate(parse('e^x'))).toBeUndefined();
     });

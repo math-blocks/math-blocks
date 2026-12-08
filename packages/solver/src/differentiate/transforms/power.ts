@@ -1,5 +1,6 @@
 import { types, builders } from '@math-blocks/semantic';
 
+import { containsIdentifier } from '../../solve-linear/solve-linear';
 import { StepKind, type DraftStep } from '../../types';
 
 export const powerRule = (
@@ -7,7 +8,12 @@ export const powerRule = (
   node: types.Pow,
   variable: string,
 ): DraftStep | void => {
-  if (node.base.type === 'Identifier' && node.base.name === variable) {
+  // The power rule needs a constant exponent: x^x isn't supported.
+  if (
+    node.base.type === 'Identifier' &&
+    node.base.name === variable &&
+    !containsIdentifier(node.exp, variable)
+  ) {
     return {
       kind: StepKind.PowerRule,
       before: node,
