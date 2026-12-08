@@ -683,6 +683,7 @@ describe('simplify', () => {
       ['(x + 1)(x + 2)(x + 3)', 'x^{3}+6x^{2}+11x+6'],
       ['-(x + 1)(x + 2)', '-x^{2}-3x-2'],
       ['2(x)(x + 1)(x - 2)', '2x^{3}-2x^{2}-4x'],
+      ['(x + 1)(x + 2)(x + 3)(x + 4)', 'x^{4}+10x^{3}+35x^{2}+50x+24'],
     ])('%s -> %s', (input, expected) => {
       const ast = parse(input);
 
@@ -704,8 +705,8 @@ describe('simplify', () => {
           "6(xx-5x+2(x-5)) - distribute",
           "6(xx-5x+2x-10) - distribute",
           "6(xx-3x-10) - collect-like-terms",
-          "6xx-18x-60 - distribute",
-          "6x^{2}-18x-60 - repeated-multiplication-is-power",
+          "6(x^{2}-3x-10) - repeated-multiplication-is-power",
+          "6x^{2}-18x-60 - distribute",
         ]
       `);
     });

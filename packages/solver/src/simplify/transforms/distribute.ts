@@ -134,6 +134,30 @@ const isTidyProduct = (factors: readonly Node[]): boolean =>
         .some((other) => Semantic.util.deepEquals(factor, other)),
   );
 
+// Whether `node`'s factors include the same factor twice, such as `xx`.
+const hasRepeatedFactor = (node: Node): boolean => {
+  const factors = Semantic.util.getFactors(
+    node.type === NodeType.Neg ? node.arg : node,
+  );
+  return factors.some((factor, i) =>
+    factors
+      .slice(i + 1)
+      .some((other) => Semantic.util.deepEquals(factor, other)),
+  );
+};
+
+/**
+ * Whether a sum is ready to be distributed over: none of its terms repeats
+ * a factor. A term like `xx` is written as `x^2` first, so that
+ * `6(xx - 3x - 10)` becomes `6(x^2 - 3x - 10)` before the 6 is distributed,
+ * rather than `6xx - 18x - 60`.
+ *
+ * @param node A factor of a product.
+ * @returns Whether it's a sum that's ready, or isn't a sum.
+ */
+const isTidySum = (node: Node): boolean =>
+  !isSum(node) || !Semantic.util.getTerms(node).some(hasRepeatedFactor);
+
 /**
  * `ab(c + d) -> (ab)c + (ab)d`, for a product of three or more factors, one
  * of which is a sum: the other factors are multiplied by each term together,
@@ -201,7 +225,8 @@ const multiplyEachTermInProduct = rule({
 const firstOfSums = (factors: readonly Node[]): number =>
   factors.length > 2 &&
   factors.filter(isSum).length >= 2 &&
-  isTidyProduct(factors)
+  isTidyProduct(factors) &&
+  factors.every(isTidySum)
     ? factors.findIndex(isSum)
     : -1;
 
@@ -256,9 +281,9 @@ const multiplyProduct: Strategy = choice(
 // pair at a time instead (see `multiplySumsInProduct`).
 const canDistribute = (term: Node): boolean => {
   if (term.type === NodeType.Neg) {
-    return term.arg.type === NodeType.Add;
+    return term.arg.type === NodeType.Add && isTidySum(term.arg);
   }
-  if (term.type !== NodeType.Mul) {
+  if (term.type !== NodeType.Mul || !term.args.every(isTidySum)) {
     return false;
   }
   const sums = term.args.filter(isSum).length;

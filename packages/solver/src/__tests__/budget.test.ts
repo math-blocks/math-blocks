@@ -25,7 +25,7 @@ const BLOWUPS: readonly string[] = [
 ];
 
 // An expression that takes 200 to 1,000 steps to expand.
-const SLOW = '(x+1)(x+2)(x+3)(x+4)(x+5)(x+6)';
+const SLOW = '(x+1)(x+2)(x+3)(x+4)(x+5)(x+6)(x+7)(x+8)';
 
 describe('the solve budget', () => {
   test.each(BLOWUPS)('simplifying %s gives up quickly', (input) => {
@@ -38,7 +38,7 @@ describe('the solve budget', () => {
   });
 
   test('solveProblem gives up too, saying which limit ran out', () => {
-    const [input] = BLOWUPS;
+    const input = BLOWUPS[2];
 
     expect(
       solveProblem({ type: 'SimplifyExpression', expression: parse(input) }),
