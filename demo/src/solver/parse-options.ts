@@ -25,6 +25,12 @@ export const toParseOptions = (
   constants: settings.eIsConstant ? ['e'] : [],
 });
 
+// Whether two settings read every problem the same way.
+export const sameSettings = (a: SolverSettings, b: SolverSettings): boolean =>
+  a.eIsConstant === b.eIsConstant &&
+  a.functions.length === b.functions.length &&
+  a.functions.every((name) => b.functions.includes(name));
+
 /**
  * The function letters typed in the Settings panel, e.g. `f, g h`: each
  * letter once, in the order typed. Anything that isn't a single letter is

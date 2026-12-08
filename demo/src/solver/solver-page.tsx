@@ -20,7 +20,11 @@ import type { Example } from './examples';
 import ProblemActions from './problem-actions';
 import { getExampleProblem, getProblemState } from './problem-state';
 import SolutionSteps from './solution';
-import { DEFAULT_SETTINGS, toParseOptions } from './parse-options';
+import {
+  DEFAULT_SETTINGS,
+  sameSettings,
+  toParseOptions,
+} from './parse-options';
 import type { SolverSettings } from './parse-options';
 import { SettingsPanel } from './settings-panel';
 import { buildSolution, toggleStep } from './solution-lines';
@@ -93,10 +97,16 @@ const SolverPage: React.FunctionComponent = () => {
     [input, settings],
   );
   const problemState = React.useMemo(() => getProblemState(ast), [ast]);
-  const currentExample = React.useMemo(
-    () => examplesByTex.get(Tex.print(input)) ?? null,
-    [input],
-  );
+  // An example counts only with its own settings, since they change what
+  // the problem is: e² − 5e + 6 = 0 is a quadratic in e only when e is a
+  // variable.
+  const currentExample = React.useMemo(() => {
+    const example = examplesByTex.get(Tex.print(input));
+    return example &&
+      sameSettings(example.settings ?? DEFAULT_SETTINGS, settings)
+      ? example
+      : null;
+  }, [input, settings]);
 
   const showSteps = React.useCallback(
     (given: Semantic.types.Node, steps: readonly Solver.Step[]) => {
