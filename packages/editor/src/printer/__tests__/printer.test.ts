@@ -858,6 +858,12 @@ describe('print derivatives', () => {
     expect(text(print(b.diff(f(x), x, b.number('2'))))).toBe('f′′delimited[x]');
   });
 
+  test("a function's derivative with respect to another variable, as a fraction", () => {
+    const y = b.identifier('y');
+    expect(text(print(b.diff(f(x), y, one)))).toBe('frac[df][dy]');
+    expect(text(print(b.diff(f(x, y), x, one)))).toBe('frac[df][dx]');
+  });
+
   test("a variable's derivative, as a fraction", () => {
     expect(text(print(b.diff(b.identifier('y'), x, one)))).toBe('frac[dy][dx]');
     expect(text(print(b.diff(b.identifier('y'), x, b.number('2'))))).toBe(

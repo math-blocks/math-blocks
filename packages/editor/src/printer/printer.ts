@@ -297,9 +297,17 @@ export const print = (
         const { arg, bvar, degree } = expr;
         const order =
           degree.type === Semantic.NodeType.Number ? Number(degree.value) : NaN;
-        // Lagrange's notation for a function of the variable, e.g. f′(x).
+        // Lagrange's notation for a function of the variable alone, e.g.
+        // f′(x). With respect to anything else it would read as a different
+        // derivative, so those use Leibniz's notation, e.g. df/dy.
+        const [onlyArg, ...otherArgs] =
+          arg.type === Semantic.NodeType.Function ? arg.args : [];
         if (
           arg.type === Semantic.NodeType.Function &&
+          otherArgs.length === 0 &&
+          onlyArg?.type === Semantic.NodeType.Identifier &&
+          bvar.type === Semantic.NodeType.Identifier &&
+          onlyArg.name === bvar.name &&
           Number.isInteger(order) &&
           order >= 1 &&
           order <= 3
@@ -315,7 +323,8 @@ export const print = (
           ]);
           break;
         }
-        // Leibniz's notation otherwise: dy/dx, or d/dx(x² + 3x).
+        // Leibniz's notation otherwise: dy/dx, df/dy, or d/dx(x² + 3x).
+        const name = arg.type === Semantic.NodeType.Function ? arg.func : arg;
         const power = (children: types.CharNode[]): types.CharNode[] =>
           order === 1
             ? children
@@ -323,11 +332,11 @@ export const print = (
                 ...children,
                 builders.subsup(undefined, _getChildren(style, degree)),
               ];
-        const isName = arg.type === Semantic.NodeType.Identifier;
+        const isName = name.type === Semantic.NodeType.Identifier;
         const fraction = builders.frac(
           [
             ...power([makeChar('d')]),
-            ...(isName ? _getChildren(style, arg) : []),
+            ...(isName ? _getChildren(style, name) : []),
           ],
           [makeChar('d'), ...power(_getChildren(style, bvar))],
         );
