@@ -85,6 +85,8 @@ describe('ExamplesMenu', () => {
       'z = x²y + 3y, partial',
       '2(x + 3) − 4x, simplify',
       '1/2 + 1/3, simplify',
+      '√12 + √27, simplify',
+      '2√3 · 5√6, simplify',
       'x² + 5x + 6, factor',
     ]);
     expect(

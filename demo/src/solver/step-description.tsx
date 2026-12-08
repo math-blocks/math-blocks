@@ -200,6 +200,18 @@ export const describeStep = (
       return 'Write as one fraction';
     case Solver.StepKind.MultiplyByReciprocal:
       return 'Multiply by the reciprocal';
+    case Solver.StepKind.EvaluateRoot:
+      return 'Take the root';
+    case Solver.StepKind.SimplifyRadical:
+      return 'Simplify the radical';
+    case Solver.StepKind.FactorRadicand:
+      return 'Factor out a perfect power';
+    case Solver.StepKind.SplitRoot:
+      return 'Write as a product of roots';
+    case Solver.StepKind.MultiplyRadicals:
+      return 'Multiply the radicals';
+    case Solver.StepKind.RegroupFactors:
+      return 'Group the numbers together';
 
     // linear equations
     case Solver.StepKind.SolveForVariable: {

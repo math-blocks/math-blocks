@@ -58,6 +58,14 @@ describe('operator spacing', () => {
     expect(width(`a${op}b`, false) - unpadded).toBeCloseTo(FONT_SIZE / 2);
   });
 
+  it('spaces the middle dot that * types the way it spaces \\cdot', () => {
+    const padding = (op: string): number =>
+      width(`a${op}b`, false) - width(`a${op}b`, true);
+
+    expect(padding('\u00B7')).toBeCloseTo(FONT_SIZE / 2);
+    expect(padding('\u00B7')).toBeCloseTo(padding('\u22C5'));
+  });
+
   it('treats ∓ as unary at the start of a row, like ±', () => {
     expect(width('∓a', false)).toBeCloseTo(width('∓a', true));
     expect(width('a∓b', false) - width('a∓b', true)).toBeCloseTo(FONT_SIZE / 2);

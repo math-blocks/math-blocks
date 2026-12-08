@@ -66,6 +66,16 @@ export enum StepKind {
   // steps attached: the step itself ends after the tidying.
   WriteAsOneFraction = 'write-as-one-fraction',
   MultiplyByReciprocal = 'multiply-by-reciprocal',
+  // roots
+  EvaluateRoot = 'evaluate-root',
+  // Writes a root of a whole number in simplest radical form, with the
+  // three substeps below.
+  SimplifyRadical = 'simplify-radical',
+  FactorRadicand = 'factor-radicand',
+  SplitRoot = 'split-root',
+  MultiplyRadicals = 'multiply-radicals',
+  // Writes a product of products as one product, with the rational numbers first.
+  RegroupFactors = 'regroup-factors',
 
   // linear equations
   SolveForVariable = 'solve-for-variable',
@@ -283,6 +293,12 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.SimplifyMultiplication, TNode>
   | StepType<StepKind.WriteAsOneFraction, TNode>
   | StepType<StepKind.MultiplyByReciprocal, TNode>
+  | StepType<StepKind.EvaluateRoot, TNode>
+  | StepType<StepKind.SimplifyRadical, TNode>
+  | StepType<StepKind.FactorRadicand, TNode>
+  | StepType<StepKind.SplitRoot, TNode>
+  | StepType<StepKind.MultiplyRadicals, TNode>
+  | StepType<StepKind.RegroupFactors, TNode>
   | StepType<
       StepKind.SolveForVariable,
       TNode,

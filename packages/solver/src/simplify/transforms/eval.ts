@@ -8,7 +8,7 @@ import { evalNumber, isDecimal } from '../eval-number';
 
 import { addFractionsSteps } from './add-fractions';
 
-const { isNumber, isNumeric } = Semantic.util;
+const { isRational, isNumeric } = Semantic.util;
 
 /**
  * Multiplies the factors of a product that are numbers, without touching the
@@ -23,12 +23,12 @@ export const evalMul = rule({
   kind: StepKind.EvaluateMultiplication,
   match: mul(rest('factors')),
   condition: ({ factors }, { node }) =>
-    factors.filter(isNumber).length > 1 && isNumeric(node),
+    factors.filter(isRational).length > 1 && isNumeric(node),
   replace: (_bindings, { node }) => {
     const factors = Semantic.util.getFactors(node);
-    const coeff = evalNumber(Semantic.builders.mul(factors.filter(isNumber)));
+    const coeff = evalNumber(Semantic.builders.mul(factors.filter(isRational)));
     return Semantic.builders.mul(
-      [coeff, ...factors.filter((f) => !isNumber(f))],
+      [coeff, ...factors.filter((f) => !isRational(f))],
       true,
     );
   },
@@ -47,11 +47,11 @@ export const evalAdd = rule({
   kind: StepKind.EvaluateAddition,
   match: add(rest('terms')),
   condition: ({ terms }, { node }) =>
-    terms.filter(isNumber).length > 1 && isNumeric(node),
+    terms.filter(isRational).length > 1 && isNumeric(node),
   replace: (_bindings, { node }) => {
     const terms = Semantic.util.getTerms(node);
-    const numericTerms = terms.filter(isNumber);
-    const nonNumericTerms = terms.filter((f) => !isNumber(f));
+    const numericTerms = terms.filter(isRational);
+    const nonNumericTerms = terms.filter((f) => !isRational(f));
 
     if (nonNumericTerms.length === 0) {
       // Adding fractions gets substeps, e.g. 1/3 + 2 -> 1/3 + 6/3 -> 7/3.
@@ -86,7 +86,7 @@ export const evalDiv = rule({
   kind: StepKind.EvaluateDivision,
   match: div(bind('numerator'), bind('denominator')),
   condition: ({ numerator, denominator }, { node }) =>
-    isNumber(node) &&
+    isRational(node) &&
     (!Semantic.util.deepEquals(numerator, ONE) || isDecimal(denominator)),
   replace: ({ numerator, denominator }, { node }) => {
     const result = Semantic.util.evalNode(node);

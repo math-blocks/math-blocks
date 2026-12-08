@@ -16,7 +16,7 @@ function getBaseAndExp(node: types.Node): [types.Node, types.Node] {
 
 function getCoeff(node: types.Node): number {
   const factors = getFactors(node);
-  const constFactors = factors.filter((factor) => util.isNumber(factor));
+  const constFactors = factors.filter((factor) => util.isRational(factor));
   builders.mul(constFactors, true);
   const frac = util.evalNode(builders.mul(constFactors, true));
   return frac.n * frac.s;
@@ -101,7 +101,7 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
     return;
   }
 
-  const constTerms = node.args.filter((arg) => util.isNumber(arg));
+  const constTerms = node.args.filter((arg) => util.isRational(arg));
 
   if (constTerms.length !== 1) {
     return;
@@ -112,11 +112,11 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
 
   // TODO: simplify all terms before proceeding
 
-  const varTerms = node.args.filter((arg) => !util.isNumber(arg));
+  const varTerms = node.args.filter((arg) => !util.isRational(arg));
 
   const varTermsWithoutCoeff = varTerms.map((term) => {
     const factors = getFactors(term);
-    const varFactors = factors.filter((factor) => !util.isNumber(factor));
+    const varFactors = factors.filter((factor) => !util.isRational(factor));
     return builders.mul(varFactors, true);
   });
 
@@ -141,7 +141,7 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
   ];
 
   const variable = builders.mul(
-    getFactors(linearTerm).filter((factor) => !util.isNumber(factor)),
+    getFactors(linearTerm).filter((factor) => !util.isRational(factor)),
   );
 
   const numbers = findNumbers(b, a * c);

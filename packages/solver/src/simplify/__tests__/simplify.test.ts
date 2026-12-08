@@ -1391,3 +1391,110 @@ describe('simplify', () => {
     });
   });
 });
+
+describe('simplify roots', () => {
+  test.each`
+    input                        | output
+    ${'\\sqrt{4}'}               | ${'2'}
+    ${'\\sqrt{75}'}              | ${'5\\sqrt{3}'}
+    ${'\\sqrt[3]{8}'}            | ${'2'}
+    ${'\\sqrt{x^2}'}             | ${'|x|'}
+    ${'\\sqrt{\\frac{9}{16}}'}   | ${'\\frac{3}{4}'}
+    ${'\\sqrt{0.25}'}            | ${'0.5'}
+    ${'3 + \\sqrt{4}'}           | ${'5'}
+    ${'2\\sqrt{3} + 5\\sqrt{3}'} | ${'7\\sqrt{3}'}
+    ${'3\\sqrt{2} - \\sqrt{8}'}  | ${'\\sqrt{2}'}
+    ${'\\sqrt{12} + \\sqrt{27}'} | ${'5\\sqrt{3}'}
+    ${'\\sqrt{2} * \\sqrt{8}'}   | ${'4'}
+    ${'\\sqrt{2} * \\sqrt{6}'}   | ${'2\\sqrt{3}'}
+    ${'2\\sqrt{3} * 5\\sqrt{6}'} | ${'30\\sqrt{2}'}
+    ${'\\frac{\\sqrt{8}}{2}'}    | ${'\\sqrt{2}'}
+    ${'2\\sqrt{75}'}             | ${'10\\sqrt{3}'}
+  `('$input -> $output', ({ input, output }) => {
+    expect(print(simplify(parse(input)).after)).toEqual(output);
+  });
+
+  test.each(['\\sqrt{2}', '\\sqrt{2} + \\sqrt{3}', '5\\sqrt{3}', '\\sqrt{x}'])(
+    '%s is already simplified',
+    (input) => {
+      expect(_simplify(parse(input))).toBeUndefined();
+    },
+  );
+
+  test('2\\sqrt{3} * 5\\sqrt{6} -> 30\\sqrt{2}', () => {
+    const ast = parse('2\\sqrt{3} * 5\\sqrt{6}');
+
+    const step = simplify(ast);
+
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+      [
+        "2\\sqrt{3}*5\\sqrt{6}",
+        "(2)(5)(\\sqrt{3})(\\sqrt{6}) - regroup-factors",
+        "10\\sqrt{3}\\sqrt{6} - evaluate-multiplication",
+        "10\\sqrt{3*6} - multiply-radicals",
+        "10\\sqrt{18} - evaluate-multiplication",
+        "(10)(3\\sqrt{2}) - simplify-radical",
+        "(10)(3)(\\sqrt{2}) - regroup-factors",
+        "30\\sqrt{2} - evaluate-multiplication",
+      ]
+    `);
+  });
+
+  test('\\sqrt{12} + \\sqrt{27} -> 5\\sqrt{3}', () => {
+    const ast = parse('\\sqrt{12} + \\sqrt{27}');
+
+    const step = simplify(ast);
+
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+      [
+        "\\sqrt{12}+\\sqrt{27}",
+        "2\\sqrt{3}+\\sqrt{27} - simplify-radical",
+        "2\\sqrt{3}+3\\sqrt{3} - simplify-radical",
+        "5\\sqrt{3} - collect-like-terms",
+      ]
+    `);
+  });
+});
+
+describe('simplify products of products', () => {
+  test('(2x)(3x) -> 6x^2', () => {
+    const ast = parse('(2x)(3x)');
+
+    const step = simplify(ast);
+
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+      [
+        "(2x)(3x)",
+        "(2)(3)(x)(x) - regroup-factors",
+        "6xx - evaluate-multiplication",
+        "6x^{2} - repeated-multiplication-is-power",
+      ]
+    `);
+  });
+
+  test('(ab)(xy - yz) is distributed rather than regrouped', () => {
+    const ast = parse('(ab)(xy - yz)');
+
+    const step = simplify(ast);
+
+    expect(step.substeps[0].kind).toEqual(StepKind.Distribute);
+  });
+
+  test('(2x)(3x)(x + 1) is regrouped, then distributed', () => {
+    const ast = parse('(2x)(3x)(x + 1)');
+
+    const step = simplify(ast);
+
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+      [
+        "(2x)(3x)(x+1)",
+        "(2)(3)(x)(x)(x+1) - regroup-factors",
+        "6xx(x+1) - evaluate-multiplication",
+        "6x^{2}(x+1) - repeated-multiplication-is-power",
+        "6x^{2}x+6x^{2} - distribute",
+        "6x^{2+1}+6x^{2} - multiply-powers",
+        "6x^{3}+6x^{2} - evaluate-addition",
+      ]
+    `);
+  });
+});
