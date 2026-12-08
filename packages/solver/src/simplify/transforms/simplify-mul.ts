@@ -8,6 +8,25 @@ import { isNegative, isNegativeLeadingFactor } from '../util';
 const { NodeType } = Semantic;
 
 /**
+ * The factors of `node` with their signs removed.  A product inside a
+ * negation is split into its factors, e.g. `-(0.5x) -> [0.5, x]`, so that
+ * `(-2)(-0.5x)` becomes `2 * 0.5 * x`, which the other rules can simplify
+ * to `x`, rather than `2(0.5x)`, which they can't.
+ */
+const unsignedFactors = (
+  node: Semantic.types.Node,
+  inNeg: boolean,
+): Semantic.types.Node[] => {
+  if (node.type === NodeType.Neg) {
+    return unsignedFactors(node.arg, true);
+  }
+  if (inNeg && node.type === NodeType.Mul) {
+    return node.args.flatMap((arg) => unsignedFactors(arg, true));
+  }
+  return [node];
+};
+
+/**
  * Moves the signs of a product's factors to the front and drops factors of
  * one, e.g. `(a)(b)(-c) -> -abc`, `(-a)(-b) -> ab` and `1x -> x`.
  *
@@ -35,7 +54,7 @@ export const simplifyMul = rule({
     // This seems like a weird exception to have on this rule.
     !factors.some((f) => f.type === NodeType.Add),
   replace: ({ factors }, { node }) => {
-    const unsigned = factors.map((f) => (f.type === NodeType.Neg ? f.arg : f));
+    const unsigned = factors.flatMap((f) => unsignedFactors(f, false));
 
     const zero = Semantic.builders.number('0');
     if (unsigned.some((f) => Semantic.util.deepEquals(zero, f))) {
@@ -52,6 +71,7 @@ export const simplifyMul = rule({
     const droppedOnes = newFactors.length < unsigned.length;
     const changed =
       droppedOnes ||
+      newFactors.length > factors.length ||
       (factors.some((f) => f.type === NodeType.Neg) &&
         !isNegativeLeadingFactor(factors));
     if (!changed) {
