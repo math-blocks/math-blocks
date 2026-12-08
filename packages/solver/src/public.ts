@@ -1,7 +1,8 @@
 import type * as Semantic from '@math-blocks/semantic';
 
 import { finishStep } from './links';
-import { withBudget, type GaveUp } from './rewrite/budget';
+import { restyleMultiplication } from './multiplication-style';
+import { isGaveUp, withBudget, type GaveUp } from './rewrite/budget';
 import { simplify as simplifyDraft } from './simplify/simplify';
 import { solveLinear as solveLinearDraft } from './solve-linear/solve-linear';
 import { solveQuadratic as solveQuadraticDraft } from './solve-quadratic/solve-quadratic';
@@ -12,8 +13,8 @@ import type { SolveOptions, Step, StepKind } from './types';
  * already as simple as the solver can make it.
  *
  * @param node The expression to simplify.
- * @param options Limits on how much work the solver may do. See
- *   `SolveOptions`.
+ * @param options Limits on how much work the solver may do, and how
+ *   to write products. See `SolveOptions`.
  * @returns The step that simplifies `node`, with the individual steps as its
  *   substeps; nothing if there's nothing to do; or a `GaveUp` result if the
  *   solver ran out of budget.
@@ -22,10 +23,14 @@ export function simplify(
   node: Semantic.types.Node,
   options: SolveOptions = {},
 ): Step | GaveUp | void {
-  return withBudget(options.limits, () => {
-    const step = simplifyDraft(node);
-    return step && finishStep(step);
-  });
+  return finish(
+    node,
+    options,
+    withBudget(options.limits, () => {
+      const step = simplifyDraft(node);
+      return step && finishStep(step);
+    }),
+  );
 }
 
 /**
@@ -46,8 +51,8 @@ export function simplify(
  *
  * @param node the equation (or system of equations) being solved
  * @param ident the variable being solved for
- * @param options Limits on how much work the solver may do. See
- *   `SolveOptions`.
+ * @param options Limits on how much work the solver may do, and how
+ *   to write products. See `SolveOptions`.
  * @returns The step that solves `node`; nothing if the solver can't solve
  *   it; or a `GaveUp` result if the solver ran out of budget.
  */
@@ -56,10 +61,14 @@ export function solveLinear(
   ident: Semantic.types.Identifier,
   options: SolveOptions = {},
 ): Extract<Step, { kind: StepKind.SolveForVariable }> | GaveUp | void {
-  return withBudget(options.limits, () => {
-    const step = solveLinearDraft(node, ident);
-    return step && finishStep(step);
-  });
+  return finish(
+    node,
+    options,
+    withBudget(options.limits, () => {
+      const step = solveLinearDraft(node, ident);
+      return step && finishStep(step);
+    }),
+  );
 }
 
 /**
@@ -68,8 +77,8 @@ export function solveLinear(
  *
  * @param node The equation to solve.
  * @param ident The variable to solve for.
- * @param options Limits on how much work the solver may do. See
- *   `SolveOptions`.
+ * @param options Limits on how much work the solver may do, and how
+ *   to write products. See `SolveOptions`.
  * @returns The step that solves `node`; nothing if the solver can't solve
  *   it; or a `GaveUp` result if the solver ran out of budget.
  */
@@ -78,8 +87,24 @@ export function solveQuadratic(
   ident: Semantic.types.Identifier,
   options: SolveOptions = {},
 ): Step | GaveUp | void {
-  return withBudget(options.limits, () => {
-    const step = solveQuadraticDraft(node, ident);
-    return step && finishStep(step);
-  });
+  return finish(
+    node,
+    options,
+    withBudget(options.limits, () => {
+      const step = solveQuadraticDraft(node, ident);
+      return step && finishStep(step);
+    }),
+  );
 }
+
+/**
+ * Writes the products in a solve's step in the style `options` asks for.
+ */
+const finish = <TStep extends Step>(
+  node: Semantic.types.Node,
+  options: SolveOptions,
+  result: TStep | GaveUp | void,
+): TStep | GaveUp | void =>
+  result && !isGaveUp(result)
+    ? restyleMultiplication(result, node, options.multiplication)
+    : result;
