@@ -4,35 +4,9 @@ import { add, div, mul, rest, bind } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import { StepKind } from '../../types';
 
-import { addFractionsSteps } from './add-fractions';
+import { evalNumber, isDecimal } from '../eval-number';
 
-// TODO: backport this to @math-blocks/semantic
-const evalNode = (node: Semantic.types.Node): Semantic.types.Node => {
-  const result = Semantic.util.evalNode(node);
-  if (result.d === 1) {
-    if (result.s === 1) {
-      return Semantic.builders.number(result.n.toString());
-    } else {
-      return Semantic.builders.neg(
-        Semantic.builders.number(result.n.toString()),
-      );
-    }
-  } else {
-    if (result.s === 1) {
-      return Semantic.builders.div(
-        Semantic.builders.number(result.n.toString()),
-        Semantic.builders.number(result.d.toString()),
-      );
-    } else {
-      return Semantic.builders.neg(
-        Semantic.builders.div(
-          Semantic.builders.number(result.n.toString()),
-          Semantic.builders.number(result.d.toString()),
-        ),
-      );
-    }
-  }
-};
+import { addFractionsSteps } from './add-fractions';
 
 const { isNumber, isNumeric } = Semantic.util;
 
@@ -52,7 +26,7 @@ export const evalMul = rule({
     factors.filter(isNumber).length > 1 && isNumeric(node),
   replace: (_bindings, { node }) => {
     const factors = Semantic.util.getFactors(node);
-    const coeff = evalNode(Semantic.builders.mul(factors.filter(isNumber)));
+    const coeff = evalNumber(Semantic.builders.mul(factors.filter(isNumber)));
     return Semantic.builders.mul(
       [coeff, ...factors.filter((f) => !isNumber(f))],
       true,
@@ -90,7 +64,7 @@ export const evalAdd = rule({
       }
     }
 
-    const sum = evalNode(Semantic.builders.add(numericTerms));
+    const sum = evalNumber(Semantic.builders.add(numericTerms));
     return Semantic.builders.add([...nonNumericTerms, sum]);
   },
 });
@@ -99,8 +73,10 @@ const ONE = Semantic.builders.number('1');
 
 /**
  * Evaluates a fraction of numbers, e.g. `\frac{6}{4} -> \frac{3}{2}` or
- * `\frac{6}{2} -> 3`. It leaves alone a fraction whose numerator is one,
- * and one that's already in lowest terms.
+ * `\frac{6}{2} -> 3`, or a division of decimals, e.g.
+ * `\frac{1}{2.5} -> 0.4`. It leaves alone a fraction whose numerator is one,
+ * unless its denominator is a decimal, and one that's already in lowest
+ * terms.
  */
 // TODO: if the fraction is in lowest terms or otherwise can't be modified,
 // don't process it.
@@ -109,8 +85,9 @@ export const evalDiv = rule({
   purpose: 'simplify',
   kind: StepKind.EvaluateDivision,
   match: div(bind('numerator'), bind('denominator')),
-  condition: ({ numerator }, { node }) =>
-    isNumber(node) && !Semantic.util.deepEquals(numerator, ONE),
+  condition: ({ numerator, denominator }, { node }) =>
+    isNumber(node) &&
+    (!Semantic.util.deepEquals(numerator, ONE) || isDecimal(denominator)),
   replace: ({ numerator, denominator }, { node }) => {
     const result = Semantic.util.evalNode(node);
     // TODO: handle negative fractions
@@ -126,6 +103,6 @@ export const evalDiv = rule({
     ) {
       return undefined;
     }
-    return evalNode(node);
+    return evalNumber(node);
   },
 });

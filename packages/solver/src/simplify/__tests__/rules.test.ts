@@ -53,6 +53,7 @@ const transforms: readonly (readonly [
   ['divide-powers', undefined, '\\frac{x^5}{x^3}'],
   ['remove-pow-one', undefined, 'x^1'],
   ['add-neg-to-sub', undefined, 'x + -1'],
+  ['sub-neg-to-add', undefined, 'x - -1'],
 ];
 
 // What each rule made with `rule()` rewrites its input in `transforms` to.
@@ -66,6 +67,7 @@ const ruleAfters: { readonly [id: string]: string } = {
   'divide-powers': 'x^{5-3}',
   'remove-pow-one': 'x',
   'add-neg-to-sub': 'x-1',
+  'sub-neg-to-add': 'x+1',
   'eval-mul': '9',
   'eval-add': '5',
   'eval-div': '3',
@@ -161,6 +163,7 @@ describe('groups', () => {
         'simplify-mul',
         'mul-to-pow',
         'remove-pow-one',
+        'sub-neg-to-add',
       ],
       cosmetic: ['drop-parens', 'add-neg-to-sub'],
     });

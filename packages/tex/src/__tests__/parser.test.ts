@@ -663,6 +663,39 @@ describe('Parser', () => {
   });
 });
 
+describe('brace groups', () => {
+  // The editor can't edit a row inside a row, so a group that's only a group
+  // in TeX goes into the row around it.
+  const hasNestedRow = (node: types.CharNode): boolean =>
+    node.type === 'row'
+      ? node.children.some(
+          (child) => child.type === 'row' || hasNestedRow(child),
+        )
+      : 'children' in node &&
+        node.children.some((child) => child !== null && hasNestedRow(child));
+
+  test.each([
+    ['{-3z-z}', '-3z-z'],
+    ['{-3z-z}=', '-3z-z='],
+    ['a{b+c}d', 'ab+cd'],
+    ['{{x}}', 'x'],
+    ['{}x', 'x'],
+    ['\\textcolor{red}{x}+{y}', '\\textcolor{red}{x}+y'],
+    ['\\mathbb{RC}', '\\mathbb{R}\\mathbb{C}'],
+    ['\\frac{{a}b}{c}', '\\frac{ab}{c}'],
+    ['x^{{2}}', 'x^2'],
+    [
+      '\\begin{pmatrix}{a}&b\\end{pmatrix}',
+      '\\begin{pmatrix}a&b\\end{pmatrix}',
+    ],
+  ])('%s parses the same as %s', (grouped, ungrouped) => {
+    const row = parse(grouped);
+
+    expect(util.isEqual(row, parse(ungrouped))).toBe(true);
+    expect(hasNestedRow(row)).toBe(false);
+  });
+});
+
 describe('\\mathbb and \\not', () => {
   const chars = (row: types.CharRow): string[] =>
     row.children.map((node) => (node.type === 'char' ? node.value : node.type));

@@ -567,4 +567,76 @@ describe('distribution', () => {
       ]
     `);
   });
+
+  describe('products of three or more factors', () => {
+    test('2(x)(2x - 5) -> 4xx - 10x', () => {
+      const ast = parse('2(x)(2x - 5)');
+
+      const step = distribute(ast);
+
+      expect(step.kind).toEqual(StepKind.Distribute);
+      expect(printFullSubsteps(step)).toMatchInlineSnapshot(`
+        [
+          "2x(2x-5)",
+          "2x(2x+-5)",
+          "(2x)(2x)+(2x)(-5)",
+          "4xx+(2x)(-5)",
+          "4xx+-10x",
+          "4xx-10x",
+        ]
+      `);
+      expect(print(applySteps(ast, step.substeps))).toEqual(print(step.after));
+    });
+
+    test('1 + 2(x)(x + 3) -> 1 + 2xx + 6x', () => {
+      const ast = parse('1 + 2(x)(x + 3)');
+
+      const step = distribute(ast);
+
+      expect(print(step.after)).toMatchInlineSnapshot(`"1+2xx+6x"`);
+      expect(print(applySteps(ast, step.substeps))).toEqual(print(step.after));
+    });
+
+    test('2(x + 1)(x + 3) multiplies the two sums first', () => {
+      const ast = parse('2(x + 1)(x + 3)');
+
+      const step = distribute(ast);
+
+      expect(step.kind).toEqual(StepKind.Distribute);
+      expect(printFullSubsteps(step)).toMatchInlineSnapshot(`
+        [
+          "2(x+1)(x+3)",
+          "2(x(x+3)+1(x+3))",
+          "2(x(x+3)+x+3)",
+        ]
+      `);
+    });
+
+    test('(x - 1)(x + 2)(x + 3) multiplies the first two sums first', () => {
+      const ast = parse('(x - 1)(x + 2)(x + 3)');
+
+      const step = distribute(ast);
+
+      expect(printFullSubsteps(step)).toMatchInlineSnapshot(`
+        [
+          "(x-1)(x+2)(x+3)",
+          "(x+-1)(x+2)(x+3)",
+          "(x(x+2)+-1(x+2))(x+3)",
+          "(x(x+2)+-(x+2))(x+3)",
+          "(x(x+2)-(x+2))(x+3)",
+        ]
+      `);
+    });
+
+    test('a product that other rules still have to tidy is left alone', () => {
+      // A number that isn't the first factor, a fraction, or a repeated
+      // factor is tidied first, because multiplying monomials expects the
+      // number to come first.
+      expect(applyRule(_distribute, parse('(x)(x + 1)(2)'))).toBeUndefined();
+      expect(
+        applyRule(_distribute, parse('2(x + 1)(x + 3)\\frac{1}{2}')),
+      ).toBeUndefined();
+      expect(applyRule(_distribute, parse('(x)(x)(x + 1)'))).toBeUndefined();
+    });
+  });
 });

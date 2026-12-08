@@ -3,7 +3,7 @@ import * as Semantic from '@math-blocks/semantic';
 import { mul, rest } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import { StepKind } from '../../types';
-import { isNegative } from '../util';
+import { isNegative, isNegativeLeadingFactor } from '../util';
 
 const { NodeType } = Semantic;
 
@@ -14,12 +14,13 @@ const { NodeType } = Semantic;
  * This rule should be tried before the other rules for products, so that
  * they don't have to handle as many cases.
  *
- * In specific situations where the negative is at the start and there's only
- * one negative we can and should elide the step.  The reason for eliding it
- * is that the resulting editor AST produced by editor-printer is the same for
- * both.
- * (-a)(b)(c) -> -abc (elide)
- * -(1 / 6) * 6 -> -(1 / 6 * 6) (elide)
+ * It leaves alone a product whose only negative factor is the first one and
+ * that has no factors of one, e.g. `(-3.5)(x)`, which is how a negative
+ * coefficient is usually parsed. Moving the sign out, to `-(3.5x)`, would
+ * print the same, `-3.5x`, so the step wouldn't change how the math is
+ * written. For a product like `(-2)(3)` it would, to `-(2)(3)`, but that
+ * isn't any simpler. The other rules for products handle a negative first
+ * factor.
  *
  * It leaves alone a product with a sum as a factor, and one with a zero
  * factor, which `mul-by-zero-is-zero` handles, so that `0 * -1` becomes `0`,
@@ -46,9 +47,13 @@ export const simplifyMul = rule({
       (f) => !Semantic.util.deepEquals(one, f),
     );
 
+    // A lone negative first factor stays where it is, so it doesn't count
+    // as a change.
+    const droppedOnes = newFactors.length < unsigned.length;
     const changed =
-      factors.some((f) => f.type === NodeType.Neg) ||
-      newFactors.length < unsigned.length;
+      droppedOnes ||
+      (factors.some((f) => f.type === NodeType.Neg) &&
+        !isNegativeLeadingFactor(factors));
     if (!changed) {
       return undefined;
     }

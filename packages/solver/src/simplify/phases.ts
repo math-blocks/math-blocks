@@ -16,6 +16,7 @@ import {
   type SimplifyRuleId,
   simplifyRules,
 } from './rules';
+import { negatedBySubtraction } from './transforms/sub-neg-to-add';
 
 type Node = Semantic.types.Node;
 
@@ -86,6 +87,19 @@ export const noSumTerm: RuleGuard = {
   name: 'no-sum-term',
   allows: (node) =>
     !Semantic.util.getTerms(node).some((term) => term.type === NodeType.Add),
+};
+
+/**
+ * `sub-neg-to-add` rewrites subtracting a negative as adding before
+ * `drop-add-identity` drops the zeros, so `0 - -4` becomes `0 + 4` and then
+ * `4`, rather than `--4`, a subtraction with nothing to subtract from.
+ */
+export const noSubtractedNegative: RuleGuard = {
+  name: 'no-subtracted-negative',
+  allows: (node) =>
+    !Semantic.util
+      .getTerms(node)
+      .some((term) => negatedBySubtraction(term) !== undefined),
 };
 
 /**
@@ -198,6 +212,7 @@ export const RULE_GUARDS: ReadonlyMap<SimplifyRuleId, readonly RuleGuard[]> =
     ],
     ['divide-powers', [reduceFractionDoesNotApply]],
     ['add-neg-to-sub', [noSumTerm]],
+    ['drop-add-identity', [noSubtractedNegative]],
   ]);
 
 /**
@@ -240,14 +255,17 @@ export type TidyTimings = {
 };
 
 /**
- * The timings `simplify` uses: `x + 0`, `1x`, negative factors and powers of
- * one are tidied first, and repeated factors once the arithmetic is done. No
- * rule is attached, so distributing `x(x + 1)` gives `xx + x`, and
- * `xx -> x^2` is a step of its own after it.
+ * The timings `simplify` uses: `x + 0`, `1x`, negative factors, subtracting
+ * a negative and powers of one are tidied first, and repeated factors once
+ * the arithmetic is done. No rule is attached, so distributing `x(x + 1)`
+ * gives `xx + x`, and `xx -> x^2` is a step of its own after it.
  *
  * Powers of one are tidied first because the arithmetic rules can't evaluate
  * a power: `3^1 + 12` would throw if `3^1` were still there when the sum is
  * evaluated.
+ *
+ * Subtracting a negative is tidied first so that `2 - (-3)` shows `2 + 3`
+ * before `5`, and `5k + (-2k) - (-1)` collects to `3k + 1`, not `3k - (-1)`.
  */
 export const DEFAULT_TIDY_TIMINGS: TidyTimings = {
   rules: {
@@ -255,6 +273,7 @@ export const DEFAULT_TIDY_TIMINGS: TidyTimings = {
     'simplify-mul': 'immediate',
     'mul-to-pow': 'deferred',
     'remove-pow-one': 'immediate',
+    'sub-neg-to-add': 'immediate',
   },
 };
 

@@ -13,10 +13,8 @@
     <g fill="currentColor" stroke="none" transform="translate(0,0.84)">
         <g transform="translate(0,42.66)" id="12">
             <use id="0" aria-hidden="true" href="#mbR1-STIX2-309" transform="translate(0,0) scale(0.06,-0.06)"></use>
-            <g transform="translate(33.54,0)" id="3">
-                <use id="1" aria-hidden="true" href="#mbR1-STIX2-294" transform="translate(0,0) scale(0.06,-0.06)"></use>
-                <use id="2" aria-hidden="true" href="#mbR1-STIX2-292" transform="translate(16.44,0) scale(0.06,-0.06)"></use>
-            </g>
+            <use id="1" aria-hidden="true" href="#mbR1-STIX2-294" transform="translate(33.54,0) scale(0.06,-0.06)"></use>
+            <use id="2" aria-hidden="true" href="#mbR1-STIX2-292" transform="translate(49.98,0) scale(0.06,-0.06)"></use>
             <use id="4" aria-hidden="true" href="#mbR1-STIX2-307" transform="translate(84.6,0) scale(0.06,-0.06)"></use>
             <g transform="translate(114.84,0)" id="6">
                 <use aria-hidden="true" href="#mbR1-STIX2-239" transform="translate(15,0) scale(0.06,-0.06)"></use>

@@ -10,6 +10,8 @@ import { identity, named, seq, tryS } from '../rewrite/combinators';
 import { fail as failTrace, fromRule, run } from '../rewrite/trace';
 import type { Strategy } from '../rewrite/types';
 
+import { hasFraction, toDecimal } from '../simplify/eval-number';
+
 import { divByCoeff } from './transforms/div-both-sides';
 import { mulByNumber } from './transforms/mul-both-sides';
 import { simplifyBothSides } from './transforms/simplify-both-sides';
@@ -188,17 +190,27 @@ const isolateVariable = (dir: 'left' | 'right'): Strategy =>
   fromNode((node) => {
     const rel = node as types.NumericRelation;
     const [left, right] = rel.args;
-    const coeff =
-      dir === 'right'
-        ? getCoeff(util.getTerms(left)[0])
-        : getCoeff(util.getTerms(right)[0]);
+    const term =
+      dir === 'right' ? util.getTerms(left)[0] : util.getTerms(right)[0];
+    const coeff = getCoeff(term);
 
     if (coeff.n === 0 || coeff.equals(1)) {
       return identity;
     }
 
+    // A decimal coefficient whose reciprocal isn't a whole number, e.g.
+    // `-1.9x = 2.2`, is divided out as it's written, `\frac{-1.9x}{-1.9}`,
+    // rather than multiplied by a fraction, `-\frac{10}{19}`.
+    const decimal =
+      coeff.d !== 1 && coeff.n !== 1 && !hasFraction(term)
+        ? toDecimal(Number(coeff.n), Number(coeff.d))
+        : undefined;
+
     let removeCoeff: Strategy;
-    if (coeff.d !== 1) {
+    if (decimal !== undefined) {
+      const divisor = builders.number(coeff.s === -1 ? `-${decimal}` : decimal);
+      removeCoeff = stepRule('div-both-sides', (r) => divByCoeff(r, divisor));
+    } else if (coeff.d !== 1) {
       // A fractional coefficient, e.g. `7y/3 = -3`: multiply both sides by
       // its reciprocal, `3/7 * 7y/3 = 3/7 * -3`, in one step.  The reciprocal
       // goes in front, so it reads as "3/7 of each side".

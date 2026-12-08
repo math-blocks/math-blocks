@@ -9,13 +9,11 @@
     </defs>
     <g fill="currentColor" stroke="none" transform="translate(0,0.46)">
         <g transform="translate(0,38.34)" id="8">
-            <g transform="translate(0,0)" id="4">
-                <use fill="red" id="0" aria-hidden="true" href="#mbR1-STIX2-309" transform="translate(0,0) scale(0.06,-0.06)"></use>
-                <g transform="translate(33.54,0)" style="color:red" id="1">
-                    <use aria-hidden="true" href="#mbR1-STIX2-102" transform="translate(15,0) scale(0.06,-0.06)"></use>
-                </g>
-                <use fill="red" id="2" aria-hidden="true" href="#mbR1-STIX2-92" transform="translate(106.74,0) scale(0.06,-0.06)"></use>
+            <use fill="red" id="0" aria-hidden="true" href="#mbR1-STIX2-309" transform="translate(0,0) scale(0.06,-0.06)"></use>
+            <g transform="translate(33.54,0)" style="color:red" id="1">
+                <use aria-hidden="true" href="#mbR1-STIX2-102" transform="translate(15,0) scale(0.06,-0.06)"></use>
             </g>
+            <use fill="red" id="2" aria-hidden="true" href="#mbR1-STIX2-92" transform="translate(106.74,0) scale(0.06,-0.06)"></use>
             <g transform="translate(136.44,0)" id="5">
                 <use aria-hidden="true" href="#mbR1-STIX2-107" transform="translate(15,0) scale(0.06,-0.06)"></use>
             </g>

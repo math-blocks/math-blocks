@@ -133,7 +133,7 @@ describe('simplify', () => {
       expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "2x--3x",
-          "2x--3x - simplify-multiplication",
+          "2x+3x - subtracting-negative-is-adding",
           "5x - collect-like-terms",
         ]
       `);
@@ -146,6 +146,7 @@ describe('simplify', () => {
 
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.SubtractingNegativeIsAdding,
         StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"5x"`);
@@ -673,6 +674,44 @@ describe('simplify', () => {
       `);
     });
 
+    test.each([
+      ['(x + 3)(x + 5)', 'x^{2}+8x+15'],
+      ['(2x + 5)(2x - 5)', '4x^{2}-25'],
+      ['(3x + 1)(x + 2)', '3x^{2}+7x+2'],
+      ['(2x + 1)(3x + 2)', '6x^{2}+7x+2'],
+      ['6(x + 2)(x - 5)', '6x^{2}-18x-60'],
+      ['2(x + 1)(x + 3)', '2x^{2}+8x+6'],
+      ['(x + 1)(x + 2)(x + 3)', 'x^{3}+6x^{2}+11x+6'],
+      ['-(x + 1)(x + 2)', '-x^{2}-3x-2'],
+      ['2(x)(x + 1)(x - 2)', '2x^{3}-2x^{2}-4x'],
+      ['(x + 1)(x + 2)(x + 3)(x + 4)', 'x^{4}+10x^{3}+35x^{2}+50x+24'],
+    ])('%s -> %s', (input, expected) => {
+      const ast = parse(input);
+
+      const step = simplify(ast);
+
+      expect(print(step.after)).toEqual(expected);
+      expect(print(applySteps(ast, step.substeps))).toEqual(expected);
+    });
+
+    test('6(x + 2)(x - 5) multiplies the sums before the 6', () => {
+      const ast = parse('6(x + 2)(x - 5)');
+
+      const step = simplify(ast);
+
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+        [
+          "6(x+2)(x-5)",
+          "6(x(x-5)+2(x-5)) - distribute",
+          "6(xx-5x+2(x-5)) - distribute",
+          "6(xx-5x+2x-10) - distribute",
+          "6(xx-3x-10) - collect-like-terms",
+          "6(x^{2}-3x-10) - repeated-multiplication-is-power",
+          "6x^{2}-18x-60 - distribute",
+        ]
+      `);
+    });
+
     test('(x + 1)^2 -> x^2 + 2x + 1', () => {
       const ast = parse('(x + 1)^2');
 
@@ -897,7 +936,6 @@ describe('simplify', () => {
 
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
-        StepKind.SimplifyMultiplication, // TODO: elide this step
         StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-ac"`);
@@ -905,10 +943,50 @@ describe('simplify', () => {
       expect(printFullSubsteps(step)).toMatchInlineSnapshot(`
         [
           "\\frac{-abc}{b}",
-          "\\frac{-abc}{b}",
           "-ac",
         ]
       `);
+    });
+  });
+
+  describe('subtracting a negative', () => {
+    test.each([
+      ['2 - -3', '5'],
+      ['3k + 1 - -1', '3k+2'],
+      ['x - -3', 'x+3'],
+      ['3k - -1', '3k+1'],
+      ['5k + -2k - -1', '3k+1'],
+      ['x - -3 - -2y', 'x+3+2y'],
+      ['0 - -4', '4'],
+    ])('%s -> %s', (input, output) => {
+      const step = simplify(parse(input));
+
+      expect(step.substeps[0].kind).toEqual(
+        StepKind.SubtractingNegativeIsAdding,
+      );
+      expect(print(step.after)).toEqual(output);
+    });
+
+    test('5k + -2k - -1 adds 1 before collecting like terms', () => {
+      const ast = parse('5k + -2k - -1');
+
+      const step = simplify(ast);
+
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+        [
+          "5k+-2k--1",
+          "5k+-2k+1 - subtracting-negative-is-adding",
+          "3k+1 - collect-like-terms",
+        ]
+      `);
+    });
+
+    test('leaves subtracting a positive alone', () => {
+      const step = simplify(parse('x - 3 + -2'));
+
+      expect(step.substeps.map((substep) => substep.kind)).not.toContain(
+        StepKind.SubtractingNegativeIsAdding,
+      );
     });
   });
 
@@ -946,18 +1024,16 @@ describe('simplify', () => {
       `);
     });
 
-    test('\\frac{1}{3} - -2 keeps both signs on the rewritten 2', () => {
+    test('\\frac{1}{3} - -2 adds 2 after rewriting the subtraction', () => {
       const ast = parse('\\frac{1}{3} - -2');
 
       const step = simplify(ast);
 
-      expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{7}{3}"`);
-      const [add] = step.substeps;
-      expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "\\frac{1}{3}--2",
-          "\\frac{1}{3}--\\frac{6}{3} - write-with-common-denominator",
-          "\\frac{7}{3} - add-numerators",
+          "\\frac{1}{3}+2 - subtracting-negative-is-adding",
+          "\\frac{7}{3} - evaluate-addition",
         ]
       `);
     });
@@ -982,6 +1058,33 @@ describe('simplify', () => {
       const step = simplify(ast);
 
       expect(step.substeps[0].substeps).toEqual([]);
+    });
+  });
+
+  describe('decimals', () => {
+    // A sum or product of decimals stays a decimal, as long as it ends.
+    test.each([
+      ['1.3b+7.8-3.2b', '-1.9b+7.8'],
+      ['1.3b-3.2b', '-1.9b'],
+      ['0.4+0.3', '0.7'],
+      ['0.5x+1.25x', '1.75x'],
+      ['1.5x+2.5x', '4x'],
+      ['0.1\\cdot0.2', '0.02'],
+      ['0.5(2x+0.4)', 'x+0.2'],
+      ['\\frac{1}{2.5}', '0.4'],
+      ['\\frac{x}{2.5}', '0.4x'],
+      ['\\frac{1}{-2.5}', '-0.4'],
+    ])('%s -> %s', (input, expected) => {
+      expect(print(simplify(parse(input)).after)).toEqual(expected);
+    });
+
+    // With a fraction among the inputs, the result is a fraction.
+    test.each([
+      ['\\frac{1}{3}+0.5', '\\frac{5}{6}'],
+      ['\\frac{1}{4}+0.5', '\\frac{3}{4}'],
+      ['\\frac{1}{3}x+0.5x', '\\frac{5x}{6}'],
+    ])('%s -> %s', (input, expected) => {
+      expect(print(simplify(parse(input)).after)).toEqual(expected);
     });
   });
 
@@ -1078,14 +1181,12 @@ describe('simplify', () => {
       expect(print(applySteps(ast, step.substeps))).toEqual('-1');
 
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
-        StepKind.SimplifyMultiplication, // TODO: elide this step
         StepKind.EvaluateMultiplication,
       ]);
 
       expect(printFullSubsteps(step)).toMatchInlineSnapshot(`
         [
           "-\\frac{1}{6}*6",
-          "-(\\frac{1}{6}*6)",
           "-1",
         ]
       `);

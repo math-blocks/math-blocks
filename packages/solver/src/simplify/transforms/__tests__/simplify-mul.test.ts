@@ -5,11 +5,10 @@ import { simplifyMul } from '../simplify-mul';
 describe('simplify multiplication', () => {
   test.each`
     input             | output
-    ${'(-a)(b)(c)'}   | ${'-abc'}
     ${'(a)(b)(-c)'}   | ${'-abc'}
     ${'(-a)(-b)(c)'}  | ${'abc'}
     ${'(-a)(-b)(-c)'} | ${'-abc'}
-    ${'(-a)(bc)'}     | ${'-(a)(bc)'}
+    ${'(-a)(1)(b)'}   | ${'-ab'}
   `('isNegative($input) -> $output', ({ input, output }) => {
     const result = applyRule(simplifyMul, parse(input));
 
@@ -19,6 +18,15 @@ describe('simplify multiplication', () => {
 
     expect(print(result.after)).toEqual(output);
   });
+
+  // `-3.5x` is parsed as `(-3.5)(x)`, and moving the sign out, to `-(3.5x)`,
+  // wouldn't change how it's written.
+  test.each(['(-a)(b)(c)', '(-a)(bc)', '(-3.5)(x)'])(
+    'leaves %s, whose only negative factor is the first, alone',
+    (input) => {
+      expect(applyRule(simplifyMul, parse(input))).toBeUndefined();
+    },
+  );
 
   // `mulByZeroIsZero` handles these, so that `0 * -1` becomes 0, not -0.
   test.each(['(0)(-1)', '(-1)(0)', '(0)(-a)'])(

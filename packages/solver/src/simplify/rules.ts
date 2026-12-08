@@ -6,6 +6,7 @@ import type { Transform } from '../types';
 
 import { simplify } from './simplify';
 import { addNegToSub } from './transforms/add-neg-to-sub';
+import { subNegToAdd } from './transforms/sub-neg-to-add';
 import { dropParens } from './transforms/drop-parens';
 import { dropAddIdentity } from './transforms/drop-add-identity';
 import { evalMul, evalAdd, evalDiv } from './transforms/eval';
@@ -68,7 +69,8 @@ export type SimplifyRuleId =
   | 'multiply-powers'
   | 'divide-powers'
   | 'remove-pow-one'
-  | 'add-neg-to-sub';
+  | 'add-neg-to-sub'
+  | 'sub-neg-to-add';
 
 /** A rule that `simplify` uses, with the group it belongs to. */
 export type SimplifyRule = Rule & {
@@ -232,6 +234,11 @@ export const addNegToSubRule = fromPatternRule(
   'cosmetic',
   addNegToSub,
 );
+export const subNegToAddRule = fromPatternRule(
+  'sub-neg-to-add',
+  'tidy',
+  subNegToAdd,
+);
 
 /**
  * The rules `simplify()` uses. Their order doesn't matter: `phases.ts` says
@@ -257,6 +264,7 @@ export const simplifyRules: readonly SimplifyRule[] = [
   dividePowersRule,
   removePowOneRule,
   addNegToSubRule,
+  subNegToAddRule,
 ];
 
 /**

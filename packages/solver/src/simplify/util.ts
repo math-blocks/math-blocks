@@ -103,3 +103,19 @@ export const multiplyMonomials = (
 export const isZero = (node: Semantic.types.Node): boolean =>
   (node.type === Semantic.NodeType.Number && node.value === '0') ||
   (node.type === Semantic.NodeType.Neg && isZero(node.arg));
+
+/**
+ * Whether the first factor is the only negative one, and it's a plain
+ * negation, e.g. `(-a)(b)`, but not `(-(-a))(b)` or `(-a)(-b)`.
+ */
+export const isNegativeLeadingFactor = (
+  factors: readonly Semantic.types.Node[],
+): factors is readonly [Semantic.types.Neg, ...Semantic.types.Node[]] => {
+  const [first, ...others] = factors;
+  return (
+    first?.type === NodeType.Neg &&
+    !first.subtraction &&
+    first.arg.type !== NodeType.Neg &&
+    others.every((f) => f.type !== NodeType.Neg)
+  );
+};

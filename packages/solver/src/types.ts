@@ -28,6 +28,7 @@ export enum StepKind {
   // simplify
   SimplifyExpression = 'simplify-expression',
   AddingInverseIsSubtraction = 'adding-inverse-is-subtraction',
+  SubtractingNegativeIsAdding = 'subtracting-negative-is-adding',
   CollectLikeTerms = 'collect-like-terms',
   SubtractionIsAddingInverse = 'subtraction-is-adding-inverse',
   ReorderLikeTerms = 'reorder-like-terms',
@@ -242,6 +243,7 @@ export type Side = 'left' | 'right';
 export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.SimplifyExpression, TNode>
   | StepType<StepKind.AddingInverseIsSubtraction, TNode>
+  | StepType<StepKind.SubtractingNegativeIsAdding, TNode>
   | StepType<StepKind.CollectLikeTerms, TNode>
   | StepType<StepKind.SubtractionIsAddingInverse, TNode>
   | StepType<StepKind.ReorderLikeTerms, TNode>
