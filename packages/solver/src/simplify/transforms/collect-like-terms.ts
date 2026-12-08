@@ -260,14 +260,10 @@ const getCoeff = (node: types.Node): types.Node => {
   if (node.type === NodeType.Neg) {
     return builders.neg(getCoeff(node.arg));
   }
-  if (node.type === NodeType.Div) {
-    return builders.div(getCoeff(node.args[0]), node.args[1]);
-  }
-  const { numbers } = splitFactors(node);
-  if (numbers.length === 0) {
-    return builders.number('1');
-  }
-  return numbers.length === 1 ? numbers[0] : builders.mul(numbers, false);
+  // A quotient like `x/3` has already been written as `1/3 x` by
+  // `writeCoeffs`, so its coefficient is one of its factors.  `mul` gives `1`
+  // for no numbers and the number itself for one.
+  return builders.mul(splitFactors(node).numbers, false);
 };
 
 /**
