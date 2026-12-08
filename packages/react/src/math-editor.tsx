@@ -10,10 +10,7 @@ import { useFontSettings } from './font-settings';
 import type { CssFontSettings } from './font-settings';
 import { useMissingGlyphs } from './use-missing-glyphs';
 import styles from './editor.module.css';
-import SceneRenderer, {
-  getSceneOffset,
-  placeholderCursorFor,
-} from './scene-renderer';
+import SceneRenderer, { getSceneOffset } from './scene-renderer';
 import type { EmptyRowPlaceholders } from './scene-renderer';
 import { getCursorMargin, getScrollLeftToShow } from './scroll-to-cursor';
 import useEventListener from './use-event-listener';
@@ -458,7 +455,6 @@ const MathEditorWithRef = (
     // A read-only editor's rows can't be filled in, so none is shown as the
     // one to fill in next.
     showActivePlaceholder: active && !props.readonly,
-    placeholderCursor: placeholderCursorFor(emptyRowPlaceholders),
     selectionColor: props.selectionColor ?? pageSelectionColor,
   };
 

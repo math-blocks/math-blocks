@@ -21,7 +21,7 @@ import {
 
 import type { Path } from '@math-blocks/editor';
 import type { Context, HBox, Dim, Node } from './types';
-import type { PlaceholderCursor, Scene } from './scene-graph';
+import type { Scene } from './scene-graph';
 import { typesetAccent } from './typesetters/accent';
 
 const { NodeType, SelectionUtils, PathUtils } = Editor;
@@ -629,10 +629,6 @@ export type Options = {
   // emptyRowPlaceholders is on. Defaults to showCursor. Turn it off for a
   // read-only editor, whose rows can't be filled in.
   readonly showActivePlaceholder?: boolean;
-  // How tall the cursor is in an empty row with a placeholder, when the
-  // context's emptyRowPlaceholders is on. Defaults to 'full'. See
-  // PlaceholderCursor.
-  readonly placeholderCursor?: PlaceholderCursor;
   // The color a selection is highlighted with. Defaults to the system's
   // Highlight color.
   readonly selectionColor?: string;
