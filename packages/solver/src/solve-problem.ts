@@ -1,6 +1,7 @@
 import { types, util } from '@math-blocks/semantic';
 
 import { differentiateRelation } from './differentiate/differentiate-relation';
+import { substituteValues } from './evaluate/substitute-values';
 import { factor } from './factor/factor';
 import { simplify } from './simplify/simplify';
 import {
@@ -66,6 +67,25 @@ const solve = (problem: Problem): Solution | void => {
       };
     }
     return;
+  }
+
+  if (problem.type === 'EvaluateExpression') {
+    // Put in the values, then simplify. A step that already has all of its
+    // values in, e.g. a student's step part way through, is only simplified.
+    const substituted = substituteValues(problem.expression, problem.values);
+    const start = substituted ? substituted.after : problem.expression;
+    const simplified = simplify(start);
+    const steps = [
+      ...(substituted ? [finishStep(substituted)] : []),
+      ...(simplified ? [finishStep(simplified)] : []),
+    ];
+    if (steps.length === 0) {
+      return;
+    }
+    return {
+      steps,
+      answer: simplified ? simplified.after : start,
+    };
   }
 
   if (problem.type === 'FactorPolynomial') {

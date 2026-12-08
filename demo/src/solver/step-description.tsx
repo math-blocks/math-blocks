@@ -270,6 +270,10 @@ export const describeStep = (
       return describeReplacement(step, colours);
     }
 
+    // evaluating expressions
+    case Solver.StepKind.SubstituteValues:
+      return 'Substitute the values';
+
     // differentiation
     case Solver.StepKind.Differentiate:
       return 'Differentiate';

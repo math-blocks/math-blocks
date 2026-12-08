@@ -133,9 +133,6 @@ importers:
 
   packages/grader:
     dependencies:
-      '@math-blocks/core':
-        specifier: workspace:^
-        version: link:../core
       '@math-blocks/semantic':
         specifier: workspace:^
         version: link:../semantic
@@ -143,6 +140,9 @@ importers:
         specifier: workspace:^
         version: link:../solver
     devDependencies:
+      '@math-blocks/core':
+        specifier: workspace:^
+        version: link:../core
       '@math-blocks/parser':
         specifier: workspace:^
         version: link:../parser
