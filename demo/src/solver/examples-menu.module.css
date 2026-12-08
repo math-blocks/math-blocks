@@ -30,8 +30,10 @@
   z-index: 10;
   box-sizing: border-box;
   width: min(380px, calc(100vw - 32px));
-  max-height: min(560px, calc(100vh - 160px));
+  /* Short enough that the menu scrolls instead of running down the page. */
+  max-height: min(400px, calc(100vh - 160px));
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: 12px;
