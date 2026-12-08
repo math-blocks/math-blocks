@@ -206,7 +206,9 @@ export const print = (
           expr.arg.type === Semantic.NodeType.Div ||
           (expr.arg.type === Semantic.NodeType.Neg && !expr.arg.subtraction) ||
           (expr.arg.type === Semantic.NodeType.Mul && expr.arg.implicit) ||
-          expr.arg.type === Semantic.NodeType.Power // pow has a higher precedence
+          expr.arg.type === Semantic.NodeType.Power || // pow has a higher precedence
+          expr.arg.type === Semantic.NodeType.Function ||
+          expr.arg.type === 'E'
         ) {
           result = builders.row([
             makeChar('\u2212'),
@@ -258,7 +260,8 @@ export const print = (
 
         if (
           base.type === Semantic.NodeType.Identifier ||
-          base.type === Semantic.NodeType.Number
+          base.type === Semantic.NodeType.Number ||
+          base.type === 'E'
         ) {
           result = builders.row([
             ..._getChildren(style, base),
@@ -274,6 +277,22 @@ export const print = (
             builders.subsup(undefined, _getChildren(style, exp)),
           ]);
         }
+        break;
+      }
+      case Semantic.NodeType.Function: {
+        // f(x), or f(x, y) with more than one argument.
+        result = builders.row([
+          ..._getChildren(style, expr.func),
+          builders.delimited(
+            _getArgs(style, expr.args),
+            makeChar('('),
+            makeChar(')'),
+          ),
+        ]);
+        break;
+      }
+      case 'E': {
+        result = makeChar('e');
         break;
       }
       case Semantic.NodeType.Pi: {
@@ -351,6 +370,16 @@ export const print = (
 
     return children;
   };
+
+  // A function's arguments, separated by commas.
+  const _getArgs = (
+    context: types.Style,
+    args: readonly Semantic.types.Node[],
+  ): types.CharNode[] =>
+    args.flatMap((arg, index) => [
+      ...(index > 0 ? [{ ...builders.char(','), style: context }] : []),
+      ..._getChildren(context, arg),
+    ]);
 
   const node = _print({}, expr);
   if (node.type === 'row') {
