@@ -1,0 +1,247 @@
+import * as Semantic from '@math-blocks/semantic';
+
+import * as Testing from '../../testing';
+
+import { checkExpressionStep, getAnswerStatus } from '../check-expression-step';
+import type {
+  AnswerForm,
+  CheckExpressionStepResult,
+  ExpressionProblem,
+} from '../check-expression-step';
+
+const check = (
+  problem: ExpressionProblem,
+  prev: string,
+  next: string,
+): CheckExpressionStepResult =>
+  checkExpressionStep(problem, Testing.parse(prev), Testing.parse(next));
+
+describe('checkExpressionStep', () => {
+  describe('evaluate', () => {
+    // 8a - 1 + 0.5b when a = 1/4 and b = 10
+    const problem: ExpressionProblem = {
+      kind: 'evaluate',
+      values: { a: Testing.parse('1/4'), b: Testing.parse('10') },
+    };
+    const expression = '8a - 1 + 0.5b';
+
+    test.each([
+      // Substituting some of the values.
+      [expression, '8(1/4) - 1 + 0.5b'],
+      [expression, '8a - 1 + 0.5 * 10'],
+      // Substituting `b` and multiplying in one step.
+      [expression, '8a - 1 + 5'],
+      // Substituting all of them.
+      [expression, '8(1/4) - 1 + 0.5 * 10'],
+      // Rewriting without substituting.
+      [expression, '0.5b + 8a - 1'],
+      ['8(1/4) - 1 + 0.5b', '2 - 1 + 0.5b'],
+      ['8(1/4) - 1 + 0.5b', '1 + 0.5 * 10'],
+      ['2 - 1 + 5', '6'],
+    ])('%s -> %s is correct', (prev, next) => {
+      expect(check(problem, prev, next).status).toBe('correct');
+    });
+
+    test.each([
+      [expression, '8(1/4) - 1 + 0.5 * 4'],
+      [expression, '8a - 1 + 0.5'],
+      [expression, '8a + 4b'],
+      ['2 - 1 + 5', '7'],
+    ])('%s -> %s is incorrect', (prev, next) => {
+      expect(check(problem, prev, next).status).toBe('incorrect');
+    });
+
+    it('does not count a variable as substituted while it still appears', () => {
+      // Both sides are 15 when b = 10, but `0.5b` was replaced without
+      // substituting `b` everywhere.
+      expect(check(problem, '0.5b + b', '5 + b').status).toBe('incorrect');
+    });
+
+    test.each([
+      ['2 - 1 + 5', '6', 'final'],
+      ['8a - 1 + 0.5b', '2 - 1 + 0.5b', 'none'],
+      ['8a - 1 + 0.5b', '8(1/4) - 1 + 0.5 * 10', 'needs-simplifying'],
+    ])('%s -> %s: the answer is %s', (prev, next, answer) => {
+      expect(check(problem, prev, next)).toEqual({ status: 'correct', answer });
+    });
+
+    it('asks for a fraction to be simplified', () => {
+      const half: ExpressionProblem = {
+        kind: 'evaluate',
+        values: { x: Testing.parse('5') },
+      };
+      expect(check(half, 'x/2', '5/2')).toEqual({
+        status: 'correct',
+        answer: 'final',
+      });
+      expect(check(half, '2x/4', '10/4')).toEqual({
+        status: 'correct',
+        answer: 'needs-simplifying',
+      });
+      expect(check(half, 'x/2', '2.5')).toEqual({
+        status: 'correct',
+        answer: 'final',
+      });
+    });
+  });
+
+  describe('expand', () => {
+    const problem: ExpressionProblem = { kind: 'expand' };
+
+    test.each([
+      ['(x + 2)(x + 3)', 'x(x + 3) + 2(x + 3)', 'none'],
+      ['(x + 2)(x + 3)', 'x^2 + 3x + 2x + 6', 'needs-simplifying'],
+      ['(x + 2)(x + 3)', 'x^2 + 5x + 6', 'final'],
+      // Equivalent, but not in standard form.
+      ['(x + 2)(x + 3)', '6 + 5x + x^2', 'none'],
+      ['(x + 2)(x + 3)', '5x + x^2 + 6', 'none'],
+      ['(x - 3)^2', 'x^2 - 6x + 9', 'final'],
+      ['(x - 3)^2', 'x^2 + -6x + 9', 'needs-simplifying'],
+      ['2(x + 1)', '2x + 2', 'final'],
+      ['x(x + 1)', '1x^2 + x', 'needs-simplifying'],
+      ['(x + y)^2', 'x^2 + 2xy + y^2', 'final'],
+      ['(2x - 1)(x + 4)', '2x^2 + 7x - 4', 'final'],
+    ])('%s -> %s is correct, and the answer is %s', (prev, next, answer) => {
+      expect(check(problem, prev, next)).toEqual({ status: 'correct', answer });
+    });
+
+    test.each([
+      ['(x + 2)(x + 3)', 'x^2 + 6'],
+      ['(x + 2)(x + 3)', 'x^2 + 5x + 5'],
+      ['(x - 3)^2', 'x^2 + 9'],
+      ['(x + 2)(x + 3)', 'y^2 + 5y + 6'],
+    ])('%s -> %s is incorrect', (prev, next) => {
+      expect(check(problem, prev, next).status).toBe('incorrect');
+    });
+  });
+
+  describe('factor', () => {
+    const problem: ExpressionProblem = { kind: 'factor' };
+
+    test.each([
+      ['x^2 - 3x - 10', 'x^2 + 2x - 5x - 10', 'none'],
+      ['x^2 - 3x - 10', 'x(x + 2) - 5(x + 2)', 'none'],
+      ['x^2 - 3x - 10', '(x + 2)(x - 5)', 'final'],
+      // The factors can be in either order.
+      ['x^2 - 3x - 10', '(x - 5)(x + 2)', 'final'],
+      ['x^2 - 3x - 10', '(2 + x)(-5 + x)', 'final'],
+      ['x^2 - 8x + 16', '(x - 4)^2', 'final'],
+      ['x^2 - 8x + 16', '(x - 4)(x - 4)', 'final'],
+      ['2x^2 - 6x - 20', '2(x + 2)(x - 5)', 'final'],
+      ['-x^2 + 3x + 10', '-(x + 2)(x - 5)', 'final'],
+      ['x^2 - 3x - 10', '(x + 4/2)(x - 5)', 'needs-simplifying'],
+      ['x^2 - 3x - 10', '1(x + 2)(x - 5)', 'needs-simplifying'],
+    ])('%s -> %s is correct, and the answer is %s', (prev, next, answer) => {
+      expect(check(problem, prev, next)).toEqual({ status: 'correct', answer });
+    });
+
+    test.each([
+      ['x^2 - 3x - 10', '(x - 2)(x + 5)'],
+      ['x^2 - 3x - 10', '(x + 2)(x + 5)'],
+      ['x^2 - 8x + 16', '(x + 4)^2'],
+    ])('%s -> %s is incorrect', (prev, next) => {
+      expect(check(problem, prev, next).status).toBe('incorrect');
+    });
+
+    it('accepts only the answer forms it is given', () => {
+      const powerOnly: ExpressionProblem = {
+        kind: 'factor',
+        answerForms: ['power-of-binomial'],
+      };
+      expect(check(powerOnly, 'x^2 - 8x + 16', '(x - 4)^2')).toEqual({
+        status: 'correct',
+        answer: 'final',
+      });
+      expect(check(powerOnly, 'x^2 - 8x + 16', '(x - 4)(x - 4)')).toEqual({
+        status: 'correct',
+        answer: 'none',
+      });
+    });
+  });
+
+  it('falls back to the solver for expressions it cannot evaluate', () => {
+    const problem: ExpressionProblem = { kind: 'expand' };
+    const sqrtX = (): Semantic.types.Node =>
+      Semantic.builders.sqrt(Semantic.builders.identifier('x'));
+    const result = checkExpressionStep(
+      problem,
+      Semantic.builders.add([sqrtX(), sqrtX()]),
+      Semantic.builders.mul([Semantic.builders.number('2'), sqrtX()], true),
+    );
+    expect(result).toEqual({ status: 'correct', answer: 'none' });
+    expect(
+      checkExpressionStep(
+        problem,
+        Semantic.builders.add([sqrtX(), sqrtX()]),
+        Semantic.builders.mul([Semantic.builders.number('3'), sqrtX()], true),
+      ),
+    ).toEqual({ status: 'incorrect' });
+  });
+
+  it('falls back to the solver for powers that are not whole numbers', () => {
+    const problem: ExpressionProblem = { kind: 'expand' };
+    expect(check(problem, 'x^(1/2) + x^(1/2)', '2x^(1/2)')).toEqual({
+      status: 'correct',
+      answer: 'none',
+    });
+  });
+
+  it('compares big expansions exactly', () => {
+    // At random rational points, the expansion's numerators and denominators
+    // pass `Number.MAX_SAFE_INTEGER`.
+    const binomial = (n: number, k: number): number =>
+      k === 0 ? 1 : (binomial(n, k - 1) * (n - k + 1)) / k;
+    const expansion = Array.from({ length: 13 }, (_, k) => {
+      const coefficient = binomial(12, k);
+      return `${coefficient === 1 ? '' : coefficient}x^${12 - k}y^${k}`;
+    }).join(' + ');
+    const problem: ExpressionProblem = { kind: 'expand' };
+    expect(check(problem, '(x + y)^12', expansion)).toEqual({
+      status: 'correct',
+      answer: 'needs-simplifying',
+    });
+    expect(
+      check(problem, '(x + y)^12', expansion.replace('924', '925')).status,
+    ).toBe('incorrect');
+  });
+
+  it('skips points where a side divides by zero', () => {
+    const problem: ExpressionProblem = { kind: 'expand' };
+    expect(check(problem, '(x^2 - 1) / (x - 1)', 'x + 1').status).toBe(
+      'correct',
+    );
+  });
+});
+
+describe('getAnswerStatus', () => {
+  test.each<[string, AnswerForm, string]>([
+    ['5/2', 'simplified-number', 'final'],
+    ['-5/2', 'simplified-number', 'final'],
+    ['10/4', 'simplified-number', 'needs-simplifying'],
+    ['5 * 1/2', 'simplified-number', 'needs-simplifying'],
+    ['x', 'simplified-number', 'none'],
+    ['x^2 + 5x + 6', 'standard-form-polynomial', 'final'],
+    ['5x', 'standard-form-polynomial', 'final'],
+    ['7', 'standard-form-polynomial', 'final'],
+    ['x^2 + x^2', 'standard-form-polynomial', 'needs-simplifying'],
+    ['x * x + 1', 'standard-form-polynomial', 'needs-simplifying'],
+    ['2 * 3x', 'standard-form-polynomial', 'needs-simplifying'],
+    ['x^1 + 1', 'standard-form-polynomial', 'needs-simplifying'],
+    ['x^2 + 0', 'standard-form-polynomial', 'needs-simplifying'],
+    ['(x + 1)^2', 'standard-form-polynomial', 'none'],
+    ['(x + 2)(x - 5)', 'product-of-binomials', 'final'],
+    ['(x + 2)(x + -5)', 'product-of-binomials', 'needs-simplifying'],
+    ['(x + 2)(x + 2x)', 'product-of-binomials', 'none'],
+    ['x(x - 5)', 'product-of-binomials', 'none'],
+    ['(x + 2)', 'product-of-binomials', 'none'],
+    ['(x - 4)^2', 'product-of-binomials', 'none'],
+    ['(x - 4)^2', 'power-of-binomial', 'final'],
+    ['3(x - 4)^2', 'power-of-binomial', 'final'],
+    ['(x - 4)^1', 'power-of-binomial', 'none'],
+    ['(x + 2x)^2', 'power-of-binomial', 'none'],
+    ['(x - 4/1)^2', 'power-of-binomial', 'needs-simplifying'],
+    ['(x - 4)(x - 4)', 'power-of-binomial', 'none'],
+  ])('%s in %s is %s', (input, form, status) => {
+    expect(getAnswerStatus(Testing.parse(input), [form])).toBe(status);
+  });
+});

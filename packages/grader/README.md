@@ -44,3 +44,52 @@ contradictions.
 
 `checkStep` only says whether a step is valid. It doesn't say which rule the
 student applied, or what mistake they made.
+
+### Expression problems
+
+```typescript
+checkExpressionStep(
+  problem: ExpressionProblem,
+  prev: Semantic.types.Node,
+  next: Semantic.types.Node,
+): CheckExpressionStepResult
+```
+
+Checks a step of a problem that asks for an expression to be rewritten.
+`problem.kind` is one of:
+
+- `'evaluate'`, with the variables' `values`, such as `8a - 1 + 0.5b` when
+  `a = 1/4` and `b = 10`. A step is correct when it equals `prev` once
+  `prev` has the values that `next` put in. A variable counts as put in
+  once it no longer appears in `next`, so substituting some or all of the
+  values is correct, but replacing a variable in only some of the places it
+  appears isn't.
+- `'expand'`, such as `(x + 2)(x + 3)`, and `'factor'`, such as
+  `x^2 - 3x - 10`. A step is correct when it's equivalent to `prev`.
+
+Expressions are compared by their exact values at several random rational
+points, so term and factor order don't matter. Expressions with anything
+other than the four operations and whole-number powers, such as roots, are
+compared with the solver instead, as in `checkStep`.
+
+The result's `status` is `'correct'`, `'incorrect'` or `'unknown'` (with a
+`reason`, as for `checkStep`). A correct step also has an `answer`:
+
+- `'final'`: the step is in one of the answer forms and fully simplified.
+- `'needs-simplifying'`: it's in an answer form but not simplified, such as
+  `\frac{10}{4}` or `x^2 + 3x + 2x + 6`.
+- `'none'`: it isn't in any answer form yet.
+
+`problem.answerForms` lists the forms that count as the answer:
+
+| Form                         | The answer               | Needs simplifying       | Not the answer       |
+| ---------------------------- | ------------------------ | ----------------------- | -------------------- |
+| `'simplified-number'`        | `5/2`, `2.5`             | `10/4`, `5 \cdot 1/2`   | `x`                  |
+| `'standard-form-polynomial'` | `x^2 + 5x + 6`           | `x^2 + 3x + 2x + 6`     | `6 + 5x + x^2`       |
+| `'product-of-binomials'`     | `(x + 2)(x - 5)`, either order, `2(x + 2)(x - 5)` | `(x + 4/2)(x - 5)` | `(x - 4)^2`, `x(x - 5)` |
+| `'power-of-binomial'`        | `(x - 4)^2`              | `(x - 4/1)^2`           | `(x - 4)(x - 4)`     |
+
+The defaults are `'simplified-number'` for evaluate,
+`'standard-form-polynomial'` for expand, and both binomial forms for factor.
+`getAnswerStatus(node, answerForms)` checks a node against the forms on its
+own, without checking its value.
