@@ -192,7 +192,7 @@ describe('checkStep', () => {
       expect(check(input, 'x')).toEqual({
         status: 'unknown',
         reason: 'gave-up',
-        limit: 'size',
+        limit: 'steps',
       });
     });
 
@@ -202,7 +202,7 @@ describe('checkStep', () => {
       expect(check(input, 'x = -1')).toEqual({
         status: 'unknown',
         reason: 'gave-up',
-        limit: 'size',
+        limit: 'steps',
       });
     });
 

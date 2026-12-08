@@ -675,6 +675,44 @@ describe('simplify', () => {
       `);
     });
 
+    test.each([
+      ['(x + 3)(x + 5)', 'x^{2}+8x+15'],
+      ['(2x + 5)(2x - 5)', '4x^{2}-25'],
+      ['(3x + 1)(x + 2)', '3x^{2}+7x+2'],
+      ['(2x + 1)(3x + 2)', '6x^{2}+7x+2'],
+      ['6(x + 2)(x - 5)', '6x^{2}-18x-60'],
+      ['2(x + 1)(x + 3)', '2x^{2}+8x+6'],
+      ['(x + 1)(x + 2)(x + 3)', 'x^{3}+6x^{2}+11x+6'],
+      ['-(x + 1)(x + 2)', '-x^{2}-3x-2'],
+      ['2(x)(x + 1)(x - 2)', '2x^{3}-2x^{2}-4x'],
+      ['(x + 1)(x + 2)(x + 3)(x + 4)', 'x^{4}+10x^{3}+35x^{2}+50x+24'],
+    ])('%s -> %s', (input, expected) => {
+      const ast = parse(input);
+
+      const step = simplify(ast);
+
+      expect(print(step.after)).toEqual(expected);
+      expect(print(applySteps(ast, step.substeps))).toEqual(expected);
+    });
+
+    test('6(x + 2)(x - 5) multiplies the sums before the 6', () => {
+      const ast = parse('6(x + 2)(x - 5)');
+
+      const step = simplify(ast);
+
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+        [
+          "6(x+2)(x-5)",
+          "6(x(x-5)+2(x-5)) - distribute",
+          "6(xx-5x+2(x-5)) - distribute",
+          "6(xx-5x+2x-10) - distribute",
+          "6(xx-3x-10) - collect-like-terms",
+          "6(x^{2}-3x-10) - repeated-multiplication-is-power",
+          "6x^{2}-18x-60 - distribute",
+        ]
+      `);
+    });
+
     test('(x + 1)^2 -> x^2 + 2x + 1', () => {
       const ast = parse('(x + 1)^2');
 

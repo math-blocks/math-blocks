@@ -24,6 +24,9 @@ const BLOWUPS: readonly string[] = [
   '(x+y)^2(x+y)^2(x+y)^2(x+y)^2(x+y)^2',
 ];
 
+// An expression that takes 200 to 1,000 steps to expand.
+const SLOW = '(x+1)(x+2)(x+3)(x+4)(x+5)(x+6)(x+7)(x+8)';
+
 describe('the solve budget', () => {
   test.each(BLOWUPS)('simplifying %s gives up quickly', (input) => {
     const start = performance.now();
@@ -35,7 +38,7 @@ describe('the solve budget', () => {
   });
 
   test('solveProblem gives up too, saying which limit ran out', () => {
-    const [input] = BLOWUPS;
+    const input = BLOWUPS[2];
 
     expect(
       solveProblem({ type: 'SimplifyExpression', expression: parse(input) }),
@@ -49,9 +52,10 @@ describe('the solve budget', () => {
   });
 
   test('callers can raise the limits', () => {
-    const [input] = BLOWUPS;
+    // It takes more steps than the default limit allows, but not many more.
+    expect(simplify(parse(SLOW))).toEqual({ kind: 'gave-up', reason: 'steps' });
 
-    const result = simplify(parse(input), {
+    const result = simplify(parse(SLOW), {
       limits: { steps: 1_000, size: 2_000, time: 60_000 },
     });
 
