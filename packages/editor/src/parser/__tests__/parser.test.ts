@@ -1881,4 +1881,11 @@ describe('functions and constants', () => {
     expect(base(parse('e^x'))).toBe(NodeType.Identifier);
     expect(base(parse('e_1', { constants: ['e'] }))).toBe(NodeType.Identifier);
   });
+
+  test('a letter in both lists is a function before parentheses', () => {
+    const options = { functions: ['e'], constants: ['e'] } as const;
+    expect(parse('e(x)', options)).toMatchInlineSnapshot(`(func e x)`);
+    const power = parse('e^x', options);
+    expect(power.type === NodeType.Power && power.base.type).toBe('E');
+  });
 });
