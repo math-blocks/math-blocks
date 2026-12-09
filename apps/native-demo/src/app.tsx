@@ -141,7 +141,7 @@ export const App = (): React.ReactElement => {
   const parsed = React.useMemo(() => parse(tex), [tex]);
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.page}>
       <Text style={styles.title}>Skia scene graph renderer</Text>
       <Text style={styles.subtitle}>
         @math-blocks/typesetter scenes drawn with @shopify/react-native-skia:
@@ -289,6 +289,9 @@ export const App = (): React.ReactElement => {
 };
 
 const styles = StyleSheet.create({
+  // An explicit background, since Expo Go's own is dark when the phone is in
+  // dark mode, and the math and text are drawn in dark colors.
+  screen: { flex: 1, backgroundColor: 'white' },
   page: { padding: 24, gap: 8, maxWidth: 960 },
   title: { fontSize: 24, fontWeight: '600' },
   subtitle: { color: '#555', marginBottom: 8 },
@@ -299,6 +302,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     padding: 8,
     fontFamily: 'monospace',
+    color: 'black',
     minHeight: 40,
   },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

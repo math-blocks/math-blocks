@@ -16,6 +16,7 @@
     },
     "experiments": {
       "tsconfigPaths": false
-    }
+    },
+    "backgroundColor": "#ffffff"
   }
 }
