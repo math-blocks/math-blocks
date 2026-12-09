@@ -71,8 +71,7 @@ describe('simplify multiplication substeps', () => {
     }
 
     const steps = result.substeps.map(
-      (step) =>
-        `${step.kind}: ${print(step.before)} -> ${print(step.after)}`,
+      (step) => `${step.kind}: ${print(step.before)} -> ${print(step.after)}`,
     );
     expect(steps).toMatchSnapshot();
     // The substeps chain from the step's `before` to its `after`.

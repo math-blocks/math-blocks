@@ -2,54 +2,47 @@
 
 exports[`simplify multiplication substeps > (-1)(x) 1`] = `
 [
-  "multiplying a negative by a positive is negative: -1x -> -1x",
-  "drop multiplying by one: -1x -> -x",
+  "drop-multiplying-by-one: -1x -> -x",
 ]
 `;
 
 exports[`simplify multiplication substeps > (-a)(-b)(-c) 1`] = `
 [
-  "multiplying two negatives is a positive: (-a)(-b)(-c) -> (a)(b)(-c)",
-  "multiplying a negative by a positive is negative: (a)(b)(-c) -> -abc",
+  "multiplying-two-negatives-is-positive: (-a)(-b)(-c) -> (a)(b)(-c)",
+  "multiplying-negative-by-positive-is-negative: (a)(b)(-c) -> -abc",
 ]
 `;
 
 exports[`simplify multiplication substeps > (-a)(-b)(-c)(1) 1`] = `
 [
-  "multiplying two negatives is a positive: (-a)(-b)(-c)(1) -> (a)(b)(-c)(1)",
-  "multiplying a negative by a positive is negative: (a)(b)(-c)(1) -> -(a)(b)(c)(1)",
-  "drop multiplying by one: -(a)(b)(c)(1) -> -abc",
+  "multiplying-two-negatives-is-positive: (-a)(-b)(-c)(1) -> (a)(b)(-c)(1)",
+  "multiplying-negative-by-positive-is-negative: (a)(b)(-c)(1) -> -(a)(b)(c)(1)",
+  "drop-multiplying-by-one: -(a)(b)(c)(1) -> -abc",
 ]
 `;
 
 exports[`simplify multiplication substeps > (-a)(-b)(1)(x) 1`] = `
 [
-  "multiplying two negatives is a positive: (-a)(-b)(1)(x) -> (a)(b)(1)(x)",
-  "drop multiplying by one: (a)(b)(1)(x) -> abx",
-]
-`;
-
-exports[`simplify multiplication substeps > (-a)(b)(c) 1`] = `
-[
-  "multiplying a negative by a positive is negative: -abc -> -abc",
+  "multiplying-two-negatives-is-positive: (-a)(-b)(1)(x) -> (a)(b)(1)(x)",
+  "drop-multiplying-by-one: (a)(b)(1)(x) -> abx",
 ]
 `;
 
 exports[`simplify multiplication substeps > (a)(-b)(-c)(-d) 1`] = `
 [
-  "multiplying two negatives is a positive: (a)(-b)(-c)(-d) -> (a)(b)(c)(-d)",
-  "multiplying a negative by a positive is negative: (a)(b)(c)(-d) -> -abcd",
+  "multiplying-two-negatives-is-positive: (a)(-b)(-c)(-d) -> (a)(b)(c)(-d)",
+  "multiplying-negative-by-positive-is-negative: (a)(b)(c)(-d) -> -abcd",
 ]
 `;
 
 exports[`simplify multiplication substeps > (a)(b)(-c) 1`] = `
 [
-  "multiplying a negative by a positive is negative: (a)(b)(-c) -> -abc",
+  "multiplying-negative-by-positive-is-negative: (a)(b)(-c) -> -abc",
 ]
 `;
 
 exports[`simplify multiplication substeps > 1x 1`] = `
 [
-  "drop multiplying by one: 1x -> x",
+  "drop-multiplying-by-one: 1x -> x",
 ]
 `;
