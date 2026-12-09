@@ -220,6 +220,13 @@ describe('differentiate', () => {
     test('a power with the variable in its base and exponent is not supported', () => {
       expect(differentiate(parse('(x + 1)^x'))).toBeUndefined();
     });
+
+    test("a power of something it can't differentiate is not supported", () => {
+      expect(differentiate(parse('(x^x + 1)^2'))).toBeUndefined();
+      expect(
+        differentiate(parseWith('e^(x^x)', { constants: ['e'] })),
+      ).toBeUndefined();
+    });
   });
 
   describe('product rule', () => {
