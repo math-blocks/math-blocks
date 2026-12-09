@@ -5,6 +5,7 @@ import { deflateSync } from 'zlib';
 import { glyphGroups } from '../glyph-groups';
 import { fromArrayBuffer } from '../byte-source';
 import { parse, parseDirectory } from '../parser';
+import { getFontData } from '../util';
 import {
   ASSETS,
   FONTS,
@@ -252,17 +253,74 @@ describe('woffToSfnt', () => {
     await expect(woffToSfnt(buffer)).rejects.toThrow();
   });
 
-  test('throws a clear error without DecompressionStream', async () => {
+  test('rejects a table that is not valid zlib data without DecompressionStream', async () => {
     const buffer = makeWoff([
       { tag: 'CFF ', data: repetitive, compress: true },
     ]);
+    new Uint8Array(buffer, 44 + 20).fill(0xff, 0, 2);
     vi.stubGlobal('DecompressionStream', undefined);
     try {
-      await expect(woffToSfnt(buffer)).rejects.toThrow(
-        "DecompressionStream isn't available",
-      );
+      await expect(woffToSfnt(buffer)).rejects.toThrow();
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+});
+
+// Hermes, the engine React Native runs on, has no DecompressionStream, so the
+// tables are inflated with fflate there instead.
+describe('without DecompressionStream', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const withoutDecompressionStream = async <T>(
+    run: () => Promise<T>,
+  ): Promise<T> => {
+    vi.stubGlobal('DecompressionStream', undefined);
+    try {
+      return await run();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  };
+
+  describe.each(FONTS)('$subset', ({ subset }) => {
+    test.each(glyphGroups)(
+      '$name.woff decompresses to the same sfnt file',
+      async ({ name }) => {
+        const woff = readFile(subset, `${name}.woff`);
+        const expected = new Uint8Array(await woffToSfnt(woff));
+        const actual = new Uint8Array(
+          await withoutDecompressionStream(() => woffToSfnt(woff)),
+        );
+        expect(actual).toEqual(expected);
+      },
+    );
+  });
+
+  test('parse gives the same font data', async () => {
+    const woff = readFile('stix-two-math', 'base.woff');
+    const expected = getFontData(await parse(woff), 'STIX');
+    const actual = getFontData(
+      await withoutDecompressionStream(() => parse(woff)),
+      'STIX',
+    );
+
+    expect(actual.fontFamily).toEqual(expected.fontFamily);
+    expect(actual.font.familyName).toEqual(expected.font.familyName);
+    expect(actual.font.head).toEqual(expected.font.head);
+    expect(actual.font.hhea).toEqual(expected.font.hhea);
+    expect(actual.font.math.constants).toEqual(expected.font.math.constants);
+    for (const char of ['x', '2', '+', '(', '=']) {
+      const id = expected.font.getGlyphID(char);
+      expect(actual.font.getGlyphID(char)).toEqual(id);
+      expect(actual.font.getGlyph(id).path).toEqual(
+        expected.font.getGlyph(id).path,
+      );
+      expect(actual.font.getGlyphMetrics(id)).toEqual(
+        expected.font.getGlyphMetrics(id),
+      );
     }
   });
 });

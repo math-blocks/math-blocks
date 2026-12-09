@@ -148,6 +148,10 @@ importers:
         version: link:../parser
 
   packages/opentype:
+    dependencies:
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
     devDependencies:
       '@math-blocks/fonts':
         specifier: workspace:^
@@ -2110,6 +2114,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   fill-range@7.1.1:
     resolution: {integrity: sha512-YsGpe3WHLK8ZYi4tWDg2Jy3ebRz2rXowDxnld4bkQB00cc/1Zw9AWnC0i9ztDJitivtQvaI9KaLyKrc+hBW0yg==}
@@ -4853,6 +4860,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
+
+  fflate@0.8.4: {}
 
   fill-range@7.1.1:
     dependencies:

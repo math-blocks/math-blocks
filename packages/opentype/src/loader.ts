@@ -95,8 +95,9 @@ export type FontFormat = 'otf' | 'woff';
 export type FromBaseUrlOptions = {
   /**
    * Which file to fetch for each subset: `'woff'` (the default) for WOFF, or
-   * `'otf'` for raw OpenType. WOFF files are smaller to download, but need
-   * `DecompressionStream`, which current browsers and Node 18+ have.
+   * `'otf'` for raw OpenType. WOFF files are smaller to download, and work
+   * everywhere: they're decompressed with `DecompressionStream` where it's
+   * available, and with fflate where it isn't, as on React Native.
    */
   readonly format?: FontFormat;
 };
