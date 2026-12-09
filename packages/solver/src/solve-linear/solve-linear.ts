@@ -10,6 +10,8 @@ import { identity, named, seq, tryS } from '../rewrite/combinators';
 import { fail as failTrace, fromRule, run } from '../rewrite/trace';
 import type { Strategy } from '../rewrite/types';
 
+import { hasFraction, toDecimal } from '../simplify/eval-number';
+
 import { divByCoeff } from './transforms/div-both-sides';
 import { mulByNumber } from './transforms/mul-both-sides';
 import { simplifyBothSides } from './transforms/simplify-both-sides';
@@ -29,30 +31,6 @@ export function solveLinear(
     return;
   }
 
-  // Checks if the equation is already solved for the variable.
-  if (isSolvedFor(node, ident) && util.isNumber(node.args[1])) {
-    return {
-      kind: StepKind.SolveForVariable,
-      message: 'solve for variable',
-      before: node,
-      after: node,
-      substeps: [],
-      numberOfSolutions: NumberOfSolutions.One,
-    };
-  }
-
-  // Checks if the equation is already solved for the variable.
-  if (isSolvedFor(node, ident) && util.isNumber(node.args[0])) {
-    return {
-      kind: StepKind.SolveForVariable,
-      message: 'solve for variable',
-      before: node,
-      after: node,
-      substeps: [],
-      numberOfSolutions: NumberOfSolutions.One,
-    };
-  }
-
   // Steps count against the active budget, if there is one, as `simplify`'s
   // do. Without one nothing is counted, as before the rewrite engine.
   const derivation = run(solveLinearStrategy(ident), node);
@@ -62,10 +40,12 @@ export function solveLinear(
   const { steps: substeps } = derivation;
   const rel = derivation.node as types.NumericRelation;
 
+  // This also covers a relation that's solved to begin with. If its other
+  // side still needs simplifying, e.g. `x = \frac{12}{2}`, the strategy
+  // simplifies it; otherwise there are no substeps.
   if (isSolvedFor(rel, ident)) {
     return {
       kind: StepKind.SolveForVariable,
-      message: 'solve for variable',
       before: node,
       after: rel,
       substeps,
@@ -79,7 +59,6 @@ export function solveLinear(
   if (!sideHasIdent(rel.args[0], ident) && !sideHasIdent(rel.args[1], ident)) {
     return {
       kind: StepKind.SolveForVariable,
-      message: 'solve for variable',
       before: node,
       after: rel,
       substeps,
@@ -192,17 +171,27 @@ const isolateVariable = (dir: 'left' | 'right'): Strategy =>
   fromNode((node) => {
     const rel = node as types.NumericRelation;
     const [left, right] = rel.args;
-    const coeff =
-      dir === 'right'
-        ? getCoeff(util.getTerms(left)[0])
-        : getCoeff(util.getTerms(right)[0]);
+    const term =
+      dir === 'right' ? util.getTerms(left)[0] : util.getTerms(right)[0];
+    const coeff = getCoeff(term);
 
     if (coeff.n === 0 || coeff.equals(1)) {
       return identity;
     }
 
+    // A decimal coefficient whose reciprocal isn't a whole number, e.g.
+    // `-1.9x = 2.2`, is divided out as it's written, `\frac{-1.9x}{-1.9}`,
+    // rather than multiplied by a fraction, `-\frac{10}{19}`.
+    const decimal =
+      coeff.d !== 1 && coeff.n !== 1 && !hasFraction(term)
+        ? toDecimal(Number(coeff.n), Number(coeff.d))
+        : undefined;
+
     let removeCoeff: Strategy;
-    if (coeff.d !== 1) {
+    if (decimal !== undefined) {
+      const divisor = builders.number(coeff.s === -1 ? `-${decimal}` : decimal);
+      removeCoeff = stepRule('div-both-sides', (r) => divByCoeff(r, divisor));
+    } else if (coeff.d !== 1) {
       // A fractional coefficient, e.g. `7y/3 = -3`: multiply both sides by
       // its reciprocal, `3/7 * 7y/3 = 3/7 * -3`, in one step.  The reciprocal
       // goes in front, so it reads as "3/7 of each side".
@@ -236,7 +225,6 @@ const isolateVariable = (dir: 'left' | 'right'): Strategy =>
 
     return named(
       StepKind.IsolateVariable,
-      'isolate the variable',
       seq(removeCoeff, tryS(simplifyBothSides)),
     );
   });
@@ -281,7 +269,6 @@ export const solveLinearStrategy = (ident: types.Identifier): Strategy =>
       return seq(
         named(
           StepKind.MoveTermsToOneSide,
-          'move terms to one side',
           seq(moveEach(termsToMove, dir), moveVariableTermLeft(ident)),
         ),
         isolateVariable(dir),
@@ -414,7 +401,6 @@ const moveTerm = (
 
   return {
     kind: StepKind.DoSameOperationToBothSides,
-    message: 'do the same operation to both sides',
     operation: leftTerm.type === 'Neg' ? 'add' : 'sub',
     value,
     before: node,
@@ -460,7 +446,7 @@ function getCoeff(node: types.Node): Fraction {
     return getCoeff(node.arg).neg();
   }
   const factors = getFactors(node);
-  const constFactors = factors.filter((factor) => util.isNumber(factor));
+  const constFactors = factors.filter((factor) => util.isRational(factor));
   builders.mul(constFactors, true);
   return util.evalNode(builders.mul(constFactors, true));
 }

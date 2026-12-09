@@ -56,6 +56,7 @@ pnpm start
 | Script                      | What it does                            |
 | --------------------------- | --------------------------------------- |
 | `pnpm test`                 | Runs the unit tests (Vitest).           |
+| `pnpm test:types`           | Runs the type tests (TSTyche).          |
 | `pnpm e2e`                  | Runs the end-to-end tests (Playwright). |
 | `pnpm test:oracle`          | Compares the solver with SymPy (below). |
 | `pnpm typecheck`            | Typechecks every package with `tsc -b`. |

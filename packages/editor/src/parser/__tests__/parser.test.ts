@@ -1785,3 +1785,272 @@ describe('EditorParser', () => {
     });
   });
 });
+
+describe('functions and constants', () => {
+  // A row from text, where `(…)` is a pair of delimiters, `[a|b]` is the
+  // fraction a/b, and `^c` and `_c` are a superscript and a subscript of one
+  // char.
+  const toRow = (text: string): types.CharRow => {
+    const children: types.CharNode[] = [];
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (c === '[') {
+        let end = i;
+        let bar = -1;
+        for (let depth = 0; end < text.length; end++) {
+          depth += text[end] === '[' ? 1 : text[end] === ']' ? -1 : 0;
+          if (depth === 1 && text[end] === '|') {
+            bar = end;
+          }
+          if (depth === 0) {
+            break;
+          }
+        }
+        children.push(
+          builders.frac(
+            toRow(text.slice(i + 1, bar)).children,
+            toRow(text.slice(bar + 1, end)).children,
+          ),
+        );
+        i = end;
+      } else if (c === '(') {
+        let end = i;
+        for (let depth = 0; end < text.length; end++) {
+          depth += text[end] === '(' ? 1 : text[end] === ')' ? -1 : 0;
+          if (depth === 0) {
+            break;
+          }
+        }
+        children.push(
+          builders.delimited(
+            toRow(text.slice(i + 1, end)).children,
+            char('('),
+            char(')'),
+          ),
+        );
+        i = end;
+      } else if (c === '^' || c === '_') {
+        const script = [char(text[i + 1])];
+        children.push(
+          c === '^' ? subsup(undefined, script) : subsup(script, undefined),
+        );
+        i++;
+      } else {
+        children.push(char(c));
+      }
+    }
+    return row(children);
+  };
+  const parse = (
+    input: string,
+    options: parser.ParseOptions = {},
+  ): Semantic.types.Node => parser.parse(toRow(input), options);
+
+  test('a listed letter followed by parentheses is a function', () => {
+    expect(parse('f(x)=x^2', { functions: ['f'] })).toMatchInlineSnapshot(`
+      (Equals
+        (func f x)
+        (Power :base x :exp 2))
+    `);
+  });
+
+  test('a function can take several arguments', () => {
+    expect(parse('f(x,y)', { functions: ['f'] })).toMatchInlineSnapshot(
+      `(func f x y)`,
+    );
+  });
+
+  test('a function in a sum or a power', () => {
+    expect(parse('g(t)+g(2t)', { functions: ['g'] })).toMatchInlineSnapshot(`
+      (Add
+        (func g t)
+        (func g (mul.imp 2 t)))
+    `);
+    expect(parse('f(x)^2', { functions: ['f'] })).toMatchInlineSnapshot(`
+      (Power
+        :base (func f x)
+        :exp 2)
+    `);
+  });
+
+  test('a letter that is not listed is a product', () => {
+    expect(parse('a(x)=6', { functions: ['f'] })).toMatchInlineSnapshot(`
+      (Equals
+        (mul.imp a x)
+        6)
+    `);
+    expect(parse('f(x)')).toMatchInlineSnapshot(`(mul.imp f x)`);
+  });
+
+  test('a function of a function', () => {
+    expect(parse('f(g(x))', { functions: ['f', 'g'] })).toMatchInlineSnapshot(
+      `(func f (func g x))`,
+    );
+  });
+
+  test('a listed letter without parentheses is a variable', () => {
+    expect(parse('fx', { functions: ['f'] })).toMatchInlineSnapshot(
+      `(mul.imp f x)`,
+    );
+  });
+
+  test('a listed constant is a constant', () => {
+    const base = (node: Semantic.types.Node): string =>
+      node.type === NodeType.Power ? node.base.type : node.type;
+    expect(base(parse('e^x', { constants: ['e'] }))).toBe('E');
+    expect(base(parse('e^x'))).toBe(NodeType.Identifier);
+    expect(base(parse('e_1', { constants: ['e'] }))).toBe(NodeType.Identifier);
+  });
+
+  test('a letter in both lists is a function before parentheses', () => {
+    const options = { functions: ['e'], constants: ['e'] } as const;
+    expect(parse('e(x)', options)).toMatchInlineSnapshot(`(func e x)`);
+    const power = parse('e^x', options);
+    expect(power.type === NodeType.Power && power.base.type).toBe('E');
+  });
+
+  describe('derivatives', () => {
+    const on = { derivatives: true, functions: ['f'] } as const;
+
+    test('dy/dx and d²y/dx²', () => {
+      expect(parse('[dy|dx]', on)).toMatchInlineSnapshot(
+        `(Derivative :arg y :bvar x :degree 1)`,
+      );
+      expect(parse('[d^2y|dx^2]', on)).toMatchInlineSnapshot(
+        `(Derivative :arg y :bvar x :degree 2)`,
+      );
+      expect(parse('[df|dx]=2x', on)).toMatchInlineSnapshot(`
+        (Equals
+          (Derivative :arg f :bvar x :degree 1)
+          (mul.imp 2 x))
+      `);
+    });
+
+    test('d/dx applies to the parentheses after it', () => {
+      expect(parse('[d|dx](x^2+1)', on)).toMatchInlineSnapshot(`
+        (Derivative
+          :arg (Add
+            (Power :base x :exp 2)
+            1)
+          :bvar x
+          :degree 1)
+      `);
+      expect(parse('y=3[d|dt](t^2)+1', on)).toMatchInlineSnapshot(`
+        (Equals
+          y
+          (Add
+            (mul.imp
+              3
+              (Derivative
+                :arg (Power :base t :exp 2)
+                :bvar t
+                :degree 1))
+            1))
+      `);
+      expect(parse('[d|dx](f(x))', on)).toMatchInlineSnapshot(`
+        (Derivative
+          :arg (func f x)
+          :bvar x
+          :degree 1)
+      `);
+      expect(parse('[d^2|dx^2](x^3)', on)).toMatchInlineSnapshot(`
+        (Derivative
+          :arg (Power :base x :exp 3)
+          :bvar x
+          :degree 2)
+      `);
+    });
+
+    test('d/dx applies to the rest of the product without parentheses', () => {
+      expect(parse('[d|dx]x^2y', on)).toMatchInlineSnapshot(`
+        (Derivative
+          :arg (mul.imp
+            (Power :base x :exp 2)
+            y)
+          :bvar x
+          :degree 1)
+      `);
+      expect(parse('[d|dx]x^2', on)).toMatchInlineSnapshot(`
+        (Derivative
+          :arg (Power :base x :exp 2)
+          :bvar x
+          :degree 1)
+      `);
+    });
+
+    test('an expression after the d in the numerator', () => {
+      expect(parse('[d(x^2)|dx]', on)).toMatchInlineSnapshot(`
+        (Derivative
+          :arg (Power :base x :exp 2)
+          :bvar x
+          :degree 1)
+      `);
+    });
+
+    test('partial derivatives', () => {
+      expect(parse('[\u2202z|\u2202x]', on)).toMatchInlineSnapshot(
+        `(PartialDerivative :arg z :bvars (x) :degrees (1))`,
+      );
+      expect(parse('[\u2202|\u2202x](x^2y)', on)).toMatchInlineSnapshot(`
+        (PartialDerivative
+          :arg (mul.imp
+            (Power :base x :exp 2)
+            y)
+          :bvars (x)
+          :degrees (1))
+      `);
+      expect(parse('[\u2202^2z|\u2202x\u2202y]', on)).toMatchInlineSnapshot(
+        `(PartialDerivative :arg z :bvars (x y) :degrees (1 1))`,
+      );
+    });
+
+    test('other fractions stay fractions', () => {
+      for (const input of [
+        '[1|x]',
+        '[x|dx]',
+        '[dy|x]',
+        '[dy|xd]',
+        '[dy|d2]',
+        '[d^ny|dx^n]',
+        '[d^2y|dxdt]',
+      ]) {
+        expect(parse(input, on).type).toBe(NodeType.Div);
+      }
+    });
+
+    test('orders that do not match are a fraction', () => {
+      expect(parse('[d^2y|dx]', on)).toMatchInlineSnapshot(`
+        (Div
+          (mul.imp
+            (Power :base d :exp 2)
+            y)
+          (mul.imp d x))
+      `);
+      expect(parse('[dy|dxdt]', on)).toMatchInlineSnapshot(`
+        (Div
+          (mul.imp d y)
+          (mul.imp d x d t))
+      `);
+    });
+
+    test('without the option, d is a variable and \u2202 throws', () => {
+      expect(parse('[dy|dx]')).toMatchInlineSnapshot(`
+        (Div
+          (mul.imp d y)
+          (mul.imp d x))
+      `);
+      expect(() => parse('[\u2202z|\u2202x]')).toThrow(
+        "'\u2202' isn't supported yet",
+      );
+    });
+
+    test('d/dx with nothing after it throws', () => {
+      expect(() => parse('[d|dx]', on)).toThrow(
+        'A derivative operator such as d/dx needs something after it',
+      );
+      expect(() => parse('\u2202x', on)).toThrow(
+        "'\u2202' isn't supported yet",
+      );
+    });
+  });
+});

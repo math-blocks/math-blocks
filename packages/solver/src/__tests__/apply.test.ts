@@ -11,7 +11,6 @@ describe('applyStep', () => {
     const step: DraftStep = {
       // The kind is arbitrary; these tests don't look at it.
       kind: StepKind.SimplifyExpression,
-      message: 'simplify expression',
       before: ast,
       after: parse('b'),
       substeps: [],
@@ -28,7 +27,6 @@ describe('applyStep', () => {
     const step: DraftStep = {
       // The kind is arbitrary; these tests don't look at it.
       kind: StepKind.SimplifyExpression,
-      message: 'simplify expression',
       before: ast.args[1],
       after: parse('c'),
       substeps: [],
@@ -45,7 +43,6 @@ describe('applyStep', () => {
     const step: DraftStep = {
       // The kind is arbitrary; these tests don't look at it.
       kind: StepKind.SimplifyExpression,
-      message: 'simplify expression',
       before: ast.args[1],
       after: parse('c + d'),
       substeps: [],
@@ -67,7 +64,6 @@ describe('applySteps', () => {
     steps.push({
       // The kind is arbitrary; these tests don't look at it.
       kind: StepKind.SimplifyExpression,
-      message: 'simplify expression',
       before: ast.args[1],
       after: c,
       substeps: [],
@@ -75,7 +71,6 @@ describe('applySteps', () => {
     steps.push({
       // The kind is arbitrary; these tests don't look at it.
       kind: StepKind.SimplifyExpression,
-      message: 'simplify expression',
       before: c,
       after: dPlusE,
       substeps: [],

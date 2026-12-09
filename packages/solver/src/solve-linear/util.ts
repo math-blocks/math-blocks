@@ -11,7 +11,7 @@ export const getCoeff = (node: Semantic.types.Node): Semantic.types.Node => {
     return Semantic.builders.div(getCoeff(node.args[0]), node.args[1]);
   }
   const factors = Semantic.util.getFactors(node);
-  return Semantic.util.isNumber(factors[0])
+  return Semantic.util.isRational(factors[0])
     ? factors[0]
     : Semantic.builders.number('1');
 };
@@ -26,7 +26,7 @@ export const isTermOfIdent = (
   } else if (term.type === NodeType.Mul && term.args.length === 2) {
     const [coeff, varFact] = term.args;
     if (
-      Semantic.util.isNumber(coeff) &&
+      Semantic.util.isRational(coeff) &&
       Semantic.util.deepEquals(ident, varFact)
     ) {
       return true;
@@ -35,7 +35,7 @@ export const isTermOfIdent = (
     return isTermOfIdent(term.arg, ident);
   } else if (term.type === NodeType.Div) {
     const [num, den] = term.args;
-    if (Semantic.util.isNumber(den)) {
+    if (Semantic.util.isRational(den)) {
       return isTermOfIdent(num, ident);
     }
   }
@@ -47,8 +47,10 @@ export const convertSubTermToNeg = (
 ): Semantic.types.Node => {
   if (node.type === NodeType.Neg && node.subtraction) {
     const factors = Semantic.util.getFactors(node.arg);
-    const numericFactors = factors.filter(Semantic.util.isNumber);
-    const nonNumericFactors = factors.filter((f) => !Semantic.util.isNumber(f));
+    const numericFactors = factors.filter(Semantic.util.isRational);
+    const nonNumericFactors = factors.filter(
+      (f) => !Semantic.util.isRational(f),
+    );
     const orderedFactors = [...numericFactors, ...nonNumericFactors];
     orderedFactors[0] = Semantic.builders.neg(orderedFactors[0]);
     return Semantic.builders.mul(orderedFactors, true);

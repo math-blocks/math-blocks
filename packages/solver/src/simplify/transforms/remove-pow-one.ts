@@ -7,7 +7,6 @@ export const removePowOne = rule({
   id: 'remove-pow-one',
   purpose: 'simplify',
   kind: StepKind.DropPowerOfOne,
-  message: 'drop power of one',
   match: pow(bind('base'), num('1')),
   replace: bind('base'),
 });

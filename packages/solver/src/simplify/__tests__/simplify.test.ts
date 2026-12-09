@@ -1,7 +1,7 @@
 import * as Semantic from '@math-blocks/semantic';
 
 import { applyStep, applySteps } from '../../apply';
-import type { DraftStep } from '../../types';
+import { StepKind, type DraftStep } from '../../types';
 import { parse, print, printSteps } from '../../test-util';
 
 import { isGaveUp, withBudget } from '../../rewrite/budget';
@@ -44,9 +44,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"7x"`);
     });
@@ -56,9 +56,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"4x"`);
 
@@ -75,9 +75,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"2x"`);
     });
@@ -88,9 +88,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-x"`);
     });
@@ -101,9 +101,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"a-x"`);
     });
@@ -114,9 +114,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"a-3x"`);
     });
@@ -129,12 +129,12 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "2x--3x",
-          "2x--3x - simplify multiplication",
-          "5x - collect like terms",
+          "2x+3x - subtracting-negative-is-adding",
+          "5x - collect-like-terms",
         ]
       `);
     });
@@ -144,9 +144,10 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.SubtractingNegativeIsAdding,
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"5x"`);
     });
@@ -156,9 +157,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"2x"`);
     });
@@ -168,9 +169,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x-1"`);
     });
@@ -180,9 +181,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x-1"`);
     });
@@ -192,9 +193,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x"`);
     });
@@ -204,11 +205,11 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
-        'multiply fraction(s)',
-        'simplify multiplication',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
+        StepKind.MultiplyFractions,
+        StepKind.SimplifyMultiplication,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{x}{6}"`);
     });
@@ -218,12 +219,12 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
-        'collect like terms',
-        'multiply fraction(s)',
-        'simplify multiplication',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
+        StepKind.CollectLikeTerms,
+        StepKind.MultiplyFractions,
+        StepKind.SimplifyMultiplication,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{x}{6}"`);
     });
@@ -233,12 +234,12 @@ describe('simplify', () => {
 
       const result = simplify(ast);
 
-      expect(result.message).toEqual('simplify expression');
-      expect(result.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
-        'collect like terms',
-        'multiply fraction(s)',
-        'simplify multiplication',
+      expect(result.kind).toEqual(StepKind.SimplifyExpression);
+      expect(result.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
+        StepKind.CollectLikeTerms,
+        StepKind.MultiplyFractions,
+        StepKind.SimplifyMultiplication,
       ]);
       expect(print(result.after)).toMatchInlineSnapshot(`"-\\frac{x}{6}"`);
 
@@ -267,9 +268,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"5xy"`);
     });
@@ -279,9 +280,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'simplify multiplication', // Don't elide this step
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.SimplifyMultiplication, // Don't elide this step
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x"`);
     });
@@ -291,9 +292,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'simplify multiplication', // Don't elide this step
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.SimplifyMultiplication, // Don't elide this step
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-x"`);
     });
@@ -303,10 +304,10 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
-        'multiply fraction(s)',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
+        StepKind.MultiplyFractions,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{5x}{6}"`);
     });
@@ -316,9 +317,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x+5"`);
     });
@@ -329,10 +330,10 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'drop parentheses',
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.DropParentheses,
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x+5"`);
     });
@@ -342,10 +343,10 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'simplify multiplication',
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.SimplifyMultiplication,
+        StepKind.CollectLikeTerms,
       ]);
 
       expect(print(step.after)).toMatchInlineSnapshot(`"2-x"`);
@@ -356,9 +357,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"1-5x"`);
     });
@@ -368,10 +369,10 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'collect like terms',
-        'distribute',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.CollectLikeTerms,
+        StepKind.Distribute,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"1-5x-4y"`);
     });
@@ -383,10 +384,10 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'distribute',
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.Distribute,
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"3x+7"`);
     });
@@ -396,15 +397,15 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'distribute',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.Distribute,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"3x+3"`);
 
-      expect(step.substeps[0].substeps.map((step) => step.message)).toEqual([
-        'multiply each term',
-        'multiply monomials',
+      expect(step.substeps[0].substeps.map((step) => step.kind)).toEqual([
+        StepKind.MultiplyEachTerm,
+        StepKind.MultiplyMonomials,
       ]);
     });
 
@@ -413,9 +414,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'distribute',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.Distribute,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"3x+3y+3z"`);
     });
@@ -425,9 +426,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'distribute',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.Distribute,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-2x+6"`);
     });
@@ -437,10 +438,10 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'evaluate addition',
-        'distribute',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.EvaluateAddition,
+        StepKind.Distribute,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"3x+3"`);
     });
@@ -450,10 +451,10 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'evaluate multiplication',
-        'distribute',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.EvaluateMultiplication,
+        StepKind.Distribute,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"3x+3"`);
     });
@@ -463,23 +464,21 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'distribute',
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.Distribute,
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.substeps[0].after)).toMatchInlineSnapshot(`"3-x-1"`);
       expect(print(step.after)).toMatchInlineSnapshot(`"2-x"`);
 
-      expect(
-        step.substeps[0].substeps.map((substep) => substep.message),
-      ).toEqual([
-        'negation is the same as multiplying by negative one',
-        'multiply each term',
-        'multiplying a negative by a positive is negative',
-        'multiplying a negative by a positive is negative',
-        'adding the inverse is the same as subtraction',
-        'adding the inverse is the same as subtraction',
+      expect(step.substeps[0].substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.NegationIsMultiplyingByNegativeOne,
+        StepKind.MultiplyEachTerm,
+        StepKind.MultiplyingNegativeByPositiveIsNegative,
+        StepKind.MultiplyingNegativeByPositiveIsNegative,
+        StepKind.AddingInverseIsSubtraction,
+        StepKind.AddingInverseIsSubtraction,
       ]);
       expect(print(step.substeps[0].substeps[0].before)).toMatchInlineSnapshot(
         `"-(x+1)"`,
@@ -503,12 +502,12 @@ describe('simplify', () => {
       expect(printSteps(ast, step.substeps[0].substeps)).toMatchInlineSnapshot(`
         [
           "3-(x+1)",
-          "3+-1(x+1) - negation is the same as multiplying by negative one",
-          "3+-1x+(-1)(1) - multiply each term",
-          "3+-x+(-1)(1) - multiplying a negative by a positive is negative",
-          "3+-x+-1 - multiplying a negative by a positive is negative",
-          "3-x+-1 - adding the inverse is the same as subtraction",
-          "3-x-1 - adding the inverse is the same as subtraction",
+          "3+-1(x+1) - negation-is-multiplying-by-negative-one",
+          "3+-1x+(-1)(1) - multiply-each-term",
+          "3+-x+(-1)(1) - multiplying-negative-by-positive-is-negative",
+          "3+-x+-1 - multiplying-negative-by-positive-is-negative",
+          "3-x+-1 - adding-inverse-is-subtraction",
+          "3-x-1 - adding-inverse-is-subtraction",
         ]
       `);
     });
@@ -518,20 +517,18 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'distribute',
-        'collect like terms',
-        'distribute',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.Distribute,
+        StepKind.CollectLikeTerms,
+        StepKind.Distribute,
       ]);
-      expect(
-        step.substeps[2].substeps.map((substep) => substep.message),
-      ).toEqual([
-        'subtraction is the same as adding the inverse',
-        'multiply each term',
-        'multiply monomials',
-        'multiplying a negative by a positive is negative',
-        'adding the inverse is the same as subtraction',
+      expect(step.substeps[2].substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.SubtractionIsAddingInverse,
+        StepKind.MultiplyEachTerm,
+        StepKind.MultiplyMonomials,
+        StepKind.MultiplyingNegativeByPositiveIsNegative,
+        StepKind.AddingInverseIsSubtraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"9x-6"`);
     });
@@ -541,9 +538,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'distribute',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.Distribute,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"abxy-abyz"`);
     });
@@ -553,19 +550,17 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'distribute',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.Distribute,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-abxy+abyz"`);
 
-      expect(
-        step.substeps[0].substeps.map((substep) => substep.message),
-      ).toEqual([
-        'subtraction is the same as adding the inverse',
-        'multiply each term',
-        'multiplying a negative by a positive is negative',
-        'multiplying two negatives is a positive',
+      expect(step.substeps[0].substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.SubtractionIsAddingInverse,
+        StepKind.MultiplyEachTerm,
+        StepKind.MultiplyingNegativeByPositiveIsNegative,
+        StepKind.MultiplyingTwoNegativesIsPositive,
       ]);
     });
 
@@ -574,9 +569,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'evaluate multiplication',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.EvaluateMultiplication,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"9x-6"`);
     });
@@ -586,11 +581,11 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'distribute',
-        'distribute',
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.Distribute,
+        StepKind.Distribute,
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"7x-1"`);
     });
@@ -600,11 +595,11 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'simplify multiplication',
-        'simplify multiplication',
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.SimplifyMultiplication,
+        StepKind.SimplifyMultiplication,
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"7x-1"`);
     });
@@ -614,11 +609,11 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'distribute',
-        'distribute',
-        'collect like terms',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.Distribute,
+        StepKind.Distribute,
+        StepKind.CollectLikeTerms,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x-2"`);
     });
@@ -628,16 +623,17 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'distribute',
-        'repeated multiplication can be written as a power',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.Distribute,
+        StepKind.RepeatedMultiplicationIsPower,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x^{2}+x"`);
 
-      expect(
-        step.substeps[0].substeps.map((substep) => substep.message),
-      ).toEqual(['multiply each term', 'multiply monomials']);
+      expect(step.substeps[0].substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.MultiplyEachTerm,
+        StepKind.MultiplyMonomials,
+      ]);
     });
 
     test('x(x - 1) -> x^2 - x', () => {
@@ -645,20 +641,18 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'distribute',
-        'repeated multiplication can be written as a power',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.Distribute,
+        StepKind.RepeatedMultiplicationIsPower,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x^{2}-x"`);
 
-      expect(
-        step.substeps[0].substeps.map((substep) => substep.message),
-      ).toEqual([
-        'subtraction is the same as adding the inverse',
-        'multiply each term',
-        'multiplying a negative by a positive is negative',
-        'adding the inverse is the same as subtraction',
+      expect(step.substeps[0].substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.SubtractionIsAddingInverse,
+        StepKind.MultiplyEachTerm,
+        StepKind.MultiplyingNegativeByPositiveIsNegative,
+        StepKind.AddingInverseIsSubtraction,
       ]);
     });
 
@@ -667,15 +661,53 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "(x+1)(x+3)",
           "x(x+3)+(x+3) - distribute",
           "xx+3x+(x+3) - distribute",
-          "xx+3x+x+3 - drop parentheses",
-          "xx+4x+3 - collect like terms",
-          "x^{2}+4x+3 - repeated multiplication can be written as a power",
+          "xx+3x+x+3 - drop-parentheses",
+          "xx+4x+3 - collect-like-terms",
+          "x^{2}+4x+3 - repeated-multiplication-is-power",
+        ]
+      `);
+    });
+
+    test.each([
+      ['(x + 3)(x + 5)', 'x^{2}+8x+15'],
+      ['(2x + 5)(2x - 5)', '4x^{2}-25'],
+      ['(3x + 1)(x + 2)', '3x^{2}+7x+2'],
+      ['(2x + 1)(3x + 2)', '6x^{2}+7x+2'],
+      ['6(x + 2)(x - 5)', '6x^{2}-18x-60'],
+      ['2(x + 1)(x + 3)', '2x^{2}+8x+6'],
+      ['(x + 1)(x + 2)(x + 3)', 'x^{3}+6x^{2}+11x+6'],
+      ['-(x + 1)(x + 2)', '-x^{2}-3x-2'],
+      ['2(x)(x + 1)(x - 2)', '2x^{3}-2x^{2}-4x'],
+      ['(x + 1)(x + 2)(x + 3)(x + 4)', 'x^{4}+10x^{3}+35x^{2}+50x+24'],
+    ])('%s -> %s', (input, expected) => {
+      const ast = parse(input);
+
+      const step = simplify(ast);
+
+      expect(print(step.after)).toEqual(expected);
+      expect(print(applySteps(ast, step.substeps))).toEqual(expected);
+    });
+
+    test('6(x + 2)(x - 5) multiplies the sums before the 6', () => {
+      const ast = parse('6(x + 2)(x - 5)');
+
+      const step = simplify(ast);
+
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+        [
+          "6(x+2)(x-5)",
+          "6(x(x-5)+2(x-5)) - distribute",
+          "6(xx-5x+2(x-5)) - distribute",
+          "6(xx-5x+2x-10) - distribute",
+          "6(xx-3x-10) - collect-like-terms",
+          "6(x^{2}-3x-10) - repeated-multiplication-is-power",
+          "6x^{2}-18x-60 - distribute",
         ]
       `);
     });
@@ -685,21 +717,21 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "(x+1)^{2}",
-          "x(x+1)+(x+1) - expand power",
+          "x(x+1)+(x+1) - expand-power",
           "xx+x+(x+1) - distribute",
-          "xx+x+x+1 - drop parentheses",
-          "xx+2x+1 - collect like terms",
-          "x^{2}+2x+1 - repeated multiplication can be written as a power",
+          "xx+x+x+1 - drop-parentheses",
+          "xx+2x+1 - collect-like-terms",
+          "x^{2}+2x+1 - repeated-multiplication-is-power",
         ]
       `);
       expect(printSteps(ast, step.substeps[0].substeps)).toMatchInlineSnapshot(`
         [
           "(x+1)^{2}",
-          "(x+1)(x+1) - a power is repeated multiplication",
+          "(x+1)(x+1) - power-is-repeated-multiplication",
           "x(x+1)+(x+1) - distribute",
         ]
       `);
@@ -731,9 +763,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'repeated multiplication can be written as a power',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.RepeatedMultiplicationIsPower,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x^{2}"`);
     });
@@ -743,9 +775,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'evaluate multiplication',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.EvaluateMultiplication,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"9"`);
     });
@@ -755,9 +787,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'repeated multiplication can be written as a power',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.RepeatedMultiplicationIsPower,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"ba^{3}n^{2}"`);
     });
@@ -767,10 +799,10 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'evaluate addition',
-        'distribute',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.EvaluateAddition,
+        StepKind.Distribute,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`'a^5'`);
     });
@@ -782,9 +814,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"a"`);
     });
@@ -794,9 +826,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{1}{c}"`);
     });
@@ -806,9 +838,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{a}{d}"`);
     });
@@ -818,9 +850,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-\\frac{a}{d}"`);
     });
@@ -830,9 +862,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-\\frac{a}{d}"`);
     });
@@ -842,9 +874,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"1"`);
     });
@@ -854,9 +886,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"a"`);
     });
@@ -866,9 +898,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-a"`);
     });
@@ -878,9 +910,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-1"`);
     });
@@ -890,9 +922,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-1"`);
     });
@@ -902,20 +934,84 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'simplify multiplication', // TODO: elide this step
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-ac"`);
 
       expect(printFullSubsteps(step)).toMatchInlineSnapshot(`
         [
           "\\frac{-abc}{b}",
-          "\\frac{-abc}{b}",
           "-ac",
         ]
       `);
+    });
+  });
+
+  describe('subtracting a negative', () => {
+    test.each([
+      ['2 - -3', '5'],
+      ['3k + 1 - -1', '3k+2'],
+      ['x - -3', 'x+3'],
+      ['3k - -1', '3k+1'],
+      ['5k + -2k - -1', '3k+1'],
+      ['x - -3 - -2y', 'x+3+2y'],
+      ['0 - -4', '4'],
+    ])('%s -> %s', (input, output) => {
+      const step = simplify(parse(input));
+
+      expect(step.substeps[0].kind).toEqual(
+        StepKind.SubtractingNegativeIsAdding,
+      );
+      expect(print(step.after)).toEqual(output);
+    });
+
+    test('5k + -2k - -1 adds 1 before collecting like terms', () => {
+      const ast = parse('5k + -2k - -1');
+
+      const step = simplify(ast);
+
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+        [
+          "5k+-2k--1",
+          "5k+-2k+1 - subtracting-negative-is-adding",
+          "3k+1 - collect-like-terms",
+        ]
+      `);
+    });
+
+    test('leaves subtracting a positive alone', () => {
+      const step = simplify(parse('x - 3 + -2'));
+
+      expect(step.substeps.map((substep) => substep.kind)).not.toContain(
+        StepKind.SubtractingNegativeIsAdding,
+      );
+    });
+  });
+
+  describe('the negative of a negative', () => {
+    test.each([
+      ['--x', 'x'],
+      ['---9', '-9'],
+      ['1 + --x', '1+x'],
+      ['--6 * 5', '30'],
+    ])('%s -> %s', (input, output) => {
+      const step = simplify(parse(input));
+
+      expect(step.substeps[0].kind).toEqual(
+        StepKind.NegativeOfNegativeIsPositive,
+      );
+      expect(print(step.after)).toEqual(output);
+    });
+
+    // Show Your Work builds `--(-9)` without parentheses.
+    test('--(-9) -> -9', () => {
+      const { neg, number } = Semantic.builders;
+
+      const step = simplify(neg(neg(neg(number('9')))));
+
+      expect(print(step.after)).toEqual('-9');
     });
   });
 
@@ -930,8 +1026,8 @@ describe('simplify', () => {
       expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
         [
           "2+-\\frac{3}{7}",
-          "\\frac{14}{7}+-\\frac{3}{7} - write the fractions with a common denominator",
-          "\\frac{11}{7} - add the numerators",
+          "\\frac{14}{7}+-\\frac{3}{7} - write-with-common-denominator",
+          "\\frac{11}{7} - add-numerators",
         ]
       `);
     });
@@ -946,25 +1042,23 @@ describe('simplify', () => {
       expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
         [
           "\\frac{1}{6}+\\frac{1}{3}",
-          "\\frac{1}{6}+\\frac{2}{6} - write the fractions with a common denominator",
-          "\\frac{3}{6} - add the numerators",
-          "\\frac{1}{2} - reduce fraction",
+          "\\frac{1}{6}+\\frac{2}{6} - write-with-common-denominator",
+          "\\frac{3}{6} - add-numerators",
+          "\\frac{1}{2} - reduce-fraction",
         ]
       `);
     });
 
-    test('\\frac{1}{3} - -2 keeps both signs on the rewritten 2', () => {
+    test('\\frac{1}{3} - -2 adds 2 after rewriting the subtraction', () => {
       const ast = parse('\\frac{1}{3} - -2');
 
       const step = simplify(ast);
 
-      expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{7}{3}"`);
-      const [add] = step.substeps;
-      expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
+      expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "\\frac{1}{3}--2",
-          "\\frac{1}{3}--\\frac{6}{3} - write the fractions with a common denominator",
-          "\\frac{7}{3} - add the numerators",
+          "\\frac{1}{3}+2 - subtracting-negative-is-adding",
+          "\\frac{7}{3} - evaluate-addition",
         ]
       `);
     });
@@ -978,7 +1072,7 @@ describe('simplify', () => {
       expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
         [
           "\\frac{2}{7}+\\frac{3}{7}",
-          "\\frac{5}{7} - add the numerators",
+          "\\frac{5}{7} - add-numerators",
         ]
       `);
     });
@@ -992,15 +1086,42 @@ describe('simplify', () => {
     });
   });
 
+  describe('decimals', () => {
+    // A sum or product of decimals stays a decimal, as long as it ends.
+    test.each([
+      ['1.3b+7.8-3.2b', '-1.9b+7.8'],
+      ['1.3b-3.2b', '-1.9b'],
+      ['0.4+0.3', '0.7'],
+      ['0.5x+1.25x', '1.75x'],
+      ['1.5x+2.5x', '4x'],
+      ['0.1\\cdot0.2', '0.02'],
+      ['0.5(2x+0.4)', 'x+0.2'],
+      ['\\frac{1}{2.5}', '0.4'],
+      ['\\frac{x}{2.5}', '0.4x'],
+      ['\\frac{1}{-2.5}', '-0.4'],
+    ])('%s -> %s', (input, expected) => {
+      expect(print(simplify(parse(input)).after)).toEqual(expected);
+    });
+
+    // With a fraction among the inputs, the result is a fraction.
+    test.each([
+      ['\\frac{1}{3}+0.5', '\\frac{5}{6}'],
+      ['\\frac{1}{4}+0.5', '\\frac{3}{4}'],
+      ['\\frac{1}{3}x+0.5x', '\\frac{5x}{6}'],
+    ])('%s -> %s', (input, expected) => {
+      expect(print(simplify(parse(input)).after)).toEqual(expected);
+    });
+  });
+
   describe('evaluate division', () => {
     test('\\frac{4}{6} -> \\frac{2}{3}', () => {
       const ast = parse('\\frac{4}{6}');
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{2}{3}"`);
     });
@@ -1010,9 +1131,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-\\frac{2}{3}"`);
     });
@@ -1022,9 +1143,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       // TODO: if the numerator or denominator was signed to begin with
       // keep it that way instead of making the entire fraction signed.
@@ -1042,9 +1163,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'reduce fraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.ReduceFraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x"`);
     });
@@ -1056,9 +1177,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'evaluate addition',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.EvaluateAddition,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{5}{6}"`);
     });
@@ -1068,9 +1189,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'evaluate addition',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.EvaluateAddition,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{1}{6}"`);
     });
@@ -1080,19 +1201,17 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(print(step.after)).toMatchInlineSnapshot(`"-1"`);
       expect(print(applySteps(ast, step.substeps))).toEqual('-1');
 
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'simplify multiplication', // TODO: elide this step
-        'evaluate multiplication',
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.EvaluateMultiplication,
       ]);
 
       expect(printFullSubsteps(step)).toMatchInlineSnapshot(`
         [
           "-\\frac{1}{6}*6",
-          "-(\\frac{1}{6}*6)",
           "-1",
         ]
       `);
@@ -1105,9 +1224,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'adding the inverse is the same as subtraction',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.AddingInverseIsSubtraction,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"a-b"`);
     });
@@ -1119,9 +1238,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'drop adding zero',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.DropAddingZero,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"a"`);
     });
@@ -1131,9 +1250,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'drop adding zero',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.DropAddingZero,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"a+b"`);
     });
@@ -1143,9 +1262,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'drop adding zero',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.DropAddingZero,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"a"`);
     });
@@ -1155,9 +1274,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'drop adding zero',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.DropAddingZero,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-a"`);
     });
@@ -1169,9 +1288,9 @@ describe('simplify', () => {
 
       const step = simplify(ast);
 
-      expect(step.message).toEqual('simplify expression');
-      expect(step.substeps.map((substep) => substep.message)).toEqual([
-        'multiplying by zero is equivalent to zero',
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(step.substeps.map((substep) => substep.kind)).toEqual([
+        StepKind.MultiplyingByZeroIsZero,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"0"`);
     });
@@ -1295,5 +1414,112 @@ describe('simplify', () => {
 
       expect(changed).toEqual([]);
     });
+  });
+});
+
+describe('simplify roots', () => {
+  test.each`
+    input                        | output
+    ${'\\sqrt{4}'}               | ${'2'}
+    ${'\\sqrt{75}'}              | ${'5\\sqrt{3}'}
+    ${'\\sqrt[3]{8}'}            | ${'2'}
+    ${'\\sqrt{x^2}'}             | ${'|x|'}
+    ${'\\sqrt{\\frac{9}{16}}'}   | ${'\\frac{3}{4}'}
+    ${'\\sqrt{0.25}'}            | ${'0.5'}
+    ${'3 + \\sqrt{4}'}           | ${'5'}
+    ${'2\\sqrt{3} + 5\\sqrt{3}'} | ${'7\\sqrt{3}'}
+    ${'3\\sqrt{2} - \\sqrt{8}'}  | ${'\\sqrt{2}'}
+    ${'\\sqrt{12} + \\sqrt{27}'} | ${'5\\sqrt{3}'}
+    ${'\\sqrt{2} * \\sqrt{8}'}   | ${'4'}
+    ${'\\sqrt{2} * \\sqrt{6}'}   | ${'2\\sqrt{3}'}
+    ${'2\\sqrt{3} * 5\\sqrt{6}'} | ${'30\\sqrt{2}'}
+    ${'\\frac{\\sqrt{8}}{2}'}    | ${'\\sqrt{2}'}
+    ${'2\\sqrt{75}'}             | ${'10\\sqrt{3}'}
+  `('$input -> $output', ({ input, output }) => {
+    expect(print(simplify(parse(input)).after)).toEqual(output);
+  });
+
+  test.each(['\\sqrt{2}', '\\sqrt{2} + \\sqrt{3}', '5\\sqrt{3}', '\\sqrt{x}'])(
+    '%s is already simplified',
+    (input) => {
+      expect(_simplify(parse(input))).toBeUndefined();
+    },
+  );
+
+  test('2\\sqrt{3} * 5\\sqrt{6} -> 30\\sqrt{2}', () => {
+    const ast = parse('2\\sqrt{3} * 5\\sqrt{6}');
+
+    const step = simplify(ast);
+
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+      [
+        "2\\sqrt{3}*5\\sqrt{6}",
+        "(2)(5)(\\sqrt{3})(\\sqrt{6}) - regroup-factors",
+        "10\\sqrt{3}\\sqrt{6} - evaluate-multiplication",
+        "10\\sqrt{3*6} - multiply-radicals",
+        "10\\sqrt{18} - evaluate-multiplication",
+        "(10)(3\\sqrt{2}) - simplify-radical",
+        "(10)(3)(\\sqrt{2}) - regroup-factors",
+        "30\\sqrt{2} - evaluate-multiplication",
+      ]
+    `);
+  });
+
+  test('\\sqrt{12} + \\sqrt{27} -> 5\\sqrt{3}', () => {
+    const ast = parse('\\sqrt{12} + \\sqrt{27}');
+
+    const step = simplify(ast);
+
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+      [
+        "\\sqrt{12}+\\sqrt{27}",
+        "2\\sqrt{3}+\\sqrt{27} - simplify-radical",
+        "2\\sqrt{3}+3\\sqrt{3} - simplify-radical",
+        "5\\sqrt{3} - collect-like-terms",
+      ]
+    `);
+  });
+});
+
+describe('simplify products of products', () => {
+  test('(2x)(3x) -> 6x^2', () => {
+    const ast = parse('(2x)(3x)');
+
+    const step = simplify(ast);
+
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+      [
+        "(2x)(3x)",
+        "(2)(3)(x)(x) - regroup-factors",
+        "6xx - evaluate-multiplication",
+        "6x^{2} - repeated-multiplication-is-power",
+      ]
+    `);
+  });
+
+  test('(ab)(xy - yz) is distributed rather than regrouped', () => {
+    const ast = parse('(ab)(xy - yz)');
+
+    const step = simplify(ast);
+
+    expect(step.substeps[0].kind).toEqual(StepKind.Distribute);
+  });
+
+  test('(2x)(3x)(x + 1) is regrouped, then distributed', () => {
+    const ast = parse('(2x)(3x)(x + 1)');
+
+    const step = simplify(ast);
+
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+      [
+        "(2x)(3x)(x+1)",
+        "(2)(3)(x)(x)(x+1) - regroup-factors",
+        "6xx(x+1) - evaluate-multiplication",
+        "6x^{2}(x+1) - repeated-multiplication-is-power",
+        "6x^{2}x+6x^{2} - distribute",
+        "6x^{2+1}+6x^{2} - multiply-powers",
+        "6x^{3}+6x^{2} - evaluate-addition",
+      ]
+    `);
   });
 });

@@ -1,5 +1,56 @@
 # @math-blocks/tex
 
+## 0.4.0
+
+### Minor Changes
+
+- 3bddc0c: `parse` turns `\sum`, `\prod`, `\int` and `\lim`, and the `_` and `^` after them, into a `limits` node, the node the editor inserts for them, instead of a char followed by a `subsup` node. The limits can come in either order. `print` prints a `limits` node whose operator is `lim` as `\lim`, and leaves out empty limits, so `\sum` with no limits prints as `\sum` rather than `\sum_{}^{}`.
+- be8304b: `parse` makes an `operatorName` node for a function name, such as `\sin`, and for `\operatorname{…}` around letters, instead of a char holding the name. `\operatorname` with a name that has no macro, such as `\operatorname{foo}`, is now an operator name too, where it used to be its letters. `print` prints an operator name as its command, such as `\sin`, or with `\operatorname` for a name that LaTeX has no command for.
+- ecfc9dc: `Tex.parse` reads TeX written by MathJax, KaTeX, Wikipedia and other editors that used to fail to paste:
+
+  - **Spacing and style** such as `\,`, `\quad`, `\displaystyle` and `\limits` is skipped, since the editor does its own.
+  - **Fonts and text:** `\mathrm{d}`, `\mathbf{v}` and the like give their contents, and `\text{…}` gives its letters.
+  - **Fractions and binomials:** `\dfrac`, `\tfrac`, `a \over b`, and `\binom{n}{k}` and `{n \choose k}`, which become a column in parentheses.
+  - **Symbols:** `\partial`, `\nabla`, `\forall`, `\exists`, `\equiv`, `\exp`, `\langle`, `\rangle`, `\lfloor`, `\rfloor`, `\lceil` and `\rceil` are new in `macros`, and `\varepsilon`, `\varphi`, `\varnothing`, `\dots`, `\mid`, `\ell`, `\lvert` and similar are read as the nearest char the editor has. `\pmod{n}` gives `(mod n)` and `\overline{x}` a bar accent.
+  - **Delimiters:** `\left` and `\right` read named delimiters such as `\lvert`, `\langle` and `\lbrace`, and `.`. An unknown one is an error instead of letters.
+  - **Environments:** `cases`, `aligned`, `align*`, `gathered` and `array` become tables.
+  - **Any other command** gives the contents of its braced arguments, or its name as letters if it has none, so the rest of a paste still lands.
+
+  This is a breaking change for callers that relied on `Tex.parse` throwing `unknown command` to reject input: an unknown command now parses. An unknown delimiter after `\left`, which used to be read as a char followed by letters, now throws.
+
+  `Tex.print` prints a double bar as `\|`, and puts a space between a named delimiter such as `\langle` and a letter after it.
+
+- 4763443: `parse` reads TeX's spacing commands as the Unicode space of the same width instead of dropping them, so a space in pasted TeX, such as the one in `\int f(x)\,dx`, is kept, and `print` gives it back:
+
+  - `\,` and `\thinspace` are U+2009 thin space, `\:`, `\>` and `\medspace` are U+205F medium mathematical space, `\enspace` is U+2002 en space, `\quad` is U+2003 em space, `\qquad` is two em spaces, and `~` and `\ ` are U+00A0 no-break space.
+  - `\;` and `\thickspace` (5/18 em) have no code point of the same width, so they're read as U+2005 four-per-em space (1/4 em), the closest, which `print` now prints as `\;`.
+  - `\hspace{…em}` is the space of that width, if there is one, and is left out otherwise.
+  - `\!`, a negative space, is still left out.
+
+  A space is an argument, as it is in TeX, so `\sqrt\, x` is now the root of a thin space followed by x.
+
+### Patch Changes
+
+- b608e9b: `parse` keeps the colour from an earlier `\color` when a later one is in a model it can't convert, such as `\color[cmyk]{0,1,1,0}`, instead of dropping the colour from there on.
+- 9eb8b2b: `Tex.print` keeps colours and cancel strikes: a run of chars with the same colour prints as one `\textcolor{red}{…}` group, and a run with the same cancel id as one `\cancel{…}`. `Tex.parse` reads `\textcolor`, `\color` (with an argument, or colouring the rest of its group), `\textcolor[HTML]{…}`, `[RGB]`, `[rgb]` and `[gray]` (a colour in another model is left out), and `\cancel` back into the chars' style, so copying and pasting math keeps both. `\bcancel` and `\xcancel` are read as `\cancel`, since the editor draws only one kind of strike.
+- ab544d0: `Tex.print` escapes `&`, `%`, `#` and `# @math-blocks/tex as `\&`, `\%`, `\#`and`\# @math-blocks/tex, and `Tex.parse` reads them back as the chars. A matrix cell containing `&` no longer pastes back as extra columns.
+- 08f0c8b: `parse` reads `\max` and `\min` as a `limits` node around the letters of the name, the way it reads `\lim`, so `\max_{x \in S}` puts the condition in the lower limit and the typesetter draws it below the name in display style. `print` prints that node back as `\max_{x \in S}`.
+- 9a2d41a: `Tex.parse` reads a character outside the BMP, such as the math italic 𝑥 that Word and Google Docs copy, as one char instead of splitting it into two broken ones.
+- a1335d4: `print` prints matrices (`table` nodes) as matrix environments, picked by their delimiters: `matrix` (none), `pmatrix` (`(` `)`), `bmatrix` (`[` `]`), `Bmatrix` (`{` `}`), `vmatrix` (`|` `|`) and `Vmatrix` (`‖` `‖`). It used to print nothing for them.
+
+  `parse` reads all six environments back to the same matrix. It also reads matrices with one row, and a `\\` after the last row, and it no longer swaps the row and column counts of a matrix that isn't square.
+
+  `print` writes a double bar after `\left` or `\right` as `\|`, and `parse` reads `\left\{`, `\right\}` and `\left\|`, so delimited braces and double bars print and parse back.
+
+- 5cfb089: `Tex.print` prints function names that aren't standard LaTeX commands, such as `rank`, `lcm`, `null`, `sech` and `arcsinh`, as `\operatorname{rank}` and so on, which LaTeX, MathJax and KaTeX all read. `Tex.parse` reads `\operatorname{…}` back into the same char, and a name it doesn't know into its letters.
+- f8eba9b: `print` prints Unicode spacing chars as TeX: U+2009 as `\,`, U+205F as `\:`, U+2002 as `\enspace`, U+2003 as `\quad`, U+00A0 as `~`, and the others as `\hspace` with their width in em.
+- 42d4f09: `Tex.print` prints the standard LaTeX command for chars that have several names: `\in` instead of `\isin`, `\ni`, `\not\ni`, `\supset`, and `\mathbb{R}`, `\mathbb{N}` and so on instead of `\reals`, `\naturals`, `\H` and `\P`. `Tex.parse` now reads `\mathbb{…}` and `\not` before a relation, e.g. `\not\in` and `\not=`, and still reads every other name.
+- 1ee5d1a: `Tex.print` prints a command that's still being typed in `MathEditor` with its backslash, e.g. `x=-b\pm` instead of `x=-bpm`. A command whose name is still empty prints nothing.
+- ed40f33: `Tex.print` prints uppercase Greek letters as `\Gamma`, `\Delta` and so on instead of as Unicode characters. Greek letters that look like Latin ones, such as Α and ο, have no LaTeX command and are still printed as they are.
+- b1f1479: A root whose index contains `]` now round-trips: `Tex.print` puts such an index in braces, `\sqrt[{]}]{x}`, and `Tex.parse` reads a braced index as its contents.
+- Updated dependencies
+  - @math-blocks/editor@0.3.0
+
 ## 0.3.0
 
 ### Minor Changes

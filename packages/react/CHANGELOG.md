@@ -1,5 +1,34 @@
 # @math-blocks/react
 
+## 0.4.0
+
+### Minor Changes
+
+- 3bddc0c: In `MathEditor`, `\sum`, `\prod`, `\int` and `\lim` insert a big operator with the cursor in its lower limit. In display style it's drawn large with its limits above and below, as in TeX. The keypad's Limit key inserts the same node as `\lim`. In the MathML, an integral with limits puts them beside it, in `<msubsup>` or `<msub>`, as they're drawn, and an empty upper limit is left out.
+- b6b9221: `MathEditor` and `MathInput` now draw empty rows with solid placeholders by default: `emptyRowPlaceholders` defaults to `'solid'` instead of `'none'`. Each empty row inside the math, such as an empty numerator, subscript or matrix cell, shows a light gray box, as in MathQuill, and the empty row is as wide as the box. Pass `emptyRowPlaceholders="none"` to keep empty rows blank. `MathRenderer` still defaults to `'none'`.
+
+### Patch Changes
+
+- 399400a: A mouse down in a `MathEditor` outside its math, such as in the space to the right of the math when a grid or flex layout stretches the editor, now puts the cursor at the nearest point of the math. Before, it left the cursor where it was, so a drag that started past the end of the math selected from the old cursor position instead of from the end.
+- 45401ee: `MathEditor` shows a text cursor when the mouse is over it, and a drag to select now follows the mouse outside the editor: moving past the math selects to its start or end, and letting go anywhere ends the drag. Before, letting go outside the editor left the selection following the mouse when it came back. A mouse down on the editor also focuses it straight away, so a drag that ends outside it still leaves it focused. Only the main mouse button selects: a right-click keeps the selection, so Copy in the context menu copies it. `MathEditor` and `MathRenderer` also end a drag when the mouse moves with no button held, so a mouseup the page missed, e.g. after the window lost focus, no longer leaves the selection following the mouse.
+
+  `MathEditor` takes an optional `frameRef` prop: the element that frames it, such as a box with padding. A mouse down on the frame outside the math focuses the editor at the nearer end of the math, and dragging from there into the math selects.
+
+  `MathInput` shows a text cursor over a read-only input as well, and a drag that starts on its padding now selects from the nearer end of the math, through `frameRef`.
+
+- 61e907f: Double-clicking a `MathEditor`, on the math or on empty space beside it, selects all of the math, as it does in a `MathRenderer`. Before, a double-click only put the cursor where it was clicked. A read-only editor selects too, so its math can be copied.
+- 7620f0c: Add placeholders for empty rows. With the new `emptyRowPlaceholders` prop on `MathEditor`, `MathInput` and `MathRenderer`, and the new `EmptyRowPlaceholders` type, a box is drawn in each empty row inside the math, such as an empty numerator, subscript, limit, radicand or matrix cell, so that users can see where the rows are. The styles are `'solid'` (a light gray box that disappears in the row the cursor is in, as in MathQuill), `'dashed'` (a dashed gray outline, blue and filled light blue in the row the cursor is in while the editor has focus) and `'none'` (blank). It defaults to `'none'`, so nothing changes unless the prop is set. A read-only editor or `MathRenderer` never shows the active state. The colours can be set with the `--math-placeholder-*` CSS variables, and follow the light or dark colour scheme by default. Placeholders aren't in the hidden MathML or the copied math.
+- 20d52d6: In `MathEditor`, pressing `/` after a large operator, such as ∑, ∏, ∫ or lim, now only takes what comes after the operator and its limits as the numerator, instead of the whole sum. This comes from the fix in `@math-blocks/editor`.
+- ee400ce: Add `MathInput`, a `MathEditor` packaged as a form input. It has a placeholder (text or any React node, with `aria-placeholder`), three sizes, three variants (outlined, filled and underlined), a focus ring, disabled, read-only and invalid states, an inline mode for a blank in a sentence, and a click on the box outside the math focuses the editor at the nearer end. It can be restyled with `--math-input-*` CSS variables, state data attributes, named parts (`data-scope="math-input"` and `data-part`) with `classNames`, or `unstyled`. `MathEditor` takes new `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-placeholder`, `aria-invalid` and `aria-disabled` props for its textbox, and sets `aria-readonly` when it's read-only.
+- 0a305d5: In the MathML for screen readers and the clipboard, `lim` with a limit below it is an operator, `<mo>lim</mo>`, instead of an identifier, `<mi>lim</mi>`. That's how TeX-to-MathML converters print it, so screen readers can recognise the limit and read, for example, "the limit as x approaches 0 of x". A crossed-out `lim` keeps its `<mi>`. `lim` without a limits node, such as `\limsup` with a subscript, is still a name.
+- 2733f63: The MathML that `MathRenderer` renders for screen readers gives a Unicode space, such as U+2009 thin space, as an `<mspace>` with its width in em instead of an `<mo>`, so screen readers skip it. Spaces next to each other, such as the two em spaces `\qquad` is read as, are one `<mspace>` as wide as all of them, and a no-break space is an `<mtext>`. The widths come from the same table as the typesetter's. A space between a function name and its argument, as in `\sin\,x`, no longer stops the function application (U+2061) from being added.
+- be8304b: The hidden MathML for screen readers prints an `operatorName` node as one `<mi>`, such as `<mi>sin</mi>`. A function name, whether it's an operator name or typed letter by letter, is followed by U+2061 FUNCTION APPLICATION (`<mo>&#x2061;</mo>`) when an argument comes after it, so screen readers read `\sin x` as "sine of x". `mod` doesn't get one, since it's a binary operator.
+- Updated dependencies
+  - @math-blocks/editor@0.3.0
+  - @math-blocks/semantic@0.4.0
+  - @math-blocks/tex@0.4.0
+  - @math-blocks/typesetter@0.2.1
+
 ## 0.3.0
 
 ### Minor Changes

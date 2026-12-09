@@ -208,6 +208,35 @@ describe('serializer', () => {
     expect(printNode(ast)).toEqual(`(${type} x)`);
   });
 
+  test('derivative', () => {
+    const b = Semantic.builders;
+    const x = b.identifier('x');
+    expect(b.diff(b.identifier('y'), x, b.number('1'))).toMatchInlineSnapshot(
+      `(Derivative :arg y :bvar x :degree 1)`,
+    );
+    expect(b.diff(b.pow(x, b.number('2')), x, b.number('1')))
+      .toMatchInlineSnapshot(`
+      (Derivative
+        :arg (Power :base x :exp 2)
+        :bvar x
+        :degree 1)
+    `);
+  });
+
+  test('partial derivative', () => {
+    const b = Semantic.builders;
+    const one = b.number('1');
+    expect(
+      b.partialdiff(
+        b.identifier('z'),
+        [b.identifier('x'), b.identifier('y')],
+        [one, one],
+      ),
+    ).toMatchInlineSnapshot(
+      `(PartialDerivative :arg z :bvars (x y) :degrees (1 1))`,
+    );
+  });
+
   test('null', () => {
     expect(printNode(null)).toEqual('null');
   });
@@ -218,8 +247,6 @@ describe('serializer', () => {
     'Product',
     'Sum',
     'Limit',
-    'Derivative',
-    'PartialDerivative',
     'Integral',
     'DefiniteIntegral',
     'NotElementOf',

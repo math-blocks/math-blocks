@@ -11,7 +11,7 @@ export enum NumberOfSolutions {
 
 /**
  * Stable identifiers for every kind of `Step` the solver produces.  Use
- * `step.kind` (not `step.message`) to tell steps apart, e.g.
+ * `step.kind` to tell steps apart, e.g.
  * `switch (step.kind) { case StepKind.ReduceFraction: ... }`.
  *
  * Stability promise: this enum is public API.  New values may be added in any
@@ -28,6 +28,8 @@ export enum StepKind {
   // simplify
   SimplifyExpression = 'simplify-expression',
   AddingInverseIsSubtraction = 'adding-inverse-is-subtraction',
+  SubtractingNegativeIsAdding = 'subtracting-negative-is-adding',
+  NegativeOfNegativeIsPositive = 'negative-of-negative-is-positive',
   CollectLikeTerms = 'collect-like-terms',
   SubtractionIsAddingInverse = 'subtraction-is-adding-inverse',
   ReorderLikeTerms = 'reorder-like-terms',
@@ -69,6 +71,16 @@ export enum StepKind {
   // steps attached: the step itself ends after the tidying.
   WriteAsOneFraction = 'write-as-one-fraction',
   MultiplyByReciprocal = 'multiply-by-reciprocal',
+  // roots
+  EvaluateRoot = 'evaluate-root',
+  // Writes a root of a whole number in simplest radical form, with the
+  // three substeps below.
+  SimplifyRadical = 'simplify-radical',
+  FactorRadicand = 'factor-radicand',
+  SplitRoot = 'split-root',
+  MultiplyRadicals = 'multiply-radicals',
+  // Writes a product of products as one product, with the rational numbers first.
+  RegroupFactors = 'regroup-factors',
 
   // linear equations
   SolveForVariable = 'solve-for-variable',
@@ -93,12 +105,18 @@ export enum StepKind {
   SolveSystem = 'solve-system',
   Substitute = 'substitute',
 
+  // evaluating expressions
+  // Puts in the values of an expression's variables. With more than one
+  // value, its substeps are 'substitute' steps, one per variable.
+  SubstituteValues = 'substitute-values',
+
   // differentiation
   Differentiate = 'differentiate',
   PowerRule = 'power-rule',
   ProductRule = 'product-rule',
   QuotientRule = 'quotient-rule',
   ChainRule = 'chain-rule',
+  SumRule = 'sum-rule',
 }
 
 /**
@@ -127,7 +145,6 @@ export type NodeLink =
 
 type StepType<
   TKind extends StepKind,
-  TMessage extends string,
   TNode extends Semantic.types.Node,
   Options extends Record<string, unknown> = {},
 > = {
@@ -135,12 +152,6 @@ type StepType<
    * Identifies what this step does.  This is the discriminant of `Step`.
    */
   readonly kind: TKind;
-  /**
-   * An English description of the step, kept only as a debug label.  Use
-   * `kind` to tell steps apart: `message` will be removed in a future
-   * release, and its text is not stable or translatable.
-   */
-  readonly message: TMessage;
   readonly before: TNode;
   readonly after: TNode;
   readonly substeps: readonly Step<TNode>[];
@@ -250,164 +261,107 @@ export type Side = 'left' | 'right';
  * This layering is part of the public API and is kept stable across releases.
  */
 export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
-  | StepType<StepKind.SimplifyExpression, 'simplify expression', TNode>
-  | StepType<
-      StepKind.AddingInverseIsSubtraction,
-      'adding the inverse is the same as subtraction',
-      TNode
-    >
-  | StepType<StepKind.CollectLikeTerms, 'collect like terms', TNode>
-  | StepType<
-      StepKind.SubtractionIsAddingInverse,
-      'subtraction is the same as adding the inverse',
-      TNode
-    >
-  | StepType<
-      StepKind.ReorderLikeTerms,
-      'reorder terms so that like terms are beside each other',
-      TNode
-    >
-  | StepType<StepKind.WriteCoefficients, 'write the coefficients', TNode>
-  | StepType<
-      StepKind.FactorVariablePartOfLikeTerms,
-      'factor variable part of like terms',
-      TNode
-    >
-  | StepType<StepKind.ComputeNewCoefficients, 'compute new coefficients', TNode>
-  | StepType<StepKind.SimplifyTerms, 'simplify terms', TNode>
-  | StepType<StepKind.DistributeDivision, 'distribute division', TNode>
-  | StepType<StepKind.DivideEachTerm, 'divide each term', TNode>
-  | StepType<
-      StepKind.DividingTwoNegativesIsPositive,
-      'dividing two negatives is a positive',
-      TNode
-    >
-  | StepType<
-      StepKind.DividingPositiveByNegativeIsNegative,
-      'dividing a positive by a negative is negative',
-      TNode
-    >
-  | StepType<
-      StepKind.NegationIsMultiplyingByNegativeOne,
-      'negation is the same as multiplying by negative one',
-      TNode
-    >
-  | StepType<StepKind.MultiplyEachTerm, 'multiply each term', TNode>
-  | StepType<StepKind.Distribute, 'distribute', TNode>
-  | StepType<StepKind.DropAddingZero, 'drop adding zero', TNode> // additive identity
-  | StepType<StepKind.DropMultiplyingByOne, 'drop multiplying by one', TNode> // multiplicative identity
-  | StepType<StepKind.DropPowerOfOne, 'drop power of one', TNode>
-  | StepType<StepKind.DropParentheses, 'drop parentheses', TNode>
-  | StepType<StepKind.EvaluateMultiplication, 'evaluate multiplication', TNode>
-  | StepType<StepKind.EvaluateAddition, 'evaluate addition', TNode>
-  | StepType<StepKind.EvaluateDivision, 'evaluate division', TNode>
-  | StepType<
-      StepKind.DividingByFractionIsMultiplyingByReciprocal,
-      'dividing by a fraction is the same as multiplyin by the reciprocal',
-      TNode
-    >
-  | StepType<
-      StepKind.MultiplyingByZeroIsZero,
-      'multiplying by zero is equivalent to zero',
-      TNode
-    >
-  | StepType<
-      StepKind.MultiplyingTwoNegativesIsPositive,
-      'multiplying two negatives is a positive',
-      TNode
-    >
-  | StepType<
-      StepKind.MultiplyingNegativeByPositiveIsNegative,
-      'multiplying a negative by a positive is negative',
-      TNode
-    >
-  | StepType<StepKind.MultiplyFractions, 'multiply fraction(s)', TNode>
-  | StepType<StepKind.MultiplyMonomials, 'multiply monomials', TNode>
-  | StepType<StepKind.MultiplyPowers, 'multiply powers', TNode>
-  | StepType<StepKind.DividePowers, 'divide powers', TNode>
-  | StepType<
-      StepKind.RepeatedMultiplicationIsPower,
-      'repeated multiplication can be written as a power',
-      TNode
-    >
-  | StepType<
-      StepKind.PowerIsRepeatedMultiplication,
-      'a power is repeated multiplication',
-      TNode
-    >
-  | StepType<StepKind.ExpandPower, 'expand power', TNode>
-  | StepType<StepKind.ReduceFraction, 'reduce fraction', TNode>
-  | StepType<
-      StepKind.WriteWithCommonDenominator,
-      'write the fractions with a common denominator',
-      TNode
-    >
-  | StepType<StepKind.AddNumerators, 'add the numerators', TNode>
-  | StepType<StepKind.SimplifyMultiplication, 'simplify multiplication', TNode>
-  | StepType<StepKind.WriteAsOneFraction, 'write as one fraction', TNode>
-  | StepType<StepKind.MultiplyByReciprocal, 'multiply by the reciprocal', TNode>
+  | StepType<StepKind.SimplifyExpression, TNode>
+  | StepType<StepKind.AddingInverseIsSubtraction, TNode>
+  | StepType<StepKind.SubtractingNegativeIsAdding, TNode>
+  | StepType<StepKind.NegativeOfNegativeIsPositive, TNode>
+  | StepType<StepKind.CollectLikeTerms, TNode>
+  | StepType<StepKind.SubtractionIsAddingInverse, TNode>
+  | StepType<StepKind.ReorderLikeTerms, TNode>
+  | StepType<StepKind.WriteCoefficients, TNode>
+  | StepType<StepKind.FactorVariablePartOfLikeTerms, TNode>
+  | StepType<StepKind.ComputeNewCoefficients, TNode>
+  | StepType<StepKind.SimplifyTerms, TNode>
+  | StepType<StepKind.DistributeDivision, TNode>
+  | StepType<StepKind.DivideEachTerm, TNode>
+  | StepType<StepKind.DividingTwoNegativesIsPositive, TNode>
+  | StepType<StepKind.DividingPositiveByNegativeIsNegative, TNode>
+  | StepType<StepKind.NegationIsMultiplyingByNegativeOne, TNode>
+  | StepType<StepKind.MultiplyEachTerm, TNode>
+  | StepType<StepKind.Distribute, TNode>
+  | StepType<StepKind.DropAddingZero, TNode> // additive identity
+  | StepType<StepKind.DropMultiplyingByOne, TNode> // multiplicative identity
+  | StepType<StepKind.DropPowerOfOne, TNode>
+  | StepType<StepKind.DropParentheses, TNode>
+  | StepType<StepKind.EvaluateMultiplication, TNode>
+  | StepType<StepKind.EvaluateAddition, TNode>
+  | StepType<StepKind.EvaluateDivision, TNode>
+  | StepType<StepKind.DividingByFractionIsMultiplyingByReciprocal, TNode>
+  | StepType<StepKind.MultiplyingByZeroIsZero, TNode>
+  | StepType<StepKind.MultiplyingTwoNegativesIsPositive, TNode>
+  | StepType<StepKind.MultiplyingNegativeByPositiveIsNegative, TNode>
+  | StepType<StepKind.MultiplyFractions, TNode>
+  | StepType<StepKind.MultiplyMonomials, TNode>
+  | StepType<StepKind.MultiplyPowers, TNode>
+  | StepType<StepKind.DividePowers, TNode>
+  | StepType<StepKind.RepeatedMultiplicationIsPower, TNode>
+  | StepType<StepKind.PowerIsRepeatedMultiplication, TNode>
+  | StepType<StepKind.ExpandPower, TNode>
+  | StepType<StepKind.ReduceFraction, TNode>
+  | StepType<StepKind.WriteWithCommonDenominator, TNode>
+  | StepType<StepKind.AddNumerators, TNode>
+  | StepType<StepKind.SimplifyMultiplication, TNode>
+  | StepType<StepKind.WriteAsOneFraction, TNode>
+  | StepType<StepKind.MultiplyByReciprocal, TNode>
+  | StepType<StepKind.EvaluateRoot, TNode>
+  | StepType<StepKind.SimplifyRadical, TNode>
+  | StepType<StepKind.FactorRadicand, TNode>
+  | StepType<StepKind.SplitRoot, TNode>
+  | StepType<StepKind.MultiplyRadicals, TNode>
+  | StepType<StepKind.RegroupFactors, TNode>
   | StepType<
       StepKind.SolveForVariable,
-      'solve for variable',
       TNode,
       { readonly numberOfSolutions: NumberOfSolutions }
     >
   | StepType<
       StepKind.DoSameOperationToBothSides,
-      'do the same operation to both sides',
       TNode,
       {
         readonly operation: 'add' | 'sub' | 'mul' | 'div';
         readonly value: Semantic.types.Node;
       }
     >
-  | StepType<StepKind.MoveTermsToOneSide, 'move terms to one side', TNode>
+  | StepType<StepKind.MoveTermsToOneSide, TNode>
   | StepType<
       StepKind.MoveMatchingVariableTermsToOneSide,
-      'move matching variable terms to one side',
       TNode,
       { readonly side: Side }
     >
-  | StepType<
-      StepKind.MoveOtherTermsToOtherSide,
-      'move other terms to the other side',
-      TNode,
-      { readonly side: Side }
-    >
-  | StepType<StepKind.SimplifyBothSides, 'simplify both sides', TNode>
-  | StepType<
-      StepKind.SimplifyLeftHandSide,
-      'simplify the left hand side',
-      TNode
-    >
-  | StepType<
-      StepKind.SimplifyRightHandSide,
-      'simplify the right hand side',
-      TNode
-    >
-  | StepType<StepKind.IsolateVariable, 'isolate the variable', TNode>
-  | StepType<StepKind.FactorQuadratic, 'factor quadratic', TNode>
-  | StepType<StepKind.SolveQuadratic, 'solve quadratic', TNode>
+  | StepType<StepKind.MoveOtherTermsToOtherSide, TNode, { readonly side: Side }>
+  | StepType<StepKind.SimplifyBothSides, TNode>
+  | StepType<StepKind.SimplifyLeftHandSide, TNode>
+  | StepType<StepKind.SimplifyRightHandSide, TNode>
+  | StepType<StepKind.IsolateVariable, TNode>
+  | StepType<StepKind.FactorQuadratic, TNode>
+  | StepType<StepKind.SolveQuadratic, TNode>
   | StepType<
       StepKind.SolveSystem,
-      'solve system',
       TNode,
       { readonly numberOfSolutions: NumberOfSolutions }
     >
   | StepType<
       StepKind.Substitute,
-      'substitute',
       TNode,
       { readonly original: TNode; readonly substitution: TNode }
     >
-  | StepType<StepKind.SplitFactoredEquation, 'split factored equation', TNode>
-  | StepType<StepKind.SplitLinearTerm, 'split linear term', TNode>
-  | StepType<StepKind.Factor, 'factor', TNode> // TODO: update this to say what factor we're extract from an expression
-  | StepType<StepKind.Differentiate, 'differentiate', TNode>
-  | StepType<StepKind.PowerRule, 'power rule', TNode>
-  | StepType<StepKind.ProductRule, 'product rule', TNode>
-  | StepType<StepKind.QuotientRule, 'quotient rule', TNode>
-  | StepType<StepKind.ChainRule, 'chain rule', TNode>;
+  | StepType<
+      StepKind.SubstituteValues,
+      TNode,
+      {
+        /** The values it puts in, by variable name. */
+        readonly values: Values;
+      }
+    >
+  | StepType<StepKind.SplitFactoredEquation, TNode>
+  | StepType<StepKind.SplitLinearTerm, TNode>
+  | StepType<StepKind.Factor, TNode> // TODO: update this to say what factor we're extract from an expression
+  | StepType<StepKind.Differentiate, TNode>
+  | StepType<StepKind.PowerRule, TNode>
+  | StepType<StepKind.ProductRule, TNode>
+  | StepType<StepKind.QuotientRule, TNode>
+  | StepType<StepKind.ChainRule, TNode>
+  | StepType<StepKind.SumRule, TNode>;
 
 /**
  * Options for a solve: `simplify`, `solveLinear`, `solveQuadratic` or
@@ -439,6 +393,22 @@ export type Solution<T extends Semantic.types.Node = Semantic.types.Node> = {
   readonly numberOfSolutions?: NumberOfSolutions;
 };
 
+/**
+ * The value to put in place of each variable, by the variable's name, e.g.
+ * `{ a: 1/4, b: 10 }`.
+ */
+export type Values = Readonly<Record<string, Semantic.types.Node>>;
+
+type EvaluateExpression = {
+  readonly type: 'EvaluateExpression';
+  readonly expression: Semantic.types.Node;
+  /**
+   * The value of each variable. The variables of `expression` that have a
+   * value here are replaced by it, and the result is simplified.
+   */
+  readonly values: Values;
+};
+
 type FactorPolynomial = {
   readonly type: 'FactorPolynomial';
   readonly expression: Semantic.types.Add;
@@ -466,7 +436,27 @@ type SolveSystemOfEquations = {
   readonly equations: Semantic.types.Sequence;
 };
 
+type Differentiate = {
+  readonly type: 'Differentiate';
+  /**
+   * The equation to differentiate: one that defines a function, such as
+   * `f(x) = x^2` with a `Function` node on the left (see `Editor.parse`'s
+   * `functions` option); an equation in two variables, such as `y = x^2` or
+   * `x = 2y + 3`; or one in three or more, solved for one of them, such as
+   * `z = x^2 y`, whose derivatives are partial.
+   */
+  readonly relation: Semantic.types.Eq;
+  /**
+   * The variable to differentiate with respect to. In an equation in two
+   * variables, the other one is the one that depends on it, and the equation
+   * is solved for that one first if it isn't already.
+   */
+  readonly variable: Semantic.types.Identifier;
+};
+
 export type Problem =
+  | Differentiate
+  | EvaluateExpression
   | FactorPolynomial
   | SimplifyExpression
   | SolveLinearRelation

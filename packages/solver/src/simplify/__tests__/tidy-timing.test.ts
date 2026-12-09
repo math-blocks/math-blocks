@@ -61,9 +61,9 @@ describe('the default timings', () => {
         (phase) => `${phase.name}: ${phase.rules.map((r) => r.id).join(', ')}`,
       ),
     ).toEqual([
-      'tidy first: drop-add-identity, simplify-mul, remove-pow-one',
-      'expand: simplify-div-by-frac, expand-pow, distribute, distribute-div',
-      'evaluate: mul-by-zero-is-zero, collect-like-terms, eval-mul, eval-add, reduce-fraction, mul-fraction, eval-div, multiply-powers, divide-powers',
+      'tidy first: drop-add-identity, simplify-mul, remove-pow-one, sub-neg-to-add, cancel-double-neg',
+      'expand: simplify-div-by-frac, expand-pow, distribute, distribute-div, regroup-factors',
+      'evaluate: mul-by-zero-is-zero, collect-like-terms, eval-mul, eval-add, reduce-fraction, mul-fraction, eval-div, multiply-powers, divide-powers, eval-root, simplify-radical, multiply-roots',
       'tidy last: mul-to-pow',
       'cosmetic: drop-parens, add-neg-to-sub',
     ]);
@@ -151,11 +151,11 @@ describe('attached', () => {
 
   test("gives a reciprocal step's rewrite its own kind too", () => {
     expect(
-      stepsWith({ group: 'attached' }, '\\frac{-2}{\\frac{1}{y}}').slice(0, 3),
+      stepsWith({ group: 'attached' }, '\\frac{2}{-\\frac{1}{y}}').slice(0, 3),
     ).toEqual([
-      'dividing-by-fraction-is-multiplying-by-reciprocal: \\frac{-2}{\\frac{1}{y}} -> -(2)(\\frac{y}{1})',
-      '  multiply-by-reciprocal: \\frac{-2}{\\frac{1}{y}} -> (-2)(\\frac{y}{1})',
-      '  simplify-multiplication: (-2)(\\frac{y}{1}) -> -(2)(\\frac{y}{1})',
+      'dividing-by-fraction-is-multiplying-by-reciprocal: \\frac{2}{-\\frac{1}{y}} -> -(2)(\\frac{y}{1})',
+      '  multiply-by-reciprocal: \\frac{2}{-\\frac{1}{y}} -> (2)(-\\frac{y}{1})',
+      '  simplify-multiplication: (2)(-\\frac{y}{1}) -> -(2)(\\frac{y}{1})',
     ]);
   });
 

@@ -22,7 +22,6 @@ const num = (n: number): Node => Semantic.builders.number(String(n));
 const step = (before: Node, after: Node): DraftStep => ({
   // The kind is arbitrary; these tests don't look at it.
   kind: StepKind.SimplifyExpression,
-  message: 'simplify expression',
   before,
   after,
   substeps: [],
@@ -361,7 +360,6 @@ describe('atArg and atTerm', () => {
             type: 'step',
             step: {
               kind: StepKind.SimplifyExpression,
-              message: 'simplify expression',
               before: node,
               after: parse('a + b'),
               substeps: [],
@@ -419,7 +417,6 @@ describe('toRule', () => {
             *apply(n) {
               yield {
                 kind: StepKind.SimplifyExpression,
-                message: 'simplify expression',
                 before: n,
                 after: parse('1'),
                 substeps: [],

@@ -16,6 +16,8 @@ type LParen = { readonly type: 'lparen' };
 type RParen = { readonly type: 'rparen' };
 type Ellipsis = { readonly type: 'ellipsis' };
 type EOL = { readonly type: 'eol' };
+/** `√` or `∛`, a square or cube root of what follows it. */
+type RootToken = { readonly type: 'root'; readonly index: '2' | '3' };
 
 export type Token =
   | Ident
@@ -35,10 +37,11 @@ export type Token =
   | LParen
   | RParen
   | Ellipsis
+  | RootToken
   | EOL;
 
 const TOKEN_REGEX =
-  /([1-9]*[0-9]\.?[0-9]*|\.[0-9]+)|(\+|-|\*|\/|=|<|>|≤|≥|\^|_|\(|\)|\.\.\.)|(sin|cos|tan|[a-z])/gi;
+  /([1-9]*[0-9]\.?[0-9]*|\.[0-9]+)|(\+|-|\*|\/|=|<|>|≤|≥|\^|_|\(|\)|\.\.\.|√|∛)|(sin|cos|tan|[a-z])/gi;
 
 export const identifier = (name: string): Token => ({
   type: 'identifier',
@@ -78,6 +81,8 @@ const stringToToken: {
   '^': caret,
   _: underscore,
   '...': ellipsis,
+  '√': () => ({ type: 'root', index: '2' }),
+  '∛': () => ({ type: 'root', index: '3' }),
 };
 
 export const lex = (str: string): Token[] => {

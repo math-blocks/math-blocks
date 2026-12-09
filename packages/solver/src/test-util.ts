@@ -16,19 +16,27 @@ export const print = (node: types.Node): string => {
   return texPrint(editorPrint(node), { simpleDelimiters: true });
 };
 
-export const parse = (str: string): types.Node => {
+export const parse = (str: string): types.Node => parseWith(str);
+
+/**
+ * Like `parse`, with `Editor.parse`'s options, e.g. `{ constants: ['e'] }`.
+ */
+export const parseWith = (
+  str: string,
+  options?: Parameters<typeof editorParse>[1],
+): types.Node => {
   const row = texParse(
     str
       .replaceAll('(', '\\left(')
       .replaceAll(')', '\\right)')
       .replaceAll('-', '−'),
   );
-  return editorParse(row);
+  return editorParse(row, options);
 };
 
 /**
  * Applies `steps` to `node` one at a time and prints the whole expression
- * after each one, followed by the step's message.  The first line is `node`
+ * after each one, followed by the step's kind.  The first line is `node`
  * itself.  Use it to check a sequence of steps with a single snapshot, e.g.
  *
  *   expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot();
@@ -46,7 +54,7 @@ export const printSteps = (
     print(node),
     ...steps.map((step) => {
       current = applyStep(current, step);
-      return `${print(current)} - ${step.message}`;
+      return `${print(current)} - ${step.kind}`;
     }),
   ];
 };

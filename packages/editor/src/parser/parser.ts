@@ -6,6 +6,7 @@ import type { Mutable } from 'utility-types';
 
 import * as Lexer from './lexer';
 import { unsupported } from './lexer';
+import { applyOperators, checkLeftovers, readDerivative } from './derivatives';
 import { functions, isFunctionName, listOperators } from './functions';
 import { locFromRange } from '../token/util';
 import { TokenKind } from '../token/types';
@@ -1216,6 +1217,91 @@ const removeExcessParens = (node: Semantic.types.Node): Semantic.types.Node => {
 };
 
 /**
+ * A letter that `ParseOptions.constants` can make a constant, and the node
+ * it becomes.
+ */
+const NAMED_CONSTANTS = {
+  e: Semantic.builders.e, // Euler's number
+} satisfies Record<string, (loc?: SourceLocation) => Semantic.types.Node>;
+
+export type NamedConstant = keyof typeof NAMED_CONSTANTS;
+
+/**
+ * Reads the letters that `options` names as functions or constants: `f`
+ * followed by parentheses becomes a `Function` node, and `e` becomes an `E`
+ * node. It runs before `removeExcessParens`, while `f(x)` is still `f` times
+ * `(x)`, so that it can tell `f(x)` from `fx`.
+ */
+const readNames = (
+  node: Semantic.types.Node,
+  options: ParseOptions,
+): Semantic.types.Node => {
+  const functionNames = new Set(options.functions ?? []);
+  const constantNames = new Set<string>(options.constants ?? []);
+  const derivatives = options.derivatives ?? false;
+  if (functionNames.size === 0 && constantNames.size === 0 && !derivatives) {
+    return node;
+  }
+  return Semantic.util.traverse(node, {
+    exit: (current) => {
+      if (
+        current.type === Semantic.NodeType.Identifier &&
+        !current.subscript &&
+        constantNames.has(current.name)
+      ) {
+        return NAMED_CONSTANTS[current.name as NamedConstant](current.loc);
+      }
+      if (derivatives && current.type === Semantic.NodeType.Div) {
+        return readDerivative(current);
+      }
+      if (current.type !== Semantic.NodeType.Mul || !current.implicit) {
+        return undefined;
+      }
+      const args: Semantic.types.Node[] = [];
+      let changed = false;
+      for (let i = 0; i < current.args.length; i++) {
+        const arg = current.args[i];
+        const next = current.args[i + 1];
+        // Children are read first, so a letter that's also in `constants` is
+        // already a constant here. A function wins when parentheses follow.
+        const func =
+          arg.type === 'E'
+            ? Semantic.builders.identifier('e', undefined, arg.loc)
+            : arg;
+        if (
+          func.type === Semantic.NodeType.Identifier &&
+          !func.subscript &&
+          functionNames.has(func.name) &&
+          next?.type === Semantic.NodeType.Parens
+        ) {
+          const inner = next.arg;
+          const funcArgs = inner.type === 'Sequence' ? inner.args : [inner];
+          args.push(
+            Semantic.builders.function(
+              func,
+              funcArgs,
+              locFromRange(func.loc, next.loc),
+            ),
+          );
+          changed = true;
+          i++;
+        } else {
+          args.push(arg);
+        }
+      }
+      const applied = derivatives ? applyOperators(args) : undefined;
+      if (!changed && !applied) {
+        return undefined;
+      }
+      const result = applied ?? args;
+      return result.length === 1
+        ? result[0]
+        : Semantic.builders.mul(result, true, current.loc);
+    },
+  });
+};
+
+/**
  * Options for {@link parse}.
  */
 export type ParseOptions = {
@@ -1235,6 +1321,38 @@ export type ParseOptions = {
    * identifiers, so `sinx` is `s·i·n·x`.
    */
   readonly requireBackslash?: boolean;
+  /**
+   * The letters that name functions, e.g. `['f', 'g']`. One of them followed
+   * by parentheses is a function application, so `f(x)` is a `Function` node
+   * with the argument `x`, and `f(x, y)` has two arguments. Any other letter
+   * followed by parentheses is a product, so `a(x)` is `a·x`, and so is
+   * `f(x)` when `f` isn't listed. A listed letter without parentheses after
+   * it, as in `fx`, is still a variable.
+   *
+   * What `f(x)` means depends on the problem: it's a function in
+   * `f(x) = x^2`, but could well be a product in `a(b + c)`. So it's up to
+   * the caller. The default is none, so every letter is a variable.
+   */
+  readonly functions?: readonly string[];
+  /**
+   * The letters that stand for a constant instead of a variable. `'e'` makes
+   * `e` Euler's number, an `E` node, as in `y = e^x`. Leave it out where `e`
+   * is a variable, as in factoring `e^2 - 4`. The default is none. A letter
+   * in both lists is a function when parentheses follow it, as in `e(x)`,
+   * and a constant otherwise.
+   */
+  readonly constants?: readonly NamedConstant[];
+  /**
+   * Whether fractions in Leibniz's notation are derivatives: `dy/dx` and
+   * `d²y/dx²` become `Derivative` nodes, and `∂z/∂x` and `∂²z/∂x∂y` become
+   * `PartialDerivative` nodes.  The operator `d/dx` applies to the
+   * parentheses right after it, as in `d/dx (x² + 1)`, or else to the rest
+   * of the product, as in `d/dx x²`.
+   *
+   * When it's `false`, the default, `d` is a variable like any other, so
+   * `dy/dx` is a fraction, and `∂` throws.
+   */
+  readonly derivatives?: boolean;
 };
 
 /**
@@ -1261,5 +1379,9 @@ export const parse = (
   // restrictions.
   const result = editorParser.parse(tokenRow.children);
 
-  return removeExcessParens(result);
+  const named = readNames(result, options);
+  if (options.derivatives) {
+    checkLeftovers(named);
+  }
+  return removeExcessParens(named);
 };

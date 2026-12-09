@@ -103,7 +103,6 @@ export const simplifyStrategy = (
   };
   return named(
     StepKind.SimplifyExpression,
-    'simplify expression',
     repeat(
       choice(
         oneStep(phases.filter((phase) => !phase.deferred)),

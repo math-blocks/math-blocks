@@ -23,7 +23,6 @@ export const multiplyPowers = rule({
   id: 'multiply-powers',
   purpose: 'simplify',
   kind: StepKind.MultiplyPowers,
-  message: 'multiply powers',
   match: mul(rest('factors')),
   condition: ({ factors }) =>
     new Set(factors.map(baseKey)).size < factors.length,

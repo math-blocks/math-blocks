@@ -19,7 +19,6 @@ const mulByZero = rule({
   id: 'mul-by-zero-is-zero',
   purpose: 'simplify',
   kind: StepKind.MultiplyingByZeroIsZero,
-  message: 'multiplying by zero is equivalent to zero',
   match: mul(rest('before'), bind('z'), rest('after')),
   condition: ({ z }) => isZero(z),
   replace: num('0'),
@@ -29,7 +28,6 @@ const removePowOne = rule({
   id: 'remove-pow-one',
   purpose: 'simplify',
   kind: StepKind.DropPowerOfOne,
-  message: 'drop power of one',
   match: pow(bind('base'), num('1')),
   replace: bind('base'),
 });
@@ -39,7 +37,6 @@ const dropOneZero = rule({
   id: 'drop-one-zero',
   purpose: 'simplify',
   kind: StepKind.DropAddingZero,
-  message: 'drop adding zero',
   match: add(rest('before'), num('0'), rest('after')),
   replace: add(rest('before'), rest('after')),
 });
@@ -55,7 +52,6 @@ describe('rule', () => {
     const [step, ...others] = removePowOne.apply(node, rootContext());
     expect(others).toEqual([]);
     expect(step.kind).toEqual(StepKind.DropPowerOfOne);
-    expect(step.message).toEqual('drop power of one');
     expect(step.before).toBe(node);
     expect(print(step.after)).toEqual('x');
     expect(step.substeps).toEqual([]);
@@ -75,7 +71,6 @@ describe('rule', () => {
       id: 'drop-zero-factor',
       purpose: 'simplify',
       kind: StepKind.MultiplyingByZeroIsZero,
-      message: 'multiplying by zero is equivalent to zero',
       match: mul(rest('before'), bind('z'), rest('after')),
       condition: ({ z }) => isZero(z),
       replace: mul(rest('before'), rest('after')),
@@ -102,7 +97,6 @@ describe('rule', () => {
       id: 'swap',
       purpose: 'transform',
       kind: StepKind.SimplifyExpression,
-      message: 'simplify expression',
       match: add(bind('a'), bind('b')),
       replace: ({ a, b }, { node, context }) => {
         seen.push(`${print(node)} at depth ${context.path.length}`);
@@ -119,7 +113,6 @@ describe('rule', () => {
       id: 'with-substeps',
       purpose: 'simplify',
       kind: StepKind.SimplifyExpression,
-      message: 'simplify expression',
       match: pow(bind('base'), bind('exp')),
       replace: ({ base, exp }) =>
         isZero(exp) ? undefined : { after: base, substeps: [substep] },
@@ -136,65 +129,16 @@ describe('rule', () => {
         id: 'any',
         purpose: 'transform',
         kind: StepKind.SimplifyExpression,
-        message: 'simplify expression',
         match: bind('x'),
         replace: bind('x'),
       }).matches,
     ).toBeUndefined();
   });
 
-  // The next two tests are checked by the type checker, not at run time:
-  // each `@ts-expect-error` is the assertion. `pnpm typecheck`, which CI
-  // runs, fails if the line under one of them type-checks, so these tests
-  // fail if `rule()` stops rejecting that mistake.
-  test('checks the message against the kind', () => {
-    rule({
-      id: 'typo',
-      purpose: 'simplify',
-      kind: StepKind.DropPowerOfOne,
-      // @ts-expect-error: not the message of `DropPowerOfOne` steps.
-      message: 'drop the power of one',
-      match: pow(bind('base'), num('1')),
-      replace: bind('base'),
-    });
-  });
-
-  test('checks conditions and replacements against the bindings', () => {
-    rule({
-      id: 'bindings',
-      purpose: 'simplify',
-      kind: StepKind.DropPowerOfOne,
-      message: 'drop power of one',
-      match: pow(bind('base'), num('1')),
-      // @ts-expect-error: the pattern doesn't bind `exp`.
-      condition: ({ exp }) => isZero(exp),
-      replace: bind('base'),
-    });
-    rule({
-      id: 'typo',
-      purpose: 'simplify',
-      kind: StepKind.DropPowerOfOne,
-      message: 'drop power of one',
-      match: pow(bind('base'), num('1')),
-      // @ts-expect-error: the pattern doesn't bind `bse`.
-      replace: bind('bse'),
-    });
-    rule({
-      id: 'typo',
-      purpose: 'simplify',
-      kind: StepKind.DropPowerOfOne,
-      message: 'drop power of one',
-      match: mul(rest('factors')),
-      // @ts-expect-error: `factors` is a run of nodes, not one node.
-      replace: bind('factors'),
-    });
-  });
-
   test('the engine builds steps with substeps from rule applications', () => {
     // A strategy that applies the rules wherever they apply, as one step.
     const strategy = named(
       StepKind.SimplifyExpression,
-      'simplify expression',
       repeat(
         oncebu((node, context) => [
           ...fromRule(removePowOne)(node, context),
@@ -212,7 +156,7 @@ describe('rule', () => {
     expect(print(finished.before)).toEqual('x^{1}+0');
     expect(print(finished.after)).toEqual('x');
     expect(
-      finished.substeps.map((s) => `${s.message}: ${print(s.after)}`),
-    ).toEqual(['drop power of one: x', 'drop adding zero: x']);
+      finished.substeps.map((s) => `${s.kind}: ${print(s.after)}`),
+    ).toEqual(['drop-power-of-one: x', 'drop-adding-zero: x']);
   });
 });

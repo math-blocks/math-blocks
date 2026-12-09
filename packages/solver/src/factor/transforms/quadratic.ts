@@ -16,7 +16,7 @@ function getBaseAndExp(node: types.Node): [types.Node, types.Node] {
 
 function getCoeff(node: types.Node): number {
   const factors = getFactors(node);
-  const constFactors = factors.filter((factor) => util.isNumber(factor));
+  const constFactors = factors.filter((factor) => util.isRational(factor));
   builders.mul(constFactors, true);
   const frac = util.evalNode(builders.mul(constFactors, true));
   return frac.n * frac.s;
@@ -101,7 +101,7 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
     return;
   }
 
-  const constTerms = node.args.filter((arg) => util.isNumber(arg));
+  const constTerms = node.args.filter((arg) => util.isRational(arg));
 
   if (constTerms.length !== 1) {
     return;
@@ -112,11 +112,11 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
 
   // TODO: simplify all terms before proceeding
 
-  const varTerms = node.args.filter((arg) => !util.isNumber(arg));
+  const varTerms = node.args.filter((arg) => !util.isRational(arg));
 
   const varTermsWithoutCoeff = varTerms.map((term) => {
     const factors = getFactors(term);
-    const varFactors = factors.filter((factor) => !util.isNumber(factor));
+    const varFactors = factors.filter((factor) => !util.isRational(factor));
     return builders.mul(varFactors, true);
   });
 
@@ -141,7 +141,7 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
   ];
 
   const variable = builders.mul(
-    getFactors(linearTerm).filter((factor) => !util.isNumber(factor)),
+    getFactors(linearTerm).filter((factor) => !util.isRational(factor)),
   );
 
   const numbers = findNumbers(b, a * c);
@@ -172,7 +172,6 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
   const step1 = add([quadraticTerm, splitA, splitB, constTerm]);
   substeps.push({
     kind: StepKind.SplitLinearTerm,
-    message: 'split linear term',
     before: node,
     after: step1,
     substeps: [],
@@ -181,8 +180,7 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
   const factorA = monomial(monomial(num(a), v()), add([v(), num(root)])); // e.g. x(x + 2)
   const step2 = add([factorA, splitB, constTerm]);
   substeps.push({
-    kind: StepKind.Factor,
-    message: 'factor', // factor x out of x^2 + 2x
+    kind: StepKind.Factor, // factor x out of x^2 + 2x
     before: step1,
     after: step2,
     substeps: [],
@@ -191,8 +189,7 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
   const factorB = monomial(num(b1), add([v(), num(root)])); // e.g. 3(x + 2)
   const step3 = add([factorA, factorB]);
   substeps.push({
-    kind: StepKind.Factor,
-    message: 'factor', // factor 3 out of 3x + 6
+    kind: StepKind.Factor, // factor 3 out of 3x + 6
     before: step2,
     after: step3,
     substeps: [],
@@ -203,8 +200,7 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
     true,
   );
   substeps.push({
-    kind: StepKind.Factor,
-    message: 'factor', // factor (x + 3) out of x(x + 2) + 3(x + 2)
+    kind: StepKind.Factor, // factor (x + 3) out of x(x + 2) + 3(x + 2)
     before: step3,
     after: step4,
     substeps: [],
@@ -212,7 +208,6 @@ export function factorQuadratic(node: types.Add): DraftStep | void {
 
   return {
     kind: StepKind.FactorQuadratic,
-    message: 'factor quadratic', // TODO: include variable in message
     before: node,
     after: step4,
     substeps,

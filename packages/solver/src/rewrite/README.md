@@ -23,7 +23,7 @@ rewritten, not the top-level expression. When a traversal combinator applies a
 strategy at a subterm, it rebuilds the enclosing expression around the result.
 
 Rules produce `DraftStep` values (see `../types.ts`), so each step's `kind`
-and `message` are type-checked against the `Step` union. A draft step can
+and fields are type-checked against the `Step` union. A draft step can
 leave out `links`; `finishStep` fills them in later.
 
 ## Enumeration vs. single-step execution
@@ -177,7 +177,7 @@ names where possible:
 - `tryS(s)`: `s` if it applies, otherwise `identity`.
 - `repeat(s, { max })`: applies `s` until it no longer applies, at most `max`
   times.
-- `named(kind, message, s)`: groups the steps of each derivation of `s` into
+- `named(kind, s)`: groups the steps of each derivation of `s` into
   one step of `kind`, with those steps as its `substeps`. The step leaves out
   `links`, so `finishStep` composes them from the substeps' links.
 - `guard(predicate, s)`: `s` if `predicate` holds for the node, otherwise
@@ -218,9 +218,9 @@ expression around the results:
 `toRule(id, purpose, s)` in `trace.ts` turns a strategy whose steps each
 finish it, such as one from `named`, into a rule, so that a strategy built
 from small rules can be used where `simplify` expects a rule. `distribute`
-and `collect-like-terms` are built this way: each is `named(kind, message,
-seq(...))` over small rules, so their substeps are the steps the engine
-takes rather than steps pushed onto an array by hand.
+and `collect-like-terms` are built this way: each is `named(kind, seq(...))`
+over small rules, so their substeps are the steps the engine takes rather
+than steps pushed onto an array by hand.
 
 Children are visited in property order, the same order as
 `Semantic.util.traverse`. Every node is visited, including non-numeric nodes
@@ -281,7 +281,6 @@ const mulByZeroIsZero = rule({
   id: 'mul-by-zero-is-zero',
   purpose: 'simplify',
   kind: StepKind.MultiplyingByZeroIsZero,
-  message: 'multiplying by zero is equivalent to zero',
   match: mul(rest('before'), bind('z'), rest('after')),
   condition: ({ z }) => isZero(z),
   replace: num('0'),
@@ -291,8 +290,8 @@ const mulByZeroIsZero = rule({
 - The fields are `match`, `condition` and `replace`, not `lhs` and `rhs`,
   which would clash with the sides of an equation (`left` and `right`, as in
   the `Side` type).
-- `message` is type-checked against `kind`, and `condition` and `replace`
-  against the bindings of `match`.
+- `condition` and `replace` are type-checked against the bindings of
+  `match`.
 - Conditions fail closed: a condition returns `true` only when it knows the
   condition holds. If it can't show it, such as `x ≠ 0` for an `x` nothing
   is known about, it returns `false`, and the rule doesn't fire.

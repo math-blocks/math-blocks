@@ -37,7 +37,6 @@ const printLink = (
 const leaf = (before: Semantic.types.Node, after: Semantic.types.Node): Step =>
   finishStep({
     kind: StepKind.SimplifyExpression,
-    message: 'simplify expression',
     before,
     after,
     substeps: [],
@@ -148,7 +147,6 @@ describe('composeLinks', () => {
     const substeps = [
       finishStep({
         kind: StepKind.SimplifyExpression,
-        message: 'simplify expression',
         before: t0,
         after: c,
         substeps: [],
@@ -181,7 +179,6 @@ describe('finishStep', () => {
     const after = builders.number('2');
     const draft: DraftStep = {
       kind: StepKind.SimplifyExpression,
-      message: 'simplify expression',
       before,
       after,
       substeps: [],

@@ -4,26 +4,29 @@ import { reduceFraction } from '../reduce-fraction';
 
 describe('reduce fraction', () => {
   test.each`
-    input                  | output
-    ${'\\frac{xyz}{xy}'}   | ${'z'}
-    ${'\\frac{-xyz}{xy}'}  | ${'-z'}
-    ${'\\frac{-xyz}{-xy}'} | ${'z'}
-    ${'\\frac{xyz}{-xy}'}  | ${'-z'}
-    ${'\\frac{xy}{xyz}'}   | ${'\\frac{1}{z}'}
-    ${'\\frac{-xy}{xyz}'}  | ${'-\\frac{1}{z}'}
-    ${'\\frac{-xy}{-xyz}'} | ${'\\frac{1}{z}'}
-    ${'\\frac{xy}{-xyz}'}  | ${'-\\frac{1}{z}'}
-    ${'\\frac{6x}{2}'}     | ${'3x'}
-    ${'\\frac{6x}{-2}'}    | ${'-3x'}
-    ${'\\frac{-6x}{2}'}    | ${'-3x'}
-    ${'\\frac{-6x}{-2}'}   | ${'3x'}
-    ${'\\frac{2x}{6}'}     | ${'\\frac{x}{3}'}
-    ${'\\frac{10x}{6}'}    | ${'\\frac{5x}{3}'}
-    ${'\\frac{1}{-1}'}     | ${'-1'}
-    ${'\\frac{1}{-2}'}     | ${'-\\frac{1}{2}'}
-    ${'\\frac{1}{1}'}      | ${'1'}
-    ${'\\frac{0}{-1}'}     | ${'0'}
-    ${'\\frac{0}{-3}'}     | ${'0'}
+    input                      | output
+    ${'\\frac{xyz}{xy}'}       | ${'z'}
+    ${'\\frac{-xyz}{xy}'}      | ${'-z'}
+    ${'\\frac{-xyz}{-xy}'}     | ${'z'}
+    ${'\\frac{xyz}{-xy}'}      | ${'-z'}
+    ${'\\frac{xy}{xyz}'}       | ${'\\frac{1}{z}'}
+    ${'\\frac{-xy}{xyz}'}      | ${'-\\frac{1}{z}'}
+    ${'\\frac{-xy}{-xyz}'}     | ${'\\frac{1}{z}'}
+    ${'\\frac{xy}{-xyz}'}      | ${'-\\frac{1}{z}'}
+    ${'\\frac{6x}{2}'}         | ${'3x'}
+    ${'\\frac{6x}{-2}'}        | ${'-3x'}
+    ${'\\frac{-6x}{2}'}        | ${'-3x'}
+    ${'\\frac{-6x}{-2}'}       | ${'3x'}
+    ${'\\frac{2x}{6}'}         | ${'\\frac{x}{3}'}
+    ${'\\frac{10x}{6}'}        | ${'\\frac{5x}{3}'}
+    ${'\\frac{1}{-1}'}         | ${'-1'}
+    ${'\\frac{1}{-2}'}         | ${'-\\frac{1}{2}'}
+    ${'\\frac{1}{1}'}          | ${'1'}
+    ${'\\frac{0}{-1}'}         | ${'0'}
+    ${'\\frac{0}{-3}'}         | ${'0'}
+    ${'\\frac{(-a)(b)(c)}{b}'} | ${'-ac'}
+    ${'\\frac{(-a)(-b)}{b}'}   | ${'a'}
+    ${'\\frac{1}{(-x)(2)}'}    | ${'-\\frac{1}{2x}'}
   `('isNegative($input) -> $output', ({ input, output }) => {
     const result = reduceFraction(parse(input))!;
     expect(print(result.after)).toEqual(output);

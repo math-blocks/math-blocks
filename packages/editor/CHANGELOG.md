@@ -1,5 +1,44 @@
 # @math-blocks/editor
 
+## 0.3.0
+
+### Minor Changes
+
+- 3bddc0c: `\sum`, `\prod`, `\int` and `\lim` now insert a `limits` node, with the cursor in its lower limit, instead of a char. The typesetter draws a `limits` node the way TeX draws `\sum_{i=0}^{n}`: large with its limits above and below in display style, and with its limits beside it otherwise. Typing the ∑, ∏ or ∫ char also puts the cursor in the lower limit now.
+
+  - To fill in the limits, type the lower limit, then press → to go to the upper limit and → again to leave the operator. ArrowUp and ArrowDown also move between them. `_` and `^` work as they do everywhere else.
+  - ArrowUp and ArrowDown move between a `limits` node's limits, instead of throwing.
+  - `util.isEqual` compares `limits` nodes, which it used to always call unequal.
+  - Parsing `lim` with an empty lower limit fails with "'lim' needs a subscript of the form 'x→a'".
+
+- be8304b: Add an `operatorName` node for function names, such as sin, ln and det, and its builder `builders.operatorName('sin')`. A `char` now always holds one character. `CharNode` includes the new `CharOperatorName` type, so code with an exhaustive `switch` over a node's `type` needs a case for `'operatorName'`.
+
+  - Completing a macro whose value is its own name, such as `\sin`, inserts an operator name instead of a char holding the name. Symbol macros such as `\pi` still insert a char, and `\lim`, `\max` and `\min` still insert a `limits` node.
+  - `parse` reads an operator name as a function name, even with `requireBackslash` set. A char that holds a whole name, as older trees have, still works the same way.
+  - The cursor moves over an operator name in one step, and Backspace and Delete remove it whole.
+  - `util.isLeaf` tells whether a node is a char or an operator name.
+
+### Patch Changes
+
+- 20d52d6: Pressing `/` after a large operator, such as ∑, ∏, ∫ or lim, now only takes what comes after the operator and its limits as the numerator. For example, `/` after `\sum_{i=0}^{\infty}1` makes `\sum_{i=0}^{\infty}\frac{1}{}` instead of putting the whole sum in the numerator. Right after the operator, `/` inserts an empty fraction.
+- 1746565: Typing `/` no longer pulls `÷`, `∓`, the relations `∈`, `∉`, `∋`, `⊂`, `⊃`, `⊆`, `⊇`, `≈`, `≡` and `∼`, or the separators `,`, `;` and `:` into the numerator. `util.isOperator` now returns `true` for `÷`, `∓` and those relations. It doesn't for the separators, so the fraction action checks for them itself.
+- 08f0c8b: `parse` supports `max` and `min`, which used to throw `'max' isn't supported yet`. They parse to the new semantic `Max` and `Min` nodes, whether they come from a `limits` node, a single char or letters typed one at a time:
+
+  - a list of arguments: `\max(a, b, c)` and `\min(1, x)`. The parens bind tightly, so `\max(a, b)^2` is `(max(a, b))^2`.
+  - a single argument, such as a set: `\max(S)` or `\max S`. Without parens the argument extends like a function's, so `\max S + 1` is `max(S) + 1`.
+  - a subscript holding a condition, followed by an expression: `\max_{x \in S} f(x)` and `\min_{0 \le x \le 1} g(x)`. The expression extends like the argument of `\sum`, up to the next `+`, `-`, relation or comma.
+
+  The `\max` and `\min` macros insert a `limits` node, like `\lim`, with the cursor in its lower limit, so a condition there is drawn below the name in display style. `parse` reads that lower limit as the condition, and an empty one as no condition.
+
+  `\max` with no argument, `\max()`, `\max_{x}` with no expression, an empty subscript and a superscript on `max` throw. With `requireBackslash` set, typed `max` is still `m·a·x`.
+
+- ca46da2: `print` no longer gives the `+` before a coloured term the term's colour, unless the term is negative, as in `+ −6`. A subtracted term's `−` still takes its colour, since it's the term's own sign.
+- 7ed13a0: `Editor.print` prints an `Ellipsis` node instead of throwing. Like amsmath's `\dots`, it's centred dots (⋯) between binary operators and relations, as in `1 + 2 + ⋯ + n`, and low dots (…) anywhere else, as in the list `1, 2, …, n`. A minus sign in front of it, as in `1 − ⋯`, keeps the dots centred and adds no parentheses. `Tex.print` then prints them as `\cdots` and `\ldots`.
+- f8eba9b: Add `spacing`, with the Unicode spacing code points a row can hold as chars, such as U+2009 thin space: `spacing.SPACE_WIDTHS` gives each fixed-width space's width in em, `spacing.NO_BREAK_SPACE` is U+00A0, and `spacing.isSpace` tells whether a char is one of them. `parse` still skips them, since spacing doesn't change the meaning of the math.
+- 2339691: `Editor.parse` reads sums and products without full limits instead of throwing: `\sum x` has no bounds, `\sum_i a_i` has only a bound variable, and any other lower limit without an upper one, such as `\sum_{x \in S} x` or `\sum_{i<j}`, is a condition. That includes `\sum_{i=1} i`, whose condition is `i = 1`. An upper limit still needs a lower limit of the form `i=…`.
+- Updated dependencies
+  - @math-blocks/semantic@0.4.0
+
 ## 0.2.0
 
 ### Minor Changes

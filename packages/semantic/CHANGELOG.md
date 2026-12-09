@@ -1,5 +1,15 @@
 # @math-blocks/semantic
 
+## 0.4.0
+
+### Minor Changes
+
+- 2339691: `Sum` and `Product` nodes take an optional `condition`, and their `bvar`, `lower` and `upper` are optional too, for sums such as `\sum x`, `\sum_i a_i` and `\sum_{x \in S} x`. `builders.sum` and `builders.product` take the condition after `upper`, so `loc` moves from the fifth argument to the sixth. `normalize`'s `print` leaves out the parts a node doesn't have.
+
+### Patch Changes
+
+- 08f0c8b: Add `Max` and `Min` nodes and their builders, `builders.max(args, condition?, loc?)` and `builders.min(args, condition?, loc?)`. `args` holds one or more args: a list such as `max(a, b, c)`, or a single arg such as the set in `max S`. With a `condition`, the node is the maximum or minimum of its one arg over the values that satisfy the condition, e.g. `\max_{x \in S} f(x)` has the arg `f(x)` and the condition `x ∈ S`. `serializer` and `normalize` handle them, and `normalize` sorts their args. Code with an exhaustive `switch` over `Node['type']` needs cases for them.
+
 ## 0.3.0
 
 ### Minor Changes
