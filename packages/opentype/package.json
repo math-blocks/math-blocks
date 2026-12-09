@@ -28,5 +28,8 @@
     "devDependencies": {
         "@math-blocks/fonts": "workspace:^",
         "utility-types": "^3.10.0"
+    },
+    "dependencies": {
+        "fflate": "^0.8.4"
     }
 }

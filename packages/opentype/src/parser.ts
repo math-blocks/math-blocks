@@ -102,7 +102,8 @@ const toSfnt = async (blob: ByteSource): Promise<ByteSource> => {
  * and `atLocation` gives it at any other location.
  *
  * WOFF tables are decompressed with `DecompressionStream`, which browsers and
- * Node 18+ provide.
+ * Node 18+ provide, or with fflate where it's missing, as on Hermes, the
+ * engine React Native runs on.
  */
 export const parse = async (data: ByteSource | ArrayBuffer): Promise<Font> => {
   // Checks for arrayBuffer() rather than using `instanceof ArrayBuffer`, which

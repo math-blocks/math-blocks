@@ -8,7 +8,9 @@ files directly: they're loaded with `loadFontSubsets` from
 
 Each font is split into one small WOFF file per glyph group (see `glyphGroups`
 in `@math-blocks/opentype`), so a page only downloads the characters it uses.
-They need `DecompressionStream`, which current browsers and Node 18+ have.
+`@math-blocks/opentype` decompresses them with `DecompressionStream`, which
+current browsers and Node 18+ have, or with fflate where it's missing, as on
+React Native.
 
 ## Using the fonts with `@math-blocks/react`
 

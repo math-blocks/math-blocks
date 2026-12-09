@@ -16,14 +16,22 @@ export const isWoff = (buffer: ArrayBuffer): boolean =>
   buffer.byteLength >= 4 &&
   new DataView(buffer).getUint32(0) === WOFF_SIGNATURE;
 
+// Inflates zlib-compressed data with fflate, for JavaScript engines without
+// the Compression Streams API, such as Hermes, which React Native and Expo Go
+// run on. It's imported only here, so that a bundler can split it out of
+// bundles for browsers, which never load it.
+const inflateWithFflate = async (data: Uint8Array): Promise<Uint8Array> => {
+  const { unzlibSync } = await import('fflate');
+  return unzlibSync(data);
+};
+
 // Inflates zlib-compressed data with the Compression Streams API, which
-// browsers and Node (18+) both have. WOFF tables are compressed with zlib's
-// compress2(), whose format the API calls "deflate".
+// browsers and Node (18+) both have, or with fflate where it's missing. WOFF
+// tables are compressed with zlib's compress2(), whose format the API calls
+// "deflate".
 const inflate = async (data: Uint8Array): Promise<Uint8Array> => {
   if (typeof DecompressionStream === 'undefined') {
-    throw new Error(
-      "Can't decompress WOFF tables: DecompressionStream isn't available",
-    );
+    return inflateWithFflate(data);
   }
   const stream = new DecompressionStream('deflate');
   const writer = stream.writable.getWriter();
