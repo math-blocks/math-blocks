@@ -17,14 +17,15 @@ Each package's README covers how to use it.
 
 ### Editing and rendering
 
-| Package                                          | Description                                                      |
-| ------------------------------------------------ | ---------------------------------------------------------------- |
-| [`@math-blocks/react`](packages/react)           | React components for rendering and editing math. Start here.     |
-| [`@math-blocks/editor`](packages/editor)         | Framework-independent editor model and operations.               |
-| [`@math-blocks/typesetter`](packages/typesetter) | Lays out editor trees as renderer-agnostic scene graphs.         |
-| [`@math-blocks/opentype`](packages/opentype)     | Parses OpenType fonts that have a MATH table, and loads subsets. |
-| [`@math-blocks/fonts`](packages/fonts)           | Math font subsets (WOFF) that `@math-blocks/react` renders with. |
-| [`@math-blocks/tex`](packages/tex)               | Converts between TeX and editor trees.                           |
+| Package                                              | Description                                                           |
+| ---------------------------------------------------- | --------------------------------------------------------------------- |
+| [`@math-blocks/react`](packages/react)               | React components for rendering and editing math. Start here.          |
+| [`@math-blocks/react-native`](packages/react-native) | React Native components for rendering and editing math (in progress). |
+| [`@math-blocks/editor`](packages/editor)             | Framework-independent editor model and operations.                    |
+| [`@math-blocks/typesetter`](packages/typesetter)     | Lays out editor trees as renderer-agnostic scene graphs.              |
+| [`@math-blocks/opentype`](packages/opentype)         | Parses OpenType fonts that have a MATH table, and loads subsets.      |
+| [`@math-blocks/fonts`](packages/fonts)               | Math font subsets (WOFF) that `@math-blocks/react` renders with.      |
+| [`@math-blocks/tex`](packages/tex)                   | Converts between TeX and editor trees.                                |
 
 ### Math semantics
 
