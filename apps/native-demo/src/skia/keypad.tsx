@@ -212,7 +212,10 @@ export const DEFAULT_KEYPAD_STYLE: KeypadStyle = {
 type Props = {
   readonly keys: readonly Key[];
   readonly fontData: FontData;
+  // The most keys in a row. There are fewer when `maxWidth` is too narrow
+  // for them.
   readonly columns: number;
+  readonly maxWidth?: number;
   readonly onPress: (key: Key) => void;
   readonly keypadStyle?: Partial<KeypadStyle>;
   // Called once the labels are drawn, with how long that took.
@@ -225,7 +228,7 @@ type Props = {
  * top of it handle the presses.
  */
 export const Keypad = (props: Props): React.ReactElement => {
-  const { keys, fontData, columns, onPress, onRendered } = props;
+  const { keys, fontData, onPress, onRendered, maxWidth } = props;
   const {
     keyWidth,
     keyHeight,
@@ -251,6 +254,15 @@ export const Keypad = (props: Props): React.ReactElement => {
     }
   }, [images, time, onRendered]);
 
+  const columns = Math.max(
+    1,
+    Math.min(
+      props.columns,
+      maxWidth === undefined
+        ? props.columns
+        : Math.floor((maxWidth + gap) / (keyWidth + gap)),
+    ),
+  );
   const rows = Math.ceil(keys.length / columns);
   const width = columns * keyWidth + (columns - 1) * gap;
   const height = rows * keyHeight + (rows - 1) * gap;

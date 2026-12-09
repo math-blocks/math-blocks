@@ -448,16 +448,25 @@ export const drawScene = (
 type Props = DrawOptions & {
   readonly scene: SceneGraph.Scene;
   readonly style?: StyleProp<ViewStyle>;
+  // The most room the scene may take up across. A wider scene is scaled down
+  // to fit, which keeps it sharp, since Skia draws it as vector outlines.
+  readonly maxWidth?: number;
 };
 
 export const SceneRenderer = (props: Props): React.ReactElement => {
-  const { scene, style, ...options } = props;
-  const { width, height } = getSceneSize(scene);
+  const { scene, style, maxWidth, ...options } = props;
+  const size = getSceneSize(scene);
+  const scale =
+    maxWidth !== undefined && size.width > maxWidth
+      ? Math.max(0, maxWidth) / size.width
+      : 1;
+  const width = size.width * scale;
+  const height = size.height * scale;
   return (
     // Skia's web Canvas puts its style straight on a <div>, so it must be one
     // flat object, not an array.
     <Canvas style={StyleSheet.flatten([{ width, height }, style])}>
-      {drawScene(scene, options)}
+      <Group transform={[{ scale }]}>{drawScene(scene, options)}</Group>
     </Canvas>
   );
 };

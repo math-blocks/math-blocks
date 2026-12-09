@@ -27,6 +27,8 @@ type Props = {
   readonly showCursor?: boolean;
   readonly selectionColor?: string;
   readonly showHitboxes?: boolean;
+  // Scales the math down to fit in this width, if it's wider.
+  readonly maxWidth?: number;
   readonly style?: StyleProp<ViewStyle>;
 };
 
@@ -83,6 +85,7 @@ export const MathRenderer = (props: Props): React.ReactElement => {
       scene={scene}
       color={props.color}
       style={props.style}
+      maxWidth={props.maxWidth}
       showHitboxes={props.showHitboxes}
       placeholders={
         emptyRowPlaceholders === 'none' ? undefined : emptyRowPlaceholders

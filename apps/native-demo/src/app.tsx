@@ -7,7 +7,12 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 
 import * as Tex from '@math-blocks/tex';
 import type * as Editor from '@math-blocks/editor';
@@ -125,7 +130,7 @@ const Toggle = (props: {
   </Pressable>
 );
 
-export const App = (): React.ReactElement => {
+const Demo = (): React.ReactElement => {
   const [tex, setTex] = React.useState(EXAMPLES[0]);
   const [folder, setFolder] = React.useState<FontFolder>('stix-two-math');
   const [fontSize, setFontSize] = React.useState(48);
@@ -140,8 +145,29 @@ export const App = (): React.ReactElement => {
 
   const parsed = React.useMemo(() => parse(tex), [tex]);
 
+  // Keeps the page clear of the notch or Dynamic Island, the status bar and
+  // the home indicator.
+  const insets = useSafeAreaInsets();
+  // The width inside the page's padding, and inside the preview's.
+  const window = useWindowDimensions();
+  const contentWidth =
+    Math.min(window.width - insets.left - insets.right, MAX_PAGE_WIDTH) -
+    2 * PAGE_PADDING;
+  const previewWidth = contentWidth - 2 * (PREVIEW_PADDING + 1);
+
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.page}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.page,
+        {
+          paddingTop: PAGE_PADDING + insets.top,
+          paddingBottom: PAGE_PADDING + insets.bottom,
+          marginLeft: insets.left,
+          marginRight: insets.right,
+        },
+      ]}
+    >
       <Text style={styles.title}>Skia scene graph renderer</Text>
       <Text style={styles.subtitle}>
         @math-blocks/typesetter scenes drawn with @shopify/react-native-skia:
@@ -229,6 +255,7 @@ export const App = (): React.ReactElement => {
             fontData={fontData}
             fontSize={fontSize}
             showHitboxes={showHitboxes}
+            maxWidth={previewWidth}
             emptyRowPlaceholders={placeholders}
             selection={
               showSelection
@@ -273,6 +300,7 @@ export const App = (): React.ReactElement => {
             keys={KEYS}
             fontData={fontData}
             columns={8}
+            maxWidth={contentWidth}
             keypadStyle={{ ...KEYPAD_THEMES[theme], labelSize }}
             onPress={(key) => setTex((current) => current + key.insert)}
             onRendered={setRenderTime}
@@ -288,11 +316,21 @@ export const App = (): React.ReactElement => {
   );
 };
 
+export const App = (): React.ReactElement => (
+  <SafeAreaProvider>
+    <Demo />
+  </SafeAreaProvider>
+);
+
+const MAX_PAGE_WIDTH = 960;
+const PAGE_PADDING = 16;
+const PREVIEW_PADDING = 16;
+
 const styles = StyleSheet.create({
   // An explicit background, since Expo Go's own is dark when the phone is in
   // dark mode, and the math and text are drawn in dark colors.
   screen: { flex: 1, backgroundColor: 'white' },
-  page: { padding: 24, gap: 8, maxWidth: 960 },
+  page: { padding: PAGE_PADDING, gap: 8, maxWidth: MAX_PAGE_WIDTH },
   title: { fontSize: 24, fontWeight: '600' },
   subtitle: { color: '#555', marginBottom: 8 },
   label: { fontWeight: '600', marginTop: 8 },
@@ -318,7 +356,7 @@ const styles = StyleSheet.create({
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   preview: {
     marginTop: 16,
-    padding: 24,
+    padding: PREVIEW_PADDING,
     borderWidth: 1,
     borderColor: '#e2e2e2',
     borderRadius: 8,
