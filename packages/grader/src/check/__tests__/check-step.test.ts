@@ -78,6 +78,34 @@ describe('checkStep', () => {
     });
   });
 
+  describe('roots', () => {
+    // `√` and `∛` are a square and a cube root of what follows them.
+    test.each([
+      ['√4', '2'],
+      ['∛8', '2'],
+      ['√0.25', '1/2'],
+      ['√75', '√(25 * 3)'],
+      ['√75', '5√3'],
+      ['2√3 + 5√3', '7√3'],
+      ['√12 + √27', '2√3 + 3√3'],
+      ['√2 * √8', '√16'],
+      ['√2 * √8', '4'],
+      ['√4x = 6', '2x = 6'],
+      ['√4x = 6', 'x = 3'],
+    ])('%s -> %s is equivalent', (prev, next) => {
+      expect(statusOf(prev, next)).toBe('equivalent');
+    });
+
+    test.each([
+      ['√75', '3√5'],
+      ['2√3 + 5√3', '7√6'],
+      ['√2 * √8', '√10'],
+      ['√4x = 6', 'x = 2'],
+    ])('%s -> %s is not equivalent', (prev, next) => {
+      expect(statusOf(prev, next)).toBe('not-equivalent');
+    });
+  });
+
   describe('linear equations', () => {
     test.each([
       ['2x + 5 = 10', '2x = 5'],
@@ -85,6 +113,10 @@ describe('checkStep', () => {
       ['2x + 5 = 10', '5 = 10 - 2x'],
       ['2x = 6', '3 = x'],
       ['x / 2 = 3', 'x = 6'],
+      ['2.5 - 3.5x + 3.5x = 2 - 4x + 3.5x', '2.5 = 2 - 0.5x'],
+      ['(-0.5)(x) = 2.5', 'x = -5'],
+      ['2.5 = (-0.5)(x)', 'x = -5'],
+      ['0.5 = (-0.5)(x) + 0', 'x = -1'],
     ])('%s -> %s is equivalent', (prev, next) => {
       expect(statusOf(prev, next)).toBe('equivalent');
     });
@@ -192,7 +224,7 @@ describe('checkStep', () => {
       expect(check(input, 'x')).toEqual({
         status: 'unknown',
         reason: 'gave-up',
-        limit: 'size',
+        limit: 'steps',
       });
     });
 
@@ -202,7 +234,7 @@ describe('checkStep', () => {
       expect(check(input, 'x = -1')).toEqual({
         status: 'unknown',
         reason: 'gave-up',
-        limit: 'size',
+        limit: 'steps',
       });
     });
 

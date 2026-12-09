@@ -140,8 +140,8 @@ describe('empty row placeholders', () => {
     );
     // Half an em plus its padding of 0.03em on each side, at 64px.
     expect(placeholder.width).toBeCloseTo((0.5 + 0.06) * 64);
-    // From 0.015em below the baseline to 0.68em above it, plus the padding.
-    expect(placeholder.height).toBeCloseTo((0.68 + 0.015 + 0.06) * 64);
+    // As tall as the cursor, an em, plus the padding.
+    expect(placeholder.height).toBeCloseTo((1 + 0.06) * 64);
   });
 
   test('other errors from looking up the "0" are thrown', () => {
@@ -235,8 +235,6 @@ describe('empty row placeholders', () => {
       expect(cursor.cx + cursor.width).toBeLessThan(
         active.cx + active.width / 2,
       );
-      expect(cursor.cy).toBeGreaterThan(active.cy);
-      expect(cursor.cy + cursor.height).toBeLessThan(active.cy + active.height);
       // scene.cursor, which the editor scrolls to, is the same box.
       expect(scene.cursor).toEqual({
         x: cursor.cx,
@@ -247,47 +245,90 @@ describe('empty row placeholders', () => {
     });
   });
 
-  describe('size', () => {
-    test.each(FONTS)("takes the font's metrics for a '0' in %s", (file) => {
-      const { font } = fonts[file];
-      const em = font.head.unitsPerEm;
-      const zero = font.getGlyphMetrics(font.getGlyphID('0'));
-      const scene = render(
-        b.row([b.char('x'), b.subsup(undefined, [])]),
-        { fontData: fonts[file], renderMode: RenderMode.Static },
-        {},
+  describe('the cursor in an empty row', () => {
+    // The height of the cursor at the start of the denominator of `frac`.
+    const cursorHeightIn = (
+      frac: Editor.types.CharFrac,
+      overrides: Partial<Context> = {},
+    ): number => {
+      const scene = render(b.row([frac]), {
+        selection: makeSelection([0, 1], 0),
+        ...overrides,
+      });
+      const cursors = cursorsOf(scene);
+      expect(cursors).toHaveLength(1);
+      return cursors[0].height;
+    };
+
+    test.each(FONTS)(
+      'is as tall as the cursor in a row with content in %s',
+      (file) => {
+        const overrides = { fontData: fonts[file] };
+        expect(cursorHeightIn(b.frac([], []), overrides)).toBeCloseTo(
+          cursorHeightIn(b.frac([], [b.char('2')]), overrides),
+        );
+      },
+    );
+
+    test('is as tall as the cursor in a row with content with a glyph stroke', () => {
+      const overrides = { glyphStrokeWidth: 0.02 };
+      expect(cursorHeightIn(b.frac([], []), overrides)).toBeCloseTo(
+        cursorHeightIn(b.frac([], [b.char('2')]), overrides),
       );
-      const [placeholder] = placeholdersOf(scene);
-      // In a superscript, the font size is scaled down.
-      const fontSize = (64 * font.math.constants.scriptPercentScaleDown) / 100;
-      // As wide as a '0' advances, and as tall as its ink, padded by 0.03em
-      // on each side.
-      expect(placeholder.width).toBeCloseTo(
-        (zero.advance / em + 0.06) * fontSize,
-      );
-      expect(placeholder.height).toBeCloseTo(
-        (zero.height / em + 0.06) * fontSize,
-      );
-      // About 0.55em wide and 0.72em tall in every font.
-      expect(placeholder.width / fontSize).toBeGreaterThan(0.5);
-      expect(placeholder.width / fontSize).toBeLessThan(0.7);
-      expect(placeholder.height / fontSize).toBeGreaterThan(0.68);
-      expect(placeholder.height / fontSize).toBeLessThan(0.78);
     });
 
-    test('it sits on the baseline, reaching a little below it like a digit', () => {
-      // A placeholder in a row with a digit, e.g. a matrix cell next to one.
-      const scene = render(
-        b.row([b.delimited([], b.char('('), b.char(')'))]),
-        { renderMode: RenderMode.Static },
-        {},
-      );
-      const [placeholder] = placeholdersOf(scene);
-      const baseline = scene.content.y;
-      const bottom = placeholder.cy + placeholder.height;
-      expect(bottom).toBeGreaterThan(baseline);
-      expect(bottom - baseline).toBeLessThan(0.1 * 64);
+    test("fits inside the placeholder's outline, inset by its padding", () => {
+      const scene = render(b.row([b.frac([], [])]), {
+        selection: makeSelection([0, 1], 0),
+      });
+      const active = placeholdersOf(scene)[1];
+      const [cursor] = cursorsOf(scene);
+      // 0.03em at 64px.
+      expect(cursor.cy - active.cy).toBeCloseTo(0.03 * 64);
+      expect(
+        active.cy + active.height - (cursor.cy + cursor.height),
+      ).toBeCloseTo(0.03 * 64);
     });
+
+    test('is shorter in a subscript, where the font is smaller', () => {
+      const row = b.row([b.char('x'), b.subsup([], undefined)]);
+      const inSubscript = render(row, { selection: makeSelection([1, 0], 0) });
+      const inRow = render(b.row([b.char('x')]), {
+        selection: makeSelection([], 0),
+      });
+      const [subCursor] = cursorsOf(inSubscript);
+      const [rowCursor] = cursorsOf(inRow);
+      expect(subCursor.height).toBeLessThan(rowCursor.height);
+    });
+  });
+
+  describe('size', () => {
+    test.each(FONTS)(
+      "is as wide as a '0' and as tall as the cursor in %s",
+      (file) => {
+        const { font } = fonts[file];
+        const em = font.head.unitsPerEm;
+        const zero = font.getGlyphMetrics(font.getGlyphID('0'));
+        const scene = render(
+          b.row([b.char('x'), b.subsup(undefined, [])]),
+          { fontData: fonts[file], renderMode: RenderMode.Static },
+          {},
+        );
+        const [placeholder] = placeholdersOf(scene);
+        // In a superscript, the font size is scaled down.
+        const fontSize =
+          (64 * font.math.constants.scriptPercentScaleDown) / 100;
+        // As wide as a '0' advances, and as tall as the cursor, an em, padded
+        // by 0.03em on each side.
+        expect(placeholder.width).toBeCloseTo(
+          (zero.advance / em + 0.06) * fontSize,
+        );
+        expect(placeholder.height).toBeCloseTo((1 + 0.06) * fontSize);
+        // About 0.55em wide in every font.
+        expect(placeholder.width / fontSize).toBeGreaterThan(0.5);
+        expect(placeholder.width / fontSize).toBeLessThan(0.7);
+      },
+    );
 
     test('scales down in scripts and limits', () => {
       const display = placeholdersOf(

@@ -1,5 +1,9 @@
 import { builders, types, util } from '@math-blocks/semantic';
 
+import {
+  getFunctionDefinition,
+  getVariableNames,
+} from './differentiate/differentiate-relation';
 import { isGaveUp } from './rewrite/budget';
 import { isLinear } from './solve-linear/solve-linear';
 import { solveProblem } from './solve-problem';
@@ -9,10 +13,12 @@ import type { Problem } from './types';
 /**
  * What kind of thing a node is, as far as the solver is concerned, e.g. a
  * linear equation or a system of linear equations. A relation that the solver
- * can't classify more closely is an `equation` or an `inequality`.
+ * can't classify more closely is an `equation` or an `inequality`. A
+ * `function` is the definition of one, such as `f(x) = x^2`.
  */
 export type NodeKind =
   | 'expression'
+  | 'function'
   | 'linear equation'
   | 'linear inequality'
   | 'quadratic equation'
@@ -35,18 +41,6 @@ export type ApplicableProblems = {
   readonly problems: readonly Problem[];
 };
 
-const getVariables = (node: types.Node): string[] => {
-  const names = new Set<string>();
-  util.traverse(node, {
-    enter: (n) => {
-      if (n.type === 'Identifier') {
-        names.add(n.name);
-      }
-    },
-  });
-  return [...names].sort();
-};
-
 /**
  * Every problem that could fit `node`, before checking that `solveProblem`
  * can solve it.
@@ -57,6 +51,24 @@ const getCandidates = (
 ): Problem[] => {
   if (node.type === 'Sequence') {
     return [{ type: 'SolveSystemOfEquations', equations: node }];
+  }
+
+  // Differentiate with respect to each variable. `solveProblem` works out
+  // whether that makes sense, e.g. not for `x^2 = 4` or for `f` in
+  // `f(x) = x^2`.
+  const differentiate: Problem[] =
+    node.type === 'Equals'
+      ? variables.map((name) => ({
+          type: 'Differentiate',
+          relation: node,
+          variable: builders.identifier(name),
+        }))
+      : [];
+
+  // `f(x) = …` defines `f`, so there's nothing to solve for: `f` isn't a
+  // variable and `x` is whatever we choose.
+  if (getFunctionDefinition(node)) {
+    return differentiate;
   }
 
   if (util.isNumericRelation(node)) {
@@ -76,7 +88,7 @@ const getCandidates = (
         });
       }
     }
-    return candidates;
+    return [...candidates, ...differentiate];
   }
 
   if (util.isNumeric(node)) {
@@ -96,6 +108,10 @@ const getKind = (
   variables: readonly string[],
   problems: readonly Problem[],
 ): NodeKind => {
+  if (getFunctionDefinition(node)) {
+    return 'function';
+  }
+
   if (node.type === 'Sequence') {
     if (!node.args.every((arg) => arg.type === 'Equals')) {
       return 'other';
@@ -140,7 +156,7 @@ const PROBE_TIME_LIMIT = 200;
  * `node`, so `x + 1` can't be simplified and `x = 3` can't be solved for x.
  */
 export function getApplicableProblems(node: types.Node): ApplicableProblems {
-  const variables = getVariables(node);
+  const variables = getVariableNames(node);
 
   const problems = getCandidates(node, variables).filter((problem) => {
     const solution = solveProblem(problem, {

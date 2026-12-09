@@ -112,8 +112,7 @@ const sideText = (side: Side): string =>
 
 /**
  * What a step does, as a sentence. The demo owns this text: it maps each
- * `StepKind` to its own wording instead of showing the solver's debug
- * `message`, as a real app would to translate it.
+ * `StepKind` to its own wording, as a real app would to translate it.
  */
 export const describeStep = (
   step: Solver.Step,
@@ -131,6 +130,10 @@ export const describeStep = (
       return 'Simplify';
     case Solver.StepKind.AddingInverseIsSubtraction:
       return 'Write adding a negative as subtraction';
+    case Solver.StepKind.SubtractingNegativeIsAdding:
+      return 'Write subtracting a negative as adding';
+    case Solver.StepKind.NegativeOfNegativeIsPositive:
+      return 'The negative of a negative is positive';
     case Solver.StepKind.CollectLikeTerms:
       return 'Collect like terms';
     case Solver.StepKind.SubtractionIsAddingInverse:
@@ -205,6 +208,18 @@ export const describeStep = (
       return 'Write as one fraction';
     case Solver.StepKind.MultiplyByReciprocal:
       return 'Multiply by the reciprocal';
+    case Solver.StepKind.EvaluateRoot:
+      return 'Take the root';
+    case Solver.StepKind.SimplifyRadical:
+      return 'Simplify the radical';
+    case Solver.StepKind.FactorRadicand:
+      return 'Factor out a perfect power';
+    case Solver.StepKind.SplitRoot:
+      return 'Write as a product of roots';
+    case Solver.StepKind.MultiplyRadicals:
+      return 'Multiply the radicals';
+    case Solver.StepKind.RegroupFactors:
+      return 'Group the numbers together';
 
     // linear equations
     case Solver.StepKind.SolveForVariable: {
@@ -275,6 +290,10 @@ export const describeStep = (
       return describeReplacement(step, colours);
     }
 
+    // evaluating expressions
+    case Solver.StepKind.SubstituteValues:
+      return 'Substitute the values';
+
     // differentiation
     case Solver.StepKind.Differentiate:
       return 'Differentiate';
@@ -286,6 +305,8 @@ export const describeStep = (
       return 'Use the quotient rule';
     case Solver.StepKind.ChainRule:
       return 'Use the chain rule';
+    case Solver.StepKind.SumRule:
+      return 'Differentiate each term';
   }
 };
 

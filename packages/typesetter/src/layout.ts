@@ -542,61 +542,77 @@ export const fontSizeForContext = (context: Context): number => {
   return fontSize;
 };
 
-// The placeholder's size, as a fraction of the em, where the font has no "0".
-const FALLBACK_DIGIT = { advance: 0.5, top: 0.68, bottom: -0.015 };
-// How far the placeholder reaches past the ink of a "0" at the top and the
-// bottom, and past its advance at each side, as a fraction of the em.
+// The placeholder's width, as a fraction of the em, where the font has no "0".
+const FALLBACK_DIGIT_ADVANCE = 0.5;
+// How far the placeholder reaches past the cursor at the top and the bottom,
+// and past the advance of a "0" at each side, as a fraction of the em.
 const PLACEHOLDER_PADDING = 0.03;
 // The space on either side of the placeholder, as a fraction of the em, so
 // that it doesn't touch what's next to it.
 const PLACEHOLDER_MARGIN = 0.04;
 
-// The "0"'s advance and the top and the bottom of its ink, as fractions of
-// the em.
-const getDigitMetrics = (
-  font: Font,
-): { advance: number; top: number; bottom: number } => {
+// The "0"'s advance, as a fraction of the em.
+const getDigitAdvance = (font: Font): number => {
   let glyphID: number;
   try {
     glyphID = font.getGlyphID('0');
   } catch (e) {
     if (e instanceof GlyphNotFoundError) {
-      return FALLBACK_DIGIT;
+      return FALLBACK_DIGIT_ADVANCE;
     }
     throw e;
   }
-  const metrics = font.getGlyphMetrics(glyphID);
+  return font.getGlyphMetrics(glyphID).advance / font.head.unitsPerEm;
+};
+
+/**
+ * Where the cursor is drawn in a row at `fontSize`, with glyphs stroked by
+ * `stroke` (in the same units as the font size): it spans `ascent` above the
+ * baseline and `height` in all, a full em. It's centered on the font's ")",
+ * which spans about as much of the em as glyphs do. A glyph stroke makes
+ * glyphs taller by half the stroke at the top and at the bottom, so the
+ * cursor grows by the same amount.
+ */
+export const getCursorMetrics = (
+  font: Font,
+  fontSize: number,
+  stroke: number,
+): { ascent: number; height: number } => {
+  const parenMetrics = font.getGlyphMetrics(font.getGlyphID(')'));
   const em = font.head.unitsPerEm;
+  // This assumes that parenMetrics.height < em
+  const overshoot = (em - parenMetrics.height) / 2;
   return {
-    advance: metrics.advance / em,
-    top: metrics.bearingY / em,
-    bottom: (metrics.bearingY - metrics.height) / em,
+    ascent: ((parenMetrics.bearingY + overshoot) * fontSize) / em + stroke / 2,
+    height: fontSize + stroke,
   };
 };
 
 /**
  * The box that stands in for the content of an empty row when the row gets a
- * placeholder (see Context's emptyRowPlaceholders). The placeholder takes the
- * font's metrics for a "0", in the row's font size, so that it's the size of
- * a digit in every font and at every size, e.g. smaller in a subscript. It's
- * as wide as a "0" advances and reaches from the bottom of a "0", just below
- * the baseline, to its top, padded a little on every side. The box adds a
- * margin on the left and right.
+ * placeholder (see Context's emptyRowPlaceholders). It's as wide as a "0"
+ * advances, in the row's font size, so that it's the width of a digit in
+ * every font and at every size, e.g. narrower in a subscript. It's as tall as
+ * the cursor (see getCursorMetrics), so that the cursor fits inside it and
+ * doesn't change size when the first character is typed. It's padded a
+ * little on every side, and the box adds a margin on the left and right.
  *
  * With a glyph stroke, it grows by the stroke as glyphs do.
  */
 export const makeEmptyRowPlaceholder = (context: Context): HBox => {
   const fontSize = fontSizeForContext(context);
   const stroke = glyphStrokeForContext(context);
-  const digit = getDigitMetrics(context.fontData.font);
+  const digitAdvance = getDigitAdvance(context.fontData.font);
   const margin = PLACEHOLDER_MARGIN * fontSize;
-  const width = (digit.advance + 2 * PLACEHOLDER_PADDING) * fontSize + stroke;
+  const width = (digitAdvance + 2 * PLACEHOLDER_PADDING) * fontSize + stroke;
+  const cursor = getCursorMetrics(context.fontData.font, fontSize, stroke);
+  const padding = PLACEHOLDER_PADDING * fontSize;
   return {
     ...makeHBox(
       {
         width: width + 2 * margin,
-        height: (digit.top + PLACEHOLDER_PADDING) * fontSize + stroke / 2,
-        depth: (PLACEHOLDER_PADDING - digit.bottom) * fontSize + stroke / 2,
+        height: cursor.ascent + padding,
+        depth: cursor.height - cursor.ascent + padding,
       },
       { type: 'static', nodes: [] },
       context,

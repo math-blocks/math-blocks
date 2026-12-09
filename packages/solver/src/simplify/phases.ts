@@ -16,6 +16,8 @@ import {
   type SimplifyRuleId,
   simplifyRules,
 } from './rules';
+import { negatedBySubtraction } from './transforms/sub-neg-to-add';
+import { hasRootsToMultiply } from './transforms/roots';
 
 type Node = Semantic.types.Node;
 
@@ -62,7 +64,7 @@ const ruleById = (id: SimplifyRuleId): SimplifyRule | undefined =>
   simplifyRules.find((rule) => rule.id === id);
 
 const numberFactorCount = (node: Node): number =>
-  Semantic.util.getFactors(node).filter(Semantic.util.isNumber).length;
+  Semantic.util.getFactors(node).filter(Semantic.util.isRational).length;
 
 // Each guard below says which rule goes first when two rules of the same
 // phase could both apply at a node.
@@ -89,13 +91,27 @@ export const noSumTerm: RuleGuard = {
 };
 
 /**
+ * `sub-neg-to-add` rewrites subtracting a negative as adding before
+ * `drop-add-identity` drops the zeros, so `0 - -4` becomes `0 + 4` and then
+ * `4`, rather than `--4`, a subtraction with nothing to subtract from.
+ */
+export const noSubtractedNegative: RuleGuard = {
+  name: 'no-subtracted-negative',
+  allows: (node) =>
+    !Semantic.util
+      .getTerms(node)
+      .some((term) => negatedBySubtraction(term) !== undefined),
+};
+
+/**
  * In a sum that has terms other than numbers, `collect-like-terms` adds
  * the numbers along with the other like terms, so `eval-add` only adds sums
  * of numbers. For example, `x + 1 + 4` is collected to `x + 5`.
  */
 export const onlyNumberTerms: RuleGuard = {
   name: 'only-number-terms',
-  allows: (node) => Semantic.util.getTerms(node).every(Semantic.util.isNumber),
+  allows: (node) =>
+    Semantic.util.getTerms(node).every(Semantic.util.isRational),
 };
 
 /**
@@ -136,6 +152,16 @@ export const noFractionFactor: RuleGuard = {
 };
 
 /**
+ * `multiply-roots` multiplies roots with the same index before
+ * `multiply-powers` adds exponents, so `x\sqrt{2}x^2\sqrt{3}` becomes
+ * `x\sqrt{2 \cdot 3}x^2` first.
+ */
+export const noRootsToMultiply: RuleGuard = {
+  name: 'no-roots-to-multiply',
+  allows: (node) => !hasRootsToMultiply(Semantic.util.getFactors(node)),
+};
+
+/**
  * Dividing by a fraction is rewritten as multiplying by its reciprocal
  * before the division is split up, so `\frac{x+y}{\frac{5}{2}}` becomes
  * `(x+y)(\frac{2}{5})`, not `\frac{x}{\frac{5}{2}} + \frac{y}{\frac{5}{2}}`.
@@ -148,32 +174,56 @@ export const denominatorNotFraction: RuleGuard = {
 };
 
 /**
+ * A guard that allows a rule only where the rule `id` doesn't apply.
+ *
+ * @param name The guard's name.
+ * @param id The rule that goes first.
+ * @returns The guard.
+ */
+const ruleDoesNotApply = (name: string, id: SimplifyRuleId): RuleGuard => {
+  let rule: SimplifyRule | undefined;
+  // Whether the rule applies at each node it's been tried at. Several rules
+  // can ask at the same node, and nodes aren't changed in place, so each node
+  // only needs trying once.
+  const appliesAt = new WeakMap<Node, boolean>();
+  return {
+    name,
+    allows: (node, context) => {
+      let applies = appliesAt.get(node);
+      if (applies === undefined) {
+        // Looked up on first use: `rules.ts` and `simplify.ts` import each
+        // other, so the rules may not exist yet when this module loads.
+        rule ??= ruleById(id);
+        const steps = rule?.apply(node, context)[Symbol.iterator]();
+        applies = steps ? !steps.next().done : false;
+        steps?.return?.();
+        appliesAt.set(node, applies);
+      }
+      return !applies;
+    },
+  };
+};
+
+/**
  * `reduce-fraction` reduces every fraction it can, so `\frac{6}{3}` and
  * `\frac{x}{x}` are reduced to `2` and `1`, not evaluated or written as
  * `x^{1-1}`. The rules with this guard handle the fractions it can't.
  */
-let reduceFraction: SimplifyRule | undefined;
-// Whether reduce-fraction applies at each node it's been tried at. Both
-// eval-div and divide-powers ask at the same Div nodes, and nodes aren't
-// changed in place, so each node only needs trying once.
-const reduceFractionApplies = new WeakMap<Node, boolean>();
+export const reduceFractionDoesNotApply: RuleGuard = ruleDoesNotApply(
+  'reduce-fraction-does-not-apply',
+  'reduce-fraction',
+);
 
-export const reduceFractionDoesNotApply: RuleGuard = {
-  name: 'reduce-fraction-does-not-apply',
-  allows: (node, context) => {
-    let applies = reduceFractionApplies.get(node);
-    if (applies === undefined) {
-      // Looked up on first use: `rules.ts` and `simplify.ts` import each
-      // other, so the rules may not exist yet when this module loads.
-      reduceFraction ??= ruleById('reduce-fraction');
-      const steps = reduceFraction?.apply(node, context)[Symbol.iterator]();
-      applies = steps ? !steps.next().done : false;
-      steps?.return?.();
-      reduceFractionApplies.set(node, applies);
-    }
-    return !applies;
-  },
-};
+/**
+ * `distribute` multiplies out a product with a sum as a factor before
+ * `regroup-factors` regroups it, so `(ab)(xy - yz)` becomes `abxy - abyz`,
+ * not `ab(xy - yz)`. A product that `distribute` leaves alone until it's
+ * tidy, such as `(2x)(3x)(x + 1)`, is regrouped first.
+ */
+export const distributeDoesNotApply: RuleGuard = ruleDoesNotApply(
+  'distribute-does-not-apply',
+  'distribute',
+);
 
 /**
  * The guards on each rule, by rule id. A rule without an entry has no
@@ -183,6 +233,7 @@ export const RULE_GUARDS: ReadonlyMap<SimplifyRuleId, readonly RuleGuard[]> =
   new Map<SimplifyRuleId, readonly RuleGuard[]>([
     ['distribute', [noZeroFactor]],
     ['distribute-div', [denominatorNotFraction]],
+    ['regroup-factors', [noZeroFactor, distributeDoesNotApply]],
     ['eval-mul', [noZeroFactor]],
     ['eval-add', [noSumTerm, onlyNumberTerms]],
     ['mul-fraction', [noZeroFactor, fewerThanTwoNumberFactors]],
@@ -194,10 +245,16 @@ export const RULE_GUARDS: ReadonlyMap<SimplifyRuleId, readonly RuleGuard[]> =
         fewerThanTwoNumberFactors,
         noRepeatedFactor,
         noFractionFactor,
+        noRootsToMultiply,
       ],
+    ],
+    [
+      'multiply-roots',
+      [noZeroFactor, fewerThanTwoNumberFactors, noFractionFactor],
     ],
     ['divide-powers', [reduceFractionDoesNotApply]],
     ['add-neg-to-sub', [noSumTerm]],
+    ['drop-add-identity', [noSubtractedNegative]],
   ]);
 
 /**
@@ -240,14 +297,17 @@ export type TidyTimings = {
 };
 
 /**
- * The timings `simplify` uses: `x + 0`, `1x`, negative factors and powers of
- * one are tidied first, and repeated factors once the arithmetic is done. No
- * rule is attached, so distributing `x(x + 1)` gives `xx + x`, and
- * `xx -> x^2` is a step of its own after it.
+ * The timings `simplify` uses: `x + 0`, `1x`, negative factors, subtracting
+ * a negative, the negative of a negative and powers of one are tidied first,
+ * and repeated factors once the arithmetic is done. No rule is attached, so distributing `x(x + 1)`
+ * gives `xx + x`, and `xx -> x^2` is a step of its own after it.
  *
  * Powers of one are tidied first because the arithmetic rules can't evaluate
  * a power: `3^1 + 12` would throw if `3^1` were still there when the sum is
  * evaluated.
+ *
+ * Subtracting a negative is tidied first so that `2 - (-3)` shows `2 + 3`
+ * before `5`, and `5k + (-2k) - (-1)` collects to `3k + 1`, not `3k - (-1)`.
  */
 export const DEFAULT_TIDY_TIMINGS: TidyTimings = {
   rules: {
@@ -255,6 +315,8 @@ export const DEFAULT_TIDY_TIMINGS: TidyTimings = {
     'simplify-mul': 'immediate',
     'mul-to-pow': 'deferred',
     'remove-pow-one': 'immediate',
+    'sub-neg-to-add': 'immediate',
+    'cancel-double-neg': 'immediate',
   },
 };
 
@@ -303,7 +365,13 @@ const PHASES: readonly PhaseSpec[] = [
   {
     name: 'expand',
     group: 'expand',
-    ids: ['simplify-div-by-frac', 'expand-pow', 'distribute', 'distribute-div'],
+    ids: [
+      'simplify-div-by-frac',
+      'expand-pow',
+      'distribute',
+      'distribute-div',
+      'regroup-factors',
+    ],
   },
   {
     name: 'evaluate',
@@ -318,6 +386,9 @@ const PHASES: readonly PhaseSpec[] = [
       'eval-div',
       'multiply-powers',
       'divide-powers',
+      'eval-root',
+      'simplify-radical',
+      'multiply-roots',
     ],
   },
   // After the arithmetic, so that `(3)(3)` is evaluated to `9` rather than
@@ -415,17 +486,10 @@ const MAX_ATTACHED_STEPS = 100;
 // its first substep. Giving that substep the same kind as the step would show
 // the same description twice, so these kinds get a narrower one. A kind not
 // listed keeps its own.
-const REWRITE_SUBSTEP_KINDS: Partial<
-  Record<StepKind, { readonly kind: StepKind; readonly message: string }>
-> = {
-  [StepKind.MultiplyFractions]: {
-    kind: StepKind.WriteAsOneFraction,
-    message: 'write as one fraction',
-  },
-  [StepKind.DividingByFractionIsMultiplyingByReciprocal]: {
-    kind: StepKind.MultiplyByReciprocal,
-    message: 'multiply by the reciprocal',
-  },
+const REWRITE_SUBSTEP_KINDS: Partial<Record<StepKind, StepKind>> = {
+  [StepKind.MultiplyFractions]: StepKind.WriteAsOneFraction,
+  [StepKind.DividingByFractionIsMultiplyingByReciprocal]:
+    StepKind.MultiplyByReciprocal,
 };
 
 /**
@@ -437,7 +501,7 @@ const REWRITE_SUBSTEP_KINDS: Partial<
  */
 const rewriteSubstep = (step: DraftStep): DraftStep => {
   const kind = REWRITE_SUBSTEP_KINDS[step.kind];
-  return kind ? ({ ...step, ...kind } as DraftStep) : step;
+  return kind ? ({ ...step, kind } as DraftStep) : step;
 };
 
 /**

@@ -12,6 +12,8 @@ const describeKind = (step: DraftStep): string => {
   switch (step.kind) {
     case StepKind.SimplifyExpression:
     case StepKind.AddingInverseIsSubtraction:
+    case StepKind.SubtractingNegativeIsAdding:
+    case StepKind.NegativeOfNegativeIsPositive:
     case StepKind.CollectLikeTerms:
     case StepKind.SubtractionIsAddingInverse:
     case StepKind.ReorderLikeTerms:
@@ -49,6 +51,12 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.SimplifyMultiplication:
     case StepKind.WriteAsOneFraction:
     case StepKind.MultiplyByReciprocal:
+    case StepKind.EvaluateRoot:
+    case StepKind.SimplifyRadical:
+    case StepKind.FactorRadicand:
+    case StepKind.SplitRoot:
+    case StepKind.MultiplyRadicals:
+    case StepKind.RegroupFactors:
     case StepKind.MoveTermsToOneSide:
     case StepKind.SimplifyBothSides:
     case StepKind.SimplifyLeftHandSide:
@@ -64,6 +72,7 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.ProductRule:
     case StepKind.QuotientRule:
     case StepKind.ChainRule:
+    case StepKind.SumRule:
       return step.kind;
     case StepKind.SolveForVariable:
     case StepKind.SolveSystem:
@@ -75,6 +84,8 @@ const describeKind = (step: DraftStep): string => {
       return `${step.kind} (${step.side})`;
     case StepKind.Substitute:
       return `${step.kind} (${step.substitution.type})`;
+    case StepKind.SubstituteValues:
+      return `${step.kind} (${Object.keys(step.values).join(', ')})`;
     default: {
       const unreachable: never = step;
       return unreachable;
@@ -146,7 +157,7 @@ describe('StepKind', () => {
     }
   });
 
-  test('message is still set (deprecated) and matches the kind', () => {
+  test('steps have no message: callers word them from the kind', () => {
     const solution = solved(
       solveProblem({
         type: 'SolveLinearRelation',
@@ -156,6 +167,6 @@ describe('StepKind', () => {
     );
     const step = solution.steps[0];
     expect(step?.kind).toEqual(StepKind.SolveForVariable);
-    expect(step?.message).toEqual('solve for variable');
+    expect(step).not.toHaveProperty('message');
   });
 });

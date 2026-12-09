@@ -49,8 +49,8 @@ export const multiplyMonomials = (
 
   let after: Semantic.types.Node;
   if (
-    Semantic.util.isNumber(aFactors[0]) &&
-    Semantic.util.isNumber(bFactors[0])
+    Semantic.util.isRational(aFactors[0]) &&
+    Semantic.util.isRational(bFactors[0])
   ) {
     // TODO: make the number builder handle fractions or evalNode to
     // everything for us.
@@ -65,14 +65,14 @@ export const multiplyMonomials = (
         true,
       ),
     );
-  } else if (Semantic.util.isNumber(aFactors[0])) {
+  } else if (Semantic.util.isRational(aFactors[0])) {
     after = withSign(
       Semantic.builders.mul(
         [aFactors[0], ...aFactors.slice(1), ...bFactors],
         true,
       ),
     );
-  } else if (Semantic.util.isNumber(bFactors[0])) {
+  } else if (Semantic.util.isRational(bFactors[0])) {
     after = withSign(
       Semantic.builders.mul(
         [bFactors[0], ...aFactors, ...bFactors.slice(1)],
@@ -87,7 +87,7 @@ export const multiplyMonomials = (
     after.type === NodeType.Neg ? after.arg : after,
   );
   if (
-    Semantic.util.isNumber(factors[0]) &&
+    Semantic.util.isRational(factors[0]) &&
     Semantic.util.deepEquals(factors[0], Semantic.builders.number('1'))
   ) {
     after = withSign(Semantic.builders.mul(factors.slice(1), true));
@@ -103,3 +103,19 @@ export const multiplyMonomials = (
 export const isZero = (node: Semantic.types.Node): boolean =>
   (node.type === Semantic.NodeType.Number && node.value === '0') ||
   (node.type === Semantic.NodeType.Neg && isZero(node.arg));
+
+/**
+ * Whether the first factor is the only negative one, and it's a plain
+ * negation, e.g. `(-a)(b)`, but not `(-(-a))(b)` or `(-a)(-b)`.
+ */
+export const isNegativeLeadingFactor = (
+  factors: readonly Semantic.types.Node[],
+): factors is readonly [Semantic.types.Neg, ...Semantic.types.Node[]] => {
+  const [first, ...others] = factors;
+  return (
+    first?.type === NodeType.Neg &&
+    !first.subtraction &&
+    first.arg.type !== NodeType.Neg &&
+    others.every((f) => f.type !== NodeType.Neg)
+  );
+};

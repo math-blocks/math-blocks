@@ -195,13 +195,13 @@ describe('typesetRoot', () => {
     });
 
     test.each([
-      // The placeholder lands on the tick on the left of STIX Two Math's
-      // surd, and sits clear of Latin Modern Math's.
-      ['STIX Two Math', () => fontData, true],
-      ['Latin Modern Math', () => lmFontData, false],
+      // The placeholder, which is as tall as the cursor, lands on the tick
+      // on the left of both fonts' surds.
+      ['STIX Two Math', () => fontData],
+      ['Latin Modern Math', () => lmFontData],
     ])(
       "raises an empty degree's placeholder until it clears the surd (%s)",
-      (_, getFont, raised) => {
+      (_, getFont) => {
         const font = getFont();
         const context = {
           ...makeContext(undefined, font),
@@ -214,11 +214,7 @@ describe('typesetRoot', () => {
         const [before, degree, after, surd] = contentOf(root) as HBox[];
 
         const tex = texRaise(root, font);
-        if (raised) {
-          expect(-degree.shift).toBeGreaterThan(tex + 1);
-        } else {
-          expect(-degree.shift).toBeCloseTo(tex);
-        }
+        expect(-degree.shift).toBeGreaterThan(tex + 1);
 
         const thickness =
           Layout.fontSizeForContext(context) *

@@ -15,10 +15,7 @@ const { NodeType } = Semantic;
 export const mulFraction = rule({
   id: 'mul-fraction',
   purpose: 'simplify',
-  // TODO: customize the message depending on whether there are one or more
-  // factors that are fractions.
   kind: StepKind.MultiplyFractions,
-  message: 'multiply fraction(s)',
   match: mul(
     rest('before'),
     div(bind('numerator'), bind('denominator')),

@@ -53,6 +53,12 @@ const transforms: readonly (readonly [
   ['divide-powers', undefined, '\\frac{x^5}{x^3}'],
   ['remove-pow-one', undefined, 'x^1'],
   ['add-neg-to-sub', undefined, 'x + -1'],
+  ['sub-neg-to-add', undefined, 'x - -1'],
+  ['eval-root', undefined, '\\sqrt{4}'],
+  ['simplify-radical', undefined, '\\sqrt{75}'],
+  ['multiply-roots', undefined, '\\sqrt{2}\\sqrt{3}'],
+  ['regroup-factors', undefined, '(2x)(3x)'],
+  ['cancel-double-neg', undefined, '--x'],
 ];
 
 // What each rule made with `rule()` rewrites its input in `transforms` to.
@@ -66,6 +72,8 @@ const ruleAfters: { readonly [id: string]: string } = {
   'divide-powers': 'x^{5-3}',
   'remove-pow-one': 'x',
   'add-neg-to-sub': 'x-1',
+  'sub-neg-to-add': 'x+1',
+  'cancel-double-neg': 'x',
   'eval-mul': '9',
   'eval-add': '5',
   'eval-div': '3',
@@ -73,6 +81,10 @@ const ruleAfters: { readonly [id: string]: string } = {
   distribute: '3x+3',
   'distribute-div': '\\frac{a}{c}+\\frac{b}{c}',
   'collect-like-terms': '7x',
+  'eval-root': '2',
+  'simplify-radical': '5\\sqrt{3}',
+  'multiply-roots': '\\sqrt{2*3}',
+  'regroup-factors': '(2)(3)(x)(x)',
 };
 
 const ruleFor = (id: string): Rule => {
@@ -144,6 +156,7 @@ describe('groups', () => {
         'expand-pow',
         'distribute',
         'distribute-div',
+        'regroup-factors',
       ],
       evaluate: [
         'mul-by-zero-is-zero',
@@ -155,12 +168,17 @@ describe('groups', () => {
         'eval-div',
         'multiply-powers',
         'divide-powers',
+        'eval-root',
+        'simplify-radical',
+        'multiply-roots',
       ],
       tidy: [
         'drop-add-identity',
         'simplify-mul',
         'mul-to-pow',
         'remove-pow-one',
+        'sub-neg-to-add',
+        'cancel-double-neg',
       ],
       cosmetic: ['drop-parens', 'add-neg-to-sub'],
     });

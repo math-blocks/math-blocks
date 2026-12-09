@@ -1,14 +1,22 @@
 import * as Semantic from '@math-blocks/semantic';
 
+import { toDecimal, usesDecimals } from '../eval-number';
 import { isNegative } from '../util';
 
 import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
 
+const unsign = (node: Semantic.types.Node): Semantic.types.Node =>
+  node.type === NodeType.Neg && !node.subtraction ? unsign(node.arg) : node;
+
+const unsignedFactors = (
+  node: Semantic.types.Node,
+): readonly Semantic.types.Node[] =>
+  Semantic.util.getFactors(unsign(node)).map(unsign);
+
 // TODO:
 // - powers
-// - negative factors
 export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
   if (node.type !== NodeType.Div) {
     return undefined;
@@ -24,14 +32,11 @@ export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
     return;
   }
 
-  let numFactors: readonly Semantic.types.Node[] =
-    node.args[0].type === NodeType.Neg
-      ? Semantic.util.getFactors(node.args[0].arg)
-      : Semantic.util.getFactors(node.args[0]);
-  let denFactors: readonly Semantic.types.Node[] =
-    node.args[1].type === NodeType.Neg
-      ? Semantic.util.getFactors(node.args[1].arg)
-      : Semantic.util.getFactors(node.args[1]);
+  // The signs of the factors are counted in `resultIsNegative`, so the
+  // factors themselves are compared without them, e.g. `(-a)(b)` and `ab`
+  // have the same factors.
+  let numFactors = unsignedFactors(node.args[0]);
+  let denFactors = unsignedFactors(node.args[1]);
 
   const resultIsNegative =
     isNegative(node.args[0]) !== isNegative(node.args[1]);
@@ -43,10 +48,10 @@ export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
 
   // TODO: extract numeric factors from numerator and denominator and reduce them
 
-  const numNums = numFactors.filter(Semantic.util.isNumber);
-  const denNums = denFactors.filter(Semantic.util.isNumber);
-  const numVars = numFactors.filter((node) => !Semantic.util.isNumber(node));
-  const denVars = denFactors.filter((node) => !Semantic.util.isNumber(node));
+  const numNums = numFactors.filter(Semantic.util.isRational);
+  const denNums = denFactors.filter(Semantic.util.isRational);
+  const numVars = numFactors.filter((node) => !Semantic.util.isRational(node));
+  const denVars = denFactors.filter((node) => !Semantic.util.isRational(node));
 
   const numCoeff = Semantic.util.evalNode(Semantic.builders.mul(numNums, true));
   const denCoeff = Semantic.util.evalNode(Semantic.builders.mul(denNums, true));
@@ -68,8 +73,20 @@ export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
         )
       : Semantic.builders.mul(denVars, true);
 
+  // A fraction of decimals whose quotient ends is written as a decimal, e.g.
+  // `\frac{x}{2.5} -> 0.4x`, not `\frac{2x}{5}`.
+  const decimal =
+    denVars.length === 0 && coeff.d !== 1 && usesDecimals(node)
+      ? toDecimal(Number(coeff.n), Number(coeff.d))
+      : undefined;
+
   let after: Semantic.types.Node;
-  if (Semantic.util.deepEquals(den, Semantic.builders.number('1'))) {
+  if (decimal !== undefined) {
+    after = Semantic.builders.mul(
+      [Semantic.builders.number(decimal), ...numVars],
+      true,
+    );
+  } else if (Semantic.util.deepEquals(den, Semantic.builders.number('1'))) {
     // a / 1 -> a
     after = num;
   } else if (commonFactors.length === 0 && coeff.equals(1)) {
@@ -95,7 +112,6 @@ export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
 
   return {
     kind: StepKind.ReduceFraction,
-    message: 'reduce fraction',
     before: node,
     after,
     substeps: [],

@@ -1,5 +1,18 @@
 # @math-blocks/grader
 
+## 0.5.0
+
+### Minor Changes
+
+- 4e231c0: `checkStep`'s `unknown` result gives a code in `reason` instead of an English sentence: `'gave-up'` (with the solver's `limit`), `'not-one-variable'` or `'unsolved-relation'`. Apps word and translate the message themselves. The new `UnsolvedReason` type lists the codes.
+
+### Patch Changes
+
+- defb1fc: `checkStep` returns `unknown`, with a reason that says the solver gave up, when the solver runs out of its budget on either expression.
+- Updated dependencies
+  - @math-blocks/solver@0.3.0
+  - @math-blocks/semantic@0.4.0
+
 ## 0.4.0
 
 ### Minor Changes

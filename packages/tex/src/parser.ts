@@ -306,13 +306,8 @@ class Parser {
           [index] = this.parseRow([']']);
         }
         const radicand = this.parseNode();
-        // An index in braces, e.g. `\\sqrt[{]}]{x}`, is the group's contents.
-        const indexChildren =
-          index?.children.length === 1 && index.children[0].type === 'row'
-            ? index.children[0].children
-            : index?.children;
         return builders.root(
-          indexChildren ?? null,
+          index?.children ?? null,
           radicand.type === 'row' ? radicand.children : [radicand],
         );
       }
@@ -454,26 +449,19 @@ class Parser {
         let rowCount = 0;
 
         while (terminator !== 'end' && this.index < this.input.length) {
+          const cellStart = this.index;
           [cell, terminator] = this.parseRow(['&', '\\', 'end']);
-          // An empty cell can be written as `{}`, e.g. at the bottom of a
-          // one-column matrix, where nothing at all would read as a `\\`
-          // that ends the last row.
-          const isEmptyGroup =
-            cell.children.length === 1 &&
-            cell.children[0].type === 'row' &&
-            cell.children[0].children.length === 0;
           if (
             terminator === 'end' &&
             rowCount > 0 &&
             currentCol === 0 &&
-            cell.children.length === 0
+            /^\s*\\end$/.test(this.input.slice(cellStart, this.index))
           ) {
             // A `\\` right before `\end` ends the last row rather than
-            // starting a new one, as it does in TeX.
+            // starting a new one, as it does in TeX.  An empty last row is
+            // written with something in it, e.g. `{}` at the bottom of a
+            // one-column matrix, which parses to nothing.
             break;
-          }
-          if (isEmptyGroup) {
-            cell = builders.row([]);
           }
           if (terminator === '&') {
             currentCol += 1;
@@ -873,7 +861,7 @@ class Parser {
           }
           const node = this.parseCommand(name);
           if (node) {
-            nodes.push(node);
+            pushNode(nodes, node);
           }
           continue;
         }
@@ -909,12 +897,25 @@ class Parser {
         }
       }
 
-      nodes.push(this.parseNode());
+      pushNode(nodes, this.parseNode());
     }
     this.lastTerminator = undefined;
     return [this.finishRow(nodes, over, colors), undefined];
   }
 }
+
+/**
+ * Adds a node to a row.  A row, such as a brace group in `{-3z-z}=`, is only a
+ * group in TeX, and the editor has no way to edit a row inside a row, so its
+ * children go into the row instead.
+ */
+const pushNode = (nodes: types.CharNode[], node: types.CharNode): void => {
+  if (node.type === 'row') {
+    nodes.push(...node.children);
+  } else {
+    nodes.push(node);
+  }
+};
 
 /**
  * Adds to the style of a node, or of each node in a group, e.g. the `2x` in

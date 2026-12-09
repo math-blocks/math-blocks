@@ -5,21 +5,32 @@ import { StepKind, type DraftStep } from '../../types';
 export const productRule = (
   differentiate: (node: types.Node) => DraftStep | void,
   node: types.Mul,
+  // Whether a factor is a constant, such as a number or a variable other than
+  // the one to differentiate with respect to.
+  isConstant: (node: types.Node) => boolean = util.isNumber,
 ): DraftStep | void => {
   const factors = util.getFactors(node);
 
-  const numFactors = factors.filter(util.isNumber);
-  const varFactors = factors.filter((node) => !util.isNumber(node));
+  const numFactors = factors.filter(isConstant);
+  const varFactors = factors.filter((node) => !isConstant(node));
 
   if (numFactors.length > 0) {
     const step = differentiate(builders.mul(varFactors, true));
     if (!step) {
       return;
     }
-    const sol = builders.mul([...numFactors, step.after], true);
+    // Numbers first and other constants last, e.g. `2xy` for `x^2 y`, so that
+    // the numbers can be multiplied together.
+    const sol = builders.mul(
+      [
+        ...numFactors.filter(util.isNumber),
+        ...util.getFactors(step.after),
+        ...numFactors.filter((factor) => !util.isNumber(factor)),
+      ],
+      true,
+    );
     return {
       kind: StepKind.Differentiate,
-      message: 'differentiate',
       before: node,
       after: sol,
       substeps: [step],
@@ -54,7 +65,6 @@ export const productRule = (
 
     return {
       kind: StepKind.ProductRule,
-      message: 'product rule',
       before: node,
       after: sol,
       substeps: [leftStep, rightStep],

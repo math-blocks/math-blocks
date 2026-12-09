@@ -46,6 +46,37 @@ export const isNumber = (node: types.Node): boolean => {
   }
 };
 
+/**
+ * Whether `node` is a rational number made only of numbers, such as `2`,
+ * `-\frac{3}{4}`, `2 + 3` or `2^3`. Unlike `isNumber`, it's false for
+ * anything with a root in it, such as `\sqrt{3}` or `2\sqrt{3}`, and for a
+ * power whose exponent isn't a whole number, such as `2^{\frac{1}{2}}`:
+ * those are usually irrational.
+ *
+ * Code that adds and multiplies numbers can use it to treat a root like a
+ * variable, so that `2\sqrt{3} + 5\sqrt{3}` is collected like `2x + 5x`.
+ */
+export const isRational = (node: types.Node): boolean => {
+  switch (node.type) {
+    case NodeType.Number:
+      return true;
+    case NodeType.Neg:
+      return isRational(node.arg);
+    case NodeType.Div:
+    case NodeType.Mul:
+    case NodeType.Add:
+      return node.args.every(isRational);
+    case NodeType.Power:
+      return (
+        isRational(node.base) &&
+        node.exp.type === NodeType.Number &&
+        /^[0-9]+$/.test(node.exp.value)
+      );
+    default:
+      return false;
+  }
+};
+
 // TODO: autogenerate this from the validation schema
 const isUnsignedInteger = (node: types.Node): node is types.Number =>
   node.type === NodeType.Number && /^[0-9]+$/.test(node.value);

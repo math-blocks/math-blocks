@@ -1,7 +1,7 @@
 import { types, util } from '@math-blocks/semantic';
 
 import { applyRule, parse, print } from '../../../test-util';
-import type { DraftStep } from '../../../types';
+import { StepKind, type DraftStep } from '../../../types';
 
 import { distributeDiv as _distributeDiv } from '../distribute-div';
 
@@ -22,7 +22,7 @@ describe('distribute division', () => {
 
     const step = distributeDiv(ast);
 
-    expect(step.message).toEqual('distribute division');
+    expect(step.kind).toEqual(StepKind.DistributeDivision);
     expect(print(step.after)).toMatchInlineSnapshot(
       `"\\frac{a}{c}+\\frac{b}{c}"`,
     );
@@ -34,7 +34,7 @@ describe('distribute division', () => {
 
     const step = distributeDiv(ast);
 
-    expect(step.message).toEqual('distribute division');
+    expect(step.kind).toEqual(StepKind.DistributeDivision);
     expect(print(step.after)).toMatchInlineSnapshot(
       `"\\frac{a}{c}-\\frac{b}{c}"`,
     );
@@ -46,30 +46,30 @@ describe('distribute division', () => {
 
     const step = distributeDiv(ast);
 
-    expect(step.message).toEqual('distribute division');
+    expect(step.kind).toEqual(StepKind.DistributeDivision);
     expect(print(step.after)).toMatchInlineSnapshot(
       `"-\\frac{a}{c}-\\frac{b}{c}"`,
     );
     expect(
       step.substeps.map((substep) => [
-        substep.message,
+        substep.kind,
         print(substep.before),
         print(substep.after),
       ]),
     ).toMatchInlineSnapshot(`
       [
         [
-          "divide each term",
+          "divide-each-term",
           "\\frac{a+b}{-c}",
           "\\frac{a}{-c}+\\frac{b}{-c}",
         ],
         [
-          "dividing a positive by a negative is negative",
+          "dividing-positive-by-negative-is-negative",
           "\\frac{a}{-c}",
           "-\\frac{a}{c}",
         ],
         [
-          "dividing a positive by a negative is negative",
+          "dividing-positive-by-negative-is-negative",
           "\\frac{b}{-c}",
           "-\\frac{b}{c}",
         ],
@@ -82,30 +82,30 @@ describe('distribute division', () => {
 
     const step = distributeDiv(ast);
 
-    expect(step.message).toEqual('distribute division');
+    expect(step.kind).toEqual(StepKind.DistributeDivision);
     expect(print(step.after)).toMatchInlineSnapshot(
       `"-\\frac{a}{c}+\\frac{b}{c}"`,
     );
     expect(
       step.substeps.map((substep) => [
-        substep.message,
+        substep.kind,
         print(substep.before),
         print(substep.after),
       ]),
     ).toMatchInlineSnapshot(`
       [
         [
-          "divide each term",
+          "divide-each-term",
           "\\frac{a-b}{-c}",
           "\\frac{a}{-c}-\\frac{b}{-c}",
         ],
         [
-          "dividing a positive by a negative is negative",
+          "dividing-positive-by-negative-is-negative",
           "\\frac{a}{-c}",
           "-\\frac{a}{c}",
         ],
         [
-          "dividing two negatives is a positive",
+          "dividing-two-negatives-is-positive",
           "-\\frac{b}{-c}",
           "\\frac{b}{c}",
         ],

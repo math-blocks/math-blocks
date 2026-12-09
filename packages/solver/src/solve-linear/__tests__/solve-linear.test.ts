@@ -450,6 +450,57 @@ describe('solveLinear', () => {
     `);
   });
 
+  describe('double negatives', () => {
+    test.each([
+      ['x=--1', 'x=1'],
+      ['--x=3', 'x=3'],
+      ['2x=---4', 'x=-2'],
+    ])('%s -> %s', (input, expected) => {
+      const result = solveLinear(parseNumRel(input), builders.identifier('x'));
+      expect(result && print(result.after)).toEqual(expected);
+    });
+  });
+
+  describe('decimal coefficients', () => {
+    test.each([
+      // The reciprocal of 0.5 is a whole number, so both sides are
+      // multiplied by it.
+      ['0.5x+1.25=3', 'x=3.5'],
+      ['1.5x=4.5', 'x=3'],
+      ['2.5x\\le1', 'x\\leq0.4'],
+      // Dividing by -1.9 gives a repeating decimal, so it's a fraction.
+      ['1.3x+7.8-3.2x=10', 'x=-\\frac{22}{19}'],
+      ['-1.9x=2.2', 'x=-\\frac{22}{19}'],
+      ['-2.5x>1', 'x\\lt-0.4'],
+      // A negative coefficient whose reciprocal is a whole number, alone on
+      // either side, with or without a constant beside it.
+      ['-0.5x=2.5', 'x=-5'],
+      ['2.5=-0.5x', '-5=x'],
+      ['2-0.5x=2.5', 'x=-1'],
+      ['2.5=2-0.5x', '-1=x'],
+      ['2.5=2-0.25x', '-2=x'],
+      ['0.5=-0.5x+0', '-1=x'],
+      ['-0.5x<1', 'x\\gt-2'],
+    ])('%s -> %s', (input, expected) => {
+      const result = solveLinear(parseNumRel(input), builders.identifier('x'));
+      expect(result && print(result.after)).toEqual(expected);
+    });
+
+    it('divides by a decimal coefficient as it is written', () => {
+      const result = solveLinear(
+        parseNumRel('-1.9x=2.2'),
+        builders.identifier('x'),
+      )!;
+      expect(concreteSteps(result).map((step) => print(step.after)))
+        .toMatchInlineSnapshot(`
+          [
+            "\\frac{-1.9x}{-1.9}=\\frac{2.2}{-1.9}",
+            "x=-\\frac{22}{19}",
+          ]
+        `);
+    });
+  });
+
   it('(2+\\frac{y}{3})+2y=-1', () => {
     const before = parseNumRel('(2+\\frac{y}{3})+2y=-1');
     const ident = builders.identifier('y');
@@ -700,6 +751,53 @@ describe('solveLinear', () => {
     expect(print(result.after)).toEqual(expected);
   });
 
+  // The variable is already alone on one side, but the other side still
+  // needs simplifying, as it does after dividing both sides by the
+  // coefficient and cancelling it one substep at a time.
+  it.each`
+    input                | variable | expected  | kind
+    ${'x=\\frac{12}{2}'} | ${'x'}   | ${'x=6'}  | ${StepKind.SimplifyRightHandSide}
+    ${'d=\\frac{6}{-3}'} | ${'d'}   | ${'d=-2'} | ${StepKind.SimplifyRightHandSide}
+    ${'b=(-4)(-1)'}      | ${'b'}   | ${'b=4'}  | ${StepKind.SimplifyRightHandSide}
+    ${'\\frac{12}{2}=x'} | ${'x'}   | ${'6=x'}  | ${StepKind.SimplifyLeftHandSide}
+  `(
+    'simplifies the other side of $input when $variable is isolated',
+    ({ input, variable, expected, kind }) => {
+      const result = solveLinear(
+        parseNumRel(input),
+        builders.identifier(variable),
+      )!;
+      expect(print(result.after)).toEqual(expected);
+      expect(result.numberOfSolutions).toEqual(NumberOfSolutions.One);
+      expect(result.substeps.map((step) => step.kind)).toEqual([kind]);
+    },
+  );
+
+  it('simplifies b = (-4)(-1) built without parens', () => {
+    const b = builders.identifier('b');
+    const before = builders.eq([
+      b,
+      builders.mul(
+        [
+          builders.neg(builders.number('4')),
+          builders.neg(builders.number('1')),
+        ],
+        false,
+      ),
+    ]);
+    const result = solveLinear(before, b)!;
+    expect(print(result.after)).toEqual('b=4');
+  });
+
+  it('leaves x = \\frac{1}{2} as it is', () => {
+    const result = solveLinear(
+      parseNumRel('x=\\frac{1}{2}'),
+      builders.identifier('x'),
+    )!;
+    expect(print(result.after)).toEqual('x=\\frac{1}{2}');
+    expect(result.substeps).toEqual([]);
+  });
+
   it("doesn't treat y = 3 as already solved for x", () => {
     const result = solveLinear(parseNumRel('y = 3'), builders.identifier('x'));
     expect(result?.numberOfSolutions).not.toEqual(NumberOfSolutions.One);
@@ -813,8 +911,8 @@ describe('solveLinear strategies', () => {
     expect(printSteps(isolate.before, isolate.substeps)).toMatchInlineSnapshot(`
       [
         "\\frac{7x}{3}=-3",
-        "\\frac{3}{7}*\\frac{7x}{3}=\\frac{3}{7}*-3 - do the same operation to both sides",
-        "x=-\\frac{9}{7} - simplify both sides",
+        "\\frac{3}{7}*\\frac{7x}{3}=\\frac{3}{7}*-3 - do-same-operation-to-both-sides",
+        "x=-\\frac{9}{7} - simplify-both-sides",
       ]
     `);
     expect(print(result.after)).toMatchInlineSnapshot(`"x=-\\frac{9}{7}"`);

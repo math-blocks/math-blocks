@@ -32,8 +32,9 @@ export type Context = {
   readonly selection?: Selection;
   // Whether to draw a placeholder box in each empty row, such as an empty
   // numerator or subscript, so that the user can see where the row is. The
-  // box is about the size of a digit, and the row is as wide as the box. The
-  // top-level row and the row of a command being typed never get one.
+  // box is as wide as a digit and as tall as the cursor, and the row is as
+  // big as the box. The top-level row and the row of a command being typed
+  // never get one.
   // Defaults to false, which leaves empty rows blank, with some width so that
   // the cursor has somewhere to go.
   readonly emptyRowPlaceholders?: boolean;

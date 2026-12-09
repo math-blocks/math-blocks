@@ -1,0 +1,89 @@
+/* The Settings button and the settings it shows under the Problem panel's
+   actions. */
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  text-decoration: underline;
+}
+
+.chevron {
+  transition: transform 0.15s ease;
+}
+
+.toggle[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+
+.panel {
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--chip);
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  max-width: 360px;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.check > span {
+  display: grid;
+  gap: 4px;
+}
+
+.check input {
+  margin-top: 3px;
+}
+
+.label {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.input {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

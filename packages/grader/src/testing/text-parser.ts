@@ -65,6 +65,18 @@ const getPrefixParselet = (
         parse: (parser) =>
           Semantic.builders.neg(parser.parseWithOperator('neg'), false),
       };
+    case 'root':
+      // `√75`, `∛8`, or `√(2*8)` for a radicand of more than one token.
+      return {
+        parse: (parser) => {
+          const radicand = parser.parseWithOperator('caret');
+          return Semantic.builders.root(
+            radicand.type === NodeType.Parens ? radicand.arg : radicand,
+            Semantic.builders.number(token.index),
+            token.index === '2',
+          );
+        },
+      };
     case 'lparen':
       return {
         parse: (parser) => {
@@ -144,6 +156,8 @@ const getInfixParselet = (
       return { op: 'mul.imp', parse: parseNaryInfix('mul.imp') };
     case 'number':
       return { op: 'mul.imp', parse: parseNaryInfix('mul.imp') };
+    case 'root':
+      return { op: 'mul.imp', parse: parseNaryInfix('mul.imp') };
     case 'lparen':
       return {
         op: 'mul.imp',
@@ -197,7 +211,11 @@ const parseNaryArgs = (
 ): OneOrMore<Node> => {
   const token = parser.peek();
 
-  if (token.type === 'identifier' || token.type === 'number') {
+  if (
+    token.type === 'identifier' ||
+    token.type === 'number' ||
+    token.type === 'root'
+  ) {
     // implicit multiplication
   } else {
     // an explicit operation, e.g. plus, times, etc.
@@ -217,7 +235,10 @@ const parseNaryArgs = (
     return [expr, ...parseNaryArgs(parser, op)];
   } else if (op === 'mul.exp' && nextToken.type === 'times') {
     return [expr, ...parseNaryArgs(parser, op)];
-  } else if (op === 'mul.imp' && nextToken.type === 'identifier') {
+  } else if (
+    op === 'mul.imp' &&
+    (nextToken.type === 'identifier' || nextToken.type === 'root')
+  ) {
     return [expr, ...parseNaryArgs(parser, op)];
   } else if (op === 'eq' && nextToken.type === 'eq') {
     return [expr, ...parseNaryArgs(parser, op)];

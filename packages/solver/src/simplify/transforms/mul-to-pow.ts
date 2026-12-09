@@ -52,7 +52,6 @@ export function mulToPow(node: Semantic.types.Node): DraftStep | void {
   // TODO: mimic the implicitness of the incoming node.
   return {
     kind: StepKind.RepeatedMultiplicationIsPower,
-    message: 'repeated multiplication can be written as a power',
     before: node,
     after: Semantic.builders.mul(newFactors, true),
     substeps: [],

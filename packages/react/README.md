@@ -258,9 +258,11 @@ An empty row inside the math, such as an empty numerator or denominator, an
 empty subscript or superscript, the empty limits of a ∑, an empty radicand or
 root index, an empty matrix cell, the inside of empty brackets or an accent's
 empty base, gets a placeholder box, so that the user can see where the row is
-and what's left to fill in. The box is the size of a digit in the row's font
-size, so it's smaller in scripts and limits, and it takes its size from the
-font's "0", so it lines up in every font. The empty row is as wide as the box.
+and what's left to fill in. The box is as wide as a digit and as tall as the
+cursor, in the row's font size, so it's smaller in scripts and limits, and the
+cursor fits inside it without changing size when the first character is typed.
+Its width comes from the font's "0", so it lines up in every font. The empty
+row is as big as the box.
 Clicking the box puts the cursor in its row.
 
 The `emptyRowPlaceholders` prop picks how the boxes look:

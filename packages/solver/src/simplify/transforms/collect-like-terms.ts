@@ -8,7 +8,6 @@ import {
   seq,
   tryS,
   type PlainStepKind,
-  type StepMessage,
 } from '../../rewrite/combinators';
 import { bind, type Pattern } from '../../rewrite/pattern';
 import { rule, type Replacement } from '../../rewrite/rule';
@@ -23,6 +22,8 @@ import {
   type NodeLink,
 } from '../../types';
 
+import { evalNumber as evalNode } from '../eval-number';
+
 import { addFractionsSteps } from './add-fractions';
 
 /**
@@ -30,7 +31,6 @@ import { addFractionsSteps } from './add-fractions';
  *
  * @param id The rule's id.
  * @param kind The kind of step.
- * @param message The step's debug label.
  * @param match The pattern the sum must match.
  * @param replace Works out the step's result and substeps from the sum, or
  *   returns `undefined` if there's nothing to do.
@@ -39,7 +39,6 @@ import { addFractionsSteps } from './add-fractions';
 const phase = <K extends PlainStepKind>(
   id: string,
   kind: K,
-  message: StepMessage<K>,
   match: Pattern,
   replace: (node: types.Node) => Replacement | undefined,
 ): Strategy =>
@@ -48,7 +47,6 @@ const phase = <K extends PlainStepKind>(
       id,
       purpose: 'simplify',
       kind,
-      message,
       match,
       replace: (_bindings, { node }) => replace(node),
     }),
@@ -63,49 +61,42 @@ const anyNode = bind('node');
 const reorderLikeTerms = phase(
   'reorder-like-terms',
   StepKind.ReorderLikeTerms,
-  'reorder terms so that like terms are beside each other',
   anySum,
   (node) => orderTerms(node as types.Add),
 );
 const addNumberTerms = phase(
   'add-number-terms',
   StepKind.EvaluateAddition,
-  'evaluate addition',
   anySum,
   (node) => addNumbers(node as types.Add),
 );
 const writeCoefficients = phase(
   'write-coefficients',
   StepKind.WriteCoefficients,
-  'write the coefficients',
   anySum,
   (node) => writeCoeffs(node as types.Add),
 );
 const factorVariableParts = phase(
   'factor-variable-parts',
   StepKind.FactorVariablePartOfLikeTerms,
-  'factor variable part of like terms',
   anySum,
   (node) => groupTerms(node as types.Add),
 );
 const computeNewCoefficients = phase(
   'compute-new-coefficients',
   StepKind.ComputeNewCoefficients,
-  'compute new coefficients',
   anyNode,
   (node) => evaluteCoeffs(node),
 );
 const dropZeroTermsStep = phase(
   'drop-zero-terms',
   StepKind.DropAddingZero,
-  'drop adding zero',
   anyNode,
   (node) => dropZeroTerms(node),
 );
 const simplifyTermsStep = phase(
   'simplify-terms',
   StepKind.SimplifyTerms,
-  'simplify terms',
   anyNode,
   (node) => simplifyTerms(node),
 );
@@ -137,7 +128,6 @@ const collectLikeTermsStrategy: Strategy = guard(
   hasLikeTerms,
   named(
     StepKind.CollectLikeTerms,
-    'collect like terms',
     seq(
       tryS(reorderLikeTerms),
       tryS(addNumberTerms),
@@ -244,11 +234,11 @@ const getGroups = (terms: readonly types.Node[]): Groups => {
  * a number.
  */
 const getVarPart = (term: types.Node): types.Node | null => {
-  if (util.isNumber(term)) {
+  if (util.isRational(term)) {
     return null;
   }
   const factors = fancyGetFactors(term);
-  const nonNumericFactors = factors.filter((f) => !util.isNumber(f));
+  const nonNumericFactors = factors.filter((f) => !util.isRational(f));
   return builders.mul(nonNumericFactors, true);
 };
 
@@ -369,16 +359,16 @@ const withExplicitCoeff = (node: types.Node): types.Node => {
     const arg = withExplicitCoeff(node.arg);
     return arg === node.arg ? node : builders.neg(arg, node.subtraction);
   }
-  if (node.type === NodeType.Div && util.isNumber(node.args[1])) {
+  if (node.type === NodeType.Div && util.isRational(node.args[1])) {
     const [num, den] = node.args;
     const numFactors = util.getFactors(num);
-    const [coeff, varFactors] = util.isNumber(numFactors[0])
+    const [coeff, varFactors] = util.isRational(numFactors[0])
       ? [numFactors[0], numFactors.slice(1)]
       : [builders.number('1'), numFactors];
     return builders.mul([builders.div(coeff, den), ...varFactors], true);
   }
   const factors = util.getFactors(node);
-  if (util.isNumber(factors[0])) {
+  if (util.isRational(factors[0])) {
     return node;
   }
   return builders.mul([builders.number('1'), ...factors], true);
@@ -428,7 +418,7 @@ const getSignedCoeff = (
   copy: (coeff: types.Node) => types.Node = (coeff) => coeff,
 ): { readonly coeff: types.Node; readonly signed: types.Node } => {
   const { sign, abs } = splitSign(term);
-  const coeff = util.isNumber(abs) ? abs : getCoeff(abs);
+  const coeff = util.isRational(abs) ? abs : getCoeff(abs);
   const signed = withSign(sign === 'sub' && first ? 'neg' : sign, copy(coeff));
   return { coeff, signed };
 };
@@ -469,7 +459,7 @@ const groupTerms = (node: types.Add): Replacement | undefined => {
         links.push([coeff.id, signed.id]);
       }
       const valueVars = fancyGetFactors(abs).filter(
-        (factor) => !util.isNumber(factor),
+        (factor) => !util.isRational(factor),
       );
       if (valueVars.length === varFactors.length) {
         valueVars.forEach((factor, i) => {
@@ -510,7 +500,7 @@ const evaluteCoeffs = (node: types.Node): Replacement | undefined => {
   const newTerms = util.getTerms(node).map((term, index) => {
     if (
       term.type !== NodeType.Mul ||
-      !util.isNumber(term.args[0]) ||
+      !util.isRational(term.args[0]) ||
       // Leave a coefficient that's already in its simplest form, e.g. `3`,
       // as it is, so that it keeps its id.
       util.deepEquals(evalNode(term.args[0]), term.args[0])
@@ -546,18 +536,15 @@ const evaluteCoeffs = (node: types.Node): Replacement | undefined => {
         sum.type === NodeType.Mul
           ? {
               kind: StepKind.EvaluateMultiplication,
-              message: 'evaluate multiplication',
               ...common,
             }
           : sum.type === NodeType.Div
             ? {
                 kind: StepKind.EvaluateDivision,
-                message: 'evaluate division',
                 ...common,
               }
             : {
                 kind: StepKind.EvaluateAddition,
-                message: 'evaluate addition',
                 ...common,
               },
       ]);
@@ -663,7 +650,7 @@ const fancyGetFactors = (arg: types.Node): readonly types.Node[] => {
   let factors: readonly types.Node[];
 
   // TODO: move this logic into `getFactors`.
-  if (arg.type === NodeType.Div && util.isNumber(arg.args[1])) {
+  if (arg.type === NodeType.Div && util.isRational(arg.args[1])) {
     const [num, den] = arg.args;
     factors = [
       ...getFactors(num),
@@ -672,7 +659,7 @@ const fancyGetFactors = (arg: types.Node): readonly types.Node[] => {
       builders.div(builders.number('1'), den),
     ];
   } else if (arg.type === NodeType.Neg) {
-    if (arg.arg.type === NodeType.Div && util.isNumber(arg.arg.args[1])) {
+    if (arg.arg.type === NodeType.Div && util.isRational(arg.arg.args[1])) {
       const [num, den] = arg.arg.args;
       factors = [
         ...getFactors(num),
@@ -688,21 +675,4 @@ const fancyGetFactors = (arg: types.Node): readonly types.Node[] => {
   }
 
   return factors;
-};
-
-/**
- * Returns either a number, fraction (div), or negative (neg) node.
- */
-const evalNode = (node: types.Node): types.Node => {
-  const value = util.evalNode(node);
-
-  const newValue =
-    value.d === 1
-      ? builders.number(value.n.toString())
-      : builders.div(
-          builders.number(value.n.toString()),
-          builders.number(value.d.toString()),
-        );
-
-  return value.s === -1 ? builders.neg(newValue) : newValue;
 };

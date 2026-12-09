@@ -33,10 +33,6 @@ const KNOWN_GROWTH: ReadonlySet<string> = new Set([
   'multiply-powers',
   'mul-to-pow',
   'divide-powers',
-
-  // TODO(#1251): reduce-fraction pulls a negative out of a fraction without
-  // removing it, e.g. `\frac{5 \cdot -y}{9 + -x} -> -\frac{(5)(-y)}{9 + -x}`.
-  'reduce-fraction',
 ]);
 
 /**
@@ -93,6 +89,7 @@ test('every rule has a purpose', () => {
   ).toMatchInlineSnapshot(`
     {
       "add-neg-to-sub": "simplify",
+      "cancel-double-neg": "simplify",
       "collect-like-terms": "simplify",
       "distribute": "expand",
       "distribute-div": "expand",
@@ -102,15 +99,20 @@ test('every rule has a purpose', () => {
       "eval-add": "simplify",
       "eval-div": "simplify",
       "eval-mul": "simplify",
+      "eval-root": "simplify",
       "expand-pow": "expand",
       "mul-by-zero-is-zero": "simplify",
       "mul-fraction": "simplify",
       "mul-to-pow": "simplify",
       "multiply-powers": "simplify",
+      "multiply-roots": "simplify",
       "reduce-fraction": "simplify",
+      "regroup-factors": "simplify",
       "remove-pow-one": "simplify",
       "simplify-div-by-frac": "simplify",
       "simplify-mul": "simplify",
+      "simplify-radical": "transform",
+      "sub-neg-to-add": "simplify",
     }
   `);
 });

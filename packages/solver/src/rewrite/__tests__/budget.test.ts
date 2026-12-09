@@ -26,7 +26,6 @@ const inc = fromRule({
     const step: DraftStep = {
       // The kind is arbitrary; these tests don't look at it.
       kind: StepKind.SimplifyExpression,
-      message: 'simplify expression',
       before: node,
       after: num(Number((node as Semantic.types.Number).value) + 1),
       substeps: [],
@@ -43,7 +42,6 @@ const grow = fromRule({
   *apply(node) {
     const step: DraftStep = {
       kind: StepKind.SimplifyExpression,
-      message: 'simplify expression',
       before: node,
       after: Semantic.builders.add([node, num(1)]),
       substeps: [],

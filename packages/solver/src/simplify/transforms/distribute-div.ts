@@ -41,7 +41,6 @@ const fixSign = (term: Node, index: number): DraftStep => {
     const [num, den] = frac.args;
     return {
       kind: StepKind.DividingTwoNegativesIsPositive,
-      message: 'dividing two negatives is a positive',
       before: term,
       after: Semantic.builders.div(num, (den as Semantic.types.Neg).arg),
       substeps: [],
@@ -51,7 +50,6 @@ const fixSign = (term: Node, index: number): DraftStep => {
   const [num, den] = (term as Semantic.types.Div).args;
   return {
     kind: StepKind.DividingPositiveByNegativeIsNegative,
-    message: 'dividing a positive by a negative is negative',
     before: term,
     after: Semantic.builders.neg(
       Semantic.builders.div(num, (den as Semantic.types.Neg).arg),
@@ -73,7 +71,6 @@ export const distributeDiv = rule({
   id: 'distribute-div',
   purpose: 'expand',
   kind: StepKind.DistributeDivision,
-  message: 'distribute division',
   match: div(add(rest('terms')), bind('denominator')),
   replace: ({ terms, denominator }, { node }) => {
     // Each term gets its own copy of the denominator, so that no two nodes in
@@ -97,7 +94,6 @@ export const distributeDiv = rule({
       substeps: [
         {
           kind: StepKind.DivideEachTerm,
-          message: 'divide each term',
           before: node,
           after: dividedSum,
           substeps: [],
