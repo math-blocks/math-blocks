@@ -30,7 +30,8 @@
 .row,
 .band,
 .group,
-.section {
+.section,
+.current {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: subgrid;
@@ -270,6 +271,45 @@
   opacity: 0.7;
 }
 
+/* An equation number that the active step reads stays lit on a faded line,
+   so the line's other cells fade instead. */
+.dimmed:has([data-lit]) {
+  opacity: 1;
+}
+
+.dimmed:has([data-lit]) > :not(.tag) {
+  opacity: 0.35;
+}
+
+.dimmed:has([data-lit]):hover > :not(.tag) {
+  opacity: 0.7;
+}
+
+/* The Step by step view's current step, on a highlighted band that fills
+   exactly its rows. The edge is drawn inside the band, so that it doesn't
+   spill over the rows around it or a section's rail. */
+.current {
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  box-shadow: inset 0 0 0 1.5px
+    color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.current .row {
+  border-top: 0;
+}
+
+.currentTitle {
+  font-weight: 600;
+}
+
+/* How many of an expanded step's substeps the Step by step view still has
+   to show. */
+.toCome {
+  grid-column: -2 / -1;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* On a narrow panel, each note goes above its line, across the whole width,
    so the lines get all of it. */
 @container (max-width: 640px) {
@@ -277,7 +317,8 @@
     grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1fr);
   }
 
-  .note {
+  .note,
+  .toCome {
     grid-column: 1 / -1;
     order: -1;
     padding: 12px 0 0;
