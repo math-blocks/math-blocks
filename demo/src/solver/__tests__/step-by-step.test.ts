@@ -13,6 +13,7 @@ import {
   progressAt,
   revealFor,
   revealState,
+  stepToSkip,
   stopFor,
   walkSteps,
 } from '../step-by-step';
@@ -112,6 +113,17 @@ describe('moving through the stops', () => {
   test('the last stop in a step', () => {
     expect(lastStopIn(walk, '3')).toBe('3.2');
     expect(lastStopIn(walk, '2')).toBe(null);
+  });
+
+  test('Skip goes to the end of the innermost step with stops left', () => {
+    const nested = ['1', '3.1', '3.2.1', '3.2.2', '3.3', '4'];
+    expect(stepToSkip(nested, '3.2.1')).toBe('3.2');
+    // At the end of 3.2, skipping goes to the end of 3 instead.
+    expect(stepToSkip(nested, '3.2.2')).toBe('3');
+    // At the end of 3, or on a top-level step, it skips to the answer.
+    expect(stepToSkip(nested, '3.3')).toBe(null);
+    expect(stepToSkip(nested, '1')).toBe(null);
+    expect(stepToSkip(nested, null)).toBe(null);
   });
 });
 
