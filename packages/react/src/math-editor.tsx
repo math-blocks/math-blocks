@@ -12,7 +12,6 @@ import { useMissingGlyphs } from './use-missing-glyphs';
 import styles from './editor.module.css';
 import SceneRenderer, { getSceneOffset } from './scene-renderer';
 import type { EmptyRowPlaceholders } from './scene-renderer';
-import { getCursorMargin, getScrollLeftToShow } from './scroll-to-cursor';
 import useEventListener from './use-event-listener';
 import { useEditorShortcuts } from './shortcuts';
 import type { ShortcutsConfig } from './shortcuts';
@@ -539,11 +538,11 @@ const MathEditorWithRef = (
     const start = offset.x + cursor.x;
     const end = start + cursor.width;
     const { clientWidth } = scroller;
-    const scrollLeft = getScrollLeftToShow(
+    const scrollLeft = Typesetter.getScrollLeftToShow(
       { scrollLeft: scroller.scrollLeft, clientWidth },
       start,
       end,
-      getCursorMargin(fontSize, clientWidth),
+      Typesetter.getCursorMargin(fontSize, clientWidth),
     );
     if (scrollLeft !== scroller.scrollLeft) {
       scroller.scrollLeft = scrollLeft;
