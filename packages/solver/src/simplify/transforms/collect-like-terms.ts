@@ -3,6 +3,7 @@ import { types, builders, util, NodeType } from '@math-blocks/semantic';
 
 import { composeLinks, finishStep } from '../../links';
 import {
+  choice,
   guard,
   named,
   seq,
@@ -118,24 +119,48 @@ const hasLikeTerms = (node: types.Node): boolean => {
 };
 
 /**
+ * Whether `node` is a sum with like terms other than numbers, e.g. `2x + x`.
+ * In `2 - 2 + x` the only like terms are numbers.
+ */
+const hasLikeVariableTerms = (node: types.Node): boolean =>
+  node.type === NodeType.Add &&
+  [...getGroups(node.args).entries()].some(
+    ([key, group]) => key !== null && group.length > 1,
+  );
+
+/**
  * Collects like terms as a sequence of smaller steps, which become the
  * substeps: reorder the terms, add the numbers, write the coefficients,
  * factor out each variable part, compute the new coefficients, drop zero
  * terms and simplify the terms. Each of them is skipped when there's
  * nothing for it to do.
+ *
+ * When the numbers are the only like terms, e.g. `2 - 2 + x`, the step only
+ * adds the numbers (moving them next to each other first, and dropping the
+ * sum if it's zero), so it's an 'evaluate addition' step rather than
+ * 'collect like terms'.
  */
 const collectLikeTermsStrategy: Strategy = guard(
   hasLikeTerms,
-  named(
-    StepKind.CollectLikeTerms,
-    seq(
-      tryS(reorderLikeTerms),
-      tryS(addNumberTerms),
-      tryS(writeCoefficients),
-      tryS(factorVariableParts),
-      tryS(computeNewCoefficients),
-      tryS(dropZeroTermsStep),
-      tryS(simplifyTermsStep),
+  choice(
+    guard(
+      hasLikeVariableTerms,
+      named(
+        StepKind.CollectLikeTerms,
+        seq(
+          tryS(reorderLikeTerms),
+          tryS(addNumberTerms),
+          tryS(writeCoefficients),
+          tryS(factorVariableParts),
+          tryS(computeNewCoefficients),
+          tryS(dropZeroTermsStep),
+          tryS(simplifyTermsStep),
+        ),
+      ),
+    ),
+    named(
+      StepKind.EvaluateAddition,
+      seq(tryS(reorderLikeTerms), addNumberTerms, tryS(dropZeroTermsStep)),
     ),
   ),
 );
@@ -157,6 +182,12 @@ export const collectLikeTerms: Rule = {
       }
       const { step } = branch;
       const finished = step.substeps.map((substep) => finishStep(substep));
+      if (step.kind === StepKind.EvaluateAddition && finished.length === 1) {
+        // Only adding the numbers, e.g. `2 - 2 + x -> 0 + x`: the step is
+        // that substep, rather than a step wrapping a step of the same kind.
+        yield finished[0];
+        continue;
+      }
       yield {
         ...step,
         substeps: finished,

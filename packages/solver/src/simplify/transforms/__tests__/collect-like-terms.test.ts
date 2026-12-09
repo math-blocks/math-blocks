@@ -381,17 +381,20 @@ describe('collect like terms', () => {
 
       const step = collectLikeTerms(ast);
 
-      expect(step.kind).toEqual(StepKind.CollectLikeTerms);
+      // The numbers are the only like terms, so the step only adds them.
+      expect(step.kind).toEqual(StepKind.EvaluateAddition);
       expect(print(step.after)).toMatchInlineSnapshot(`"x+5"`);
     });
 
-    test('3 - 1x - 1 -> -x + 2', () => {
+    test('3 - 1x - 1 -> 2 - 1x', () => {
       const ast = parse('3 - 1x - 1');
 
       const step = collectLikeTerms(ast);
 
-      expect(step.kind).toEqual(StepKind.CollectLikeTerms);
-      expect(print(step.after)).toMatchInlineSnapshot(`"2-x"`);
+      // The numbers are the only like terms, so the step only adds them, and
+      // leaves `1x` for another step.
+      expect(step.kind).toEqual(StepKind.EvaluateAddition);
+      expect(print(step.after)).toMatchInlineSnapshot(`"2-1x"`);
     });
 
     test('3 - x - 1 -> -x + 2', () => {
@@ -399,7 +402,8 @@ describe('collect like terms', () => {
 
       const step = collectLikeTerms(ast);
 
-      expect(step.kind).toEqual(StepKind.CollectLikeTerms);
+      // The numbers are the only like terms, so the step only adds them.
+      expect(step.kind).toEqual(StepKind.EvaluateAddition);
       expect(print(step.after)).toMatchInlineSnapshot(`"2-x"`);
     });
   });
@@ -480,6 +484,9 @@ describe('collect like terms', () => {
 
       const step = collectLikeTerms(ast);
 
+      // Adding `2 - 2` isn't collecting like terms: the numbers are the only
+      // like terms.
+      expect(step.kind).toEqual(StepKind.EvaluateAddition);
       expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "2-2+\\frac{7y}{3}",
@@ -523,6 +530,10 @@ describe('adding fractions', () => {
   const computeSteps = (input: string): string[] => {
     const ast = parse(input);
     const step = collectLikeTerms(ast);
+    // A step that only adds numbers is the 'evaluate addition' step itself.
+    if (step.kind === 'evaluate-addition') {
+      return printSteps(step.before, step.substeps);
+    }
     const compute = step.substeps.find(
       (substep) =>
         substep.kind === 'compute-new-coefficients' ||

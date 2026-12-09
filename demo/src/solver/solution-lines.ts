@@ -72,6 +72,7 @@ const isDerivative = (
 const ONE_OPERATION_KINDS: ReadonlySet<Solver.Step['kind']> = new Set([
   Solver.StepKind.CollectLikeTerms,
   Solver.StepKind.Distribute,
+  Solver.StepKind.EvaluateAddition,
 ]);
 
 /**
