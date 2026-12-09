@@ -18,7 +18,6 @@ differently.
 
 | First rule | Second rule | Inputs | Decided by | Smallest example |
 | --- | --- | --- | --- | --- |
-| drop-add-identity | distribute | 1 | phase: tidy first | `0-(2x+5)` at `0-(2x+5)`: `-2x-5` vs. `-2x-5` |
 | drop-add-identity | collect-like-terms | 1 | guard on drop-add-identity: no-subtracted-negative | `-(0-y--10)` at `0-y--10`: `y-10` vs. `-10+y` |
 | drop-add-identity | eval-add | 1 | guard on eval-add: only-number-terms | `x+0-7+y*11+-y` at `x+0-7+y*11+-y`: `x-7+10y` vs. `x+10y-7` |
 | simplify-div-by-frac | reduce-fraction | 1 | phase: expand | `\frac{-2}{\frac{1}{y}}` at `\frac{-2}{\frac{1}{y}}`: `-2y` vs. `-2y` |

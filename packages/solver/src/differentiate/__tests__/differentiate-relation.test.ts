@@ -56,12 +56,12 @@ describe('differentiateRelation', () => {
   it('differentiates a graph', () => {
     expect(differentiated('y = \\frac{1}{x} + 2x')).toMatchInlineSnapshot(`
       [
-        "\\frac{dy}{dx}=-\\frac{1}{x^{2}}+2",
+        "\\frac{dy}{dx}=\\frac{-1}{x^{2}}+2",
         "y=\\frac{1}{x}+2x",
         "\\frac{dy}{dx}=\\frac{d}{dx}(\\frac{1}{x}+2x) - differentiate",
         "\\frac{dy}{dx}=\\frac{d}{dx}(\\frac{1}{x})+\\frac{d}{dx}(2x) - sum-rule",
-        "\\frac{dy}{dx}=-\\frac{1}{x^{2}}+\\frac{d}{dx}(2x) - quotient-rule",
-        "\\frac{dy}{dx}=-\\frac{1}{x^{2}}+2 - differentiate",
+        "\\frac{dy}{dx}=\\frac{-1}{x^{2}}+\\frac{d}{dx}(2x) - quotient-rule",
+        "\\frac{dy}{dx}=\\frac{-1}{x^{2}}+2 - differentiate",
       ]
     `);
   });
