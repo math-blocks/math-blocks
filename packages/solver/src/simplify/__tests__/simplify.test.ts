@@ -319,7 +319,7 @@ describe('simplify', () => {
 
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
-        StepKind.CollectLikeTerms,
+        StepKind.EvaluateAddition,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x+5"`);
     });
@@ -333,7 +333,7 @@ describe('simplify', () => {
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
         StepKind.DropParentheses,
-        StepKind.CollectLikeTerms,
+        StepKind.EvaluateAddition,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x+5"`);
     });
@@ -346,7 +346,7 @@ describe('simplify', () => {
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
         StepKind.SimplifyMultiplication,
-        StepKind.CollectLikeTerms,
+        StepKind.EvaluateAddition,
       ]);
 
       expect(print(step.after)).toMatchInlineSnapshot(`"2-x"`);
@@ -387,7 +387,7 @@ describe('simplify', () => {
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
         StepKind.Distribute,
-        StepKind.CollectLikeTerms,
+        StepKind.EvaluateAddition,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"3x+7"`);
     });
@@ -467,7 +467,7 @@ describe('simplify', () => {
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
         StepKind.Distribute,
-        StepKind.CollectLikeTerms,
+        StepKind.EvaluateAddition,
       ]);
       expect(print(step.substeps[0].after)).toMatchInlineSnapshot(`"3-x-1"`);
       expect(print(step.after)).toMatchInlineSnapshot(`"2-x"`);
