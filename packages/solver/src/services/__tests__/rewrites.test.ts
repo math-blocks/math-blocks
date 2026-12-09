@@ -1,4 +1,4 @@
-import { StepKind, type DraftStep } from '../../types';
+import { StepKind } from '../../types';
 import { parse, print } from '../../test-util';
 
 import { rewritesAnywhere } from '../rewrites';
@@ -12,7 +12,7 @@ describe('rewritesAnywhere', () => {
           before: node,
           after: parse('z'),
           substeps: [],
-        } as DraftStep;
+        };
       }),
     ];
     expect(rewrites.map((rewrite) => print(rewrite.node))).toEqual([
