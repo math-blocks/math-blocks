@@ -5,6 +5,8 @@
   - `Bug` — a package does the wrong thing on valid input, crashes, or renders, parses, or solves something incorrectly.
   - `Feature` — new user-facing capability, such as a new editor interaction, a new kind of expression, or a new solver operation.
   - `Task` — internal engineering work with no change to behavior. Refactors, renames, cleanups, performance work, tests, docs, dependency bumps, and milestone plumbing.
+- When you start working on an issue, add the `claude` label to it, so the maintainer can tell which issues Claude is working on. Don't assign the issue: Claude posts under the maintainer's account, so an assignee can't tell Claude's work apart from theirs. If the work has no issue yet, file one first, then label it.
+- Leave the label on when the work is done. The merged PR closes the issue, and the label then records that Claude did the work.
 
 ## Code comments
 
