@@ -18,12 +18,20 @@
             "types": "./dist/index.d.ts",
             "default": "./dist/index.js"
         },
+        "./native": {
+            "types": "./native/index.d.ts",
+            "default": "./native/index.js"
+        },
         "./subsets/*": "./subsets/*",
         "./licenses/*": "./licenses/*",
         "./package.json": "./package.json"
     },
+    "scripts": {
+        "generate-native": "tsx scripts/generate-native.ts"
+    },
     "files": [
         "dist",
+        "native",
         "subsets",
         "licenses",
         "LICENSE.md"

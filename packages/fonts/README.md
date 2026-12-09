@@ -42,6 +42,24 @@ For server rendering, read the files from disk instead: `subsetPath(folder,
 group)` gives a file's path inside the package, for
 `require.resolve('@math-blocks/fonts/' + subsetPath(...))`.
 
+## Using the fonts in React Native
+
+Metro, React Native's bundler, only bundles a file that's imported by a
+literal path, so the subsets can't be found from a folder at runtime. The
+`@math-blocks/fonts/native` entry imports every one of them, and exports them
+as `FONT_ASSETS`, keyed by font folder and glyph group:
+
+```ts
+import { Asset } from 'expo-asset';
+import { FONT_ASSETS } from '@math-blocks/fonts/native';
+
+const { uri } = Asset.fromModule(FONT_ASSETS['stix-two-math'].base);
+```
+
+Add `woff` to Metro's `resolver.assetExts` so that it treats the files as
+assets. The entry is separate from the main one, so web bundlers never see
+it.
+
 ## What's in the package
 
 ```
@@ -56,6 +74,8 @@ subsets/
   pennstander-math/
 licenses/
   OFL-1.1.txt  GUST-FONT-LICENSE.txt  LPPL-1.3c.txt
+native/
+  index.js  index.d.ts      the @math-blocks/fonts/native entry
 ```
 
 ### Variable fonts
@@ -99,3 +119,7 @@ The script also writes `src/fonts.generated.ts`, which lists the folders as a
 TypeScript `as const` array for the `FontFolder` type: TypeScript reads
 strings imported from JSON as plain `string`. Don't edit it by hand. A unit
 test fails if it doesn't match `fonts.json`.
+
+After adding a font or a glyph group, run
+`pnpm --filter @math-blocks/fonts generate-native` to rewrite `native/`, the
+React Native entry. A unit test fails until it's up to date.

@@ -11,6 +11,7 @@ import {
 import type { FontFolder } from '../index';
 import data from '../fonts.json';
 import { toMathFont } from '../font-list';
+import { renderNativeAssets } from '../native-assets';
 
 const PACKAGE = path.join(__dirname, '../..');
 
@@ -132,12 +133,62 @@ describe('subsetPath', () => {
 describe('package.json', () => {
   test('publishes the subsets and licences', () => {
     expect(packageJson.files.sort()).toEqual(
-      ['LICENSE.md', 'dist', 'licenses', 'subsets'].sort(),
+      ['LICENSE.md', 'dist', 'licenses', 'native', 'subsets'].sort(),
     );
   });
 
   test('lets consumers resolve the subset and licence files', () => {
     expect(packageJson.exports['./subsets/*']).toEqual('./subsets/*');
     expect(packageJson.exports['./licenses/*']).toEqual('./licenses/*');
+  });
+});
+
+describe('@math-blocks/fonts/native', () => {
+  const read = (file: string): string =>
+    fs.readFileSync(path.join(PACKAGE, 'native', file), 'utf8');
+
+  // native/ is written by scripts/generate-native.ts, so this catches a new
+  // font or glyph group without a regeneration.
+  test('is up to date; run `pnpm --filter @math-blocks/fonts generate-native` if not', () => {
+    const { js, dts } = renderNativeAssets(FONT_FOLDERS, groupNames);
+    expect(read('index.js')).toEqual(js);
+    expect(read('index.d.ts')).toEqual(dts);
+  });
+
+  test('imports every subset by a literal path to a file in the package', () => {
+    const paths = [
+      ...read('index.js').matchAll(/^import \w+ from '([^']+)';$/gm),
+    ].map(([, file]) => file);
+    const expected = fonts.flatMap((font) =>
+      groupNames.map((group) => `../${subsetPath(font.folder, group)}`),
+    );
+    expect(paths.sort()).toEqual(expected.sort());
+    for (const file of paths) {
+      expect(fs.existsSync(path.join(PACKAGE, 'native', file))).toBe(true);
+    }
+  });
+
+  test('is an export of its own, not part of the main entry', () => {
+    expect(packageJson.exports['./native']).toEqual({
+      types: './native/index.d.ts',
+      default: './native/index.js',
+    });
+    expect(
+      fs.readFileSync(path.join(PACKAGE, 'src/index.ts'), 'utf8'),
+    ).not.toContain('native');
+  });
+});
+
+describe('renderNativeAssets', () => {
+  test('keys each import by font folder and glyph group', () => {
+    const { js, dts } = renderNativeAssets(['my-math'], ['base', 'sets-logic']);
+    expect(js).toContain(
+      "import myMath_setsLogic from '../subsets/my-math/sets-logic.woff';",
+    );
+    expect(js).toContain(
+      "  'my-math': {\n    base: myMath_base,\n    'sets-logic': myMath_setsLogic,\n  },",
+    );
+    expect(dts).toContain("  readonly 'sets-logic': FontAsset;");
+    expect(dts).toContain("  readonly 'my-math': GlyphGroupAssets;");
   });
 });
