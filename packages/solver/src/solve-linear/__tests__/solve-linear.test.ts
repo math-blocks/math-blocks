@@ -450,6 +450,18 @@ describe('solveLinear', () => {
     `);
   });
 
+  // Dropping the zero in `0 - 2y` used to leave a lone subtraction, which
+  // solving then divided by its coefficient over and over.
+  describe('a zero before a subtraction', () => {
+    test.each([
+      ['x=0-2y', '-\\frac{x}{2}=y'],
+      ['0-2y=x', 'y=-\\frac{x}{2}'],
+    ])('%s -> %s', (input, expected) => {
+      const result = solveLinear(parseNumRel(input), builders.identifier('y'));
+      expect(result && print(result.after)).toEqual(expected);
+    });
+  });
+
   describe('double negatives', () => {
     test.each([
       ['x=--1', 'x=1'],
