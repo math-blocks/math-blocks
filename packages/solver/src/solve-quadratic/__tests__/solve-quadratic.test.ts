@@ -274,14 +274,22 @@ describe('solveQuadtratic', () => {
       );
     });
 
-    it.each(['x^2 + x = 6', 'x^2 = x', 'x^2 + (x + 1)^2 = 4', 'x^2 > 4'])(
-      "doesn't take square roots of %s",
-      (input) => {
-        expect(
-          solveQuadratic(parseNumRel(input), builders.identifier('x')),
-        ).toBeUndefined();
-      },
-    );
+    it.each([
+      'x^2 + x = 6',
+      'x^2 = x',
+      'x^2 + (x + 1)^2 = 4',
+      'x^2 > 4',
+      // The square can't be isolated.
+      '\\frac{1}{x^2} = 4',
+      // The square is equal to a number that isn't rational.
+      'x^2 = \\sqrt{2}',
+      // The square's base isn't linear.
+      '(\\frac{1}{x})^2 = 4',
+    ])("doesn't take square roots of %s", (input) => {
+      expect(
+        solveQuadratic(parseNumRel(input), builders.identifier('x')),
+      ).toBeUndefined();
+    });
   });
 
   describe('bail-out cases', () => {

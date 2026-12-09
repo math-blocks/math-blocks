@@ -467,11 +467,8 @@ const solve = (
     }
     return {
       kind: 'relation',
-      answer:
-        answers.length === 1
-          ? answers[0]
-          : // @ts-expect-error: TypeScript doesn't know there are two or more.
-            Semantic.builders.sequence(answers),
+      // @ts-expect-error: TypeScript doesn't know there are two or more.
+      answer: Semantic.builders.sequence(answers),
     };
   }
 

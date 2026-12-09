@@ -233,6 +233,28 @@ describe('checkStep', () => {
       expect(statusOf(prev, next)).toBe('not-equivalent');
     });
 
+    it("returns unknown when one equation of a list can't be solved", () => {
+      expect(check('x^2 = 4', 'x = 2, x^3 = -8')).toEqual({
+        status: 'unknown',
+        reason: 'unsolved-relation',
+      });
+    });
+
+    it('lists the solutions of each equation of a list', () => {
+      expect(statusOf('x^2 = 4', 'x^2 = 4, x = 5')).toBe('not-equivalent');
+    });
+
+    it("doesn't split a list that isn't all relations", () => {
+      expect(statusOf('x^2 = 4', 'x = 2, -2')).toBe('not-equivalent');
+    });
+
+    it("returns unknown for a quadratic it can't factor or take roots of", () => {
+      expect(check('x^2 + x + 1 = 0', 'x^2 + x = -1')).toEqual({
+        status: 'unknown',
+        reason: 'unsolved-relation',
+      });
+    });
+
     it('accepts ± answers as simplified', () => {
       expect(simplifiedOf('x^2 = 4', 'x = ±2')).toBe(true);
       expect(simplifiedOf('x^2 = 4', 'x = 2, x = -2')).toBe(true);
