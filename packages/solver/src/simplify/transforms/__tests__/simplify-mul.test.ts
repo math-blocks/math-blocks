@@ -1,3 +1,6 @@
+import { builders } from '@math-blocks/semantic';
+
+import { StepKind, type DraftStep } from '../../../types';
 import { applyRule, parse, print } from '../../../test-util';
 
 import { simplifyMul } from '../simplify-mul';
@@ -70,17 +73,46 @@ describe('simplify multiplication substeps', () => {
       throw new Error('no result');
     }
 
-    const steps = result.substeps.map(
-      (step) => `${step.kind}: ${print(step.before)} -> ${print(step.after)}`,
-    );
-    expect(steps).toMatchSnapshot();
-    // The substeps chain from the step's `before` to its `after`.
-    expect(result.substeps[0].before).toBe(result.before);
-    expect(result.substeps[result.substeps.length - 1].after).toBe(
-      result.after,
-    );
-    for (let i = 1; i < result.substeps.length; i++) {
-      expect(result.substeps[i].before).toBe(result.substeps[i - 1].after);
+    const describe = (step: DraftStep): string =>
+      `${step.kind}: ${print(step.before)} -> ${print(step.after)}`;
+    expect([
+      describe(result),
+      ...result.substeps.map((step) => `  ${describe(step)}`),
+    ]).toMatchSnapshot();
+    // A step with substeps has at least two, which chain from its `before`
+    // to its `after`.
+    if (result.substeps.length > 0) {
+      expect(result.substeps.length).toBeGreaterThan(1);
+      expect(result.substeps[0].before).toBe(result.before);
+      expect(result.substeps[result.substeps.length - 1].after).toBe(
+        result.after,
+      );
+      for (let i = 1; i < result.substeps.length; i++) {
+        expect(result.substeps[i].before).toBe(result.substeps[i - 1].after);
+      }
     }
+  });
+
+  // A factor whose sign isn't just a negation around a factor that isn't a
+  // product: the step goes straight to the result.
+  test.each([
+    [
+      '-(-a) * b * 1',
+      builders.mul([
+        builders.neg(builders.neg(builders.identifier('a'))),
+        builders.identifier('b'),
+        builders.number('1'),
+      ]),
+    ],
+    ['(-2)(-0.5x)', parse('(-2)(-0.5x)')],
+  ])('%s gets no substeps', (_, input) => {
+    const result = applyRule(simplifyMul, input);
+
+    if (!result) {
+      throw new Error('no result');
+    }
+
+    expect(result.kind).toEqual(StepKind.SimplifyMultiplication);
+    expect(result.substeps).toHaveLength(0);
   });
 });

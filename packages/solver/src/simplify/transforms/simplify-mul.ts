@@ -67,51 +67,50 @@ const substepsOf = (
   const one = Semantic.builders.number('1');
   const hasOnes = factors.some((f) => Semantic.util.deepEquals(one, unsign(f)));
 
-  const steps: DraftStep[] = [];
-  let current: Node = node;
+  // Each stage is a step's kind and what the product is after it. The last
+  // stage ends at `after` itself, so the steps chain from `node` to `after`.
+  const stages: { kind: StepKind; build: () => Node }[] = [];
   const currentFactors = [...factors];
   for (const [i, j] of pairs) {
     currentFactors[i] = unsign(currentFactors[i]);
     currentFactors[j] = unsign(currentFactors[j]);
-    const next = Semantic.builders.mul([...currentFactors], node.implicit);
-    steps.push({
+    const snapshot = [...currentFactors];
+    stages.push({
       kind: StepKind.MultiplyingTwoNegativesIsPositive,
-      before: current,
-      after: next,
-      substeps: [],
+      build: () => Semantic.builders.mul(snapshot, node.implicit),
     });
-    current = next;
   }
-
   if (leftOver !== undefined && leftOver > 0) {
     currentFactors[leftOver] = unsign(currentFactors[leftOver]);
-    const next = hasOnes
-      ? Semantic.builders.neg(
-          Semantic.builders.mul([...currentFactors], node.implicit),
-          false,
-        )
-      : after;
-    steps.push({
+    const snapshot = [...currentFactors];
+    stages.push({
       kind: StepKind.MultiplyingNegativeByPositiveIsNegative,
+      build: () =>
+        Semantic.builders.neg(
+          Semantic.builders.mul(snapshot, node.implicit),
+          false,
+        ),
+    });
+  }
+  if (hasOnes) {
+    stages.push({ kind: StepKind.DropMultiplyingByOne, build: () => after });
+  }
+
+  const steps: DraftStep[] = [];
+  let current: Node = node;
+  stages.forEach((stage, index) => {
+    const next = index === stages.length - 1 ? after : stage.build();
+    // TypeScript can't check this assignment because the `Step` union has
+    // too many members to match `kind` against. Every kind used here is a
+    // plain step kind, with exactly these fields.
+    steps.push({
+      kind: stage.kind,
       before: current,
       after: next,
       substeps: [],
-    });
+    } as unknown as DraftStep);
     current = next;
-  }
-
-  if (hasOnes) {
-    steps.push({
-      kind: StepKind.DropMultiplyingByOne,
-      before: current,
-      after,
-      substeps: [],
-    });
-  } else if (steps.length > 0) {
-    // Without ones to drop, the last step ends at `after` itself.
-    const last = steps[steps.length - 1];
-    steps[steps.length - 1] = { ...last, after };
-  }
+  });
 
   return steps;
 };
@@ -167,6 +166,10 @@ export const simplifyMul = rule({
   id: 'simplify-mul',
   purpose: 'simplify',
   kind: StepKind.SimplifyMultiplication,
+  // A product that only needs one change, such as `1x -> x`, gets that
+  // change's step, e.g. "drop multiplying by one", instead of a "simplify
+  // multiplication" step with one substep.
+  inlineSingleSubstep: true,
   match: mul(rest('factors')),
   condition: ({ factors }) =>
     // This seems like a weird exception to have on this rule.
