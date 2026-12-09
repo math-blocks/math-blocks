@@ -1,0 +1,27 @@
+{
+  // Only for type checking: Vite builds the app. react-native is a dev
+  // dependency for its types alone; on the web, Vite swaps in
+  // react-native-web.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["esnext", "dom"],
+    "jsx": "react",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "types": ["vite/client"],
+    "paths": {
+      "@math-blocks/*": ["../../packages/*/src"],
+      // Skia's and React Native's types would otherwise find the repo root's
+      // React 18 types. The app uses React 19.
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"]
+    }
+  },
+  "include": ["src", "vite.config.ts"]
+}
