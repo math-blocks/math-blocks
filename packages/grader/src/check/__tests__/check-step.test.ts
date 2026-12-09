@@ -11,6 +11,11 @@ const check = (prev: string, next: string): CheckStepResult =>
 const statusOf = (prev: string, next: string): CheckStepResult['status'] =>
   check(prev, next).status;
 
+const simplifiedOf = (prev: string, next: string): boolean | undefined => {
+  const result = check(prev, next);
+  return result.status === 'equivalent' ? result.simplified : undefined;
+};
+
 describe('checkStep', () => {
   describe('expressions', () => {
     test.each([
@@ -195,6 +200,46 @@ describe('checkStep', () => {
     });
   });
 
+  describe('quadratic equations solved by taking square roots', () => {
+    test.each([
+      ['x^2 = 4', 'x = ±√4'],
+      ['x^2 = 4', 'x = ±2'],
+      ['x^2 = 4', 'x = 2, x = -2'],
+      ['x^2 = 4', 'x = -2, x = 2'],
+      ['x = ±2', 'x = 2, x = -2'],
+      ['x^2 = 7', 'x = ±√7'],
+      ['x^2 = 7', 'x = √7, x = -√7'],
+      ['x^2 - 7 = 0', 'x^2 = 7'],
+      ['3x^2 - 12 = 0', 'x^2 = 4'],
+      ['(x - 1)^2 = 4', 'x - 1 = ±2'],
+      ['x - 1 = ±2', 'x = 3, x = -1'],
+      ['(x - 1)^2 = 7', 'x - 1 = ±√7'],
+      ['x^2 = 0', 'x = 0'],
+      ['x^2 = -4', 'x^2 + 4 = 0'],
+    ])('%s -> %s is equivalent', (prev, next) => {
+      expect(statusOf(prev, next)).toBe('equivalent');
+    });
+
+    test.each([
+      // Only the positive root.
+      ['x^2 = 4', 'x = 2'],
+      ['x^2 = 4', 'x = √4'],
+      ['x^2 = 4', 'x = ±4'],
+      ['x^2 = 7', 'x = √7'],
+      ['(x - 1)^2 = 4', 'x = 3'],
+      ['(x - 1)^2 = 4', 'x = 3, x = 1'],
+      ['x^2 = -4', 'x = ±2'],
+    ])('%s -> %s is not equivalent', (prev, next) => {
+      expect(statusOf(prev, next)).toBe('not-equivalent');
+    });
+
+    it('accepts ± answers as simplified', () => {
+      expect(simplifiedOf('x^2 = 4', 'x = ±2')).toBe(true);
+      expect(simplifiedOf('x^2 = 4', 'x = 2, x = -2')).toBe(true);
+      expect(simplifiedOf('x^2 = 4', 'x = ±√4')).toBe(false);
+    });
+  });
+
   describe('mixed steps', () => {
     it("doesn't treat an equation and an expression as equivalent", () => {
       expect(statusOf('2x + 5 = 10', '2x + 5')).toBe('not-equivalent');
@@ -293,11 +338,6 @@ describe('checkStep', () => {
   });
 
   describe('comparing answers', () => {
-    const simplifiedOf = (prev: string, next: string): boolean | undefined => {
-      const result = check(prev, next);
-      return result.status === 'equivalent' ? result.simplified : undefined;
-    };
-
     // Numeric answers are compared by value, however they're written.
     // `simplified` says whether `next` is a finished answer in simplest form.
     test.each`

@@ -262,6 +262,12 @@ export const describeStep = (
       return 'Set each factor equal to zero';
     case Solver.StepKind.SplitLinearTerm:
       return 'Split the middle term';
+    case Solver.StepKind.IsolateSquare:
+      return 'Get the square alone on one side';
+    case Solver.StepKind.TakeSquareRootOfBothSides:
+      return 'Take the square root of both sides';
+    case Solver.StepKind.SplitPlusMinus:
+      return 'Split ± into two equations';
     case Solver.StepKind.Factor:
       return 'Factor';
 

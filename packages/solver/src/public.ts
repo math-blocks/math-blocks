@@ -63,8 +63,11 @@ export function solveLinear(
 }
 
 /**
- * Solve a quadratic equation in the form `ax^2 + bx + c = 0` for a given
- * variable by factoring it.
+ * Solve a quadratic equation for a given variable: by factoring it, if it's
+ * in the form `ax^2 + bx + c = 0`, or else by taking square roots, if the
+ * variable only appears inside a square, e.g. `x^2 = 7`, `3x^2 - 12 = 0` or
+ * `(x - 1)^2 = 4`. With no real solutions, e.g. `x^2 = -4`, the step's
+ * `numberOfSolutions` is `NumberOfSolutions.None`.
  *
  * @param node The equation to solve.
  * @param ident The variable to solve for.

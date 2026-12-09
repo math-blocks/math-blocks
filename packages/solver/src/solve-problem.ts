@@ -14,7 +14,7 @@ import { solveSystem } from './solve-system/solve-system';
 import { finishStep } from './links';
 
 import { withBudget, type GaveUp } from './rewrite/budget';
-import { NumberOfSolutions } from './types';
+import { NumberOfSolutions, StepKind } from './types';
 import type { Problem, Solution, SolveOptions } from './types';
 
 /**
@@ -144,15 +144,23 @@ const solve = (problem: Problem): Solution | void => {
       return;
     }
     const step = solveQuadratic(relation, variable);
-    if (!step) {
+    if (!step || step.kind !== StepKind.SolveQuadratic) {
       return;
     }
-    const roots = step.after.type === 'Sequence' ? step.after.args : [];
-    const isSolved =
-      roots.length > 0 &&
-      roots.every(
-        (root) => util.isNumericRelation(root) && isSolvedFor(root, variable),
-      );
+    if (step.numberOfSolutions === NumberOfSolutions.None) {
+      // No real solutions, e.g. `x^2 = -4`.
+      return {
+        steps: [finishStep(step)],
+        answer: step.after,
+        numberOfSolutions: step.numberOfSolutions,
+      };
+    }
+    // Usually two roots, but `x^2 = 0` has only one.
+    const roots =
+      step.after.type === 'Sequence' ? step.after.args : [step.after];
+    const isSolved = roots.every(
+      (root) => util.isNumericRelation(root) && isSolvedFor(root, variable),
+    );
     return isSolved
       ? { steps: [finishStep(step)], answer: step.after }
       : undefined;

@@ -97,6 +97,37 @@ describe('solveProblem', () => {
   });
 
   it.each([
+    ['x^2=4', 'x=2, x=-2'],
+    ['x^2-7=0', 'x=\\sqrt{7}, x=-\\sqrt{7}'],
+    ['(x-1)^2=4', 'x=3, x=-1'],
+    ['x^2=0', 'x=0'],
+  ])('should solve %s by taking square roots', (input, expected) => {
+    const result = solved(
+      solveProblem({
+        type: 'SolveQuadraticEquation',
+        relation: parseNumRel(input),
+        variable: Semantic.builders.identifier('x'),
+      }),
+    );
+
+    expect(print(result.answer)).toEqual(expected);
+    expect(result.numberOfSolutions).toBeUndefined();
+  });
+
+  it('says a quadratic equation has no real solutions', () => {
+    const result = solved(
+      solveProblem({
+        type: 'SolveQuadraticEquation',
+        relation: parseNumRel('x^2+4=0'),
+        variable: Semantic.builders.identifier('x'),
+      }),
+    );
+
+    expect(print(result.answer)).toEqual('x^{2}=-4');
+    expect(result.numberOfSolutions).toEqual(NumberOfSolutions.None);
+  });
+
+  it.each([
     ['2x+1=2x+3', '0=2', NumberOfSolutions.None],
     ['2x+1=2x+1', '0=0', NumberOfSolutions.Infinite],
     ['1=2', '1=2', NumberOfSolutions.None],

@@ -828,6 +828,50 @@ describe('print an ellipsis', () => {
   });
 });
 
+describe('print signs', () => {
+  const b = Semantic.builders;
+  const values = (row: types.CharRow): string[] =>
+    row.children.map((node) => (node.type === 'char' ? node.value : node.type));
+
+  test('±2', () => {
+    expect(values(print(b.unaryplusminus(b.number('2'))))).toEqual([
+      '\u00B1',
+      '2',
+    ]);
+  });
+
+  test('∓2', () => {
+    expect(values(print(b.unaryminusplus(b.number('2'))))).toEqual([
+      '\u2213',
+      '2',
+    ]);
+  });
+
+  test('±(x + 1), with parentheses', () => {
+    const sum = b.add([b.identifier('x'), b.number('1')]);
+    expect(values(print(b.unaryplusminus(sum)))).toEqual([
+      '\u00B1',
+      'delimited',
+    ]);
+  });
+
+  test.each([
+    ['±', b.unaryplusminus(b.sqrt(b.number('7')))],
+    ['\u2212', b.neg(b.sqrt(b.number('7')))],
+  ])('%s√7, without parentheses', (sign, node) => {
+    expect(values(print(node))).toEqual([sign, 'root']);
+  });
+
+  test('x = ±2 parses back to the same tree', () => {
+    const ast = b.eq([b.identifier('x'), b.unaryplusminus(b.number('2'))]);
+    const reparsed = parse(print(ast));
+    expect(reparsed.type).toEqual('Equals');
+    expect((reparsed as Semantic.types.Eq).args[1].type).toEqual(
+      'UnaryPlusMinus',
+    );
+  });
+});
+
 describe('print derivatives', () => {
   const b = Semantic.builders;
   const x = b.identifier('x');

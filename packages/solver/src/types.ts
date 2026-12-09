@@ -96,6 +96,14 @@ export enum StepKind {
   SplitFactoredEquation = 'split-factored-equation',
   SplitLinearTerm = 'split-linear-term',
   Factor = 'factor',
+  // Solving a quadratic such as `3x^2 - 12 = 0` or `(x - 1)^2 = 4` by taking
+  // square roots. 'isolate-square' gets the square alone on one side, e.g.
+  // `x^2 = 4`, with the same substeps as 'solve-for-variable'.
+  IsolateSquare = 'isolate-square',
+  // `x^2 = 4` -> `x = \pm\sqrt{4}`, or `x^2 = 0` -> `x = 0`.
+  TakeSquareRootOfBothSides = 'take-square-root-of-both-sides',
+  // `x = \pm 2` -> `x = 2, x = -2`.
+  SplitPlusMinus = 'split-plus-minus',
 
   // systems of equations
   SolveSystem = 'solve-system',
@@ -220,6 +228,13 @@ export enum SectionKind {
    * per factor.
    */
   SplitIntoCases = 'split-into-cases',
+  /** Get the square alone on one side, e.g. `3x^2 - 12 = 0` -> `x^2 = 4`. */
+  IsolateSquare = 'isolate-square',
+  /**
+   * Take the square root of both sides of an equation with a square alone on
+   * one side, e.g. `x^2 = 4` -> `x = \pm 2`.
+   */
+  TakeSquareRoot = 'take-square-root',
 }
 
 export type Section =
@@ -228,7 +243,11 @@ export type Section =
       readonly variable: Semantic.types.Identifier;
     }
   | {
-      readonly kind: SectionKind.Factor | SectionKind.SplitIntoCases;
+      readonly kind:
+        | SectionKind.Factor
+        | SectionKind.SplitIntoCases
+        | SectionKind.IsolateSquare
+        | SectionKind.TakeSquareRoot;
     };
 
 export type Side = 'left' | 'right';
@@ -326,7 +345,18 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.SimplifyRightHandSide, TNode>
   | StepType<StepKind.IsolateVariable, TNode>
   | StepType<StepKind.FactorQuadratic, TNode>
-  | StepType<StepKind.SolveQuadratic, TNode>
+  | StepType<
+      StepKind.SolveQuadratic,
+      TNode,
+      {
+        /**
+         * `NumberOfSolutions.None` when the equation has no real solutions,
+         * e.g. `x^2 = -4`: `after` is then the equation with the square
+         * alone on one side. Left out when there are solutions.
+         */
+        readonly numberOfSolutions?: NumberOfSolutions.None;
+      }
+    >
   | StepType<
       StepKind.SolveSystem,
       TNode,
@@ -347,6 +377,9 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
     >
   | StepType<StepKind.SplitFactoredEquation, TNode>
   | StepType<StepKind.SplitLinearTerm, TNode>
+  | StepType<StepKind.IsolateSquare, TNode>
+  | StepType<StepKind.TakeSquareRootOfBothSides, TNode>
+  | StepType<StepKind.SplitPlusMinus, TNode>
   | StepType<StepKind.Factor, TNode> // TODO: update this to say what factor we're extract from an expression
   | StepType<StepKind.Differentiate, TNode>
   | StepType<StepKind.PowerRule, TNode>
@@ -379,8 +412,11 @@ export type Solution<T extends Semantic.types.Node = Semantic.types.Node> = {
   /**
    * How many solutions a linear relation or a system of equations has. With
    * none or infinitely many, `answer` is the relation between numbers that
-   * the variables cancelled out to, e.g. `0 = -6` or `1 = 1`. Left out for
-   * other problems.
+   * the variables cancelled out to, e.g. `0 = -6` or `1 = 1`.
+   *
+   * For a quadratic equation it's only set, to `NumberOfSolutions.None`, when
+   * there are no real solutions, e.g. `x^2 = -4`. `answer` is then the
+   * equation with the square alone on one side. Left out for other problems.
    */
   readonly numberOfSolutions?: NumberOfSolutions;
 };

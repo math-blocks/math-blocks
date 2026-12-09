@@ -452,6 +452,24 @@ describe('solveLinear', () => {
 
   // Dropping the zero in `0 - 2y` used to leave a lone subtraction, which
   // solving then divided by its coefficient over and over.
+  describe('roots of numbers', () => {
+    it.each([
+      ['x - 1 = \\sqrt{7}', 'x=\\sqrt{7}+1'],
+      ['2x = \\sqrt{8}', 'x=\\sqrt{2}'],
+      ['x = \\sqrt{4}', 'x=2'],
+    ])('treats the root in %s as a number', (input, expected) => {
+      const result = solveLinear(parseNumRel(input), builders.identifier('x'));
+
+      expect(result && print(result.after)).toEqual(expected);
+    });
+
+    it("doesn't treat a root of the variable as linear", () => {
+      expect(
+        solveLinear(parseNumRel('\\sqrt{x} = 2'), builders.identifier('x')),
+      ).toBeUndefined();
+    });
+  });
+
   describe('a zero before a subtraction', () => {
     test.each([
       ['x=0-2y', '-\\frac{x}{2}=y'],
