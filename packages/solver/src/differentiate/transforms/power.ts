@@ -30,6 +30,35 @@ export const powerRule = (
       substeps: [],
     };
   }
+  // The chain rule for a power of something other than the variable, such as
+  // (2x + 1)^3: d/dx u^n = n·u′·u^(n−1). The exponent must be constant, as in
+  // the power rule. u′ goes before the power so that its coefficient and
+  // variables are written at the front, e.g. 10x(x^2 + 1)^4.
+  if (
+    containsIdentifier(node.base, variable) &&
+    !containsIdentifier(node.exp, variable)
+  ) {
+    const step = differentiate(node.base);
+    if (!step) {
+      return;
+    }
+    return {
+      kind: StepKind.ChainRule,
+      before: node,
+      after: builders.mul(
+        [
+          node.exp,
+          step.after,
+          builders.pow(
+            node.base,
+            builders.add([node.exp, builders.neg(builders.number('1'), true)]),
+          ),
+        ],
+        true,
+      ),
+      substeps: [step],
+    };
+  }
   // Euler's number, as an `E` node. A variable named `e` is like any other
   // constant base, which isn't supported yet.
   if (node.base.type === 'E') {

@@ -162,6 +162,66 @@ describe('differentiate', () => {
     });
   });
 
+  describe('chain rule', () => {
+    test('(2x + 1)^3', () => {
+      const result = differentiate(parse('(2x + 1)^3'))!;
+
+      expect(printSteps(result)).toMatchInlineSnapshot(`
+        [
+          "(2x+1)^{3}",
+          "(3)(2)((2x+1)^{3-1}) - chain-rule",
+          "24x^{2}+24x+6 - simplify-expression",
+        ]
+      `);
+      expect(printSteps(result.substeps[0])).toMatchInlineSnapshot(`
+        [
+          "(2x+1)^{3}",
+          "2 - differentiate",
+        ]
+      `);
+    });
+
+    test('(x^2 + 1)^5', () => {
+      const result = differentiate(parse('(x^2 + 1)^5'))!;
+
+      expect(printSteps(result)).toMatchInlineSnapshot(`
+        [
+          "(x^{2}+1)^{5}",
+          "(5)(2x)((x^{2}+1)^{5-1}) - chain-rule",
+          "10x(x^{2}+1)^{4} - simplify-expression",
+        ]
+      `);
+    });
+
+    test('(x^2)^n', () => {
+      const result = differentiate(parse('(x^2)^n'))!;
+
+      expect(printSteps(result)).toMatchInlineSnapshot(`
+        [
+          "(x^{2})^{n}",
+          "(n)(2x)((x^{2})^{n-1}) - chain-rule",
+          "2nx(x^{2})^{n-1} - simplify-expression",
+        ]
+      `);
+    });
+
+    test('(2x + 1)^{-1}', () => {
+      const result = differentiate(parse('(2x + 1)^{-1}'))!;
+
+      expect(printSteps(result)).toMatchInlineSnapshot(`
+        [
+          "(2x+1)^{-1}",
+          "(-1)(2)((2x+1)^{-1-1}) - chain-rule",
+          "-2(2x+1)^{-2} - simplify-expression",
+        ]
+      `);
+    });
+
+    test('a power with the variable in its base and exponent is not supported', () => {
+      expect(differentiate(parse('(x + 1)^x'))).toBeUndefined();
+    });
+  });
+
   describe('product rule', () => {
     test('xe^x', () => {
       const node = parseWith('xe^x', { constants: ['e'] });
