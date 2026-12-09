@@ -205,3 +205,12 @@ export const macros: Record<string, string> = {
   psi: '\u03C8',
   omega: '\u03C9',
 };
+
+/**
+ * The macros that stand for themselves, such as `sin` and `lim`: named
+ * operators, which the typesetter sets upright with operator spacing. Pass
+ * them as the typesetter context's `operators`.
+ */
+export const operators: readonly string[] = Object.keys(macros).filter(
+  (key) => key === macros[key],
+);

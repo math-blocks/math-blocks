@@ -1,3 +1,4 @@
+import * as builders from '../char/builders';
 import { CharNode, CharRow } from '../char/types';
 
 import * as PathUtils from './path-utils';
@@ -106,4 +107,24 @@ export const replaceSelection = (
   const { start, end, path } = getPathAndRange(selection);
 
   return PathUtils.spliceRowAtPath(root, path, start, end, () => [callback()]);
+};
+
+/**
+ * The nodes a selection covers, as a row of their own, or null when the
+ * selection is collapsed or doesn't fit the row.
+ */
+export const getSelectedRow = (
+  row: CharRow,
+  selection: Selection,
+): CharRow | null => {
+  if (isCollapsed(selection)) {
+    return null;
+  }
+  const { path, start, end } = getPathAndRange(selection);
+  const parent = PathUtils.getNodeAtPath(row, path);
+  if (parent?.type !== 'row') {
+    return null;
+  }
+  const children = parent.children.slice(start, end);
+  return children.length > 0 ? builders.row(children) : null;
 };

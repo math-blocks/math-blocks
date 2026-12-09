@@ -3,7 +3,7 @@ import cx from 'classnames';
 
 import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
-import { macros } from '@math-blocks/tex';
+import { operators } from '@math-blocks/tex';
 
 import { useFontData } from './font-data-context';
 import { useFontSettings } from './font-settings';
@@ -142,70 +142,6 @@ type Props = {
   readonly frameRef?: React.RefObject<HTMLElement | null>;
 };
 
-const operators = Object.keys(macros).filter((key) => key === macros[key]);
-
-const keydownToAction = (e: KeyboardEvent): Editor.Action | null => {
-  const { key } = e;
-  // Don't type the letter of a shortcut such as Ctrl+C or Cmd+R. Alt is left
-  // out of this check because it's used to type characters:
-  // - On macOS, Option (Alt) types special characters, such as Option+P for
-  //   π and Option+= for ≠. The event's `key` is that character.
-  // - On Windows, Alt codes compose characters, such as Alt+0177 for ±.
-  // - AltGr, which types characters such as '{' on some layouts, sets both
-  //   ctrlKey and altKey on Windows. So Ctrl only blocks a key when Alt isn't
-  //   also held.
-  if (key.length === 1 && (e.metaKey || (e.ctrlKey && !e.altKey))) {
-    return null;
-  }
-  // An arrow key with Alt, Ctrl or Cmd held is either a shortcut, which
-  // useShortcuts handles, or not one of the editor's, such as Alt+Left (the
-  // browser's Back) on Windows. Don't move the cursor one step for it.
-  if (key.startsWith('Arrow') && (e.altKey || e.ctrlKey || e.metaKey)) {
-    return null;
-  }
-  switch (key) {
-    case 'ArrowLeft':
-      return { type: 'ArrowLeft' };
-    case 'ArrowRight':
-      return { type: 'ArrowRight' };
-    case 'ArrowUp':
-      return { type: 'ArrowUp' };
-    case 'ArrowDown':
-      return { type: 'ArrowDown' };
-    case 'Backspace':
-      return { type: 'Backspace' };
-    case '_':
-      return { type: 'Subscript' };
-    case '^':
-      return { type: 'Superscript' };
-    case '/':
-      return { type: 'Fraction' };
-    case '\u221A':
-      return { type: 'Root' };
-    case 'Shift':
-      return { type: 'StartSelecting' };
-    default: {
-      // Any other character, including \ and space, is typed the way
-      // MathEditorHandle.insert inserts it: brackets pair up, '-' becomes a
-      // minus sign, '*' a centered dot, and \ and space start and finish a
-      // command.
-      if (key.length === 1 && key.charCodeAt(0) >= 32) {
-        return Editor.charToAction(key);
-      }
-    }
-  }
-  return null;
-};
-
-const keyupToAction = (key: string): Editor.Action | null => {
-  switch (key) {
-    case 'Shift':
-      return { type: 'StopSelecting' };
-    default:
-      return null;
-  }
-};
-
 // The editor is never wider than its container (counting its border and
 // padding). Up to that width, or a max-width set in `style` or `className`,
 // it grows to fit its math. Past it, the math scrolls sideways inside the
@@ -305,7 +241,11 @@ const MathEditorWithRef = (
           return;
         }
 
-        const action = keydownToAction(e);
+        const action = Editor.keyToAction(e.key, {
+          alt: e.altKey,
+          ctrl: e.ctrlKey,
+          meta: e.metaKey,
+        });
 
         if (e.key === 'Enter' && props.onSubmit) {
           props.onSubmit(handle.getState());
@@ -330,7 +270,7 @@ const MathEditorWithRef = (
   const handleKeyUp = useCallback(
     (e: KeyboardEvent): void => {
       if (active && !props.readonly) {
-        const action = keyupToAction(e.key);
+        const action = Editor.keyUpToAction(e.key);
         if (action) {
           handle.apply(action);
         }
