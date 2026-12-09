@@ -30,16 +30,7 @@ type Node = Semantic.types.Node;
  * Problems with a step that's known to be wrong.  Remove a case once its bug
  * is fixed: the test fails if a listed case passes.
  */
-const KNOWN_WRONG: ReadonlySet<string> = new Set([
-  // TODO(#1248): collecting like terms ignores a coefficient written after
-  // the variable.
-  'randomEquation(29): SolveLinearRelation for x',
-  'randomEquation(129): SolveLinearRelation for x',
-  'randomEquation(149): SolveLinearRelation for x',
-  'randomEquation(268): SolveLinearRelation for x',
-  'randomExpression(231): SimplifyExpression',
-  'randomExpression(282): SimplifyExpression',
-]);
+const KNOWN_WRONG: ReadonlySet<string> = new Set([]);
 
 /**
  * Errors the solver is known to throw.  A case that throws one of these is
