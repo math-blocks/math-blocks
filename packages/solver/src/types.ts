@@ -1,6 +1,7 @@
 /* oxlint-disable typescript/ban-types */
 import * as Semantic from '@math-blocks/semantic';
 
+import type { MultiplicationStyle } from './multiplication-style';
 import type { SolveLimits } from './rewrite/budget';
 
 export enum NumberOfSolutions {
@@ -370,6 +371,14 @@ export type SolveOptions = {
    * solve's budget and ignores its own `limits`.
    */
   readonly limits?: Partial<SolveLimits>;
+  /**
+   * How to write the products in the steps and the answer: side by side with
+   * parentheses, e.g. `(3)(4)` and `3(x/3)`, or with a centred dot, e.g.
+   * `3 · 4` and `3 · x/3`. See `MultiplicationStyle`. Products in the problem
+   * as given stay as they were written. Left out, each step writes products
+   * its own way, which mixes the two.
+   */
+  readonly multiplication?: MultiplicationStyle;
 };
 
 // TODO: update to support multiple parts

@@ -13,7 +13,8 @@ import { solveQuadratic } from './solve-quadratic/solve-quadratic';
 import { solveSystem } from './solve-system/solve-system';
 import { finishStep } from './links';
 
-import { withBudget, type GaveUp } from './rewrite/budget';
+import { restyleMultiplication } from './multiplication-style';
+import { isGaveUp, withBudget, type GaveUp } from './rewrite/budget';
 import { NumberOfSolutions } from './types';
 import type { Problem, Solution, SolveOptions } from './types';
 
@@ -45,8 +46,8 @@ const isNumberRelation = (node: types.Node): node is types.NumericRelation => {
  * @param problem What to solve, such as an expression to simplify or an
  *   equation to solve for a variable. `getApplicableProblems` lists the
  *   problems that make sense for an expression.
- * @param options Limits on how much work the solver may do. See
- *   `SolveOptions`.
+ * @param options Limits on how much work the solver may do, and how
+ *   to write products. See `SolveOptions`.
  * @returns The steps and the answer; nothing if the solver can't solve the
  *   problem; or a `GaveUp` result if it ran out of budget first.
  */
@@ -54,7 +55,10 @@ export function solveProblem(
   problem: Problem,
   options: SolveOptions = {},
 ): Solution | GaveUp | void {
-  return withBudget(options.limits, () => solve(problem));
+  const result = withBudget(options.limits, () => solve(problem));
+  return result && !isGaveUp(result)
+    ? restyleMultiplication(result, problem, options.multiplication)
+    : result;
 }
 
 const solve = (problem: Problem): Solution | void => {
