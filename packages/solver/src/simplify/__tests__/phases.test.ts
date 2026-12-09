@@ -228,14 +228,17 @@ describe('guards', () => {
       noSumTerm,
       [
         'drop-parentheses: (y-8)+-5 -> y-8+-5',
-        'collect-like-terms: y-8+-5 -> y-13',
+        // From `collect-like-terms`, which only adds the numbers here, so
+        // its step is that substep.
+        'evaluate-addition: y-8+-5 -> y-13',
       ],
     ],
     [
       onlyNumberTerms.name,
       'x + 1 + 4',
       onlyNumberTerms,
-      ['collect-like-terms: x+1+4 -> x+5'],
+      // From `collect-like-terms`, as above.
+      ['evaluate-addition: x+1+4 -> x+5'],
     ],
     [
       fewerThanTwoNumberFactors.name,

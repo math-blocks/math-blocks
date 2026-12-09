@@ -148,6 +148,30 @@ describe('rule', () => {
     expect(wrapped.substeps).toHaveLength(2);
   });
 
+  test('inlineSingleSubstep keeps a lone substep that changes only part of the node', () => {
+    const r = rule({
+      id: 'inline-part',
+      purpose: 'simplify',
+      kind: StepKind.SimplifyExpression,
+      match: add(bind('first'), bind('second')),
+      replace: ({ first, second }) => {
+        const [substep] = [...removePowOne.apply(first, rootContext())];
+        return {
+          after: Semantic.builders.add([substep.after, second]),
+          substeps: [substep],
+        };
+      },
+      inlineSingleSubstep: true,
+    });
+    const [step] = stepsOf(r, 'x^1 + y');
+    // The substep goes from `x^1` to `x`, not from the whole sum, so the
+    // rule's own step keeps it.
+    expect(step.kind).toEqual(StepKind.SimplifyExpression);
+    expect(step.substeps.map((substep) => substep.kind)).toEqual([
+      StepKind.DropPowerOfOne,
+    ]);
+  });
+
   test('records the node types its pattern matches', () => {
     expect(removePowOne.matches).toEqual([Semantic.NodeType.Power]);
     expect(

@@ -13,6 +13,7 @@ import {
   tryS,
 } from '../combinators';
 import { fromRule, rootContext, run } from '../trace';
+import { atArg } from '../traversals';
 import type { Branch, Context, Rule, StepBranch, Strategy } from '../types';
 
 type Node = Semantic.types.Node;
@@ -293,6 +294,51 @@ describe('named', () => {
 
   test('fails when the strategy fails', () => {
     expect(stepsOf(named(StepKind.Distribute, never), 1)).toBeUndefined();
+  });
+
+  describe('inlineSingleSubstep', () => {
+    const inline = { inlineSingleSubstep: true } as const;
+
+    test('uses a lone step that does the whole job as the step', () => {
+      const [step] =
+        run(named(StepKind.Distribute, inc, inline), num(1))?.steps ?? [];
+
+      // `inc`'s own kind, not `Distribute`.
+      expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      expect(valueOf(step.before)).toEqual(1);
+      expect(valueOf(step.after)).toEqual(2);
+      expect(step.substeps).toEqual([]);
+    });
+
+    test('groups a lone step without the option', () => {
+      const [step] = run(named(StepKind.Distribute, inc), num(1))?.steps ?? [];
+
+      expect(step.kind).toEqual(StepKind.Distribute);
+      expect(step.substeps).toHaveLength(1);
+    });
+
+    test('groups two or more steps', () => {
+      const [step] =
+        run(named(StepKind.Distribute, seq(inc, double), inline), num(1))
+          ?.steps ?? [];
+
+      expect(step.kind).toEqual(StepKind.Distribute);
+      expect(step.substeps).toHaveLength(2);
+    });
+
+    test('groups a lone step that changes only part of the node', () => {
+      const sum = Semantic.builders.add([num(1), num(2)]);
+
+      const [step] =
+        run(named(StepKind.Distribute, atArg(0, inc), inline), sum)?.steps ??
+        [];
+
+      // The step's `before` and `after` stay the whole sum.
+      expect(step.kind).toEqual(StepKind.Distribute);
+      expect(step.before).toBe(sum);
+      expect(step.substeps).toHaveLength(1);
+      expect(valueOf(step.substeps[0].before)).toEqual(1);
+    });
   });
 
   test('has one alternative per complete derivation, skipping dead ends', () => {

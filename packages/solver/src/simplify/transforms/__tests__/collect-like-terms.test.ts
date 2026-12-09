@@ -300,7 +300,7 @@ describe('collect like terms', () => {
           "\\frac{2x}{7}+\\frac{3x}{7}",
           "\\frac{2}{7}x+\\frac{3}{7}x - write-coefficients",
           "(\\frac{2}{7}+\\frac{3}{7})x - factor-variable-part-of-like-terms",
-          "\\frac{5}{7}x - compute-new-coefficients",
+          "\\frac{5}{7}x - add-numerators",
         ]
       `);
     });
@@ -381,7 +381,9 @@ describe('collect like terms', () => {
 
       const step = collectLikeTerms(ast);
 
-      expect(step.kind).toEqual(StepKind.CollectLikeTerms);
+      // Adding the numbers is all it does, so that's the step.
+      expect(step.kind).toEqual(StepKind.EvaluateAddition);
+      expect(step.substeps).toEqual([]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x+5"`);
     });
 
@@ -523,7 +525,8 @@ describe('adding fractions', () => {
   const computeSteps = (input: string): string[] => {
     const ast = parse(input);
     const step = collectLikeTerms(ast);
-    const compute = step.substeps.find(
+    // When adding the numbers is all it does, that's the step itself.
+    const compute = [step, ...step.substeps].find(
       (substep) =>
         substep.kind === 'compute-new-coefficients' ||
         substep.kind === 'evaluate-addition',
@@ -613,7 +616,8 @@ describe('adding fractions with other coefficients', () => {
   test('a product coefficient gets an evaluate multiplication substep', () => {
     const ast = parse('(2·3)x + \\frac{1}{2}y + \\frac{1}{3}y');
     const step = collectLikeTerms(ast);
-    const compute = step.substeps.find(
+    // When adding the numbers is all it does, that's the step itself.
+    const compute = [step, ...step.substeps].find(
       (substep) => substep.kind === 'compute-new-coefficients',
     )!;
 
@@ -630,7 +634,8 @@ describe('adding fractions with other coefficients', () => {
   test('a quotient coefficient gets an evaluate division substep', () => {
     const ast = parse('\\frac{4}{2}x + \\frac{1}{2}y + \\frac{1}{3}y');
     const step = collectLikeTerms(ast);
-    const compute = step.substeps.find(
+    // When adding the numbers is all it does, that's the step itself.
+    const compute = [step, ...step.substeps].find(
       (substep) => substep.kind === 'compute-new-coefficients',
     )!;
 

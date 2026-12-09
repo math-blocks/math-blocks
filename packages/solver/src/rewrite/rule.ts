@@ -2,7 +2,7 @@ import * as Semantic from '@math-blocks/semantic';
 
 import type { DraftStep, NodeLink } from '../types';
 
-import type { PlainStepKind } from './combinators';
+import { onlySubstep, type PlainStepKind } from './combinators';
 import {
   cannotMatch,
   instantiate,
@@ -76,10 +76,10 @@ export type RuleSpec<
     | Pattern<T>
     | ((bindings: B, info: MatchInfo) => Node | Replacement | undefined);
   /**
-   * When `replace` gives the step exactly one substep, use that substep as
-   * the step, so that a step that does only one thing shows that thing's
-   * kind. The substep must go from the matched node to `after`. Off by
-   * default.
+   * When `replace` gives the step exactly one substep, and that substep goes
+   * from the matched node to `after`, use that substep as the step, so that
+   * a step that does only one thing shows that thing's kind (see
+   * `onlySubstep`). Off by default.
    */
   readonly inlineSingleSubstep?: boolean;
 };
@@ -174,8 +174,10 @@ export const rule = <
     if (!replacement) {
       return undefined;
     }
-    if (inlineSingleSubstep && replacement.substeps.length === 1) {
-      const [only] = replacement.substeps;
+    const only = inlineSingleSubstep
+      ? onlySubstep(info.node, replacement.after, replacement.substeps)
+      : undefined;
+    if (only) {
       return replacement.links ? { ...only, links: replacement.links } : only;
     }
     // TypeScript can't check this assignment because the `Step` union has

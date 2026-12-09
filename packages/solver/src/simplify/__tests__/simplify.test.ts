@@ -318,8 +318,9 @@ describe('simplify', () => {
       const step = simplify(ast);
 
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      // Collecting like terms only adds the numbers, so that's the step.
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
-        StepKind.CollectLikeTerms,
+        StepKind.EvaluateAddition,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x+5"`);
     });
@@ -333,7 +334,7 @@ describe('simplify', () => {
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
         StepKind.DropParentheses,
-        StepKind.CollectLikeTerms,
+        StepKind.EvaluateAddition,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x+5"`);
     });
@@ -387,7 +388,7 @@ describe('simplify', () => {
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
         StepKind.Distribute,
-        StepKind.CollectLikeTerms,
+        StepKind.EvaluateAddition,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"3x+7"`);
     });
@@ -415,8 +416,9 @@ describe('simplify', () => {
       const step = simplify(ast);
 
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
+      // Distributing only multiplies each term, so that's the step.
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
-        StepKind.Distribute,
+        StepKind.MultiplyEachTerm,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"3x+3y+3z"`);
     });
@@ -702,7 +704,7 @@ describe('simplify', () => {
       expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "6(x+2)(x-5)",
-          "6(x(x-5)+2(x-5)) - distribute",
+          "6(x(x-5)+2(x-5)) - multiply-each-term",
           "6(xx-5x+2(x-5)) - distribute",
           "6(xx-5x+2x-10) - distribute",
           "6(xx-3x-10) - collect-like-terms",
@@ -1072,7 +1074,6 @@ describe('simplify', () => {
       expect(printSteps(add.before, add.substeps)).toMatchInlineSnapshot(`
         [
           "\\frac{2}{7}+\\frac{3}{7}",
-          "\\frac{5}{7} - add-numerators",
         ]
       `);
     });

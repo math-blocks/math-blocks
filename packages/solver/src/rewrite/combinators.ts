@@ -1,4 +1,4 @@
-import type * as Semantic from '@math-blocks/semantic';
+import * as Semantic from '@math-blocks/semantic';
 
 import type { DraftStep } from '../types';
 
@@ -44,6 +44,34 @@ const plainStep = <K extends PlainStepKind>(
   // belongs to a variant with exactly these fields. `links` is left out, so
   // `finishStep` composes it from the substeps' links.
   ({ kind, before, after, substeps }) as unknown as DraftStep;
+
+/**
+ * The step to use in place of a step from `before` to `after` with
+ * `substeps`, when that step would only wrap one substep that does the same
+ * thing: the same `before` and `after`. Such a parent adds a level without
+ * adding information, so a step that does only one thing shows that thing's
+ * kind.
+ *
+ * @param before The node the parent step starts from.
+ * @param after The node the parent step ends at.
+ * @param substeps The parent step's substeps.
+ * @returns The lone substep, or `undefined` if there's more than one substep
+ *   or the only one goes between other nodes, such as one term of a sum.
+ */
+export const onlySubstep = (
+  before: Node,
+  after: Node,
+  substeps: readonly DraftStep[],
+): DraftStep | undefined => {
+  if (substeps.length !== 1) {
+    return undefined;
+  }
+  const [only] = substeps;
+  return Semantic.util.deepEquals(only.before, before) &&
+    Semantic.util.deepEquals(only.after, after)
+    ? only
+    : undefined;
+};
 
 /** Finishes at the node it's given without taking a step. Always succeeds. */
 export const identity: Strategy = (node) => done(node);
@@ -129,6 +157,16 @@ export const repeat = (
   return repeatAtMost(max);
 };
 
+/** Options for `named`. */
+export type NamedOptions = {
+  /**
+   * When a derivation has exactly one step, and that step goes from the
+   * node to the derivation's result, use that step instead of grouping it
+   * (see `onlySubstep`). Off by default.
+   */
+  readonly inlineSingleSubstep?: boolean;
+};
+
 /**
  * Groups the steps of each derivation of `strategy` into one step of `kind`.
  * The grouped steps become that step's `substeps`, and its `before` and
@@ -142,10 +180,16 @@ export const repeat = (
  *
  * Each derivation of `strategy` is computed in full before its step is
  * reported, since the step's `after` depends on it.
+ *
+ * @param kind The kind of the grouping step.
+ * @param strategy The strategy whose steps it groups.
+ * @param options See `NamedOptions`.
+ * @returns The strategy.
  */
 export const named = <K extends PlainStepKind>(
   kind: K,
   strategy: Strategy,
+  options: NamedOptions = {},
 ): Strategy =>
   function* (node, context): Generator<Branch> {
     for (const derivation of derivationsOf(strategy(node, context))) {
@@ -153,9 +197,12 @@ export const named = <K extends PlainStepKind>(
         yield { type: 'done', node: derivation.node };
       } else {
         const after = derivation.node;
+        const only = options.inlineSingleSubstep
+          ? onlySubstep(node, after, derivation.steps)
+          : undefined;
         yield {
           type: 'step',
-          step: plainStep(kind, node, after, derivation.steps),
+          step: only ?? plainStep(kind, node, after, derivation.steps),
           path: context.path,
           node: after,
           next: () => done(after),

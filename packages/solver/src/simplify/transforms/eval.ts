@@ -67,6 +67,8 @@ export const evalAdd = rule({
     const sum = evalNumber(Semantic.builders.add(numericTerms));
     return Semantic.builders.add([...nonNumericTerms, sum]);
   },
+  // E.g. `2/7 + 3/7 -> 5/7` is just adding the numerators.
+  inlineSingleSubstep: true,
 });
 
 const ONE = Semantic.builders.number('1');
