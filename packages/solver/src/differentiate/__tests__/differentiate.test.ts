@@ -204,5 +204,42 @@ describe('differentiate', () => {
     });
   });
 
+  describe('quotient rule answers stay one fraction', () => {
+    test('\\frac{x^2}{x-1}', () => {
+      const node = parse('\\frac{x^2}{x-1}');
+      const result = differentiate(node)!;
+
+      expect(printSteps(result)).toMatchInlineSnapshot(`
+        [
+          "\\frac{x^{2}}{x-1}",
+          "\\frac{(2x)(x-1)-(x^{2})(1)}{(x-1)^{2}} - quotient-rule",
+          "\\frac{x^{2}-2x}{(x-1)^{2}} - simplify-expression",
+        ]
+      `);
+    });
+
+    test('\\frac{2x+1}{x^2}', () => {
+      const node = parse('\\frac{2x+1}{x^2}');
+      const result = differentiate(node)!;
+
+      expect(printSteps(result)).toMatchInlineSnapshot(`
+        [
+          "\\frac{2x+1}{x^{2}}",
+          "\\frac{2x^{2}-(2x+1)(2x)}{(x^{2})^{2}} - quotient-rule",
+          "\\frac{-2x^{2}-2x}{x^{4}} - simplify-expression",
+        ]
+      `);
+    });
+
+    test('a quotient in a sum', () => {
+      const node = parse('x^2 + \\frac{x^2}{x-1}');
+      const result = differentiate(node)!;
+
+      expect(print(result.after)).toMatchInlineSnapshot(
+        `"2x+\\frac{x^{2}-2x}{(x-1)^{2}}"`,
+      );
+    });
+  });
+
   describe.skip('trig functions', () => {});
 });

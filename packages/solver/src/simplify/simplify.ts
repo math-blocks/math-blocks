@@ -144,6 +144,51 @@ export const getSimplifyStrategy = (): Strategy => {
   return defaultStrategy;
 };
 
+let keepFractionsStrategy: Strategy | undefined;
+/**
+ * `simplifyKeepingFractions()` as a strategy: `getSimplifyStrategy()` without
+ * `distribute-div`.
+ *
+ * @returns The strategy.
+ */
+const getKeepFractionsStrategy = (): Strategy => {
+  keepFractionsStrategy ??= simplifyStrategy(
+    simplifyPhases().map((phase) => ({
+      ...phase,
+      rules: phase.rules.filter((rule) => rule.id !== 'distribute-div'),
+    })),
+    [],
+    Number.MAX_SAFE_INTEGER,
+  );
+  return keepFractionsStrategy;
+};
+
+/**
+ * Runs `strategy`, a version of `simplify`, on `node` within the active
+ * budget, or a budget of its own outside a solve.
+ *
+ * @param strategy The strategy to run.
+ * @param node The expression to simplify.
+ * @returns The strategy's step, or nothing if it took none.
+ * @throws If it's called outside a solve and runs out of budget.
+ */
+const runSimplify = (
+  strategy: Strategy,
+  node: Semantic.types.Node,
+): DraftStep | void => {
+  // `named` groups all the steps into one, or takes no step if there were
+  // none.
+  const simplifyNode = (): DraftStep | void => run(strategy, node)?.steps[0];
+  if (hasActiveBudget()) {
+    return simplifyNode();
+  }
+  const result = withBudget(undefined, simplifyNode);
+  if (isGaveUp(result)) {
+    throw new Error(`simplify gave up: it ran out of ${result.reason}`);
+  }
+  return result;
+};
+
 /**
  * Simplifies `node`, within the active budget (see `rewrite/budget.ts`).
  * Called outside a solve, such as from a test, it gets a budget of its own
@@ -159,16 +204,22 @@ export const getSimplifyStrategy = (): Strategy => {
 // TODO: Make simplify configurable so that we can get different behaviours.
 // For instance, someetimes we might not want to allow evaluation of expressions.
 export function simplify(node: Semantic.types.Node): DraftStep | void {
-  // `named` groups all the steps into one, or takes no step if there were
-  // none.
-  const simplifyNode = (): DraftStep | void =>
-    run(getSimplifyStrategy(), node)?.steps[0];
-  if (hasActiveBudget()) {
-    return simplifyNode();
-  }
-  const result = withBudget(undefined, simplifyNode);
-  if (isGaveUp(result)) {
-    throw new Error(`simplify gave up: it ran out of ${result.reason}`);
-  }
-  return result;
+  return runSimplify(getSimplifyStrategy(), node);
+}
+
+/**
+ * Simplifies `node` like `simplify`, but never splits a fraction whose
+ * numerator is a sum into a fraction for each term. So the quotient rule's
+ * `\frac{2x(x - 1) - x^2}{(x - 1)^2}` becomes `\frac{x^2 - 2x}{(x - 1)^2}`,
+ * not `\frac{x^2}{(x - 1)^2} - \frac{2x}{(x - 1)^2}`.
+ *
+ * @param node The expression to simplify.
+ * @returns One step with each simplification as a substep, or nothing if
+ *   there's nothing to simplify.
+ * @throws If it's called outside a solve and runs out of budget.
+ */
+export function simplifyKeepingFractions(
+  node: Semantic.types.Node,
+): DraftStep | void {
+  return runSimplify(getKeepFractionsStrategy(), node);
 }

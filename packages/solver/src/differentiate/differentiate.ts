@@ -5,7 +5,7 @@ import { StepKind, type DraftStep } from '../types';
 import { powerRule } from './transforms/power';
 import { productRule } from './transforms/product';
 import { quotientRule } from './transforms/quotient';
-import { simplify } from '../simplify/simplify';
+import { simplifyKeepingFractions } from '../simplify/simplify';
 import { containsIdentifier } from '../solve-linear/solve-linear';
 
 /**
@@ -118,7 +118,9 @@ export function differentiate(
   }
 
   let sol = substeps[substeps.length - 1].after;
-  const step = simplify(sol);
+  // Splitting a fraction over its numerator's terms would leave the quotient
+  // rule's answer as several fractions over the same denominator.
+  const step = simplifyKeepingFractions(sol);
   if (step) {
     substeps.push(step);
     sol = step.after;

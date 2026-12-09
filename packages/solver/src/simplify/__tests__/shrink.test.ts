@@ -106,6 +106,7 @@ test('every rule has a purpose', () => {
       "mul-to-pow": "simplify",
       "multiply-powers": "simplify",
       "multiply-roots": "simplify",
+      "power-of-power": "simplify",
       "reduce-fraction": "simplify",
       "regroup-factors": "simplify",
       "remove-pow-one": "simplify",
