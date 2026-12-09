@@ -34,6 +34,7 @@ import { addFractionsSteps } from './add-fractions';
  * @param match The pattern the sum must match.
  * @param replace Works out the step's result and substeps from the sum, or
  *   returns `undefined` if there's nothing to do.
+ * @param options `inlineSingleSubstep`, as for `rule()`.
  * @returns A strategy that takes the step at the node it's given, or fails.
  */
 const phase = <K extends PlainStepKind>(
@@ -41,6 +42,7 @@ const phase = <K extends PlainStepKind>(
   kind: K,
   match: Pattern,
   replace: (node: types.Node) => Replacement | undefined,
+  options: { readonly inlineSingleSubstep?: boolean } = {},
 ): Strategy =>
   fromRule(
     rule({
@@ -49,6 +51,7 @@ const phase = <K extends PlainStepKind>(
       kind,
       match,
       replace: (_bindings, { node }) => replace(node),
+      inlineSingleSubstep: options.inlineSingleSubstep,
     }),
   );
 
@@ -87,6 +90,8 @@ const computeNewCoefficients = phase(
   StepKind.ComputeNewCoefficients,
   anyNode,
   (node) => evaluteCoeffs(node),
+  // E.g. `(2/7 + 3/7)x -> 5/7 x` is just adding the numerators.
+  { inlineSingleSubstep: true },
 );
 const dropZeroTermsStep = phase(
   'drop-zero-terms',
@@ -122,7 +127,7 @@ const hasLikeTerms = (node: types.Node): boolean => {
  * substeps: reorder the terms, add the numbers, write the coefficients,
  * factor out each variable part, compute the new coefficients, drop zero
  * terms and simplify the terms. Each of them is skipped when there's
- * nothing for it to do.
+ * nothing for it to do. When only one of them applies, it's the step.
  */
 const collectLikeTermsStrategy: Strategy = guard(
   hasLikeTerms,
@@ -137,6 +142,8 @@ const collectLikeTermsStrategy: Strategy = guard(
       tryS(dropZeroTermsStep),
       tryS(simplifyTermsStep),
     ),
+    // E.g. `x + 1 + 4 -> x + 5` only adds the numbers.
+    { inlineSingleSubstep: true },
   ),
 );
 
@@ -156,6 +163,11 @@ export const collectLikeTerms: Rule = {
         continue;
       }
       const { step } = branch;
+      if (step.kind !== StepKind.CollectLikeTerms) {
+        // `named` used the only substep as the step.
+        yield finishStep(step);
+        continue;
+      }
       const finished = step.substeps.map((substep) => finishStep(substep));
       yield {
         ...step,

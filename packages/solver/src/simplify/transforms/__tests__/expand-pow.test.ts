@@ -7,12 +7,14 @@ import * as Distribute from '../distribute';
 import { expandPow } from '../expand-pow';
 
 describe('expandPow', () => {
+  // When multiplying each term is all the distributing does, that's the
+  // substep.
   test.each`
-    input          | output
-    ${'(x + 1)^2'} | ${'x(x+1)+(x+1)'}
-    ${'(x - 3)^2'} | ${'x(x-3)-3(x-3)'}
-    ${'(a + b)^2'} | ${'a(a+b)+b(a+b)'}
-  `('expandPow($input) -> $output', ({ input, output }) => {
+    input          | output             | multiply
+    ${'(x + 1)^2'} | ${'x(x+1)+(x+1)'}  | ${StepKind.Distribute}
+    ${'(x - 3)^2'} | ${'x(x-3)-3(x-3)'} | ${StepKind.Distribute}
+    ${'(a + b)^2'} | ${'a(a+b)+b(a+b)'} | ${StepKind.MultiplyEachTerm}
+  `('expandPow($input) -> $output', ({ input, output, multiply }) => {
     const result = expandPow(parse(input), []);
 
     if (!result) {
@@ -22,7 +24,7 @@ describe('expandPow', () => {
     expect(result.kind).toEqual(StepKind.ExpandPower);
     expect(result.substeps.map((substep) => substep.kind)).toEqual([
       StepKind.PowerIsRepeatedMultiplication,
-      StepKind.Distribute,
+      multiply,
     ]);
     expect(print(result.substeps[0].after)).toEqual(
       print(parse(input.replace('^2', '').repeat(2))),

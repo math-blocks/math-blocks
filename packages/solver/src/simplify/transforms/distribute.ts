@@ -394,7 +394,10 @@ const distributeStrategy: Strategy = guard(
     const index = Semantic.util.getTerms(node).findIndex(canDistribute);
     return index === -1
       ? []
-      : named(StepKind.Distribute, distributeTerm(index))(node, context);
+      : named(StepKind.Distribute, distributeTerm(index), {
+          // E.g. `a(a + b) -> aa + ab` only multiplies each term.
+          inlineSingleSubstep: true,
+        })(node, context);
   },
 );
 
@@ -437,6 +440,7 @@ const multiplySumsInProduct: Strategy = guard(
             atArg(index, atTerm(i, tryS(fromRule(addingInverseIsSubtraction)))),
           ),
       ),
+      { inlineSingleSubstep: true },
     )(node, context);
   },
 );

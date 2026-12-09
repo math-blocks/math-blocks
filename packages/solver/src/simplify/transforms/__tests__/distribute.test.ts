@@ -77,15 +77,10 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.kind).toEqual(StepKind.Distribute);
+    // Multiplying each term is all it does, so that's the step.
+    expect(step.kind).toEqual(StepKind.MultiplyEachTerm);
     expect(print(step.after)).toMatchInlineSnapshot(`"ab+ac"`);
-    expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
-      `"ab+ac"`,
-    );
-
-    expect(step.substeps.map((substep) => substep.kind)).toEqual([
-      StepKind.MultiplyEachTerm,
-    ]);
+    expect(step.substeps).toEqual([]);
   });
 
   test('x + a(b + c) -> x + ab + ac', () => {
@@ -229,15 +224,10 @@ describe('distribution', () => {
 
     const step = distribute(ast);
 
-    expect(step.kind).toEqual(StepKind.Distribute);
+    // Multiplying each term is all it does, so that's the step.
+    expect(step.kind).toEqual(StepKind.MultiplyEachTerm);
     expect(print(step.after)).toMatchInlineSnapshot(`"3x+3y+3z"`);
-    expect(print(applySteps(ast, step.substeps))).toMatchInlineSnapshot(
-      `"3x+3y+3z"`,
-    );
-
-    expect(step.substeps.map((substep) => substep.kind)).toEqual([
-      StepKind.MultiplyEachTerm,
-    ]);
+    expect(step.substeps).toEqual([]);
   });
 
   test('(-2)(x - 3) -> -2x + 6', () => {
