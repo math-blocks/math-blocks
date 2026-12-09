@@ -227,10 +227,8 @@ const simpleTermMonomial = (term: Node): string | undefined => {
       return undefined;
     }
     const { coeff, monomial } = parts;
-    // `\frac{1}{2}` is fine, but not `\frac{1x}{2}`.
-    if (coeff === undefined && monomial === '') {
-      return undefined;
-    }
+    // The numerator has to be a whole number, if any, times the variable
+    // part, so `\frac{0.5x}{2}` isn't finished.
     const numerator = coeff ?? Rational.ONE;
     if (!numerator.isInteger() || gcd(numerator.n, denominator) !== B1) {
       return undefined;
@@ -315,8 +313,9 @@ const wholeNumber = (node: Node): bigint | undefined =>
     ? BigInt(node.value)
     : undefined;
 
+// The gcd of two non-negative numbers.
 const gcd = (a: bigint, b: bigint): bigint => {
-  let [x, y] = [a < B0 ? -a : a, b < B0 ? -b : b];
+  let [x, y] = [a, b];
   while (y !== B0) {
     [x, y] = [y, x % y];
   }
