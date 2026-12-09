@@ -14,6 +14,7 @@ import { rule, type Replacement } from '../../rewrite/rule';
 import { fromRule } from '../../rewrite/trace';
 import type { Rule, Strategy } from '../../rewrite/types';
 import { cloneNode, getIds, getNodes } from '../../node-utils';
+import { getCoeff } from '../../solve-linear/util';
 import {
   StepKind,
   type DraftStep,
@@ -253,21 +254,6 @@ const getVarPart = (term: types.Node): types.Node | null => {
 };
 
 /**
- * The coefficient of a term without its sign: the product of all of its
- * numbers, wherever they're written, e.g. `6` for `x · 6`, `8 · 1/9` for
- * `8 · 1/9 · x`, and `1` for `x`.
- */
-const getCoeff = (node: types.Node): types.Node => {
-  if (node.type === NodeType.Neg) {
-    return builders.neg(getCoeff(node.arg));
-  }
-  // A quotient like `x/3` has already been written as `1/3 x` by
-  // `writeCoeffs`, so its coefficient is one of its factors.  `mul` gives `1`
-  // for no numbers and the number itself for one.
-  return builders.mul(splitFactors(node).numbers, false);
-};
-
-/**
  * Reorder terms if necessary so that like terms are next to each other, e.g.
  * 2x + 3y + x -> 2x + x + 3y.
  *
@@ -470,7 +456,7 @@ const getSignedCoeff = (
   copy: (coeff: types.Node) => types.Node = (coeff) => coeff,
 ): { readonly coeff: types.Node; readonly signed: types.Node } => {
   const { sign, abs } = splitSign(term);
-  const coeff = isCoeffNumber(abs) ? abs : getCoeff(abs);
+  const coeff = isCoeffNumber(abs) ? abs : getCoeff(abs, isCoeffNumber);
   const signed = withSign(sign === 'sub' && first ? 'neg' : sign, copy(coeff));
   return { coeff, signed };
 };
