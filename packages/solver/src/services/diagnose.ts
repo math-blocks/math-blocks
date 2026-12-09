@@ -6,10 +6,20 @@ import type { StepBranch, Strategy, Trace } from '../rewrite/types';
 import { simplifyRules } from '../simplify/rules';
 import { StepKind, type DraftStep } from '../types';
 
-import { type MistakeStep, mistakeRules } from './mistakes';
+import { type Explanation, type ExplainOptions, explainStep } from './combined';
+import type { MistakeStep } from './mistakes';
 import { leadsSomewhere, rankSteps } from './next-steps';
 import { similar } from './ready-similar';
 import { replaceNode, rewritesAnywhere } from './rewrites';
+
+/** Options for `diagnose`. */
+export type DiagnoseOptions = {
+  /**
+   * How far to search for a sequence of rules that explains a step that no
+   * single rule does. See `explainStep`.
+   */
+  readonly search?: Omit<ExplainOptions, 'mistakes'>;
+};
 
 type Node = Semantic.types.Node;
 
@@ -58,16 +68,41 @@ export type Diagnosis =
       readonly step: DetourStep;
     }
   | {
-      /** The step is valid, but no single rule explains it. */
+      /**
+       * The step is valid, and combines several correct rules (see
+       * `explainStep`).
+       */
+      readonly kind: 'combined';
+      readonly validity: Exclude<Validity, 'invalid'>;
+      /**
+       * Every sequence of rules found that reaches the student's
+       * expression, shortest first. There can be more than one, such as
+       * simplifying the left side before or after the right.
+       */
+      readonly sequences: readonly Explanation[];
+    }
+  | {
+      /**
+       * The step is valid, but no rule or short sequence of rules explains
+       * it.
+       */
       readonly kind: 'unrecognized';
       readonly validity: Exclude<Validity, 'invalid'>;
     }
   | {
-      /** A mistake rule explains the wrong step. */
+      /**
+       * A mistake rule, or a short sequence of rules with a mistake rule in
+       * it, explains the wrong step.
+       */
       readonly kind: 'mistake';
       readonly validity: 'invalid';
-      /** The mistake, and where it was made. */
+      /** The first mistake of the most likely sequence. */
       readonly step: MistakeStep;
+      /**
+       * Every sequence found, with fewer mistakes first, then shorter ones.
+       * A single mistake is a sequence of one.
+       */
+      readonly sequences: readonly Explanation[];
     }
   | {
       /** The step is wrong, and no mistake rule explains it. */
@@ -233,20 +268,6 @@ const findDetour = (before: Node, after: Node): DetourStep | undefined => {
   return undefined;
 };
 
-/** The first mistake that turns `before` into `after`, if any. */
-const findMistake = (before: Node, after: Node): MistakeStep | undefined => {
-  for (const rule of mistakeRules) {
-    for (const rewrite of rewritesAnywhere(before, (node) =>
-      rule.apply(node),
-    )) {
-      if (similar(rewrite.node, after)) {
-        return rewrite.step;
-      }
-    }
-  }
-  return undefined;
-};
-
 /**
  * The step the strategy allows that `after` is, or is part of.
  *
@@ -294,6 +315,7 @@ const findExpected = (
  *   which can differ from the student's in the order of terms.
  * @param before The expression or relation before the step.
  * @param after The student's version.
+ * @param options How far to search for combined steps.
  * @returns The diagnosis.
  */
 export const diagnoseFrom = (
@@ -301,12 +323,19 @@ export const diagnoseFrom = (
   start: Node,
   before: Node,
   after: Node,
+  options: DiagnoseOptions = {},
 ): Diagnosis => {
   const validity = checkValidity(before, after);
   if (validity === 'invalid') {
-    const step = findMistake(before, after);
-    return step
-      ? { kind: 'mistake', validity, step }
+    // Correct rules can't make a valid step wrong, so only sequences with a
+    // mistake in them explain it.
+    const sequences = explainStep(before, after, {
+      ...options.search,
+      mistakes: true,
+    }).filter((sequence) => sequence.mistakes > 0);
+    const first = sequences[0]?.moves.find((move) => 'mistake' in move.step);
+    return first && 'mistake' in first.step
+      ? { kind: 'mistake', validity, step: first.step, sequences }
       : { kind: 'invalid', validity };
   }
   // Rule matching only describes a valid step: it never decides whether the
@@ -317,8 +346,12 @@ export const diagnoseFrom = (
     return { kind: 'expected', validity, ...expected };
   }
   const detour = findDetour(before, after);
-  return detour
-    ? { kind: 'detour', validity, step: detour }
+  if (detour) {
+    return { kind: 'detour', validity, step: detour };
+  }
+  const sequences = explainStep(before, after, options.search);
+  return sequences.length > 0
+    ? { kind: 'combined', validity, sequences }
     : { kind: 'unrecognized', validity };
 };
 
@@ -336,24 +369,27 @@ export const diagnoseFrom = (
  *   writes `(x)(x) + (1)(x) + 3(x + 1)` from `(x + 1)x + 3(x + 1)` has
  *   taken the first part of `distribute`.
  * - 'detour': a correct rule the strategy wouldn't take here explains it.
- * - 'unrecognized': no single rule explains it, such as a step that
- *   combines several.
+ * - 'combined': a short sequence of correct rules explains it (see
+ *   `explainStep`).
+ * - 'unrecognized': nothing explains it.
  *
- * A wrong step is a 'mistake' if a mistake rule explains it, and 'invalid'
- * if not.
+ * A wrong step is a 'mistake' if a mistake rule, or a short sequence of
+ * rules with a mistake rule in it, explains it, and 'invalid' if not.
  *
  * @param before The expression or relation before the step.
  * @param after The student's version.
  * @param strategy The strategy the student is following, such as
  *   `getSimplifyStepsStrategy()` or `solveLinearStrategy(ident)`.
+ * @param options How far to search for combined steps.
  * @returns The diagnosis.
  */
 export const diagnose = (
   before: Node,
   after: Node,
   strategy: Strategy,
+  options: DiagnoseOptions = {},
 ): Diagnosis =>
-  diagnoseFrom(strategy(before, rootContext()), before, before, after);
+  diagnoseFrom(strategy(before, rootContext()), before, before, after, options);
 
 /**
  * Diagnoses each step of a student's work, keeping track of where the
@@ -369,12 +405,14 @@ export const diagnose = (
  * @param start The problem.
  * @param steps The student's expressions after each step, in order.
  * @param strategy The strategy the student is following.
+ * @param options How far to search for combined steps.
  * @returns A diagnosis for each step.
  */
 export const diagnoseSteps = (
   start: Node,
   steps: readonly Node[],
   strategy: Strategy,
+  options: DiagnoseOptions = {},
 ): Diagnosis[] => {
   const diagnoses: Diagnosis[] = [];
   let before = start;
@@ -382,7 +420,7 @@ export const diagnoseSteps = (
   let trace: Trace = strategy(start, rootContext());
   let traceNode = start;
   for (const after of steps) {
-    const diagnosis = diagnoseFrom(trace, traceNode, before, after);
+    const diagnosis = diagnoseFrom(trace, traceNode, before, after, options);
     diagnoses.push(diagnosis);
     if (diagnosis.kind === 'expected' && !diagnosis.substep) {
       trace = diagnosis.step.next();
