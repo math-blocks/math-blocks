@@ -1,7 +1,6 @@
 {
-  // Only for type checking: Vite builds the app. react-native is a dev
-  // dependency for its types alone; on the web, Vite swaps in
-  // react-native-web.
+  // Only for type checking: Metro builds the app, and app.json tells it to
+  // ignore the paths here (metro.config.js resolves @math-blocks/* itself).
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
@@ -14,7 +13,7 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "esModuleInterop": true,
-    "types": ["vite/client"],
+    "types": [],
     "paths": {
       "@math-blocks/*": ["../../packages/*/src"],
       // Skia's and React Native's types would otherwise find the repo root's
@@ -23,5 +22,5 @@
       "react/*": ["./node_modules/@types/react/*"]
     }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "index.ts", "metro.config.js", "scripts"]
 }

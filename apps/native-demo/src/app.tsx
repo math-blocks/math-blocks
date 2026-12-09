@@ -144,8 +144,9 @@ export const App = (): React.ReactElement => {
     <ScrollView contentContainerStyle={styles.page}>
       <Text style={styles.title}>Skia scene graph renderer</Text>
       <Text style={styles.subtitle}>
-        @math-blocks/typesetter scenes drawn with @shopify/react-native-skia,
-        running on the web through react-native-web and CanvasKit.
+        @math-blocks/typesetter scenes drawn with @shopify/react-native-skia:
+        natively on iOS and Android, and with CanvasKit through react-native-web
+        in a browser.
       </Text>
 
       <Text style={styles.label}>TeX</Text>

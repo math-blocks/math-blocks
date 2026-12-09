@@ -2,15 +2,18 @@
   "name": "@math-blocks/native-demo",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
-  "description": "Prototype: renders typesetter scene graphs with react-native-skia, run on the web with react-native-web",
+  "description": "Prototype: renders typesetter scene graphs with react-native-skia, on iOS and Android with Expo Go and on the web with react-native-web",
+  "main": "index.ts",
   "scripts": {
-    "start": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.json"
+    "start": "expo start",
+    "web": "expo start --web",
+    "build:web": "expo export --platform web",
+    "typecheck": "tsc -p tsconfig.json",
+    "postinstall": "setup-skia-web public",
+    "generate-font-assets": "node scripts/generate-font-assets.mjs"
   },
   "dependencies": {
+    "@expo/metro-runtime": "~58.0.19",
     "@math-blocks/core": "workspace:^",
     "@math-blocks/editor": "workspace:^",
     "@math-blocks/fonts": "workspace:^",
@@ -18,16 +21,15 @@
     "@math-blocks/tex": "workspace:^",
     "@math-blocks/typesetter": "workspace:^",
     "@shopify/react-native-skia": "2.14.0",
-    "canvaskit-wasm": "0.41.0",
-    "react": "~19.1.0",
-    "react-dom": "~19.1.0",
-    "react-native-web": "0.21.4"
+    "expo": "~58.1.2",
+    "expo-asset": "~58.0.21",
+    "fflate": "^0.8.4",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-web": "~0.21.4"
   },
   "devDependencies": {
-    "@types/react": "~19.1.0",
-    "@types/react-dom": "~19.1.0",
-    "@vitejs/plugin-react": "^4.3.4",
-    "react-native": "~0.81.6",
-    "vite": "^5.4.0"
+    "@types/react": "~19.2.0"
   }
 }

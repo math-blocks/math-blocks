@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { Asset } from 'expo-asset';
+import { fetch } from 'expo/fetch';
 
 import {
   getFontData,
@@ -9,62 +11,84 @@ import type { FontData } from '@math-blocks/opentype';
 import { fonts } from '@math-blocks/fonts';
 import type { FontFolder, MathFont } from '@math-blocks/fonts';
 
-// The URL of every WOFF subset in @math-blocks/fonts, keyed by
-// "<folder>/<group>", as in the root demo's shared/fonts.ts.
-const subsetUrls: Record<string, string> = Object.fromEntries(
-  Object.entries(
-    import.meta.glob<string>('../../../packages/fonts/subsets/*/*.woff', {
-      query: '?url',
-      import: 'default',
-      eager: true,
-    }),
-  ).map(([path, url]) => [
-    path.replace(/^.*\/subsets\/(.*)\.woff$/, '$1'),
-    url,
-  ]),
-);
+import { installDecompressionStream } from './decompression-stream';
+import { FONT_ASSETS } from './font-assets.generated';
+
+installDecompressionStream();
 
 export const FONTS: readonly MathFont[] = fonts;
 
 const ALL_GROUPS = glyphGroups.map((group) => group.name);
+
+// Fetches a subset from where Expo serves its asset: the Metro dev server
+// while developing, in Expo Go or a browser. expo/fetch is used because React
+// Native's own fetch can't always return an ArrayBuffer.
+const loadSubset = async (
+  folder: FontFolder,
+  group: string,
+): Promise<ArrayBuffer> => {
+  const module = FONT_ASSETS[`${folder}/${group}`];
+  if (module === undefined) {
+    throw new Error(`Not found in packages/fonts/subsets/${folder}/`);
+  }
+  const { uri } = Asset.fromModule(module);
+  const response = await fetch(uri);
+  if (!response.ok) {
+    throw new Error(`Couldn't fetch ${uri}: ${response.status}`);
+  }
+  return response.arrayBuffer();
+};
 
 const cache = new Map<FontFolder, Promise<FontData>>();
 
 const loadFont = (folder: FontFolder): Promise<FontData> => {
   let fontData = cache.get(folder);
   if (!fontData) {
-    fontData = loadFontSubsets(ALL_GROUPS, async (group) => {
-      const url = subsetUrls[`${folder}/${group}`];
-      if (!url) {
-        throw new Error(`Not found in packages/fonts/subsets/${folder}/`);
-      }
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`Couldn't fetch ${url}: ${response.status}`);
-      }
-      return response;
-    }).then((font) => getFontData(font, folder));
+    fontData = loadFontSubsets(ALL_GROUPS, (group) =>
+      loadSubset(folder, group),
+    ).then(
+      (font) => getFontData(font, folder),
+      (error: unknown) => {
+        // Forget the failure, so the next attempt fetches the font again.
+        cache.delete(folder);
+        throw error;
+      },
+    );
     cache.set(folder, fontData);
   }
   return fontData;
 };
 
-/** Returns the font's data once it's loaded, and null until then. */
+/**
+ * Returns the font's data once it's loaded, and null until then. If it fails
+ * to load, this throws the error while rendering, so it isn't missed.
+ */
 export const useFont = (folder: FontFolder): FontData | null => {
   const [loaded, setLoaded] = React.useState<{
     readonly folder: FontFolder;
     readonly fontData: FontData;
   } | null>(null);
+  const [error, setError] = React.useState<Error | null>(null);
   React.useEffect(() => {
     let cancelled = false;
-    void loadFont(folder).then((fontData) => {
-      if (!cancelled) {
-        setLoaded({ folder, fontData });
-      }
-    });
+    loadFont(folder).then(
+      (fontData) => {
+        if (!cancelled) {
+          setLoaded({ folder, fontData });
+        }
+      },
+      (error: unknown) => {
+        if (!cancelled) {
+          setError(error instanceof Error ? error : new Error(String(error)));
+        }
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [folder]);
+  if (error !== null) {
+    throw error;
+  }
   return loaded?.folder === folder ? loaded.fontData : null;
 };

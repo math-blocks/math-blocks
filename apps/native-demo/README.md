@@ -3,13 +3,30 @@
 A prototype of drawing `@math-blocks/typesetter` scene graphs with
 [`@shopify/react-native-skia`](https://shopify.github.io/react-native-skia/),
 the first step toward React Native versions of the `@math-blocks/react`
-components. The app runs on the web: `react-native-web` stands in for React
-Native and Skia draws with CanvasKit, its WebAssembly build.
+components. It's an [Expo](https://expo.dev) app (SDK 58), so it runs on a
+phone in Expo Go and on the web through `react-native-web`, where Skia draws
+with CanvasKit, its WebAssembly build.
+
+## Running it
+
+From the repo root:
 
 ```sh
 pnpm install
 pnpm --filter @math-blocks/native-demo start
 ```
+
+That starts Expo's dev server and prints a QR code.
+
+- **On a phone:** install Expo Go from the App Store or Google Play. Scan the
+  QR code with the Camera app on iOS, or from Expo Go on Android. The phone
+  has to be on the same network as the computer. If it can't reach the
+  computer, run `start -- --tunnel` instead.
+- **In a browser:** press `w` in the terminal, or run
+  `pnpm --filter @math-blocks/native-demo web`.
+
+`pnpm --filter @math-blocks/native-demo build:web` exports a static web
+build to `dist/`. Skia needs WebGL there, which every current browser has.
 
 ## What's here
 
@@ -30,6 +47,12 @@ pnpm --filter @math-blocks/native-demo start
   shape, colors and border and the labels' color and size, so the look can be
   changed while the app runs.
 - `src/app.tsx` is the demo page, built from React Native components.
+- `src/fonts.ts` loads the WOFF subsets from `@math-blocks/fonts` as Metro
+  assets. `src/font-assets.generated.ts` lists them, since Metro only bundles
+  assets imported by a literal path; `generate-font-assets` rewrites it.
+- `src/decompression-stream.ts` inflates WOFF tables with `fflate` where
+  there's no `DecompressionStream`, as in Hermes, React Native's JavaScript
+  engine. Browsers keep their own.
 
 ## Differences from the SVG renderer
 
@@ -49,13 +72,15 @@ it into a CPU raster surface (`Surface.Make`): all 16 labels take about
 250 ms the first time, while glyph outlines are first built, and about 20 ms
 after a style change. A raster surface works the same way on iOS and Android.
 
-## Web setup
+## Setup notes
 
-`vite.config.ts` aliases `react-native` to `react-native-web`, resolves
-`.web.js` files first, and defines `global` for Skia's web build.
-`src/main.tsx` loads CanvasKit's `.wasm` before importing anything that uses
-Skia. On iOS and Android, Skia is a native module and needs neither step.
-
-The app uses React 19, which Skia requires, while the rest of the repo is on
-React 18. It only imports packages that don't depend on React.
-`react-native` is a dev dependency for its types only.
+- `metro.config.js` points `@math-blocks/*` at each package's `src/`, like the
+  root demo's Vite config, and adds `.woff` to the asset extensions. Metro is
+  told to ignore `tsconfig.json`'s `paths` (`experiments.tsconfigPaths` in
+  `app.json`), which are only for type checking.
+- On the web, `src/root.web.tsx` loads CanvasKit with `WithSkiaWeb` before
+  importing the app. `postinstall` runs Skia's `setup-skia-web`, which copies
+  `canvaskit.wasm` into `public/` (ignored by git). On iOS and Android Skia is
+  a native module and needs neither step.
+- The app uses React 19, which Skia requires, while the rest of the repo is on
+  React 18. It only imports packages that don't depend on React.
