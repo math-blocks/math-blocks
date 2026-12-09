@@ -20,9 +20,9 @@ differently.
 | --- | --- | --- | --- | --- |
 | drop-add-identity | collect-like-terms | 1 | guard on drop-add-identity: no-subtracted-negative | `-(0-y--10)` at `0-y--10`: `y-10` vs. `-10+y` |
 | drop-add-identity | eval-add | 1 | guard on eval-add: only-number-terms | `x+0-7+y*11+-y` at `x+0-7+y*11+-y`: `x-7+10y` vs. `x+10y-7` |
-| simplify-div-by-frac | reduce-fraction | 1 | phase: expand | `\frac{-2}{\frac{1}{y}}` at `\frac{-2}{\frac{1}{y}}`: `-2y` vs. `-2y` |
+| simplify-div-by-frac | reduce-fraction | 2 | phase: expand | `\frac{-2}{\frac{1}{y}}` at `\frac{-2}{\frac{1}{y}}`: `-2y` vs. `-2y` |
 | simplify-mul | eval-mul | 4 | phase: tidy first | `\frac{1}{12*1*y}` at `12*1*y`: `\frac{1}{12*y}` vs. `\frac{1}{12y}` |
-| simplify-mul | mul-fraction | 9 | phase: tidy first | `(\frac{1}{x})(-\frac{y}{1})` at `(\frac{1}{x})(-\frac{y}{1})`: `-\frac{y}{x}` vs. `\frac{-y}{x}` |
+| simplify-mul | mul-fraction | 8 | phase: tidy first | `5*-2\geq\frac{x}{-2}*-2` at `\frac{x}{-2}*-2`: `-10\geq-(-\frac{x}{2}*2)` vs. `-10\geq x` |
 | distribute-div | reduce-fraction | 1 | phase: expand | `(\frac{\frac{\frac{6}{8}+2}{x}}{\frac{x*5}{12}})^{2}` at `\frac{\frac{6}{8}+2}{x}`: `\frac{\frac{81}{5x^{2}}}{5x^{2}}+\frac{\frac{432}{5x^{2}}}{5x^{2}}+\frac{\frac{576}{5x^{2}}}{5x^{2}}` vs. `(\frac{33}{5x^{2}})^{2}` |
 | collect-like-terms | eval-add | 23 | guard on eval-add: only-number-terms | `6+4+x` at `6+4+x`: `10+x` vs. `x+10` |
 | collect-like-terms | sub-neg-to-add | 1 | phase: tidy first | `-(0-y--10)` at `0-y--10`: `-10+y` vs. `y-10` |

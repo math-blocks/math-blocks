@@ -27,6 +27,8 @@ describe('reduce fraction', () => {
     ${'\\frac{(-a)(b)(c)}{b}'} | ${'-ac'}
     ${'\\frac{(-a)(-b)}{b}'}   | ${'a'}
     ${'\\frac{1}{(-x)(2)}'}    | ${'-\\frac{1}{2x}'}
+    ${'\\frac{-1}{x^2}'}       | ${'-\\frac{1}{x^{2}}'}
+    ${'\\frac{x}{-y}'}         | ${'-\\frac{x}{y}'}
   `('isNegative($input) -> $output', ({ input, output }) => {
     const result = reduceFraction(parse(input))!;
     expect(print(result.after)).toEqual(output);
