@@ -115,7 +115,7 @@ type GlyphStrokeProps = {
 
 const NO_STROKE: GlyphStrokeProps = {};
 
-const { getStroke, getStrokeInFontUnits, CURSOR_WIDTH } = SceneGraph;
+const { getStroke, getStrokeInFontUnits } = SceneGraph;
 
 // The attributes that stroke a glyph's outline in its own colour. `width` is in
 // the outline's own units, since the stroke is scaled with the outline. Glyphs
@@ -461,9 +461,9 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
     onMouseDown,
     onDoubleClick,
   } = props;
-  const { width, height } = scene;
+  const { width, height } = SceneGraph.getSceneSize(scene);
   const { x: padding, y: yAdjust } = SceneGraph.getSceneOffset(scene);
-  const viewBox = `-${padding} 0 ${width + CURSOR_WIDTH} ${height}`;
+  const viewBox = `-${padding} 0 ${width} ${height}`;
 
   // useId() returns IDs like ':r0:'. Colons are valid in XML IDs but awkward
   // in URL fragments and CSS selectors, so they're dropped.
@@ -504,7 +504,7 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox={viewBox}
-      width={width + CURSOR_WIDTH}
+      width={width}
       height={height}
       style={style}
       className={placeholders ? styles.placeholders : undefined}
@@ -534,7 +534,7 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
           <rect
             x={-padding}
             y={-round(yAdjust)}
-            width={width + CURSOR_WIDTH}
+            width={width}
             height={height}
             fill={highlight}
           />
