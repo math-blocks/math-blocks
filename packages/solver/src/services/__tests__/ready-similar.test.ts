@@ -55,6 +55,17 @@ describe('similar', () => {
     }
   });
 
+  test('ignores parentheses', () => {
+    const { builders } = Semantic;
+    const x = builders.identifier('x');
+    expect(
+      similar(
+        builders.add([builders.parens(x), builders.number('1')]),
+        parse('1 + x'),
+      ),
+    ).toBe(true);
+  });
+
   test('ignores ids', () => {
     expect(similar(parse('2x + 3'), parse('2x + 3'))).toBe(true);
   });
@@ -100,6 +111,11 @@ describe('ready', () => {
       '\\frac{x}{1}',
       '2 \\cdot 3x',
       '\\frac{x}{x}',
+      '\\frac{x + 1}{2}',
+      '\\frac{0.5x}{2}',
+      '\\frac{0}{2}x',
+      '\\frac{1.5}{2}x',
+      '\\frac{2}{4}x',
     ])('%s is not finished', (input) => {
       expect(ready(parse(input))).toBe(false);
     });
@@ -128,6 +144,10 @@ describe('ready', () => {
       'x = y',
     ])('%s is not finished', (input) => {
       expect(ready(parse(input))).toBe(false);
+    });
+
+    test('a relation with more than two sides is not finished', () => {
+      expect(ready(parse('1 < x < 3'))).toBe(false);
     });
 
     test('takes the variable to solve for', () => {

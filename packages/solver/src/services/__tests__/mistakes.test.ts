@@ -75,6 +75,10 @@ describe('dropSignWhenDistributingNegative', () => {
     expect(results(dropSignWhenDistributingNegative, input)).toEqual(expected);
   });
 
+  test("doesn't apply to a negation of a single term", () => {
+    expect(results(dropSignWhenDistributingNegative, '-x')).toEqual([]);
+  });
+
   test('a subtracted sum', () => {
     const node = parse('5 - (x + 1)');
     if (node.type !== 'Add') {
