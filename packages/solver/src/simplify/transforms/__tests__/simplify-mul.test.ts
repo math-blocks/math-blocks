@@ -66,32 +66,35 @@ describe('simplify multiplication substeps', () => {
     '(a)(-b)(-c)(-d)',
     '(-1)(x)',
     '1x',
-  ])('%s', (input) => {
-    const result = applyRule(simplifyMul, parse(input));
+  ])(
+    '%s: one change is the step itself, several are substeps that chain from before to after',
+    (input) => {
+      const result = applyRule(simplifyMul, parse(input));
 
-    if (!result) {
-      throw new Error('no result');
-    }
-
-    const describe = (step: DraftStep): string =>
-      `${step.kind}: ${print(step.before)} -> ${print(step.after)}`;
-    expect([
-      describe(result),
-      ...result.substeps.map((step) => `  ${describe(step)}`),
-    ]).toMatchSnapshot();
-    // A step with substeps has at least two, which chain from its `before`
-    // to its `after`.
-    if (result.substeps.length > 0) {
-      expect(result.substeps.length).toBeGreaterThan(1);
-      expect(result.substeps[0].before).toBe(result.before);
-      expect(result.substeps[result.substeps.length - 1].after).toBe(
-        result.after,
-      );
-      for (let i = 1; i < result.substeps.length; i++) {
-        expect(result.substeps[i].before).toBe(result.substeps[i - 1].after);
+      if (!result) {
+        throw new Error('no result');
       }
-    }
-  });
+
+      const describe = (step: DraftStep): string =>
+        `${step.kind}: ${print(step.before)} -> ${print(step.after)}`;
+      expect([
+        describe(result),
+        ...result.substeps.map((step) => `  ${describe(step)}`),
+      ]).toMatchSnapshot();
+      // A step with substeps has at least two, which chain from its `before`
+      // to its `after`.
+      if (result.substeps.length > 0) {
+        expect(result.substeps.length).toBeGreaterThan(1);
+        expect(result.substeps[0].before).toBe(result.before);
+        expect(result.substeps[result.substeps.length - 1].after).toBe(
+          result.after,
+        );
+        for (let i = 1; i < result.substeps.length; i++) {
+          expect(result.substeps[i].before).toBe(result.substeps[i - 1].after);
+        }
+      }
+    },
+  );
 
   // A factor whose sign isn't just a negation around a factor that isn't a
   // product: the step goes straight to the result.
@@ -105,14 +108,17 @@ describe('simplify multiplication substeps', () => {
       ]),
     ],
     ['(-2)(-0.5x)', parse('(-2)(-0.5x)')],
-  ])('%s gets no substeps', (_, input) => {
-    const result = applyRule(simplifyMul, input);
+  ])(
+    '%s: a sign that is not a plain negation gives the step no substeps',
+    (_, input) => {
+      const result = applyRule(simplifyMul, input);
 
-    if (!result) {
-      throw new Error('no result');
-    }
+      if (!result) {
+        throw new Error('no result');
+      }
 
-    expect(result.kind).toEqual(StepKind.SimplifyMultiplication);
-    expect(result.substeps).toHaveLength(0);
-  });
+      expect(result.kind).toEqual(StepKind.SimplifyMultiplication);
+      expect(result.substeps).toHaveLength(0);
+    },
+  );
 });
