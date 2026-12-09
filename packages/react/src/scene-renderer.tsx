@@ -4,7 +4,6 @@ import { UnreachableCaseError } from '@math-blocks/core';
 import { SceneGraph } from '@math-blocks/typesetter';
 import * as OpenType from '@math-blocks/opentype';
 
-import { lerpPath } from './lerp';
 import {
   FontNamer,
   GlyphRegistryContext,
@@ -116,22 +115,7 @@ type GlyphStrokeProps = {
 
 const NO_STROKE: GlyphStrokeProps = {};
 
-// The width of the stroke around a glyph's outline in the scene's units
-// (pixels). The typesetter has already made room for it; see its
-// glyphStrokeWidth option.
-const getStroke = (glyph: {
-  readonly strokeWidth?: number;
-  readonly size: number;
-}): number => (glyph.strokeWidth ?? 0) * glyph.size;
-
-// The width of the stroke around a glyph's outline in font units, the units
-// the outline is drawn in before it's scaled to the glyph's size. It's worked
-// out from the em fraction rather than by dividing the stroke in pixels by the
-// scale, which would give widths like 14.999999999999998.
-const getStrokeInFontUnits = (
-  glyph: { readonly strokeWidth?: number },
-  font: OpenType.Font,
-): number => (glyph.strokeWidth ?? 0) * font.head.unitsPerEm;
+const { getStroke, getStrokeInFontUnits, CURSOR_WIDTH } = SceneGraph;
 
 // The attributes that stroke a glyph's outline in its own colour. `width` is in
 // the outline's own units, since the stroke is scaled with the outline. Glyphs
@@ -149,7 +133,7 @@ const glyphStrokeProps = (
     : NO_STROKE;
 
 const getGlyphKey = (
-  glyph: SceneGraph.Glyph['glyph'],
+  glyph: Pick<SceneGraph.Glyph['glyph'], 'fontData' | 'glyphID'>,
   fontNames: ReadonlyMap<OpenType.Font, string>,
 ): string => {
   const name =
@@ -173,37 +157,16 @@ const getGlyphDefs = (
   nodes: readonly SceneGraph.Node[],
   fontNamer: FontNamer,
 ): readonly GlyphDef[] => {
-  const defs = new Map<string, GlyphDef>();
-
-  const visit = (node: SceneGraph.Node): void => {
-    switch (node.type) {
-      case 'char': {
-        if (node.glyph.placeholder) {
-          // Placeholders draw their own "?" mark; see PlaceholderGlyph.
-          return;
-        }
-        fontNamer.name(node.glyph.fontData);
-        const key = getGlyphKey(node.glyph, fontNamer.fontNames);
-        if (!defs.has(key)) {
-          const { font } = node.glyph.fontData;
-          const d = getPath(font, node.glyph.glyphID);
-          defs.set(key, { key, d });
-        }
-        return;
-      }
-      case 'group':
-        node.children.forEach(visit);
-        return;
-      default:
-        // Interpolated glyphs compute a new outline each frame, so they draw
-        // their own <path> instead of using a definition.
-        return;
-    }
-  };
-
-  nodes.forEach(visit);
-
-  return [...defs.values()];
+  const defs: GlyphDef[] = [];
+  // Placeholders draw their own "?" mark (see drawPlaceholderGlyph), and
+  // interpolated glyphs compute a new outline each frame, so they draw their
+  // own <path> instead of using a definition. forEachGlyph skips both.
+  SceneGraph.forEachGlyph(nodes, (fontData, glyphID) => {
+    fontNamer.name(fontData);
+    const key = getGlyphKey({ fontData, glyphID }, fontNamer.fontNames);
+    defs.push({ key, d: getPath(fontData.font, glyphID) });
+  });
+  return defs;
 };
 
 // The scene is drawn by plain functions that return elements, rather than one
@@ -218,36 +181,10 @@ const elementId = (id: number | undefined): string | undefined =>
 // Draws a glyph the font couldn't provide as a rounded box with a "?" in it.
 const drawPlaceholderGlyph = (
   node: SceneGraph.Glyph,
-  placeholder: OpenType.GlyphMetrics,
+  { box, mark }: SceneGraph.PlaceholderGlyphGeometry,
   key: string,
 ): React.ReactElement => {
-  const { x, y, glyph, style } = node;
-  const { font } = glyph.fontData;
-  const scale = glyph.size / font.head.unitsPerEm;
-  // The box's outline, which a glyph stroke thickens. The "?" gets the glyph
-  // stroke too.
-  const ruleWidth = glyph.size * font.math.constants.fractionRuleThickness;
-  const glyphStroke = getStroke(glyph);
-  const strokeWidth = ruleWidth + glyphStroke;
-
-  // The box, inset by half its outline so that the outside edge matches the
-  // metrics. A glyph stroke grows the metrics by half the stroke on each side
-  // and the box is drawn half the stroke to the right, as other glyphs are, so
-  // the box inside the outline is the same size either way.
-  const left =
-    x + glyphStroke / 2 + placeholder.bearingX * scale + ruleWidth / 2;
-  const top = y - placeholder.bearingY * scale + ruleWidth / 2;
-  const width = placeholder.width * scale - ruleWidth;
-  const height = placeholder.height * scale - ruleWidth;
-
-  // The "?", scaled down and centred in the box.
-  const mark = font.getGlyphMetrics(glyph.glyphID);
-  const MARK_SIZE = 0.7;
-  const markScale = scale * MARK_SIZE;
-  const markX = left + width / 2 - (mark.bearingX + mark.width / 2) * markScale;
-  const markY =
-    top + height / 2 + (mark.bearingY - mark.height / 2) * markScale;
-
+  const { glyph, style } = node;
   return (
     <g
       key={key}
@@ -256,23 +193,20 @@ const drawPlaceholderGlyph = (
       aria-hidden="true"
     >
       <rect
-        x={left}
-        y={top}
-        width={width}
-        height={height}
-        rx={width * 0.2}
+        x={box.x}
+        y={box.y}
+        width={box.width}
+        height={box.height}
+        rx={box.radius}
         fill="none"
         stroke={style.fill ?? 'currentColor'}
-        strokeWidth={strokeWidth}
+        strokeWidth={box.strokeWidth}
       />
       <path
         fill={style.fill}
-        {...glyphStrokeProps(
-          getStrokeInFontUnits(glyph, font) / MARK_SIZE,
-          style.fill,
-        )}
-        d={getPath(font, glyph.glyphID)}
-        transform={glyphTransform(markX, markY, markScale)}
+        {...glyphStrokeProps(mark.strokeWidth, style.fill)}
+        d={getPath(glyph.fontData.font, mark.glyphID)}
+        transform={glyphTransform(mark.x, mark.y, mark.scale)}
       />
     </g>
   );
@@ -284,8 +218,9 @@ const drawGlyph = (
   context: DrawContext,
 ): React.ReactElement => {
   const { x, y, glyph, style } = node;
-  if (glyph.placeholder) {
-    return drawPlaceholderGlyph(node, glyph.placeholder, key);
+  const placeholder = SceneGraph.getPlaceholderGlyphGeometry(node);
+  if (placeholder) {
+    return drawPlaceholderGlyph(node, placeholder, key);
   }
 
   const { font } = glyph.fontData;
@@ -323,7 +258,7 @@ const drawInterpolatedGlyph = (
   const { path: path1 } = font.getGlyph(interpolatedGlyph.glyphID1);
   const { path: path2 } = font.getGlyph(interpolatedGlyph.glyphID2);
 
-  const path = lerpPath(path1, path2, amount);
+  const path = OpenType.lerpPath(path1, path2, amount);
   const stroke = getStroke(interpolatedGlyph);
 
   // Always uses paths since browsers do weird things to glyphs when rendering
@@ -367,6 +302,9 @@ const drawLine = (node: SceneGraph.Line, key: string): React.ReactElement => (
 const placeholderVar = (name: string, fallback: string): string =>
   `var(--math-placeholder-${name}, var(--_math-placeholder-${name}, ${fallback}))`;
 
+// The fallbacks are the light scheme's colors.
+const LIGHT = SceneGraph.PLACEHOLDER_COLORS.light;
+
 const PLACEHOLDER_BORDER_WIDTH = placeholderVar('border-width', '1.5px');
 
 // The placeholder's look for each style and state. The defaults for the
@@ -380,20 +318,20 @@ const PLACEHOLDER_STYLES: Record<
   dashed: {
     idle: {
       fill: placeholderVar('background', 'none'),
-      stroke: placeholderVar('border-color', '#9a9fa8'),
+      stroke: placeholderVar('border-color', LIGHT.borderColor),
       strokeWidth: PLACEHOLDER_BORDER_WIDTH,
       strokeDasharray: '3 2',
     },
     active: {
-      fill: placeholderVar('active-background', '#eaf1fd'),
-      stroke: placeholderVar('active-border-color', '#2f6fdf'),
+      fill: placeholderVar('active-background', LIGHT.activeBackground),
+      stroke: placeholderVar('active-border-color', LIGHT.activeBorderColor),
       strokeWidth: PLACEHOLDER_BORDER_WIDTH,
       strokeDasharray: '3 2',
     },
   },
   solid: {
     idle: {
-      fill: placeholderVar('solid-background', '#cfcfcf'),
+      fill: placeholderVar('solid-background', LIGHT.solidBackground),
       stroke: 'none',
     },
     active: {
@@ -490,25 +428,6 @@ const drawNode = (
   }
 };
 
-const CURSOR_WIDTH = 2;
-
-/**
- * Where the scene's origin is in the SVG that SceneRenderer draws it in, in
- * pixels from the SVG's top-left corner. Add it to a position in the scene,
- * such as `scene.cursor`, to get its position in the SVG.
- */
-export const getSceneOffset = (
-  scene: SceneGraph.Scene,
-): { readonly x: number; readonly y: number } => {
-  const { bounds } = scene.content;
-  return {
-    // The viewBox starts half a cursor's width to the left of the scene, so
-    // that a cursor at its start isn't cut off.
-    x: CURSOR_WIDTH / 2,
-    y: scene.height - (bounds.depth + bounds.height),
-  };
-};
-
 type Props = {
   readonly scene: SceneGraph.Scene;
   readonly style?: React.CSSProperties;
@@ -543,7 +462,7 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
     onDoubleClick,
   } = props;
   const { width, height } = scene;
-  const { x: padding, y: yAdjust } = getSceneOffset(scene);
+  const { x: padding, y: yAdjust } = SceneGraph.getSceneOffset(scene);
   const viewBox = `-${padding} 0 ${width + CURSOR_WIDTH} ${height}`;
 
   // useId() returns IDs like ':r0:'. Colons are valid in XML IDs but awkward
