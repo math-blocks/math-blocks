@@ -182,6 +182,8 @@ names where possible:
   `links`, so `finishStep` composes them from the substeps' links.
 - `guard(predicate, s)`: `s` if `predicate` holds for the node, otherwise
   fails.
+- `unordered(a, b, ...)`: every alternative of every strategy, with their
+  steps ranked equally (see "Tutoring services" below).
 
 `choice` is left-biased in the same way as the Ideas framework's: a strategy
 applies if it can take a first step or finish without one. It doesn't look
@@ -315,3 +317,27 @@ both sides is a rule, and `onBothSides` in
 side of a relation (with `atArg`) and records what it did as one step.
 Strategies built with `fromNode` decide their next step from the relation
 the steps before them produced, such as which terms to move.
+
+## Tutoring services
+
+`../services` answers a tutor's questions from the same strategies the solver
+runs, following the Ideas framework's services:
+
+- `nextSteps(node, strategy)` lists every step the strategy allows from
+  `node` (`allfirsts`), and `nextStep(node, strategy)` gives the preferred
+  one (`onefirst`). Both leave out steps the strategy can't finish after
+  (see "Dead ends"). Give them a strategy whose steps are the ones a student
+  takes, such as `getSimplifyStepsStrategy()` rather than
+  `getSimplifyStrategy()`, which groups everything into one step.
+
+The preferred step is chosen by strategy order first: a step offered earlier
+wins. Steps the strategy ranks equally share a `tieGroup` on their branch.
+`fromRule` gives one to the steps of each rule application, and `unordered`
+gives one to all its steps. Among those, `compareTied` prefers the step with
+fewer fractions after it, then the one with fewer variable terms with a
+negative coefficient, then the leftmost one.
+
+`simplify`'s strategy offers one step at a time: it takes the first node,
+bottom-up, where a rule applies, and phase guards leave one rule that
+applies there. So the tie-break only decides between steps of strategies
+that offer several, such as ones built with `unordered`.

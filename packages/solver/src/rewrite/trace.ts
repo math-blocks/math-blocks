@@ -114,10 +114,13 @@ export const fromRule =
 
 // The branches of a rule's steps, as `fromRule` reports them. Each step is
 // charged to the budget when it's reported.
+// The steps of one application share a tie group: a rule's matches are
+// equally good ways to apply it.
 function* stepBranches(
   steps: Iterable<DraftStep>,
   context: Context,
 ): Generator<StepBranch> {
+  const tieGroup = {};
   for (const step of steps) {
     chargeStep();
     yield {
@@ -126,6 +129,7 @@ function* stepBranches(
       path: context.path,
       node: step.after,
       next: () => done(step.after),
+      tieGroup,
     };
   }
 }

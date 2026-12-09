@@ -40,6 +40,16 @@ const getChild = (node: Node, slot: ChildSlot): Node => {
     : (value as readonly Node[])[slot.index];
 };
 
+/**
+ * The children of `node`, in the order the traversals visit them (the same
+ * order as `Semantic.util.traverse`).
+ *
+ * @param node A node.
+ * @returns Its children.
+ */
+export const childrenOf = (node: Node): readonly Node[] =>
+  childSlotsOf(node).map((slot) => getChild(node, slot));
+
 // `node` with the child at `slot` replaced by `child`.
 const setChild = (node: Node, slot: ChildSlot, child: Node): Node => {
   const record = node as unknown as Record<string, unknown>;

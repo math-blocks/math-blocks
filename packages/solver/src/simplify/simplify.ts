@@ -59,9 +59,10 @@ export const simplifyContextKey = (
 };
 
 /**
- * Builds `simplify()` as a strategy that takes one step at a time:
+ * Builds the steps of `simplify()` as a strategy that takes one step at a
+ * time, without grouping them:
  *
- *   named(repeat(choice(oncebu(phased rules), oncebu(deferred phase))))
+ *   repeat(choice(oncebu(phased rules), oncebu(deferred phase)))
  *
  * Each step searches the expression bottom-up, children before parents, for
  * the first numeric node where a rule applies, and the first phase with a
@@ -73,6 +74,10 @@ export const simplifyContextKey = (
  * the expression, so `(x + 1)(x + 3)` shows `xx + 4x + 3` before
  * `x^2 + 4x + 3`.
  *
+ * Its first steps are the steps a student could take next, which is what
+ * the tutoring services in `../services` need. `simplifyStrategy` groups
+ * them into one step.
+ *
  * @param phases The phases to try at each node, first to last.
  * @param attached Tidy rules to apply as part of each step of the other
  *   rules. See `TidyTiming`.
@@ -83,7 +88,7 @@ export const simplifyContextKey = (
  *   that.
  * @returns The strategy.
  */
-export const simplifyStrategy = (
+export const simplifyStepsStrategy = (
   phases: readonly SimplifyPhase[],
   attached: readonly SimplifyRule[] = [],
   max: number = MAX_STEPS_WITHOUT_BUDGET,
@@ -101,17 +106,37 @@ export const simplifyStrategy = (
       ? oncebuSkippingFailures(atNode, simplifyContextKey)
       : oncebu(atNode);
   };
-  return named(
-    StepKind.SimplifyExpression,
-    repeat(
-      choice(
-        oneStep(phases.filter((phase) => !phase.deferred)),
-        oneStep(phases.filter((phase) => phase.deferred)),
-      ),
-      { max },
+  return repeat(
+    choice(
+      oneStep(phases.filter((phase) => !phase.deferred)),
+      oneStep(phases.filter((phase) => phase.deferred)),
     ),
+    { max },
   );
 };
+
+/**
+ * Builds `simplify()` as a strategy: the steps of `simplifyStepsStrategy`,
+ * grouped into one step of kind `SimplifyExpression`.
+ *
+ * @param phases The phases to try at each node, first to last.
+ * @param attached Tidy rules to apply as part of each step of the other
+ *   rules. See `TidyTiming`.
+ * @param max The most steps to take.
+ * @param skipFailures Whether each step skips the subtrees where no rule
+ *   applied in an earlier step. See `simplifyStepsStrategy`.
+ * @returns The strategy.
+ */
+export const simplifyStrategy = (
+  phases: readonly SimplifyPhase[],
+  attached: readonly SimplifyRule[] = [],
+  max: number = MAX_STEPS_WITHOUT_BUDGET,
+  skipFailures: boolean = true,
+): Strategy =>
+  named(
+    StepKind.SimplifyExpression,
+    simplifyStepsStrategy(phases, attached, max, skipFailures),
+  );
 
 /**
  * `simplify()` as a strategy, with the tidy rules tidying at `timings`.
@@ -135,13 +160,30 @@ let defaultStrategy: Strategy | undefined;
  * @returns The strategy.
  */
 export const getSimplifyStrategy = (): Strategy => {
+  defaultStrategy ??= named(
+    StepKind.SimplifyExpression,
+    getSimplifyStepsStrategy(),
+  );
+  return defaultStrategy;
+};
+
+let defaultStepsStrategy: Strategy | undefined;
+/**
+ * The steps of `simplify()` as a strategy, ungrouped: each step it takes is
+ * one simplification, such as collecting like terms. Its first steps are the
+ * steps a student could take next. It has no step cap of its own, so run it
+ * within a budget, or read only as many steps as you need.
+ *
+ * @returns The strategy.
+ */
+export const getSimplifyStepsStrategy = (): Strategy => {
   // The budget bounds it, so it has no step cap of its own.
-  defaultStrategy ??= simplifyStrategy(
+  defaultStepsStrategy ??= simplifyStepsStrategy(
     simplifyPhases(),
     [],
     Number.MAX_SAFE_INTEGER,
   );
-  return defaultStrategy;
+  return defaultStepsStrategy;
 };
 
 /**

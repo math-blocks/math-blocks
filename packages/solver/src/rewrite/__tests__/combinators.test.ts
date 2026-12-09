@@ -11,6 +11,7 @@ import {
   repeat,
   seq,
   tryS,
+  unordered,
 } from '../combinators';
 import { fromRule, rootContext, run } from '../trace';
 import type { Branch, Context, Rule, StepBranch, Strategy } from '../types';
@@ -185,6 +186,35 @@ describe('choice', () => {
     // seq(inc, never) applies, because inc takes a first step. The dead end
     // after it doesn't make choice try double.
     expect(stepsOf(choice(seq(inc, never), double), 1)).toBeUndefined();
+  });
+});
+
+describe('unordered', () => {
+  test('offers the alternatives of every strategy, in order', () => {
+    expect(firstStepsOf(unordered(fork, never, double), 1)).toEqual([2, 11, 2]);
+  });
+
+  test('ranks all their steps equally', () => {
+    const steps = branchesOf(unordered(fork, double), 1).filter(
+      (b) => b.type === 'step',
+    );
+
+    expect(steps).toHaveLength(3);
+    expect(steps[0].tieGroup).toBeDefined();
+    expect(new Set(steps.map((b) => b.tieGroup)).size).toEqual(1);
+  });
+
+  test('passes on a strategy that finishes without a step', () => {
+    expect(branchesOf(unordered(identity, inc), 1)[0].type).toEqual('done');
+  });
+
+  test('run takes the first alternative', () => {
+    expect(stepsOf(unordered(double, inc), 3)).toEqual([6]);
+  });
+
+  test('fails when every strategy fails, or there are none', () => {
+    expect(stepsOf(unordered(never, never), 1)).toBeUndefined();
+    expect(stepsOf(unordered(), 1)).toBeUndefined();
   });
 });
 
