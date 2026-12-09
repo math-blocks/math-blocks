@@ -27,7 +27,11 @@ const evaluateAdditionTexts = (tex: string): unknown[] => {
 describe('describeStep', () => {
   test('evaluate addition reads as subtraction when every number after the first is subtracted', () => {
     // Adding the numbers, then dropping the zero they add up to, is one
-    // 'evaluate addition' step with the adding as its first substep.
+    // 'evaluate addition' step with two substeps: adding the numbers, which
+    // is also 'evaluate addition', and dropping the zero.
+    // `evaluateAdditionTexts` lists only the 'evaluate addition' steps, so
+    // the outer step and its first substep are both here, and the zero
+    // isn't.
     expect(evaluateAdditionTexts('2x + 3 - 3')).toEqual([
       'Subtract the numbers',
       'Subtract the numbers',
