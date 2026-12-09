@@ -18,9 +18,9 @@
             "types": "./dist/index.d.ts",
             "default": "./dist/index.js"
         },
-        "./native": {
-            "types": "./native/index.d.ts",
-            "default": "./native/index.js"
+        "./native/*": {
+            "types": "./native/*.d.ts",
+            "default": "./native/*.js"
         },
         "./subsets/*": "./subsets/*",
         "./licenses/*": "./licenses/*",

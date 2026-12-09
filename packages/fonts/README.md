@@ -45,20 +45,24 @@ group)` gives a file's path inside the package, for
 ## Using the fonts in React Native
 
 Metro, React Native's bundler, only bundles a file that's imported by a
-literal path, so the subsets can't be found from a folder at runtime. The
-`@math-blocks/fonts/native` entry imports every one of them, and exports them
-as `FONT_ASSETS`, keyed by font folder and glyph group:
+literal path, so the subsets can't be found from a folder at runtime. Each
+font has an entry, `@math-blocks/fonts/native/<folder>`, that imports its
+subsets and exports them by glyph group:
 
 ```ts
 import { Asset } from 'expo-asset';
-import { FONT_ASSETS } from '@math-blocks/fonts/native';
+import stixTwoMath from '@math-blocks/fonts/native/stix-two-math';
 
-const { uri } = Asset.fromModule(FONT_ASSETS['stix-two-math'].base);
+const { uri } = Asset.fromModule(stixTwoMath.base);
 ```
 
+Metro bundles every asset an app imports, whether it uses it or not, so
+import only the fonts the app needs. Their types, `FontAsset` and
+`GlyphGroupAssets`, are in `@math-blocks/fonts/native/types`.
+
 Add `woff` to Metro's `resolver.assetExts` so that it treats the files as
-assets. The entry is separate from the main one, so web bundlers never see
-it.
+assets. The entries are separate from the main one, so web bundlers never see
+them.
 
 ## What's in the package
 
@@ -75,7 +79,7 @@ subsets/
 licenses/
   OFL-1.1.txt  GUST-FONT-LICENSE.txt  LPPL-1.3c.txt
 native/
-  index.js  index.d.ts      the @math-blocks/fonts/native entry
+  stix-two-math.js  ...     the @math-blocks/fonts/native/<folder> entries
 ```
 
 ### Variable fonts
@@ -122,4 +126,4 @@ test fails if it doesn't match `fonts.json`.
 
 After adding a font or a glyph group, run
 `pnpm --filter @math-blocks/fonts generate-native` to rewrite `native/`, the
-React Native entry. A unit test fails until it's up to date.
+React Native entries. A unit test fails until it's up to date.

@@ -1,5 +1,5 @@
-// Writes native/index.js and native/index.d.ts, the `@math-blocks/fonts/native`
-// entry, from the fonts in src/fonts.generated.ts and the glyph groups in
+// Writes native/, the `@math-blocks/fonts/native` entries for React Native,
+// from the fonts in src/fonts.generated.ts and the glyph groups in
 // @math-blocks/opentype. Run it after adding a font or a glyph group:
 //
 //   pnpm --filter @math-blocks/fonts generate-native
@@ -20,9 +20,12 @@ const groups = (
   ) as { groups: { name: string }[] }
 ).groups.map((group) => group.name);
 
-const { js, dts } = renderNativeAssets(FONT_FOLDERS, groups);
+const files = renderNativeAssets(FONT_FOLDERS, groups);
 const dir = path.join(PACKAGE, 'native');
+// Start from an empty folder, so that a removed font's entry goes too.
+fs.rmSync(dir, { recursive: true, force: true });
 fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, 'index.js'), js);
-fs.writeFileSync(path.join(dir, 'index.d.ts'), dts);
-console.log('wrote native/index.js and native/index.d.ts');
+for (const [file, contents] of Object.entries(files)) {
+  fs.writeFileSync(path.join(dir, file), contents);
+}
+console.log(`wrote ${Object.keys(files).length} files to native/`);

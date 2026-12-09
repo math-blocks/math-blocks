@@ -15,17 +15,3 @@ export type GlyphGroupAssets = {
   readonly 'linear-algebra': FontAsset;
   readonly 'sets-logic': FontAsset;
 };
-
-/**
- * Every subset in this package as a Metro asset, keyed by font folder and
- * glyph group, e.g. `FONT_ASSETS['stix-two-math'].base`.
- */
-export declare const FONT_ASSETS: {
-  readonly 'stix-two-math': GlyphGroupAssets;
-  readonly 'latin-modern-math': GlyphGroupAssets;
-  readonly 'tex-gyre-bonum-math': GlyphGroupAssets;
-  readonly 'tex-gyre-pagella-math': GlyphGroupAssets;
-  readonly 'tex-gyre-schola-math': GlyphGroupAssets;
-  readonly 'tex-gyre-termes-math': GlyphGroupAssets;
-  readonly 'pennstander-math': GlyphGroupAssets;
-};

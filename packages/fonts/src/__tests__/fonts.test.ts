@@ -144,34 +144,41 @@ describe('package.json', () => {
 });
 
 describe('@math-blocks/fonts/native', () => {
+  const NATIVE = path.join(PACKAGE, 'native');
   const read = (file: string): string =>
-    fs.readFileSync(path.join(PACKAGE, 'native', file), 'utf8');
+    fs.readFileSync(path.join(NATIVE, file), 'utf8');
+  const importsOf = (file: string): string[] =>
+    [...read(file).matchAll(/^import \w+ from '([^']+)';$/gm)].map(
+      ([, source]) => source,
+    );
 
   // native/ is written by scripts/generate-native.ts, so this catches a new
   // font or glyph group without a regeneration.
   test('is up to date; run `pnpm --filter @math-blocks/fonts generate-native` if not', () => {
-    const { js, dts } = renderNativeAssets(FONT_FOLDERS, groupNames);
-    expect(read('index.js')).toEqual(js);
-    expect(read('index.d.ts')).toEqual(dts);
-  });
-
-  test('imports every subset by a literal path to a file in the package', () => {
-    const paths = [
-      ...read('index.js').matchAll(/^import \w+ from '([^']+)';$/gm),
-    ].map(([, file]) => file);
-    const expected = fonts.flatMap((font) =>
-      groupNames.map((group) => `../${subsetPath(font.folder, group)}`),
-    );
-    expect(paths.sort()).toEqual(expected.sort());
-    for (const file of paths) {
-      expect(fs.existsSync(path.join(PACKAGE, 'native', file))).toBe(true);
+    const files = renderNativeAssets(FONT_FOLDERS, groupNames);
+    expect(fs.readdirSync(NATIVE).sort()).toEqual(Object.keys(files).sort());
+    for (const [file, contents] of Object.entries(files)) {
+      expect(read(file)).toEqual(contents);
     }
   });
 
-  test('is an export of its own, not part of the main entry', () => {
-    expect(packageJson.exports['./native']).toEqual({
-      types: './native/index.d.ts',
-      default: './native/index.js',
+  test("gives each font an entry that imports only that font's subsets", () => {
+    for (const font of fonts) {
+      const paths = importsOf(`${font.folder}.js`);
+      expect(paths).toEqual(
+        groupNames.map((group) => `../${subsetPath(font.folder, group)}`),
+      );
+      for (const file of paths) {
+        expect(fs.existsSync(path.join(NATIVE, file))).toBe(true);
+      }
+    }
+  });
+
+  test('is a separate export for each font, with no entry for all of them', () => {
+    expect(packageJson.exports['./native']).toBeUndefined();
+    expect(packageJson.exports['./native/*']).toEqual({
+      types: './native/*.d.ts',
+      default: './native/*.js',
     });
     expect(
       fs.readFileSync(path.join(PACKAGE, 'src/index.ts'), 'utf8'),
@@ -180,15 +187,28 @@ describe('@math-blocks/fonts/native', () => {
 });
 
 describe('renderNativeAssets', () => {
-  test('keys each import by font folder and glyph group', () => {
-    const { js, dts } = renderNativeAssets(['my-math'], ['base', 'sets-logic']);
-    expect(js).toContain(
-      "import myMath_setsLogic from '../subsets/my-math/sets-logic.woff';",
+  const files = renderNativeAssets(['my-math'], ['base', 'sets-logic']);
+
+  test("writes an entry per font that imports that font's subsets", () => {
+    expect(Object.keys(files).sort()).toEqual([
+      'my-math.d.ts',
+      'my-math.js',
+      'types.d.ts',
+    ]);
+    expect(files['my-math.js']).toContain(
+      "import setsLogic from '../subsets/my-math/sets-logic.woff';",
     );
-    expect(js).toContain(
-      "  'my-math': {\n    base: myMath_base,\n    'sets-logic': myMath_setsLogic,\n  },",
+    expect(files['my-math.js']).toContain(
+      "const subsets = {\n  base,\n  'sets-logic': setsLogic,\n};\n\nexport default subsets;",
     );
-    expect(dts).toContain("  readonly 'sets-logic': FontAsset;");
-    expect(dts).toContain("  readonly 'my-math': GlyphGroupAssets;");
+    expect(files['my-math.d.ts']).toContain(
+      'declare const subsets: GlyphGroupAssets;',
+    );
+  });
+
+  test('types the subsets by glyph group', () => {
+    expect(files['types.d.ts']).toContain(
+      "export type GlyphGroupAssets = {\n  readonly base: FontAsset;\n  readonly 'sets-logic': FontAsset;\n};",
+    );
   });
 });
