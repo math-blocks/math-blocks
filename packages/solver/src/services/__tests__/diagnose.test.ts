@@ -46,6 +46,7 @@ describe('checkValidity', () => {
     ['x + 1 = 3', 'x(x + 1) = 3x', 'invalid'],
     ['2x + 3 > 7', '2x > 4', 'unknown'],
     ['2x + 3 = 7', '2x + 3', 'invalid'],
+    ['\\sqrt{x} + \\sqrt{x}', '2\\sqrt{x}', 'unknown'],
   ])('%s -> %s is %s', (before, after, validity) => {
     expect(checkValidity(parse(before), parse(after))).toEqual(validity);
   });
@@ -101,6 +102,18 @@ describe('diagnose', () => {
 
     test('multiplying both sides by a number the strategy would not', () => {
       expect(check('2x = 6', '2x \\cdot 3 = 6 \\cdot 3')).toEqual(
+        `detour: same-operation-on-both-sides (${StepKind.DoSameOperationToBothSides})`,
+      );
+    });
+
+    test('subtracting the same expression from both sides', () => {
+      expect(check('2x + 3 = 7', '2x + 3 - 5x = 7 - 5x')).toEqual(
+        `detour: same-operation-on-both-sides (${StepKind.DoSameOperationToBothSides})`,
+      );
+    });
+
+    test('dividing both sides by a number the strategy would not', () => {
+      expect(check('2x = 6', '\\frac{2x}{5} = \\frac{6}{5}')).toEqual(
         `detour: same-operation-on-both-sides (${StepKind.DoSameOperationToBothSides})`,
       );
     });
