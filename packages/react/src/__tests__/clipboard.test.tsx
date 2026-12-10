@@ -17,7 +17,7 @@ import { parse as parseTex, print } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import MathRenderer from '../math-renderer';
-import { FontDataContext } from '../font-data-context';
+import { FontDataContext } from '@math-blocks/react-common';
 import {
   getSelectedRow,
   rowFromClipboard,

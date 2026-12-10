@@ -30,6 +30,7 @@
         "@math-blocks/core": "workspace:^",
         "@math-blocks/editor": "workspace:^",
         "@math-blocks/opentype": "workspace:^",
+        "@math-blocks/react-common": "workspace:^",
         "@math-blocks/semantic": "workspace:^",
         "@math-blocks/tex": "workspace:^",
         "@math-blocks/typesetter": "workspace:^",

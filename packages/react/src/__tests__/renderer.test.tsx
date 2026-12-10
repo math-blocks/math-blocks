@@ -20,7 +20,7 @@ import { macros } from '@math-blocks/tex';
 
 import MathRenderer from '../math-renderer';
 import * as fixtures from './renderer-fixtures';
-import { FontDataContext } from '../font-data-context';
+import { FontDataContext } from '@math-blocks/react-common';
 import * as TestUtil from '../test-util';
 
 const { char: glyph, row, subsup } = Editor.builders;

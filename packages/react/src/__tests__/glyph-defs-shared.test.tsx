@@ -23,7 +23,7 @@ import { parse as parseTex } from '@math-blocks/tex';
 
 import MathEditor from '../math-editor';
 import MathRenderer from '../math-renderer';
-import { FontDataContext } from '../font-data-context';
+import { FontDataContext } from '@math-blocks/react-common';
 import { GlyphDefsProvider, getStandaloneSvg } from '../glyph-defs';
 import { expandGlyphUses, readGlyphDefs } from '../test-util';
 

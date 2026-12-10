@@ -9,7 +9,7 @@ import { macros } from '@math-blocks/tex';
 
 import MathRenderer from '../math-renderer';
 import SceneRenderer from '../scene-renderer';
-import { FontDataContext } from '../font-data-context';
+import { FontDataContext } from '@math-blocks/react-common';
 
 const { row, char: glyph, frac, limits, root, subsup, macro } = Editor.builders;
 const { applyColorMapToEditorNode } = Editor.transforms;

@@ -6,7 +6,7 @@ import * as Typesetter from '@math-blocks/typesetter';
 import styles from './keypad.module.css';
 
 import type { MathEditorHandle } from './editor-handle';
-import { FontDataContext } from './font-data-context';
+import { FontDataContext } from '@math-blocks/react-common';
 import { getFocusedEditor } from './focused-editor';
 import MathRenderer from './math-renderer';
 import * as Icons from './keypad-icons';

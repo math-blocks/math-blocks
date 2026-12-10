@@ -17,7 +17,7 @@ import { getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
 
 import MathEditor from '../math-editor';
-import { FontDataContext } from '../font-data-context';
+import { FontDataContext } from '@math-blocks/react-common';
 
 const { row, char } = Editor.builders;
 

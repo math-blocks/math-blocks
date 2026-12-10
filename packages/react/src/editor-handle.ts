@@ -3,12 +3,9 @@
 // autofill.
 //
 // The methods that run editor actions and commands come from the editor
-// package's handle core. None of them needs focus or moves it, except
-// `focus`.
-import * as Editor from '@math-blocks/editor';
-import { macros } from '@math-blocks/tex';
-
-const reducer = Editor.getReducer(macros);
+// package's handle core, through useEditorState in @math-blocks/react-common.
+// None of them needs focus or moves it, except `focus`.
+import type * as Editor from '@math-blocks/editor';
 
 /**
  * Controls a `MathEditor` from code. Get one by passing a ref:
@@ -44,26 +41,3 @@ export type MathEditorHandle = Editor.EditorHandleCore & {
    */
   readonly refresh: () => void;
 };
-
-type HandleOptions = Omit<Editor.EditorHandleOptions, 'reducer'> & {
-  readonly focus: () => void;
-  readonly blur: () => void;
-  readonly refresh: () => void;
-};
-
-/**
- * Creates the handle that MathEditor exposes through its ref: the editor
- * package's handle core, with the TeX macros, plus the methods that need the
- * DOM. It's separate from MathEditor so it can be tested without rendering.
- */
-export const createEditorHandle = ({
-  focus,
-  blur,
-  refresh,
-  ...options
-}: HandleOptions): MathEditorHandle => ({
-  ...Editor.createEditorHandle({ ...options, reducer }),
-  focus,
-  blur,
-  refresh,
-});

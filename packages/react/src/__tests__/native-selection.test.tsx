@@ -20,7 +20,7 @@ import { parse as parseTex } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import MathRenderer from '../math-renderer';
-import { FontDataContext } from '../font-data-context';
+import { FontDataContext } from '@math-blocks/react-common';
 import { selectionColor, toText } from '../native-selection';
 
 let fontData: FontData;

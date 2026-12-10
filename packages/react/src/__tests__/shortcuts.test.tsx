@@ -16,7 +16,7 @@ import { getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
 
 import MathEditor from '../math-editor';
-import { FontDataContext } from '../font-data-context';
+import { FontDataContext } from '@math-blocks/react-common';
 import { getDefaultShortcuts, getShortcuts } from '../shortcuts';
 import type { Shortcut, ShortcutsConfig } from '../shortcuts';
 

@@ -17,7 +17,7 @@ import { print } from '@math-blocks/tex';
 
 import MathKeypad from '../math-keypad';
 import MathEditor from '../math-editor';
-import { FontDataContext } from '../font-data-context';
+import { FontDataContext } from '@math-blocks/react-common';
 import type { MathEditorHandle } from '../editor-handle';
 
 // A stand-in for MathEditor's handle that records the calls the keypad makes.

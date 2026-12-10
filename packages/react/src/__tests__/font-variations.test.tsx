@@ -17,7 +17,7 @@ import type { Font, FontData } from '@math-blocks/opentype';
 
 import MathEditor from '../math-editor';
 import MathRenderer from '../math-renderer';
-import { FontDataContext } from '../font-data-context';
+import { FontDataContext } from '@math-blocks/react-common';
 import {
   parseFontVariationSettings,
   refreshFontSettings,

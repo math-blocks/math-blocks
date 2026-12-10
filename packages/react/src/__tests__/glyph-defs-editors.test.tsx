@@ -20,7 +20,7 @@ import { parse as parseTex } from '@math-blocks/tex';
 
 import MathEditor from '../math-editor';
 import MathRenderer from '../math-renderer';
-import { FontDataContext } from '../font-data-context';
+import { FontDataContext } from '@math-blocks/react-common';
 import { expandGlyphUses } from '../test-util';
 
 let fontData: FontData;

@@ -19,7 +19,7 @@ import { macros, parse as parseTex } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import MathRenderer from '../math-renderer';
-import { FontDataContext } from '../font-data-context';
+import { FontDataContext } from '@math-blocks/react-common';
 
 const grouped = new Set(glyphGroups.flatMap((group) => group.codePoints));
 

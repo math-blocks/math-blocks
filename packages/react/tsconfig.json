@@ -15,6 +15,7 @@
     {"path": "../editor"},
     {"path": "../fonts"},
     {"path": "../opentype"},
+    {"path": "../react-common"},
     {"path": "../semantic"},
     {"path": "../tex"},
     {"path": "../typesetter"}
