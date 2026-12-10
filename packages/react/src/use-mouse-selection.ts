@@ -29,18 +29,16 @@ export const hitTest = (
   client: Point,
 ): Typesetter.Intersection[] => {
   const bounds = svg.getBoundingClientRect();
-  const point = { x: client.x - bounds.x, y: client.y - bounds.y };
-  return Typesetter.SceneGraph.findIntersections(point, scene.hitboxes);
+  return Typesetter.hitTestScene(scene, {
+    x: client.x - bounds.x,
+    y: client.y - bounds.y,
+  });
 };
-
-const clamp = (value: number, min: number, max: number): number =>
-  Math.min(Math.max(value, min), Math.max(min, max));
 
 /**
  * Moves a mouse position that's outside the math onto its nearest edge, so
- * that dragging past the math selects up to its start or end. The SVG is a
- * little wider than the math, to leave room for a cursor, so this clamps to
- * the scene's size rather than the SVG's.
+ * that dragging past the math selects up to its start or end. See
+ * `clampToScene` in @math-blocks/typesetter.
  */
 export const clampToScene = (
   svg: Element,
@@ -48,10 +46,11 @@ export const clampToScene = (
   e: MousePosition,
 ): MousePosition => {
   const bounds = svg.getBoundingClientRect();
-  return {
-    clientX: clamp(e.clientX, bounds.left + 1, bounds.left + scene.width - 1),
-    clientY: clamp(e.clientY, bounds.top + 1, bounds.top + scene.height - 1),
-  };
+  const { x, y } = Typesetter.clampToScene(scene, {
+    x: e.clientX - bounds.left,
+    y: e.clientY - bounds.top,
+  });
+  return { clientX: bounds.left + x, clientY: bounds.top + y };
 };
 
 /**

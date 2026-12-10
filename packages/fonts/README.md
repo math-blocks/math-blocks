@@ -8,7 +8,9 @@ files directly: they're loaded with `loadFontSubsets` from
 
 Each font is split into one small WOFF file per glyph group (see `glyphGroups`
 in `@math-blocks/opentype`), so a page only downloads the characters it uses.
-They need `DecompressionStream`, which current browsers and Node 18+ have.
+`@math-blocks/opentype` decompresses them with `DecompressionStream`, which
+current browsers and Node 18+ have, or with fflate where it's missing, as on
+React Native.
 
 ## Using the fonts with `@math-blocks/react`
 
@@ -42,6 +44,28 @@ For server rendering, read the files from disk instead: `subsetPath(folder,
 group)` gives a file's path inside the package, for
 `require.resolve('@math-blocks/fonts/' + subsetPath(...))`.
 
+## Using the fonts in React Native
+
+Metro, React Native's bundler, only bundles a file that's imported by a
+literal path, so the subsets can't be found from a folder at runtime. Each
+font has an entry, `@math-blocks/fonts/native/<folder>`, that imports its
+subsets and exports them by glyph group:
+
+```ts
+import { Asset } from 'expo-asset';
+import stixTwoMath from '@math-blocks/fonts/native/stix-two-math';
+
+const { uri } = Asset.fromModule(stixTwoMath.base);
+```
+
+Metro bundles every asset an app imports, whether it uses it or not, so
+import only the fonts the app needs. Their types, `FontAsset` and
+`GlyphGroupAssets`, are in `@math-blocks/fonts/native/types`.
+
+Add `woff` to Metro's `resolver.assetExts` so that it treats the files as
+assets. The entries are separate from the main one, so web bundlers never see
+them.
+
 ## What's in the package
 
 ```
@@ -56,6 +80,8 @@ subsets/
   pennstander-math/
 licenses/
   OFL-1.1.txt  GUST-FONT-LICENSE.txt  LPPL-1.3c.txt
+native/
+  stix-two-math.js  ...     the @math-blocks/fonts/native/<folder> entries
 ```
 
 ### Variable fonts
@@ -99,3 +125,7 @@ The script also writes `src/fonts.generated.ts`, which lists the folders as a
 TypeScript `as const` array for the `FontFolder` type: TypeScript reads
 strings imported from JSON as plain `string`. Don't edit it by hand. A unit
 test fails if it doesn't match `fonts.json`.
+
+After adding a font or a glyph group, run
+`pnpm --filter @math-blocks/fonts generate-native` to rewrite `native/`, the
+React Native entries. A unit test fails until it's up to date.

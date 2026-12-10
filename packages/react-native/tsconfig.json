@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig-base.json",
+  "exclude": ["dist", "out"],
+  "compilerOptions": {
+    "outDir": "out",
+    "rootDir": "src",
+    "tsBuildInfoFile": "../../.buildcache/react-native.tsbuildinfo",
+    "lib": ["esnext", "dom"],
+  },
+  "references": [],
+}

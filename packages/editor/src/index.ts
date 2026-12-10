@@ -21,6 +21,15 @@ export { parse } from './parser/parser';
 export type { NamedConstant, ParseOptions } from './parser/parser';
 export { getReducer } from './reducer/reducer';
 export { charToAction, textToActions } from './reducer/text-to-actions';
+export { keyToAction, keyUpToAction } from './reducer/keys';
+export type { KeyModifiers } from './reducer/keys';
+export { runCommand } from './reducer/commands';
+export type { EditorCommand, Reducer } from './reducer/commands';
+export { createEditorHandle } from './reducer/editor-handle';
+export type {
+  EditorHandleCore,
+  EditorHandleOptions,
+} from './reducer/editor-handle';
 export type {
   Path,
   Selection,

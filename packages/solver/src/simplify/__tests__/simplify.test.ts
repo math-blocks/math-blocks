@@ -319,7 +319,7 @@ describe('simplify', () => {
 
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
-        StepKind.CollectLikeTerms,
+        StepKind.EvaluateAddition,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x+5"`);
     });
@@ -333,7 +333,7 @@ describe('simplify', () => {
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
         StepKind.DropParentheses,
-        StepKind.CollectLikeTerms,
+        StepKind.EvaluateAddition,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x+5"`);
     });
@@ -346,7 +346,7 @@ describe('simplify', () => {
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
         StepKind.SimplifyMultiplication,
-        StepKind.CollectLikeTerms,
+        StepKind.EvaluateAddition,
       ]);
 
       expect(print(step.after)).toMatchInlineSnapshot(`"2-x"`);
@@ -387,7 +387,7 @@ describe('simplify', () => {
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
         StepKind.Distribute,
-        StepKind.CollectLikeTerms,
+        StepKind.EvaluateAddition,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"3x+7"`);
     });
@@ -467,7 +467,7 @@ describe('simplify', () => {
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
         StepKind.Distribute,
-        StepKind.CollectLikeTerms,
+        StepKind.EvaluateAddition,
       ]);
       expect(print(step.substeps[0].after)).toMatchInlineSnapshot(`"3-x-1"`);
       expect(print(step.after)).toMatchInlineSnapshot(`"2-x"`);
@@ -1419,32 +1419,38 @@ describe('simplify', () => {
 
 describe('simplify roots', () => {
   test.each`
-    input                        | output
-    ${'\\sqrt{4}'}               | ${'2'}
-    ${'\\sqrt{75}'}              | ${'5\\sqrt{3}'}
-    ${'\\sqrt[3]{8}'}            | ${'2'}
-    ${'\\sqrt{x^2}'}             | ${'|x|'}
-    ${'\\sqrt{\\frac{9}{16}}'}   | ${'\\frac{3}{4}'}
-    ${'\\sqrt{0.25}'}            | ${'0.5'}
-    ${'3 + \\sqrt{4}'}           | ${'5'}
-    ${'2\\sqrt{3} + 5\\sqrt{3}'} | ${'7\\sqrt{3}'}
-    ${'3\\sqrt{2} - \\sqrt{8}'}  | ${'\\sqrt{2}'}
-    ${'\\sqrt{12} + \\sqrt{27}'} | ${'5\\sqrt{3}'}
-    ${'\\sqrt{2} * \\sqrt{8}'}   | ${'4'}
-    ${'\\sqrt{2} * \\sqrt{6}'}   | ${'2\\sqrt{3}'}
-    ${'2\\sqrt{3} * 5\\sqrt{6}'} | ${'30\\sqrt{2}'}
-    ${'\\frac{\\sqrt{8}}{2}'}    | ${'\\sqrt{2}'}
-    ${'2\\sqrt{75}'}             | ${'10\\sqrt{3}'}
+    input                         | output
+    ${'\\sqrt{4}'}                | ${'2'}
+    ${'\\sqrt{75}'}               | ${'5\\sqrt{3}'}
+    ${'\\sqrt[3]{8}'}             | ${'2'}
+    ${'\\sqrt{x^2}'}              | ${'|x|'}
+    ${'\\sqrt{\\frac{9}{16}}'}    | ${'\\frac{3}{4}'}
+    ${'\\sqrt{0.25}'}             | ${'0.5'}
+    ${'3 + \\sqrt{4}'}            | ${'5'}
+    ${'2\\sqrt{3} + 5\\sqrt{3}'}  | ${'7\\sqrt{3}'}
+    ${'3\\sqrt{2} - \\sqrt{8}'}   | ${'\\sqrt{2}'}
+    ${'\\sqrt{12} + \\sqrt{27}'}  | ${'5\\sqrt{3}'}
+    ${'\\sqrt{2} * \\sqrt{8}'}    | ${'4'}
+    ${'\\sqrt{2} * \\sqrt{6}'}    | ${'2\\sqrt{3}'}
+    ${'2\\sqrt{3} * 5\\sqrt{6}'}  | ${'30\\sqrt{2}'}
+    ${'\\frac{\\sqrt{8}}{2}'}     | ${'\\sqrt{2}'}
+    ${'2\\sqrt{75}'}              | ${'10\\sqrt{3}'}
+    ${'\\sqrt{3}x + 2\\sqrt{3}x'} | ${'3\\sqrt{3}x'}
   `('$input -> $output', ({ input, output }) => {
     expect(print(simplify(parse(input)).after)).toEqual(output);
   });
 
-  test.each(['\\sqrt{2}', '\\sqrt{2} + \\sqrt{3}', '5\\sqrt{3}', '\\sqrt{x}'])(
-    '%s is already simplified',
-    (input) => {
-      expect(_simplify(parse(input))).toBeUndefined();
-    },
-  );
+  test.each([
+    '\\sqrt{2}',
+    '\\sqrt{2} + \\sqrt{3}',
+    '5\\sqrt{3}',
+    '\\sqrt{x}',
+    // A root is treated like a variable, so it isn't collected into the
+    // coefficient of `x`.
+    '\\sqrt{3}x + 2x',
+  ])('%s is already simplified', (input) => {
+    expect(_simplify(parse(input))).toBeUndefined();
+  });
 
   test('2\\sqrt{3} * 5\\sqrt{6} -> 30\\sqrt{2}', () => {
     const ast = parse('2\\sqrt{3} * 5\\sqrt{6}');

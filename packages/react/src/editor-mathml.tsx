@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import * as Editor from '@math-blocks/editor';
 import { UnreachableCaseError } from '@math-blocks/core';
-import { macros } from '@math-blocks/tex';
+import { operators } from '@math-blocks/tex';
 
 // Turns an editor tree into Presentation MathML, for screen readers.
 // MathRenderer renders it, visually hidden, next to the SVG it draws, and
@@ -35,8 +35,8 @@ const ACCENTS: Readonly<Record<Editor.AccentType, string>> = {
 // Named operators such as "sin" or "lim", longest first. The editor stores one
 // typed letter by letter as separate chars, which the typesetter draws as one
 // upright word, so they're one <mi> here too.
-const NAMED_OPERATORS: readonly string[] = Object.keys(macros)
-  .filter((key) => key === macros[key] && key.length > 1)
+const NAMED_OPERATORS: readonly string[] = operators
+  .filter((key) => key.length > 1)
   .sort((a, b) => b.length - a.length);
 
 const isDigit = (value: string): boolean => /^[0-9]$/.test(value);

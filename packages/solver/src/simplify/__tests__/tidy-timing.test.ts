@@ -91,8 +91,7 @@ describe('deferred', () => {
     // `xx` comes before `1 + 2`, but is only written as a power once the
     // sum has been evaluated.
     expect(stepsWith(DEFAULT_TIDY_TIMINGS, 'xx + 1 + 2')).toEqual([
-      'collect-like-terms: xx+1+2 -> xx+3',
-      '  evaluate-addition: xx+1+2 -> xx+3',
+      'evaluate-addition: xx+1+2 -> xx+3',
       'repeated-multiplication-is-power: xx -> x^{2}',
     ]);
   });

@@ -3,6 +3,7 @@ import { types, builders, util, NodeType } from '@math-blocks/semantic';
 
 import { composeLinks, finishStep } from '../../links';
 import {
+  choice,
   guard,
   named,
   seq,
@@ -118,24 +119,48 @@ const hasLikeTerms = (node: types.Node): boolean => {
 };
 
 /**
+ * Whether `node` is a sum with like terms other than numbers, e.g. `2x + x`.
+ * In `2 - 2 + x` the only like terms are numbers.
+ */
+const hasLikeVariableTerms = (node: types.Node): boolean =>
+  node.type === NodeType.Add &&
+  [...getGroups(node.args).entries()].some(
+    ([key, group]) => key !== null && group.length > 1,
+  );
+
+/**
  * Collects like terms as a sequence of smaller steps, which become the
  * substeps: reorder the terms, add the numbers, write the coefficients,
  * factor out each variable part, compute the new coefficients, drop zero
  * terms and simplify the terms. Each of them is skipped when there's
  * nothing for it to do.
+ *
+ * When the numbers are the only like terms, e.g. `2 - 2 + x`, the step only
+ * adds the numbers (moving them next to each other first, and dropping the
+ * sum if it's zero), so it's an 'evaluate addition' step rather than
+ * 'collect like terms'.
  */
 const collectLikeTermsStrategy: Strategy = guard(
   hasLikeTerms,
-  named(
-    StepKind.CollectLikeTerms,
-    seq(
-      tryS(reorderLikeTerms),
-      tryS(addNumberTerms),
-      tryS(writeCoefficients),
-      tryS(factorVariableParts),
-      tryS(computeNewCoefficients),
-      tryS(dropZeroTermsStep),
-      tryS(simplifyTermsStep),
+  choice(
+    guard(
+      hasLikeVariableTerms,
+      named(
+        StepKind.CollectLikeTerms,
+        seq(
+          tryS(reorderLikeTerms),
+          tryS(addNumberTerms),
+          tryS(writeCoefficients),
+          tryS(factorVariableParts),
+          tryS(computeNewCoefficients),
+          tryS(dropZeroTermsStep),
+          tryS(simplifyTermsStep),
+        ),
+      ),
+    ),
+    named(
+      StepKind.EvaluateAddition,
+      seq(tryS(reorderLikeTerms), addNumberTerms, tryS(dropZeroTermsStep)),
     ),
   ),
 );
@@ -157,6 +182,12 @@ export const collectLikeTerms: Rule = {
       }
       const { step } = branch;
       const finished = step.substeps.map((substep) => finishStep(substep));
+      if (step.kind === StepKind.EvaluateAddition && finished.length === 1) {
+        // Only adding the numbers, e.g. `2 - 2 + x -> 0 + x`: the step is
+        // that substep, rather than a step wrapping a step of the same kind.
+        yield finished[0];
+        continue;
+      }
       yield {
         ...step,
         substeps: finished,
@@ -230,15 +261,26 @@ const getGroups = (terms: readonly types.Node[]): Groups => {
 };
 
 /**
- * The variable part of a term, e.g. `xy` for `-3xy`, or `null` if the term is
- * a number.
+ * Whether a factor is a number that can be part of a term's coefficient, e.g.
+ * `6` or `1/9`.  A power of a number, e.g. `7^3`, is left in the variable part
+ * until it's been evaluated, since the coefficients are computed without
+ * evaluating powers.  `util.isNumber` and `util.isRational` both accept
+ * powers, and `util.isNumber` accepts roots too.
+ */
+const isCoeffNumber = (node: types.Node): boolean =>
+  util.isRational(node) &&
+  !getNodes(node).some((child) => child.type === NodeType.Power);
+
+/**
+ * The variable part of a term, e.g. `xy` for `-3xy` and `x` for `x · 6`, or
+ * `null` if the term is a number.
  */
 const getVarPart = (term: types.Node): types.Node | null => {
-  if (util.isRational(term)) {
+  if (isCoeffNumber(term)) {
     return null;
   }
   const factors = fancyGetFactors(term);
-  const nonNumericFactors = factors.filter((f) => !util.isRational(f));
+  const nonNumericFactors = factors.filter((f) => !isCoeffNumber(f));
   return builders.mul(nonNumericFactors, true);
 };
 
@@ -350,9 +392,26 @@ const addNumbers = (node: types.Add): Replacement | undefined => {
 };
 
 /**
- * Writes a variable term with its coefficient in front, e.g. `x -> 1x` and
- * `x/3 -> 1/3 x`.  Returns the same node if the coefficient is already in
- * front.
+ * Splits a product into its numbers and its other factors, e.g. `x · 6` into
+ * `[6]` and `[x]`.
+ */
+const splitFactors = (
+  node: types.Node,
+): {
+  readonly numbers: readonly types.Node[];
+  readonly others: readonly types.Node[];
+} => {
+  const factors = util.getFactors(node);
+  return {
+    numbers: factors.filter(isCoeffNumber),
+    others: factors.filter((factor) => !isCoeffNumber(factor)),
+  };
+};
+
+/**
+ * Writes a variable term with its coefficient in front, e.g. `x -> 1x`,
+ * `x · 6 -> 6x` and `x/3 -> 1/3 x`.  Returns the same node if the coefficient
+ * is already in front.
  */
 const withExplicitCoeff = (node: types.Node): types.Node => {
   if (node.type === NodeType.Neg) {
@@ -361,17 +420,27 @@ const withExplicitCoeff = (node: types.Node): types.Node => {
   }
   if (node.type === NodeType.Div && util.isRational(node.args[1])) {
     const [num, den] = node.args;
-    const numFactors = util.getFactors(num);
-    const [coeff, varFactors] = util.isRational(numFactors[0])
-      ? [numFactors[0], numFactors.slice(1)]
-      : [builders.number('1'), numFactors];
-    return builders.mul([builders.div(coeff, den), ...varFactors], true);
+    const { numbers, others } = splitFactors(num);
+    const coeff =
+      numbers.length === 0
+        ? builders.number('1')
+        : builders.mul(numbers, false);
+    return builders.mul([builders.div(coeff, den), ...others], true);
   }
   const factors = util.getFactors(node);
-  if (util.isRational(factors[0])) {
+  const { numbers, others } = splitFactors(node);
+  // The coefficient is in front when every number comes before every other
+  // factor, e.g. `2 · 1/3 · x` but not `2 · x · 3`.
+  if (
+    factors.slice(0, numbers.length).every(isCoeffNumber) &&
+    numbers.length > 0
+  ) {
     return node;
   }
-  return builders.mul([builders.number('1'), ...factors], true);
+  return builders.mul(
+    [...(numbers.length === 0 ? [builders.number('1')] : numbers), ...others],
+    true,
+  );
 };
 
 /**
@@ -418,7 +487,7 @@ const getSignedCoeff = (
   copy: (coeff: types.Node) => types.Node = (coeff) => coeff,
 ): { readonly coeff: types.Node; readonly signed: types.Node } => {
   const { sign, abs } = splitSign(term);
-  const coeff = util.isRational(abs) ? abs : getCoeff(abs);
+  const coeff = isCoeffNumber(abs) ? abs : getCoeff(abs, isCoeffNumber);
   const signed = withSign(sign === 'sub' && first ? 'neg' : sign, copy(coeff));
   return { coeff, signed };
 };
@@ -455,11 +524,19 @@ const groupTerms = (node: types.Add): Replacement | undefined => {
       );
       const { abs } = splitSign(value);
       const valueIds = new Set(getNodes(value).map((node) => node.id));
-      if (valueIds.has(coeff.id)) {
-        links.push([coeff.id, signed.id]);
+      // A coefficient with several numbers, e.g. `8 · 1/9`, is a new
+      // product, so each of its numbers is linked instead.
+      const coeffParts =
+        valueIds.has(coeff.id) || coeff.type !== NodeType.Mul
+          ? [coeff]
+          : coeff.args;
+      for (const part of coeffParts) {
+        if (valueIds.has(part.id)) {
+          links.push([part.id, signed.id]);
+        }
       }
       const valueVars = fancyGetFactors(abs).filter(
-        (factor) => !util.isRational(factor),
+        (factor) => !isCoeffNumber(factor),
       );
       if (valueVars.length === varFactors.length) {
         valueVars.forEach((factor, i) => {
@@ -500,7 +577,7 @@ const evaluteCoeffs = (node: types.Node): Replacement | undefined => {
   const newTerms = util.getTerms(node).map((term, index) => {
     if (
       term.type !== NodeType.Mul ||
-      !util.isRational(term.args[0]) ||
+      !isCoeffNumber(term.args[0]) ||
       // Leave a coefficient that's already in its simplest form, e.g. `3`,
       // as it is, so that it keeps its id.
       util.deepEquals(evalNode(term.args[0]), term.args[0])

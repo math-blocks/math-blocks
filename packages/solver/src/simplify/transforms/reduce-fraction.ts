@@ -89,8 +89,14 @@ export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
   } else if (Semantic.util.deepEquals(den, Semantic.builders.number('1'))) {
     // a / 1 -> a
     after = num;
-  } else if (commonFactors.length === 0 && coeff.equals(1)) {
+  } else if (
+    commonFactors.length === 0 &&
+    coeff.equals(1) &&
+    !resultIsNegative
+  ) {
     // If there were no common factors then we weren't able to reduce anything.
+    // A negative fraction still has its sign moved in front, e.g.
+    // `\frac{-1}{x^2} -> -\frac{1}{x^2}`, as reducing one does.
     return;
   } else {
     // a / b
