@@ -1,4 +1,4 @@
-// Tests for drawScene. The snapshots describe the Skia elements it returns,
+// Tests for drawScene. The snapshots show the Skia elements it returns,
 // which is what decides what's drawn, in a short text form. A few tests also
 // draw a scene with Skia's headless mode, which draws with CanvasKit (Skia
 // compiled to WebAssembly) in Node, and check the pixels. See
@@ -70,7 +70,7 @@ const isPoint = (value: object): value is { x: number; y: number } =>
   typeof value.x === 'number' &&
   typeof value.y === 'number';
 
-const describeValue = (value: unknown): string => {
+const formatValue = (value: unknown): string => {
   if (typeof value === 'number') {
     return String(round(value));
   }
@@ -78,13 +78,13 @@ const describeValue = (value: unknown): string => {
     return JSON.stringify(value);
   }
   if (React.isValidElement(value)) {
-    return describeElement(value).join(' ');
+    return formatLines(value).join(' ');
   }
   if (Array.isArray(value)) {
-    return `[${value.map(describeValue).join(', ')}]`;
+    return `[${value.map(formatValue).join(', ')}]`;
   }
   if (value !== null && typeof value === 'object') {
-    // A glyph's outline, which is described by its bounds in font units.
+    // A glyph's outline, which is shown by its bounds in font units.
     if (isPath(value)) {
       const { x, y, width, height } = value.getBounds();
       return `path(${[x, y, width, height].map(round).join(' ')})`;
@@ -94,14 +94,14 @@ const describeValue = (value: unknown): string => {
       return `(${round(value.x)}, ${round(value.y)})`;
     }
     return `{${Object.entries(value)
-      .map(([key, v]) => `${key}: ${describeValue(v)}`)
+      .map(([key, v]) => `${key}: ${formatValue(v)}`)
       .join(', ')}}`;
   }
   return String(value);
 };
 
 // One line per element, with its children indented below it.
-const describeElement = (element: React.ReactNode, indent = ''): string[] => {
+const formatLines = (element: React.ReactNode, indent = ''): string[] => {
   if (!React.isValidElement(element)) {
     return [];
   }
@@ -113,22 +113,22 @@ const describeElement = (element: React.ReactNode, indent = ''): string[] => {
   };
   const attributes = Object.entries(props)
     .filter(([, value]) => value !== undefined)
-    .map(([key, value]) => `${key}=${describeValue(value)}`);
+    .map(([key, value]) => `${key}=${formatValue(value)}`);
   return [
     `${indent}${[name, ...attributes].join(' ')}`,
     ...React.Children.toArray(children).flatMap((child) =>
-      describeElement(child, `${indent}  `),
+      formatLines(child, `${indent}  `),
     ),
   ];
 };
 
-const describe_ = (element: React.ReactElement): string =>
-  `\n${describeElement(element).join('\n')}\n`;
+const formatTree = (element: React.ReactElement): string =>
+  `\n${formatLines(element).join('\n')}\n`;
 
 describe('drawScene', () => {
   test('glyphs, a fraction rule and a radical', () => {
     const scene = typeset(Tex.parse('\\frac{a+b}{\\sqrt{c}}'));
-    expect(describe_(drawScene(scene))).toMatchSnapshot();
+    expect(formatTree(drawScene(scene))).toMatchSnapshot();
   });
 
   test('a pending glyph is in a half-opacity layer', () => {
@@ -142,7 +142,7 @@ describe('drawScene', () => {
       ]),
       { renderMode: Typesetter.RenderMode.Dynamic },
     );
-    expect(describe_(drawScene(scene))).toMatchSnapshot();
+    expect(formatTree(drawScene(scene))).toMatchSnapshot();
   });
 
   test('a pending delimiter built from parts is dimmed as a whole', () => {
@@ -164,7 +164,7 @@ describe('drawScene', () => {
         ),
       ]),
     );
-    const lines = describeElement(drawScene(scene));
+    const lines = formatLines(drawScene(scene));
     // Only the pending parenthesis's group is dimmed: parts that overlap,
     // dimmed one by one, would look darker where they overlap.
     const dimmed = lines.filter((line) => line.includes('layer='));
@@ -182,7 +182,7 @@ describe('drawScene', () => {
     const scene = typeset(row([char('θ'), char('+'), char('π', true)]), {
       fontData: await loadStixBaseOnly(),
     });
-    expect(describe_(drawScene(scene))).toMatchSnapshot();
+    expect(formatTree(drawScene(scene))).toMatchSnapshot();
   });
 
   test('glyph strokes', async () => {
@@ -190,7 +190,7 @@ describe('drawScene', () => {
       fontData: await loadLatinModern(),
       glyphStrokeWidth: 0.015,
     });
-    expect(describe_(drawScene(scene))).toMatchSnapshot();
+    expect(formatTree(drawScene(scene))).toMatchSnapshot();
   });
 
   test('an interpolated glyph', () => {
@@ -225,7 +225,7 @@ describe('drawScene', () => {
         children: [...scene.content.children, interpolated],
       },
     });
-    expect(describe_(element)).toMatchSnapshot();
+    expect(formatTree(element)).toMatchSnapshot();
   });
 
   describe('empty row placeholders', () => {
@@ -245,13 +245,13 @@ describe('drawScene', () => {
 
     test('solid', () => {
       expect(
-        describe_(drawScene(scene(), { placeholders: 'solid' })),
+        formatTree(drawScene(scene(), { placeholders: 'solid' })),
       ).toMatchSnapshot();
     });
 
     test('dashed', () => {
       expect(
-        describe_(drawScene(scene(), { placeholders: 'dashed' })),
+        formatTree(drawScene(scene(), { placeholders: 'dashed' })),
       ).toMatchSnapshot();
     });
 
@@ -260,11 +260,11 @@ describe('drawScene', () => {
         placeholders: 'dashed',
         placeholderColors: { borderColor: 'gray', activeBorderColor: 'red' },
       });
-      const description = describe_(element);
-      expect(description).toContain('color="gray"');
-      expect(description).toContain('color="red"');
+      const text = formatTree(element);
+      expect(text).toContain('color="gray"');
+      expect(text).toContain('color="red"');
       // The colors it leaves out are the defaults.
-      expect(description).toContain(
+      expect(text).toContain(
         `color="${Typesetter.SceneGraph.PLACEHOLDER_COLORS.light.activeBackground}"`,
       );
     });
@@ -278,28 +278,28 @@ describe('drawScene', () => {
       },
       selectionColor: '#b4d5fe',
     });
-    expect(describe_(drawScene(scene))).toMatchSnapshot();
+    expect(formatTree(drawScene(scene))).toMatchSnapshot();
   });
 
   test('hitboxes', () => {
     const scene = typeset(Tex.parse('x^2'));
     expect(
-      describe_(drawScene(scene, { showHitboxes: true })),
+      formatTree(drawScene(scene, { showHitboxes: true })),
     ).toMatchSnapshot();
   });
 
   test('a color and a highlight', () => {
     const scene = typeset(Tex.parse('\\frac{1}{2}'));
-    const description = describe_(
+    const text = formatTree(
       drawScene(scene, { color: 'teal', highlight: 'yellow' }),
     );
     const { width, height } = Typesetter.SceneGraph.getSceneSize(scene);
     // The highlight covers the whole drawing, behind the math.
-    expect(description.split('\n')[2]).toEqual(
+    expect(text.split('\n')[2]).toEqual(
       `  Rect x=0 y=0 width=${round(width)} height=${round(height)} color="yellow"`,
     );
-    expect(description).toContain('color="teal"');
-    expect(description).not.toContain('color="black"');
+    expect(text).toContain('color="teal"');
+    expect(text).not.toContain('color="black"');
   });
 });
 
