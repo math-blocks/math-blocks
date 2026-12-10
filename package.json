@@ -56,6 +56,7 @@
     "test:debug": "vitest run --inspect-brk --no-file-parallelism",
     "coverage": "vitest run --coverage",
     "e2e": "playwright test",
+    "e2e:native": "pnpm --filter @math-blocks/native-demo build:web && playwright test -c playwright.native.config.ts",
     "test:oracle": "vitest run --config oracle/vitest.config.ts",
     "lint": "oxlint --type-aware --report-unused-disable-directives",
     "clean": "rm -rf packages/*/out .buildcache",

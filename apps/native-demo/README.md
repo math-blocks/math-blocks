@@ -25,7 +25,19 @@ That starts Expo's dev server and prints a QR code.
   `pnpm --filter @math-blocks/native-demo web`.
 
 `pnpm --filter @math-blocks/native-demo build:web` exports a static web
-build to `dist/`. Skia needs WebGL there, which every current browser has.
+build to `dist/`, and `serve` serves it. Skia needs WebGL there, which every
+current browser has. `export` bundles the app for the web, iOS and Android.
+
+## Tests
+
+`pnpm e2e:native`, from the repo root, exports the web build and runs a
+Playwright smoke test on it (`e2e/native-demo/`): CanvasKit and the fonts
+load, math draws, and a `MathInput` takes a click and typed keys. The
+components themselves are tested in `packages/react-native`.
+
+CI's "React Native demo" workflow runs on changes to the packages or the app.
+It typechecks the app, exports it for every platform (iOS and Android as
+Hermes bytecode) and runs the smoke test.
 
 ## What's here
 
