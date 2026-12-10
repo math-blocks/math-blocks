@@ -32,13 +32,13 @@ afterEach(cleanup);
 
 const tex = (state: Editor.State): string => Tex.print(state.row);
 
-const renderEditor = async (): Promise<
-  React.RefObject<MathEditorHandle | null>
-> => {
+const renderEditor = async (
+  row = Editor.builders.row([]),
+): Promise<React.RefObject<MathEditorHandle | null>> => {
   const handle = React.createRef<MathEditorHandle>();
   await render(
     <FontProvider value={stix}>
-      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />
+      <MathEditor ref={handle} row={row} testID="editor" />
     </FontProvider>,
   );
   return handle;
@@ -76,5 +76,135 @@ describe('MathEditor on iOS and Android', () => {
     await press('a');
     await changeText('ab');
     expect(tex(handle.current!.getState())).toEqual('ab');
+  });
+});
+
+// Touches on the math, as React Native's gesture responder system reports
+// them. The math's view is at the top-left of the page here, so a touch's
+// position on the page is its position in the view.
+describe('touches on MathEditor', () => {
+  const getMath = (): ReturnType<typeof screen.getByTestId> =>
+    screen.getByTestId('editor-math');
+
+  // A point far to the left of the math, and one far to its right. Touches
+  // past the math are clamped to it.
+  const START = { x: -100, y: 20 };
+  const END = { x: 10000, y: 20 };
+
+  type Point = { readonly x: number; readonly y: number };
+
+  const touchEvent = (point: Point, timestamp: number): object => ({
+    nativeEvent: {
+      locationX: point.x,
+      locationY: point.y,
+      pageX: point.x,
+      pageY: point.y,
+      timestamp,
+    },
+  });
+
+  const touchStart = (point: Point, timestamp = 0): Promise<void> =>
+    fireEvent(getMath(), 'responderGrant', touchEvent(point, timestamp));
+  const touchMove = (point: Point, timestamp = 0): Promise<void> =>
+    fireEvent(getMath(), 'responderMove', touchEvent(point, timestamp));
+  const touchEnd = (point: Point, timestamp = 0): Promise<void> =>
+    fireEvent(getMath(), 'responderRelease', touchEvent(point, timestamp));
+
+  const tap = async (point: Point, timestamp = 0): Promise<void> => {
+    await touchStart(point, timestamp);
+    await touchEnd(point, timestamp);
+  };
+
+  // The editor with the focus, as the hidden input reports it.
+  const renderFocusedEditor = async (): Promise<
+    React.RefObject<MathEditorHandle | null>
+  > => {
+    const handle = await renderEditor(Tex.parse('abc'));
+    await fireEvent(getInput(), 'focus');
+    return handle;
+  };
+
+  const selection = (
+    handle: React.RefObject<MathEditorHandle | null>,
+  ): [number, number] => {
+    const { anchor, focus } = handle.current!.getState().selection;
+    return [anchor.offset, focus.offset];
+  };
+
+  test('a tap puts the cursor where it was tapped', async () => {
+    const handle = await renderEditor(Tex.parse('abc'));
+    await tap(START);
+    expect(selection(handle)).toEqual([0, 0]);
+    await tap(END, 1000);
+    expect(selection(handle)).toEqual([3, 3]);
+  });
+
+  test('a tap between two characters puts the cursor between them', async () => {
+    const handle = await renderEditor(Tex.parse('abc'));
+    await tap(END);
+    const { width } = getMath().props.style as { readonly width: number };
+    // Halfway across "abc" is in "b", so the cursor goes on one side of it.
+    await tap({ x: width / 2, y: 20 }, 1000);
+    expect([
+      [1, 1],
+      [2, 2],
+    ]).toContainEqual(selection(handle));
+  });
+
+  test('a drag on a focused editor selects', async () => {
+    const handle = await renderFocusedEditor();
+    await touchStart(START);
+    await touchMove({ x: 0, y: 20 });
+    await touchMove(END);
+    expect(selection(handle)).toEqual([0, 3]);
+    await touchEnd(END);
+    expect(selection(handle)).toEqual([0, 3]);
+  });
+
+  test("a drag on an editor without the focus doesn't select", async () => {
+    const handle = await renderEditor(Tex.parse('abc'));
+    await tap(END);
+    await fireEvent(getInput(), 'blur');
+    await touchStart(START, 1000);
+    await touchMove({ x: 100, y: 20 }, 1000);
+    await touchEnd({ x: 100, y: 20 }, 1000);
+    expect(selection(handle)).toEqual([3, 3]);
+  });
+
+  test("a scroll view can take a touch that isn't selecting", async () => {
+    await renderEditor(Tex.parse('abc'));
+    expect(getMath().props.onResponderTerminationRequest()).toBe(true);
+    await touchStart(START);
+    expect(getMath().props.onResponderTerminationRequest()).toBe(true);
+  });
+
+  test("a scroll view can't take a touch that's selecting", async () => {
+    await renderFocusedEditor();
+    await touchStart(START);
+    expect(getMath().props.onResponderTerminationRequest()).toBe(false);
+  });
+
+  test('a double tap selects all of the math', async () => {
+    const handle = await renderFocusedEditor();
+    await tap(START, 1000);
+    await tap(START, 1200);
+    expect(selection(handle)).toEqual([0, 3]);
+  });
+
+  // react-native-web ends the responder when the tap's focus() moves the
+  // focus, after the touch has ended.
+  test('a double tap selects all when the responder ends after a tap', async () => {
+    const handle = await renderFocusedEditor();
+    await tap(START, 1000);
+    await fireEvent(getMath(), 'responderTerminate');
+    await tap(START, 1200);
+    expect(selection(handle)).toEqual([0, 3]);
+  });
+
+  test("two taps further apart in time don't select", async () => {
+    const handle = await renderFocusedEditor();
+    await tap(START, 1000);
+    await tap(START, 2000);
+    expect(selection(handle)).toEqual([0, 0]);
   });
 });

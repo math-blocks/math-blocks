@@ -20,6 +20,7 @@ import * as Typesetter from '@math-blocks/typesetter';
 
 import { drawScene } from './draw-scene';
 import type { EmptyRowPlaceholders } from './draw-scene';
+import { useTouchSelection } from './use-touch-selection';
 
 /**
  * What a `ref` to `MathEditor` gives: methods that drive the editor from code,
@@ -122,6 +123,10 @@ export type MathEditorProps = {
   /** Tells screen readers what the editor is for, or how to use it. */
   readonly accessibilityHint?: string;
   readonly style?: StyleProp<ViewStyle>;
+  /**
+   * Finds the editor in tests. Its hidden input gets the ID with `-input`
+   * added, and the view the math is drawn in the ID with `-math` added.
+   */
   readonly testID?: string;
 };
 
@@ -297,6 +302,16 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     });
     const size = Typesetter.SceneGraph.getSceneSize(scene);
 
+    const latestScene = React.useRef(scene);
+    latestScene.current = scene;
+    const touchSelection = useTouchSelection({
+      getScene: () => latestScene.current,
+      active,
+      focus: handle.focus,
+      apply: handle.apply,
+      run: handle.run,
+    });
+
     // After the state changes, or the cursor moves, report where the cursor
     // is in the window.
     const onCursorMoveRef = React.useRef(props.onCursorMove);
@@ -331,7 +346,8 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     return (
       <Pressable
         // Pressing the editor focuses it, which shows the soft keyboard.
-        // Placing the cursor where it's pressed is left to a later change.
+        // Touches on the math are handled by the view the math is drawn in,
+        // so this is for a press around the math, or a screen reader's.
         onPress={() => inputRef.current?.focus()}
         accessible={true}
         aria-label={label ?? tex}
@@ -379,7 +395,12 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           importantForAccessibility="no-hide-descendants"
           testID={props.testID ? `${props.testID}-input` : undefined}
         />
-        <View ref={canvasViewRef} style={size}>
+        <View
+          ref={canvasViewRef}
+          style={size}
+          {...touchSelection}
+          testID={props.testID ? `${props.testID}-math` : undefined}
+        >
           {/* Skia's web Canvas puts its style straight on a <div>, so it must
               be one plain object. */}
           <Canvas style={size}>

@@ -8,7 +8,7 @@ react-native-web.
 **This package is being built.** It exports `MathRenderer`, `MathEditor`,
 `drawScene` and `loadMathFont` so far. The plan is in the
 [React Native milestone](https://github.com/math-blocks/math-blocks/milestone/21):
-tapping and dragging in `MathEditor`, scrolling it, and `MathInput` come next, sharing the typesetter, editor and
+scrolling `MathEditor` and `MathInput` come next, sharing the typesetter, editor and
 fonts with `@math-blocks/react`.
 
 ## Requirements
@@ -157,8 +157,21 @@ you name it with `aria-label`. Pressing it, or activating it with a screen
 reader, focuses it.
 
 On iOS and Android, a `TextInput` reports only some keys: arrow keys on a
-hardware keyboard don't reach it. Move the cursor with the handle's `run`,
-for example from buttons, until tapping to place it is added.
+hardware keyboard don't reach it. Tap to move the cursor, or use the handle's
+`run`, for example from buttons.
+
+Touches on the math work like this, on the web with a mouse too:
+
+- A tap focuses the editor and puts the cursor where it was tapped.
+- A drag on a focused editor selects, up to the start or end of the math when
+  it goes past it.
+- A double tap selects all of the math, like a double click in the web
+  editor.
+
+A drag on an editor that doesn't have the focus selects nothing, so that a
+`ScrollView` around it can scroll. Once the editor has the focus, a drag that
+starts on the math selects rather than scrolls. When the editor is given a
+`testID`, the view the math is drawn in has the `testID` with `-math` added.
 
 ## drawScene
 
