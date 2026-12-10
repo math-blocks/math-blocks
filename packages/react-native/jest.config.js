@@ -1,0 +1,49 @@
+// Jest runs the tests whose behaviour depends on running on iOS or Android,
+// in `*.native.test.tsx` files, with React Native's own Jest preset and React
+// Native Testing Library. Every other test runs in Vitest with
+// react-native-web; see the root vitest.config.js and this package's README.
+import { createRequire } from 'module';
+import path from 'path';
+
+const require = createRequire(import.meta.url);
+
+// The directory of a package as this package resolves it.
+const packageDir = (name) =>
+  path.dirname(require.resolve(`${name}/package.json`));
+
+/** @type {import('jest').Config} */
+export default {
+  preset: '@react-native/jest-preset',
+  rootDir: import.meta.dirname,
+  testMatch: ['<rootDir>/src/**/*.native.test.{ts,tsx}'],
+  // Skia's environment loads CanvasKit, which its mock draws with.
+  testEnvironment: '@shopify/react-native-skia/jestEnv.js',
+  setupFiles: ['@shopify/react-native-skia/jestSetup.js'],
+  transform: {
+    '^.+\\.(js|jsx|ts|tsx|mjs)$': [
+      'babel-jest',
+      {
+        presets: ['module:@react-native/babel-preset'],
+        // The other packages' source uses `export * as`, which React
+        // Native's preset leaves to Metro.
+        plugins: ['@babel/plugin-transform-export-namespace-from'],
+      },
+    ],
+  },
+  // React Native, Skia and the other React Native packages ship code that
+  // Node can't run as it is, such as Flow types and ES modules. pnpm keeps
+  // packages under node_modules/.pnpm, so both layouts are matched.
+  transformIgnorePatterns: [
+    'node_modules/(?!(\\.pnpm/[^/]+/node_modules/)?(react-native|@react-native|@shopify/react-native-skia|canvaskit-wasm)(/|$))',
+  ],
+  moduleNameMapper: {
+    // The other @math-blocks packages are tested from their source, as in
+    // Vitest, so that their dist doesn't need building first.
+    '^@math-blocks/([^/]+)$': '<rootDir>/../$1/src',
+    // react-common and the other packages, loaded from source, would get
+    // React 18 from their own node_modules. Two copies of React can't share
+    // hooks or context, so every import of React gets this package's React 19.
+    '^react$': packageDir('react'),
+    '^react/(.*)$': `${packageDir('react')}/$1`,
+  },
+};
