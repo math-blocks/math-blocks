@@ -176,14 +176,20 @@ describe('touches on MathEditor', () => {
     expect(selection(handle)).toEqual([3, 3]);
   });
 
-  test("a scroll view can take a touch that isn't selecting", async () => {
+  // When a scroll view around the editor wants a touch that the math's view
+  // has, React Native asks the view's onResponderTerminationRequest whether
+  // to let it go. These tests check that handler's answer. Jest has no
+  // gesture system to run the negotiation itself, and on iOS a native scroll
+  // view can take the touch whatever the handler says, so the gesture needs a
+  // device or simulator to check.
+  test("lets a scroll view take a touch that isn't selecting", async () => {
     await renderEditor(Tex.parse('abc'));
     expect(getMath().props.onResponderTerminationRequest()).toBe(true);
     await touchStart(START);
     expect(getMath().props.onResponderTerminationRequest()).toBe(true);
   });
 
-  test("a scroll view can't take a touch that's selecting", async () => {
+  test("doesn't let a scroll view take a touch that's selecting", async () => {
     await renderFocusedEditor();
     await touchStart(START);
     expect(getMath().props.onResponderTerminationRequest()).toBe(false);
