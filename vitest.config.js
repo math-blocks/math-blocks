@@ -35,6 +35,9 @@ export default defineConfig({
         // builders.ts. Its `istanbul ignore` comment kept it out of Jest's
         // coverage, but V8 coverage doesn't read that comment.
         'packages/semantic/src/codegen.ts',
+        // A script, run by hand, that writes @math-blocks/fonts/native. A
+        // unit test checks that its output is up to date.
+        'packages/fonts/scripts/**',
       ],
     },
   },
