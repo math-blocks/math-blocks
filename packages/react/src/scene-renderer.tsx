@@ -133,13 +133,13 @@ const glyphStrokeProps = (
     : NO_STROKE;
 
 const getGlyphKey = (
-  glyph: Pick<SceneGraph.Glyph['glyph'], 'fontData' | 'glyphID'>,
+  fontData: OpenType.FontData,
+  glyphID: number,
   fontNames: ReadonlyMap<OpenType.Font, string>,
 ): string => {
   const name =
-    fontNames.get(glyph.fontData.font) ??
-    sanitizeFamily(glyph.fontData.fontFamily);
-  return `${name}-${glyph.glyphID}`;
+    fontNames.get(fontData.font) ?? sanitizeFamily(fontData.fontFamily);
+  return `${name}-${glyphID}`;
 };
 
 const getGlyphDefId = (prefix: string, key: string): string =>
@@ -163,7 +163,7 @@ const getGlyphDefs = (
   // own <path> instead of using a definition. forEachGlyph skips both.
   SceneGraph.forEachGlyph(nodes, (fontData, glyphID) => {
     fontNamer.name(fontData);
-    const key = getGlyphKey({ fontData, glyphID }, fontNamer.fontNames);
+    const key = getGlyphKey(fontData, glyphID, fontNamer.fontNames);
     defs.push({ key, d: getPath(fontData.font, glyphID) });
   });
   return defs;
@@ -241,7 +241,7 @@ const drawGlyph = (
       id={elementId(glyph.id)}
       style={glyph.pending ? PENDING_STYLE : undefined}
       aria-hidden="true"
-      href={`#${getGlyphDefId(context.prefix, getGlyphKey(glyph, context.fontNames))}`}
+      href={`#${getGlyphDefId(context.prefix, getGlyphKey(glyph.fontData, glyph.glyphID, context.fontNames))}`}
       transform={glyphTransform(x + stroke / 2, y, scale)}
     />
   );
