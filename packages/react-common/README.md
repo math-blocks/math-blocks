@@ -1,8 +1,8 @@
 # @math-blocks/react-common
 
 React context and hooks that
-[`@math-blocks/react`](../react) and
-[`@math-blocks/react-native`](../react-native) share. They use React, but not
+[`@math-blocks/react`](https://github.com/math-blocks/math-blocks/tree/main/packages/react) and
+[`@math-blocks/react-native`](https://github.com/math-blocks/math-blocks/tree/main/packages/react-native) share. They use React, but not
 the DOM or React Native, and work with React 18 and 19.
 
 Most apps don't need this package directly: `@math-blocks/react` re-exports
