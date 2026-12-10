@@ -204,6 +204,7 @@ describe('product and quotient rule substeps', () => {
       [
         "\\frac{dy}{dx}=\\frac{d}{dx}(xe^{x})",
         "\\frac{d}{dx}(f(x)g(x))=f′(x)g(x)+f(x)g′(x) - recall-fact",
+        "f(x)=x, g(x)=e^{x} - identify-functions",
         "\\frac{dy}{dx}=\\frac{d}{dx}(x)*e^{x}+x\\frac{d}{dx}(e^{x}) - substitute-into-fact",
         "\\frac{dy}{dx}=1*e^{x}+x\\frac{d}{dx}(e^{x}) - differentiate",
         "\\frac{dy}{dx}=1*e^{x}+xe^{x} - chain-rule",
@@ -227,6 +228,7 @@ describe('product and quotient rule substeps', () => {
       [
         "\\frac{dy}{dx}=\\frac{d}{dx}(xe^{x})+\\frac{d}{dx}(x^{2})",
         "\\frac{d}{dx}(f(x)g(x))=f′(x)g(x)+f(x)g′(x) - recall-fact",
+        "f(x)=x, g(x)=e^{x} - identify-functions",
         "\\frac{dy}{dx}=(\\frac{d}{dx}(x)*e^{x}+x\\frac{d}{dx}(e^{x}))+\\frac{d}{dx}(x^{2}) - substitute-into-fact",
         "\\frac{dy}{dx}=(1*e^{x}+x\\frac{d}{dx}(e^{x}))+\\frac{d}{dx}(x^{2}) - differentiate",
         "\\frac{dy}{dx}=(1*e^{x}+xe^{x})+\\frac{d}{dx}(x^{2}) - chain-rule",
@@ -241,6 +243,7 @@ describe('product and quotient rule substeps', () => {
       [
         "\\frac{dy}{dx}=\\frac{d}{dx}(\\frac{x}{1+x})",
         "\\frac{d}{dx}(\\frac{f(x)}{g(x)})=\\frac{f′(x)g(x)-f(x)g′(x)}{(g(x))^{2}} - recall-fact",
+        "f(x)=x, g(x)=1+x - identify-functions",
         "\\frac{dy}{dx}=\\frac{\\frac{d}{dx}(x)*(1+x)-x\\frac{d}{dx}(1+x)}{(1+x)^{2}} - substitute-into-fact",
         "\\frac{dy}{dx}=\\frac{1*(1+x)-x\\frac{d}{dx}(1+x)}{(1+x)^{2}} - differentiate",
         "\\frac{dy}{dx}=\\frac{1*(1+x)-(x)(1)}{(1+x)^{2}} - differentiate",
@@ -251,6 +254,7 @@ describe('product and quotient rule substeps', () => {
       [
         "\\frac{dy}{dx}=\\frac{d}{dx}(\\frac{1}{x})+\\frac{d}{dx}(2x)",
         "\\frac{d}{dx}(\\frac{f(x)}{g(x)})=\\frac{f′(x)g(x)-f(x)g′(x)}{(g(x))^{2}} - recall-fact",
+        "f(x)=1, g(x)=x - identify-functions",
         "\\frac{dy}{dx}=\\frac{\\frac{d}{dx}(1)*x-1\\frac{d}{dx}(x)}{x^{2}}+\\frac{d}{dx}(2x) - substitute-into-fact",
         "\\frac{dy}{dx}=\\frac{0*x-1\\frac{d}{dx}(x)}{x^{2}}+\\frac{d}{dx}(2x) - differentiate",
         "\\frac{dy}{dx}=\\frac{0*x-(1)(1)}{x^{2}}+\\frac{d}{dx}(2x) - differentiate",
@@ -264,10 +268,11 @@ describe('product and quotient rule substeps', () => {
       [
         "\\frac{dy}{dx}=\\frac{d}{dx}(\\frac{xe^{x}}{x+1})",
         "\\frac{d}{dx}(\\frac{f(x)}{g(x)})=\\frac{f′(x)g(x)-f(x)g′(x)}{(g(x))^{2}} - recall-fact",
+        "f(x)=xe^{x}, g(x)=x+1 - identify-functions",
         "\\frac{dy}{dx}=\\frac{\\frac{d}{dx}(xe^{x})*(x+1)-(xe^{x})(\\frac{d}{dx}(x+1))}{(x+1)^{2}} - substitute-into-fact",
         "\\frac{dy}{dx}=\\frac{(e^{x}+xe^{x})*(x+1)-(xe^{x})(\\frac{d}{dx}(x+1))}{(x+1)^{2}} - product-rule",
         "\\frac{dy}{dx}=\\frac{(e^{x}+xe^{x})*(x+1)-(xe^{x})(1)}{(x+1)^{2}} - differentiate",
-        "\\frac{dy}{dx}=\\frac{e^{x}x}{(x+1)^{2}}+\\frac{e^{x}}{(x+1)^{2}}+\\frac{x^{2}e^{x}}{(x+1)^{2}} - simplify-expression",
+        "\\frac{dy}{dx}=\\frac{e^{x}x+e^{x}+x^{2}e^{x}}{(x+1)^{2}} - simplify-expression",
       ]
     `);
   });
@@ -286,7 +291,7 @@ describe('product and quotient rule substeps', () => {
 
   it('records what it substitutes', () => {
     const step = differentiateRelation(parse('y = xe^x'), x);
-    const substitute = step?.substeps[1].substeps[1];
+    const substitute = step?.substeps[1].substeps[2];
     expect(substitute?.kind).toBe(StepKind.SubstituteIntoFact);
     if (substitute?.kind !== StepKind.SubstituteIntoFact) {
       return;

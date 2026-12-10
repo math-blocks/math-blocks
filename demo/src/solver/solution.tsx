@@ -17,6 +17,7 @@ import {
   colourNodes,
   focusedStep,
   printLine,
+  showsOwnLine,
   shownLine,
 } from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
@@ -321,12 +322,12 @@ const Step = ({
     ? state === 'earlier'
     : focus != null && view.num !== focus && !view.num.startsWith(`${focus}.`);
   const recallDimmed = dimmed || state === 'previous';
-  const recall = printLine(view.before) !== above;
+  // A step that shows a line of its own doesn't start from the line above.
+  const recall = !showsOwnLine(view.step) && printLine(view.before) !== above;
   const noteActivation = useNoteActivation(view, recall, activeStep);
   // The next step starts from this step's line, unless this step shows a
-  // fact in its place.
-  const startOf =
-    view.step.kind === Solver.StepKind.RecallFact ? undefined : next;
+  // line of its own in its place.
+  const startOf = showsOwnLine(view.step) ? undefined : next;
   const canExpand = view.substeps.length > 0;
   const isExpanded = canExpand && expanded.has(view.num);
   const afterTag = view.tag ?? tag;
@@ -494,8 +495,8 @@ const Steps = ({
         <Step
           key={view.num}
           view={view}
-          // A step after a 'recall fact' step recalls the line it starts
-          // from, since the fact is the line above it.
+          // A step after one that shows a line of its own, such as a 'recall
+          // fact' step, recalls the line it starts from.
           above={index === 0 ? above : printLine(shownLine(steps[index - 1]))}
           next={steps[index + 1] ?? next}
           depth={depth}

@@ -155,10 +155,12 @@ describe('SolutionSteps', () => {
       note(num).closest('[data-testid="solution-line"]');
     expect(note('2.1')).toHaveTextContent('Recall the product rule');
     expect(line('2.1')).not.toHaveAttribute('data-recalled');
-    // The rule is the line above, so substituting into it starts on the line
-    // before the rule again.
-    expect(note('2.2')).toHaveTextContent('Substitute into the product rule');
-    expect(line('2.2')).toHaveAttribute('data-recalled', 'true');
+    expect(note('2.2')).toHaveTextContent('Identify f(x) and g(x)');
+    expect(line('2.2')).not.toHaveAttribute('data-recalled');
+    // The definitions are the line above, so substituting into the rule
+    // starts on the line before the rule again.
+    expect(note('2.3')).toHaveTextContent('Substitute into the product rule');
+    expect(line('2.3')).toHaveAttribute('data-recalled', 'true');
   });
 
   test('an expanded step repeats the line it starts from, in grey', () => {

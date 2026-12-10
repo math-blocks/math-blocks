@@ -44,7 +44,8 @@ export const parseWith = (
  * Steps are applied with `applyStep` rather than read from `step.after`, so a
  * step that only rewrites part of the expression still prints the whole
  * expression, and a step that can't be applied shows up in the snapshot.  A
- * 'recall fact' step doesn't change the expression, so it prints its fact.
+ * 'recall fact' step doesn't change the expression, so it prints its fact, and
+ * an 'identify functions' step prints its definitions.
  */
 export const printSteps = (
   node: types.Node,
@@ -56,7 +57,11 @@ export const printSteps = (
     ...steps.map((step) => {
       current = applyStep(current, step);
       const line =
-        step.kind === StepKind.RecallFact ? step.fact.statement : current;
+        step.kind === StepKind.RecallFact
+          ? step.fact.statement
+          : step.kind === StepKind.IdentifyFunctions
+            ? step.definitions
+            : current;
       return `${print(line)} - ${step.kind}`;
     }),
   ];

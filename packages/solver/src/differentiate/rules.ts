@@ -2,7 +2,7 @@ import { builders, types } from '@math-blocks/semantic';
 
 import { applyStep } from '../apply';
 import { cloneNode } from '../node-utils';
-import { simplify } from '../simplify/simplify';
+import { simplifyKeepingRationalExpressions } from '../simplify/simplify';
 import {
   FactKind,
   StepKind,
@@ -87,13 +87,15 @@ const quotientRule: Rule = {
     ),
 };
 
+// A call of the function `name`, e.g. `f(x)`.
+const call = (name: string, ctx: RuleContext): types.Node =>
+  builders.function(
+    builders.identifier(name),
+    ctx.args.map((arg) => builders.identifier(arg)),
+  );
+
 const statement = (rule: Rule, ctx: RuleContext): Fact => {
-  const call = (name: string) => (): types.Node =>
-    builders.function(
-      builders.identifier(name),
-      ctx.args.map((arg) => builders.identifier(arg)),
-    );
-  const [f, g] = ctx.names.map(call);
+  const [f, g] = ctx.names.map((name) => (): types.Node => call(name, ctx));
   return {
     kind: rule.fact,
     statement: builders.eq([
@@ -113,6 +115,8 @@ const statement = (rule: Rule, ctx: RuleContext): Fact => {
  * `f` and `g` such as `d/dx(xe^x)`, with `rule`. Its substeps:
  * - `StepKind.RecallFact`: states the rule, e.g.
  *   `d/dx(f(x)g(x)) = f′(x)g(x) + f(x)g′(x)`.
+ * - `StepKind.IdentifyFunctions`: says what the rule's functions stand for,
+ *   e.g. `f(x) = x` and `g(x) = e^x`.
  * - `StepKind.SubstituteIntoFact`: puts `f` and `g` into it, e.g.
  *   `d/dx(x)e^x + x d/dx(e^x)`. When `inSum` says that `derivative` is a
  *   term of a sum, a sum it makes goes in parentheses, so that it stays one
@@ -130,6 +134,7 @@ const applyRule = (
 ): DraftStep | void => {
   const fact = statement(rule, ctx);
   const [fName, gName] = ctx.names;
+  const values = { [fName]: f, [gName]: g };
 
   // Every appearance of `f` and `g` is a copy, linked to the original.
   const links: NodeLink[] = [];
@@ -157,13 +162,26 @@ const applyRule = (
       fact,
     },
     {
+      kind: StepKind.IdentifyFunctions,
+      before: derivative,
+      after: derivative,
+      substeps: [],
+      links: [],
+      fact,
+      values,
+      definitions: builders.sequence([
+        builders.eq([call(fName, ctx), cloneNode(f, [])]),
+        builders.eq([call(gName, ctx), cloneNode(g, [])]),
+      ]),
+    },
+    {
       kind: StepKind.SubstituteIntoFact,
       before: derivative,
       after: parens ?? substituted,
       substeps: [],
       links,
       fact,
-      values: { [fName]: f, [gName]: g },
+      values,
     },
   ];
 
@@ -178,7 +196,8 @@ const applyRule = (
     result = applyStep(result, step);
   }
 
-  const simplified = simplify(result);
+  // Like `differentiate`, keep rational expressions whole.
+  const simplified = simplifyKeepingRationalExpressions(result);
   if (simplified) {
     substeps.push(simplified);
     result = simplified.after;

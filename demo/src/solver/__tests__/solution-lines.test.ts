@@ -277,12 +277,16 @@ describe('buildSolution', () => {
 
     expect(views[1].substeps.map((view) => view.step.kind)).toEqual([
       Solver.StepKind.RecallFact,
+      Solver.StepKind.IdentifyFunctions,
       Solver.StepKind.SubstituteIntoFact,
       Solver.StepKind.Differentiate,
       Solver.StepKind.Differentiate,
       Solver.StepKind.SimplifyExpression,
     ]);
     const recall = views[1].substeps[0];
+    expect(printLine(shownLine(views[1].substeps[1]))).toMatchInlineSnapshot(
+      `"f\\left(x\\right)=x, g\\left(x\\right)=x+1"`,
+    );
     expect(printLine(shownLine(recall))).toMatchInlineSnapshot(
       `"\\frac{d}{dx}\\left(\\frac{f\\left(x\\right)}{g\\left(x\\right)}\\right)=\\frac{f′\\left(x\\right)g\\left(x\\right)-f\\left(x\\right)g′\\left(x\\right)}{\\left(g\\left(x\\right)\\right)^{2}}"`,
     );

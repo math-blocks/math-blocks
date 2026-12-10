@@ -93,6 +93,7 @@ const describeKind = (step: DraftStep): string => {
       return `${step.kind} (${Object.keys(step.values).join(', ')})`;
     case StepKind.RecallFact:
       return `${step.kind} (${step.fact.kind})`;
+    case StepKind.IdentifyFunctions:
     case StepKind.SubstituteIntoFact:
       return `${step.kind} (${step.fact.kind}: ${Object.keys(step.values).join(', ')})`;
     default: {

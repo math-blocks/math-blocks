@@ -132,6 +132,10 @@ export enum StepKind {
   // such as the product rule, in its `fact`. It doesn't change the line, so
   // its `before` and `after` are the same node.
   RecallFact = 'recall-fact',
+  // Says what each of a fact's functions stands for in the line, e.g.
+  // `f(x) = x` and `g(x) = e^x` for `d/dx(xe^x)` and the product rule, in
+  // its `definitions`. Like 'recall fact', it doesn't change the line.
+  IdentifyFunctions = 'identify-functions',
   // Puts parts of the line into a fact that a 'recall fact' step stated,
   // e.g. `d/dx(xe^x)` -> `d/dx(x)e^x + x d/dx(e^x)` for the product rule.
   SubstituteIntoFact = 'substitute-into-fact',
@@ -407,6 +411,23 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.ChainRule, TNode>
   | StepType<StepKind.SumRule, TNode>
   | StepType<StepKind.RecallFact, TNode, { readonly fact: Fact }>
+  | StepType<
+      StepKind.IdentifyFunctions,
+      TNode,
+      {
+        readonly fact: Fact;
+        /**
+         * What each of the fact's functions stands for, by the function's
+         * name, e.g. `{ f: x, g: e^x }`. The nodes are the line's own.
+         */
+        readonly values: Values;
+        /**
+         * The same as equations, one per function, e.g. `f(x) = x, g(x) =
+         * e^x`, to show in place of the line. Its nodes are copies.
+         */
+        readonly definitions: Semantic.types.Sequence;
+      }
+    >
   | StepType<
       StepKind.SubstituteIntoFact,
       TNode,

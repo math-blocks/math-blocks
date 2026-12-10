@@ -332,6 +332,25 @@ export const describeStep = (
     // facts
     case Solver.StepKind.RecallFact:
       return <>Recall {factName(step.fact)}</>;
+    case Solver.StepKind.IdentifyFunctions: {
+      // The functions' calls, e.g. f(x) and g(x).
+      const calls = step.definitions.args.map((definition) =>
+        definition.type === Semantic.NodeType.Equals
+          ? definition.args[0]
+          : definition,
+      );
+      return (
+        <>
+          Identify{' '}
+          {calls.map((call, index) => (
+            <React.Fragment key={index}>
+              {index > 0 && (index === calls.length - 1 ? ' and ' : ', ')}
+              <InlineMath node={call} />
+            </React.Fragment>
+          ))}
+        </>
+      );
+    }
     case Solver.StepKind.SubstituteIntoFact:
       return <>Substitute into {factName(step.fact)}</>;
   }
