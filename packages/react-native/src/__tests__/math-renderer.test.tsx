@@ -6,67 +6,13 @@ import { render, screen } from '@testing-library/react';
 
 import * as Editor from '@math-blocks/editor';
 import type { FontData } from '@math-blocks/opentype';
-import { FontDataContext } from '@math-blocks/react-common';
 import * as Tex from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
+import { FontProvider } from './font-provider';
 import { loadStix, loadStixBaseOnly } from './fonts';
 
-// Skia's Canvas needs a native module or CanvasKit, so it's mocked to keep
-// what drawScene returns, which the tests check, without drawing it. The
-// drawing itself is checked in draw-scene.test.tsx.
-vi.mock('@shopify/react-native-skia', async () => {
-  const React = await import('react');
-  // A component that renders an element named `name`, so that the tests can
-  // find what was drawn.
-  const element = (name: string): React.FC<{ children?: React.ReactNode }> => {
-    const Component: React.FC<{ children?: React.ReactNode }> = ({
-      children,
-    }) => React.createElement(name, null, children);
-    Component.displayName = name;
-    return Component;
-  };
-  return {
-    Canvas: ({
-      children,
-      style,
-    }: {
-      children?: React.ReactNode;
-      style?: { width: number; height: number };
-    }) => (
-      <div
-        data-testid="canvas"
-        data-width={style?.width}
-        data-height={style?.height}
-      >
-        {children}
-      </div>
-    ),
-    Group: element('sk-group'),
-    Path: element('sk-path'),
-    Line: element('sk-line'),
-    Rect: element('sk-rect'),
-    RoundedRect: element('sk-rounded-rect'),
-    DashPathEffect: element('sk-dash'),
-    Paint: element('sk-paint'),
-    vec: (x: number, y: number) => ({ x, y }),
-    Skia: {
-      PathBuilder: {
-        Make: () => {
-          const builder = {
-            moveTo: () => builder,
-            lineTo: () => builder,
-            cubicTo: () => builder,
-            quadTo: () => builder,
-            close: () => builder,
-            build: () => ({}),
-          };
-          return builder;
-        },
-      },
-    },
-  };
-});
+vi.mock('@shopify/react-native-skia', () => import('./skia-mock'));
 
 const { MathRenderer } = await import('../math-renderer');
 
@@ -74,14 +20,6 @@ let stix: FontData;
 beforeAll(async () => {
   stix = await loadStix();
 });
-
-// In this repository, react-common's types use React 18's, from its own
-// project, so its Provider can't take React 19 children. An app that installs
-// the packages has one React, so this is only needed here.
-const FontProvider = FontDataContext.Provider as unknown as React.FC<{
-  readonly value: FontData;
-  readonly children: React.ReactNode;
-}>;
 
 const renderWithFont = (
   element: React.ReactElement,
