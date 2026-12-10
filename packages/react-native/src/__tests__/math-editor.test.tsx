@@ -160,7 +160,7 @@ describe('MathEditor', () => {
   });
 
   describe('text without key presses', () => {
-    test('is typed, and the input is cleared', () => {
+    test('is inserted, and the input is cleared', () => {
       const { handle, input } = renderEditor();
       changeText(input, 'x-1');
       expect(tex(handle.current!.getState())).toEqual('x-1');
