@@ -5,10 +5,10 @@ React Native components for rendering and editing math, drawn with
 on iOS and Android, including in Expo Go, and on the web with
 react-native-web.
 
-**This package is being built.** It exports `MathRenderer`, `drawScene` and
-`loadMathFont` so far. The plan is in the
+**This package is being built.** It exports `MathRenderer`, `MathEditor`,
+`drawScene` and `loadMathFont` so far. The plan is in the
 [React Native milestone](https://github.com/math-blocks/math-blocks/milestone/21):
-`MathEditor` and `MathInput` come next, sharing the typesetter, editor and
+tapping and dragging in `MathEditor`, scrolling it, and `MathInput` come next, sharing the typesetter, editor and
 fonts with `@math-blocks/react`.
 
 ## Requirements
@@ -110,6 +110,55 @@ colors from, so they're props too: `color`, `selectionColor` and
 Screen readers read it as an image whose label is the math's TeX, e.g.
 `\frac{1}{2}`. Pass `aria-hidden` to hide it from them, for example when the
 math is decorative or the app gives its own description.
+
+## MathEditor
+
+`MathEditor` edits math with the same editing model as the web `MathEditor`:
+the same reducer, key mapping and commands. Like `MathRenderer`, it reads the
+font from `FontDataContext`:
+
+```tsx
+import { MathEditor } from '@math-blocks/react-native';
+import type { MathEditorHandle } from '@math-blocks/react-native';
+
+const editor = React.useRef<MathEditorHandle>(null);
+
+<MathEditor
+  ref={editor}
+  row={row}
+  fontSize={32}
+  onChange={(state) => setAnswer(state.row)}
+  onSubmit={(state) => check(state.row)}
+/>;
+```
+
+Pass the same `row` object until you mean to start the editor over: a new
+`row`, even one with the same math, resets it. Keep it in state or a ref,
+rather than parsing it on each render.
+
+It takes keys from a hidden `TextInput`, which it focuses when it's pressed.
+Key presses go through `keyToAction` from `@math-blocks/editor`, so `/` makes
+a fraction, `^` a superscript and `_` a subscript, as on the web. Text that
+arrives without key presses, from autocomplete, dictation or an IME, is typed
+with `textToActions`. Autocorrect and autocapitalize are off. Enter calls
+`onSubmit` and keeps the focus.
+
+The cursor blinks while the editor has the focus. `onCursorMove` gets its box
+in the window, from `measureInWindow`, after each change. Pass
+`showSoftInputOnFocus={false}` to keep the soft keyboard down, for example
+when the app shows its own keypad.
+
+Its `ref` is a `MathEditorHandle`, with the same methods as the web editor's
+handle: `insert`, `run`, `apply`, `getState`, `focus` and `blur`. `refresh`
+does nothing, since there's no CSS to read font settings from.
+
+Screen readers read the math's TeX as the editor's name, or as its value when
+you name it with `aria-label`. Pressing it, or activating it with a screen
+reader, focuses it.
+
+On iOS and Android, a `TextInput` reports only some keys: arrow keys on a
+hardware keyboard don't reach it. Move the cursor with the handle's `run`,
+for example from buttons, until tapping to place it is added.
 
 ## drawScene
 

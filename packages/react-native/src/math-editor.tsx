@@ -1,0 +1,407 @@
+import * as React from 'react';
+import { Canvas } from '@shopify/react-native-skia';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import type {
+  StyleProp,
+  TextInputInstance,
+  TextInputKeyPressEvent,
+  ViewStyle,
+} from 'react-native';
+
+import * as Editor from '@math-blocks/editor';
+import {
+  useEditorState,
+  useFontData,
+  useMissingGlyphs,
+} from '@math-blocks/react-common';
+import type { MissingGlyphCallback } from '@math-blocks/react-common';
+import { operators, print } from '@math-blocks/tex';
+import * as Typesetter from '@math-blocks/typesetter';
+
+import { drawScene } from './draw-scene';
+import type { EmptyRowPlaceholders } from './draw-scene';
+
+/**
+ * What a `ref` to `MathEditor` gives: methods that drive the editor from code,
+ * such as `insert`, `run('moveLeft')` and `getState`, the same as
+ * `MathEditorHandle` in `@math-blocks/react`.
+ */
+export type MathEditorHandle = Editor.EditorHandleCore & {
+  /** Focuses the editor, which shows the soft keyboard. */
+  readonly focus: () => void;
+  /** Takes the focus away from the editor. */
+  readonly blur: () => void;
+  /**
+   * Does nothing. On the web it reads font settings from CSS again; React
+   * Native has no CSS. It's here so the handles of both editors match.
+   */
+  readonly refresh: () => void;
+};
+
+/**
+ * The cursor's box in the window, in pixels, as `measureInWindow` gives it.
+ * For a selection, it's a cursor-sized box at the selection's focus, the end
+ * that moves when the selection is extended.
+ */
+export type CursorRect = {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+/** The props of {@link MathEditor}. */
+export type MathEditorProps = {
+  /** The math to edit. Passing a new `row` starts the editor over with it. */
+  readonly row: Editor.types.CharRow;
+  /** Whether the math can't be changed. Defaults to false. */
+  readonly readonly?: boolean;
+  /** Typesets the math in text style, to sit in a line of text. */
+  readonly inline?: boolean;
+  /** The font size, in pixels. Defaults to 64. */
+  readonly fontSize?: number;
+  /**
+   * How to typeset the math. Defaults to `RenderMode.Dynamic`, which makes
+   * every row at least as tall and deep as the cursor, so that typing a letter
+   * with an ascender or a descender doesn't change the size of the math.
+   */
+  readonly renderMode?: Typesetter.RenderMode;
+  readonly radicalDegreeAlgorithm?: Typesetter.RadicalDegreeAlgorithm;
+  /**
+   * The width of a stroke drawn around each glyph's outline in its own color,
+   * as a fraction of the em. Defaults to 0, no stroke.
+   */
+  readonly glyphStrokeWidth?: number;
+  /** Where to draw a variable font, by axis tag, e.g. `{ wght: 600 }`. */
+  readonly fontVariations?: Readonly<Record<string, number>>;
+  /**
+   * How to draw empty rows, such as an empty numerator, so that the user can
+   * see where they are. Defaults to `'solid'`. The top-level row never gets a
+   * placeholder.
+   */
+  readonly emptyRowPlaceholders?: EmptyRowPlaceholders;
+
+  /** The color of the math and the cursor. Defaults to black. */
+  readonly color?: string;
+  /** The color to highlight a selection with. Defaults to light blue. */
+  readonly selectionColor?: string;
+  /** The placeholders' colors; see `MathRenderer`. */
+  readonly placeholderColors?: Partial<Typesetter.SceneGraph.PlaceholderColors>;
+  /** Draws the bounding box of each group and glyph. */
+  readonly showHitboxes?: boolean;
+
+  /** Called with the new state after each change, including cursor moves. */
+  readonly onChange?: (state: Editor.State) => unknown;
+  /** Called with the state when the user presses Enter. */
+  readonly onSubmit?: (state: Editor.State) => unknown;
+  /**
+   * Called after rendering when the cursor has moved, or the state has
+   * changed, with the cursor's box in the window (see `CursorRect`), e.g. to
+   * show something beside the cursor.
+   */
+  readonly onCursorMove?: (rect: CursorRect) => void;
+  /** See `MathRenderer`. */
+  readonly onMissingGlyph?: MissingGlyphCallback;
+  /**
+   * Whether focusing the editor shows the soft keyboard. Defaults to true.
+   * Turn it off when the app shows its own keypad.
+   */
+  readonly showSoftInputOnFocus?: boolean;
+  /** Called when the editor gets the focus. */
+  readonly onFocus?: () => void;
+  /** Called when the editor loses the focus. */
+  readonly onBlur?: () => void;
+
+  /**
+   * Names the editor for screen readers, which then read the math's TeX as
+   * its value. Without it, they read the TeX as its name.
+   */
+  readonly 'aria-label'?: string;
+  /** Tells screen readers what the editor is for, or how to use it. */
+  readonly accessibilityHint?: string;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly testID?: string;
+};
+
+// The selection color when the selectionColor prop is left out: the light
+// blue of a text selection.
+const DEFAULT_SELECTION_COLOR = '#b4d5fe';
+
+// How long the cursor stays shown, and then hidden, while it blinks. It stays
+// shown while the user types or moves it.
+const BLINK_INTERVAL = 500;
+
+// Shows the cursor for BLINK_INTERVAL, then hides it for as long, over and over
+// while `active`. Each change to `restartKey`, such as a new state, starts the
+// cycle over with the cursor shown, so it doesn't vanish while the user types.
+const useBlink = (active: boolean, restartKey: unknown): boolean => {
+  const [visible, setVisible] = React.useState(true);
+  React.useEffect(() => {
+    setVisible(true);
+    if (!active) {
+      return;
+    }
+    const timer = setInterval(
+      () => setVisible((shown) => !shown),
+      BLINK_INTERVAL,
+    );
+    return () => clearInterval(timer);
+  }, [active, restartKey]);
+  return active && visible;
+};
+
+// The modifier keys of a key press. They're only set on the web, where the
+// event is a DOM keyboard event; React Native's own events leave them out.
+const getModifiers = (
+  nativeEvent: TextInputKeyPressEvent['nativeEvent'],
+): Editor.KeyModifiers => {
+  const event = nativeEvent as TextInputKeyPressEvent['nativeEvent'] & {
+    readonly altKey?: boolean;
+    readonly ctrlKey?: boolean;
+    readonly metaKey?: boolean;
+  };
+  return {
+    alt: event.altKey === true,
+    ctrl: event.ctrlKey === true,
+    meta: event.metaKey === true,
+  };
+};
+
+/**
+ * An editor for math, drawn with React Native Skia. It reads the font from
+ * `FontDataContext` in `@math-blocks/react-common`. Pass a `ref` to get a
+ * {@link MathEditorHandle}.
+ *
+ * It takes keys from a hidden `TextInput`, so that both hardware keyboards and
+ * the soft keyboard type into it, and edits with the same reducer and key
+ * mapping as `MathEditor` in `@math-blocks/react`.
+ */
+export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
+  (props, ref) => {
+    const { state, handle: core } = useEditorState({
+      row: props.row,
+      onChange: props.onChange,
+    });
+    const [active, setActive] = React.useState(false);
+    const fontData = useFontData('MathEditor');
+    const recordMissingGlyph = useMissingGlyphs(props.onMissingGlyph);
+
+    const inputRef = React.useRef<TextInputInstance>(null);
+    const canvasViewRef = React.useRef<React.ComponentRef<typeof View>>(null);
+    const propsRef = React.useRef(props);
+    propsRef.current = props;
+
+    const handle = React.useMemo(
+      (): MathEditorHandle => ({
+        ...core,
+        focus: () => inputRef.current?.focus(),
+        blur: () => inputRef.current?.blur(),
+        refresh: () => {},
+      }),
+      [core],
+    );
+    React.useImperativeHandle(ref, () => handle, [handle]);
+
+    // The characters of key presses since the last text change. Key presses
+    // come before the text change they make, so a change that only adds these
+    // characters was already typed and is skipped. Text that arrives without
+    // key presses, such as from autocomplete, dictation or an IME, is typed
+    // from the text change.
+    const keyedText = React.useRef('');
+
+    const handleKeyPress = (e: TextInputKeyPressEvent): void => {
+      if (propsRef.current.readonly) {
+        return;
+      }
+      const { key } = e.nativeEvent;
+      // Enter submits, through onSubmitEditing. Shift on its own would start
+      // extending the selection until it's released, and the TextInput has no
+      // key-up event to say when that is.
+      if (key === 'Enter' || key === 'Shift') {
+        return;
+      }
+      const action = Editor.keyToAction(key, getModifiers(e.nativeEvent));
+      if (!action) {
+        return;
+      }
+      handle.apply(action);
+      if (key.length === 1) {
+        keyedText.current += key;
+      }
+      // On the web, keep the character out of the input, so there's no text
+      // change to skip. React Native's events can't be cancelled, and their
+      // text changes are skipped instead.
+      e.preventDefault?.();
+    };
+
+    const handleChangeText = (text: string): void => {
+      const keyed = keyedText.current;
+      keyedText.current = '';
+      // The input is kept empty, so `text` is what was just added.
+      const unkeyed = text.startsWith(keyed) ? text.slice(keyed.length) : text;
+      if (unkeyed !== '' && !propsRef.current.readonly) {
+        handle.apply(Editor.textToActions(unkeyed));
+      }
+      // Clear the input. Its value is always '', so a render wouldn't.
+      inputRef.current?.clear();
+    };
+
+    const handleSubmit = (): void => {
+      propsRef.current.onSubmit?.(handle.getState());
+    };
+
+    const {
+      fontSize = 64,
+      inline,
+      emptyRowPlaceholders = 'solid',
+      selectionColor = DEFAULT_SELECTION_COLOR,
+    } = props;
+
+    const cursorVisible = useBlink(active, state);
+
+    const context: Typesetter.Context = {
+      fontData,
+      fontVariations: props.fontVariations,
+      baseFontSize: fontSize,
+      mathStyle: inline
+        ? Typesetter.MathStyle.Text
+        : Typesetter.MathStyle.Display,
+      cramped: false,
+      renderMode: props.renderMode ?? Typesetter.RenderMode.Dynamic,
+      radicalDegreeAlgorithm: props.radicalDegreeAlgorithm,
+      glyphStrokeWidth: props.glyphStrokeWidth,
+      selection: state.selection,
+      emptyRowPlaceholders: emptyRowPlaceholders !== 'none',
+      operators,
+      recordMissingGlyph,
+    };
+    const scene = Typesetter.typeset(state.row, context, {
+      showCursor: cursorVisible,
+      // A read-only editor's rows can't be filled in, so none is shown as the
+      // one to fill in next.
+      showActivePlaceholder: active && !props.readonly,
+      selectionColor,
+    });
+    const size = Typesetter.SceneGraph.getSceneSize(scene);
+
+    // After the state changes, or the cursor moves, report where the cursor
+    // is in the window.
+    const onCursorMoveRef = React.useRef(props.onCursorMove);
+    onCursorMoveRef.current = props.onCursorMove;
+    const { cursor } = scene;
+    const offset = Typesetter.SceneGraph.getSceneOffset(scene);
+    React.useLayoutEffect(() => {
+      const view = canvasViewRef.current;
+      if (!cursor || !view || !onCursorMoveRef.current) {
+        return;
+      }
+      view.measureInWindow((x, y) => {
+        const left = x + offset.x + cursor.x;
+        const top = y + offset.y + cursor.y;
+        onCursorMoveRef.current?.({
+          left,
+          top,
+          right: left + cursor.width,
+          bottom: top + cursor.height,
+          width: cursor.width,
+          height: cursor.height,
+        });
+      });
+      // scene and offset are new on every render; the cursor's position
+      // stands in for them.
+      // oxlint-disable-next-line react/exhaustive-deps
+    }, [state, fontSize, cursor?.x, cursor?.y, cursor?.width, cursor?.height]);
+
+    const tex = React.useMemo(() => print(state.row), [state.row]);
+    const label = props['aria-label'];
+
+    return (
+      <Pressable
+        // Pressing the editor focuses it, which shows the soft keyboard.
+        // Placing the cursor where it's pressed is left to a later change.
+        onPress={() => inputRef.current?.focus()}
+        accessible={true}
+        aria-label={label ?? tex}
+        aria-valuetext={label !== undefined ? tex : undefined}
+        accessibilityHint={props.accessibilityHint}
+        aria-readonly={props.readonly || undefined}
+        style={props.style}
+        testID={props.testID}
+      >
+        <TextInput
+          ref={inputRef}
+          style={styles.hiddenInput}
+          value=""
+          onKeyPress={handleKeyPress}
+          onChangeText={handleChangeText}
+          onSubmitEditing={handleSubmit}
+          // Keep the focus, and the keyboard, after Enter. react-native-web
+          // only reads the older blurOnSubmit.
+          submitBehavior="submit"
+          // oxlint-disable-next-line typescript/no-deprecated
+          blurOnSubmit={Platform.OS === 'web' ? false : undefined}
+          onFocus={() => {
+            setActive(true);
+            propsRef.current.onFocus?.();
+          }}
+          onBlur={() => {
+            setActive(false);
+            propsRef.current.onBlur?.();
+          }}
+          editable={!props.readonly}
+          showSoftInputOnFocus={props.showSoftInputOnFocus}
+          // react-native-web ignores showSoftInputOnFocus. Browsers keep the
+          // soft keyboard down for an input whose inputmode is none.
+          inputMode={
+            Platform.OS === 'web' && props.showSoftInputOnFocus === false
+              ? 'none'
+              : undefined
+          }
+          autoCorrect={false}
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
+          // The editor around it is what screen readers see.
+          aria-hidden={true}
+          importantForAccessibility="no-hide-descendants"
+          testID={props.testID ? `${props.testID}-input` : undefined}
+        />
+        <View ref={canvasViewRef} style={size}>
+          {/* Skia's web Canvas puts its style straight on a <div>, so it must
+              be one plain object. */}
+          <Canvas style={size}>
+            {drawScene(scene, {
+              color: props.color,
+              showHitboxes: props.showHitboxes,
+              placeholders:
+                emptyRowPlaceholders === 'none'
+                  ? undefined
+                  : emptyRowPlaceholders,
+              placeholderColors: props.placeholderColors,
+            })}
+          </Canvas>
+        </View>
+      </Pressable>
+    );
+  },
+);
+
+MathEditor.displayName = 'MathEditor';
+
+const styles = StyleSheet.create({
+  // The input that takes the keys. It has to be on screen, and have a size,
+  // for iOS and Android to focus it and show the keyboard, so it's made
+  // transparent rather than hidden.
+  hiddenInput: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: 1,
+    height: 1,
+    opacity: 0,
+    padding: 0,
+    borderWidth: 0,
+  },
+});
