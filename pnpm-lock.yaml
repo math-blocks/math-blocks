@@ -244,9 +244,6 @@ importers:
         specifier: workspace:^
         version: link:../typesetter
     devDependencies:
-      '@babel/plugin-transform-export-namespace-from':
-        specifier: ^7.29.17
-        version: 7.29.17(@babel/core@7.29.17)
       '@jest/globals':
         specifier: ^30.5.2
         version: 30.5.2

@@ -56,7 +56,6 @@
         }
     },
     "devDependencies": {
-        "@babel/plugin-transform-export-namespace-from": "^7.29.17",
         "@jest/globals": "^30.5.2",
         "@react-native/babel-preset": "0.88.2",
         "@react-native/jest-preset": "0.88.2",
