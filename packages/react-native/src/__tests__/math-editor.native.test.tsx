@@ -201,6 +201,29 @@ describe('touches on MathEditor', () => {
     expect(selection(handle)).toEqual([0, 3]);
   });
 
+  test("a touch a scroll view took doesn't place the cursor", async () => {
+    const handle = await renderEditor(Tex.parse('abc'));
+    await tap(END);
+    await fireEvent(getInput(), 'blur');
+    await touchStart(START, 1000);
+    await fireEvent(getMath(), 'responderTerminate');
+    await touchMove(END, 1000);
+    await touchEnd(END, 1000);
+    expect(selection(handle)).toEqual([3, 3]);
+  });
+
+  test('a drag a scroll view took stops selecting', async () => {
+    const handle = await renderFocusedEditor();
+    await touchStart(START);
+    await touchMove(END);
+    await fireEvent(getMath(), 'responderTerminate');
+    await touchMove({ x: 0, y: 20 });
+    expect(selection(handle)).toEqual([0, 3]);
+    // The tap that started the drag doesn't make the next tap a double tap.
+    await tap(START, 100);
+    expect(selection(handle)).toEqual([0, 0]);
+  });
+
   test("two taps further apart in time don't select", async () => {
     const handle = await renderFocusedEditor();
     await tap(START, 1000);
