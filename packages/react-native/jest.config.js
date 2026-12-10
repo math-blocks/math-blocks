@@ -38,7 +38,11 @@ export default {
   ],
   // With --coverage, in CI, Codecov picks up coverage/lcov.info and merges it
   // with Vitest's. Its paths are from the repository's root, like Vitest's,
-  // so that src/math-editor.tsx isn't mistaken for @math-blocks/react's.
+  // so that src/math-editor.tsx isn't mistaken for @math-blocks/react's. It
+  // uses V8's coverage, like Vitest, which counts every line of a statement
+  // rather than the line it starts on. Codecov merges the reports line by
+  // line, so with Babel's coverage the other lines would stay uncovered.
+  coverageProvider: 'v8',
   collectCoverageFrom: ['src/**/*.{ts,tsx}', '!src/__tests__/**'],
   coverageReporters: [
     'text-summary',
