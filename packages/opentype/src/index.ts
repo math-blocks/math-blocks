@@ -5,6 +5,7 @@ export { glyphGroups, getGlyphGroup, glyphGroupsForText } from './glyph-groups';
 export { combineFonts } from './combined-font';
 export { GlyphNotFoundError, GlyphGroupNotLoadedError } from './errors';
 export { loadFontSubsets, fromBaseUrl } from './loader';
+export { lerpPath } from './lerp-path';
 
 export type {
   GlyphMetrics,

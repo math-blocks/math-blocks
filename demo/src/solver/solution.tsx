@@ -15,6 +15,8 @@ import {
 import { measureRowAxis } from './line-axis';
 import { colourNodes, focusedStep, printLine } from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
+import { revealState } from './step-by-step';
+import type { Reveal } from './step-by-step';
 import {
   EquationNumber,
   describeReplacement,
@@ -27,6 +29,9 @@ import styles from './solution.module.css';
 // The number of the step to focus on, the deepest one that's expanded: its
 // lines aren't greyed out. Null to grey out nothing.
 const FocusContext = React.createContext<string | null>(null);
+
+// Where the Step by step view is, or null in the All steps view.
+const RevealContext = React.createContext<Reveal | null>(null);
 
 // Whether the solution's equations are numbered, so that every row has a
 // cell for its number.
@@ -295,12 +300,22 @@ const Step = ({
   expanded,
   onToggle,
   tag,
-}: StepProps): React.ReactElement => {
+}: StepProps): React.ReactElement | null => {
   const focus = React.useContext(FocusContext);
+  const reveal = React.useContext(RevealContext);
   const activeStep = React.useContext(ActiveStepContext);
+  const { activate, deactivate } = activeStep;
   const isActive = activeStep.active === view;
-  const dimmed =
-    focus != null && view.num !== focus && !view.num.startsWith(`${focus}.`);
+  const state = reveal ? revealState(view.num, reveal) : null;
+  const isCurrent = state === 'current';
+  // In the Step by step view, steps before the one just above the current
+  // step fade. The step just above keeps the line the current step starts
+  // from at full strength, but not a line it recalls. In the All steps
+  // view, steps outside the focused step are greyed out.
+  const dimmed = state
+    ? state === 'earlier'
+    : focus != null && view.num !== focus && !view.num.startsWith(`${focus}.`);
+  const recallDimmed = dimmed || state === 'previous';
   const recall = printLine(view.before) !== above;
   const noteActivation = useNoteActivation(view, recall, activeStep);
   const canExpand = view.substeps.length > 0;
@@ -316,6 +331,20 @@ const Step = ({
       ? describeReplacement(view.step, isActive ? view.colours : undefined)
       : null;
 
+  // The Step by step view's current step shows its colours, unless another
+  // step is hovered over or focused.
+  React.useEffect(() => {
+    if (!isCurrent) {
+      return undefined;
+    }
+    activate(view, recall, 'reveal');
+    return () => deactivate(view, 'reveal');
+  }, [isCurrent, view, recall, activate, deactivate]);
+
+  if (state === 'hidden') {
+    return null;
+  }
+
   // The note can be focused, which shows the step's colours too.
   const note = (
     <div
@@ -326,7 +355,7 @@ const Step = ({
       tabIndex={0}
       {...noteActivation}
     >
-      <span>
+      <span className={classNames(isCurrent && styles.currentTitle)}>
         {describeStepOnSide(
           view.step,
           view.after,
@@ -350,13 +379,13 @@ const Step = ({
   if (!isExpanded) {
     // The recalled line and the line the step makes are one step, so they
     // hover as one.
-    return recall ? (
+    const lines = recall ? (
       <div className={styles.group}>
         <Line
           node={view.before}
           recalled
           note={note}
-          dimmed={dimmed}
+          dimmed={recallDimmed}
           view={view}
           viewRecalls
           tags={[beforeTag]}
@@ -380,6 +409,14 @@ const Step = ({
         tags={[afterTag]}
       />
     );
+    // The Step by step view's current step is on a highlighted band.
+    return isCurrent ? (
+      <div className={styles.current} data-testid="current-step">
+        {lines}
+      </div>
+    ) : (
+      lines
+    );
   }
 
   // An expanded step's first row is the line it starts from, in grey, with
@@ -393,7 +430,7 @@ const Step = ({
         recalled
         note={note}
         dimmed={dimmed}
-        focused={view.num === focus}
+        focused={view.num === focus || state === 'containing'}
         view={view}
         viewRecalls
         startOf={view.substeps[0]}
@@ -432,22 +469,42 @@ const Steps = ({
   readonly onToggle: (num: string) => void;
   // The equation number of the last of these steps' lines, if any.
   readonly tag?: number;
-}): React.ReactElement => (
-  <>
-    {steps.map((view, index) => (
-      <Step
-        key={view.num}
-        view={view}
-        above={index === 0 ? above : printLine(steps[index - 1].after)}
-        next={steps[index + 1] ?? next}
-        depth={depth}
-        expanded={expanded}
-        onToggle={onToggle}
-        tag={index === steps.length - 1 ? tag : undefined}
-      />
-    ))}
-  </>
-);
+}): React.ReactElement => {
+  const reveal = React.useContext(RevealContext);
+  // In the Step by step view, an expanded step says how many of its
+  // substeps are still to come. Notes don't show step numbers, so this
+  // doesn't name the step.
+  const toCome =
+    reveal && depth > 0
+      ? steps.filter((view) => revealState(view.num, reveal) === 'hidden')
+          .length
+      : 0;
+  return (
+    <>
+      {steps.map((view, index) => (
+        <Step
+          key={view.num}
+          view={view}
+          above={index === 0 ? above : printLine(steps[index - 1].after)}
+          next={steps[index + 1] ?? next}
+          depth={depth}
+          expanded={expanded}
+          onToggle={onToggle}
+          tag={index === steps.length - 1 ? tag : undefined}
+        />
+      ))}
+      {toCome > 0 && (
+        <div className={styles.row} data-testid="steps-to-come">
+          <div className={classNames(styles.note, styles.toCome)}>
+            {toCome === 1
+              ? '1 more substep to come'
+              : `${toCome} more substeps to come`}
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
 
 const InlineMath = ({
   node,
@@ -537,6 +594,8 @@ const Sections = ({
       groups[groups.length - 1].push(view);
     }
   }
+  const reveal = React.useContext(RevealContext);
+  const top = reveal?.position?.split('.')[0];
   // The rails take turns through three colours, except substituting back,
   // which has its own.
   let colour = 0;
@@ -544,6 +603,12 @@ const Sections = ({
     <>
       {groups.map((group) => {
         const [first] = group;
+        // In the Step by step view, a section shows once its first step
+        // does, and its header fades once the current step has moved on.
+        const hidden =
+          reveal != null && revealState(first.num, reveal) === 'hidden';
+        const faded =
+          reveal?.position != null && !group.some((view) => view.num === top);
         const steps = (above: Semantic.types.Node): React.ReactElement => (
           <Steps
             key={first.num}
@@ -555,11 +620,14 @@ const Sections = ({
           />
         );
         if (!first.section) {
-          return steps(solution.given);
+          return hidden ? null : steps(solution.given);
         }
         const back = first.section.kind === Solver.SectionKind.SubstituteBack;
         if (!back) {
           colour = (colour % 3) + 1;
+        }
+        if (hidden) {
+          return null;
         }
         return (
           <div
@@ -569,7 +637,12 @@ const Sections = ({
             data-colour={back ? 'back' : colour}
             data-testid="solution-section"
           >
-            <div className={styles.sectionHeader}>
+            <div
+              className={classNames(
+                styles.sectionHeader,
+                faded && styles.dimmed,
+              )}
+            >
               <span className={styles.sectionGoal} data-testid="section-goal">
                 <SectionGoal view={first} />
               </span>
@@ -588,75 +661,118 @@ type Props = {
   // The numbers of the steps whose substeps are showing.
   readonly expanded: ReadonlySet<string>;
   readonly onToggle: (num: string) => void;
+  // Where the Step by step view is. Left out for the All steps view.
+  readonly reveal?: Reveal;
+  // Called with a step's number when it's hovered over, tapped or its note
+  // is focused, so that the Step by step view can start there.
+  readonly onStepTouch?: (num: string) => void;
 };
 
 /**
- * The All steps view of a solution: one chain of lines, from the problem to
- * the answer, with each step's description in a margin beside it.
+ * A solution: one chain of lines, from the problem to the answer, with each
+ * step's description in a margin beside it. The All steps view shows every
+ * line. The Step by step view shows the lines up to the step it's on, which
+ * is highlighted, and the answer only once it's past the last step.
  */
 const SolutionSteps = ({
   solution,
   answer,
   expanded,
   onToggle,
+  reveal,
+  onStepTouch,
 }: Props): React.ReactElement => {
-  const focus = focusedStep(expanded);
-  const activeStep = useActiveStep();
+  // The Step by step view fades steps by where it is instead.
+  const focus = reveal ? null : focusedStep(expanded);
+  const base = useActiveStep();
+  const { activate: baseActivate } = base;
+  const activate = React.useCallback<typeof baseActivate>(
+    (view, recalls, source) => {
+      baseActivate(view, recalls, source);
+      if (source !== 'reveal') {
+        onStepTouch?.(view.num);
+      }
+    },
+    [baseActivate, onStepTouch],
+  );
+  const activeStep = React.useMemo(
+    () => ({ ...base, activate }),
+    [base, activate],
+  );
+  // A tapped step keeps its colours until another is tapped, and a hidden
+  // step never gets a pointer leave, so when the Step by step view moves
+  // on, clear the pointer's step and show the current step's colours.
+  const { clear } = base;
+  const position = reveal?.position;
+  React.useEffect(() => {
+    clear('pointer');
+  }, [position, clear]);
+  // The given problem is the line the first step starts from, so it fades
+  // once the view has moved past that step.
+  const givenFaded = reveal
+    ? reveal.position != null && reveal.previous != null
+    : focus != null;
+  const showAnswer = reveal?.position == null;
   return (
     <ActiveStepContext.Provider value={activeStep}>
       <FocusContext.Provider value={focus}>
-        <NumberedContext.Provider value={solution.numbered}>
-          <div className={styles.container}>
-            <div
-              className={classNames(
-                styles.solution,
-                solution.numbered && styles.numbered,
-              )}
-            >
-              <Line
-                node={solution.given}
-                first
-                note={<span className={styles.given}>Given</span>}
-                tags={
-                  solution.numbered && solution.given.type === 'Sequence'
-                    ? solution.given.args.map((_, index) => index + 1)
-                    : undefined
-                }
-                dimmed={focus != null}
-                startOf={
-                  solution.given.type === 'Sequence'
-                    ? undefined
-                    : solution.steps[0]
-                }
-              />
-              <div className={styles.divider} />
-              {solution.steps.some((view) => view.section) ? (
-                <Sections
-                  solution={solution}
-                  expanded={expanded}
-                  onToggle={onToggle}
-                />
-              ) : (
-                <Steps
-                  steps={solution.steps}
-                  above={printLine(solution.given)}
-                  depth={0}
-                  expanded={expanded}
-                  onToggle={onToggle}
-                />
-              )}
+        <RevealContext.Provider value={reveal ?? null}>
+          <NumberedContext.Provider value={solution.numbered}>
+            <div className={styles.container}>
               <div
                 className={classNames(
-                  styles.answer,
-                  focus != null && styles.dimmed,
+                  styles.solution,
+                  solution.numbered && styles.numbered,
                 )}
               >
-                <span className={styles.answerLabel}>Answer</span>
-                <MathRenderer row={answer} fontSize={26} />
+                <Line
+                  node={solution.given}
+                  first
+                  note={<span className={styles.given}>Given</span>}
+                  tags={
+                    solution.numbered && solution.given.type === 'Sequence'
+                      ? solution.given.args.map((_, index) => index + 1)
+                      : undefined
+                  }
+                  dimmed={givenFaded}
+                  startOf={
+                    solution.given.type === 'Sequence'
+                      ? undefined
+                      : solution.steps[0]
+                  }
+                />
+                <div className={styles.divider} />
+                {solution.steps.some((view) => view.section) ? (
+                  <Sections
+                    solution={solution}
+                    expanded={expanded}
+                    onToggle={onToggle}
+                  />
+                ) : (
+                  <Steps
+                    steps={solution.steps}
+                    above={printLine(solution.given)}
+                    depth={0}
+                    expanded={expanded}
+                    onToggle={onToggle}
+                  />
+                )}
+                {showAnswer && (
+                  <div
+                    className={classNames(
+                      styles.answer,
+                      focus != null && styles.dimmed,
+                    )}
+                    data-testid="solution-answer"
+                  >
+                    <span className={styles.answerLabel}>Answer</span>
+                    <MathRenderer row={answer} fontSize={26} />
+                  </div>
+                )}
               </div>
             </div>
-          </div>
-        </NumberedContext.Provider>
+          </NumberedContext.Provider>
+        </RevealContext.Provider>
       </FocusContext.Provider>
     </ActiveStepContext.Provider>
   );

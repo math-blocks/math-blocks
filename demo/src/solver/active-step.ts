@@ -3,16 +3,18 @@ import * as React from 'react';
 import type { StepView } from './solution-lines';
 
 /**
- * How a step was made active: by hovering over or tapping its line, or by
- * focusing its note from the keyboard.
+ * How a step was made active: by hovering over or tapping its line, by
+ * focusing its note from the keyboard, or by being the step that the Step
+ * by step view is on.
  */
-export type ActivationSource = 'pointer' | 'focus';
+export type ActivationSource = 'pointer' | 'focus' | 'reveal';
 
 /**
  * The step whose line is hovered over, tapped or focused. Its line and the
  * line before it show the colours that link the parts that change, so the
  * rest of the solution stays calm. A hovered or tapped step wins over a
- * focused one, and moving off it shows the focused step again.
+ * focused one, which wins over the Step by step view's current step, and
+ * moving off one shows the next again.
  */
 export type ActiveStep = {
   readonly active: StepView | null;
@@ -25,6 +27,9 @@ export type ActiveStep = {
     source: ActivationSource,
   ) => void;
   readonly deactivate: (view: StepView, source: ActivationSource) => void;
+  // Clears a source's step, whichever it is, e.g. a tapped step when the
+  // Step by step view moves on.
+  readonly clear: (source: ActivationSource) => void;
 };
 
 export const ActiveStepContext = React.createContext<ActiveStep>({
@@ -32,6 +37,7 @@ export const ActiveStepContext = React.createContext<ActiveStep>({
   recalls: false,
   activate: () => {},
   deactivate: () => {},
+  clear: () => {},
 });
 
 // Hovering shows a step's colours while the pointer is over it. A tap, which
@@ -91,8 +97,8 @@ export const useNoteActivation = (
 
 /**
  * The active step's state for a solution: the step hovered over or tapped,
- * and the step whose note is focused, kept apart so that each can be
- * cleared without losing the other.
+ * the step whose note is focused, and the Step by step view's current step,
+ * kept apart so that each can be cleared without losing the others.
  */
 export const useActiveStep = (): ActiveStep => {
   const [slots, setSlots] = React.useState<
@@ -103,19 +109,35 @@ export const useActiveStep = (): ActiveStep => {
       >
     >
   >({});
+  const activate = React.useCallback<ActiveStep['activate']>(
+    (view, recalls, source) =>
+      setSlots((current) => ({ ...current, [source]: { view, recalls } })),
+    [],
+  );
+  const deactivate = React.useCallback<ActiveStep['deactivate']>(
+    (view, source) =>
+      setSlots((current) =>
+        current[source]?.view === view
+          ? { ...current, [source]: undefined }
+          : current,
+      ),
+    [],
+  );
+  const clear = React.useCallback<ActiveStep['clear']>(
+    (source) =>
+      setSlots((current) =>
+        current[source] ? { ...current, [source]: undefined } : current,
+      ),
+    [],
+  );
   return React.useMemo<ActiveStep>(() => {
-    const slot = slots.pointer ?? slots.focus;
+    const slot = slots.pointer ?? slots.focus ?? slots.reveal;
     return {
       active: slot?.view ?? null,
       recalls: slot?.recalls ?? false,
-      activate: (view, recalls, source) =>
-        setSlots((current) => ({ ...current, [source]: { view, recalls } })),
-      deactivate: (view, source) =>
-        setSlots((current) =>
-          current[source]?.view === view
-            ? { ...current, [source]: undefined }
-            : current,
-        ),
+      activate,
+      deactivate,
+      clear,
     };
-  }, [slots]);
+  }, [slots, activate, deactivate, clear]);
 };

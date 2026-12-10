@@ -11,3 +11,13 @@ onlyBuiltDependencies:
 ignoredBuiltDependencies:
   - '@parcel/watcher'
   - core-js-pure
+
+# packages/react-native uses React 19's types, and pnpm hoists the newest
+# version of a package into node_modules/.pnpm/node_modules, where packages
+# that don't declare their dependencies on @types/react (such as
+# react-router-dom) find it. Don't hoist them, so that those packages find the
+# root's React 18 types.
+hoistPattern:
+  - '*'
+  - '!@types/react'
+  - '!@types/react-dom'

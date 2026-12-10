@@ -1,0 +1,128 @@
+/* The Step by step view's controls, under the solution. */
+.controls {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.label {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.detail {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* One segment for each step, and smaller ones for the substeps of the step
+   the view is in. */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.segment {
+  width: 22px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--field);
+}
+
+.stops {
+  display: flex;
+  gap: 2px;
+  padding: 0 2px;
+}
+
+.stop {
+  width: 8px;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--field);
+}
+
+.reached {
+  background: var(--accent);
+}
+
+/* The buttons stay together on the right, and wrap onto a line of their
+   own when there isn't room beside the progress. */
+.actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.link,
+.secondary,
+.primary {
+  font: inherit;
+  font-size: 13px;
+  height: 44px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.link {
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.secondary {
+  padding: 0 16px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--chip);
+}
+
+.secondary:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.primary {
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.primary:hover {
+  filter: brightness(1.08);
+}
+
+.link:focus-visible,
+.secondary:focus-visible,
+.primary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

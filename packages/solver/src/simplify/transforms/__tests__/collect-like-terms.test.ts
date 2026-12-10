@@ -381,17 +381,20 @@ describe('collect like terms', () => {
 
       const step = collectLikeTerms(ast);
 
-      expect(step.kind).toEqual(StepKind.CollectLikeTerms);
+      // The numbers are the only like terms, so the step only adds them.
+      expect(step.kind).toEqual(StepKind.EvaluateAddition);
       expect(print(step.after)).toMatchInlineSnapshot(`"x+5"`);
     });
 
-    test('3 - 1x - 1 -> -x + 2', () => {
+    test('3 - 1x - 1 -> 2 - 1x', () => {
       const ast = parse('3 - 1x - 1');
 
       const step = collectLikeTerms(ast);
 
-      expect(step.kind).toEqual(StepKind.CollectLikeTerms);
-      expect(print(step.after)).toMatchInlineSnapshot(`"2-x"`);
+      // The numbers are the only like terms, so the step only adds them, and
+      // leaves `1x` for another step.
+      expect(step.kind).toEqual(StepKind.EvaluateAddition);
+      expect(print(step.after)).toMatchInlineSnapshot(`"2-1x"`);
     });
 
     test('3 - x - 1 -> -x + 2', () => {
@@ -399,7 +402,8 @@ describe('collect like terms', () => {
 
       const step = collectLikeTerms(ast);
 
-      expect(step.kind).toEqual(StepKind.CollectLikeTerms);
+      // The numbers are the only like terms, so the step only adds them.
+      expect(step.kind).toEqual(StepKind.EvaluateAddition);
       expect(print(step.after)).toMatchInlineSnapshot(`"2-x"`);
     });
   });
@@ -480,6 +484,9 @@ describe('collect like terms', () => {
 
       const step = collectLikeTerms(ast);
 
+      // Adding `2 - 2` isn't collecting like terms: the numbers are the only
+      // like terms.
+      expect(step.kind).toEqual(StepKind.EvaluateAddition);
       expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
         [
           "2-2+\\frac{7y}{3}",
@@ -523,6 +530,10 @@ describe('adding fractions', () => {
   const computeSteps = (input: string): string[] => {
     const ast = parse(input);
     const step = collectLikeTerms(ast);
+    // A step that only adds numbers is the 'evaluate addition' step itself.
+    if (step.kind === 'evaluate-addition') {
+      return printSteps(step.before, step.substeps);
+    }
     const compute = step.substeps.find(
       (substep) =>
         substep.kind === 'compute-new-coefficients' ||
@@ -640,6 +651,75 @@ describe('adding fractions with other coefficients', () => {
         "2x+(\\frac{1}{2}+\\frac{1}{3})y - evaluate-division",
         "2x+(\\frac{3}{6}+\\frac{2}{6})y - write-with-common-denominator",
         "2x+\\frac{5}{6}y - add-numerators",
+      ]
+    `);
+  });
+});
+
+describe('a coefficient written after the variable', () => {
+  test('x \\cdot 6 - 2x -> 4x', () => {
+    const ast = parse('x \\cdot 6 - 2x');
+
+    const step = collectLikeTerms(ast);
+
+    expect(print(step.after)).toMatchInlineSnapshot(`"4x"`);
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+      [
+        "x*6-2x",
+        "6x-2x - write-coefficients",
+        "(6-2)x - factor-variable-part-of-like-terms",
+        "4x - compute-new-coefficients",
+      ]
+    `);
+  });
+
+  test('x \\cdot 6 + x -> 7x', () => {
+    const ast = parse('x \\cdot 6 + x');
+
+    const step = collectLikeTerms(ast);
+
+    expect(print(step.after)).toMatchInlineSnapshot(`"7x"`);
+  });
+
+  test('2 \\cdot x \\cdot 3 - x -> 5x', () => {
+    const ast = parse('2 \\cdot x \\cdot 3 - x');
+
+    const step = collectLikeTerms(ast);
+
+    expect(print(step.after)).toMatchInlineSnapshot(`"5x"`);
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+      [
+        "2*x*3-x",
+        "(2)(3)(x)-1x - write-coefficients",
+        "(2*3-1)x - factor-variable-part-of-like-terms",
+        "5x - compute-new-coefficients",
+      ]
+    `);
+  });
+
+  test('a power of a number is left until it has been evaluated', () => {
+    expect(
+      applyRule(_collectLikeTerms, parse('x \\cdot 7^3 + x')),
+    ).toBeUndefined();
+    expect(applyRule(_collectLikeTerms, parse('7^3 x + x'))).toBeUndefined();
+
+    const ast = parse('7^3 x + y + y');
+    const step = collectLikeTerms(ast);
+    expect(print(step.after)).toMatchInlineSnapshot(`"7^{3}x+2y"`);
+  });
+
+  test('several numbers before the variable are all part of the coefficient', () => {
+    const ast = parse('-(8 \\cdot \\frac{1}{9} \\cdot x) + x');
+
+    const step = collectLikeTerms(ast);
+
+    expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{1}{9}x"`);
+    expect(printSteps(ast, step.substeps)).toMatchInlineSnapshot(`
+      [
+        "-(8*\\frac{1}{9}*x)+x",
+        "-(8*\\frac{1}{9}*x)+1x - write-coefficients",
+        "(-(8*\\frac{1}{9})+1)x - factor-variable-part-of-like-terms",
+        "\\frac{1}{9}x - compute-new-coefficients",
       ]
     `);
   });

@@ -159,7 +159,7 @@ describe('phases', () => {
   test('cosmetic: `3 + -(x + 1)` is distributed before the subtraction is written', () => {
     expect(stepsOf('3 + -(x + 1)')).toEqual([
       'distribute: 3+-(x+1) -> 3-x-1',
-      'collect-like-terms: 3-x-1 -> 2-x',
+      'evaluate-addition: 3-x-1 -> 2-x',
     ]);
   });
 
@@ -228,14 +228,14 @@ describe('guards', () => {
       noSumTerm,
       [
         'drop-parentheses: (y-8)+-5 -> y-8+-5',
-        'collect-like-terms: y-8+-5 -> y-13',
+        'evaluate-addition: y-8+-5 -> y-13',
       ],
     ],
     [
       onlyNumberTerms.name,
       'x + 1 + 4',
       onlyNumberTerms,
-      ['collect-like-terms: x+1+4 -> x+5'],
+      ['evaluate-addition: x+1+4 -> x+5'],
     ],
     [
       fewerThanTwoNumberFactors.name,

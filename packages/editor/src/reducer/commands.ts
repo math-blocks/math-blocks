@@ -1,23 +1,47 @@
-// The editor's commands: named operations that keyboard shortcuts and
-// MathEditorHandle.run share. Each one is an editor action, or undo or redo,
+// The editor's commands: named operations that keyboard shortcuts and an
+// editor handle's `run` share. Each one is an editor action, or undo or redo,
 // which use the undo history instead of the reducer.
-import { HistoryUtils, getReducer } from '@math-blocks/editor';
-import type { Action, History } from '@math-blocks/editor';
-import { macros } from '@math-blocks/tex';
+import * as HistoryUtils from './history';
 
-import type { ShortcutCommand } from './shortcuts';
+import type { History } from './history';
+import type { Action, State } from './types';
 
 /**
- * A command that `MathEditorHandle.run` runs. It includes every command a
- * keyboard shortcut can be bound to (`ShortcutCommand`), plus commands that
- * plain keys already do, such as moving one step or inserting a fraction.
+ * A reducer that applies editor actions, such as the one `getReducer` returns
+ * for a set of macros.
+ */
+export type Reducer = (state: State, action: Action) => State;
+
+/**
+ * A named command, e.g. `'moveRight'`, `'extendToEnd'`, `'insertFraction'` or
+ * `'undo'`. It includes every command a keyboard shortcut can be bound to,
+ * plus commands that plain keys already do, such as moving one step or
+ * inserting a fraction.
  */
 export type EditorCommand =
-  | ShortcutCommand
   | 'moveLeft'
   | 'moveRight'
   | 'moveUp'
   | 'moveDown'
+  | 'moveToRowStart'
+  | 'moveToRowEnd'
+  | 'moveByRowBackward'
+  | 'moveByRowForward'
+  | 'moveToStart'
+  | 'moveToEnd'
+  | 'exitRowForward'
+  | 'exitRowBackward'
+  | 'extendLeft'
+  | 'extendRight'
+  | 'extendToRowStart'
+  | 'extendToRowEnd'
+  | 'extendByRowBackward'
+  | 'extendByRowForward'
+  | 'extendToStart'
+  | 'extendToEnd'
+  | 'selectAll'
+  | 'undo'
+  | 'redo'
   | 'deleteBackward'
   | 'deleteForward'
   | 'insertFraction'
@@ -65,17 +89,16 @@ const COMMAND_ACTIONS: {
   insertSuperscript: { type: 'Superscript' },
 };
 
-const reducer = getReducer(macros);
-
 /**
  * Runs `command` against an undo history: undo, redo, or the command's editor
- * action, recorded with HistoryUtils.push. Returns `history` itself when
- * nothing changes, such as undo with nothing to undo or exiting a row at the
- * top level.
+ * action, applied with `reducer` and recorded with `HistoryUtils.push`.
+ * Returns `history` itself when nothing changes, such as undo with nothing to
+ * undo or exiting a row at the top level.
  */
 export const runCommand = (
   history: History,
   command: EditorCommand,
+  reducer: Reducer,
 ): History => {
   if (command === 'undo') {
     return HistoryUtils.undo(history);

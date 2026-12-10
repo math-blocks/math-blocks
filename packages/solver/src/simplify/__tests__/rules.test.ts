@@ -261,6 +261,22 @@ describe('dropAddIdentityRule', () => {
   test('fails on x + 1', () => {
     expect(run(fromRule(dropAddIdentityRule), parse('x + 1'))).toBeUndefined();
   });
+
+  test('writes a subtraction that becomes the first term as a negative', () => {
+    const result = run(fromRule(dropAddIdentityRule), parse('0 - 2y + x'));
+
+    expect(result && print(result.node)).toEqual('-2y+x');
+    expect(result?.node).toMatchObject({
+      type: 'Add',
+      args: [{ type: 'Neg', subtraction: false }, { type: 'Identifier' }],
+    });
+  });
+
+  test('writes a lone subtraction left over as a negative', () => {
+    const result = run(fromRule(dropAddIdentityRule), parse('0 - 2y'));
+
+    expect(result?.node).toMatchObject({ type: 'Neg', subtraction: false });
+  });
 });
 
 describe('distributeRule', () => {
