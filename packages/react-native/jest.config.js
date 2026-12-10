@@ -43,7 +43,14 @@ export default {
   // rather than the line it starts on. Codecov merges the reports line by
   // line, so with Babel's coverage the other lines would stay uncovered.
   coverageProvider: 'v8',
-  collectCoverageFrom: ['src/**/*.{ts,tsx}', '!src/__tests__/**'],
+  // Only this package's files that the tests load: V8 counts every line of a
+  // file, comments too, so a file Jest doesn't load, or another package's,
+  // would add lines that Vitest's report doesn't count as missed.
+  coveragePathIgnorePatterns: [
+    '/node_modules/',
+    '/__tests__/',
+    '^(?!.*/packages/react-native/src/)',
+  ],
   coverageReporters: [
     'text-summary',
     ['lcov', { projectRoot: path.join(import.meta.dirname, '../..') }],
