@@ -15,11 +15,11 @@ import * as Editor from '@math-blocks/editor';
 import { getFontData, parse } from '@math-blocks/opentype';
 import { SceneGraph } from '@math-blocks/typesetter';
 import type { FontData } from '@math-blocks/opentype';
+import { FontDataContext } from '@math-blocks/react-common';
 
 import MathEditor from '../math-editor';
 import MathInput from '../math-input';
 import MathRenderer from '../math-renderer';
-import { FontDataContext } from '@math-blocks/react-common';
 import type { EmptyRowPlaceholders } from '../scene-renderer';
 
 const { row, char, frac } = Editor.builders;

@@ -18,9 +18,9 @@ import {
 import type { Font, FontData } from '@math-blocks/opentype';
 import { parse as parseTex } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
+import { FontDataContext } from '@math-blocks/react-common';
 
 import MathRenderer from '../math-renderer';
-import { FontDataContext } from '@math-blocks/react-common';
 import { expandGlyphUses } from '../test-util';
 
 // The source fonts, and the subsets that @math-blocks/fonts ships.

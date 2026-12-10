@@ -14,10 +14,10 @@ import * as Editor from '@math-blocks/editor';
 import { getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
 import { print } from '@math-blocks/tex';
+import { FontDataContext } from '@math-blocks/react-common';
 
 import MathKeypad from '../math-keypad';
 import MathEditor from '../math-editor';
-import { FontDataContext } from '@math-blocks/react-common';
 import type { MathEditorHandle } from '../editor-handle';
 
 // A stand-in for MathEditor's handle that records the calls the keypad makes.

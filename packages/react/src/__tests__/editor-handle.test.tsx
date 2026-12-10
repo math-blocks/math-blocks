@@ -15,9 +15,9 @@ import * as Editor from '@math-blocks/editor';
 import { getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
 import { print } from '@math-blocks/tex';
+import { FontDataContext } from '@math-blocks/react-common';
 
 import MathEditor from '../math-editor';
-import { FontDataContext } from '@math-blocks/react-common';
 import type { MathEditorHandle } from '../editor-handle';
 
 const { row, char, frac } = Editor.builders;

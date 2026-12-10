@@ -17,10 +17,10 @@ import { Blob } from 'node:buffer';
 import { getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
 import { parse as parseTex } from '@math-blocks/tex';
+import { FontDataContext } from '@math-blocks/react-common';
 
 import MathEditor from '../math-editor';
 import MathRenderer from '../math-renderer';
-import { FontDataContext } from '@math-blocks/react-common';
 import { expandGlyphUses } from '../test-util';
 
 let fontData: FontData;

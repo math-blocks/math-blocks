@@ -6,10 +6,10 @@ import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
 import type { FontData } from '@math-blocks/opentype';
 import { macros } from '@math-blocks/tex';
+import { FontDataContext } from '@math-blocks/react-common';
 
 import MathRenderer from '../math-renderer';
 import SceneRenderer from '../scene-renderer';
-import { FontDataContext } from '@math-blocks/react-common';
 
 const { row, char: glyph, frac, limits, root, subsup, macro } = Editor.builders;
 const { applyColorMapToEditorNode } = Editor.transforms;
