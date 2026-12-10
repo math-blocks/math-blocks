@@ -16,13 +16,19 @@ import type { UseHotkeyDefinition } from '@tanstack/react-hotkeys';
 import { useCallback, useMemo } from 'react';
 import type { RefObject } from 'react';
 
-import type { State } from '@math-blocks/editor';
+import type { EditorCommand, State } from '@math-blocks/editor';
+
+// `Some`, checked to be a subset of `All`: a member that isn't in `All` fails
+// to compile here, where `Extract` would drop it without a word.
+type Subset<All, Some extends All> = Some;
 
 /**
- * The commands that MathEditor's keyboard shortcuts run. They're a subset of
- * `EditorCommand` (see commands.ts), which `MathEditorHandle.run` takes.
+ * The commands that MathEditor's keyboard shortcuts run: a subset of
+ * `EditorCommand` from `@math-blocks/editor`, which `MathEditorHandle.run`
+ * takes. A shortcut can only name a command that exists.
  */
-export type ShortcutCommand =
+export type ShortcutCommand = Subset<
+  EditorCommand,
   | 'moveToRowStart'
   | 'moveToRowEnd'
   | 'moveByRowBackward'
@@ -41,7 +47,8 @@ export type ShortcutCommand =
   | 'extendToEnd'
   | 'selectAll'
   | 'undo'
-  | 'redo';
+  | 'redo'
+>;
 
 /** The hotkeys bound to each command. */
 export type ShortcutBindings = {
