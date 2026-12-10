@@ -6,7 +6,7 @@ import type { StyleProp, ViewStyle } from 'react-native';
 import type * as Editor from '@math-blocks/editor';
 import { useFontData, useMissingGlyphs } from '@math-blocks/react-common';
 import type { MissingGlyphCallback } from '@math-blocks/react-common';
-import { operators, print } from '@math-blocks/tex';
+import * as TeX from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import { drawScene } from './draw-scene';
@@ -120,7 +120,7 @@ export const MathRenderer = (props: MathRendererProps): React.ReactElement => {
     glyphStrokeWidth: props.glyphStrokeWidth,
     selection: props.selection,
     emptyRowPlaceholders: emptyRowPlaceholders !== 'none',
-    operators,
+    operators: TeX.operators,
     recordMissingGlyph,
   };
   const scene = Typesetter.typeset(row, context, {
@@ -131,7 +131,7 @@ export const MathRenderer = (props: MathRendererProps): React.ReactElement => {
 
   const hidden = props['aria-hidden'] === true;
   const label = React.useMemo(
-    () => (hidden ? undefined : print(row)),
+    () => (hidden ? undefined : TeX.print(row)),
     [hidden, row],
   );
 
