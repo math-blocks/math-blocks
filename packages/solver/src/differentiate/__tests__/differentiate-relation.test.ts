@@ -1,6 +1,9 @@
 import { builders } from '@math-blocks/semantic';
 
-import { parseWith, print, printSteps } from '../../test-util';
+import { applySteps } from '../../apply';
+import { finishStep } from '../../links';
+import { checkLinks, parseWith, print, printSteps } from '../../test-util';
+import { FactKind, StepKind } from '../../types';
 import {
   differentiateRelation,
   getFunctionDefinition,
@@ -172,5 +175,140 @@ describe('differentiateRelation', () => {
     expect(
       differentiateRelation(parseWith('y = e^x', { functions: [] }), x),
     ).toBeUndefined();
+  });
+});
+
+describe('product and quotient rule substeps', () => {
+  // Each line of the substeps of the step that the steps of `input` list
+  // at `index`, starting from the line before that step.
+  const substeps = (input: string, index: number, wrt = x): string[] => {
+    const relation = parse(input);
+    const step = differentiateRelation(relation, wrt);
+    if (!step) {
+      return [];
+    }
+    const before = applySteps(relation, step.substeps.slice(0, index));
+    return printSteps(before, step.substeps[index].substeps);
+  };
+
+  it('states the product rule, substitutes into it and simplifies', () => {
+    expect(differentiated('y = xe^x')).toMatchInlineSnapshot(`
+      [
+        "\\frac{dy}{dx}=e^{x}+xe^{x}",
+        "y=xe^{x}",
+        "\\frac{dy}{dx}=\\frac{d}{dx}(xe^{x}) - differentiate",
+        "\\frac{dy}{dx}=e^{x}+xe^{x} - product-rule",
+      ]
+    `);
+    expect(substeps('y = xe^x', 1)).toMatchInlineSnapshot(`
+      [
+        "\\frac{dy}{dx}=\\frac{d}{dx}(xe^{x})",
+        "\\frac{d}{dx}(f(x)g(x))=f′(x)g(x)+f(x)g′(x) - recall-fact",
+        "f(x)=x, g(x)=e^{x} - identify-functions",
+        "\\frac{dy}{dx}=\\frac{d}{dx}(x)*e^{x}+x\\frac{d}{dx}(e^{x}) - substitute-into-fact",
+        "\\frac{dy}{dx}=1*e^{x}+x\\frac{d}{dx}(e^{x}) - differentiate",
+        "\\frac{dy}{dx}=1*e^{x}+xe^{x} - chain-rule",
+        "\\frac{dy}{dx}=e^{x}+xe^{x} - simplify-expression",
+      ]
+    `);
+  });
+
+  it('keeps a product in a sum one term', () => {
+    expect(differentiated('y = xe^x + x^2')).toMatchInlineSnapshot(`
+      [
+        "\\frac{dy}{dx}=e^{x}+xe^{x}+2x",
+        "y=xe^{x}+x^{2}",
+        "\\frac{dy}{dx}=\\frac{d}{dx}(xe^{x}+x^{2}) - differentiate",
+        "\\frac{dy}{dx}=\\frac{d}{dx}(xe^{x})+\\frac{d}{dx}(x^{2}) - sum-rule",
+        "\\frac{dy}{dx}=e^{x}+xe^{x}+\\frac{d}{dx}(x^{2}) - product-rule",
+        "\\frac{dy}{dx}=e^{x}+xe^{x}+2x - power-rule",
+      ]
+    `);
+    expect(substeps('y = xe^x + x^2', 2)).toMatchInlineSnapshot(`
+      [
+        "\\frac{dy}{dx}=\\frac{d}{dx}(xe^{x})+\\frac{d}{dx}(x^{2})",
+        "\\frac{d}{dx}(f(x)g(x))=f′(x)g(x)+f(x)g′(x) - recall-fact",
+        "f(x)=x, g(x)=e^{x} - identify-functions",
+        "\\frac{dy}{dx}=(\\frac{d}{dx}(x)*e^{x}+x\\frac{d}{dx}(e^{x}))+\\frac{d}{dx}(x^{2}) - substitute-into-fact",
+        "\\frac{dy}{dx}=(1*e^{x}+x\\frac{d}{dx}(e^{x}))+\\frac{d}{dx}(x^{2}) - differentiate",
+        "\\frac{dy}{dx}=(1*e^{x}+xe^{x})+\\frac{d}{dx}(x^{2}) - chain-rule",
+        "\\frac{dy}{dx}=(e^{x}+xe^{x})+\\frac{d}{dx}(x^{2}) - simplify-expression",
+        "\\frac{dy}{dx}=e^{x}+xe^{x}+\\frac{d}{dx}(x^{2}) - drop-parentheses",
+      ]
+    `);
+  });
+
+  it('states the quotient rule, substitutes into it and simplifies', () => {
+    expect(substeps('y = \\frac{x}{1 + x}', 1)).toMatchInlineSnapshot(`
+      [
+        "\\frac{dy}{dx}=\\frac{d}{dx}(\\frac{x}{1+x})",
+        "\\frac{d}{dx}(\\frac{f(x)}{g(x)})=\\frac{f′(x)g(x)-f(x)g′(x)}{(g(x))^{2}} - recall-fact",
+        "f(x)=x, g(x)=1+x - identify-functions",
+        "\\frac{dy}{dx}=\\frac{\\frac{d}{dx}(x)*(1+x)-x\\frac{d}{dx}(1+x)}{(1+x)^{2}} - substitute-into-fact",
+        "\\frac{dy}{dx}=\\frac{1*(1+x)-x\\frac{d}{dx}(1+x)}{(1+x)^{2}} - differentiate",
+        "\\frac{dy}{dx}=\\frac{1*(1+x)-(x)(1)}{(1+x)^{2}} - differentiate",
+        "\\frac{dy}{dx}=\\frac{1}{(1+x)^{2}} - simplify-expression",
+      ]
+    `);
+    expect(substeps('y = \\frac{1}{x} + 2x', 2)).toMatchInlineSnapshot(`
+      [
+        "\\frac{dy}{dx}=\\frac{d}{dx}(\\frac{1}{x})+\\frac{d}{dx}(2x)",
+        "\\frac{d}{dx}(\\frac{f(x)}{g(x)})=\\frac{f′(x)g(x)-f(x)g′(x)}{(g(x))^{2}} - recall-fact",
+        "f(x)=1, g(x)=x - identify-functions",
+        "\\frac{dy}{dx}=\\frac{\\frac{d}{dx}(1)*x-1\\frac{d}{dx}(x)}{x^{2}}+\\frac{d}{dx}(2x) - substitute-into-fact",
+        "\\frac{dy}{dx}=\\frac{0*x-1\\frac{d}{dx}(x)}{x^{2}}+\\frac{d}{dx}(2x) - differentiate",
+        "\\frac{dy}{dx}=\\frac{0*x-(1)(1)}{x^{2}}+\\frac{d}{dx}(2x) - differentiate",
+        "\\frac{dy}{dx}=-\\frac{1}{x^{2}}+\\frac{d}{dx}(2x) - simplify-expression",
+      ]
+    `);
+  });
+
+  it('applies a rule inside a rule', () => {
+    expect(substeps('y = \\frac{xe^x}{x + 1}', 1)).toMatchInlineSnapshot(`
+      [
+        "\\frac{dy}{dx}=\\frac{d}{dx}(\\frac{xe^{x}}{x+1})",
+        "\\frac{d}{dx}(\\frac{f(x)}{g(x)})=\\frac{f′(x)g(x)-f(x)g′(x)}{(g(x))^{2}} - recall-fact",
+        "f(x)=xe^{x}, g(x)=x+1 - identify-functions",
+        "\\frac{dy}{dx}=\\frac{\\frac{d}{dx}(xe^{x})*(x+1)-(xe^{x})(\\frac{d}{dx}(x+1))}{(x+1)^{2}} - substitute-into-fact",
+        "\\frac{dy}{dx}=\\frac{(e^{x}+xe^{x})*(x+1)-(xe^{x})(\\frac{d}{dx}(x+1))}{(x+1)^{2}} - product-rule",
+        "\\frac{dy}{dx}=\\frac{(e^{x}+xe^{x})*(x+1)-(xe^{x})(1)}{(x+1)^{2}} - differentiate",
+        "\\frac{dy}{dx}=\\frac{e^{x}x+e^{x}+x^{2}e^{x}}{(x+1)^{2}} - simplify-expression",
+      ]
+    `);
+  });
+
+  it('names the functions in a rule after ones the problem does not use', () => {
+    expect(substeps('f(x) = xe^x', 1)[1]).toMatchInlineSnapshot(
+      `"\\frac{d}{dx}(u(x)v(x))=u′(x)v(x)+u(x)v′(x) - recall-fact"`,
+    );
+  });
+
+  it('states the rules with partial derivatives', () => {
+    expect(substeps('z = x^2 \\frac{y}{x}', 1)[1]).toMatchInlineSnapshot(
+      `"\\frac{\\partial}{\\partial x}(f(x,y)g(x,y))=\\frac{\\partial f}{\\partial x}g(x,y)+f(x,y)\\frac{\\partial g}{\\partial x} - recall-fact"`,
+    );
+  });
+
+  it('records what it substitutes', () => {
+    const step = differentiateRelation(parse('y = xe^x'), x);
+    const substitute = step?.substeps[1].substeps[2];
+    expect(substitute?.kind).toBe(StepKind.SubstituteIntoFact);
+    if (substitute?.kind !== StepKind.SubstituteIntoFact) {
+      return;
+    }
+    expect(substitute.fact.kind).toBe(FactKind.ProductRule);
+    expect(
+      Object.fromEntries(
+        Object.entries(substitute.values).map(([k, v]) => [k, print(v)]),
+      ),
+    ).toEqual({ f: 'x', g: 'e^{x}' });
+  });
+
+  it('links every step', () => {
+    const step = differentiateRelation(
+      parse('y = \\frac{xe^x}{x + 1} + xe^x'),
+      x,
+    );
+    expect(() => checkLinks(finishStep(step!))).not.toThrow();
   });
 });

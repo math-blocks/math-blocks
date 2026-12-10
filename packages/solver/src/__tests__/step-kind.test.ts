@@ -91,6 +91,11 @@ const describeKind = (step: DraftStep): string => {
       return `${step.kind} (${step.substitution.type})`;
     case StepKind.SubstituteValues:
       return `${step.kind} (${Object.keys(step.values).join(', ')})`;
+    case StepKind.RecallFact:
+      return `${step.kind} (${step.fact.kind})`;
+    case StepKind.IdentifyFunctions:
+    case StepKind.SubstituteIntoFact:
+      return `${step.kind} (${step.fact.kind}: ${Object.keys(step.values).join(', ')})`;
     default: {
       const unreachable: never = step;
       return unreachable;
@@ -149,6 +154,14 @@ describe('StepKind', () => {
         relation: parse(
           '2(x - 1)^{2} - 8 = 0',
         ) as Semantic.types.NumericRelation,
+        variable: Semantic.builders.identifier('x'),
+      },
+    ],
+    [
+      'Differentiate',
+      {
+        type: 'Differentiate',
+        relation: parse('y = x \\frac{x}{x + 1}') as Semantic.types.Eq,
         variable: Semantic.builders.identifier('x'),
       },
     ],

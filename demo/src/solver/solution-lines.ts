@@ -136,6 +136,30 @@ export const colourNodes = (
         },
       });
 
+/**
+ * Whether a step shows a line of its own in place of the solution's line,
+ * which it doesn't change: a 'recall fact' step's fact, e.g. the product
+ * rule, or an 'identify functions' step's definitions, e.g. `f(x) = x`.
+ */
+export const showsOwnLine = (step: Solver.Step): boolean =>
+  step.kind === Solver.StepKind.RecallFact ||
+  step.kind === Solver.StepKind.IdentifyFunctions;
+
+/**
+ * The line to show for a step: its `after`, or the line of its own that it
+ * shows (see `showsOwnLine`).
+ */
+export const shownLine = (view: StepView): Semantic.types.Node => {
+  switch (view.step.kind) {
+    case Solver.StepKind.RecallFact:
+      return view.step.fact.statement;
+    case Solver.StepKind.IdentifyFunctions:
+      return view.step.definitions;
+    default:
+      return view.after;
+  }
+};
+
 export type Solution = {
   // The problem as it was given.
   readonly given: Semantic.types.Node;
@@ -204,9 +228,10 @@ const buildSteps = (
     current = after;
 
     // Some steps don't change how the line prints, e.g. 'simplify
-    // multiplication' when it only regroups the factors.
+    // multiplication' when it only regroups the factors. A step that shows
+    // a line of its own never changes it (see `shownLine`).
     // TODO(#906): drop this once the solver stops making these steps.
-    if (printLine(before) === printLine(after)) {
+    if (!showsOwnLine(step) && printLine(before) === printLine(after)) {
       continue;
     }
 

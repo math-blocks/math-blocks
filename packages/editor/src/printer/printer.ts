@@ -333,7 +333,9 @@ export const print = (
           ]);
           break;
         }
-        // Leibniz's notation otherwise: dy/dx, df/dy, or d/dx(x² + 3x).
+        // Leibniz's notation otherwise: dy/dx, df/dy, or d/dx(x² + 3x). The
+        // variable itself is an expression, d/dx(x), since dx/dx reads as a
+        // fraction.
         const name = arg.type === Semantic.NodeType.Function ? arg.func : arg;
         const power = (children: types.CharNode[]): types.CharNode[] =>
           order === 1
@@ -342,7 +344,13 @@ export const print = (
                 ...children,
                 builders.subsup(undefined, _getChildren(style, degree)),
               ];
-        const isName = name.type === Semantic.NodeType.Identifier;
+        const isName =
+          name.type === Semantic.NodeType.Identifier &&
+          !(
+            arg.type === Semantic.NodeType.Identifier &&
+            bvar.type === Semantic.NodeType.Identifier &&
+            arg.name === bvar.name
+          );
         const fraction = builders.frac(
           [
             ...power([makeChar('d')]),

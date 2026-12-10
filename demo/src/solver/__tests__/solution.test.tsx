@@ -34,10 +34,28 @@ const SystemSolution = ({
   readonly initialExpanded?: readonly string[];
 }): React.ReactElement => {
   const given = Editor.parse(Tex.parse('3x − y = 6, x + 2y = −1'));
-  const result = Solver.solveProblem({
-    type: 'SolveSystemOfEquations',
-    equations: given as Semantic.types.Sequence,
-  });
+  return (
+    <ProblemSolution
+      given={given}
+      problem={{
+        type: 'SolveSystemOfEquations',
+        equations: given as Semantic.types.Sequence,
+      }}
+      initialExpanded={initialExpanded}
+    />
+  );
+};
+
+const ProblemSolution = ({
+  given,
+  problem,
+  initialExpanded = [],
+}: {
+  readonly given: Semantic.types.Node;
+  readonly problem: Solver.Problem;
+  readonly initialExpanded?: readonly string[];
+}): React.ReactElement => {
+  const result = Solver.solveProblem(problem);
   if (!result || Solver.isGaveUp(result)) {
     throw new Error('no solution');
   }
@@ -108,6 +126,41 @@ describe('SolutionSteps', () => {
 
     fireEvent.click(step1Button());
     expect(screen.getAllByTestId('solution-line')).toHaveLength(2 + 5);
+  });
+
+  test('a rule’s reminder shows the rule, and the next step recalls its start', () => {
+    const given = Editor.parse(Tex.parse('y = (x^2 + 1)(3x − 2)'));
+    render(
+      <ProblemSolution
+        given={given}
+        problem={{
+          type: 'Differentiate',
+          relation: given as Semantic.types.Eq,
+          variable: Semantic.builders.identifier('x'),
+        }}
+        initialExpanded={['2']}
+      />,
+    );
+
+    const note = (num: string): HTMLElement => {
+      const found = screen
+        .getAllByTestId('step-note')
+        .find((note) => note.dataset.num === num);
+      if (!found) {
+        throw new Error(`no step ${num}`);
+      }
+      return found;
+    };
+    const line = (num: string): Element | null =>
+      note(num).closest('[data-testid="solution-line"]');
+    expect(note('2.1')).toHaveTextContent('Recall the product rule');
+    expect(line('2.1')).not.toHaveAttribute('data-recalled');
+    expect(note('2.2')).toHaveTextContent('Identify f(x) and g(x)');
+    expect(line('2.2')).not.toHaveAttribute('data-recalled');
+    // The definitions are the line above, so substituting into the rule
+    // starts on the line before the rule again.
+    expect(note('2.3')).toHaveTextContent('Substitute into the product rule');
+    expect(line('2.3')).toHaveAttribute('data-recalled', 'true');
   });
 
   test('an expanded step repeats the line it starts from, in grey', () => {

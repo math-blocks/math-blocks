@@ -5,9 +5,10 @@ export { DEFAULT_SOLVE_LIMITS, isGaveUp } from './rewrite/budget';
 export type { GaveUp, GaveUpReason, SolveLimits } from './rewrite/budget';
 
 export { applyStep, applySteps } from './apply';
-export { NumberOfSolutions, SectionKind, StepKind } from './types';
+export { FactKind, NumberOfSolutions, SectionKind, StepKind } from './types';
 export type {
   EquationRef,
+  Fact,
   NodeId,
   NodeLink,
   Problem,
