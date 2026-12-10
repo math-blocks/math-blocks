@@ -386,6 +386,7 @@ const PHASES: readonly PhaseSpec[] = [
       'eval-div',
       'multiply-powers',
       'divide-powers',
+      'power-of-power',
       'eval-root',
       'simplify-radical',
       'multiply-roots',

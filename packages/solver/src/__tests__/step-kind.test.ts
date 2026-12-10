@@ -43,6 +43,7 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.MultiplyMonomials:
     case StepKind.MultiplyPowers:
     case StepKind.DividePowers:
+    case StepKind.PowerOfPower:
     case StepKind.RepeatedMultiplicationIsPower:
     case StepKind.PowerIsRepeatedMultiplication:
     case StepKind.ExpandPower:

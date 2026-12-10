@@ -66,6 +66,12 @@ describe('differentiateRelation', () => {
     `);
   });
 
+  it("keeps the quotient rule's answer as one fraction", () => {
+    expect(differentiated('y = \\frac{x^2}{x - 1}')[0]).toMatchInlineSnapshot(
+      `"\\frac{dy}{dx}=\\frac{x^{2}-2x}{(x-1)^{2}}"`,
+    );
+  });
+
   it('differentiates a single term without the sum rule', () => {
     expect(differentiated('y = 4x^3')).toMatchInlineSnapshot(`
       [

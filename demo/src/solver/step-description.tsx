@@ -192,6 +192,8 @@ export const describeStep = (
       return 'Add the exponents';
     case Solver.StepKind.DividePowers:
       return 'Subtract the exponents';
+    case Solver.StepKind.PowerOfPower:
+      return 'Multiply the exponents';
     case Solver.StepKind.RepeatedMultiplicationIsPower:
       return 'Write repeated multiplication as a power';
     case Solver.StepKind.PowerIsRepeatedMultiplication:

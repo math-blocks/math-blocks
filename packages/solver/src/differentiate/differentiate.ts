@@ -5,7 +5,7 @@ import { StepKind, type DraftStep } from '../types';
 import { powerRule } from './transforms/power';
 import { productRule } from './transforms/product';
 import { quotientRule } from './transforms/quotient';
-import { simplify } from '../simplify/simplify';
+import { simplifyKeepingRationalExpressions } from '../simplify/simplify';
 import { containsIdentifier } from '../solve-linear/solve-linear';
 
 /**
@@ -118,7 +118,10 @@ export function differentiate(
   }
 
   let sol = substeps[substeps.length - 1].after;
-  const step = simplify(sol);
+  // Splitting a rational expression over its numerator's terms would leave
+  // the quotient rule's answer as several fractions over the same
+  // denominator. A fraction over a number still splits, so `\frac{3x^2 + 6x}{3}` is `x^2 + 2x`.
+  const step = simplifyKeepingRationalExpressions(sol);
   if (step) {
     substeps.push(step);
     sol = step.after;

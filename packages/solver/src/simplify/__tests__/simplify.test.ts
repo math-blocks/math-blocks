@@ -12,6 +12,7 @@ import { simplifyPhases } from '../phases';
 import {
   MAX_STEPS_WITHOUT_BUDGET,
   simplify as _simplify,
+  simplifyKeepingRationalExpressions,
   simplifyStrategy,
 } from '../simplify';
 
@@ -749,6 +750,25 @@ describe('simplify', () => {
       expect(_simplify(parse('(x + 1)^3'))).toBeUndefined();
     });
 
+    test('simplifyKeepingRationalExpressions keeps a rational expression whole', () => {
+      const node = parse('\\frac{2x+4}{x-1}');
+      expect(print(simplify(node).after)).toMatchInlineSnapshot(
+        `"\\frac{2x}{x-1}+\\frac{4}{x-1}"`,
+      );
+      expect(simplifyKeepingRationalExpressions(node)).toBeUndefined();
+      expect(
+        print(
+          simplifyKeepingRationalExpressions(parse('\\frac{x + x + 4}{x-1}'))!
+            .after,
+        ),
+      ).toMatchInlineSnapshot(`"\\frac{2x+4}{x-1}"`);
+      expect(
+        print(
+          simplifyKeepingRationalExpressions(parse('\\frac{2x+4}{2}'))!.after,
+        ),
+      ).toMatchInlineSnapshot(`"x+2"`);
+    });
+
     test('(x + 1)^2 inside a fraction is left alone', () => {
       expect(_simplify(parse('\\frac{1}{(x + 1)^2}'))).toBeUndefined();
       expect(
@@ -758,6 +778,24 @@ describe('simplify', () => {
   });
 
   describe('powers', () => {
+    test('(x^2)^3 -> x^6', () => {
+      const step = simplify(parse('(x^2)^3'));
+
+      expect(printFullSubsteps(step)).toMatchInlineSnapshot(`
+        [
+          "(x^{2})^{3}",
+          "x^{2*3}",
+          "x^{6}",
+        ]
+      `);
+    });
+
+    test('\\frac{1}{(x^2)^2} -> \\frac{1}{x^4}', () => {
+      expect(
+        print(simplify(parse('\\frac{1}{(x^2)^2}')).after),
+      ).toMatchInlineSnapshot(`"\\frac{1}{x^{4}}"`);
+    });
+
     test('(x)(x) -> x^2', () => {
       const ast = parse('(x)(x)');
 

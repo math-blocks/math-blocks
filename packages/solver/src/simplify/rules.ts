@@ -24,6 +24,7 @@ import { removePowOne } from './transforms/remove-pow-one';
 import { mulToPow } from './transforms/mul-to-pow';
 import { multiplyPowers } from './transforms/multiply-powers';
 import { dividePowers } from './transforms/divide-powers';
+import { powerOfPower } from './transforms/power-of-power';
 import { regroupFactors } from './transforms/regroup-factors';
 import { evalRoot, multiplyRoots, simplifyRadical } from './transforms/roots';
 
@@ -72,6 +73,7 @@ export type SimplifyRuleId =
   | 'mul-to-pow'
   | 'multiply-powers'
   | 'divide-powers'
+  | 'power-of-power'
   | 'remove-pow-one'
   | 'add-neg-to-sub'
   | 'sub-neg-to-add'
@@ -233,6 +235,11 @@ export const dividePowersRule = fromPatternRule(
   'evaluate',
   dividePowers,
 );
+export const powerOfPowerRule = fromPatternRule(
+  'power-of-power',
+  'evaluate',
+  powerOfPower,
+);
 export const removePowOneRule = fromPatternRule(
   'remove-pow-one',
   'tidy',
@@ -292,6 +299,7 @@ export const simplifyRules: readonly SimplifyRule[] = [
   mulToPowRule,
   multiplyPowersRule,
   dividePowersRule,
+  powerOfPowerRule,
   removePowOneRule,
   addNegToSubRule,
   subNegToAddRule,

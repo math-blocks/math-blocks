@@ -59,6 +59,7 @@ export enum StepKind {
   MultiplyMonomials = 'multiply-monomials',
   MultiplyPowers = 'multiply-powers',
   DividePowers = 'divide-powers',
+  PowerOfPower = 'power-of-power',
   RepeatedMultiplicationIsPower = 'repeated-multiplication-is-power',
   PowerIsRepeatedMultiplication = 'power-is-repeated-multiplication',
   ExpandPower = 'expand-power',
@@ -313,6 +314,7 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.MultiplyMonomials, TNode>
   | StepType<StepKind.MultiplyPowers, TNode>
   | StepType<StepKind.DividePowers, TNode>
+  | StepType<StepKind.PowerOfPower, TNode>
   | StepType<StepKind.RepeatedMultiplicationIsPower, TNode>
   | StepType<StepKind.PowerIsRepeatedMultiplication, TNode>
   | StepType<StepKind.ExpandPower, TNode>
