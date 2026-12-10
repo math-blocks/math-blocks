@@ -1,0 +1,520 @@
+import * as React from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useColorScheme,
+} from 'react-native';
+import type {
+  GestureResponderEvent,
+  LayoutChangeEvent,
+  StyleProp,
+  TextStyle,
+  ViewStyle,
+} from 'react-native';
+
+import * as Editor from '@math-blocks/editor';
+
+import { MathEditor } from './math-editor';
+import type { MathEditorHandle, MathEditorProps } from './math-editor';
+
+export type MathInputSize = 'small' | 'medium' | 'large';
+export type MathInputVariant = 'outlined' | 'filled' | 'underlined';
+
+/**
+ * Styles for MathInput's parts, added after the built-in ones (or used on
+ * their own with `unstyled`), the same parts as `classNames` on the web
+ * `MathInput`.
+ */
+export type MathInputStyles = {
+  /** The box. The same as the `style` prop. */
+  readonly root?: StyleProp<ViewStyle>;
+  /** The view around the editor, which also holds the placeholder. */
+  readonly math?: StyleProp<ViewStyle>;
+  /** The placeholder's text, shown while the math is empty. */
+  readonly placeholder?: StyleProp<TextStyle>;
+  /** The view around `suffix`. */
+  readonly suffix?: StyleProp<ViewStyle>;
+};
+
+/**
+ * The colors of MathInput's built-in look, for a light or a dark color
+ * scheme. The values are the web `MathInput`'s defaults.
+ */
+export type MathInputColors = {
+  readonly text: string;
+  readonly background: string;
+  readonly filledBackground: string;
+  readonly mutedBackground: string;
+  readonly border: string;
+  readonly strongBorder: string;
+  readonly disabledBorder: string;
+  readonly muted: string;
+  readonly accent: string;
+  readonly focusGlow: string;
+  readonly invalid: string;
+};
+
+export const MATH_INPUT_COLORS: {
+  readonly light: MathInputColors;
+  readonly dark: MathInputColors;
+} = {
+  light: {
+    text: '#1e1e1c',
+    background: '#ffffff',
+    filledBackground: '#f3f3f0',
+    mutedBackground: '#f1f1ee',
+    border: '#d9d9d3',
+    strongBorder: '#5f5f5a',
+    disabledBorder: '#e3e3de',
+    muted: '#5f5f5a',
+    accent: '#2b59c3',
+    focusGlow: 'rgba(43, 89, 195, 0.1)',
+    invalid: '#b42318',
+  },
+  dark: {
+    text: '#f3f3f0',
+    background: '#1e1e1c',
+    filledBackground: '#2a2a27',
+    mutedBackground: '#2a2a27',
+    border: '#45453f',
+    strongBorder: '#a3a39c',
+    disabledBorder: '#34342f',
+    muted: '#a3a39c',
+    accent: '#7c9cf0',
+    focusGlow: 'rgba(124, 156, 240, 0.12)',
+    invalid: '#f07466',
+  },
+};
+
+export type MathInputProps = {
+  /**
+   * The math the input starts with. Defaults to an empty row. A new `row`
+   * replaces the math and starts a new undo history, as with `MathEditor`.
+   */
+  readonly row?: Editor.types.CharRow;
+  /**
+   * Shown where the cursor sits while the math is empty. A string is drawn
+   * in the placeholder's style, and is also the screen reader hint when
+   * `accessibilityHint` is left out.
+   */
+  readonly placeholder?: React.ReactNode;
+  /**
+   * Sets the padding, the minimum height, the corner radius and the math's
+   * font size. Defaults to `'medium'`.
+   */
+  readonly size?: MathInputSize;
+  /**
+   * `'outlined'` (the default) draws a border all round, `'filled'` a shaded
+   * box with a bottom border, and `'underlined'` only a bottom border.
+   */
+  readonly variant?: MathInputVariant;
+  /**
+   * A small input that sits on a line of text, e.g. a blank in a sentence.
+   * It ignores `size`.
+   */
+  readonly inline?: boolean;
+  /** The math can't be changed or focused, and is drawn muted. */
+  readonly disabled?: boolean;
+  /** The math can be selected, but not changed. */
+  readonly readOnly?: boolean;
+  /** Marks the math as wrong, e.g. after a check, with a red border. */
+  readonly invalid?: boolean;
+  /**
+   * Leaves out the built-in look (the box, its colors, the sizes and the
+   * placeholder's position) but keeps the behaviour, for apps that style the
+   * input themselves with `style` and `styles`.
+   */
+  readonly unstyled?: boolean;
+  /**
+   * The math's font size. Defaults to 16, 22 or 30 for the small, medium and
+   * large sizes, and 18 for an inline input. Only the math changes: the
+   * size's padding and minimum height stay as they are.
+   */
+  readonly fontSize?: number;
+  /** Shown inside the box after the math, e.g. a "Correct" badge or a unit. */
+  readonly suffix?: React.ReactNode;
+  /**
+   * How to draw empty rows inside the math, such as an empty numerator, as
+   * for `MathEditor`. Defaults to `'solid'`. `placeholder` is shown instead
+   * while the whole input is empty.
+   */
+  readonly emptyRowPlaceholders?: MathEditorProps['emptyRowPlaceholders'];
+  /**
+   * The color of the math. Defaults to the color scheme's text color, or its
+   * muted color while disabled.
+   */
+  readonly color?: string;
+  /**
+   * Whether focusing the input shows the soft keyboard. Defaults to true.
+   * Turn it off when the app shows its own keypad.
+   */
+  readonly showSoftInputOnFocus?: boolean;
+
+  /** Called after every change, including when only the cursor moves. */
+  readonly onChange?: (state: Editor.State) => unknown;
+  /** Called when Enter is pressed in the input. */
+  readonly onSubmit?: (state: Editor.State) => unknown;
+  /** Called when the input gets the focus. */
+  readonly onFocus?: () => void;
+  /** Called when the input loses the focus. */
+  readonly onBlur?: () => void;
+
+  /** Names the input for screen readers. See `MathEditor`. */
+  readonly 'aria-label'?: string;
+  /** Tells screen readers what the input is for, or how to use it. */
+  readonly accessibilityHint?: string;
+
+  /** The box's style, after the built-in one. */
+  readonly style?: StyleProp<ViewStyle>;
+  /** Styles for the input's parts. See `MathInputStyles`. */
+  readonly styles?: MathInputStyles;
+  /**
+   * Finds the input in tests. The editor inside it gets the ID with
+   * `-editor` added (see `MathEditor`'s `testID`), the view around it
+   * `-math`, the placeholder `-placeholder` and the suffix's view `-suffix`.
+   */
+  readonly testID?: string;
+};
+
+const FONT_SIZES: Record<MathInputSize, number> = {
+  small: 16,
+  medium: 22,
+  large: 30,
+};
+const INLINE_FONT_SIZE = 18;
+
+// The box's padding, minimum height and corner radius for each size, from the
+// web MathInput's stylesheet.
+type Metrics = {
+  readonly paddingVertical: number;
+  readonly paddingHorizontal: number;
+  readonly borderRadius: number;
+  readonly minHeight: number;
+};
+
+const SIZES: Record<MathInputSize, Metrics> = {
+  small: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    minHeight: 36,
+  },
+  medium: {
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    minHeight: 48,
+  },
+  large: {
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    minHeight: 60,
+  },
+};
+
+const INLINE: Metrics = {
+  paddingVertical: 3,
+  paddingHorizontal: 8,
+  borderRadius: 8,
+  minHeight: 0,
+};
+
+type BoxState = {
+  readonly size: MathInputSize;
+  readonly variant: MathInputVariant;
+  readonly inline: boolean;
+  readonly focused: boolean;
+  readonly invalid: boolean;
+  readonly readOnly: boolean;
+  readonly disabled: boolean;
+};
+
+/**
+ * The box's built-in style for a state: the web `MathInput`'s look. Later
+ * states win, as there, so an input that's disabled and invalid looks
+ * disabled.
+ */
+export const getMathInputBoxStyle = (
+  state: BoxState,
+  colors: MathInputColors,
+): ViewStyle => {
+  const metrics = state.inline ? INLINE : SIZES[state.size];
+  let style: ViewStyle = {
+    ...metrics,
+    backgroundColor: colors.background,
+  };
+  if (state.inline) {
+    style = { ...style, alignSelf: 'flex-start', minWidth: 40 };
+  }
+  switch (state.variant) {
+    case 'outlined':
+      style = { ...style, borderWidth: 1.5, borderColor: colors.border };
+      break;
+    case 'filled':
+      style = {
+        ...style,
+        borderBottomWidth: 2,
+        borderColor: colors.strongBorder,
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
+        backgroundColor: colors.filledBackground,
+      };
+      break;
+    case 'underlined':
+      style = {
+        ...style,
+        paddingHorizontal: 2,
+        borderBottomWidth: 1.5,
+        borderColor: colors.strongBorder,
+        borderRadius: 0,
+        backgroundColor: 'transparent',
+      };
+      break;
+  }
+  if (state.focused) {
+    style = { ...style, borderColor: colors.accent };
+    if (state.variant === 'outlined') {
+      style = { ...style, boxShadow: `0 0 0 4px ${colors.focusGlow}` };
+    }
+  }
+  if (state.invalid) {
+    style = { ...style, borderColor: colors.invalid };
+  }
+  if (state.readOnly) {
+    style = {
+      ...style,
+      borderColor: 'transparent',
+      backgroundColor: colors.mutedBackground,
+    };
+  }
+  if (state.disabled) {
+    style = {
+      ...style,
+      borderColor: colors.disabledBorder,
+      backgroundColor: colors.mutedBackground,
+    };
+  }
+  return style;
+};
+
+/**
+ * A `MathEditor` drawn as a form input: a box with a placeholder, a focus
+ * ring, sizes, variants, and disabled, read-only and invalid states, like the
+ * web `MathInput`. A press on the box outside the math focuses the editor,
+ * with the cursor at the nearer end of the math. Pass a `ref` to get the
+ * editor's `MathEditorHandle`.
+ *
+ * It reads the font from `FontDataContext`, as `MathEditor` does, and picks
+ * its colors from the system's light or dark color scheme
+ * (`MATH_INPUT_COLORS`).
+ */
+export const MathInput = React.forwardRef<MathEditorHandle, MathInputProps>(
+  (props, ref) => {
+    const {
+      row,
+      placeholder,
+      size = 'medium',
+      variant = 'outlined',
+      inline = false,
+      disabled = false,
+      readOnly = false,
+      invalid = false,
+      unstyled = false,
+      fontSize,
+      suffix,
+      styles: partStyles = {},
+      testID,
+    } = props;
+
+    const colors =
+      useColorScheme() === 'dark'
+        ? MATH_INPUT_COLORS.dark
+        : MATH_INPUT_COLORS.light;
+
+    const initial = React.useMemo(() => row ?? Editor.builders.row([]), [row]);
+    // The latest row, to know whether to show the placeholder. A new `row`
+    // replaces it, as it replaces the editor's math.
+    const [current, setCurrent] = React.useState(initial);
+    const [shown, setShown] = React.useState(initial);
+    if (shown !== initial) {
+      setShown(initial);
+      setCurrent(initial);
+    }
+    const [focused, setFocused] = React.useState(false);
+
+    // The editor's handle, for presses on the box, which is also the
+    // input's ref.
+    const editor = React.useRef<MathEditorHandle | null>(null);
+    const setEditor = React.useCallback(
+      (handle: MathEditorHandle | null): void => {
+        editor.current = handle;
+        if (typeof ref === 'function') {
+          ref(handle);
+        } else if (ref) {
+          ref.current = handle;
+        }
+      },
+      [ref],
+    );
+
+    // Where the math starts in the box, to tell a press on the box's left
+    // padding from one past the math.
+    const mathX = React.useRef(0);
+    const handleMathLayout = (e: LayoutChangeEvent): void => {
+      mathX.current = e.nativeEvent.layout.x;
+    };
+
+    // A press on the box outside the math focuses the editor, with the
+    // cursor at the end of the math nearer the press, as a mouse down on
+    // the web MathInput's box does. A press on the editor itself goes to
+    // the editor. Only a press on the box's own padding, left of the math,
+    // goes to the start: a press on the suffix, which is a child of the box,
+    // has a locationX in the suffix, so it's left out.
+    const handleBoxPress = (e: GestureResponderEvent): void => {
+      const handle = editor.current;
+      if (!handle || disabled) {
+        return;
+      }
+      const onBox = e.target === e.currentTarget;
+      const before = onBox && e.nativeEvent.locationX < mathX.current;
+      handle.run(before ? 'moveToStart' : 'moveToEnd');
+      handle.focus();
+    };
+
+    const empty = current.children.length === 0;
+    const showPlaceholder =
+      empty &&
+      placeholder !== undefined &&
+      placeholder !== null &&
+      placeholder !== false;
+    const hasSuffix =
+      suffix !== undefined && suffix !== null && suffix !== false;
+
+    const boxStyle = unstyled
+      ? undefined
+      : getMathInputBoxStyle(
+          { size, variant, inline, focused, invalid, readOnly, disabled },
+          colors,
+        );
+
+    return (
+      <Pressable
+        onPress={handleBoxPress}
+        disabled={disabled}
+        // The editor inside is what screen readers see.
+        accessible={false}
+        style={[styles.root, boxStyle, partStyles.root, props.style]}
+        testID={testID}
+      >
+        <View
+          style={[styles.math, partStyles.math]}
+          onLayout={handleMathLayout}
+          testID={testID ? `${testID}-math` : undefined}
+        >
+          <MathEditor
+            ref={setEditor}
+            row={initial}
+            readonly={readOnly}
+            disabled={disabled}
+            inline={inline}
+            emptyRowPlaceholders={props.emptyRowPlaceholders}
+            fontSize={
+              fontSize ?? (inline ? INLINE_FONT_SIZE : FONT_SIZES[size])
+            }
+            color={props.color ?? (disabled ? colors.muted : colors.text)}
+            showSoftInputOnFocus={props.showSoftInputOnFocus}
+            onChange={(state) => {
+              setCurrent(state.row);
+              props.onChange?.(state);
+            }}
+            onSubmit={props.onSubmit}
+            onFocus={() => {
+              setFocused(true);
+              props.onFocus?.();
+            }}
+            onBlur={() => {
+              setFocused(false);
+              props.onBlur?.();
+            }}
+            aria-label={props['aria-label']}
+            accessibilityHint={
+              props.accessibilityHint ??
+              (typeof placeholder === 'string' ? placeholder : undefined)
+            }
+            testID={testID ? `${testID}-editor` : undefined}
+          />
+          {showPlaceholder && (
+            <View
+              style={unstyled ? undefined : styles.placeholderBox}
+              pointerEvents="none"
+              aria-hidden={true}
+              importantForAccessibility="no-hide-descendants"
+              testID={testID ? `${testID}-placeholder` : undefined}
+            >
+              {typeof placeholder === 'string' ? (
+                <Text
+                  style={[
+                    unstyled ? undefined : { color: colors.muted },
+                    unstyled ? undefined : styles.placeholderText,
+                    partStyles.placeholder,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {placeholder}
+                </Text>
+              ) : (
+                placeholder
+              )}
+            </View>
+          )}
+        </View>
+        {hasSuffix && (
+          <View
+            style={[unstyled ? undefined : styles.suffix, partStyles.suffix]}
+            testID={testID ? `${testID}-suffix` : undefined}
+          >
+            {suffix}
+          </View>
+        )}
+      </Pressable>
+    );
+  },
+);
+
+MathInput.displayName = 'MathInput';
+
+const styles = StyleSheet.create({
+  // Laid out like the web MathInput's box, with or without `unstyled`: the
+  // math, then the suffix at the far end.
+  root: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    maxWidth: '100%',
+  },
+  // Lets the editor shrink and scroll inside a box of fixed width.
+  math: {
+    flexShrink: 1,
+    minWidth: 0,
+    justifyContent: 'center',
+  },
+  // The placeholder sits over the empty editor, where the cursor is.
+  placeholderBox: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+  },
+  placeholderText: {
+    fontSize: 16,
+  },
+  suffix: {
+    marginLeft: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+});

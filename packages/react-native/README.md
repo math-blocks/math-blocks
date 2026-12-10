@@ -6,10 +6,9 @@ on iOS and Android, including in Expo Go, and on the web with
 react-native-web.
 
 **This package is being built.** It exports `MathRenderer`, `MathEditor`,
-`drawScene` and `loadMathFont` so far. The plan is in the
-[React Native milestone](https://github.com/math-blocks/math-blocks/milestone/21):
-`MathInput` comes next, sharing the typesetter, editor and
-fonts with `@math-blocks/react`.
+`MathInput`, `drawScene` and `loadMathFont` so far, sharing the typesetter,
+editor and fonts with `@math-blocks/react`. The plan is in the
+[React Native milestone](https://github.com/math-blocks/math-blocks/milestone/21).
 
 ## Requirements
 
@@ -180,6 +179,52 @@ Touches on the math work like this:
 
 When the editor is given a `testID`, the view the math is drawn in has the
 `testID` with `-math` added, and the `ScrollView` around it `-scroll`.
+
+## MathInput
+
+`MathInput` is a `MathEditor` in a box that looks like a text field, for
+answers in a form. It takes the same props as the web `MathInput`:
+
+```tsx
+import { MathInput } from '@math-blocks/react-native';
+
+<MathInput
+  placeholder="Your answer"
+  size="large"
+  variant="filled"
+  invalid={wrong}
+  suffix={<Text>cm</Text>}
+  onChange={(state) => setAnswer(state.row)}
+  onSubmit={(state) => check(state.row)}
+/>;
+```
+
+- `size` is `small`, `medium` (the default) or `large`, and sets the padding,
+  the minimum height and the math's font size. `fontSize` overrides the font
+  size.
+- `variant` is `outlined` (the default), `filled` or `underlined`.
+- `inline` makes a small box that sits in a line of text, in a row of views.
+- `disabled`, `readOnly` and `invalid` change the look. A disabled input
+  can't be focused or edited, and draws the math muted. A read-only one can
+  be focused and selected but not changed.
+- `placeholder` shows while the math is empty. A string is drawn as text and
+  is also the screen reader hint, unless you pass `accessibilityHint`. Any
+  other node is drawn as it is.
+- `suffix` is drawn at the box's right end, for units or a status.
+
+Pressing the box outside the math focuses the editor, with the cursor at
+whichever end of the math is nearer. Its `ref` is the editor's
+`MathEditorHandle`.
+
+The look is a `StyleSheet` with the web input's sizes and colors, light or
+dark from `useColorScheme()`. The colors are in `MATH_INPUT_COLORS`. To change
+it, pass `style` for the box or `styles` for its parts (`root`, `math`,
+`placeholder` and `suffix`), which go after the built-in styles. `unstyled`
+leaves out the built-in look, so that `style` and `styles` are all there is.
+
+When the input is given a `testID`, the editor gets it with `-editor` added,
+the view around the math `-math`, the placeholder `-placeholder` and the
+suffix's view `-suffix`.
 
 ## drawScene
 

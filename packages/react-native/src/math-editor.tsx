@@ -70,6 +70,12 @@ export type MathEditorProps = {
   readonly row: Editor.types.CharRow;
   /** Whether the math can't be changed. Defaults to false. */
   readonly readonly?: boolean;
+  /**
+   * Whether the editor is turned off: the math can't be changed, focused or
+   * selected, and screen readers say it's dimmed. Defaults to false. Draw it
+   * muted with `color`.
+   */
+  readonly disabled?: boolean;
   /** Typesets the math in text style, to sit in a line of text. */
   readonly inline?: boolean;
   /** The font size, in pixels. Defaults to 64. */
@@ -415,6 +421,8 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
         aria-valuetext={label !== undefined ? tex : undefined}
         accessibilityHint={props.accessibilityHint}
         aria-readonly={props.readonly || undefined}
+        aria-disabled={props.disabled || undefined}
+        disabled={props.disabled}
         style={props.style}
         testID={props.testID}
       >
@@ -438,7 +446,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
             setActive(false);
             propsRef.current.onBlur?.();
           }}
-          editable={!props.readonly}
+          editable={!props.readonly && !props.disabled}
           showSoftInputOnFocus={props.showSoftInputOnFocus}
           // react-native-web ignores showSoftInputOnFocus. Browsers keep the
           // soft keyboard down for an input whose inputmode is none.
@@ -472,7 +480,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           <View
             ref={canvasViewRef}
             style={size}
-            {...touchHandlers}
+            {...(props.disabled ? undefined : touchHandlers)}
             testID={props.testID ? `${props.testID}-math` : undefined}
           >
             {/* Skia's web Canvas puts its style straight on a <div>, so it must
