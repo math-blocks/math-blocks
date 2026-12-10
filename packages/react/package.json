@@ -42,6 +42,7 @@
         "react": "^18.0.0"
     },
     "devDependencies": {
-        "@math-blocks/fonts": "workspace:^"
+        "@math-blocks/fonts": "workspace:^",
+        "react-dom": "^18.0.0"
     }
 }

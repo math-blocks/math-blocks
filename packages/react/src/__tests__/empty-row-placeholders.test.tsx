@@ -13,6 +13,7 @@ import { Blob } from 'node:buffer';
 
 import * as Editor from '@math-blocks/editor';
 import { getFontData, parse } from '@math-blocks/opentype';
+import { SceneGraph } from '@math-blocks/typesetter';
 import type { FontData } from '@math-blocks/opentype';
 
 import MathEditor from '../math-editor';
@@ -199,5 +200,44 @@ describe('MathRenderer', () => {
     };
     expect(mathml('dashed')).not.toBe('');
     expect(mathml('dashed')).toBe(mathml('none'));
+  });
+});
+
+describe('default placeholder colors', () => {
+  // The custom properties that hold each color in scene-renderer.module.css.
+  const PROPERTIES: Record<keyof SceneGraph.PlaceholderColors, string> = {
+    borderColor: '--_math-placeholder-border-color',
+    activeBorderColor: '--_math-placeholder-active-border-color',
+    activeBackground: '--_math-placeholder-active-background',
+    solidBackground: '--_math-placeholder-solid-background',
+  };
+
+  // The values each rule in the stylesheet gives the custom properties, in
+  // the order the rules are written.
+  const rules = (): Record<string, string>[] => {
+    const css = fs.readFileSync(
+      path.join(__dirname, '../scene-renderer.module.css'),
+      'utf8',
+    );
+    return [...css.matchAll(/\{([^{}]*)\}/g)].map(([, body]) =>
+      Object.fromEntries(
+        [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(
+          ([, name, value]) => [name, value.trim()],
+        ),
+      ),
+    );
+  };
+
+  const colorsIn = (rule: Record<string, string>): Record<string, string> =>
+    Object.fromEntries(
+      Object.entries(PROPERTIES).map(([key, name]) => [key, rule[name]]),
+    );
+
+  test("the stylesheet's colors are the typesetter's PLACEHOLDER_COLORS", () => {
+    // The light rule, then the dark color scheme's rule, then the dark theme's.
+    const [light, darkScheme, darkTheme] = rules();
+    expect(colorsIn(light)).toEqual(SceneGraph.PLACEHOLDER_COLORS.light);
+    expect(colorsIn(darkScheme)).toEqual(SceneGraph.PLACEHOLDER_COLORS.dark);
+    expect(colorsIn(darkTheme)).toEqual(SceneGraph.PLACEHOLDER_COLORS.dark);
   });
 });

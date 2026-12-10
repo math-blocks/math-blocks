@@ -122,6 +122,32 @@ describe('rule', () => {
     expect(step.substeps).toEqual([substep]);
   });
 
+  test('inlineSingleSubstep uses a lone substep as the step', () => {
+    const substepOf = (input: string) =>
+      [...removePowOne.apply(parse(input), rootContext())][0];
+    const r = rule({
+      id: 'inline',
+      purpose: 'simplify',
+      kind: StepKind.SimplifyExpression,
+      match: pow(bind('base'), bind('exp')),
+      replace: ({ base }, { node }) => {
+        const substep = substepOf('x^1');
+        return {
+          after: base,
+          substeps: print(node) === 'x^{1}' ? [substep] : [substep, substep],
+        };
+      },
+      inlineSingleSubstep: true,
+    });
+    const [single] = stepsOf(r, 'x^1');
+    expect(single.kind).toEqual(StepKind.DropPowerOfOne);
+    expect(single.substeps).toEqual([]);
+    // With more than one substep, the rule's own step wraps them.
+    const [wrapped] = stepsOf(r, 'y^1');
+    expect(wrapped.kind).toEqual(StepKind.SimplifyExpression);
+    expect(wrapped.substeps).toHaveLength(2);
+  });
+
   test('records the node types its pattern matches', () => {
     expect(removePowOne.matches).toEqual([Semantic.NodeType.Power]);
     expect(

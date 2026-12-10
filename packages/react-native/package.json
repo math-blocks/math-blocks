@@ -1,0 +1,44 @@
+{
+    "name": "@math-blocks/react-native",
+    "version": "0.0.0",
+    "description": "React Native components for rendering and editing math, drawn with React Native Skia",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/math-blocks/math-blocks.git",
+        "directory": "packages/react-native"
+    },
+    "bugs": "https://github.com/math-blocks/math-blocks/issues",
+    "homepage": "https://github.com/math-blocks/math-blocks/tree/main/packages/react-native#readme",
+    "type": "module",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "dist"
+    ],
+    "publishConfig": {
+        "access": "public"
+    },
+    "peerDependencies": {
+        "@shopify/react-native-skia": ">=2.14.0",
+        "react": "^19.0.0",
+        "react-native": ">=0.88.0"
+    },
+    "devDependencies": {
+        "@shopify/react-native-skia": "2.14.0",
+        "@testing-library/dom": "^10.4.0",
+        "@testing-library/react": "^16.1.0",
+        "@types/react": "~19.2.0",
+        "@types/react-dom": "~19.2.0",
+        "react": "19.3.0",
+        "react-dom": "19.3.0",
+        "react-native": "0.88.2",
+        "react-native-web": "~0.21.4"
+    }
+}

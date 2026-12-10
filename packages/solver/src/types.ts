@@ -38,10 +38,14 @@ export enum StepKind {
   ComputeNewCoefficients = 'compute-new-coefficients',
   SimplifyTerms = 'simplify-terms',
   DistributeDivision = 'distribute-division',
+  DivideEachTerm = 'divide-each-term',
+  DividingTwoNegativesIsPositive = 'dividing-two-negatives-is-positive',
+  DividingPositiveByNegativeIsNegative = 'dividing-positive-by-negative-is-negative',
   NegationIsMultiplyingByNegativeOne = 'negation-is-multiplying-by-negative-one',
   MultiplyEachTerm = 'multiply-each-term',
   Distribute = 'distribute',
   DropAddingZero = 'drop-adding-zero',
+  DropMultiplyingByOne = 'drop-multiplying-by-one',
   DropPowerOfOne = 'drop-power-of-one',
   DropParentheses = 'drop-parentheses',
   EvaluateMultiplication = 'evaluate-multiplication',
@@ -270,10 +274,14 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.ComputeNewCoefficients, TNode>
   | StepType<StepKind.SimplifyTerms, TNode>
   | StepType<StepKind.DistributeDivision, TNode>
+  | StepType<StepKind.DivideEachTerm, TNode>
+  | StepType<StepKind.DividingTwoNegativesIsPositive, TNode>
+  | StepType<StepKind.DividingPositiveByNegativeIsNegative, TNode>
   | StepType<StepKind.NegationIsMultiplyingByNegativeOne, TNode>
   | StepType<StepKind.MultiplyEachTerm, TNode>
   | StepType<StepKind.Distribute, TNode>
   | StepType<StepKind.DropAddingZero, TNode> // additive identity
+  | StepType<StepKind.DropMultiplyingByOne, TNode> // multiplicative identity
   | StepType<StepKind.DropPowerOfOne, TNode>
   | StepType<StepKind.DropParentheses, TNode>
   | StepType<StepKind.EvaluateMultiplication, TNode>

@@ -75,6 +75,13 @@ export type RuleSpec<
   readonly replace:
     | Pattern<T>
     | ((bindings: B, info: MatchInfo) => Node | Replacement | undefined);
+  /**
+   * When `replace` gives the step exactly one substep, use that substep as
+   * the step, so that a step that does only one thing shows that thing's
+   * kind. The substep must go from the matched node to `after`. Off by
+   * default.
+   */
+  readonly inlineSingleSubstep?: boolean;
 };
 
 // The names a template uses that `match` doesn't bind, or binds to
@@ -151,7 +158,7 @@ export const rule = <
 >(
   spec: RuleSpec<K, B, T> & TemplateCheck<B, T>,
 ): PatternRule => {
-  const { id, purpose, kind, condition, replace } = spec;
+  const { id, purpose, kind, condition, replace, inlineSingleSubstep } = spec;
   const pattern = spec.match;
   // The step for one match, or `undefined` if the condition turns it down or
   // `replace` finds it can't be rewritten after all.
@@ -166,6 +173,10 @@ export const rule = <
     );
     if (!replacement) {
       return undefined;
+    }
+    if (inlineSingleSubstep && replacement.substeps.length === 1) {
+      const [only] = replacement.substeps;
+      return replacement.links ? { ...only, links: replacement.links } : only;
     }
     // TypeScript can't check this assignment because the `Step` union has
     // too many members to match `kind` against. It's safe for the same

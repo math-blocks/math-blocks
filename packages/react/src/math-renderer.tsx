@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
-import { macros } from '@math-blocks/tex';
+import { operators } from '@math-blocks/tex';
 
 import { useFontData } from './font-data-context';
 import { useFontSettings } from './font-settings';
@@ -13,8 +13,6 @@ import type { EmptyRowPlaceholders } from './scene-renderer';
 import { HiddenMathml } from './editor-mathml';
 import { useRendererSelection } from './use-renderer-selection';
 import { useNativeSelection, useSelectionColor } from './native-selection';
-
-const operators = Object.keys(macros).filter((key) => key === macros[key]);
 
 type Props = {
   readonly row: Editor.types.CharRow;

@@ -1158,3 +1158,5 @@ export const findIntersections = (
 
   return result;
 };
+
+export * from './scene-drawing';

@@ -150,6 +150,12 @@ export const describeStep = (
       return 'Simplify the terms';
     case Solver.StepKind.DistributeDivision:
       return 'Split the fraction over each term';
+    case Solver.StepKind.DivideEachTerm:
+      return 'Divide each term';
+    case Solver.StepKind.DividingTwoNegativesIsPositive:
+      return 'A negative divided by a negative is positive';
+    case Solver.StepKind.DividingPositiveByNegativeIsNegative:
+      return 'A positive divided by a negative is negative';
     case Solver.StepKind.NegationIsMultiplyingByNegativeOne:
       return 'Write negation as multiplying by −1';
     case Solver.StepKind.MultiplyEachTerm:
@@ -158,6 +164,8 @@ export const describeStep = (
       return 'Distribute';
     case Solver.StepKind.DropAddingZero:
       return 'Drop adding zero';
+    case Solver.StepKind.DropMultiplyingByOne:
+      return 'Drop multiplying by one';
     case Solver.StepKind.DropPowerOfOne:
       return 'Drop the power of one';
     case Solver.StepKind.DropParentheses:

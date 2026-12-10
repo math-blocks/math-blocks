@@ -1,6 +1,7 @@
 import data from './fonts.json';
 import { isFontFolder, toMathFont } from './font-list';
 import type { FontFolder, MathFont } from './font-list';
+import { subsetFile } from './subset-file';
 
 export { FONT_FOLDERS, isFontFolder } from './font-list';
 export type { FontFolder, FontLicense, MathFont } from './font-list';
@@ -34,5 +35,5 @@ export const subsetPath = (folder: FontFolder, group: string): string => {
   if (!isFontFolder(folder)) {
     throw new Error(`Unknown font folder: "${String(folder)}"`);
   }
-  return `subsets/${folder}/${group}.woff`;
+  return subsetFile(folder, group);
 };

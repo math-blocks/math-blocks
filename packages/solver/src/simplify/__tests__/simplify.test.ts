@@ -210,7 +210,7 @@ describe('simplify', () => {
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
         StepKind.CollectLikeTerms,
         StepKind.MultiplyFractions,
-        StepKind.SimplifyMultiplication,
+        StepKind.DropMultiplyingByOne,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{x}{6}"`);
     });
@@ -225,7 +225,7 @@ describe('simplify', () => {
         StepKind.ReduceFraction,
         StepKind.CollectLikeTerms,
         StepKind.MultiplyFractions,
-        StepKind.SimplifyMultiplication,
+        StepKind.DropMultiplyingByOne,
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"\\frac{x}{6}"`);
     });
@@ -240,7 +240,7 @@ describe('simplify', () => {
         StepKind.ReduceFraction,
         StepKind.CollectLikeTerms,
         StepKind.MultiplyFractions,
-        StepKind.SimplifyMultiplication,
+        StepKind.DropMultiplyingByOne,
       ]);
       expect(print(result.after)).toMatchInlineSnapshot(`"-\\frac{x}{6}"`);
 
@@ -283,7 +283,7 @@ describe('simplify', () => {
 
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
-        StepKind.SimplifyMultiplication, // Don't elide this step
+        StepKind.DropMultiplyingByOne, // Don't elide this step
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"x"`);
     });
@@ -295,7 +295,7 @@ describe('simplify', () => {
 
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
-        StepKind.SimplifyMultiplication, // Don't elide this step
+        StepKind.DropMultiplyingByOne, // Don't elide this step
       ]);
       expect(print(step.after)).toMatchInlineSnapshot(`"-x"`);
     });
@@ -346,7 +346,7 @@ describe('simplify', () => {
 
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
-        StepKind.SimplifyMultiplication,
+        StepKind.DropMultiplyingByOne,
         StepKind.EvaluateAddition,
       ]);
 
@@ -598,7 +598,7 @@ describe('simplify', () => {
 
       expect(step.kind).toEqual(StepKind.SimplifyExpression);
       expect(step.substeps.map((substep) => substep.kind)).toEqual([
-        StepKind.SimplifyMultiplication,
+        StepKind.DropMultiplyingByOne,
         StepKind.SimplifyMultiplication,
         StepKind.CollectLikeTerms,
       ]);
