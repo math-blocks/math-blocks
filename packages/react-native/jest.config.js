@@ -19,6 +19,12 @@ export default {
   // Skia's environment loads CanvasKit, which its mock draws with.
   testEnvironment: '@shopify/react-native-skia/jestEnv.js',
   setupFiles: ['@shopify/react-native-skia/jestSetup.js'],
+  // Babel, with React Native's preset, rather than a faster transpiler such
+  // as SWC or esbuild: React Native ships its source as Flow, which only
+  // Babel can strip, and the preset runs React Native's own plugins, such as
+  // the codegen for native components. Our TypeScript could use SWC, but
+  // that saved under a second on a run without Jest's cache, not enough for
+  // a second transformer whose settings would have to match this one's.
   transform: {
     '^.+\\.(js|jsx|ts|tsx|mjs)$': [
       'babel-jest',
