@@ -392,6 +392,26 @@ describe('PNG snapshots', () => {
       showActivePlaceholder: true,
     });
 
+  // A continued fraction tall enough that STIX builds its parentheses from
+  // parts: a top, a bottom and an extender between them.
+  const continuedFraction = (depth: number): Editor.types.CharNode[] =>
+    depth === 0
+      ? [char('x')]
+      : [
+          Editor.builders.frac(
+            [char('1')],
+            [char('1'), char('+'), ...continuedFraction(depth - 1)],
+          ),
+        ];
+  const assembled = (pending: boolean): Editor.types.CharRow =>
+    row([
+      Editor.builders.delimited(
+        continuedFraction(4),
+        char('('),
+        char(')', pending),
+      ),
+    ]);
+
   const cases: Record<string, Case> = {
     'glyphs-fraction-radical': async () => ({
       scene: small(Tex.parse('\\frac{a+b}{\\sqrt{c}}+x^2')),
@@ -407,6 +427,18 @@ describe('PNG snapshots', () => {
         ]),
         { renderMode: Typesetter.RenderMode.Dynamic },
       ),
+    }),
+    'assembled-delimiters': async () => ({
+      scene: small(assembled(false)),
+    }),
+    // The parts overlap, so the right parenthesis is only even if it's dimmed
+    // as a whole.
+    'pending-assembled-delimiter': async () => ({
+      scene: small(assembled(true)),
+    }),
+    // Parentheses this size blend two of STIX's size variants.
+    'interpolated-delimiters': async () => ({
+      scene: small(Tex.parse('\\left(\\frac{a}{b}\\right)')),
     }),
     'placeholder-glyphs': async () => ({
       scene: small(row([char('\u03B8'), char('+'), char('\u03C0', true)]), {
