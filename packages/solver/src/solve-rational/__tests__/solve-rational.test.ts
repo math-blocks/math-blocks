@@ -149,7 +149,13 @@ describe('solveRational', () => {
     '\\frac{1}{0.5x} = 1',
     // A power of the variable that isn't a whole number.
     '\\frac{1}{x^{y}} = 1',
-  ])("returns nothing for a denominator it can't split: %s", (input) => {
+    // `evalNode` can't evaluate the roots `±\\sqrt{7}`, so they can't be
+    // compared with the restrictions.
+    '\\frac{1}{x^2-7} = 1',
+    '\\frac{x^2}{x+1} = \\frac{7}{x+1}',
+    // `x^2 + 4` is never zero, but the quadratic solver doesn't say so.
+    '\\frac{1}{x^2+4} = 1',
+  ])('returns nothing for %s', (input) => {
     expect(solveRational(parse(input) as types.Eq, x)).toBeUndefined();
   });
 });

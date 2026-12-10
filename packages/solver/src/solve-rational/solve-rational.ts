@@ -417,9 +417,6 @@ export function solveRational(
   };
 
   // 3. Solve what's left.
-  if (hasVariableDenominator(clearedEq, ident)) {
-    return;
-  }
   const solveStep = solveCleared(clearedEq, ident);
   if (!solveStep) {
     return;
