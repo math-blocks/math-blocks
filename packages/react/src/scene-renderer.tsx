@@ -8,6 +8,7 @@ import {
   FontNamer,
   GlyphRegistryContext,
   sanitizeFamily,
+  svgIdPrefix,
   useIsClient,
   useIsomorphicLayoutEffect,
 } from './glyph-defs';
@@ -465,9 +466,7 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
   const { x: padding, y: yAdjust } = SceneGraph.getSceneOffset(scene);
   const viewBox = `-${padding} 0 ${width} ${height}`;
 
-  // useId() returns IDs like ':r0:'. Colons are valid in XML IDs but awkward
-  // in URL fragments and CSS selectors, so they're dropped.
-  const ownPrefix = `mb${React.useId().replace(/:/g, '')}`;
+  const ownPrefix = svgIdPrefix(React.useId());
 
   // Under a GlyphDefsProvider, on the client, the definitions go in the
   // provider's hidden <svg>. Otherwise, including on the server, this SVG

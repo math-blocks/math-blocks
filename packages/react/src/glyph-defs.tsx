@@ -191,13 +191,21 @@ type ProviderProps = {
  * The hidden <svg> and the renderers must be in the same document tree: IDs
  * don't resolve across a shadow root.
  */
+/**
+ * A prefix for SVG element IDs, made from a `React.useId()` ID. React's IDs
+ * have characters that are awkward in URL fragments and CSS selectors, and
+ * that differ between versions: ':r0:' in React 18, '«r0»' in 19.1 and
+ * '_r_0_' in 19.2. Only the letters and digits are kept, so every version
+ * gives the same IDs, such as 'mbr0'.
+ */
+export const svgIdPrefix = (reactId: string): string =>
+  `mb${reactId.replace(/[^A-Za-z0-9]/g, '')}`;
+
 export const GlyphDefsProvider = ({
   children,
 }: ProviderProps): React.ReactElement => {
   const id = React.useId();
-  const [registry] = React.useState(
-    () => new GlyphRegistry(`mb${id.replace(/:/g, '')}`),
-  );
+  const [registry] = React.useState(() => new GlyphRegistry(svgIdPrefix(id)));
   return (
     <GlyphRegistryContext.Provider value={registry}>
       {children}
