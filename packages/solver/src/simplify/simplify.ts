@@ -146,8 +146,8 @@ export const getSimplifyStrategy = (): Strategy => {
 
 let keepFractionsStrategy: Strategy | undefined;
 /**
- * `simplifyKeepingFractions()` as a strategy: `getSimplifyStrategy()` without
- * `distribute-div`.
+ * `simplifyKeepingFractions()` as a strategy: `getSimplifyStrategy()` with
+ * `distribute-div` only splitting fractions whose denominator is a number.
  *
  * @returns The strategy.
  */
@@ -155,7 +155,18 @@ const getKeepFractionsStrategy = (): Strategy => {
   keepFractionsStrategy ??= simplifyStrategy(
     simplifyPhases().map((phase) => ({
       ...phase,
-      rules: phase.rules.filter((rule) => rule.id !== 'distribute-div'),
+      rules: phase.rules.map((rule): SimplifyRule =>
+        rule.id === 'distribute-div'
+          ? {
+              ...rule,
+              apply: (node, context) =>
+                node.type === Semantic.NodeType.Div &&
+                Semantic.util.isNumber(node.args[1])
+                  ? rule.apply(node, context)
+                  : [],
+            }
+          : rule,
+      ),
     })),
     [],
     Number.MAX_SAFE_INTEGER,
@@ -208,8 +219,9 @@ export function simplify(node: Semantic.types.Node): DraftStep | void {
 }
 
 /**
- * Simplifies `node` like `simplify`, but never splits a fraction whose
- * numerator is a sum into a fraction for each term. So the quotient rule's
+ * Simplifies `node` like `simplify`, but only splits a fraction whose
+ * numerator is a sum into a fraction for each term when its denominator is a
+ * number, as in `\frac{2x + 4}{2} -> x + 2`. So the quotient rule's
  * `\frac{2x(x - 1) - x^2}{(x - 1)^2}` becomes `\frac{x^2 - 2x}{(x - 1)^2}`,
  * not `\frac{x^2}{(x - 1)^2} - \frac{2x}{(x - 1)^2}`.
  *

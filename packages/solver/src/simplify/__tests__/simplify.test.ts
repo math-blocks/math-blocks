@@ -750,7 +750,7 @@ describe('simplify', () => {
       expect(_simplify(parse('(x + 1)^3'))).toBeUndefined();
     });
 
-    test('simplifyKeepingFractions keeps a fraction whole', () => {
+    test('simplifyKeepingFractions keeps a fraction over a variable whole', () => {
       const node = parse('\\frac{2x+4}{x-1}');
       expect(print(simplify(node).after)).toMatchInlineSnapshot(
         `"\\frac{2x}{x-1}+\\frac{4}{x-1}"`,
@@ -759,6 +759,9 @@ describe('simplify', () => {
       expect(
         print(simplifyKeepingFractions(parse('\\frac{x + x + 4}{x-1}'))!.after),
       ).toMatchInlineSnapshot(`"\\frac{2x+4}{x-1}"`);
+      expect(
+        print(simplifyKeepingFractions(parse('\\frac{2x+4}{2}'))!.after),
+      ).toMatchInlineSnapshot(`"x+2"`);
     });
 
     test('(x + 1)^2 inside a fraction is left alone', () => {

@@ -247,7 +247,7 @@ export const differentiateRelation = (
     result = applyStep(result, draft);
   }
 
-  // Like `differentiate`, keep each fraction whole.
+  // Like `differentiate`, keep fractions over a variable whole.
   const simplified = simplifyKeepingFractions(result);
   if (simplified) {
     substeps.push(simplified);

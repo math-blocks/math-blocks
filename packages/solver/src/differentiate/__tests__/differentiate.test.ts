@@ -231,6 +231,13 @@ describe('differentiate', () => {
       `);
     });
 
+    test('a number in the denominator still splits the fraction', () => {
+      const node = parse('\\frac{x^3+3x^2}{3}');
+      const result = differentiate(node)!;
+
+      expect(print(result.after)).toMatchInlineSnapshot(`"x^{2}+2x"`);
+    });
+
     test('a quotient in a sum', () => {
       const node = parse('x^2 + \\frac{x^2}{x-1}');
       const result = differentiate(node)!;

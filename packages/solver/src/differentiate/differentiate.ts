@@ -119,7 +119,8 @@ export function differentiate(
 
   let sol = substeps[substeps.length - 1].after;
   // Splitting a fraction over its numerator's terms would leave the quotient
-  // rule's answer as several fractions over the same denominator.
+  // rule's answer as several fractions over the same denominator. A number
+  // in the denominator still splits, so `\frac{3x^2 + 6x}{3}` is `x^2 + 2x`.
   const step = simplifyKeepingFractions(sol);
   if (step) {
     substeps.push(step);
