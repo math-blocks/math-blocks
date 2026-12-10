@@ -45,6 +45,7 @@ export enum StepKind {
   MultiplyEachTerm = 'multiply-each-term',
   Distribute = 'distribute',
   DropAddingZero = 'drop-adding-zero',
+  DropMultiplyingByOne = 'drop-multiplying-by-one',
   DropPowerOfOne = 'drop-power-of-one',
   DropParentheses = 'drop-parentheses',
   EvaluateMultiplication = 'evaluate-multiplication',
@@ -279,6 +280,7 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.MultiplyEachTerm, TNode>
   | StepType<StepKind.Distribute, TNode>
   | StepType<StepKind.DropAddingZero, TNode> // additive identity
+  | StepType<StepKind.DropMultiplyingByOne, TNode> // multiplicative identity
   | StepType<StepKind.DropPowerOfOne, TNode>
   | StepType<StepKind.DropParentheses, TNode>
   | StepType<StepKind.EvaluateMultiplication, TNode>

@@ -149,7 +149,7 @@ const stepsOf = (input: string): string[] =>
 describe('phases', () => {
   test('tidy first: `x + 0` and `1x` are tidied before other rules see them', () => {
     expect(stepsOf('0 + 7')).toEqual(['drop-adding-zero: 0+7 -> 7']);
-    expect(stepsOf('1*5')).toEqual(['simplify-multiplication: 1*5 -> 5']);
+    expect(stepsOf('1*5')).toEqual(['drop-multiplying-by-one: 1*5 -> 5']);
   });
 
   test('tidy last: `(3)(3)` is evaluated, not written as a power', () => {
@@ -255,7 +255,7 @@ describe('guards', () => {
       noFractionFactor,
       [
         'multiply-fractions: \\frac{1}{3}xx^{2} -> \\frac{1xx^{2}}{3}',
-        'simplify-multiplication: 1xx^{2} -> xx^{2}',
+        'drop-multiplying-by-one: 1xx^{2} -> xx^{2}',
         'multiply-powers: xx^{2} -> x^{1+2}',
         'evaluate-addition: 1+2 -> 3',
       ],
