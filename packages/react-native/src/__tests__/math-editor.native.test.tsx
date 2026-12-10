@@ -1,6 +1,8 @@
 // MathEditor on iOS and Android, where its behaviour differs from the web's.
-// These tests run in Jest with React Native's preset, so Platform.OS is 'ios'
-// and the events are React Native's own; see jest.config.js. The rest of
+// These tests run in Jest with React Native's preset, so the events are React
+// Native's own; see jest.config.js. Platform.OS is 'ios', the preset's default
+// platform. MathEditor only tells the web apart, so Android takes the same
+// path. The rest of
 // MathEditor's tests run in Vitest with react-native-web, in
 // math-editor.test.tsx.
 import { afterEach, beforeAll, describe, expect, test } from '@jest/globals';
