@@ -75,15 +75,19 @@ beforeAll(async () => {
   stix = await loadStix();
 });
 
+// In this repository, react-common's types use React 18's, from its own
+// project, so its Provider can't take React 19 children. An app that installs
+// the packages has one React, so this is only needed here.
+const FontProvider = FontDataContext.Provider as unknown as React.FC<{
+  readonly value: FontData;
+  readonly children: React.ReactNode;
+}>;
+
 const renderWithFont = (
   element: React.ReactElement,
   fontData: FontData = stix,
 ): ReturnType<typeof render> =>
-  render(
-    <FontDataContext.Provider value={fontData}>
-      {element}
-    </FontDataContext.Provider>,
-  );
+  render(<FontProvider value={fontData}>{element}</FontProvider>);
 
 describe('MathRenderer', () => {
   test('is an image labelled with the TeX of the math', () => {
@@ -172,12 +176,12 @@ describe('MathRenderer', () => {
 
       // Rendering the same math again doesn't report it again.
       rerender(
-        <FontDataContext.Provider value={base}>
+        <FontProvider value={base}>
           <MathRenderer
             row={Tex.parse('\\theta+\\theta')}
             onMissingGlyph={onMissingGlyph}
           />
-        </FontDataContext.Provider>,
+        </FontProvider>,
       );
       expect(onMissingGlyph).toHaveBeenCalledTimes(1);
     });
@@ -203,9 +207,9 @@ describe('MathRenderer', () => {
     const { container, rerender } = renderWithFont(<MathRenderer row={row} />);
     const without = container.querySelectorAll('sk-rect').length;
     rerender(
-      <FontDataContext.Provider value={stix}>
+      <FontProvider value={stix}>
         <MathRenderer row={row} selection={selection} />
-      </FontDataContext.Provider>,
+      </FontProvider>,
     );
     expect(container.querySelectorAll('sk-rect').length).toBeGreaterThan(
       without,

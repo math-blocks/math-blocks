@@ -8,8 +8,11 @@
     "lib": ["esnext", "dom"],
     // Skia and react-common don't have React's types in their own
     // node_modules, so they'd find React 18's at the root. Point every import
-    // of React's types at this package's React 19 types.
+    // of React's types at this package's React 19 types. Setting `paths`
+    // replaces the base config's, so its mapping of @math-blocks/* to each
+    // package's source is repeated here.
     "paths": {
+      "@math-blocks/*": ["../*/src"],
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"],
     },
