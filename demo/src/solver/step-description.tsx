@@ -76,6 +76,17 @@ const evaluateAdditionText = (before: Semantic.types.Node): string => {
   return 'Add the numbers';
 };
 
+// The name of a fact that a 'recall fact' or 'substitute into fact' step
+// uses, to go after "Recall" or "Substitute into".
+const factName = (fact: Solver.Fact): string => {
+  switch (fact.kind) {
+    case Solver.FactKind.ProductRule:
+      return 'the product rule';
+    case Solver.FactKind.QuotientRule:
+      return 'the quotient rule';
+  }
+};
+
 /**
  * The numbered equations a 'substitute' step substitutes between, as
  * `[into, from]`, when both have numbers. Its description then names them,
@@ -317,6 +328,12 @@ export const describeStep = (
       return 'Use the chain rule';
     case Solver.StepKind.SumRule:
       return 'Differentiate each term';
+
+    // facts
+    case Solver.StepKind.RecallFact:
+      return <>Recall {factName(step.fact)}</>;
+    case Solver.StepKind.SubstituteIntoFact:
+      return <>Substitute into {factName(step.fact)}</>;
   }
 };
 

@@ -10,7 +10,7 @@ import { getValueIds, getValues, groupLinks } from './links';
 import { getNodes } from './node-utils';
 import { isGaveUp, type GaveUp } from './rewrite/budget';
 import type { Rule } from './rewrite/types';
-import type { DraftStep, Step } from './types';
+import { StepKind, type DraftStep, type Step } from './types';
 
 export const print = (node: types.Node): string => {
   return texPrint(editorPrint(node), { simpleDelimiters: true });
@@ -43,7 +43,8 @@ export const parseWith = (
  *
  * Steps are applied with `applyStep` rather than read from `step.after`, so a
  * step that only rewrites part of the expression still prints the whole
- * expression, and a step that can't be applied shows up in the snapshot.
+ * expression, and a step that can't be applied shows up in the snapshot.  A
+ * 'recall fact' step doesn't change the expression, so it prints its fact.
  */
 export const printSteps = (
   node: types.Node,
@@ -54,7 +55,9 @@ export const printSteps = (
     print(node),
     ...steps.map((step) => {
       current = applyStep(current, step);
-      return `${print(current)} - ${step.kind}`;
+      const line =
+        step.kind === StepKind.RecallFact ? step.fact.statement : current;
+      return `${print(line)} - ${step.kind}`;
     }),
   ];
 };

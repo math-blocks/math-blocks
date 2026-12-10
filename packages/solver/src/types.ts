@@ -126,6 +126,15 @@ export enum StepKind {
   QuotientRule = 'quotient-rule',
   ChainRule = 'chain-rule',
   SumRule = 'sum-rule',
+
+  // facts
+  // States a fact that the solution uses but that isn't part of the problem,
+  // such as the product rule, in its `fact`. It doesn't change the line, so
+  // its `before` and `after` are the same node.
+  RecallFact = 'recall-fact',
+  // Puts parts of the line into a fact that a 'recall fact' step stated,
+  // e.g. `d/dx(xe^x)` -> `d/dx(x)e^x + x d/dx(e^x)` for the product rule.
+  SubstituteIntoFact = 'substitute-into-fact',
 }
 
 /**
@@ -396,7 +405,49 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.ProductRule, TNode>
   | StepType<StepKind.QuotientRule, TNode>
   | StepType<StepKind.ChainRule, TNode>
-  | StepType<StepKind.SumRule, TNode>;
+  | StepType<StepKind.SumRule, TNode>
+  | StepType<StepKind.RecallFact, TNode, { readonly fact: Fact }>
+  | StepType<
+      StepKind.SubstituteIntoFact,
+      TNode,
+      {
+        readonly fact: Fact;
+        /**
+         * What it puts in for each of the fact's functions, by the
+         * function's name, e.g. `{ f: x, g: e^x }` for `xe^x` and the
+         * product rule.
+         */
+        readonly values: Values;
+      }
+    >;
+
+/**
+ * Which fact a 'recall fact' or 'substitute into fact' step uses (see
+ * `Fact`).
+ *
+ * Stability promise: like `StepKind`, new values may be added in any release,
+ * but existing ones will never be renamed, removed or reused.
+ */
+export enum FactKind {
+  /** `d/dx(f(x)g(x)) = f′(x)g(x) + f(x)g′(x)` */
+  ProductRule = 'product-rule',
+  /** `d/dx(f(x)/g(x)) = (f′(x)g(x) - f(x)g′(x))/g(x)^2` */
+  QuotientRule = 'quotient-rule',
+}
+
+/**
+ * A fact that a solution uses but that isn't part of the problem, such as
+ * the product rule.
+ */
+export type Fact = {
+  readonly kind: FactKind;
+  /**
+   * The fact as an equation, in terms of functions such as `f(x)` and
+   * `g(x)`, e.g. `d/dx(f(x)g(x)) = f′(x)g(x) + f(x)g′(x)`. Its functions'
+   * names are ones the problem doesn't use.
+   */
+  readonly statement: Semantic.types.Eq;
+};
 
 /**
  * Options for a solve: `simplify`, `solveLinear`, `solveQuadratic` or

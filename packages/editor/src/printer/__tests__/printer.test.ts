@@ -921,6 +921,11 @@ describe('print derivatives', () => {
     expect(text(print(b.diff(sum, x, one)))).toBe('frac[d][dx]delimited[x+1]');
   });
 
+  test("the variable's own derivative, as an expression's", () => {
+    // Not dx/dx, which reads as a fraction.
+    expect(text(print(b.diff(x, x, one)))).toBe('frac[d][dx]delimited[x]');
+  });
+
   test('a partial derivative, as a fraction', () => {
     const z = b.identifier('z');
     expect(text(print(b.partialdiff(z, [x], [one])))).toBe('frac[∂z][∂x]');
@@ -948,6 +953,7 @@ describe('print derivatives', () => {
     const nodes = [
       b.diff(y, x, one),
       b.diff(y, x, two),
+      b.diff(x, x, one),
       b.diff(b.add([b.pow(x, two), one]), x, one),
       b.partialdiff(z, [x], [one]),
       b.partialdiff(z, [x, y], [one, one]),

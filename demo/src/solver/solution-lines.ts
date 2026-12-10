@@ -136,6 +136,15 @@ export const colourNodes = (
         },
       });
 
+/**
+ * The line to show for a step: its `after`, or for a 'recall fact' step,
+ * which doesn't change the line, the fact it states, e.g. the product rule.
+ */
+export const shownLine = (view: StepView): Semantic.types.Node =>
+  view.step.kind === Solver.StepKind.RecallFact
+    ? view.step.fact.statement
+    : view.after;
+
 export type Solution = {
   // The problem as it was given.
   readonly given: Semantic.types.Node;
@@ -204,9 +213,13 @@ const buildSteps = (
     current = after;
 
     // Some steps don't change how the line prints, e.g. 'simplify
-    // multiplication' when it only regroups the factors.
+    // multiplication' when it only regroups the factors. A 'recall fact'
+    // step never changes it: it shows its fact instead (see `shownLine`).
     // TODO(#906): drop this once the solver stops making these steps.
-    if (printLine(before) === printLine(after)) {
+    if (
+      step.kind !== Solver.StepKind.RecallFact &&
+      printLine(before) === printLine(after)
+    ) {
       continue;
     }
 

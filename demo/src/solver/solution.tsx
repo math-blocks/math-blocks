@@ -13,7 +13,12 @@ import {
   useNoteActivation,
 } from './active-step';
 import { measureRowAxis } from './line-axis';
-import { colourNodes, focusedStep, printLine } from './solution-lines';
+import {
+  colourNodes,
+  focusedStep,
+  printLine,
+  shownLine,
+} from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
 import { revealState } from './step-by-step';
 import type { Reveal } from './step-by-step';
@@ -318,6 +323,10 @@ const Step = ({
   const recallDimmed = dimmed || state === 'previous';
   const recall = printLine(view.before) !== above;
   const noteActivation = useNoteActivation(view, recall, activeStep);
+  // The next step starts from this step's line, unless this step shows a
+  // fact in its place.
+  const startOf =
+    view.step.kind === Solver.StepKind.RecallFact ? undefined : next;
   const canExpand = view.substeps.length > 0;
   const isExpanded = canExpand && expanded.has(view.num);
   const afterTag = view.tag ?? tag;
@@ -391,21 +400,21 @@ const Step = ({
           tags={[beforeTag]}
         />
         <Line
-          node={view.after}
+          node={shownLine(view)}
           dimmed={dimmed}
           view={view}
           viewRecalls
-          startOf={next}
+          startOf={startOf}
           tags={[afterTag]}
         />
       </div>
     ) : (
       <Line
-        node={view.after}
+        node={shownLine(view)}
         note={note}
         dimmed={dimmed}
         view={view}
-        startOf={next}
+        startOf={startOf}
         tags={[afterTag]}
       />
     );
@@ -485,7 +494,9 @@ const Steps = ({
         <Step
           key={view.num}
           view={view}
-          above={index === 0 ? above : printLine(steps[index - 1].after)}
+          // A step after a 'recall fact' step recalls the line it starts
+          // from, since the fact is the line above it.
+          above={index === 0 ? above : printLine(shownLine(steps[index - 1]))}
           next={steps[index + 1] ?? next}
           depth={depth}
           expanded={expanded}
