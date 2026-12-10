@@ -227,13 +227,16 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
         return;
       }
       handle.apply(action);
-      if (key.length === 1) {
+      if (Platform.OS === 'web') {
+        // Keep the character out of the input, so there's no text change to
+        // skip. Nothing is added to keyedText, which only a text change
+        // clears, so that text pasted later isn't taken for these keys.
+        e.preventDefault();
+      } else if (key.length === 1) {
+        // On iOS and Android a key press can't be cancelled, so its text
+        // change is skipped instead.
         keyedText.current += key;
       }
-      // On the web, keep the character out of the input, so there's no text
-      // change to skip. React Native's events can't be cancelled, and their
-      // text changes are skipped instead.
-      e.preventDefault?.();
     };
 
     const handleChangeText = (text: string): void => {

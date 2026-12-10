@@ -9,6 +9,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { Platform } from 'react-native';
 
 import * as Editor from '@math-blocks/editor';
 import type { FontData } from '@math-blocks/opentype';
@@ -166,23 +167,43 @@ describe('MathEditor', () => {
       expect(input.value).toEqual('');
     });
 
-    // On iOS and Android, a key press can't be cancelled, so its character
-    // also arrives as a text change, which is skipped.
-    test("text a key press already typed isn't typed again", () => {
+    // On the web, key presses keep their characters out of the input, so
+    // text that comes later, such as a paste, is all typed.
+    test('text after key presses is typed in full on the web', () => {
       const { handle, input } = renderEditor();
-      press(input, 'a');
-      changeText(input, 'a');
-      expect(tex(handle.current!.getState())).toEqual('a');
-      press(input, '/');
-      changeText(input, '/');
-      expect(tex(handle.current!.getState())).toEqual('\\frac{a}{}');
+      type(input, 'xy');
+      changeText(input, 'xy');
+      expect(tex(handle.current!.getState())).toEqual('xyxy');
     });
 
-    test('text that arrives with a key press, past its character, is typed', () => {
-      const { handle, input } = renderEditor();
-      press(input, 'a');
-      changeText(input, 'ab');
-      expect(tex(handle.current!.getState())).toEqual('ab');
+    describe('on iOS and Android', () => {
+      // The tests run with react-native-web, whose Platform.OS is 'web'.
+      const os = Platform.OS;
+      beforeEach(() => {
+        (Platform as { OS: string }).OS = 'ios';
+      });
+      afterEach(() => {
+        (Platform as { OS: string }).OS = os;
+      });
+
+      // A key press can't be cancelled, so its character also arrives as a
+      // text change, which is skipped.
+      test("text a key press already typed isn't typed again", () => {
+        const { handle, input } = renderEditor();
+        press(input, 'a');
+        changeText(input, 'a');
+        expect(tex(handle.current!.getState())).toEqual('a');
+        press(input, '/');
+        changeText(input, '/');
+        expect(tex(handle.current!.getState())).toEqual('\\frac{a}{}');
+      });
+
+      test('text that arrives with a key press, past its character, is typed', () => {
+        const { handle, input } = renderEditor();
+        press(input, 'a');
+        changeText(input, 'ab');
+        expect(tex(handle.current!.getState())).toEqual('ab');
+      });
     });
   });
 
