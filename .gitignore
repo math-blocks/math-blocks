@@ -19,3 +19,7 @@ __pycache__/
 
 # The Python environment for the SymPy oracle
 .venv
+
+# What an image snapshot test drew when it failed (see
+# packages/react-native/src/__tests__/image-snapshot.ts).
+*.actual.png
