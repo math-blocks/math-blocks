@@ -237,8 +237,10 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
         // that text pasted later isn't mistaken for these keys and ignored.
         e.preventDefault();
       } else if (key.length === 1) {
-        // A key press can't be cancelled here, so remember its character for
-        // handleChangeText to ignore.
+        // A key press can't be cancelled here, so its character also arrives
+        // in the text change that follows. This only records it: the text
+        // change is ignored in handleChangeText, below, which drops
+        // keyedText from the start of the text it gets.
         keyedText.current += key;
       }
     };
@@ -246,8 +248,9 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     const handleChangeText = (text: string): void => {
       const keyed = keyedText.current;
       keyedText.current = '';
-      // The input is kept empty, so `text` is what was just added. Its start
-      // is ignored where it matches the keys that were already applied.
+      // The input is kept empty, so `text` is what was just added. This is
+      // where the text of key presses that handleKeyPress already applied is
+      // ignored: `unkeyed` is `text` with keyedText dropped from its start.
       const unkeyed = text.startsWith(keyed) ? text.slice(keyed.length) : text;
       if (unkeyed !== '' && !propsRef.current.readonly) {
         handle.apply(Editor.textToActions(unkeyed));
