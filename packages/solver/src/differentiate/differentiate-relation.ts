@@ -2,7 +2,7 @@ import { builders, types, util } from '@math-blocks/semantic';
 
 import { applyStep } from '../apply';
 import { getChildren } from '../node-utils';
-import { simplifyKeepingFractions } from '../simplify/simplify';
+import { simplifyKeepingRationalExpressions } from '../simplify/simplify';
 import {
   containsIdentifier,
   isSolvedFor,
@@ -247,8 +247,8 @@ export const differentiateRelation = (
     result = applyStep(result, draft);
   }
 
-  // Like `differentiate`, keep fractions over a variable whole.
-  const simplified = simplifyKeepingFractions(result);
+  // Like `differentiate`, keep rational expressions whole.
+  const simplified = simplifyKeepingRationalExpressions(result);
   if (simplified) {
     substeps.push(simplified);
     result = simplified.after;

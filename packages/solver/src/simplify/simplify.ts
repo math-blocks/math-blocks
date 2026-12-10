@@ -144,15 +144,16 @@ export const getSimplifyStrategy = (): Strategy => {
   return defaultStrategy;
 };
 
-let keepFractionsStrategy: Strategy | undefined;
+let keepRationalExpressionsStrategy: Strategy | undefined;
 /**
- * `simplifyKeepingFractions()` as a strategy: `getSimplifyStrategy()` with
- * `distribute-div` only splitting fractions whose denominator is a number.
+ * `simplifyKeepingRationalExpressions()` as a strategy: `getSimplifyStrategy()`
+ * with `distribute-div` only splitting fractions whose denominator is a
+ * number.
  *
  * @returns The strategy.
  */
-const getKeepFractionsStrategy = (): Strategy => {
-  keepFractionsStrategy ??= simplifyStrategy(
+const getKeepRationalExpressionsStrategy = (): Strategy => {
+  keepRationalExpressionsStrategy ??= simplifyStrategy(
     simplifyPhases().map((phase) => ({
       ...phase,
       rules: phase.rules.map((rule): SimplifyRule =>
@@ -171,7 +172,7 @@ const getKeepFractionsStrategy = (): Strategy => {
     [],
     Number.MAX_SAFE_INTEGER,
   );
-  return keepFractionsStrategy;
+  return keepRationalExpressionsStrategy;
 };
 
 /**
@@ -219,9 +220,10 @@ export function simplify(node: Semantic.types.Node): DraftStep | void {
 }
 
 /**
- * Simplifies `node` like `simplify`, but only splits a fraction whose
- * numerator is a sum into a fraction for each term when its denominator is a
- * number, as in `\frac{2x + 4}{2} -> x + 2`. So the quotient rule's
+ * Simplifies `node` like `simplify`, but keeps each rational expression, a
+ * fraction with a variable in its denominator, as one fraction: it doesn't
+ * split its numerator's terms into a fraction each. A fraction over a number
+ * still splits, as in `\frac{2x + 4}{2} -> x + 2`. So the quotient rule's
  * `\frac{2x(x - 1) - x^2}{(x - 1)^2}` becomes `\frac{x^2 - 2x}{(x - 1)^2}`,
  * not `\frac{x^2}{(x - 1)^2} - \frac{2x}{(x - 1)^2}`.
  *
@@ -230,8 +232,8 @@ export function simplify(node: Semantic.types.Node): DraftStep | void {
  *   there's nothing to simplify.
  * @throws If it's called outside a solve and runs out of budget.
  */
-export function simplifyKeepingFractions(
+export function simplifyKeepingRationalExpressions(
   node: Semantic.types.Node,
 ): DraftStep | void {
-  return runSimplify(getKeepFractionsStrategy(), node);
+  return runSimplify(getKeepRationalExpressionsStrategy(), node);
 }

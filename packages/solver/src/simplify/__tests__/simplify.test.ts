@@ -12,7 +12,7 @@ import { simplifyPhases } from '../phases';
 import {
   MAX_STEPS_WITHOUT_BUDGET,
   simplify as _simplify,
-  simplifyKeepingFractions,
+  simplifyKeepingRationalExpressions,
   simplifyStrategy,
 } from '../simplify';
 
@@ -750,17 +750,22 @@ describe('simplify', () => {
       expect(_simplify(parse('(x + 1)^3'))).toBeUndefined();
     });
 
-    test('simplifyKeepingFractions keeps a fraction over a variable whole', () => {
+    test('simplifyKeepingRationalExpressions keeps a rational expression whole', () => {
       const node = parse('\\frac{2x+4}{x-1}');
       expect(print(simplify(node).after)).toMatchInlineSnapshot(
         `"\\frac{2x}{x-1}+\\frac{4}{x-1}"`,
       );
-      expect(simplifyKeepingFractions(node)).toBeUndefined();
+      expect(simplifyKeepingRationalExpressions(node)).toBeUndefined();
       expect(
-        print(simplifyKeepingFractions(parse('\\frac{x + x + 4}{x-1}'))!.after),
+        print(
+          simplifyKeepingRationalExpressions(parse('\\frac{x + x + 4}{x-1}'))!
+            .after,
+        ),
       ).toMatchInlineSnapshot(`"\\frac{2x+4}{x-1}"`);
       expect(
-        print(simplifyKeepingFractions(parse('\\frac{2x+4}{2}'))!.after),
+        print(
+          simplifyKeepingRationalExpressions(parse('\\frac{2x+4}{2}'))!.after,
+        ),
       ).toMatchInlineSnapshot(`"x+2"`);
     });
 
