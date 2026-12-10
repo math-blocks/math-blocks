@@ -212,7 +212,7 @@ describe('differentiate', () => {
         [
           "(x^{2}+x)^{3}",
           "3(2x+1)(x^{2}+x)^{3-1} - chain-rule",
-          "6x(x^{2})^{2}+12x^{4}+12x^{3}+3(x^{2})^{2}+3x^{2} - simplify-expression",
+          "6x^{5}+15x^{4}+12x^{3}+3x^{2} - simplify-expression",
         ]
       `);
     });
