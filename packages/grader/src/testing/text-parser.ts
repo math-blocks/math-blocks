@@ -22,6 +22,7 @@ type Operator =
   | 'lte'
   | 'gt'
   | 'gte'
+  | 'comma'
   | 'nul';
 
 type NAryOperator =
@@ -64,6 +65,16 @@ const getPrefixParselet = (
       return {
         parse: (parser) =>
           Semantic.builders.neg(parser.parseWithOperator('neg'), false),
+      };
+    case 'plusminus':
+      return {
+        parse: (parser) =>
+          Semantic.builders.unaryplusminus(parser.parseWithOperator('neg')),
+      };
+    case 'minusplus':
+      return {
+        parse: (parser) =>
+          Semantic.builders.unaryminusplus(parser.parseWithOperator('neg')),
       };
     case 'root':
       // `√75`, `∛8`, or `√(2*8)` for a radicand of more than one token.
@@ -116,6 +127,20 @@ const getInfixParselet = (
   token: Token,
 ): Parser.InfixParselet<Token, Node, Operator> | null => {
   switch (token.type) {
+    case 'comma':
+      // A list of solutions, e.g. `x = 2, x = -2`.
+      return {
+        op: 'comma',
+        parse: (parser, left): Semantic.types.Sequence => {
+          const args: Node[] = [left];
+          while (parser.peek().type === 'comma') {
+            parser.consume();
+            args.push(parser.parseWithOperator('comma'));
+          }
+          // @ts-expect-error: TypeScript doesn't know there are two or more.
+          return Semantic.builders.sequence(args);
+        },
+      };
     case 'eq':
       return { op: 'eq', parse: parseNaryInfix('eq') };
     case 'lt':
@@ -255,6 +280,8 @@ const getOpPrecedence = (op: Operator): number => {
   switch (op) {
     case 'nul':
       return 0;
+    case 'comma':
+      return 1;
     case 'lt':
     case 'lte':
     case 'gt':

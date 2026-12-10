@@ -4,8 +4,22 @@ import { cloneNode } from '../node-utils';
 import { SectionKind, StepKind, type DraftStep, type NodeLink } from '../types';
 import { factor } from '../factor/factor';
 import { solveLinear } from '../solve-linear/solve-linear';
+import { solveBySquareRoot } from './square-root';
 
+/**
+ * Solves a quadratic equation for `ident`: by factoring, e.g.
+ * `x^2 + 5x + 6 = 0`, or if it can't be factored and the variable is only
+ * inside a square, by taking square roots, e.g. `x^2 = 7` or
+ * `(x - 1)^2 = 4` (see `solveBySquareRoot`).
+ */
 export function solveQuadratic(
+  before: types.NumericRelation,
+  ident: types.Identifier,
+): DraftStep | void {
+  return solveByFactoring(before, ident) ?? solveBySquareRoot(before, ident);
+}
+
+function solveByFactoring(
   before: types.NumericRelation,
   ident: types.Identifier,
 ): DraftStep | void {

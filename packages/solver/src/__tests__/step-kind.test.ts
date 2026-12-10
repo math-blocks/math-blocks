@@ -67,6 +67,9 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.SolveQuadratic:
     case StepKind.SplitFactoredEquation:
     case StepKind.SplitLinearTerm:
+    case StepKind.IsolateSquare:
+    case StepKind.TakeSquareRootOfBothSides:
+    case StepKind.SplitPlusMinus:
     case StepKind.Factor:
     case StepKind.Differentiate:
     case StepKind.PowerRule:
@@ -135,6 +138,16 @@ describe('StepKind', () => {
       {
         type: 'SolveQuadraticEquation',
         relation: parse('x^2 + 5x + 6 = 0') as Semantic.types.NumericRelation,
+        variable: Semantic.builders.identifier('x'),
+      },
+    ],
+    [
+      'SolveQuadraticEquation by taking square roots',
+      {
+        type: 'SolveQuadraticEquation',
+        relation: parse(
+          '2(x - 1)^{2} - 8 = 0',
+        ) as Semantic.types.NumericRelation,
         variable: Semantic.builders.identifier('x'),
       },
     ],

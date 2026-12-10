@@ -505,5 +505,9 @@ export const isLinear = (node: types.Node): boolean => {
   if (node.type === 'Number') {
     return true;
   }
+  // A root of a number is a constant, e.g. `\sqrt{7}` in `x - 1 = \sqrt{7}`.
+  if (node.type === 'Root') {
+    return !containsIdentifier(node);
+  }
   return false;
 };

@@ -17,6 +17,15 @@ const separators = {
   ['Sequence']: ', ',
 };
 
+// The sign that each unary operator is written with.
+const UNARY_SIGNS: Readonly<
+  Record<'Neg' | 'UnaryPlusMinus' | 'UnaryMinusPlus', string>
+> = {
+  [Semantic.NodeType.Neg]: '\u2212',
+  UnaryPlusMinus: '\u00B1',
+  UnaryMinusPlus: '\u2213',
+};
+
 // The nodes whose args are joined by binary operators or relations, where an
 // ellipsis is printed as centred dots.
 const CENTERED_DOTS_PARENTS: readonly Semantic.types.Node['type'][] = [
@@ -198,7 +207,10 @@ export const print = (
         result = builders.row(children);
         break;
       }
-      case Semantic.NodeType.Neg: {
+      case Semantic.NodeType.Neg:
+      case 'UnaryPlusMinus':
+      case 'UnaryMinusPlus': {
+        const sign = makeChar(UNARY_SIGNS[expr.type]);
         if (
           expr.arg.type === Semantic.NodeType.Number ||
           expr.arg.type === Semantic.NodeType.Identifier ||
@@ -207,18 +219,16 @@ export const print = (
           (expr.arg.type === Semantic.NodeType.Neg && !expr.arg.subtraction) ||
           (expr.arg.type === Semantic.NodeType.Mul && expr.arg.implicit) ||
           expr.arg.type === Semantic.NodeType.Power || // pow has a higher precedence
+          expr.arg.type === Semantic.NodeType.Root ||
           expr.arg.type === Semantic.NodeType.Function ||
           expr.arg.type === Semantic.NodeType.Derivative ||
           expr.arg.type === Semantic.NodeType.PartialDerivative ||
           expr.arg.type === 'E'
         ) {
-          result = builders.row([
-            makeChar('\u2212'),
-            ..._getChildren(style, expr.arg),
-          ]);
+          result = builders.row([sign, ..._getChildren(style, expr.arg)]);
         } else {
           result = builders.row([
-            makeChar('\u2212'),
+            sign,
             builders.delimited(
               _getChildren(style, expr.arg),
               makeChar('('),

@@ -69,19 +69,7 @@ type Check = {
 const KNOWN_WRONG: readonly {
   readonly reason: string;
   readonly matches: (check: Check) => boolean;
-}[] = [
-  {
-    // TODO(#1264): checkStep treats a list of solutions as an expression.
-    reason: 'a list of solutions, e.g. `x = 3, x = -5`, is never equivalent',
-    matches: (check) =>
-      check.kind.startsWith('checkStep') && check.next.type === 'Sequence',
-  },
-  {
-    // TODO(#748): checkStep counts a repeated root twice.
-    reason: 'a repeated root written once is not equivalent',
-    matches: (check) => check.kind.endsWith('repeated root once'),
-  },
-];
+}[] = [];
 
 /**
  * Errors the solver is known to throw.  A call that throws one of these is

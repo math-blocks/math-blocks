@@ -1,7 +1,12 @@
 import { types, builders } from '@math-blocks/semantic';
 
 import { parse, print } from '../../test-util';
-import { SectionKind, StepKind, type DraftStep } from '../../types';
+import {
+  NumberOfSolutions,
+  SectionKind,
+  StepKind,
+  type DraftStep,
+} from '../../types';
 
 import { solveQuadratic } from '../solve-quadratic';
 
@@ -107,6 +112,195 @@ describe('solveQuadtratic', () => {
         "x\\gt-\\frac{1}{3}, x\\lt4",
       ]
     `);
+  });
+
+  describe('taking square roots', () => {
+    const solve = (input: string): DraftStep =>
+      transform(parseNumRel(input), builders.identifier('x'));
+
+    it('x^2 = 4', () => {
+      const result = solve('x^2 = 4');
+
+      expect(result.kind).toEqual(StepKind.SolveQuadratic);
+      expect(printSteps(result)).toMatchInlineSnapshot(`
+        [
+          "x^{2}=4",
+          "x^{2}=4 => x=\\pm\\sqrt{4}",
+          "x=\\pm\\sqrt{4} => x=\\pm2",
+          "x=\\pm2 => x=2, x=-2",
+          "x=2, x=-2",
+        ]
+      `);
+      expect(result.substeps.map((step) => step.kind)).toEqual([
+        StepKind.TakeSquareRootOfBothSides,
+        StepKind.SimplifyRightHandSide,
+        StepKind.SplitPlusMinus,
+      ]);
+    });
+
+    it('x^2 = 7', () => {
+      expect(printSteps(solve('x^2 = 7'))).toMatchInlineSnapshot(`
+        [
+          "x^{2}=7",
+          "x^{2}=7 => x=\\pm\\sqrt{7}",
+          "x=\\pm\\sqrt{7} => x=\\sqrt{7}, x=-\\sqrt{7}",
+          "x=\\sqrt{7}, x=-\\sqrt{7}",
+        ]
+      `);
+    });
+
+    it('3x^2 - 12 = 0 isolates the square first', () => {
+      const result = solve('3x^2 - 12 = 0');
+
+      expect(printSteps(result)).toMatchInlineSnapshot(`
+        [
+          "3x^{2}-12=0",
+          "3x^{2}-12=0 => x^{2}=4",
+          "x^{2}=4 => x=\\pm\\sqrt{4}",
+          "x=\\pm\\sqrt{4} => x=\\pm2",
+          "x=\\pm2 => x=2, x=-2",
+          "x=2, x=-2",
+        ]
+      `);
+      expect(result.substeps[0].kind).toEqual(StepKind.IsolateSquare);
+    });
+
+    it('(x - 1)^2 = 4', () => {
+      expect(printSteps(solve('(x - 1)^2 = 4'))).toMatchInlineSnapshot(`
+        [
+          "(x-1)^{2}=4",
+          "(x-1)^{2}=4 => x-1=\\pm\\sqrt{4}",
+          "x-1=\\pm\\sqrt{4} => x-1=\\pm2",
+          "x-1=\\pm2 => x-1=2, x-1=-2",
+          "x-1=2 => x=3",
+          "x-1=-2 => x=-1",
+          "x=3, x=-1",
+        ]
+      `);
+    });
+
+    it('(x - 1)^2 = 7', () => {
+      expect(printSteps(solve('(x - 1)^2 = 7'))).toMatchInlineSnapshot(`
+        [
+          "(x-1)^{2}=7",
+          "(x-1)^{2}=7 => x-1=\\pm\\sqrt{7}",
+          "x-1=\\pm\\sqrt{7} => x-1=\\sqrt{7}, x-1=-\\sqrt{7}",
+          "x-1=\\sqrt{7} => x=\\sqrt{7}+1",
+          "x-1=-\\sqrt{7} => x=-\\sqrt{7}+1",
+          "x=\\sqrt{7}+1, x=-\\sqrt{7}+1",
+        ]
+      `);
+    });
+
+    it('4 = x^2 keeps the variable on the right', () => {
+      expect(printSteps(solve('4 = x^2'))).toMatchInlineSnapshot(`
+        [
+          "4=x^{2}",
+          "4=x^{2} => \\pm\\sqrt{4}=x",
+          "\\pm\\sqrt{4}=x => \\pm2=x",
+          "\\pm2=x => 2=x, -2=x",
+          "2=x, -2=x",
+        ]
+      `);
+    });
+
+    it('x^2 = 0 has one solution', () => {
+      expect(printSteps(solve('x^2 = 0'))).toMatchInlineSnapshot(`
+        [
+          "x^{2}=0",
+          "x^{2}=0 => x=0",
+          "x=0",
+        ]
+      `);
+    });
+
+    it('x^2 = 1 - 1 simplifies the zero', () => {
+      expect(printSteps(solve('x^2 = 1 - 1'))).toMatchInlineSnapshot(`
+        [
+          "x^{2}=1-1",
+          "x^{2}=1-1 => x=1-1",
+          "x=1-1 => x=0",
+          "x=0",
+        ]
+      `);
+    });
+
+    it('(x - 1)^2 = 0 has one solution', () => {
+      expect(printSteps(solve('(x - 1)^2 = 0'))).toMatchInlineSnapshot(`
+        [
+          "(x-1)^{2}=0",
+          "(x-1)^{2}=0 => x-1=0",
+          "x-1=0 => x=1",
+          "x=1",
+        ]
+      `);
+    });
+
+    it('x^2 = -4 has no real solutions', () => {
+      const result = solve('x^2 = -4');
+
+      expect(result).toMatchObject({
+        kind: StepKind.SolveQuadratic,
+        numberOfSolutions: NumberOfSolutions.None,
+      });
+      expect(printSteps(result)).toMatchInlineSnapshot(`
+        [
+          "x^{2}=-4",
+          "x^{2}=-4",
+        ]
+      `);
+    });
+
+    it('3x^2 + 12 = 0 has no real solutions', () => {
+      const result = solve('3x^2 + 12 = 0');
+
+      expect(result).toMatchObject({
+        numberOfSolutions: NumberOfSolutions.None,
+      });
+      expect(printSteps(result)).toMatchInlineSnapshot(`
+        [
+          "3x^{2}+12=0",
+          "3x^{2}+12=0 => x^{2}=-4",
+          "x^{2}=-4",
+        ]
+      `);
+    });
+
+    it('marks isolating, taking the root, splitting and solving as sections', () => {
+      const result = solve('2(x - 1)^{2} - 8 = 0');
+
+      expect(result.substeps.map((step) => step.section?.kind)).toEqual([
+        SectionKind.IsolateSquare,
+        SectionKind.TakeSquareRoot,
+        undefined,
+        SectionKind.SplitIntoCases,
+        SectionKind.SolveFor,
+        SectionKind.SolveFor,
+      ]);
+    });
+
+    it('still factors a quadratic that can be factored', () => {
+      expect(solve('x^2 + 5x + 6 = 0').substeps[0].section?.kind).toEqual(
+        SectionKind.Factor,
+      );
+    });
+
+    it.each([
+      'x^2 + x = 6',
+      'x^2 = x',
+      'x^2 + (x + 1)^2 = 4',
+      'x^2 > 4',
+      // The square can't be isolated.
+      '\\frac{1}{x^2} = 4',
+      // The square is equal to a number that isn't rational.
+      'x^2 = \\sqrt{2}',
+      // The square's base isn't linear.
+      '(\\frac{1}{x})^2 = 4',
+    ])("doesn't take square roots of %s", (input) => {
+      expect(
+        solveQuadratic(parseNumRel(input), builders.identifier('x')),
+      ).toBeUndefined();
+    });
   });
 
   describe('bail-out cases', () => {

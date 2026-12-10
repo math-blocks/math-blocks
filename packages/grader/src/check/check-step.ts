@@ -157,6 +157,11 @@ const canonicalString = (node: Semantic.types.Node): string => {
   if (node.type === NodeType.Number) {
     return node.value;
   }
+  // A quadratic with no real solutions, which matches a relation between
+  // numbers that's false.
+  if (node.type === NodeType.False) {
+    return 'false';
+  }
   if (isNumericRelation(node) && getVariableNames(node).size === 0) {
     const value = evalRelation(node);
     if (value !== undefined) {
@@ -341,19 +346,37 @@ const solveRelation = (
     if (relation.type !== NodeType.Equals) {
       return undefined;
     }
-    const quadratic = Solver.solveProblem({
-      type: 'SolveQuadraticEquation',
-      relation: Semantic.builders.eq([leftSide, Semantic.builders.number('0')]),
-      variable,
-    });
-    if (Solver.isGaveUp(quadratic)) {
-      return quadratic;
+    // Try the equation as written first: `(x - 1)^2 = 7` can be solved by
+    // taking square roots, but not once it's expanded to `x^2 - 2x - 6 = 0`.
+    const zeroForm = Semantic.builders.eq([
+      leftSide,
+      Semantic.builders.number('0'),
+    ]);
+    // Skip the second form when it's the equation as written.
+    const forms =
+      canonicalString(relation) === canonicalString(zeroForm)
+        ? [relation]
+        : [relation, zeroForm];
+    for (const quadraticRelation of forms) {
+      const quadratic = Solver.solveProblem({
+        type: 'SolveQuadraticEquation',
+        relation: quadraticRelation,
+        variable,
+      });
+      if (Solver.isGaveUp(quadratic)) {
+        return quadratic;
+      }
+      if (quadratic?.numberOfSolutions === Solver.NumberOfSolutions.None) {
+        // No real solutions, e.g. `x^2 = -4`.
+        return Semantic.builders.false();
+      }
+      // Check the answer, since the solver can return a step that doesn't
+      // isolate the variable.
+      if (quadratic && isSolvedFor(quadratic.answer, variable)) {
+        return quadratic.answer;
+      }
     }
-    // Check the answer, since the solver can return a step that doesn't
-    // isolate the variable.
-    return quadratic && isSolvedFor(quadratic.answer, variable)
-      ? quadratic.answer
-      : undefined;
+    return undefined;
   }
 
   if (degree !== undefined && degree > 2) {
@@ -378,10 +401,90 @@ const solveRelation = (
     : undefined;
 };
 
+/**
+ * The relations that `node` stands for: each relation of a sequence, such as
+ * a quadratic's `x = 2, x = -2`, with each `\pm` split into its two signs,
+ * so `x = \pm 2` stands for `x = 2` and `x = -2`. Returns `undefined` if
+ * `node` isn't a relation or a sequence of them.
+ */
+const getRelations = (
+  node: Semantic.types.Node,
+): Semantic.types.NumericRelation[] | undefined => {
+  const items = node.type === 'Sequence' ? node.args : [node];
+  const relations: Semantic.types.NumericRelation[] = [];
+  for (const item of items) {
+    if (!isNumericRelation(item)) {
+      return undefined;
+    }
+    relations.push(
+      ...(splitPlusMinus(item) as Semantic.types.NumericRelation[]),
+    );
+  }
+  return relations;
+};
+
+/**
+ * `node` with its first `\pm` replaced by `+` and by `-`, and so on for each
+ * `\pm` after it, e.g. `x = \pm 2` -> `[x = 2, x = -2]`. A `\mp` is split the
+ * same way, minus first. Returns `[node]` if it has neither.
+ */
+const splitPlusMinus = (node: Semantic.types.Node): Semantic.types.Node[] => {
+  let sign:
+    | Semantic.types.UnaryPlusMinus
+    | Semantic.types.UnaryMinusPlus
+    | undefined;
+  Semantic.util.traverse(node, {
+    enter: (n) => {
+      if (
+        !sign &&
+        (n.type === 'UnaryPlusMinus' || n.type === 'UnaryMinusPlus')
+      ) {
+        sign = n;
+      }
+    },
+  });
+  if (!sign) {
+    return [node];
+  }
+  const { id, arg } = sign;
+  const replace = (replacement: Semantic.types.Node): Semantic.types.Node =>
+    Semantic.util.traverse(node, {
+      exit: (n) => (n.id === id ? replacement : undefined),
+    });
+  const plus = splitPlusMinus(replace(arg));
+  const minus = splitPlusMinus(replace(Semantic.builders.neg(arg)));
+  return sign.type === 'UnaryPlusMinus'
+    ? [...plus, ...minus]
+    : [...minus, ...plus];
+};
+
 const solve = (
   node: Semantic.types.Node,
   variable: Semantic.types.Identifier | undefined,
 ): Solved => {
+  const relations = getRelations(node);
+  if (relations && relations.length > 1) {
+    // Solve each relation on its own, e.g. `x - 1 = \pm 2` as `x - 1 = 2`
+    // and `x - 1 = -2`, and list all of their solutions.
+    const answers: Semantic.types.Node[] = [];
+    for (const relation of relations) {
+      const solved = solve(relation, variable);
+      if (solved.kind !== 'relation') {
+        return solved;
+      }
+      answers.push(
+        ...(solved.answer.type === 'Sequence'
+          ? solved.answer.args
+          : [solved.answer]),
+      );
+    }
+    return {
+      kind: 'relation',
+      // @ts-expect-error: TypeScript doesn't know there are two or more.
+      answer: Semantic.builders.sequence(answers),
+    };
+  }
+
   if (isNumericRelation(node)) {
     if (!variable) {
       return { kind: 'unsolved', reason: 'not-one-variable' };
@@ -508,38 +611,31 @@ const isSimplifiedAnswer = (
   if (kind === 'expression') {
     return Semantic.util.isSimplifiedNumber(next);
   }
-  const answers = toNumericAnswers(next);
-  return (
-    answers?.every((answer) => Semantic.util.isSimplifiedNumber(answer.node)) ??
-    false
+  // `x = \pm 2` is as simple as `x = 2, x = -2`.
+  const relations = getRelations(next) ?? [next];
+  return relations.every(
+    (relation) =>
+      toNumericAnswers(relation)?.every((answer) =>
+        Semantic.util.isSimplifiedNumber(answer.node),
+      ) ?? false,
   );
 };
 
 /**
- * Whether each of `prev`'s answers matches a different one of `next`'s, in
- * any order, since a quadratic's solutions can be listed either way.
+ * Whether `prev` and `next` have the same answers, in any order, since a
+ * quadratic's solutions can be listed either way. An answer listed twice
+ * counts once, so `x = \pm 0` matches `x = 0`.
  */
 const sameNumericAnswers = (
   prev: readonly NumericAnswer[],
   next: readonly NumericAnswer[],
 ): boolean => {
-  if (prev.length !== next.length) {
-    return false;
-  }
-  const unmatched = [...next];
-  return prev.every((p) => {
-    const index = unmatched.findIndex(
-      (n) =>
-        n.type === p.type &&
-        n.variable === p.variable &&
-        n.value.equals(p.value),
-    );
-    if (index === -1) {
-      return false;
-    }
-    unmatched.splice(index, 1);
-    return true;
-  });
+  const matches = (a: NumericAnswer, b: NumericAnswer): boolean =>
+    a.type === b.type && a.variable === b.variable && a.value.equals(b.value);
+  return (
+    prev.every((p) => next.some((n) => matches(p, n))) &&
+    next.every((n) => prev.some((p) => matches(p, n)))
+  );
 };
 
 /**

@@ -565,6 +565,10 @@ const SectionGoal = ({
           Split <InlineMath node={before} /> into cases
         </>
       );
+    case Solver.SectionKind.IsolateSquare:
+      return <>Get the square in {line} alone</>;
+    case Solver.SectionKind.TakeSquareRoot:
+      return <>Take the square root of both sides of {line}</>;
     default:
       return null;
   }

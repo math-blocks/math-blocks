@@ -3,6 +3,9 @@ type Num = { readonly type: 'number'; readonly value: string };
 type Trig = { readonly type: 'trig'; readonly name: string };
 type Plus = { readonly type: 'plus' };
 type Minus = { readonly type: 'minus' };
+type PlusMinus = { readonly type: 'plusminus' };
+type MinusPlus = { readonly type: 'minusplus' };
+type Comma = { readonly type: 'comma' };
 type Times = { readonly type: 'times' };
 type Slash = { readonly type: 'slash' };
 type Eq = { readonly type: 'eq' };
@@ -30,6 +33,9 @@ export type Token =
   | Gte
   | Plus
   | Minus
+  | PlusMinus
+  | MinusPlus
+  | Comma
   | Times
   | Slash
   | Caret
@@ -41,7 +47,7 @@ export type Token =
   | EOL;
 
 const TOKEN_REGEX =
-  /([1-9]*[0-9]\.?[0-9]*|\.[0-9]+)|(\+|-|\*|\/|=|<|>|≤|≥|\^|_|\(|\)|\.\.\.|√|∛)|(sin|cos|tan|[a-z])/gi;
+  /([1-9]*[0-9]\.?[0-9]*|\.[0-9]+)|(\+|-|±|∓|,|\*|\/|=|<|>|≤|≥|\^|_|\(|\)|\.\.\.|√|∛)|(sin|cos|tan|[a-z])/gi;
 
 export const identifier = (name: string): Token => ({
   type: 'identifier',
@@ -74,6 +80,9 @@ const stringToToken: {
   '≤': lte,
   '+': plus,
   '-': minus,
+  '±': () => ({ type: 'plusminus' }),
+  '∓': () => ({ type: 'minusplus' }),
+  ',': () => ({ type: 'comma' }),
   '*': times,
   '/': slash,
   '(': lparen,
