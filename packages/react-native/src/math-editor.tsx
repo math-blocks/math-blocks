@@ -15,7 +15,7 @@ import {
   useMissingGlyphs,
 } from '@math-blocks/react-common';
 import type { MissingGlyphCallback } from '@math-blocks/react-common';
-import { operators, print } from '@math-blocks/tex';
+import * as TeX from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import { drawScene } from './draw-scene';
@@ -274,7 +274,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       glyphStrokeWidth: props.glyphStrokeWidth,
       selection: state.selection,
       emptyRowPlaceholders: emptyRowPlaceholders !== 'none',
-      operators,
+      operators: TeX.operators,
       recordMissingGlyph,
     };
     const scene = Typesetter.typeset(state.row, context, {
@@ -314,7 +314,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       // oxlint-disable-next-line react/exhaustive-deps
     }, [state, fontSize, cursor?.x, cursor?.y, cursor?.width, cursor?.height]);
 
-    const tex = React.useMemo(() => print(state.row), [state.row]);
+    const tex = React.useMemo(() => TeX.print(state.row), [state.row]);
     const label = props['aria-label'];
 
     return (
