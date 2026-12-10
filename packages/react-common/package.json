@@ -1,0 +1,36 @@
+{
+    "name": "@math-blocks/react-common",
+    "version": "0.0.0",
+    "description": "React context and hooks shared by @math-blocks/react and @math-blocks/react-native",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/math-blocks/math-blocks.git",
+        "directory": "packages/react-common"
+    },
+    "bugs": "https://github.com/math-blocks/math-blocks/issues",
+    "homepage": "https://github.com/math-blocks/math-blocks/tree/main/packages/react-common#readme",
+    "type": "module",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "dist"
+    ],
+    "publishConfig": {
+        "access": "public"
+    },
+    "dependencies": {
+        "@math-blocks/editor": "workspace:^",
+        "@math-blocks/opentype": "workspace:^",
+        "@math-blocks/tex": "workspace:^"
+    },
+    "peerDependencies": {
+        "react": "^18.0.0 || ^19.0.0"
+    }
+}

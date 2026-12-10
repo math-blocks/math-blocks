@@ -173,6 +173,9 @@ importers:
       '@math-blocks/opentype':
         specifier: workspace:^
         version: link:../opentype
+      '@math-blocks/react-common':
+        specifier: workspace:^
+        version: link:../react-common
       '@math-blocks/semantic':
         specifier: workspace:^
         version: link:../semantic
@@ -204,6 +207,21 @@ importers:
       react-dom:
         specifier: ^18.0.0
         version: 18.3.1(react@18.3.1)
+
+  packages/react-common:
+    dependencies:
+      '@math-blocks/editor':
+        specifier: workspace:^
+        version: link:../editor
+      '@math-blocks/opentype':
+        specifier: workspace:^
+        version: link:../opentype
+      '@math-blocks/tex':
+        specifier: workspace:^
+        version: link:../tex
+      react:
+        specifier: ^18.0.0 || ^19.0.0
+        version: 18.3.1
 
   packages/react-native:
     devDependencies:

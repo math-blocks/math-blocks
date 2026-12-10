@@ -9,6 +9,7 @@
     {"path": "./packages/opentype"},
     {"path": "./packages/parser"},
     {"path": "./packages/react"},
+    {"path": "./packages/react-common"},
     {"path": "./packages/react-native"},
     {"path": "./packages/semantic"},
     {"path": "./packages/solver"},

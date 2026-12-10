@@ -17,10 +17,10 @@ import * as Typesetter from '@math-blocks/typesetter';
 import { getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
 import { macros } from '@math-blocks/tex';
+import { FontDataContext } from '@math-blocks/react-common';
 
 import MathEditor from '../math-editor';
 import MathRenderer from '../math-renderer';
-import { FontDataContext } from '../font-data-context';
 import { useMouseSelection } from '../use-mouse-selection';
 import type {
   MouseSelectionHandlers,

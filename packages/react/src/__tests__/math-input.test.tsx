@@ -14,10 +14,10 @@ import { Blob } from 'node:buffer';
 import * as Editor from '@math-blocks/editor';
 import { getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
+import { FontDataContext } from '@math-blocks/react-common';
 
 import MathInput from '../math-input';
 import type { MathInputProps } from '../math-input';
-import { FontDataContext } from '../font-data-context';
 import type { MathEditorHandle } from '../editor-handle';
 
 const { row, char } = Editor.builders;

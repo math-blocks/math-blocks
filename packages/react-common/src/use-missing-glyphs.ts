@@ -1,6 +1,9 @@
 import * as React from 'react';
 
-type MissingGlyphCallback = (char: string, group: string | undefined) => void;
+export type MissingGlyphCallback = (
+  char: string,
+  group: string | undefined,
+) => void;
 
 /**
  * Connects the typesetter's reports of missing characters to a component's

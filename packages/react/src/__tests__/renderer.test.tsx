@@ -17,10 +17,10 @@ import {
 import type { FontData } from '@math-blocks/opentype';
 import * as Tex from '@math-blocks/tex';
 import { macros } from '@math-blocks/tex';
+import { FontDataContext } from '@math-blocks/react-common';
 
 import MathRenderer from '../math-renderer';
 import * as fixtures from './renderer-fixtures';
-import { FontDataContext } from '../font-data-context';
 import * as TestUtil from '../test-util';
 
 const { char: glyph, row, subsup } = Editor.builders;

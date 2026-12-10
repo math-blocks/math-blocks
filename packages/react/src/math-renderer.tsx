@@ -3,11 +3,10 @@ import * as React from 'react';
 import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
 import { operators } from '@math-blocks/tex';
+import { useFontData, useMissingGlyphs } from '@math-blocks/react-common';
 
-import { useFontData } from './font-data-context';
 import { useFontSettings } from './font-settings';
 import type { CssFontSettings } from './font-settings';
-import { useMissingGlyphs } from './use-missing-glyphs';
 import SceneRenderer from './scene-renderer';
 import type { EmptyRowPlaceholders } from './scene-renderer';
 import { HiddenMathml } from './editor-mathml';

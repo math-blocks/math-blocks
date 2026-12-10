@@ -4,11 +4,14 @@ import cx from 'classnames';
 import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
 import { operators } from '@math-blocks/tex';
+import {
+  useEditorState,
+  useFontData,
+  useMissingGlyphs,
+} from '@math-blocks/react-common';
 
-import { useFontData } from './font-data-context';
 import { useFontSettings } from './font-settings';
 import type { CssFontSettings } from './font-settings';
-import { useMissingGlyphs } from './use-missing-glyphs';
 import styles from './editor.module.css';
 import SceneRenderer from './scene-renderer';
 import type { EmptyRowPlaceholders } from './scene-renderer';
@@ -25,7 +28,6 @@ import {
   selectionToClipboard,
   writeToClipboard,
 } from './clipboard';
-import { createEditorHandle } from './editor-handle';
 import { registerEditor } from './focused-editor';
 import type { MathEditorHandle } from './editor-handle';
 import { useSelectionColor } from './native-selection';
@@ -155,22 +157,14 @@ const MathEditorWithRef = (
   props: Props,
   ref: React.ForwardedRef<MathEditorHandle>,
 ): React.ReactElement => {
-  const memoizedState: Editor.State = useMemo(() => {
-    return {
-      selecting: false,
-      selection: Editor.SelectionUtils.makeSelection([], 0),
-      row: props.row,
-    };
-  }, [props.row]);
-
-  const [history, setHistory] = useState<Editor.History>(() =>
-    Editor.HistoryUtils.create(memoizedState),
-  );
-  const state = history.present;
-  // The latest history for the ref's handle, which can change it several times
-  // before the next render.
-  const historyRef = useRef(history);
-  historyRef.current = history;
+  // The state and undo history, which start over when `row` changes. Every
+  // change goes through `core`: typing, shortcuts, the mouse and apps, through
+  // the ref. So each change is applied to the latest state, recorded in the
+  // undo history and passed to onChange the same way.
+  const { state, handle: core } = useEditorState({
+    row: props.row,
+    onChange: props.onChange,
+  });
   const [active, setActive] = useState<boolean>(false);
 
   const fontData = useFontData('MathEditor');
@@ -188,27 +182,19 @@ const MathEditorWithRef = (
   // The <div> around the SVG, which scrolls the math sideways.
   const scrollerRef = useRef<HTMLDivElement>(null);
 
-  // Every change goes through this handle: typing, shortcuts, the mouse and
-  // apps, through the ref (editor-handle.ts has the methods). So each change
-  // is applied to the latest state, recorded in the undo history and passed to
-  // onChange the same way. It reads the latest props through propsRef, so it
-  // never changes.
   const propsRef = useRef(props);
   propsRef.current = props;
+
+  // The handle the ref exposes: the state's handle, plus the methods that need
+  // the DOM.
   const handle = useMemo(
-    () =>
-      createEditorHandle({
-        getHistory: () => historyRef.current,
-        setHistory: (newHistory) => {
-          historyRef.current = newHistory;
-          setHistory(newHistory);
-        },
-        onChange: (newState) => propsRef.current.onChange?.(newState),
-        focus: () => inputRef.current?.focus(),
-        blur: () => inputRef.current?.blur(),
-        refresh: refreshFontSettings,
-      }),
-    [refreshFontSettings],
+    (): MathEditorHandle => ({
+      ...core,
+      focus: () => inputRef.current?.focus(),
+      blur: () => inputRef.current?.blur(),
+      refresh: refreshFontSettings,
+    }),
+    [core, refreshFontSettings],
   );
   React.useImperativeHandle(ref, () => handle, [handle]);
 
@@ -286,19 +272,6 @@ const MathEditorWithRef = (
     getScene: () => scene,
     dispatch: handle.apply,
   });
-
-  // We need to update the state.zipper when props.zipper changes otherwise
-  // it looks like fast-refresh is broken.
-  // A new row starts a new undo history.
-  React.useEffect(() => {
-    const newState = {
-      selecting: false,
-      selection: Editor.SelectionUtils.makeSelection([], 0),
-      row: props.row,
-    };
-    historyRef.current = Editor.HistoryUtils.create(newState);
-    setHistory(historyRef.current);
-  }, [props.row]);
 
   const {
     className,

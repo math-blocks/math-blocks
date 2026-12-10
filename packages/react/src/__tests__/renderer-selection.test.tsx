@@ -13,9 +13,9 @@ import { Blob } from 'node:buffer';
 import * as Editor from '@math-blocks/editor';
 import { getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
+import { FontDataContext } from '@math-blocks/react-common';
 
 import MathRenderer from '../math-renderer';
-import { FontDataContext } from '../font-data-context';
 
 const { row, char } = Editor.builders;
 

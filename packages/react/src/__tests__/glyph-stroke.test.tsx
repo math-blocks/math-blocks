@@ -18,10 +18,10 @@ import { combineFonts, getFontData, parse } from '@math-blocks/opentype';
 import type { Font, FontData } from '@math-blocks/opentype';
 import { parse as parseTex } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
+import { FontDataContext } from '@math-blocks/react-common';
 
 import MathRenderer from '../math-renderer';
 import SceneRenderer from '../scene-renderer';
-import { FontDataContext } from '../font-data-context';
 
 const ASSETS = path.join(__dirname, '../../../../assets');
 const SUBSETS = path.join(__dirname, '../../../fonts/subsets');

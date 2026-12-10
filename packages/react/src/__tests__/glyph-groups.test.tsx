@@ -17,9 +17,9 @@ import {
 import type { Font } from '@math-blocks/opentype';
 import { macros, parse as parseTex } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
+import { FontDataContext } from '@math-blocks/react-common';
 
 import MathRenderer from '../math-renderer';
-import { FontDataContext } from '../font-data-context';
 
 const grouped = new Set(glyphGroups.flatMap((group) => group.codePoints));
 

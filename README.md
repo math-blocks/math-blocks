@@ -21,6 +21,7 @@ Each package's README covers how to use it.
 | ---------------------------------------------------- | --------------------------------------------------------------------- |
 | [`@math-blocks/react`](packages/react)               | React components for rendering and editing math. Start here.          |
 | [`@math-blocks/react-native`](packages/react-native) | React Native components for rendering and editing math (in progress). |
+| [`@math-blocks/react-common`](packages/react-common) | React context and hooks shared by the React and React Native packages. |
 | [`@math-blocks/editor`](packages/editor)             | Framework-independent editor model and operations.                    |
 | [`@math-blocks/typesetter`](packages/typesetter)     | Lays out editor trees as renderer-agnostic scene graphs.              |
 | [`@math-blocks/opentype`](packages/opentype)         | Parses OpenType fonts that have a MATH table, and loads subsets.      |
