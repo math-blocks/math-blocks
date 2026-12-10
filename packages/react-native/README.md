@@ -8,7 +8,7 @@ react-native-web.
 **This package is being built.** It exports `MathRenderer`, `MathEditor`,
 `drawScene` and `loadMathFont` so far. The plan is in the
 [React Native milestone](https://github.com/math-blocks/math-blocks/milestone/21):
-scrolling `MathEditor` and `MathInput` come next, sharing the typesetter, editor and
+`MathInput` comes next, sharing the typesetter, editor and
 fonts with `@math-blocks/react`.
 
 ## Requirements
@@ -160,18 +160,26 @@ On iOS and Android, a `TextInput` reports only some keys: arrow keys on a
 hardware keyboard don't reach it. Tap to move the cursor, or use the handle's
 `run`, for example from buttons.
 
-Touches on the math work like this, on the web with a mouse too:
+The editor is never wider than the space it's given. Past that, the math
+scrolls sideways, and the editor scrolls just enough to keep the cursor in
+view after each change, and when the editor gets narrower or wider. A swipe
+scrolls without moving the cursor.
+
+Touches on the math work like this:
 
 - A tap focuses the editor and puts the cursor where it was tapped.
-- A drag on a focused editor selects, up to the start or end of the math when
-  it goes past it.
+- On iOS and Android, a long press puts the cursor where it was pressed, and a
+  drag after it selects, as in a text field. A drag without a long press
+  scrolls.
+- On the web, a mouse drag on a focused editor selects straight away. On an
+  editor without the focus, it's left to the page.
+- A drag that selects goes up to the start or end of the math when it goes
+  past it, and the math doesn't scroll while it's selecting.
 - A double tap selects all of the math, like a double click in the web
   editor.
 
-A drag on an editor that doesn't have the focus selects nothing, so that a
-`ScrollView` around it can scroll. Once the editor has the focus, a drag that
-starts on the math selects rather than scrolls. When the editor is given a
-`testID`, the view the math is drawn in has the `testID` with `-math` added.
+When the editor is given a `testID`, the view the math is drawn in has the
+`testID` with `-math` added, and the `ScrollView` around it `-scroll`.
 
 ## drawScene
 

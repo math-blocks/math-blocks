@@ -5,17 +5,27 @@
 // path. The rest of
 // MathEditor's tests run in Vitest with react-native-web, in
 // math-editor.test.tsx.
-import { afterEach, beforeAll, describe, expect, test } from '@jest/globals';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  jest,
+  test,
+} from '@jest/globals';
 import * as React from 'react';
 // The pure entry leaves out RNTL's Jest matchers. Their global types would
 // clash with jest-dom's in the Vitest tests, which tsc checks in the same
 // program. It also leaves out the automatic cleanup, which afterEach does.
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
 } from '@testing-library/react-native/pure';
+import { Platform, ScrollView } from 'react-native';
 
 import * as Editor from '@math-blocks/editor';
 import type { FontData } from '@math-blocks/opentype';
@@ -23,6 +33,7 @@ import * as Tex from '@math-blocks/tex';
 
 import { MathEditor } from '../math-editor';
 import type { MathEditorHandle } from '../math-editor';
+import { LONG_PRESS_MS } from '../use-touch-selection';
 import { FontProvider } from './font-provider';
 import { loadStix } from './fonts';
 
@@ -85,6 +96,14 @@ describe('MathEditor on iOS and Android', () => {
 // them. The math's view is at the top-left of the page here, so a touch's
 // position on the page is its position in the view.
 describe('touches on MathEditor', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
   const getMath = (): ReturnType<typeof screen.getByTestId> =>
     screen.getByTestId('editor-math');
 
@@ -153,17 +172,67 @@ describe('touches on MathEditor', () => {
     ]).toContainEqual(selection(handle));
   });
 
-  test('a drag on a focused editor selects', async () => {
+  // Holds the touch still for long enough to make a long press.
+  const hold = async (): Promise<void> => {
+    await act(() => {
+      jest.advanceTimersByTime(LONG_PRESS_MS);
+    });
+  };
+
+  const scrollEnabled = (): unknown =>
+    screen.getByTestId('editor-scroll').props.scrollEnabled;
+
+  test('a swipe on a focused editor leaves the cursor where it was', async () => {
     const handle = await renderFocusedEditor();
+    await tap(END);
+    expect(selection(handle)).toEqual([3, 3]);
+    await touchStart(START, 1000);
+    await touchMove({ x: 0, y: 20 }, 1000);
+    await hold();
+    await touchMove({ x: 100, y: 20 }, 1000);
+    await touchEnd({ x: 100, y: 20 }, 1000);
+    expect(selection(handle)).toEqual([3, 3]);
+  });
+
+  test('a long press puts the cursor where it was pressed', async () => {
+    const handle = await renderEditor(Tex.parse('abc'));
+    await tap(END);
+    expect(selection(handle)).toEqual([3, 3]);
+    await touchStart(START, 1000);
+    await hold();
+    expect(selection(handle)).toEqual([0, 0]);
+    await touchEnd(START, 1500);
+    expect(selection(handle)).toEqual([0, 0]);
+  });
+
+  test('a drag after a long press selects, and stops the math scrolling', async () => {
+    const handle = await renderEditor(Tex.parse('abc'));
+    expect(scrollEnabled()).toBe(true);
     await touchStart(START);
+    await hold();
+    expect(scrollEnabled()).toBe(false);
     await touchMove({ x: 0, y: 20 });
     await touchMove(END);
     expect(selection(handle)).toEqual([0, 3]);
     await touchEnd(END);
     expect(selection(handle)).toEqual([0, 3]);
+    expect(scrollEnabled()).toBe(true);
   });
 
-  test("a drag on an editor without the focus doesn't select", async () => {
+  test('on the web, a drag on a focused editor selects straight away', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const handle = await renderFocusedEditor();
+    await touchStart(START);
+    expect(scrollEnabled()).toBe(false);
+    await touchMove({ x: 0, y: 20 });
+    await touchMove(END);
+    expect(selection(handle)).toEqual([0, 3]);
+    await touchEnd(END);
+    expect(scrollEnabled()).toBe(true);
+  });
+
+  test("on the web, a drag on an editor without the focus doesn't select", async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
     const handle = await renderEditor(Tex.parse('abc'));
     // The cursor starts at the start. Move it to the end, so that a touch at
     // the start that placed the cursor would show.
@@ -183,7 +252,7 @@ describe('touches on MathEditor', () => {
   // view can take the touch whatever the handler says, so the gesture needs a
   // device or simulator to check.
   test("lets a scroll view take a touch that isn't selecting", async () => {
-    await renderEditor(Tex.parse('abc'));
+    await renderFocusedEditor();
     expect(getMath().props.onResponderTerminationRequest()).toBe(true);
     await touchStart(START);
     expect(getMath().props.onResponderTerminationRequest()).toBe(true);
@@ -192,6 +261,7 @@ describe('touches on MathEditor', () => {
   test("doesn't let a scroll view take a touch that's selecting", async () => {
     await renderFocusedEditor();
     await touchStart(START);
+    await hold();
     expect(getMath().props.onResponderTerminationRequest()).toBe(false);
   });
 
@@ -229,11 +299,13 @@ describe('touches on MathEditor', () => {
   test('a drag a scroll view took stops selecting', async () => {
     const handle = await renderFocusedEditor();
     await touchStart(START);
+    await hold();
     await touchMove(END);
     await fireEvent(getMath(), 'responderTerminate');
     await touchMove({ x: 0, y: 20 });
     expect(selection(handle)).toEqual([0, 3]);
-    // The tap that started the drag doesn't make the next tap a double tap.
+    expect(scrollEnabled()).toBe(true);
+    // The touch that started the drag doesn't make the next tap a double tap.
     await tap(START, 100);
     expect(selection(handle)).toEqual([0, 0]);
   });
@@ -243,5 +315,71 @@ describe('touches on MathEditor', () => {
     await tap(START, 1000);
     await tap(START, 2000);
     expect(selection(handle)).toEqual([0, 0]);
+  });
+});
+
+describe('scrolling MathEditor', () => {
+  // ScrollView is a mock in Jest, whose scrollTo records its calls.
+  const scrollTo = ScrollView.prototype.scrollTo as unknown as jest.Mock;
+  beforeEach(() => {
+    scrollTo.mockClear();
+  });
+
+  // The x of the last scrollTo, or undefined when it wasn't called.
+  const lastScrollX = (): number | undefined =>
+    (scrollTo.mock.calls.at(-1)?.[0] as { readonly x: number } | undefined)?.x;
+
+  const layout = (width: number): Promise<void> =>
+    fireEvent(screen.getByTestId('editor-scroll'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width, height: 100 } },
+    });
+
+  const swipeTo = (x: number): Promise<void> =>
+    fireEvent(screen.getByTestId('editor-scroll'), 'scroll', {
+      nativeEvent: { contentOffset: { x, y: 0 } },
+    });
+
+  test('scrolls to the cursor after typing past the right edge', async () => {
+    const handle = await renderEditor();
+    await layout(100);
+    expect(lastScrollX()).toBeUndefined();
+    await act(() => {
+      handle.current!.insert('abcdefgh');
+    });
+    const first = lastScrollX()!;
+    expect(first).toBeGreaterThan(0);
+    await act(() => {
+      handle.current!.insert('ijkl');
+    });
+    expect(lastScrollX()).toBeGreaterThan(first);
+    await act(() => {
+      handle.current!.run('moveToStart');
+    });
+    expect(lastScrollX()).toEqual(0);
+  });
+
+  test('scrolls to the cursor when the editor gets narrower', async () => {
+    const handle = await renderEditor(Tex.parse('abcdefghijkl'));
+    await act(() => {
+      handle.current!.run('moveToEnd');
+    });
+    await layout(300);
+    const wide = lastScrollX()!;
+    expect(wide).toBeGreaterThan(0);
+    // The cursor stays the same distance from the right edge.
+    await layout(200);
+    expect(lastScrollX()).toBeCloseTo(wide + 100);
+  });
+
+  test("leaves the math where it was swiped when the cursor doesn't move", async () => {
+    const handle = await renderEditor(Tex.parse('abcdefgh'));
+    await act(() => {
+      handle.current!.run('moveToEnd');
+    });
+    await layout(100);
+    scrollTo.mockClear();
+    await swipeTo(0);
+    await fireEvent(getInput(), 'focus');
+    expect(lastScrollX()).toBeUndefined();
   });
 });

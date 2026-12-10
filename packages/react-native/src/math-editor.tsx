@@ -1,7 +1,18 @@
 import * as React from 'react';
 import { Canvas } from '@shopify/react-native-skia';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import type {
+  LayoutChangeEvent,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  ScrollViewInstance,
   StyleProp,
   TextInputInstance,
   TextInputKeyPressEvent,
@@ -125,7 +136,8 @@ export type MathEditorProps = {
   readonly style?: StyleProp<ViewStyle>;
   /**
    * Finds the editor in tests. Its hidden input gets the ID with `-input`
-   * added, and the view the math is drawn in the ID with `-math` added.
+   * added, the view the math is drawn in the ID with `-math` added, and the
+   * `ScrollView` around it the ID with `-scroll` added.
    */
   readonly testID?: string;
 };
@@ -304,7 +316,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
 
     const latestScene = React.useRef(scene);
     latestScene.current = scene;
-    const touchSelection = useTouchSelection({
+    const { handlers: touchHandlers, selecting } = useTouchSelection({
       getScene: () => latestScene.current,
       active,
       focus: handle.focus,
@@ -312,13 +324,55 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       run: handle.run,
     });
 
-    // After the state changes, or the cursor moves, report where the cursor
-    // is in the window.
-    const onCursorMoveRef = React.useRef(props.onCursorMove);
-    onCursorMoveRef.current = props.onCursorMove;
+    // The math scrolls sideways in a ScrollView when it's wider than the
+    // editor. scrollX and viewportWidth follow the ScrollView, which has no
+    // way to read them back.
+    const scrollRef = React.useRef<ScrollViewInstance>(null);
+    const scrollX = React.useRef(0);
+    const [viewportWidth, setViewportWidth] = React.useState<number | null>(
+      null,
+    );
+    const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>): void => {
+      scrollX.current = e.nativeEvent.contentOffset.x;
+    };
+    const handleLayout = (e: LayoutChangeEvent): void => {
+      setViewportWidth(e.nativeEvent.layout.width);
+    };
+
     const { cursor } = scene;
     const offset = Typesetter.SceneGraph.getSceneOffset(scene);
+
+    // Scrolls just enough to show the cursor, with a margin, as the web
+    // editor does. It's rebuilt each render so that it sees the latest
+    // cursor.
+    const scrollToCursor = (): void => {
+      const scroller = scrollRef.current;
+      if (!cursor || !scroller || viewportWidth === null) {
+        return;
+      }
+      // The drawing is the ScrollView's only content, so the cursor's
+      // position in the drawing is its position in the content.
+      const start = offset.x + cursor.x;
+      const x = Typesetter.getScrollLeftToShow(
+        { scrollLeft: scrollX.current, clientWidth: viewportWidth },
+        start,
+        start + cursor.width,
+        Typesetter.getCursorMargin(fontSize, viewportWidth),
+      );
+      if (x !== scrollX.current) {
+        scrollX.current = x;
+        scroller.scrollTo({ x, animated: false });
+      }
+    };
+
+    // After the state changes, or the cursor moves, scroll to the cursor and
+    // report where it is in the window. Re-renders that change neither, such
+    // as focusing the editor, leave the scroll position alone, so that it
+    // stays where the user swiped it.
+    const onCursorMoveRef = React.useRef(props.onCursorMove);
+    onCursorMoveRef.current = props.onCursorMove;
     React.useLayoutEffect(() => {
+      scrollToCursor();
       const view = canvasViewRef.current;
       if (!cursor || !view || !onCursorMoveRef.current) {
         return;
@@ -335,10 +389,17 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           height: cursor.height,
         });
       });
-      // scene and offset are new on every render; the cursor's position
-      // stands in for them.
+      // scene, offset and scrollToCursor are new on every render; the
+      // cursor's position stands in for them.
       // oxlint-disable-next-line react/exhaustive-deps
     }, [state, fontSize, cursor?.x, cursor?.y, cursor?.width, cursor?.height]);
+
+    // When the editor gets narrower or wider, e.g. when the phone is turned,
+    // scroll to the cursor again so that it doesn't end up past an edge.
+    React.useLayoutEffect(() => {
+      scrollToCursor();
+      // oxlint-disable-next-line react/exhaustive-deps
+    }, [viewportWidth]);
 
     const tex = React.useMemo(() => TeX.print(state.row), [state.row]);
     const label = props['aria-label'];
@@ -395,26 +456,40 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           importantForAccessibility="no-hide-descendants"
           testID={props.testID ? `${props.testID}-input` : undefined}
         />
-        <View
-          ref={canvasViewRef}
-          style={size}
-          {...touchSelection}
-          testID={props.testID ? `${props.testID}-math` : undefined}
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
+          onLayout={handleLayout}
+          // A drag that's selecting doesn't scroll.
+          scrollEnabled={!selecting}
+          // Taps on the math reach it while the keyboard is up, rather than
+          // only closing the keyboard.
+          keyboardShouldPersistTaps="always"
+          testID={props.testID ? `${props.testID}-scroll` : undefined}
         >
-          {/* Skia's web Canvas puts its style straight on a <div>, so it must
+          <View
+            ref={canvasViewRef}
+            style={size}
+            {...touchHandlers}
+            testID={props.testID ? `${props.testID}-math` : undefined}
+          >
+            {/* Skia's web Canvas puts its style straight on a <div>, so it must
               be one plain object. */}
-          <Canvas style={size}>
-            {drawScene(scene, {
-              color: props.color,
-              showHitboxes: props.showHitboxes,
-              placeholders:
-                emptyRowPlaceholders === 'none'
-                  ? undefined
-                  : emptyRowPlaceholders,
-              placeholderColors: props.placeholderColors,
-            })}
-          </Canvas>
-        </View>
+            <Canvas style={size}>
+              {drawScene(scene, {
+                color: props.color,
+                showHitboxes: props.showHitboxes,
+                placeholders:
+                  emptyRowPlaceholders === 'none'
+                    ? undefined
+                    : emptyRowPlaceholders,
+                placeholderColors: props.placeholderColors,
+              })}
+            </Canvas>
+          </View>
+        </ScrollView>
       </Pressable>
     );
   },
