@@ -78,7 +78,14 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.QuotientRule:
     case StepKind.ChainRule:
     case StepKind.SumRule:
+    case StepKind.SolveRationalEquation:
+    case StepKind.CancelDenominators:
+    case StepKind.CheckForExtraneousSolutions:
       return step.kind;
+    case StepKind.NoteRestrictions:
+      return `${step.kind} (${step.restrictions.length})`;
+    case StepKind.MultiplyBothSidesByLcd:
+      return `${step.kind} (${step.value.type})`;
     case StepKind.SolveForVariable:
     case StepKind.SolveSystem:
       return `${step.kind} (${step.numberOfSolutions})`;
@@ -149,6 +156,14 @@ describe('StepKind', () => {
         relation: parse(
           '2(x - 1)^{2} - 8 = 0',
         ) as Semantic.types.NumericRelation,
+        variable: Semantic.builders.identifier('x'),
+      },
+    ],
+    [
+      'SolveRationalEquation',
+      {
+        type: 'SolveRationalEquation',
+        relation: parse('\\frac{1}{x} + 1 = 2') as Semantic.types.Eq,
         variable: Semantic.builders.identifier('x'),
       },
     ],

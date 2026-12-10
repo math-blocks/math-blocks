@@ -15,6 +15,7 @@
  * Run more random cases with e.g.
  * `FUZZ_RUNS=5000 pnpm vitest run packages/solver/src/__tests__/step-equivalence.test.ts`.
  */
+import { builders } from '@math-blocks/semantic';
 import type * as Semantic from '@math-blocks/semantic';
 
 import { getNodes } from '../node-utils';
@@ -79,6 +80,29 @@ const hasMalformedNumber = (node: Node): boolean =>
     (n) => n.type === 'Number' && !/^[0-9]+(\.[0-9]+)?$/.test(n.value),
   );
 
+/**
+ * Clearing the denominators of a rational equation can add solutions where a
+ * denominator is zero, e.g. `x = 1` from `\frac{x}{x-1} = \frac{1}{x-1}`.
+ * The solver drops them in a later 'check for extraneous solutions' step.
+ * So for the steps that clear them, this adds `\frac{0}{d}` to `after` for
+ * each denominator `d` of `before`, which takes those points back out.
+ */
+const keepRestrictions = (step: Step): Node => {
+  const { before, after } = step;
+  if (
+    (step.kind !== StepKind.MultiplyBothSidesByLcd &&
+      step.kind !== StepKind.CancelDenominators) ||
+    after.type !== 'Equals'
+  ) {
+    return after;
+  }
+  const zeros = getNodes(before)
+    .filter((n) => n.type === 'Div')
+    .map((n) => builders.div(builders.number('0'), n.args[1]));
+  const [left, right] = after.args;
+  return builders.eq([builders.add([left, ...zeros]), right]);
+};
+
 const check = (step: Step): Verdict => {
   const { before, after } = step;
   if (hasMalformedNumber(after) && !hasMalformedNumber(before)) {
@@ -88,7 +112,7 @@ const check = (step: Step): Verdict => {
     return 'unchecked';
   }
   if (before.type === 'Equals' && after.type === 'Equals') {
-    const result = haveSameSolutions(before, after);
+    const result = haveSameSolutions(before, keepRestrictions(step));
     return result === 'same'
       ? 'ok'
       : result === 'different'

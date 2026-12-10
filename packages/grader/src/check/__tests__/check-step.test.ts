@@ -264,6 +264,74 @@ describe('checkStep', () => {
     });
   });
 
+  describe('repeated roots', () => {
+    test.each([
+      ['x^2 + 2x + 1 = 0', 'x = -1'],
+      ['x^2 - 6x + 9 = 0', 'x = 3'],
+    ])('%s -> %s is equivalent', (prev, next) => {
+      expect(statusOf(prev, next)).toBe('equivalent');
+    });
+  });
+
+  describe('rational equations', () => {
+    test.each([
+      ['1/x + 1 = 2', '1 + x = 2x'],
+      ['1/x + 1 = 2', 'x = 1'],
+      ['x / (x + 1) = 2', 'x = 2(x + 1)'],
+      ['x / (x + 1) = 2', 'x = -2'],
+      ['2 / (x + 1) - 1/x = 0', '2x - (x + 1) = 0'],
+      // `x = 2` is extraneous.
+      ['x^2 / (x - 2) = 4 / (x - 2)', 'x = -2'],
+    ])('%s -> %s is equivalent', (prev, next) => {
+      expect(statusOf(prev, next)).toBe('equivalent');
+    });
+
+    test.each([
+      ['1/x + 1 = 2', 'x = 2'],
+      ['x / (x + 1) = 2', 'x = 2x + 1'],
+      ['x^2 / (x - 2) = 4 / (x - 2)', 'x = 2, x = -2'],
+    ])('%s -> %s is not equivalent', (prev, next) => {
+      expect(statusOf(prev, next)).toBe('not-equivalent');
+    });
+
+    it('drops a restricted value', () => {
+      // `x/x = 1` holds for every x but 0, while `x = x` holds for every x.
+      const result = check('x/x = 1', 'x = x');
+      expect(result.status).toBe('not-equivalent');
+      if (result.status === 'not-equivalent') {
+        expect(result.prevAnswer).toMatchObject({
+          type: 'NotEquals',
+          args: [
+            { type: 'Identifier', name: 'x' },
+            { type: 'Number', value: '0' },
+          ],
+        });
+      }
+    });
+
+    it('rejects an extraneous solution', () => {
+      // Clearing the denominators gives `x = 1`, which makes them zero, so
+      // there are no solutions.
+      const result = check('x / (x - 1) = 1 / (x - 1)', 'x = 1');
+      expect(result.status).toBe('not-equivalent');
+      if (result.status === 'not-equivalent') {
+        expect(result.prevAnswer.type).toBe('EmptySet');
+      }
+    });
+
+    it('matches a repeated root, which a rational equation lists once', () => {
+      expect(
+        statusOf('x^2 - 12x + 36 = 0', '(x^2 - 12x + 36) / x = 0 / x'),
+      ).toBe('equivalent');
+    });
+
+    it('matches two rational equations with no solutions', () => {
+      expect(statusOf('x / (x - 1) = 1 / (x - 1)', '1/x = 0')).toBe(
+        'equivalent',
+      );
+    });
+  });
+
   describe('mixed steps', () => {
     it("doesn't treat an equation and an expression as equivalent", () => {
       expect(statusOf('2x + 5 = 10', '2x + 5')).toBe('not-equivalent');
@@ -331,9 +399,13 @@ describe('checkStep', () => {
       });
     });
 
-    it('returns unknown when the variable is in an exponent or denominator', () => {
+    it('returns unknown when the variable is in an exponent', () => {
       expect(statusOf('2^x = 8', 'x = 3')).toBe('unknown');
-      expect(statusOf('1/x + 1 = 2', 'x = 1')).toBe('unknown');
+    });
+
+    it('returns unknown when a rational equation leaves a quadratic not in standard form', () => {
+      // TODO(#705): the solver can't solve `x^2 + 6 = 5x` yet.
+      expect(statusOf('x + 6/x = 5', 'x^2 + 6 = 5x')).toBe('unknown');
     });
 
     it('returns unknown for quadratic inequalities', () => {

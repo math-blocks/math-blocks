@@ -129,6 +129,7 @@ const problemNode = (problem: Solver.Problem): Semantic.types.Node => {
     case 'Differentiate':
     case 'SolveLinearRelation':
     case 'SolveQuadraticEquation':
+    case 'SolveRationalEquation':
       return problem.relation;
     case 'SolveSystemOfEquations':
       return problem.equations;
