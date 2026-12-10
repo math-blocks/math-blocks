@@ -156,6 +156,13 @@ export const EXAMPLE_GROUPS: readonly ExampleGroup[] = [
         variable: 'x',
         note: 'chain rule',
       },
+      {
+        tex: 'y = (x^2 + 1)^5',
+        label: 'y = (x² + 1)⁵',
+        action: 'Differentiate',
+        variable: 'x',
+        note: 'chain rule',
+      },
     ],
   },
   {

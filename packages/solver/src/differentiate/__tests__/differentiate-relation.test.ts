@@ -91,6 +91,17 @@ describe('differentiateRelation', () => {
     `);
   });
 
+  it('applies the chain rule to a power of a sum', () => {
+    expect(differentiated('y = (2x + 1)^3')).toMatchInlineSnapshot(`
+      [
+        "\\frac{dy}{dx}=24x^{2}+24x+6",
+        "y=(2x+1)^{3}",
+        "\\frac{dy}{dx}=\\frac{d}{dx}((2x+1)^{3}) - differentiate",
+        "\\frac{dy}{dx}=24x^{2}+24x+6 - chain-rule",
+      ]
+    `);
+  });
+
   it('solves for the other variable first', () => {
     expect(differentiated('x = 2y + 3')).toMatchInlineSnapshot(`
       [

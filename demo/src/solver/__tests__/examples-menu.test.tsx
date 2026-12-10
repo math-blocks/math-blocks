@@ -86,6 +86,7 @@ describe('ExamplesMenu', () => {
       'y = (x² + 1)(3x − 2), product rule',
       'f(x) = x/(x + 1), quotient rule',
       'y = e^(x²), chain rule',
+      'y = (x² + 1)⁵, chain rule',
       '2(x + 3) − 4x, simplify',
       '1/2 + 1/3, simplify',
       '√12 + √27, simplify',
