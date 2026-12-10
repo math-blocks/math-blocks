@@ -311,7 +311,7 @@ describe('MathEditor', () => {
       expect(onChange).not.toHaveBeenCalled();
     });
 
-    test('insert, run, apply and getState', () => {
+    test('insert, run and apply change the state that getState returns, call onChange once each, re-render the editor and can be undone', () => {
       const onChange = vi.fn();
       const { handle, editor } = renderEditor({ onChange });
       act(() => {
