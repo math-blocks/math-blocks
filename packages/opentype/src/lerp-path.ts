@@ -1,9 +1,15 @@
-import type { Path, Command } from '@math-blocks/opentype';
+import type { Path, Command } from './tables/cff-types';
 
 const lerp = (a: number, b: number, amount: number): number => {
   return amount * b + (1 - amount) * a;
 };
 
+/**
+ * Returns the outline `amount` of the way from `path1` to `path2`, where 0
+ * gives `path1` and 1 gives `path2`. The two paths must have the same
+ * commands in the same order, as a glyph and its variations do; it throws
+ * when they don't.
+ */
 export const lerpPath = (path1: Path, path2: Path, amount: number): Path => {
   const commands: Command[] = [];
 

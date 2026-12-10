@@ -1,0 +1,250 @@
+// The helpers that renderers use to draw a scene.
+import fs from 'fs';
+import path from 'path';
+import { Blob } from 'buffer';
+
+import * as Editor from '@math-blocks/editor';
+import { getFontData, parse } from '@math-blocks/opentype';
+
+import * as Layout from '../layout';
+import { typeset } from '../typeset';
+import { MathStyle, RenderMode } from '../enums';
+import * as SceneGraph from '../scene-graph';
+
+import type { FontData } from '@math-blocks/opentype';
+import type { Context, Glyph } from '../types';
+
+const ASSETS = path.join(__dirname, '../../../../assets');
+
+const loadFontData = async (file: string): Promise<FontData> =>
+  getFontData(
+    await parse(new Blob([fs.readFileSync(path.join(ASSETS, file))])),
+    file,
+  );
+
+const makeContext = (
+  fontData: FontData,
+  glyphStrokeWidth?: number,
+): Context => ({
+  fontData,
+  baseFontSize: 64,
+  mathStyle: MathStyle.Display,
+  cramped: false,
+  renderMode: RenderMode.Static,
+  operators: [],
+  glyphStrokeWidth,
+});
+
+const STYLE = {};
+
+const charNode = (glyph: Glyph, x = 0, y = 0): SceneGraph.Glyph => ({
+  type: 'char',
+  x,
+  y,
+  width: 0,
+  glyph,
+  style: STYLE,
+});
+
+const groupNode = (children: readonly SceneGraph.Node[]): SceneGraph.Group => ({
+  type: 'group',
+  x: 0,
+  y: 0,
+  bounds: { width: 0, height: 0, depth: 0 },
+  children,
+  style: STYLE,
+});
+
+let stix: FontData;
+let latinModern: FontData;
+
+beforeAll(async () => {
+  stix = await loadFontData('STIX2Math.otf');
+  latinModern = await loadFontData('latinmodern-math.otf');
+});
+
+describe('getSceneOffset and getSceneSize', () => {
+  test('leave room for the cursor and put the baseline where the content is', () => {
+    const b = Editor.builders;
+    const row = b.row([b.frac([b.char('1')], [b.char('2')])]);
+    const scene = typeset(row, makeContext(stix));
+    const { bounds } = scene.content;
+
+    expect(SceneGraph.getSceneOffset(scene)).toEqual({
+      x: SceneGraph.CURSOR_WIDTH / 2,
+      y: scene.height - (bounds.depth + bounds.height),
+    });
+    expect(SceneGraph.getSceneSize(scene)).toEqual({
+      width: scene.width + SceneGraph.CURSOR_WIDTH,
+      height: scene.height,
+    });
+  });
+});
+
+describe('getStroke and getStrokeInFontUnits', () => {
+  test('are 0 without a glyph stroke', () => {
+    const glyph = Layout.makeGlyph('x', 1, makeContext(stix));
+    expect(SceneGraph.getStroke(glyph)).toBe(0);
+    expect(SceneGraph.getStrokeInFontUnits(glyph, stix.font)).toBe(0);
+  });
+
+  test('scale the em fraction to pixels and to font units', () => {
+    const glyph = { size: 64, strokeWidth: 0.02 };
+    expect(SceneGraph.getStroke(glyph)).toBeCloseTo(1.28);
+    // STIX Two Math has 1000 units per em.
+    expect(SceneGraph.getStrokeInFontUnits(glyph, stix.font)).toBe(
+      0.02 * stix.font.head.unitsPerEm,
+    );
+  });
+});
+
+describe('getPlaceholderGlyphGeometry', () => {
+  test('is null for a glyph the font has', () => {
+    const context = makeContext(stix);
+    const glyph = Layout.makeGlyph('x', stix.font.getGlyphID('x'), context);
+    expect(SceneGraph.getPlaceholderGlyphGeometry(charNode(glyph))).toBeNull();
+  });
+
+  describe.each(['STIX2Math.otf', 'latinmodern-math.otf'])('%s', (file) => {
+    const fontData = (): FontData =>
+      file === 'STIX2Math.otf' ? stix : latinModern;
+
+    test("the box's outside edge matches the glyph's metrics", () => {
+      const context = makeContext(fontData());
+      const glyph = Layout.makePlaceholderGlyph('θ', context);
+      const metrics = glyph.placeholder!;
+      const scale = glyph.size / fontData().font.head.unitsPerEm;
+      const x = 10;
+      const y = 50;
+
+      const { box } = SceneGraph.getPlaceholderGlyphGeometry(
+        charNode(glyph, x, y),
+      )!;
+
+      const half = box.strokeWidth / 2;
+      expect(box.x - half).toBeCloseTo(x + metrics.bearingX * scale);
+      expect(box.y - half).toBeCloseTo(y - metrics.bearingY * scale);
+      expect(box.width + box.strokeWidth).toBeCloseTo(metrics.width * scale);
+      expect(box.height + box.strokeWidth).toBeCloseTo(metrics.height * scale);
+      expect(box.radius).toBeCloseTo(box.width * 0.2);
+    });
+
+    test('the "?" is centred in the box', () => {
+      const context = makeContext(fontData());
+      const glyph = Layout.makePlaceholderGlyph('θ', context);
+      const { box, mark } = SceneGraph.getPlaceholderGlyphGeometry(
+        charNode(glyph),
+      )!;
+      const metrics = fontData().font.getGlyphMetrics(mark.glyphID);
+
+      expect(mark.glyphID).toBe(glyph.glyphID);
+      expect(mark.scale).toBeLessThan(
+        glyph.size / fontData().font.head.unitsPerEm,
+      );
+      // The mark is drawn flipped, so its top is at y - bearingY * scale.
+      const left = mark.x + metrics.bearingX * mark.scale;
+      const top = mark.y - metrics.bearingY * mark.scale;
+      const right = left + metrics.width * mark.scale;
+      const bottom = top + metrics.height * mark.scale;
+      expect((left + right) / 2).toBeCloseTo(box.x + box.width / 2);
+      expect((top + bottom) / 2).toBeCloseTo(box.y + box.height / 2);
+      expect(mark.strokeWidth).toBe(0);
+    });
+
+    test('a glyph stroke thickens the outline but keeps the box inside it the same', () => {
+      const plain = Layout.makePlaceholderGlyph('θ', makeContext(fontData()));
+      const stroked = Layout.makePlaceholderGlyph(
+        'θ',
+        makeContext(fontData(), 0.02),
+      );
+      const a = SceneGraph.getPlaceholderGlyphGeometry(charNode(plain))!;
+      const b = SceneGraph.getPlaceholderGlyphGeometry(charNode(stroked))!;
+
+      const stroke = SceneGraph.getStroke(stroked);
+      expect(b.box.strokeWidth).toBeCloseTo(a.box.strokeWidth + stroke);
+      expect(b.box.width).toBeCloseTo(a.box.width);
+      expect(b.box.height).toBeCloseTo(a.box.height);
+      // The "?" is scaled down, so its stroke is widened to match the
+      // glyphs around it once it's scaled.
+      expect(b.mark.strokeWidth * b.mark.scale).toBeCloseTo(stroke);
+    });
+  });
+});
+
+describe('forEachGlyph', () => {
+  const visit = (nodes: readonly SceneGraph.Node[]): [FontData, number][] => {
+    const visited: [FontData, number][] = [];
+    SceneGraph.forEachGlyph(nodes, (fontData, glyphID) => {
+      visited.push([fontData, glyphID]);
+    });
+    return visited;
+  };
+
+  test('visits each distinct glyph once, in the order it is first drawn, inside groups', () => {
+    const context = makeContext(stix);
+    const glyph = (char: string): SceneGraph.Glyph =>
+      charNode(Layout.makeGlyph(char, stix.font.getGlyphID(char), context));
+
+    const visited = visit([
+      groupNode([glyph('b'), glyph('a')]),
+      groupNode([groupNode([glyph('a'), glyph('c')]), glyph('b')]),
+    ]);
+
+    expect(visited).toEqual([
+      [stix, stix.font.getGlyphID('b')],
+      [stix, stix.font.getGlyphID('a')],
+      [stix, stix.font.getGlyphID('c')],
+    ]);
+  });
+
+  test('tells the same glyph ID apart in different fonts', () => {
+    const id = 10;
+    const visited = visit([
+      charNode(Layout.makeGlyph('x', id, makeContext(stix))),
+      charNode(Layout.makeGlyph('x', id, makeContext(latinModern))),
+      charNode(Layout.makeGlyph('x', id, makeContext(stix))),
+    ]);
+    expect(visited).toEqual([
+      [stix, id],
+      [latinModern, id],
+    ]);
+  });
+
+  test('skips placeholder glyphs, interpolated glyphs, lines and rects', () => {
+    const context = makeContext(stix);
+    const placeholder = Layout.makePlaceholderGlyph('θ', context);
+    const interpolated: SceneGraph.InterpolatedGlyph = {
+      type: 'interpolated',
+      x: 0,
+      y: 0,
+      width: 0,
+      amount: 0.5,
+      interpolatedGlyph: {
+        type: 'InterpolatedGlyph',
+        glyphID1: 1,
+        glyphID2: 2,
+        amount: 0.5,
+        size: 64,
+        fontData: stix,
+        isDelimiter: false,
+        style: STYLE,
+      },
+      style: STYLE,
+    };
+    const visited = visit([
+      charNode(placeholder),
+      interpolated,
+      { type: 'line', x1: 0, y1: 0, x2: 1, y2: 0, thickness: 1, style: STYLE },
+      { type: 'rect', x: 0, y: 0, width: 1, height: 1, style: STYLE },
+    ]);
+    expect(visited).toEqual([]);
+  });
+});
+
+describe('PLACEHOLDER_COLORS', () => {
+  test('has the same colors for each scheme', () => {
+    expect(Object.keys(SceneGraph.PLACEHOLDER_COLORS.dark).sort()).toEqual(
+      Object.keys(SceneGraph.PLACEHOLDER_COLORS.light).sort(),
+    );
+  });
+});

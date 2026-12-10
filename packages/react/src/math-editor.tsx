@@ -10,7 +10,7 @@ import { useFontSettings } from './font-settings';
 import type { CssFontSettings } from './font-settings';
 import { useMissingGlyphs } from './use-missing-glyphs';
 import styles from './editor.module.css';
-import SceneRenderer, { getSceneOffset } from './scene-renderer';
+import SceneRenderer from './scene-renderer';
 import type { EmptyRowPlaceholders } from './scene-renderer';
 import useEventListener from './use-event-listener';
 import { useEditorShortcuts } from './shortcuts';
@@ -464,7 +464,7 @@ const MathEditorWithRef = (
   // neither, such as focusing the editor, leave the scroll position alone, so
   // that it stays where the user scrolled it.
   const { cursor } = scene;
-  const offset = getSceneOffset(scene);
+  const offset = Typesetter.SceneGraph.getSceneOffset(scene);
 
   // Scrolls just enough to show the cursor, with a margin. It's rebuilt each
   // render so that it sees the latest cursor.
