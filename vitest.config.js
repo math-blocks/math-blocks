@@ -5,6 +5,10 @@ import { defineConfig } from 'vitest/config';
 import viteConfig from './vite.config.js';
 
 const REACT_NATIVE_TESTS = 'packages/react-native/**/*.test.{ts,tsx}';
+// packages/react-native's tests of behaviour only iOS and Android have, which
+// Jest runs with React Native's preset (see its jest.config.js).
+const REACT_NATIVE_JEST_TESTS =
+  'packages/react-native/**/*.native.test.{ts,tsx}';
 
 // Only reuse the demo's module resolution (the @math-blocks/* alias that points
 // each package at its src/index.ts). Its plugins and build settings are for the
@@ -74,6 +78,7 @@ export default defineConfig({
         test: {
           name: 'react-native',
           include: [REACT_NATIVE_TESTS],
+          exclude: [REACT_NATIVE_JEST_TESTS],
         },
       },
     ],

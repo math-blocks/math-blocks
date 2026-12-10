@@ -30,6 +30,11 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: test
         run: pnpm coverage
+      # @math-blocks/react-native's tests of iOS and Android behaviour, which
+      # run in Jest with React Native's preset rather than in Vitest. Codecov
+      # merges their coverage with Vitest's.
+      - name: test (React Native)
+        run: pnpm test:native --coverage
       - name: codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:

@@ -199,6 +199,15 @@ would otherwise get React 18.
   differs, and writes what it drew next to the snapshot as `<name>.actual.png`
   (ignored by git). Run `pnpm vitest run --project react-native -u` to accept
   the new images. A missing snapshot is written on the first run, except in CI.
+- **iOS and Android** behaviour runs in Jest, in `*.native.test.tsx` files,
+  with React Native Testing Library (`pnpm test:native`). react-native-web
+  can't show it: there, `Platform.OS` is `'web'` and events are the DOM's. Jest
+  uses React Native's own preset, so `Platform.OS` is `'ios'`, and Skia's Jest
+  setup, which draws with CanvasKit. Import RNTL from
+  `@testing-library/react-native/pure`: its main entry adds Jest matcher types
+  that clash with jest-dom's in the Vitest tests. Put a test here only when it
+  needs native behaviour; everything else goes in the Vitest project, which is
+  faster and shares its setup with the other packages.
 
 `tsconfig.json` points imports of React's types at React 19's too, since Skia
 and the other packages don't have them in their own `node_modules`.

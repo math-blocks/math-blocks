@@ -52,6 +52,7 @@
     "start": "vite",
     "test": "vitest run",
     "test:types": "tstyche",
+    "test:native": "pnpm --filter @math-blocks/react-native test:native",
     "test:debug": "vitest run --inspect-brk --no-file-parallelism",
     "coverage": "vitest run --coverage",
     "e2e": "playwright test",
