@@ -3,7 +3,7 @@
  */
 // A placeholder for the component tests, which check that React Native
 // components run here: `react-native` is aliased to react-native-web (see
-// vitest.config.ts), React Testing Library renders them into jsdom, and Skia is
+// vitest.config.js), React Testing Library renders them into jsdom, and Skia is
 // mocked, since its Canvas needs a native module or CanvasKit.
 import * as React from 'react';
 import { Text, View } from 'react-native';
