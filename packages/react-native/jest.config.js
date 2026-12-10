@@ -22,12 +22,7 @@ export default {
   transform: {
     '^.+\\.(js|jsx|ts|tsx|mjs)$': [
       'babel-jest',
-      {
-        presets: ['module:@react-native/babel-preset'],
-        // The other packages' source uses `export * as`, which React
-        // Native's preset leaves to Metro.
-        plugins: ['@babel/plugin-transform-export-namespace-from'],
-      },
+      { presets: ['module:@react-native/babel-preset'] },
     ],
   },
   // React Native, Skia and the other React Native packages ship code that

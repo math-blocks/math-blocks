@@ -37,9 +37,13 @@ export type {
   Action,
   MoveScope,
 } from './reducer/types';
-export * as PathUtils from './reducer/path-utils';
-export * as SelectionUtils from './reducer/selection-utils';
-export * as HistoryUtils from './reducer/history';
+// Imported and then exported, rather than with `export * as`: React Native's
+// Babel preset can't turn `export * as` into CommonJS, and
+// @math-blocks/react-native's Jest tests load this file from source with it.
+import * as PathUtils from './reducer/path-utils';
+import * as SelectionUtils from './reducer/selection-utils';
+import * as HistoryUtils from './reducer/history';
+export { PathUtils, SelectionUtils, HistoryUtils };
 export type { History } from './reducer/history';
 
 export { serializer } from './token/serializer';
