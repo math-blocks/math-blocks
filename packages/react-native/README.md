@@ -5,10 +5,11 @@ React Native components for rendering and editing math, drawn with
 on iOS and Android, including in Expo Go, and on the web with
 react-native-web.
 
-**This package is being built and exports nothing yet.** The plan is in the
+**This package is being built.** It exports `MathRenderer` and `drawScene`
+so far. The plan is in the
 [React Native milestone](https://github.com/math-blocks/math-blocks/milestone/21):
-`MathRenderer`, `MathEditor` and `MathInput`, sharing the typesetter, editor
-and fonts with `@math-blocks/react`.
+`MathEditor` and `MathInput` come next, sharing the typesetter, editor and
+fonts with `@math-blocks/react`.
 
 ## Requirements
 
@@ -17,6 +18,41 @@ and fonts with `@math-blocks/react`.
 - `@shopify/react-native-skia` 2.14 or later
 
 These follow the versions Expo's SDK 58 lists.
+
+## MathRenderer
+
+`MathRenderer` typesets math and draws it in a Skia `Canvas`, in a view the
+size of the math. It reads the font from `FontDataContext` in
+`@math-blocks/react-common`:
+
+```tsx
+import { FontDataContext } from '@math-blocks/react-common';
+import { MathRenderer } from '@math-blocks/react-native';
+import { parse } from '@math-blocks/tex';
+
+<FontDataContext.Provider value={fontData}>
+  <MathRenderer row={parse('x^2+1')} fontSize={32} color="#222" />
+</FontDataContext.Provider>;
+```
+
+It takes the props of the web `MathRenderer` that don't need the DOM: `row`,
+`fontSize`, `mathStyle`, `renderMode`, `radicalDegreeAlgorithm`,
+`glyphStrokeWidth`, `fontVariations`, `emptyRowPlaceholders`, `selection`,
+`showHitboxes` and `onMissingGlyph`. React Native has no CSS for it to read
+colors from, so they're props too: `color`, `selectionColor` and
+`placeholderColors`.
+
+Screen readers read it as an image whose label is the math's TeX, e.g.
+`\frac{1}{2}`. Pass `aria-hidden` to hide it from them, for example when the
+math is decorative or the app gives its own description.
+
+## drawScene
+
+`drawScene(scene, options)` returns the Skia elements that draw a typeset
+scene, without a `Canvas`, for drawing math as part of something else, or
+off screen with Skia's `drawAsPicture`. The drawing's top-left corner is at
+(0, 0), and its size is `SceneGraph.getSceneSize(scene)` from
+`@math-blocks/typesetter`.
 
 ## Development
 
@@ -27,12 +63,21 @@ packages that don't declare it still find React 18's types at the root.
 
 ### Tests
 
+The package's tests are a Vitest project of their own (see the root
+`vitest.config.js`). It aliases `react-native` to react-native-web, picks
+Skia's web build, and gives every import of `react` from source React 19,
+including the imports in packages such as `@math-blocks/react-common`, which
+would otherwise get React 18.
+
 - **Components** run in jsdom with React Testing Library, the same as
-  `@math-blocks/react`'s. Vitest aliases `react-native` to react-native-web
-  (see the root `vitest.config.js`), and the tests mock Skia, whose `Canvas`
-  needs a native module or CanvasKit.
-- **Rendering** runs in Node with Skia's
+  `@math-blocks/react`'s. The tests mock Skia, whose `Canvas` needs a native
+  module or CanvasKit.
+- **Rendering** snapshots describe the Skia elements `drawScene` returns. A few
+  tests also draw with Skia's
   [headless mode](https://shopify.github.io/react-native-skia/docs/getting-started/headless),
-  which draws with CanvasKit, Skia compiled to WebAssembly. A test draws off
-  screen and checks the pixels. Vitest transforms Skia rather than loading it
-  with `require()`, so that its imports of `react-native` get the alias too.
+  which draws with CanvasKit, Skia compiled to WebAssembly, in Node, and check
+  the pixels. Vitest transforms Skia rather than loading it with `require()`,
+  so that its imports of `react-native` get the alias too.
+
+`tsconfig.json` points imports of React's types at React 19's too, since Skia
+and the other packages don't have them in their own `node_modules`.

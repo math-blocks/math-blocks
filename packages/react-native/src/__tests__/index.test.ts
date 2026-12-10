@@ -1,6 +1,11 @@
-// The package is being built. This changes as the components are added.
-import * as ReactNativeMath from '../index';
+import { LoadSkiaWeb } from '@shopify/react-native-skia/lib/module/web';
 
-test('exports nothing yet', () => {
-  expect(Object.keys(ReactNativeMath)).toEqual([]);
+test('exports', async () => {
+  // Skia's web build reads CanvasKit when it's imported.
+  await LoadSkiaWeb();
+  const ReactNativeMath = await import('../index');
+  expect(Object.keys(ReactNativeMath).sort()).toEqual([
+    'MathRenderer',
+    'drawScene',
+  ]);
 });

@@ -1,0 +1,202 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`drawScene > a pending glyph is in a half-opacity layer 1`] = `
+"
+Group
+  Group transform=[{translateX: 1}, {translateY: 1}]
+    Group transform=[{translateX: 0}, {translateY: 46.2}]
+      Group transform=[{translateX: 0}, {translateY: 0}]
+        Group transform=[{translateX: 0}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+          Path path=path(46.295 -230 287.086 1000) color="black"
+        Group transform=[{translateX: 21.81}, {translateY: 0}]
+          Group transform=[{translateX: 0}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+            Path path=path(23 -10 517 489) color="black"
+          Group transform=[{translateX: 33.54}, {translateY: 0}]
+            Group transform=[{translateX: 15}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+              Path path=path(62 -40 596 598) color="black"
+          Group transform=[{translateX: 106.74}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+            Path path=path(74 0 352 639) color="black"
+        Group transform=[{translateX: 158.25}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}] layer=Paint opacity=0.5
+          Path path=path(30.118 -230 287.086 1000) color="black"
+"
+`;
+
+exports[`drawScene > a selection 1`] = `
+"
+Group
+  Group transform=[{translateX: 1}, {translateY: 0.3}]
+    Group transform=[{translateX: 0}, {translateY: 42.3}]
+      Group
+        Rect x=0 y=-46.2 width=106.5 height=60 color="#b4d5fe"
+      Group transform=[{translateX: 33.3}, {translateY: 0}]
+    Group transform=[{translateX: 0}, {translateY: 42.3}]
+      Group transform=[{translateX: 0}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+        Path path=path(49 -12 490 491) color="black"
+      Group transform=[{translateX: 33.3}, {translateY: 0}]
+        Group transform=[{translateX: 15}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+          Path path=path(62 -40 596 598) color="black"
+      Group transform=[{translateX: 106.5}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+        Path path=path(46 -12 437 717) color="black"
+"
+`;
+
+exports[`drawScene > an interpolated glyph 1`] = `
+"
+Group
+  Group transform=[{translateX: 1}, {translateY: 0.66}]
+    Group transform=[{translateX: 0}, {translateY: 28.74}]
+      Group transform=[{translateX: 0}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+        Path path=path(23 -10 517 489) color="black"
+      Group transform=[{translateX: 40}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}] layer=Paint opacity=0.5
+        Path path=path(47.5 -259.5 291.5 1059) color="black"
+"
+`;
+
+exports[`drawScene > characters the font can't draw are drawn as placeholders 1`] = `
+"
+Group
+  Group transform=[{translateX: 1}, {translateY: 0.58}]
+    Group transform=[{translateX: 0}, {translateY: 35.22}]
+      Group
+        RoundedRect x=5.04 y=-33.18 width=25.5 height=35.34 r=5.1 color="black" style="stroke" strokeWidth=4.08
+        Group transform=[{translateX: 9.075}, {translateY: -1.629}, {scaleX: 0.042}, {scaleY: -0.042}]
+          Path path=path(30 -8 355 677) color="black"
+      Group transform=[{translateX: 35.58}, {translateY: 0}]
+        Group transform=[{translateX: 15}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+          Path path=path(62 -40 596 598) color="black"
+      Group layer=Paint opacity=0.5
+        RoundedRect x=113.82 y=-33.18 width=25.5 height=35.34 r=5.1 color="black" style="stroke" strokeWidth=4.08
+        Group transform=[{translateX: 117.855}, {translateY: -1.629}, {scaleX: 0.042}, {scaleY: -0.042}]
+          Path path=path(30 -8 355 677) color="black"
+"
+`;
+
+exports[`drawScene > empty row placeholders > dashed 1`] = `
+"
+Group
+  Group transform=[{translateX: 1}, {translateY: 0.72}]
+    Group transform=[{translateX: 0}, {translateY: 90.12}]
+      Group transform=[{translateX: 0}, {translateY: -15.48}]
+        Group transform=[{translateX: 0}, {translateY: -26.64}]
+        Group transform=[{translateX: 0}, {translateY: 0}]
+        Group transform=[{translateX: 0}, {translateY: 59.04}]
+    Group transform=[{translateX: 0}, {translateY: 90.12}]
+      Group transform=[{translateX: 0}, {translateY: -15.48}]
+        Group transform=[{translateX: 0}, {translateY: -26.64}]
+          Group
+            RoundedRect x=6.48 y=-48 width=33.3 height=63.6 r=2 color="#eaf1fd"
+            RoundedRect x=6.48 y=-48 width=33.3 height=63.6 r=2 color="#2f6fdf" style="stroke" strokeWidth=1.5
+              DashPathEffect intervals=[3, 2]
+          Group
+            Rect x=10.975 y=-46.2 width=1 height=60 color="black"
+        Group transform=[{translateX: 0}, {translateY: 0}]
+          Line p1=(0, 0) p2=(46.26, 0) color="black" style="stroke" strokeWidth=4.08 strokeCap="butt"
+        Group transform=[{translateX: 0}, {translateY: 59.04}]
+          Group
+            RoundedRect x=6.48 y=-48 width=33.3 height=63.6 r=2 color="#9a9fa8" style="stroke" strokeWidth=1.5
+              DashPathEffect intervals=[3, 2]
+"
+`;
+
+exports[`drawScene > empty row placeholders > solid 1`] = `
+"
+Group
+  Group transform=[{translateX: 1}, {translateY: 0.72}]
+    Group transform=[{translateX: 0}, {translateY: 90.12}]
+      Group transform=[{translateX: 0}, {translateY: -15.48}]
+        Group transform=[{translateX: 0}, {translateY: -26.64}]
+        Group transform=[{translateX: 0}, {translateY: 0}]
+        Group transform=[{translateX: 0}, {translateY: 59.04}]
+    Group transform=[{translateX: 0}, {translateY: 90.12}]
+      Group transform=[{translateX: 0}, {translateY: -15.48}]
+        Group transform=[{translateX: 0}, {translateY: -26.64}]
+          Group
+            Rect x=10.975 y=-46.2 width=1 height=60 color="black"
+        Group transform=[{translateX: 0}, {translateY: 0}]
+          Line p1=(0, 0) p2=(46.26, 0) color="black" style="stroke" strokeWidth=4.08 strokeCap="butt"
+        Group transform=[{translateX: 0}, {translateY: 59.04}]
+          RoundedRect x=6.48 y=-48 width=33.3 height=63.6 r=2 color="#cfcfcf"
+"
+`;
+
+exports[`drawScene > glyph strokes 1`] = `
+"
+Group
+  Group transform=[{translateX: 1}, {translateY: 0.72}]
+    Group transform=[{translateX: 0}, {translateY: 64.71}]
+      Group transform=[{translateX: 0.45}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+        Path path=path(29 -11 498 453) color="black"
+        Path path=path(29 -11 498 453) color="black" style="stroke" strokeWidth=15 strokeJoin="round"
+      Group transform=[{translateX: 35.22}, {translateY: 0}]
+        Group transform=[{translateX: 0}, {translateY: -21.78}]
+          Group transform=[{translateX: 0.315}, {translateY: 0}, {scaleX: 0.042}, {scaleY: -0.042}]
+            Path path=path(50 0 399 666) color="black"
+            Path path=path(50 0 399 666) color="black" style="stroke" strokeWidth=15 strokeJoin="round"
+      Group transform=[{translateX: 56.85}, {translateY: 0}]
+        Group transform=[{translateX: 15.45}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+          Path path=path(56 -83 666 666) color="black"
+          Path path=path(56 -83 666 666) color="black" style="stroke" strokeWidth=15 strokeJoin="round"
+      Group transform=[{translateX: 134.43}, {translateY: -15}]
+        Group transform=[{translateX: 0}, {translateY: -9.3}]
+          Group transform=[{translateX: 2.85}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+            Path path=path(89 0 330 666) color="black"
+            Path path=path(89 0 330 666) color="black" style="stroke" strokeWidth=15 strokeJoin="round"
+        Group transform=[{translateX: 0}, {translateY: 0}]
+          Line p1=(0, 0) p2=(35.7, 0) color="black" style="stroke" strokeWidth=3.3 strokeCap="butt"
+        Group transform=[{translateX: 0}, {translateY: 35.82}]
+          Group transform=[{translateX: 3.15}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+            Path path=path(29 -205 461 647) color="black"
+            Path path=path(29 -205 461 647) color="black" style="stroke" strokeWidth=15 strokeJoin="round"
+"
+`;
+
+exports[`drawScene > glyphs, a fraction rule and a radical 1`] = `
+"
+Group
+  Group transform=[{translateX: 1}, {translateY: 0}]
+    Group transform=[{translateX: 0}, {translateY: 71.22}]
+      Group transform=[{translateX: 0}, {translateY: -15.48}]
+        Group transform=[{translateX: 0}, {translateY: -13.44}]
+          Group transform=[{translateX: 4.08}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+            Path path=path(49 -12 490 491) color="black"
+          Group transform=[{translateX: 37.38}, {translateY: 0}]
+            Group transform=[{translateX: 15}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+              Path path=path(62 -40 596 598) color="black"
+          Group transform=[{translateX: 110.58}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+            Path path=path(46 -12 437 717) color="black"
+        Group transform=[{translateX: 0}, {translateY: 0}]
+          Line p1=(0, 0) p2=(145.74, 0) color="black" style="stroke" strokeWidth=4.08 strokeCap="butt"
+        Group transform=[{translateX: 0}, {translateY: 65.25}]
+          Group transform=[{translateX: 34.59}, {translateY: 0}]
+            Group transform=[{translateX: 0}, {translateY: 1.11}]
+              Group transform=[{translateX: 0}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+                Path path=path(18 -265 811 1187) color="black"
+            Group transform=[{translateX: 47.64}, {translateY: 0}]
+              Line p1=(0, -52.17) p2=(28.92, -52.17) color="black" style="stroke" strokeWidth=4.08 strokeCap="butt"
+              Group transform=[{translateX: 0}, {translateY: 0}]
+                Group transform=[{translateX: 0}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+                  Path path=path(26 -12 378 491) color="black"
+"
+`;
+
+exports[`drawScene > hitboxes 1`] = `
+"
+Group
+  Group transform=[{translateX: 1}, {translateY: 0.752}]
+    Group transform=[{translateX: 0}, {translateY: 48.648}]
+      Group transform=[{translateX: 0}, {translateY: 0}, {scaleX: 0.06}, {scaleY: -0.06}]
+        Path path=path(23 -10 517 489) color="black"
+      Group transform=[{translateX: 33.54}, {translateY: 0}]
+        Group transform=[{translateX: 0}, {translateY: -21.6}]
+          Group transform=[{translateX: 0}, {translateY: 0}, {scaleX: 0.042}, {scaleY: -0.042}]
+            Path path=path(38 0 426 644) color="black"
+  Group transform=[{translateX: 1}]
+    Group transform=[{translateX: 0}, {translateY: 48.648}]
+      Group
+        Rect x=0 y=-28.74 width=33.54 height=29.34 color="red" style="stroke" strokeWidth=1
+      Group transform=[{translateX: 33.54}, {translateY: 0}]
+        Group transform=[{translateX: 0}, {translateY: -21.6}]
+          Group
+            Rect x=0 y=-27.048 width=20.79 height=27.048 color="red" style="stroke" strokeWidth=1
+"
+`;
