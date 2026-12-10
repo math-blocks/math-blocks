@@ -1,7 +1,8 @@
-// Tests for drawScene. The snapshots show the Skia elements it returns,
-// which is what decides what's drawn, in a short text form. A few tests also
-// draw a scene with Skia's headless mode, which draws with CanvasKit (Skia
-// compiled to WebAssembly) in Node, and check the pixels. See
+// Tests for drawScene. The text snapshots show the Skia elements it returns,
+// which is what decides what's drawn, in a short text form. The other tests
+// draw scenes with Skia's headless mode, which draws with CanvasKit (Skia
+// compiled to WebAssembly) in Node: some check pixels, and PNG snapshots in
+// __image_snapshots__ show each feature as it's drawn. See
 // https://shopify.github.io/react-native-skia/docs/getting-started/headless
 import * as React from 'react';
 import { LoadSkiaWeb } from '@shopify/react-native-skia/lib/module/web';
@@ -14,6 +15,7 @@ import * as Typesetter from '@math-blocks/typesetter';
 
 import type * as DrawScene from '../draw-scene';
 import { loadLatinModern, loadStix, loadStixBaseOnly } from './fonts';
+import { expectToMatchImageSnapshot } from './image-snapshot';
 
 type Headless = typeof import('@shopify/react-native-skia/lib/module/headless');
 
@@ -359,5 +361,107 @@ describe('drawing with CanvasKit', () => {
     const drawing = await draw(scene);
     expect(maxAlpha(drawing, x.x + 2, x.x + x.width - 2)).toEqual(255);
     expect(maxAlpha(drawing, y.x + 4, y.x + y.width)).toBeCloseTo(128, -1);
+  });
+});
+
+// One PNG per feature that drawScene draws, at a small size, so that a change
+// to how any of them looks shows in a PR as a before and after image.
+describe('PNG snapshots', () => {
+  const FONT_SIZE = 32;
+
+  type Case = () => Promise<{
+    readonly scene: Typesetter.SceneGraph.Scene;
+    readonly options?: DrawScene.DrawSceneOptions;
+  }>;
+
+  const small = (
+    math: Editor.types.CharRow,
+    options: TypesetOptions = {},
+  ): Typesetter.SceneGraph.Scene =>
+    typeset(math, { baseFontSize: FONT_SIZE, ...options });
+
+  // An empty numerator with the cursor in it, and an empty denominator.
+  const emptyFraction = (): Typesetter.SceneGraph.Scene =>
+    small(row([Editor.builders.frac([], [])]), {
+      emptyRowPlaceholders: true,
+      selection: {
+        anchor: { path: [0, 0], offset: 0 },
+        focus: { path: [0, 0], offset: 0 },
+      },
+      showCursor: true,
+      showActivePlaceholder: true,
+    });
+
+  const cases: Record<string, Case> = {
+    'glyphs-fraction-radical': async () => ({
+      scene: small(Tex.parse('\\frac{a+b}{\\sqrt{c}}+x^2')),
+    }),
+    'pending-glyph': async () => ({
+      scene: small(
+        row([
+          Editor.builders.delimited(
+            [char('x'), char('+'), char('1')],
+            char('('),
+            char(')', true),
+          ),
+        ]),
+        { renderMode: Typesetter.RenderMode.Dynamic },
+      ),
+    }),
+    'placeholder-glyphs': async () => ({
+      scene: small(row([char('\u03B8'), char('+'), char('\u03C0', true)]), {
+        fontData: await loadStixBaseOnly(),
+      }),
+    }),
+    'glyph-stroke': async () => ({
+      scene: small(Tex.parse('x^2+\\frac{1}{y}'), {
+        fontData: await loadLatinModern(),
+        glyphStrokeWidth: 0.015,
+      }),
+    }),
+    'solid-placeholders': async () => ({
+      scene: emptyFraction(),
+      options: { placeholders: 'solid' },
+    }),
+    'dashed-placeholders': async () => ({
+      scene: emptyFraction(),
+      options: { placeholders: 'dashed' },
+    }),
+    selection: async () => ({
+      scene: small(Tex.parse('a+b'), {
+        selection: {
+          anchor: { path: [], offset: 0 },
+          focus: { path: [], offset: 2 },
+        },
+        selectionColor: '#b4d5fe',
+      }),
+    }),
+    hitboxes: async () => ({
+      scene: small(Tex.parse('x^2')),
+      options: { showHitboxes: true },
+    }),
+    'color-and-highlight': async () => ({
+      scene: small(Tex.parse('\\frac{1}{2}')),
+      options: { color: 'teal', highlight: 'yellow' },
+    }),
+  };
+
+  test.each(Object.keys(cases))('%s', async (name) => {
+    const { scene, options } = await cases[name]();
+    const { width, height } = Typesetter.SceneGraph.getSceneSize(scene);
+    const surface = headless.makeOffscreenSurface(
+      Math.ceil(width),
+      Math.ceil(height),
+    );
+    // On white, so that the PNG looks the same on GitHub's light and dark
+    // backgrounds.
+    const image: SkImage = await headless.drawOffscreen(
+      surface,
+      <headless.Group>
+        <headless.Fill color="white" />
+        {drawScene(scene, options)}
+      </headless.Group>,
+    );
+    expectToMatchImageSnapshot(headless, image, name);
   });
 });
