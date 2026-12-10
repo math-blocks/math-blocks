@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
+import type { FontData } from '@math-blocks/opentype';
 import * as Tex from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
@@ -48,10 +49,7 @@ beforeEach(() => {
   fetch.mockClear();
 });
 
-const canDraw = async (
-  fontData: Awaited<ReturnType<typeof loadMathFont>>,
-  tex: string,
-): Promise<boolean> => {
+const canDraw = (fontData: FontData, tex: string): boolean => {
   const missing: string[] = [];
   Typesetter.typeset(Tex.parse(tex), {
     fontData,
@@ -74,8 +72,8 @@ describe('loadMathFont', () => {
     ]);
     // The subsets' own family name, which the license has them renamed to.
     expect(fontData.fontFamily).toEqual(fontData.font.familyName);
-    expect(await canDraw(fontData, 'x+1')).toBe(true);
-    expect(await canDraw(fontData, '\\theta')).toBe(false);
+    expect(canDraw(fontData, 'x+1')).toBe(true);
+    expect(canDraw(fontData, '\\theta')).toBe(false);
   });
 
   test('loads the groups it’s given, as well as the base subset', async () => {
@@ -84,7 +82,7 @@ describe('loadMathFont', () => {
       'base.woff',
       'trig-geometry.woff',
     ]);
-    expect(await canDraw(fontData, '\\theta+1')).toBe(true);
+    expect(canDraw(fontData, '\\theta+1')).toBe(true);
   });
 
   test('names a subset that fails to fetch', async () => {
