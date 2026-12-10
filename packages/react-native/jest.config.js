@@ -36,6 +36,14 @@ export default {
   transformIgnorePatterns: [
     'node_modules/(?!(\\.pnpm/[^/]+/node_modules/)?(react-native|@react-native|@shopify/react-native-skia|canvaskit-wasm)(/|$))',
   ],
+  // With --coverage, in CI, Codecov picks up coverage/lcov.info and merges it
+  // with Vitest's. Its paths are from the repository's root, like Vitest's,
+  // so that src/math-editor.tsx isn't mistaken for @math-blocks/react's.
+  collectCoverageFrom: ['src/**/*.{ts,tsx}', '!src/__tests__/**'],
+  coverageReporters: [
+    'text-summary',
+    ['lcov', { projectRoot: path.join(import.meta.dirname, '../..') }],
+  ],
   moduleNameMapper: {
     // The other @math-blocks packages are tested from their source, as in
     // Vitest, so that their dist doesn't need building first.
