@@ -30,6 +30,13 @@
 - Each PR's diff and description cover only its own changes, and it adds changesets only for its own changes.
 - When a lower branch changes (a review fix, or `main` merged in), merge it into each branch above it, in order, and run the checks on each before pushing. Merge instead of rebasing, so updating the stack never needs a force-push.
 
+## Solver
+
+When the solver learns a new area of math, such as a new kind of equation, a new simplification, or a new calculus operation, the PR needs both of these:
+
+- **A SymPy oracle check.** Add the new problems to the oracle in `oracle/` (`problems.ts` generates random problems, `oracle.test.ts` checks the solver against SymPy through `sympy.ts` and `sympy_oracle.py`), so that SymPy checks the solver's answer and every step it takes. If `sympy_oracle.py` can't answer the question the new area needs yet, add a query to it. Run it with `pnpm test:oracle`; the README says how to install SymPy.
+- **Substeps.** Each step that does more than one operation breaks down into `substeps` that a student could follow, so the solver never jumps straight from the problem to the answer. Test the substeps, not just the final result, and check their links with `checkLinks` from `packages/solver/src/test-util.ts`.
+
 ## Tests
 
 - Test behaviour at the lowest level that can see it:
