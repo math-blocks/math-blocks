@@ -165,7 +165,10 @@ describe('touches on MathEditor', () => {
 
   test("a drag on an editor without the focus doesn't select", async () => {
     const handle = await renderEditor(Tex.parse('abc'));
+    // The cursor starts at the start. Move it to the end, so that a touch at
+    // the start that placed the cursor would show.
     await tap(END);
+    expect(selection(handle)).toEqual([3, 3]);
     await fireEvent(getInput(), 'blur');
     await touchStart(START, 1000);
     await touchMove({ x: 100, y: 20 }, 1000);
@@ -205,7 +208,10 @@ describe('touches on MathEditor', () => {
 
   test("a touch a scroll view took doesn't place the cursor", async () => {
     const handle = await renderEditor(Tex.parse('abc'));
+    // The cursor starts at the start. Move it to the end, so that a touch at
+    // the start that placed the cursor would show.
     await tap(END);
+    expect(selection(handle)).toEqual([3, 3]);
     await fireEvent(getInput(), 'blur');
     await touchStart(START, 1000);
     await fireEvent(getMath(), 'responderTerminate');
