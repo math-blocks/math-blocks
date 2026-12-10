@@ -44,6 +44,12 @@ describe('print', () => {
     expect(node).toEqualEditorNode(Util.row('2πr'));
   });
 
+  test('∅', () => {
+    const node = print(Semantic.builders.emptyset());
+
+    expect(node).toEqualEditorNode(Util.row('∅'));
+  });
+
   test('√x', () => {
     const ast = Semantic.builders.sqrt(Semantic.builders.identifier('x'));
 

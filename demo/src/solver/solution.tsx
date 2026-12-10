@@ -127,7 +127,9 @@ const LineMath = ({
     const equals = Editor.builders.char('=');
     const continued = Editor.builders.row([equals, ...expression.children]);
     const continuedAxis = measureRowAxis(continued, equals, fontData, fontSize);
-    if (!first) {
+    // `∅`, a rational equation's answer when every solution was extraneous,
+    // isn't equal to the line above, so it's placed like a first line.
+    if (!first && node.type !== Semantic.NodeType.EmptySet) {
       return { row: continued, axis: continuedAxis };
     }
     return {

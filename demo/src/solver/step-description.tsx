@@ -261,6 +261,32 @@ export const describeStep = (
       return variable ? <>Isolate {variable}</> : 'Isolate the variable';
     }
 
+    // rational equations
+    case Solver.StepKind.SolveRationalEquation:
+      return 'Solve the rational equation';
+    case Solver.StepKind.NoteRestrictions:
+      return (
+        <>
+          Note the restrictions:{' '}
+          {step.restrictions.map((restriction, index) => (
+            <React.Fragment key={restriction.id}>
+              {index > 0 && ', '}
+              <InlineMath node={restriction} />
+            </React.Fragment>
+          ))}
+        </>
+      );
+    case Solver.StepKind.MultiplyBothSidesByLcd:
+      return (
+        <>
+          Multiply both sides by the LCD, <InlineMath node={step.value} />
+        </>
+      );
+    case Solver.StepKind.CancelDenominators:
+      return 'Cancel the denominators';
+    case Solver.StepKind.CheckForExtraneousSolutions:
+      return 'Check for extraneous solutions';
+
     // quadratics and factoring
     case Solver.StepKind.FactorQuadratic:
       return 'Factor the quadratic';

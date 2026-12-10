@@ -109,6 +109,18 @@ export enum StepKind {
   // `x = \pm 2` -> `x = 2, x = -2`.
   SplitPlusMinus = 'split-plus-minus',
 
+  // rational equations, which have the variable in a denominator
+  SolveRationalEquation = 'solve-rational-equation',
+  // Lists the values the variable can't take because they make a
+  // denominator zero, e.g. `x ≠ 0` for `\frac{1}{x} + 1 = 2`.
+  NoteRestrictions = 'note-restrictions',
+  MultiplyBothSidesByLcd = 'multiply-both-sides-by-lcd',
+  // Cancels each denominator against the factors of the LCD it was
+  // multiplied by, e.g. `\frac{x}{x+1} \cdot (x+1)` to `x`.
+  CancelDenominators = 'cancel-denominators',
+  // Drops each solution that breaks a restriction.
+  CheckForExtraneousSolutions = 'check-for-extraneous-solutions',
+
   // systems of equations
   SolveSystem = 'solve-system',
   Substitute = 'substitute',
@@ -352,6 +364,28 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.SimplifyLeftHandSide, TNode>
   | StepType<StepKind.SimplifyRightHandSide, TNode>
   | StepType<StepKind.IsolateVariable, TNode>
+  | StepType<StepKind.SolveRationalEquation, TNode>
+  | StepType<
+      StepKind.NoteRestrictions,
+      TNode,
+      {
+        /**
+         * One `x ≠ a` relation for each value `a` that makes a denominator
+         * zero. The step's `before` and `after` are the same equation.
+         */
+        readonly restrictions: readonly Semantic.types.NumericRelation[];
+      }
+    >
+  | StepType<
+      StepKind.MultiplyBothSidesByLcd,
+      TNode,
+      {
+        /** The least common denominator that both sides are multiplied by. */
+        readonly value: Semantic.types.Node;
+      }
+    >
+  | StepType<StepKind.CancelDenominators, TNode>
+  | StepType<StepKind.CheckForExtraneousSolutions, TNode>
   | StepType<StepKind.FactorQuadratic, TNode>
   | StepType<
       StepKind.SolveQuadratic,
@@ -418,13 +452,15 @@ export type Solution<T extends Semantic.types.Node = Semantic.types.Node> = {
   readonly steps: readonly Step[];
   readonly answer: T;
   /**
-   * How many solutions a linear relation or a system of equations has. With
-   * none or infinitely many, `answer` is the relation between numbers that
-   * the variables cancelled out to, e.g. `0 = -6` or `1 = 1`.
+   * How many solutions a linear relation, a rational equation or a system of
+   * equations has. With none or infinitely many, `answer` is the relation
+   * between numbers that the variables cancelled out to, e.g. `0 = -6` or
+   * `1 = 1`, apart from a rational equation's (see `SolveRationalEquation`).
    *
    * For a quadratic equation it's only set, to `NumberOfSolutions.None`, when
    * there are no real solutions, e.g. `x^2 = -4`. `answer` is then the
-   * equation with the square alone on one side. Left out for other problems.
+   * equation with the square alone on one side. Left out for other problems,
+   * and for a rational equation with more than one solution.
    */
   readonly numberOfSolutions?: NumberOfSolutions;
 };
@@ -467,6 +503,24 @@ type SolveQuadraticEquation = {
   readonly variable: Semantic.types.Identifier;
 };
 
+/**
+ * An equation with the variable in a denominator, such as
+ * `\frac{1}{x} + 1 = 2`. The solver notes the values the variable can't
+ * take, multiplies both sides by the least common denominator, solves the
+ * equation that's left, and drops any solution that breaks a restriction.
+ *
+ * The answer is the solutions, like a linear or quadratic equation's, or
+ * `∅` (an `EmptySet` node) when every solution was rejected. When every
+ * value works apart from the restricted ones, as in `\frac{x}{x} = 1`, the
+ * answer is the restrictions, e.g. `x ≠ 0`, or a sequence of them that all
+ * hold.
+ */
+type SolveRationalEquation = {
+  readonly type: 'SolveRationalEquation';
+  readonly relation: Semantic.types.Eq;
+  readonly variable: Semantic.types.Identifier;
+};
+
 type SolveSystemOfEquations = {
   readonly type: 'SolveSystemOfEquations';
   readonly equations: Semantic.types.Sequence;
@@ -497,6 +551,7 @@ export type Problem =
   | SimplifyExpression
   | SolveLinearRelation
   | SolveQuadraticEquation
+  | SolveRationalEquation
   | SolveSystemOfEquations;
 
 /**

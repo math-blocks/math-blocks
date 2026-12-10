@@ -10,12 +10,13 @@ import {
   solveLinear,
 } from './solve-linear/solve-linear';
 import { solveQuadratic } from './solve-quadratic/solve-quadratic';
+import { solveRational } from './solve-rational/solve-rational';
 import { solveSystem } from './solve-system/solve-system';
 import { finishStep } from './links';
 
 import { withBudget, type GaveUp } from './rewrite/budget';
 import { NumberOfSolutions, StepKind } from './types';
-import type { Problem, Solution, SolveOptions } from './types';
+import type { DraftStep, Problem, Solution, SolveOptions } from './types';
 
 /**
  * Whether `relation` can be solved for `variable` at all: it has to be a
@@ -164,6 +165,23 @@ const solve = (problem: Problem): Solution | void => {
     return isSolved
       ? { steps: [finishStep(step)], answer: step.after }
       : undefined;
+  }
+
+  if (problem.type === 'SolveRationalEquation') {
+    const { relation, variable } = problem;
+    if (relation.type !== 'Equals' || !canSolveFor(relation, variable)) {
+      return;
+    }
+    const step = solveRational(relation, variable);
+    if (!step) {
+      return;
+    }
+    const { numberOfSolutions, ...draft } = step;
+    return {
+      steps: [finishStep(draft as DraftStep)],
+      answer: step.after,
+      ...(numberOfSolutions !== undefined ? { numberOfSolutions } : {}),
+    };
   }
 
   if (problem.type === 'SolveSystemOfEquations') {

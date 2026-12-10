@@ -22,6 +22,7 @@ export type NodeKind =
   | 'linear equation'
   | 'linear inequality'
   | 'quadratic equation'
+  | 'rational equation'
   | 'equation'
   | 'inequality'
   | 'system of linear equations'
@@ -81,11 +82,10 @@ const getCandidates = (
         variable,
       });
       if (node.type === 'Equals') {
-        candidates.push({
-          type: 'SolveQuadraticEquation',
-          relation: node,
-          variable,
-        });
+        candidates.push(
+          { type: 'SolveQuadraticEquation', relation: node, variable },
+          { type: 'SolveRationalEquation', relation: node, variable },
+        );
       }
     }
     return [...candidates, ...differentiate];
@@ -128,6 +128,9 @@ const getKind = (
     }
     if (problems.some((p) => p.type === 'SolveQuadraticEquation')) {
       return 'quadratic equation';
+    }
+    if (problems.some((p) => p.type === 'SolveRationalEquation')) {
+      return 'rational equation';
     }
     return isEquation ? 'equation' : 'inequality';
   }

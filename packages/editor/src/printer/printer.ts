@@ -417,6 +417,10 @@ export const print = (
         result = makeChar('\u03C0');
         break;
       }
+      case Semantic.NodeType.EmptySet: {
+        result = makeChar('\u2205');
+        break;
+      }
       case Semantic.NodeType.Ellipsis: {
         // Like amsmath's `\dots`: centred dots between binary operators and
         // relations, e.g. `1 + 2 + \cdots + n` and `a_1 a_2 \cdots a_n`, and

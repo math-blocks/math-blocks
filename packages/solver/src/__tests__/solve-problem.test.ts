@@ -147,6 +147,29 @@ describe('solveProblem', () => {
   );
 
   it.each([
+    ['\\frac{1}{x}+1=2', 'x=1', NumberOfSolutions.One],
+    ['\\frac{x}{x+1}=2', 'x=-2', NumberOfSolutions.One],
+    ['\\frac{x}{x-1}=\\frac{1}{x-1}', '\\emptyset', NumberOfSolutions.None],
+    ['\\frac{1}{x}=0', '1=0', NumberOfSolutions.None],
+    ['\\frac{x}{x}=1', 'x\\neq0', NumberOfSolutions.Infinite],
+    // `x^2 = 4` has the extraneous solution `x = 2`.
+    ['\\frac{x^2}{x-2}=\\frac{4}{x-2}', 'x=-2', NumberOfSolutions.One],
+  ])(
+    'should solve a rational equation: %s',
+    (input, expected, numberOfSolutions) => {
+      const problem: Problem = {
+        type: 'SolveRationalEquation',
+        relation: parse(input) as Semantic.types.Eq,
+        variable: Semantic.builders.identifier('x'),
+      };
+      const result = solved(solveProblem(problem));
+
+      expect(print(result.answer)).toEqual(expected);
+      expect(result.numberOfSolutions).toEqual(numberOfSolutions);
+    },
+  );
+
+  it.each([
     ['3x-y=6, x+2y=-1', NumberOfSolutions.One],
     ['y=2x+4, y=2x-2', NumberOfSolutions.None],
     ['y=-2x+1, 2x+y=1', NumberOfSolutions.Infinite],
@@ -190,6 +213,25 @@ describe('solveProblem', () => {
     ])('SolveQuadraticEquation: %s for %s', (input, variable) => {
       const problem = {
         type: 'SolveQuadraticEquation',
+        relation: parse(input),
+        variable: Semantic.builders.identifier(variable),
+      } as Problem;
+
+      expect(solveProblem(problem)).toBeUndefined();
+    });
+
+    it.each([
+      // No variable in a denominator.
+      ['2x+6=0', 'x'],
+      ['\\frac{x}{2}=3', 'x'],
+      ['\\frac{1}{x}=2', 'y'],
+      // A denominator inside another fraction.
+      ['\\frac{1}{\\frac{1}{x}}=2', 'x'],
+      // TODO(#705): `x^2 + 6 = 5x` isn't in `ax^2 + bx + c = 0` form.
+      ['x+\\frac{6}{x}=5', 'x'],
+    ])('SolveRationalEquation: %s for %s', (input, variable) => {
+      const problem = {
+        type: 'SolveRationalEquation',
         relation: parse(input),
         variable: Semantic.builders.identifier(variable),
       } as Problem;
