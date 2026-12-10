@@ -222,7 +222,8 @@ export function solveBySquareRoot(
   // right side' step.
   let rootSide = rooted.args[1 - squareIndex];
   let current: types.Eq = rooted;
-  const simplified = isZero ? undefined : simplify(rootSide);
+  // A zero written as an expression, e.g. `x^2 = 1 - 1`, is simplified too.
+  const simplified = simplify(rootSide);
   if (simplified) {
     rootSide = simplified.after;
     current = withSides(base, rootSide);

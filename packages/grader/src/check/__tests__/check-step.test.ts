@@ -215,6 +215,8 @@ describe('checkStep', () => {
       ['x - 1 = ±2', 'x = 3, x = -1'],
       ['(x - 1)^2 = 7', 'x - 1 = ±√7'],
       ['x^2 = 0', 'x = 0'],
+      ['x^2 = 4', 'x = ∓2'],
+      ['x = ∓2', 'x = 2, x = -2'],
       ['x^2 = -4', 'x^2 + 4 = 0'],
     ])('%s -> %s is equivalent', (prev, next) => {
       expect(statusOf(prev, next)).toBe('equivalent');

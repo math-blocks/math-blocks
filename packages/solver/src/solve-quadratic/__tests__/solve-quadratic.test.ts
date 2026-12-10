@@ -214,6 +214,17 @@ describe('solveQuadtratic', () => {
       `);
     });
 
+    it('x^2 = 1 - 1 simplifies the zero', () => {
+      expect(printSteps(solve('x^2 = 1 - 1'))).toMatchInlineSnapshot(`
+        [
+          "x^{2}=1-1",
+          "x^{2}=1-1 => x=1-1",
+          "x=1-1 => x=0",
+          "x=0",
+        ]
+      `);
+    });
+
     it('(x - 1)^2 = 0 has one solution', () => {
       expect(printSteps(solve('(x - 1)^2 = 0'))).toMatchInlineSnapshot(`
         [

@@ -71,6 +71,11 @@ const getPrefixParselet = (
         parse: (parser) =>
           Semantic.builders.unaryplusminus(parser.parseWithOperator('neg')),
       };
+    case 'minusplus':
+      return {
+        parse: (parser) =>
+          Semantic.builders.unaryminusplus(parser.parseWithOperator('neg')),
+      };
     case 'root':
       // `√75`, `∛8`, or `√(2*8)` for a radicand of more than one token.
       return {

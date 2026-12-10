@@ -348,10 +348,16 @@ const solveRelation = (
     }
     // Try the equation as written first: `(x - 1)^2 = 7` can be solved by
     // taking square roots, but not once it's expanded to `x^2 - 2x - 6 = 0`.
-    for (const quadraticRelation of [
-      relation,
-      Semantic.builders.eq([leftSide, Semantic.builders.number('0')]),
-    ]) {
+    const zeroForm = Semantic.builders.eq([
+      leftSide,
+      Semantic.builders.number('0'),
+    ]);
+    // Skip the second form when it's the equation as written.
+    const forms =
+      canonicalString(relation) === canonicalString(zeroForm)
+        ? [relation]
+        : [relation, zeroForm];
+    for (const quadraticRelation of forms) {
       const quadratic = Solver.solveProblem({
         type: 'SolveQuadraticEquation',
         relation: quadraticRelation,
@@ -419,30 +425,37 @@ const getRelations = (
 
 /**
  * `node` with its first `\pm` replaced by `+` and by `-`, and so on for each
- * `\pm` after it, e.g. `x = \pm 2` -> `[x = 2, x = -2]`. Returns `[node]` if
- * it has no `\pm`.
+ * `\pm` after it, e.g. `x = \pm 2` -> `[x = 2, x = -2]`. A `\mp` is split the
+ * same way, minus first. Returns `[node]` if it has neither.
  */
 const splitPlusMinus = (node: Semantic.types.Node): Semantic.types.Node[] => {
-  let plusMinus: Semantic.types.UnaryPlusMinus | undefined;
+  let sign:
+    | Semantic.types.UnaryPlusMinus
+    | Semantic.types.UnaryMinusPlus
+    | undefined;
   Semantic.util.traverse(node, {
     enter: (n) => {
-      if (!plusMinus && n.type === 'UnaryPlusMinus') {
-        plusMinus = n;
+      if (
+        !sign &&
+        (n.type === 'UnaryPlusMinus' || n.type === 'UnaryMinusPlus')
+      ) {
+        sign = n;
       }
     },
   });
-  if (!plusMinus) {
+  if (!sign) {
     return [node];
   }
-  const { id, arg } = plusMinus;
+  const { id, arg } = sign;
   const replace = (replacement: Semantic.types.Node): Semantic.types.Node =>
     Semantic.util.traverse(node, {
       exit: (n) => (n.id === id ? replacement : undefined),
     });
-  return [
-    ...splitPlusMinus(replace(arg)),
-    ...splitPlusMinus(replace(Semantic.builders.neg(arg))),
-  ];
+  const plus = splitPlusMinus(replace(arg));
+  const minus = splitPlusMinus(replace(Semantic.builders.neg(arg)));
+  return sign.type === 'UnaryPlusMinus'
+    ? [...plus, ...minus]
+    : [...minus, ...plus];
 };
 
 const solve = (
