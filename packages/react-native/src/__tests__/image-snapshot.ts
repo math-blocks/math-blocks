@@ -3,8 +3,8 @@
 // and after image.
 //
 // CanvasKit draws in software, so the same Skia version draws the same pixels
-// on every machine. A new Skia version can still move antialiased edges a
-// little, so pixels that differ by a few levels don't count as a change.
+// on every machine. Any pixel that differs fails the test, the same as a text
+// snapshot that changes, and `-u` writes the new image.
 import fs from 'fs';
 import path from 'path';
 
@@ -13,12 +13,6 @@ import type { SkImage } from '@shopify/react-native-skia';
 type Headless = typeof import('@shopify/react-native-skia/lib/module/headless');
 
 const SNAPSHOT_DIR = path.join(__dirname, '__image_snapshots__');
-
-// How far apart two values of a channel, 0 to 255, can be and still count as
-// the same, and how many pixels can differ by more before the images count as
-// different.
-const CHANNEL_TOLERANCE = 8;
-const MAX_DIFFERENT_PIXELS = 4;
 
 type Pixels = {
   readonly width: number;
@@ -39,7 +33,7 @@ const countDifferentPixels = (a: Pixels, b: Pixels): number => {
   let count = 0;
   for (let i = 0; i < a.data.length; i += 4) {
     for (let c = 0; c < 4; c++) {
-      if (Math.abs(a.data[i + c] - b.data[i + c]) > CHANNEL_TOLERANCE) {
+      if (a.data[i + c] !== b.data[i + c]) {
         count++;
         break;
       }
@@ -101,7 +95,7 @@ export const expectToMatchImageSnapshot = (
   const b = readPixels(expected);
   const sameSize = a.width === b.width && a.height === b.height;
   const different = sameSize ? countDifferentPixels(a, b) : Infinity;
-  if (different <= MAX_DIFFERENT_PIXELS) {
+  if (different === 0) {
     return;
   }
   if (mode === 'all') {
