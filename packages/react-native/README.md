@@ -78,6 +78,13 @@ would otherwise get React 18.
   which draws with CanvasKit, Skia compiled to WebAssembly, in Node, and check
   the pixels. Vitest transforms Skia rather than loading it with `require()`,
   so that its imports of `react-native` get the alias too.
+- **Image** snapshots are PNGs in `src/__tests__/__image_snapshots__/`, drawn
+  the same headless way, one for each feature of `drawScene`. They're in the
+  repo so that a PR that changes how something looks shows the before and
+  after images in GitHub's diff. A test fails when more than a few pixels
+  differ, and writes what it drew next to the snapshot as `<name>.actual.png`
+  (ignored by git). Run `pnpm vitest run --project react-native -u` to accept
+  the new images. A missing snapshot is written on the first run, except in CI.
 
 `tsconfig.json` points imports of React's types at React 19's too, since Skia
 and the other packages don't have them in their own `node_modules`.
