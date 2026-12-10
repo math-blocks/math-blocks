@@ -205,6 +205,30 @@ describe('differentiate', () => {
       `);
     });
 
+    test('(x^2 + x)^3, where the derivative of the base is a sum', () => {
+      const result = differentiate(parse('(x^2 + x)^3'))!;
+
+      expect(printSteps(result)).toMatchInlineSnapshot(`
+        [
+          "(x^{2}+x)^{3}",
+          "3(2x+1)(x^{2}+x)^{3-1} - chain-rule",
+          "6x(x^{2})^{2}+12x^{4}+12x^{3}+3(x^{2})^{2}+3x^{2} - simplify-expression",
+        ]
+      `);
+    });
+
+    test('(x(x + 1))^2, where the base is a product', () => {
+      const result = differentiate(parse('(x(x + 1))^2'))!;
+
+      expect(printSteps(result)).toMatchInlineSnapshot(`
+        [
+          "(x(x+1))^{2}",
+          "2(2x+1)(x(x+1))^{2-1} - chain-rule",
+          "4x^{3}+6x^{2}+2x - simplify-expression",
+        ]
+      `);
+    });
+
     test('(2x + 1)^{-1}', () => {
       const result = differentiate(parse('(2x + 1)^{-1}'))!;
 

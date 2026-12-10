@@ -8,6 +8,11 @@ export const powerRule = (
   node: types.Pow,
   variable: string,
 ): DraftStep | void => {
+  // u^(n−1), for both the power rule and the chain rule.
+  const lowered = builders.pow(
+    node.base,
+    builders.add([node.exp, builders.neg(builders.number('1'), true)]),
+  );
   // The power rule needs a constant exponent: x^x isn't supported.
   if (
     node.base.type === 'Identifier' &&
@@ -17,16 +22,7 @@ export const powerRule = (
     return {
       kind: StepKind.PowerRule,
       before: node,
-      after: builders.mul(
-        [
-          node.exp,
-          builders.pow(
-            node.base,
-            builders.add([node.exp, builders.neg(builders.number('1'), true)]),
-          ),
-        ],
-        true,
-      ),
+      after: builders.mul([node.exp, lowered], true),
       substeps: [],
     };
   }
@@ -45,17 +41,7 @@ export const powerRule = (
     return {
       kind: StepKind.ChainRule,
       before: node,
-      after: builders.mul(
-        [
-          node.exp,
-          step.after,
-          builders.pow(
-            node.base,
-            builders.add([node.exp, builders.neg(builders.number('1'), true)]),
-          ),
-        ],
-        true,
-      ),
+      after: builders.mul([node.exp, step.after, lowered], true),
       substeps: [step],
     };
   }
