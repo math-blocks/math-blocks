@@ -3,10 +3,13 @@ import { defineConfig } from 'tsdown';
 // Builds every package in packages/* from src/index.ts into dist/:
 //   index.js  + index.d.ts   (ESM: each package.json sets "type": "module",
 //                             and there's no CommonJS build)
+//   expo.js   + expo.d.ts    (packages/react-native only: its Expo helpers,
+//                             which import optional peer dependencies)
 //   index.css                (packages/react only, extracted CSS modules)
 export default defineConfig({
   workspace: 'packages/*',
-  entry: ['src/index.ts'],
+  // A glob, so that packages without src/expo.ts build only their index.
+  entry: ['src/{index,expo}.ts'],
   format: ['esm'],
   platform: 'neutral',
   target: 'es2018',

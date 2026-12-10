@@ -5,8 +5,8 @@ React Native components for rendering and editing math, drawn with
 on iOS and Android, including in Expo Go, and on the web with
 react-native-web.
 
-**This package is being built.** It exports `MathRenderer` and `drawScene`
-so far. The plan is in the
+**This package is being built.** It exports `MathRenderer`, `drawScene` and
+`loadMathFont` so far. The plan is in the
 [React Native milestone](https://github.com/math-blocks/math-blocks/milestone/21):
 `MathEditor` and `MathInput` come next, sharing the typesetter, editor and
 fonts with `@math-blocks/react`.
@@ -17,7 +17,72 @@ fonts with `@math-blocks/react`.
 - React Native 0.88 or later
 - `@shopify/react-native-skia` 2.14 or later
 
-These follow the versions Expo's SDK 58 lists.
+These follow the versions Expo's SDK 58 lists. `expo` and `expo-asset` are
+optional: only `@math-blocks/react-native/expo` needs them (see below).
+
+## Loading a font
+
+Math needs a font, as a `FontData` from `@math-blocks/opentype`, before it can
+be drawn. `@math-blocks/fonts/native` has each font's subsets as Metro assets,
+one entry per font, so an app bundles only the fonts it imports. In an Expo
+app, `loadMathFont` from `@math-blocks/react-native/expo` loads one:
+
+```tsx
+import stixTwoMath from '@math-blocks/fonts/native/stix-two-math';
+import { FontDataContext } from '@math-blocks/react-common';
+import { MathRenderer } from '@math-blocks/react-native';
+import { loadMathFont } from '@math-blocks/react-native/expo';
+
+const fontData = await loadMathFont(stixTwoMath, ['calculus']);
+
+<FontDataContext.Provider value={fontData}>
+  <MathRenderer row={row} />
+</FontDataContext.Provider>;
+```
+
+Metro needs `woff` in its asset extensions to bundle the subsets. In
+`metro.config.js`:
+
+```js
+const { getDefaultConfig } = require('expo/metro-config');
+
+const config = getDefaultConfig(__dirname);
+config.resolver.assetExts.push('woff');
+module.exports = config;
+```
+
+`loadMathFont` always loads the `base` subset, plus the glyph groups you list (see
+`glyphGroups` in `@math-blocks/opentype`). Characters in groups that aren't
+loaded are drawn as placeholders, and `MathRenderer`'s `onMissingGlyph` names
+the group to load. It resolves each subset with `expo-asset` and fetches it
+with `expo/fetch`, since React Native's own `fetch` can't always return an
+`ArrayBuffer`.
+
+The Expo helpers are in their own entry because Metro fails to bundle an
+import it can't resolve: an app without Expo can import
+`@math-blocks/react-native` without having `expo-asset` installed.
+
+### Without Expo
+
+An app without Expo loads the subsets however it can get their bytes, and
+builds the `FontData` with `loadFontSubsets`:
+
+```ts
+import { getFontData, loadFontSubsets } from '@math-blocks/opentype';
+
+const font = await loadFontSubsets(['calculus'], async (group) => {
+  // Return the subset's bytes as an ArrayBuffer, or anything with an
+  // arrayBuffer() method, such as a fetch Response. For example, from files
+  // bundled with the app, or from a copy of
+  // node_modules/@math-blocks/fonts/subsets/stix-two-math/ on a server.
+  return fetch(`https://example.com/fonts/stix-two-math/${group}.woff`);
+});
+const fontData = getFontData(font, font.familyName);
+```
+
+The subsets are WOFF files. `@math-blocks/opentype` decompresses them with
+`DecompressionStream` where there is one, and with fflate on Hermes, which has
+none.
 
 ## MathRenderer
 

@@ -17,6 +17,10 @@
             "types": "./dist/index.d.ts",
             "default": "./dist/index.js"
         },
+        "./expo": {
+            "types": "./dist/expo.d.ts",
+            "default": "./dist/expo.js"
+        },
         "./package.json": "./package.json"
     },
     "files": [
@@ -35,8 +39,18 @@
     },
     "peerDependencies": {
         "@shopify/react-native-skia": ">=2.14.0",
+        "expo": ">=58.0.0",
+        "expo-asset": ">=58.0.0",
         "react": "^19.0.0",
         "react-native": ">=0.88.0"
+    },
+    "peerDependenciesMeta": {
+        "expo": {
+            "optional": true
+        },
+        "expo-asset": {
+            "optional": true
+        }
     },
     "devDependencies": {
         "@shopify/react-native-skia": "2.14.0",
@@ -44,6 +58,8 @@
         "@testing-library/react": "^16.1.0",
         "@types/react": "~19.2.0",
         "@types/react-dom": "~19.2.0",
+        "expo": "~58.1.2",
+        "expo-asset": "~58.0.21",
         "react": "19.3.0",
         "react-dom": "19.3.0",
         "react-native": "0.88.2",
