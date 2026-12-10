@@ -156,12 +156,19 @@ jobs:
         with:
           node-version: '24'
           cache: pnpm
-      - name: pnpm install
-        run: pnpm install --frozen-lockfile
-      - name: Switch to React 19
+      - name: Install with React 19
+        # Overrides make every package, including the ones that only have
+        # React as a peer dependency, get React 19.
         run: |
-          pnpm add -w react@^19 react-dom@^19 @types/react@^19 @types/react-dom@^19
-          pnpm --filter @math-blocks/react add -D react-dom@^19
+          cat >> pnpm-workspace.yaml <<'YAML'
+
+          overrides:
+            react: ^19.0.0
+            react-dom: ^19.0.0
+            '@types/react': ^19.0.0
+            '@types/react-dom': ^19.0.0
+          YAML
+          pnpm install --no-frozen-lockfile
       - name: typecheck
         run: pnpm typecheck
       - name: test
