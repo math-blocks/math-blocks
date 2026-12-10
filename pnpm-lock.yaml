@@ -224,6 +224,25 @@ importers:
         version: 18.3.1
 
   packages/react-native:
+    dependencies:
+      '@math-blocks/core':
+        specifier: workspace:^
+        version: link:../core
+      '@math-blocks/editor':
+        specifier: workspace:^
+        version: link:../editor
+      '@math-blocks/opentype':
+        specifier: workspace:^
+        version: link:../opentype
+      '@math-blocks/react-common':
+        specifier: workspace:^
+        version: link:../react-common
+      '@math-blocks/tex':
+        specifier: workspace:^
+        version: link:../tex
+      '@math-blocks/typesetter':
+        specifier: workspace:^
+        version: link:../typesetter
     devDependencies:
       '@shopify/react-native-skia':
         specifier: 2.14.0

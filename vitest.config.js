@@ -1,6 +1,10 @@
+import { createRequire } from 'module';
+import path from 'path';
 import { defineConfig } from 'vitest/config';
 
 import viteConfig from './vite.config.js';
+
+const REACT_NATIVE_TESTS = 'packages/react-native/**/*.test.{ts,tsx}';
 
 // Only reuse the demo's module resolution (the @math-blocks/* alias that points
 // each package at its src/index.ts). Its plugins and build settings are for the
@@ -18,10 +22,61 @@ export default defineConfig({
     globals: true,
     // Tests that need a DOM opt in with a `@vitest-environment jsdom` docblock.
     environment: 'node',
-    include: ['{packages,demo}/**/*.test.{ts,tsx,js,jsx}'],
     // Playwright runs the end-to-end tests in e2e/; see playwright.config.ts.
     exclude: ['**/node_modules/**', '**/out/**', '**/dist/**', 'e2e/**'],
     setupFiles: ['./vitest.setup.js'],
+    // Each project's `include` is its own: a project that extends this config
+    // adds its patterns to any set here, rather than replacing them.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'default',
+          include: ['{packages,demo}/**/*.test.{ts,tsx,js,jsx}'],
+          exclude: [REACT_NATIVE_TESTS],
+        },
+      },
+      {
+        // packages/react-native uses React 19 and the rest of the repository
+        // uses React 18. The packages it imports, such as react-common, are
+        // loaded from their source, where `react` would be React 18, the
+        // version in their own node_modules. Two copies of React can't share
+        // hooks or context, so in its tests every import of React from source
+        // gets the package's own React 19.
+        extends: true,
+        resolve: {
+          // Skia's web build, as Metro and webpack pick it for the web, so
+          // that it draws with CanvasKit rather than looking for its native
+          // module.
+          extensions: [
+            '.web.js',
+            '.web.ts',
+            '.web.tsx',
+            '.mjs',
+            '.js',
+            '.mts',
+            '.ts',
+            '.jsx',
+            '.tsx',
+            '.json',
+          ],
+          alias: [
+            {
+              find: /^react(\/.*)?$/,
+              replacement: `${path.dirname(
+                createRequire(
+                  path.join(import.meta.dirname, 'packages/react-native/'),
+                ).resolve('react/package.json'),
+              )}$1`,
+            },
+          ],
+        },
+        test: {
+          name: 'react-native',
+          include: [REACT_NATIVE_TESTS],
+        },
+      },
+    ],
     server: {
       deps: {
         // Transform React Native Skia instead of loading it with Node's
