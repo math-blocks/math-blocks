@@ -441,7 +441,7 @@ export const MathKeypadProvider = (
     const animation = Animated.timing(slide, {
       toValue: visible ? 1 : 0,
       duration: SLIDE_MS,
-      easing: Easing.out(Easing.cubic),
+      easing: Easing.out((t) => Easing.cubic(t)),
       useNativeDriver: Platform.OS !== 'web',
     });
     animation.start(({ finished }) => {
