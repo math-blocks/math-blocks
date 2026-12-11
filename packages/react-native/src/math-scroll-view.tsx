@@ -38,16 +38,27 @@ export const MathScrollView = React.forwardRef<
 
   const scroller = React.useMemo(
     (): EditorScroller => ({
+      // Works out where to scroll to from where the editor is in the
+      // content and where the ScrollView is in the window, neither of which
+      // depends on how far it's scrolled. Adding to the scroll offset
+      // instead would overshoot when a second reveal comes before the first
+      // one's scroll has reported where it got to.
       reveal: (view, limit) => {
-        view.measureInWindow((_x, y, _width, height) => {
-          const overlap = y + height + REVEAL_MARGIN - limit;
-          if (overlap > 0) {
-            offsetY.current += overlap;
-            scrollRef.current?.scrollTo({
-              y: offsetY.current,
-              animated: true,
-            });
-          }
+        const scroll = scrollRef.current;
+        const content = scroll?.getInnerViewRef();
+        if (!scroll || !content) {
+          return;
+        }
+        scroll.measureInWindow((_x, top) => {
+          view.measureLayout(content, (_left, y, _width, height) => {
+            // The offset that puts the editor's bottom, and a margin, just
+            // above `limit`.
+            const target = y + height + REVEAL_MARGIN - (limit - top);
+            if (target > offsetY.current) {
+              offsetY.current = target;
+              scroll.scrollTo({ y: target, animated: true });
+            }
+          });
         });
       },
     }),

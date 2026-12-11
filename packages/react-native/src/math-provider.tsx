@@ -149,15 +149,17 @@ type Cell = {
 // The key that hides the keypad, which the keypad handles itself.
 const HIDE_KEY = {
   name: 'Hide keypad',
-  label: { text: '▾' },
+  // A keyboard, with a down arrow. U+FE0E asks for the text form of the
+  // keyboard, not the emoji.
+  label: { text: '⌨\uFE0E↓' },
   hide: true,
 } as const;
 
 // A palette of PALETTE_ROWS rows, with a column right of it with delete, the
 // slot keys and hide, and a row under both with the navigation keys. The
-// side column's keys are as wide as a palette's keys when it has
-// PALETTE_COLUMNS columns. A palette with more, such as the letters, has
-// narrower keys, and the navigation keys share the bottom row evenly.
+// side column's and the navigation keys are as wide as a palette's keys
+// when it has PALETTE_COLUMNS columns. A palette with more, such as the
+// letters, has narrower keys.
 const ROWS = PALETTE_ROWS + 1;
 const getCells = (
   palette: KeypadPalette,
@@ -168,8 +170,6 @@ const getCells = (
   const unit = (width - PALETTE_COLUMNS * gap) / (PALETTE_COLUMNS + 1);
   const columns = palette.columns ?? PALETTE_COLUMNS;
   const keyWidth = (width - unit - gap - (columns - 1) * gap) / columns;
-  const navWidth =
-    (width - (NAVIGATION_KEYS.length - 1) * gap) / NAVIGATION_KEYS.length;
   const top = (row: number): number => row * (keyHeight + gap);
   return [
     ...palette.keys.map((key, i) => ({
@@ -186,11 +186,13 @@ const getCells = (
       width: unit,
       action: true,
     })),
+    // As wide as the side column's keys, from the left: the bottom row has
+    // one key fewer than there are columns, so its right end stays empty.
     ...NAVIGATION_KEYS.map((key, i) => ({
       key,
-      x: i * (navWidth + gap),
+      x: i * (unit + gap),
       y: top(PALETTE_ROWS),
-      width: navWidth,
+      width: unit,
       action: true,
     })),
   ];
