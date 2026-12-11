@@ -16,13 +16,17 @@ import * as Typesetter from '@math-blocks/typesetter';
 // a drag. It's about the slop React Native's Pressable allows.
 const TAP_SLOP = 10;
 
-// How soon, in milliseconds, a second tap has to follow the first to make a
-// double tap. Android's default double-tap timeout is 300 ms.
-const DOUBLE_TAP_MS = 300;
+/**
+ * How soon, in milliseconds, a second tap has to follow the first to make a
+ * double tap. Android's default double-tap timeout is 300 ms.
+ */
+export const DOUBLE_TAP_MS = 300;
 
-// How close, in pixels, a second tap has to be to the first to make a double
-// tap.
-const DOUBLE_TAP_SLOP = 40;
+/**
+ * How close, in pixels, a second tap has to be to the first to make a double
+ * tap.
+ */
+export const DOUBLE_TAP_SLOP = 40;
 
 /**
  * How long, in milliseconds, a touch has to stay still on iOS and Android
