@@ -43,6 +43,13 @@ export type KeyImage = {
   // this size times the pixel ratio it was drawn at.
   readonly width: number;
   readonly height: number;
+  /**
+   * How far the math axis, where a fraction's bar and the middle of `+`
+   * sit, is below the image's top, in points. The keypad lines it up with
+   * the middle of the key, so that labels sit at the same height whatever
+   * their glyphs' ascenders and descenders, as they would in a line of math.
+   */
+  readonly axis: number;
 };
 
 export type LabelColors = {
@@ -93,6 +100,13 @@ const renderKeyImage = (
         {},
       );
       const { width, height } = Typesetter.SceneGraph.getSceneSize(scene);
+      // drawScene moves the content down by the offset's y, and the
+      // content's baseline is its height below its top.
+      const baseline =
+        Typesetter.SceneGraph.getSceneOffset(scene).y +
+        scene.content.bounds.height;
+      const axis =
+        baseline - fontSize * fontData.font.math.constants.axisHeight;
       const image = await drawAsRasterImage(
         <Group transform={[{ scale: pixelRatio }]}>
           {drawScene(scene, {
@@ -108,7 +122,7 @@ const renderKeyImage = (
           height: Math.ceil(height * pixelRatio),
         },
       );
-      return image ? { image, width, height } : null;
+      return image ? { image, width, height, axis } : null;
     })().catch((error: unknown) => {
       // Forget the failure, so the next render draws the label again.
       images.delete(cacheKey);

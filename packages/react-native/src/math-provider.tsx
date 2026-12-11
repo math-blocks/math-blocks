@@ -291,12 +291,13 @@ const Keypad = (props: KeypadProps): React.ReactElement => {
                   }
                 />
                 {image && (
-                  // Centred in the key, and drawn at its size in points:
-                  // the image has more pixels than that on a dense screen.
+                  // Centred across the key, with the math axis on the key's
+                  // middle, and drawn at its size in points: the image has
+                  // more pixels than that on a dense screen.
                   <Image
                     image={image.image}
                     x={Math.round(x + (keyWidth - image.width) / 2)}
-                    y={Math.round(y + (s.keyHeight - image.height) / 2)}
+                    y={Math.round(y + s.keyHeight / 2 - image.axis)}
                     width={image.width}
                     height={image.height}
                   />
