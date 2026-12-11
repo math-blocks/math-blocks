@@ -348,6 +348,22 @@ describe('touches on MathEditor', () => {
     expect(selection(handle)).toEqual([3, 3]);
   });
 
+  test('on the web, a swipe over an editor without the focus scrolls the page', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    await renderEditor(Tex.parse('abc'));
+    // gesture-handler sets the view's CSS touch-action from this.
+    for (const name of ['tap', 'doubleTap', 'drag'] as const) {
+      expect(gesture(name).config).toMatchObject({
+        touchAction: 'pan-x pan-y',
+      });
+    }
+    // Once it has the focus, a drag selects instead.
+    await fireEvent(getInput(), 'focus');
+    for (const name of ['tap', 'doubleTap', 'drag'] as const) {
+      expect(gesture(name).config).toMatchObject({ touchAction: 'none' });
+    }
+  });
+
   test('only two taps close together in time and place make a double tap', async () => {
     await renderEditor(Tex.parse('abc'));
     // gesture-handler stores maxDelay and maxDistance under these names.
