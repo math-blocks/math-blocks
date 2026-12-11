@@ -25,7 +25,7 @@ import {
   render,
   screen,
 } from '@testing-library/react-native/pure';
-import { Platform, ScrollView } from 'react-native';
+import { Platform, ScrollView, StyleSheet } from 'react-native';
 
 import * as Editor from '@math-blocks/editor';
 import type { FontData } from '@math-blocks/opentype';
@@ -163,7 +163,9 @@ describe('touches on MathEditor', () => {
   test('a tap between two characters puts the cursor between them', async () => {
     const handle = await renderEditor(Tex.parse('abc'));
     await tap(END);
-    const { width } = getMath().props.style as { readonly width: number };
+    const { width } = StyleSheet.flatten(getMath().props.style) as {
+      readonly width: number;
+    };
     // Halfway across "abc" is in "b", so the cursor goes on one side of it.
     await tap({ x: width / 2, y: 20 }, 1000);
     expect([
@@ -338,6 +340,18 @@ describe('scrolling MathEditor', () => {
     fireEvent(screen.getByTestId('editor-scroll'), 'scroll', {
       nativeEvent: { contentOffset: { x, y: 0 } },
     });
+
+  // A tap right of the math puts the cursor at its end (see 'a tap puts the
+  // cursor where it was tapped'), but only if the tap lands on the math's
+  // view.
+  test('the math takes taps across the whole width of the editor', async () => {
+    await renderEditor(Tex.parse('x'));
+    await layout(500);
+    const style = StyleSheet.flatten(
+      screen.getByTestId('editor-math').props.style,
+    );
+    expect(style.minWidth).toBe(500);
+  });
 
   test('scrolls to the cursor after typing past the right edge', async () => {
     const handle = await renderEditor();
