@@ -220,22 +220,6 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     const propsRef = React.useRef(props);
     propsRef.current = props;
 
-    // On a touch screen, after a tap, a browser sends the mouse events the
-    // tap stands for. By then the tap has focused the editor, and the keypad
-    // coming up may have scrolled the page, so the mouse down lands on
-    // whatever is there now, and takes the focus away again. Cancelling the
-    // touch's end keeps the browser from sending them. The gestures use
-    // pointer events, which come first.
-    React.useEffect(() => {
-      const node = canvasViewRef.current as unknown as HTMLElement | null;
-      if (Platform.OS !== 'web' || !node?.addEventListener) {
-        return;
-      }
-      const noMouseEvents = (e: Event): void => e.preventDefault();
-      node.addEventListener('touchend', noMouseEvents, { passive: false });
-      return () => node.removeEventListener('touchend', noMouseEvents);
-    }, []);
-
     const handle = React.useMemo(
       (): MathEditorHandle => ({
         ...core,
@@ -421,6 +405,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     const latestScene = React.useRef(scene);
     latestScene.current = scene;
     const { gesture, selecting } = useTouchSelection({
+      view: canvasViewRef,
       getScene: () => latestScene.current,
       active,
       enabled: !props.disabled,

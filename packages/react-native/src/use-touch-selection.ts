@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Platform } from 'react-native';
+import type { View } from 'react-native';
 import {
   usePanGesture,
   useSimultaneousGestures,
@@ -41,6 +42,8 @@ export const GESTURE_TEST_IDS = {
 type Point = { readonly x: number; readonly y: number };
 
 type Options = {
+  // The view the math is drawn in, which the gesture is on.
+  readonly view: React.RefObject<React.ComponentRef<typeof View> | null>;
   // Returns the scene that's drawn now. It's called from the gesture
   // callbacks, after rendering.
   readonly getScene: () => Typesetter.SceneGraph.Scene;
@@ -87,6 +90,7 @@ export type TouchSelection = {
  * move it.
  */
 export const useTouchSelection = ({
+  view,
   getScene,
   active,
   enabled,
@@ -147,6 +151,22 @@ export const useTouchSelection = ({
   };
 
   const web = Platform.OS === 'web';
+
+  // On a touch screen, after a tap, a browser sends the mouse events the
+  // tap stands for. By then the tap has focused the editor, and the keypad
+  // coming up may have scrolled the page, so the mouse down lands on
+  // whatever is there now, and takes the focus away again. Cancelling the
+  // touch's end keeps the browser from sending them. The gestures use
+  // pointer events, which come first.
+  React.useEffect(() => {
+    const node = view.current as unknown as HTMLElement | null;
+    if (!web || !node?.addEventListener) {
+      return;
+    }
+    const noMouseEvents = (e: Event): void => e.preventDefault();
+    node.addEventListener('touchend', noMouseEvents, { passive: false });
+    return () => node.removeEventListener('touchend', noMouseEvents);
+  }, [view, web]);
 
   // The callbacks run on the JavaScript thread, as React state changes. The
   // package doesn't use Reanimated.
