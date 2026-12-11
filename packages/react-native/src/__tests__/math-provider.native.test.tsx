@@ -24,6 +24,7 @@ import { ScrollView, Text, View } from 'react-native';
 
 import * as Editor from '@math-blocks/editor';
 import type { FontData } from '@math-blocks/opentype';
+import { FontDataContext } from '@math-blocks/react-common';
 import * as Tex from '@math-blocks/tex';
 
 import { MathEditor } from '../math-editor';
@@ -572,6 +573,24 @@ describe('OverlayPortal', () => {
     );
     expect(overlay().getByText('first')).toBeTruthy();
     expect(overlay().getByText('second')).toBeTruthy();
+  });
+
+  test('forwards the font from where it is rendered', async () => {
+    const other: FontData = { ...stix, fontFamily: 'Other' };
+    const FontName = (): React.ReactElement => {
+      const fontData = React.useContext(
+        FontDataContext as unknown as React.Context<FontData>,
+      );
+      return <Text>{fontData.fontFamily}</Text>;
+    };
+    await renderWithKeypad(
+      <FontProvider value={other}>
+        <OverlayPortal>
+          <FontName />
+        </OverlayPortal>
+      </FontProvider>,
+    );
+    expect(overlay().getByText('Other')).toBeTruthy();
   });
 
   test('draws nothing without a MathProvider', async () => {
