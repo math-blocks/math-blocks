@@ -88,7 +88,7 @@ export type TouchSelection = {
  *   the cursor where it was, as in a text field.
  * - On the web, a drag on a focused editor selects straight away, as a mouse
  *   drag does in the web editor. A drag on an editor without the focus
- *   doesn't select.
+ *   doesn't select, and a touch swipe on it scrolls the page.
  * - A drag selects from where it started to the touch, clamped to the math so
  *   that dragging past it selects up to its start or end.
  * - A double tap selects all of the math, as a double click does in the web
@@ -187,7 +187,20 @@ export const useTouchSelection = ({
 
   // The callbacks run on the JavaScript thread, as React state changes. The
   // package doesn't use Reanimated.
-  const common = { enabled, runOnJS: true, disableReanimated: true } as const;
+  //
+  // On the web, gesture-handler sets the view's CSS `touch-action`, which
+  // decides whether the browser may scroll on a touch that starts there. It
+  // defaults to `none`, which a focused editor needs, so that a drag selects.
+  // On an editor without the focus, a drag doesn't select, so the browser
+  // may pan instead: a swipe over the math scrolls the page or the math. The
+  // three gestures share the view, so they all set the same value. Taps
+  // still work, and `pan-x pan-y` leaves out the browser's double-tap zoom.
+  const common = {
+    enabled,
+    runOnJS: true,
+    disableReanimated: true,
+    touchAction: active ? 'none' : 'pan-x pan-y',
+  } as const;
 
   const tap = useTapGesture({
     ...common,
