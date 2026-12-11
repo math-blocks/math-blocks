@@ -76,8 +76,10 @@ type Props = {
   readonly cssFontSettings?: CssFontSettings;
   readonly inline?: boolean;
   // How to typeset the math. Defaults to `RenderMode.Dynamic`, which makes
-  // every row at least as tall and deep as the cursor, so that typing a letter
-  // with an ascender or a descender doesn't change the size of the math.
+  // every row at least as tall and deep as the cursor, or as an empty row's
+  // placeholder when they're drawn, so that typing a letter with an ascender
+  // or a descender, or filling in an empty row, doesn't change the size of
+  // the math.
   // `RenderMode.Static` makes each row only as tall and deep as its contents,
   // as `MathRenderer` does by default.
   readonly renderMode?: Typesetter.RenderMode;

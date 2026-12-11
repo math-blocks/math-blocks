@@ -432,3 +432,37 @@ const findRuleEnds = (
   }
   return group.children.flatMap((child) => findRuleEnds(child, x + group.x));
 };
+
+describe('filling in an empty row in dynamic mode', () => {
+  test("doesn't change the height of a superscript", () => {
+    const x = (sup: readonly Editor.types.CharNode[]): Editor.types.CharRow =>
+      b.row([b.char('x'), b.subsup(undefined, sup)]);
+    const empty = render(x([]), { selection: makeSelection([1, 1], 0) });
+    const filled = render(x([b.char('2')]), {
+      selection: makeSelection([1, 1], 1),
+    });
+    expect(placeholdersOf(empty)).toHaveLength(1);
+    expect(filled.height).toBeCloseTo(empty.height);
+  });
+
+  test("doesn't change the height of a fraction", () => {
+    const empty = render(b.row([b.frac([], [])]), {
+      selection: makeSelection([], 1),
+    });
+    const filled = render(b.row([b.frac([b.char('1')], [b.char('2')])]), {
+      selection: makeSelection([], 1),
+    });
+    expect(filled.height).toBeCloseTo(empty.height);
+  });
+
+  test('rows are padded only when there are placeholders', () => {
+    const row = b.row([b.char('x')]);
+    expect(render(row).height).toBeGreaterThan(
+      render(row, { emptyRowPlaceholders: false }).height,
+    );
+    const statically = { renderMode: RenderMode.Static };
+    expect(render(row, statically).height).toBe(
+      render(row, { ...statically, emptyRowPlaceholders: false }).height,
+    );
+  });
+});

@@ -106,19 +106,16 @@ const typesetRow = (
 };
 
 /**
- * This function is used to guarantee a certain depth/height for a box that is
- * equal to the depth/height of the cursor or selection rectangle.  This is
- * useful for typesetting while editing since it minimize changes to vertical
- * size of the rendered math.
+ * Makes `dim` at least as tall and deep as the cursor, or, with
+ * emptyRowPlaceholders on, as an empty row's placeholder, which reaches a
+ * little past the cursor. This is used for typesetting while editing, since it
+ * keeps the rendered math from changing height as characters are typed or an
+ * empty row is filled in.
  *
- * WARNING: This function mutates `box`.
+ * WARNING: This function mutates `dim`.
  *
  * TODO: add originalDepth and originalHeight so that getDelimiter can make its
  * decisions based on the original dimensions of the box.
- *
- * @param {Mutable<Dim>} dim
- * @param {Context} context
- * @return {void}
  */
 const ensureMinDepthAndHeight = (dim: Mutable<Dim>, context: Context): void => {
   const {
@@ -132,16 +129,23 @@ const ensureMinDepthAndHeight = (dim: Mutable<Dim>, context: Context): void => {
   // The cursor grows by half the glyph stroke at the top and at the bottom;
   // see processHBox.
   const stroke = Layout.glyphStrokeForContext(context);
+  // An empty row's placeholder reaches this much past the cursor at the top
+  // and the bottom.
+  const padding = context.emptyRowPlaceholders
+    ? Layout.getEmptyRowPlaceholderPadding(context)
+    : 0;
 
   const depth =
     ((parenMetrics.height - parenMetrics.bearingY + overshoot) * fontSize) /
       font.head.unitsPerEm +
-    stroke / 2;
+    stroke / 2 +
+    padding;
   dim.depth = Math.max(dim.depth, depth);
 
   const height =
     ((parenMetrics.bearingY + overshoot) * fontSize) / font.head.unitsPerEm +
-    stroke / 2;
+    stroke / 2 +
+    padding;
   dim.height = Math.max(dim.height, height);
 };
 
