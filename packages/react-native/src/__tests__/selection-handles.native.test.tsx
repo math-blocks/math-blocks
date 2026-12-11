@@ -83,14 +83,14 @@ const frame = (): Promise<void> =>
   act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
 const renderEditor = async (
-  options: { provider?: boolean; handleColor?: string } = {},
+  options: { provider?: boolean; handleColor?: string; tex?: string } = {},
 ): Promise<React.RefObject<MathEditorHandle | null>> => {
-  const { provider = true } = options;
+  const { provider = true, tex = 'abc' } = options;
   const handle = React.createRef<MathEditorHandle>();
   const editor = (
     <MathEditor
       ref={handle}
-      row={Tex.parse('abc')}
+      row={Tex.parse(tex)}
       selectionHandleColor={options.handleColor}
       testID="editor"
     />
@@ -310,6 +310,28 @@ describe('selection handles', () => {
     await longPressDrag(END, { x: mathWidth() / 2, y: 20 });
     await dragHandle('end', [{ x: -10000, y: 0 }]);
     expect(selection(handle)).toEqual([middle, 0]);
+  });
+
+  test('grabbing either end keeps a selection widened to a whole fraction', async () => {
+    const handle = await renderEditor({ tex: 'a+\\frac{1}{2}' });
+    // From the start into the fraction's numerator, which selects up to the
+    // whole fraction.
+    await longPressDrag(START, { x: mathWidth() - 3, y: 2 });
+    expect(handle.current!.getState().selection.focus.path).toEqual([2, 0]);
+    // Grabbing an end, without moving it, keeps the whole fraction: the ends
+    // become carets in the top row, around it.
+    await dragHandle('start', [{ x: 0, y: 0 }]);
+    expect(handle.current!.getState().selection).toEqual({
+      anchor: { path: [], offset: 3 },
+      focus: { path: [], offset: 0 },
+    });
+    expect(handlesShown()).toBe(true);
+    await dragHandle('end', [{ x: 0, y: 0 }]);
+    expect(handle.current!.getState().selection).toEqual({
+      anchor: { path: [], offset: 0 },
+      focus: { path: [], offset: 3 },
+    });
+    expect(handlesShown()).toBe(true);
   });
 
   test('a handle scrolled out of the editor is hidden', async () => {
