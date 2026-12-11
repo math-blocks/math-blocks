@@ -18,7 +18,8 @@ import {
   render,
   screen,
 } from '@testing-library/react-native/pure';
-import { ScrollView, View } from 'react-native';
+import { Skia } from '@shopify/react-native-skia';
+import { ScrollView, Text, View } from 'react-native';
 
 import * as Editor from '@math-blocks/editor';
 import type { FontData } from '@math-blocks/opentype';
@@ -28,6 +29,7 @@ import { MathEditor } from '../math-editor';
 import type { MathEditorHandle } from '../math-editor';
 import { MathInput } from '../math-input';
 import { MathKeypadProvider } from '../math-keypad';
+import type { MathKeypadProviderProps } from '../math-keypad';
 import { MathKeypadScrollView } from '../math-keypad-scroll-view';
 import { FontProvider } from './font-provider';
 import { loadStix } from './fonts';
@@ -92,6 +94,78 @@ describe('MathKeypadProvider', () => {
     expect(isKeypadShown()).toBe(false);
   });
 
+  test('draws the math on the keys once it has the font', async () => {
+    // Skia's Jest mock records no picture and can't play one into a
+    // surface, so the picture and the surface are stand-ins.
+    // The module object itself: an import of it gets a copy.
+    const SkiaModule = jest.requireMock<
+      typeof import('@shopify/react-native-skia')
+    >('@shopify/react-native-skia');
+    const picture = jest
+      .spyOn(SkiaModule, 'drawAsPicture')
+      .mockImplementation(
+        async () =>
+          ({ dispose: () => {} }) as unknown as Awaited<
+            ReturnType<typeof SkiaModule.drawAsPicture>
+          >,
+      );
+    const image = { dispose: () => {} };
+    const make = jest.spyOn(Skia.Surface, 'Make').mockImplementation(
+      () =>
+        ({
+          getCanvas: () => ({ drawPicture: () => {} }),
+          flush: () => {},
+          makeImageSnapshot: () => image,
+          dispose: () => {},
+        }) as unknown as ReturnType<typeof Skia.Surface.Make>,
+    );
+    // A label size of its own, so that no label is in the cache from
+    // another test, where drawing it failed.
+    await renderWithKeypad(
+      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+      { labelSize: 23 },
+    );
+    await fireEvent(getInput(), 'focus');
+    await wait(500);
+    // One image per math label, at the label's size: a fraction is taller
+    // than it's wide.
+    const sizes = make.mock.calls.map(([width, height]) => ({ width, height }));
+    expect(sizes.length).toBeGreaterThan(50);
+    expect(sizes.every(({ width, height }) => width > 0 && height > 0)).toBe(
+      true,
+    );
+    make.mockRestore();
+    picture.mockRestore();
+  });
+
+  test('draws no math on the keys without a font', async () => {
+    const make = jest.spyOn(Skia.Surface, 'Make');
+    await render(
+      <MathKeypadProvider testID="provider">
+        <Text>No editors</Text>
+      </MathKeypadProvider>,
+    );
+    await fireEvent(screen.getByTestId('provider'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 800 } },
+    });
+    await wait(100);
+    expect(make).not.toHaveBeenCalled();
+    make.mockRestore();
+  });
+
+  test('keys do nothing while no editor has the focus', async () => {
+    await renderWithKeypad(
+      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+    );
+    // The keys are there while the keypad is down, out of sight.
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Letters keyboard', ...hidden }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: '7', ...hidden }));
+    expect(isKeypadShown()).toBe(false);
+    expect(getInput().props.showSoftInputOnFocus).toBe(false);
+  });
+
   test('keeps the system keyboard down', async () => {
     await renderWithKeypad(
       <MathEditor row={Editor.builders.row([])} testID="editor" />,
@@ -124,6 +198,9 @@ describe('MathKeypadProvider', () => {
       </>,
     );
     await fireEvent(getInput('b-editor'), 'focus');
+    // A key shows that it's pressed while the finger is on it.
+    await fireEvent(screen.getByRole('button', { name: '7' }), 'pressIn');
+    await fireEvent(screen.getByRole('button', { name: '7' }), 'pressOut');
     await pressKey('7');
     await pressKey('Plus');
     await pressKey('Fraction');
@@ -320,5 +397,18 @@ describe('MathKeypadScrollView', () => {
     // 650 plus a margin of 16, less 500.
     expect(scrollTo).toHaveBeenCalledWith({ y: 166, animated: true });
     jest.restoreAllMocks();
+  });
+
+  test('passes scroll events on', async () => {
+    const onScroll = jest.fn();
+    await renderWithKeypad(
+      <MathKeypadScrollView testID="scroll" onScroll={onScroll}>
+        <MathInput testID="input" />
+      </MathKeypadScrollView>,
+    );
+    await fireEvent.scroll(screen.getByTestId('scroll'), {
+      nativeEvent: { contentOffset: { x: 0, y: 40 } },
+    });
+    expect(onScroll).toHaveBeenCalledTimes(1);
   });
 });

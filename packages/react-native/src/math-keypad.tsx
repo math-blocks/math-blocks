@@ -462,13 +462,10 @@ export const MathKeypadProvider = (
     // After the frame that lays out the room for the keypad, so that the
     // ScrollView can scroll into it.
     const frame = requestAnimationFrame(() => {
-      const root = rootRef.current;
-      const editorView = view.current;
-      if (!root || !editorView) {
-        return;
-      }
-      root.measureInWindow((_x, y, _width, height) => {
-        scroller.reveal(editorView, y + height - keypadHeight);
+      rootRef.current?.measureInWindow((_x, y, _width, height) => {
+        if (view.current) {
+          scroller.reveal(view.current, y + height - keypadHeight);
+        }
       });
     });
     return () => cancelAnimationFrame(frame);

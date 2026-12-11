@@ -58,8 +58,7 @@ const cache = new WeakMap<FontData, Map<string, Promise<KeyImage | null>>>();
 
 /**
  * Typesets `tex` and draws it into an image, off screen, at `pixelRatio`
- * pixels per point. Returns null when the TeX doesn't parse or Skia can't
- * make a surface.
+ * pixels per point. Returns null when Skia can't make a surface.
  */
 const renderKeyImage = (
   tex: string,
@@ -77,12 +76,9 @@ const renderKeyImage = (
   let result = images.get(cacheKey);
   if (!result) {
     result = (async (): Promise<KeyImage | null> => {
-      let row;
-      try {
-        row = TeX.parse(tex);
-      } catch {
-        return null;
-      }
+      // The labels are the keypad's own, which all parse. A label that
+      // failed to would reject, and useKeyImages leaves its key blank.
+      const row = TeX.parse(tex);
       const scene = Typesetter.typeset(
         row,
         {
