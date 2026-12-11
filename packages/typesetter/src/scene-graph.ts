@@ -908,11 +908,6 @@ export type Scene = {
   // group these into .layers?
   readonly content: Group;
   readonly selection: Group;
-  readonly hitboxes: Group;
-  readonly debug: Group;
-  // Where the cursor, or the focus of the selection, is. It's null when the
-  // scene was typeset without a selection.
-  readonly cursor: CursorBox | null;
   /**
    * The left and right edges of the selection highlight, as caret-wide boxes
    * as tall as the highlight, in the same coordinates as `cursor`. They're
@@ -923,6 +918,11 @@ export type Scene = {
    */
   readonly selectionStart: CursorBox | null;
   readonly selectionEnd: CursorBox | null;
+  readonly hitboxes: Group;
+  readonly debug: Group;
+  // Where the cursor, or the focus of the selection, is. It's null when the
+  // scene was typeset without a selection.
+  readonly cursor: CursorBox | null;
 };
 
 // Returns true if `box` or a box inside it has a selection to highlight, or a
@@ -1024,11 +1024,11 @@ export const processBox = (
     height: Math.ceil(contentLayer.bounds.height + contentLayer.bounds.depth),
     content: contentLayer,
     selection: selectionLayer,
+    selectionStart: selectionStart,
+    selectionEnd: selectionEnd,
     debug: debugLayer,
     hitboxes: hitboxes,
     cursor: cursor,
-    selectionStart: selectionStart,
-    selectionEnd: selectionEnd,
   };
 
   return scene;
