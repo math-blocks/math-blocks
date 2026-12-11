@@ -264,6 +264,21 @@ describe('placeholder', () => {
     ).toBeUndefined();
   });
 
+  test('shows again when a new, empty row replaces the math', async () => {
+    await renderInput({ placeholder: 'Answer', row: Tex.parse('x') });
+    expect(
+      screen.queryByText('Answer', { includeHiddenElements: true }),
+    ).toBeNull();
+    await screen.rerender(
+      <FontProvider value={stix}>
+        <MathInput testID="input" placeholder="Answer" row={Tex.parse('')} />
+      </FontProvider>,
+    );
+    expect(
+      screen.getByText('Answer', { includeHiddenElements: true }),
+    ).toBeTruthy();
+  });
+
   test('is hidden from screen readers', async () => {
     await renderInput({ placeholder: 'Your answer' });
     expect(
@@ -369,6 +384,18 @@ describe('styling', () => {
       )?.color,
     ).toBeUndefined();
   });
+});
+
+test('a callback ref gets the editor’s handle', async () => {
+  const ref = jest.fn<(handle: MathEditorHandle | null) => void>();
+  await render(
+    <FontProvider value={stix}>
+      <MathInput ref={ref} />
+    </FontProvider>,
+  );
+  expect(ref).toHaveBeenLastCalledWith(
+    expect.objectContaining({ focus: expect.any(Function) }),
+  );
 });
 
 test('onChange, onFocus and onBlur are called', async () => {
