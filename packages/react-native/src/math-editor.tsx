@@ -355,20 +355,19 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     });
 
     // The math scrolls sideways in a ScrollView when it's wider than the
-    // editor. scrollX and viewportWidth follow the ScrollView, which has no
-    // way to read them back. viewportWidth is the ScrollView's own width:
-    // the part of the editor the math is seen through, not the screen's
-    // width or the math's.
+    // editor. scrollX and scrollViewWidth follow the ScrollView, which has
+    // no way to read them back. scrollViewWidth is the part of the editor
+    // the math is seen through, not the math's width.
     const scrollRef = React.useRef<ScrollViewInstance>(null);
     const scrollX = React.useRef(0);
-    const [viewportWidth, setViewportWidth] = React.useState<number | null>(
+    const [scrollViewWidth, setScrollViewWidth] = React.useState<number | null>(
       null,
     );
     const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>): void => {
       scrollX.current = e.nativeEvent.contentOffset.x;
     };
     const handleLayout = (e: LayoutChangeEvent): void => {
-      setViewportWidth(e.nativeEvent.layout.width);
+      setScrollViewWidth(e.nativeEvent.layout.width);
     };
 
     const { cursor } = scene;
@@ -379,17 +378,17 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     // cursor.
     const scrollToCursor = (): void => {
       const scroller = scrollRef.current;
-      if (!cursor || !scroller || viewportWidth === null) {
+      if (!cursor || !scroller || scrollViewWidth === null) {
         return;
       }
       // The drawing is the ScrollView's only content, so the cursor's
       // position in the drawing is its position in the content.
       const start = offset.x + cursor.x;
       const x = Typesetter.getScrollLeftToShow(
-        { scrollLeft: scrollX.current, clientWidth: viewportWidth },
+        { scrollLeft: scrollX.current, clientWidth: scrollViewWidth },
         start,
         start + cursor.width,
-        Typesetter.getCursorMargin(fontSize, viewportWidth),
+        Typesetter.getCursorMargin(fontSize, scrollViewWidth),
       );
       if (x !== scrollX.current) {
         scrollX.current = x;
@@ -431,7 +430,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     React.useLayoutEffect(() => {
       scrollToCursor();
       // oxlint-disable-next-line react/exhaustive-deps
-    }, [viewportWidth]);
+    }, [scrollViewWidth]);
 
     const tex = React.useMemo(() => TeX.print(state.row), [state.row]);
     const label = props['aria-label'];
@@ -508,7 +507,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
             // space right of it reaches the touch handlers, which put the
             // cursor at the math's end, as a click there does on the web.
             // Long math makes this wider than the ScrollView, which scrolls.
-            style={[size, { minWidth: viewportWidth ?? 0 }]}
+            style={[size, { minWidth: scrollViewWidth ?? 0 }]}
             {...(props.disabled ? undefined : touchHandlers)}
             testID={props.testID ? `${props.testID}-math` : undefined}
           >
