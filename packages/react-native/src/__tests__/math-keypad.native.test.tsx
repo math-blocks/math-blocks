@@ -46,10 +46,15 @@ const hidden = { includeHiddenElements: true };
 const wait = (ms: number): Promise<void> =>
   act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 
-const renderWithKeypad = async (children: React.ReactNode): Promise<void> => {
+const renderWithKeypad = async (
+  children: React.ReactNode,
+  keypadStyle?: MathKeypadProviderProps['keypadStyle'],
+): Promise<void> => {
   await render(
     <FontProvider value={stix}>
-      <MathKeypadProvider testID="provider">{children}</MathKeypadProvider>
+      <MathKeypadProvider testID="provider" keypadStyle={keypadStyle}>
+        {children}
+      </MathKeypadProvider>
     </FontProvider>,
   );
   // Jest lays nothing out, so give the provider a phone's size: the keys
