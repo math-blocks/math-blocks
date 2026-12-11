@@ -54,3 +54,37 @@ test('a MathInput takes a click and typed keys', async ({ page }) => {
 
   expect(errors).toEqual([]);
 });
+
+// A mouse down on the math moves the browser's focus off the editor's hidden
+// input until the click focuses it again, which jsdom doesn't do. The drag
+// has to select anyway, from where the mouse went down.
+test('a mouse drag on a focused MathEditor selects', async ({ page }) => {
+  // Tall enough that the keypad, which comes up on focus, doesn't cover the
+  // editor.
+  await page.setViewportSize({ width: 700, height: 1100 });
+  const errors = collectErrors(page);
+  await page.goto('/#editor');
+
+  const math = page.getByTestId('editor-math');
+  await expect(math.locator('canvas')).toBeVisible({ timeout: 30_000 });
+  const tex = page.getByTestId('editor-tex');
+  await expect(tex).toHaveText('2x+\\frac{1}{3}=\\sqrt{y}');
+
+  await math.click({ position: { x: 5, y: 40 } });
+  const box = (await math.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + 3, y);
+  await page.mouse.down();
+  // Past the "2", but short of the "=".
+  for (let x = 10; x <= 80; x += 10) {
+    await page.mouse.move(box.x + x, y);
+  }
+  await page.mouse.up();
+
+  // Typing replaces the selection, from the start of the math.
+  await page.keyboard.type('9');
+  await expect(tex).not.toHaveText(/^92x/);
+  await expect(tex).toHaveText(/^9/);
+
+  expect(errors).toEqual([]);
+});

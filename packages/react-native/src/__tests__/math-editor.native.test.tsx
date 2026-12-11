@@ -26,6 +26,11 @@ import {
   screen,
 } from '@testing-library/react-native/pure';
 import { Platform, ScrollView, StyleSheet } from 'react-native';
+import {
+  createGestureController,
+  getByGestureTestId,
+} from 'react-native-gesture-handler/jest-utils';
+import type { GestureController } from 'react-native-gesture-handler/jest-utils';
 
 import * as Editor from '@math-blocks/editor';
 import type { FontData } from '@math-blocks/opentype';
@@ -33,7 +38,7 @@ import * as Tex from '@math-blocks/tex';
 
 import { MathEditor } from '../math-editor';
 import type { MathEditorHandle } from '../math-editor';
-import { LONG_PRESS_MS } from '../use-touch-selection';
+import { GESTURE_TEST_IDS, LONG_PRESS_MS } from '../use-touch-selection';
 import { FontProvider } from './font-provider';
 import { loadStix } from './fonts';
 
@@ -145,11 +150,7 @@ describe('disabling a focused MathEditor', () => {
 });
 
 describe('touches on MathEditor', () => {
-  beforeEach(() => {
-    jest.useFakeTimers();
-  });
   afterEach(() => {
-    jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
@@ -163,27 +164,53 @@ describe('touches on MathEditor', () => {
 
   type Point = { readonly x: number; readonly y: number };
 
-  const touchEvent = (point: Point, timestamp: number): object => ({
-    nativeEvent: {
-      locationX: point.x,
-      locationY: point.y,
-      pageX: point.x,
-      pageY: point.y,
-      timestamp,
-    },
-  });
+  // gesture-handler recognizes the gestures natively, so these tests drive
+  // each gesture through the states it would go through once recognized,
+  // with a GestureController. A device or simulator is needed to check how
+  // they're recognized, such as how long a long press is, or a scroll view
+  // taking a touch.
+  const gesture = (
+    name: keyof typeof GESTURE_TEST_IDS,
+  ): ReturnType<typeof getByGestureTestId> =>
+    getByGestureTestId(GESTURE_TEST_IDS[name]);
 
-  const touchStart = (point: Point, timestamp = 0): Promise<void> =>
-    fireEvent(getMath(), 'responderGrant', touchEvent(point, timestamp));
-  const touchMove = (point: Point, timestamp = 0): Promise<void> =>
-    fireEvent(getMath(), 'responderMove', touchEvent(point, timestamp));
-  const touchEnd = (point: Point, timestamp = 0): Promise<void> =>
-    fireEvent(getMath(), 'responderRelease', touchEvent(point, timestamp));
-
-  const tap = async (point: Point, timestamp = 0): Promise<void> => {
-    await touchStart(point, timestamp);
-    await touchEnd(point, timestamp);
+  // Steps through a gesture: each step is a GestureController method and the
+  // point it's at. The controller looks the gesture up again at each step, so
+  // it sees the one from the latest render.
+  type Step = readonly [keyof GestureController, Point];
+  const fire = async (
+    name: keyof typeof GESTURE_TEST_IDS,
+    steps: readonly Step[],
+  ): Promise<void> => {
+    const controller = createGestureController(GESTURE_TEST_IDS[name]);
+    for (const [method, point] of steps) {
+      await act(() => {
+        controller[method](point);
+      });
+    }
   };
+
+  const tapGesture = (name: 'tap' | 'doubleTap', point: Point): Promise<void> =>
+    fire(name, [
+      ['begin', point],
+      ['activate', point],
+      ['end', point],
+    ]);
+  const tap = (point: Point): Promise<void> => tapGesture('tap', point);
+
+  // A long press at `from`, then a drag through `to`, ending with `end`:
+  // 'end' when the finger lifts, 'cancel' when a scroll view takes the touch.
+  const longPressDrag = (
+    from: Point,
+    to: readonly Point[],
+    end: 'end' | 'cancel' = 'end',
+  ): Promise<void> =>
+    fire('drag', [
+      ['begin', from],
+      ['activate', from],
+      ...to.map((point): Step => ['update', point]),
+      [end, to.at(-1) ?? from],
+    ]);
 
   // The editor with the focus, as the hidden input reports it.
   const renderFocusedEditor = async (): Promise<
@@ -201,11 +228,14 @@ describe('touches on MathEditor', () => {
     return [anchor.offset, focus.offset];
   };
 
+  const scrollEnabled = (): unknown =>
+    screen.getByTestId('editor-scroll').props.scrollEnabled;
+
   test('a tap puts the cursor where it was tapped', async () => {
     const handle = await renderEditor(Tex.parse('abc'));
     await tap(START);
     expect(selection(handle)).toEqual([0, 0]);
-    await tap(END, 1000);
+    await tap(END);
     expect(selection(handle)).toEqual([3, 3]);
   });
 
@@ -216,155 +246,135 @@ describe('touches on MathEditor', () => {
       readonly width: number;
     };
     // Halfway across "abc" is in "b", so the cursor goes on one side of it.
-    await tap({ x: width / 2, y: 20 }, 1000);
+    await tap({ x: width / 2, y: 20 });
     expect([
       [1, 1],
       [2, 2],
     ]).toContainEqual(selection(handle));
   });
 
-  // Holds the touch still for long enough to make a long press.
-  const hold = async (): Promise<void> => {
-    await act(() => {
-      jest.advanceTimersByTime(LONG_PRESS_MS);
+  test('on iOS and Android, a drag only selects after a long press', async () => {
+    await renderEditor(Tex.parse('abc'));
+    expect(gesture('drag').config).toMatchObject({
+      activateAfterLongPress: LONG_PRESS_MS,
     });
-  };
+  });
 
-  const scrollEnabled = (): unknown =>
-    screen.getByTestId('editor-scroll').props.scrollEnabled;
-
-  test('a swipe on a focused editor leaves the cursor where it was', async () => {
+  test("a swipe, which fails the drag, doesn't move the cursor", async () => {
     const handle = await renderFocusedEditor();
     await tap(END);
     expect(selection(handle)).toEqual([3, 3]);
-    await touchStart(START, 1000);
-    await touchMove({ x: 0, y: 20 }, 1000);
-    await hold();
-    await touchMove({ x: 100, y: 20 }, 1000);
-    await touchEnd({ x: 100, y: 20 }, 1000);
+    // Moving before the long press fails the drag, and the tap.
+    await fire('drag', [
+      ['begin', START],
+      ['fail', { x: 100, y: 20 }],
+    ]);
+    await fire('tap', [
+      ['begin', START],
+      ['fail', { x: 100, y: 20 }],
+    ]);
     expect(selection(handle)).toEqual([3, 3]);
+    expect(scrollEnabled()).toBe(true);
   });
 
   test('a long press puts the cursor where it was pressed', async () => {
     const handle = await renderEditor(Tex.parse('abc'));
     await tap(END);
     expect(selection(handle)).toEqual([3, 3]);
-    await touchStart(START, 1000);
-    await hold();
-    expect(selection(handle)).toEqual([0, 0]);
-    await touchEnd(START, 1500);
+    await longPressDrag(START, []);
     expect(selection(handle)).toEqual([0, 0]);
   });
 
   test('a drag after a long press selects, and stops the math scrolling', async () => {
     const handle = await renderEditor(Tex.parse('abc'));
     expect(scrollEnabled()).toBe(true);
-    await touchStart(START);
-    await hold();
+    const controller = createGestureController(GESTURE_TEST_IDS.drag);
+    const step = (
+      method: keyof GestureController,
+      point: Point,
+    ): Promise<void> =>
+      act(() => {
+        controller[method](point);
+      });
+    await step('begin', START);
+    await step('activate', START);
     expect(scrollEnabled()).toBe(false);
-    await touchMove({ x: 0, y: 20 });
-    await touchMove(END);
+    await step('update', { x: 0, y: 20 });
+    await step('update', END);
     expect(selection(handle)).toEqual([0, 3]);
-    await touchEnd(END);
+    await step('end', END);
     expect(selection(handle)).toEqual([0, 3]);
+    expect(scrollEnabled()).toBe(true);
+  });
+
+  test('a drag selects from where the touch went down, not where it activated', async () => {
+    const handle = await renderEditor(Tex.parse('abc'));
+    await fire('drag', [
+      ['begin', END],
+      ['activate', { x: 0, y: 20 }],
+      ['update', START],
+      ['end', START],
+    ]);
+    expect(selection(handle)).toEqual([3, 0]);
+  });
+
+  test('a drag a scroll view took stops selecting, and keeps the selection', async () => {
+    const handle = await renderFocusedEditor();
+    await longPressDrag(START, [END], 'cancel');
+    expect(selection(handle)).toEqual([0, 3]);
+    expect(handle.current!.getState().selecting).toBe(false);
     expect(scrollEnabled()).toBe(true);
   });
 
   test('on the web, a drag on a focused editor selects straight away', async () => {
     jest.replaceProperty(Platform, 'OS', 'web');
     const handle = await renderFocusedEditor();
-    await touchStart(START);
-    expect(scrollEnabled()).toBe(false);
-    await touchMove({ x: 0, y: 20 });
-    await touchMove(END);
+    expect(gesture('drag').config).not.toHaveProperty('activateAfterLongPress');
+    await longPressDrag(START, [{ x: 0, y: 20 }, END]);
     expect(selection(handle)).toEqual([0, 3]);
-    await touchEnd(END);
-    expect(scrollEnabled()).toBe(true);
   });
 
   test("on the web, a drag on an editor without the focus doesn't select", async () => {
     jest.replaceProperty(Platform, 'OS', 'web');
     const handle = await renderEditor(Tex.parse('abc'));
-    // The cursor starts at the start. Move it to the end, so that a touch at
-    // the start that placed the cursor would show.
     await tap(END);
-    expect(selection(handle)).toEqual([3, 3]);
     await fireEvent(getInput(), 'blur');
-    await touchStart(START, 1000);
-    await touchMove({ x: 100, y: 20 }, 1000);
-    await touchEnd({ x: 100, y: 20 }, 1000);
+    await longPressDrag(START, [{ x: 100, y: 20 }]);
     expect(selection(handle)).toEqual([3, 3]);
-  });
-
-  // When a scroll view around the editor wants a touch that the math's view
-  // has, React Native asks the view's onResponderTerminationRequest whether
-  // to let it go. These tests check that handler's answer. Jest has no
-  // gesture system to run the negotiation itself, and on iOS a native scroll
-  // view can take the touch whatever the handler says, so the gesture needs a
-  // device or simulator to check.
-  test("lets a scroll view take a touch that isn't selecting", async () => {
-    await renderFocusedEditor();
-    expect(getMath().props.onResponderTerminationRequest()).toBe(true);
-    await touchStart(START);
-    expect(getMath().props.onResponderTerminationRequest()).toBe(true);
-  });
-
-  test("doesn't let a scroll view take a touch that's selecting", async () => {
-    await renderFocusedEditor();
-    await touchStart(START);
-    await hold();
-    expect(getMath().props.onResponderTerminationRequest()).toBe(false);
   });
 
   test('a double tap selects all of the math', async () => {
     const handle = await renderFocusedEditor();
-    await tap(START, 1000);
-    await tap(START, 1200);
+    await tap(START);
+    await tapGesture('doubleTap', START);
     expect(selection(handle)).toEqual([0, 3]);
   });
 
-  // react-native-web ends the responder when the tap's focus() moves the
-  // focus, after the touch has ended.
-  test('a double tap selects all when the responder ends after a tap', async () => {
+  // The double tap and its second single tap end on the same touch, in
+  // either order.
+  test("the single tap that ends with a double tap doesn't undo it", async () => {
     const handle = await renderFocusedEditor();
-    await tap(START, 1000);
-    await fireEvent(getMath(), 'responderTerminate');
-    await tap(START, 1200);
+    await tap(START);
+    await tapGesture('doubleTap', START);
+    await tap(START);
     expect(selection(handle)).toEqual([0, 3]);
   });
 
-  test("a touch a scroll view took doesn't place the cursor", async () => {
-    const handle = await renderEditor(Tex.parse('abc'));
-    // The cursor starts at the start. Move it to the end, so that a touch at
-    // the start that placed the cursor would show.
+  test('a disabled editor ignores touches', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    await render(
+      <FontProvider value={stix}>
+        <MathEditor
+          ref={handle}
+          row={Tex.parse('abc')}
+          disabled={true}
+          testID="editor"
+        />
+      </FontProvider>,
+    );
     await tap(END);
-    expect(selection(handle)).toEqual([3, 3]);
-    await fireEvent(getInput(), 'blur');
-    await touchStart(START, 1000);
-    await fireEvent(getMath(), 'responderTerminate');
-    await touchMove(END, 1000);
-    await touchEnd(END, 1000);
-    expect(selection(handle)).toEqual([3, 3]);
-  });
-
-  test('a drag a scroll view took stops selecting', async () => {
-    const handle = await renderFocusedEditor();
-    await touchStart(START);
-    await hold();
-    await touchMove(END);
-    await fireEvent(getMath(), 'responderTerminate');
-    await touchMove({ x: 0, y: 20 });
-    expect(selection(handle)).toEqual([0, 3]);
-    expect(scrollEnabled()).toBe(true);
-    // The touch that started the drag doesn't make the next tap a double tap.
-    await tap(START, 100);
-    expect(selection(handle)).toEqual([0, 0]);
-  });
-
-  test("two taps further apart in time don't select", async () => {
-    const handle = await renderFocusedEditor();
-    await tap(START, 1000);
-    await tap(START, 2000);
+    await tapGesture('doubleTap', END);
+    await longPressDrag(END, [START]);
     expect(selection(handle)).toEqual([0, 0]);
   });
 });
