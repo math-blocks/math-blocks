@@ -52,11 +52,12 @@ export type OverlayHost = {
   readonly remove: (key: string) => void;
   /**
    * Measures `view` in the overlay's coordinates, and calls `callback` with
-   * its box, or with null if either view can't be measured.
+   * its box. Like `measureInWindow`, it may never call back for a view that
+   * isn't mounted.
    */
   readonly measure: (
     view: ViewRef,
-    callback: (rect: OverlayRect | null) => void,
+    callback: (rect: OverlayRect) => void,
   ) => void;
 };
 

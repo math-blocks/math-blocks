@@ -410,32 +410,19 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
   const overlay = React.useMemo(
     (): OverlayHost => ({
       set: (key, content) => {
-        setOverlayEntries((entries) => {
-          if (entries.get(key) === content) {
-            return entries;
-          }
-          const next = new Map(entries);
-          next.set(key, content);
-          return next;
-        });
+        setOverlayEntries((entries) => new Map(entries).set(key, content));
       },
       remove: (key) => {
         setOverlayEntries((entries) => {
-          if (!entries.has(key)) {
-            return entries;
-          }
           const next = new Map(entries);
           next.delete(key);
           return next;
         });
       },
       measure: (view, callback) => {
-        const layer = overlayRef.current;
-        if (!layer) {
-          callback(null);
-          return;
-        }
-        layer.measureInWindow((layerX, layerY) => {
+        // The layer is there from the provider's first render on, before an
+        // editor inside it can ask.
+        overlayRef.current?.measureInWindow((layerX, layerY) => {
           view.measureInWindow((x, y, width, height) => {
             callback({ x: x - layerX, y: y - layerY, width, height });
           });
