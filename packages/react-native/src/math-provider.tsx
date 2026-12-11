@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import type { FontData } from '@math-blocks/opentype';
 import { FontDataContext } from '@math-blocks/react-common';
@@ -27,6 +28,7 @@ import { MathProviderContext } from './math-provider-context';
 import type {
   MathProviderContextValue,
   FocusedEditor,
+  OverlayHost,
   ViewRef,
 } from './math-provider-context';
 
@@ -374,6 +376,10 @@ const Keypad = (props: KeypadProps): React.ReactElement => {
  * system keyboard takes space from the screen. To keep the focused editor in
  * sight above it, put the editors in a `MathScrollView`.
  *
+ * Above the children and the keypad, it draws a layer for what an editor
+ * shows outside its own bounds, such as selection handles, which a
+ * `ScrollView` around the editor would otherwise clip.
+ *
  * An editor that sets `showSoftInputOnFocus` doesn't use the keypad, nor does
  * a read-only or disabled one. It reads the font for its labels from
  * `FontDataContext`.
@@ -395,6 +401,50 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
   };
   React.useEffect(() => cancelBlur, []);
 
+  // What the editors show above everything else, by key, in the order they
+  // were first set.
+  const [overlayEntries, setOverlayEntries] = React.useState<
+    ReadonlyMap<string, React.ReactNode>
+  >(() => new Map());
+  const overlayRef = React.useRef<ViewRef>(null);
+  const overlay = React.useMemo(
+    (): OverlayHost => ({
+      set: (key, content) => {
+        setOverlayEntries((entries) => {
+          if (entries.get(key) === content) {
+            return entries;
+          }
+          const next = new Map(entries);
+          next.set(key, content);
+          return next;
+        });
+      },
+      remove: (key) => {
+        setOverlayEntries((entries) => {
+          if (!entries.has(key)) {
+            return entries;
+          }
+          const next = new Map(entries);
+          next.delete(key);
+          return next;
+        });
+      },
+      measure: (view, callback) => {
+        const layer = overlayRef.current;
+        if (!layer) {
+          callback(null);
+          return;
+        }
+        layer.measureInWindow((layerX, layerY) => {
+          view.measureInWindow((x, y, width, height) => {
+            callback({ x: x - layerX, y: y - layerY, width, height });
+          });
+        });
+      },
+    }),
+    [],
+  );
+
   const context = React.useMemo(
     (): MathProviderContextValue => ({
       focused: target,
@@ -411,8 +461,9 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
           }
         }, BLUR_DELAY_MS);
       },
+      overlay,
     }),
-    [target],
+    [target, overlay],
   );
 
   const visible = target !== null;
@@ -537,6 +588,21 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
             />
           )}
         </Animated.View>
+        {/* Above the app and the keypad. Its own root, so that gestures
+            work on what's drawn in it, and it lets touches through to
+            what's below everywhere it draws nothing. */}
+        <View
+          ref={overlayRef}
+          pointerEvents="box-none"
+          style={StyleSheet.absoluteFill}
+          testID={testID ? `${testID}-overlay` : undefined}
+        >
+          <GestureHandlerRootView pointerEvents="box-none" style={styles.root}>
+            {[...overlayEntries].map(([key, content]) => (
+              <React.Fragment key={key}>{content}</React.Fragment>
+            ))}
+          </GestureHandlerRootView>
+        </View>
       </View>
     </MathProviderContext.Provider>
   );
