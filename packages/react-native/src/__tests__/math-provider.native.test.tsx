@@ -371,6 +371,24 @@ describe('MathProvider', () => {
     expect(isKeypadShown()).toBe(false);
   });
 
+  test('hides when the focused editor is unmounted', async () => {
+    const row = Editor.builders.row([]);
+    const tree = (shown: boolean): React.ReactElement => (
+      <FontProvider value={stix}>
+        <MathProvider testID="provider">
+          {shown && <MathEditor row={row} testID="editor" />}
+        </MathProvider>
+      </FontProvider>
+    );
+    await render(tree(true));
+    await fireEvent(getInput(), 'focus');
+    expect(isKeypadShown()).toBe(true);
+    // Without a blur event, as when a screen with the editor goes away.
+    await screen.rerender(tree(false));
+    await wait(100);
+    expect(isKeypadShown()).toBe(false);
+  });
+
   test('hides when the focused editor is disabled', async () => {
     const row = Editor.builders.row([]);
     const tree = (disabled: boolean): React.ReactElement => (

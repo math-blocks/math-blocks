@@ -249,9 +249,20 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       : props.showSoftInputOnFocus;
     const keypadRef = React.useRef(withKeypad ? keypad : null);
     keypadRef.current = withKeypad ? keypad : null;
-    // The keypad told about the focus, to tell it about the blur too, even
-    // if the editor has since been made read-only or disabled.
-    const focusedKeypad = React.useRef<MathProviderContextValue | null>(null);
+    // The keypad told about the focus, and the handle it was told about, to
+    // tell it about the blur too, even if the editor has since been made
+    // read-only or disabled, or is unmounted.
+    const focusedKeypad = React.useRef<{
+      readonly keypad: MathProviderContextValue;
+      readonly handle: MathEditorHandle;
+    } | null>(null);
+    const releaseKeypad = React.useCallback((): void => {
+      focusedKeypad.current?.keypad.blur(focusedKeypad.current.handle);
+      focusedKeypad.current = null;
+    }, []);
+    // An editor that's unmounted while it has the focus may get no blur
+    // event, which would leave the keypad up, typing into nothing.
+    React.useEffect(() => releaseKeypad, [releaseKeypad]);
 
     // Whether the input has the focus, for handleBlur to call onBlur once
     // per focus.
@@ -262,15 +273,15 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       }
       activeRef.current = false;
       setActive(false);
-      focusedKeypad.current?.blur(handle);
-      focusedKeypad.current = null;
+      releaseKeypad();
       propsRef.current.onBlur?.();
-    }, [handle]);
+    }, [releaseKeypad]);
     const handleFocus = (): void => {
       activeRef.current = true;
       setActive(true);
-      focusedKeypad.current = keypadRef.current;
-      focusedKeypad.current?.focus({ handle, view: rootRef, scroller });
+      const keypad = keypadRef.current;
+      focusedKeypad.current = keypad && { keypad, handle };
+      keypad?.focus({ handle, view: rootRef, scroller });
       propsRef.current.onFocus?.();
     };
 
