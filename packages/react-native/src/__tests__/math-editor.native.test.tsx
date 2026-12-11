@@ -38,7 +38,12 @@ import * as Tex from '@math-blocks/tex';
 
 import { MathEditor } from '../math-editor';
 import type { MathEditorHandle } from '../math-editor';
-import { GESTURE_TEST_IDS, LONG_PRESS_MS } from '../use-touch-selection';
+import {
+  DOUBLE_TAP_MS,
+  DOUBLE_TAP_SLOP,
+  GESTURE_TEST_IDS,
+  LONG_PRESS_MS,
+} from '../use-touch-selection';
 import { FontProvider } from './font-provider';
 import { loadStix } from './fonts';
 
@@ -341,6 +346,16 @@ describe('touches on MathEditor', () => {
     await fireEvent(getInput(), 'blur');
     await longPressDrag(START, [{ x: 100, y: 20 }]);
     expect(selection(handle)).toEqual([3, 3]);
+  });
+
+  test('only two taps close together in time and place make a double tap', async () => {
+    await renderEditor(Tex.parse('abc'));
+    // gesture-handler stores maxDelay and maxDistance under these names.
+    expect(gesture('doubleTap').config).toMatchObject({
+      numberOfTaps: 2,
+      maxDelayMs: DOUBLE_TAP_MS,
+      maxDist: DOUBLE_TAP_SLOP,
+    });
   });
 
   test('a double tap selects all of the math', async () => {
