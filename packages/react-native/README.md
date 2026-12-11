@@ -289,6 +289,30 @@ An editor that sets `showSoftInputOnFocus` doesn't use the keypad, nor does a
 read-only or disabled one. When the provider is given a `testID`, the keypad
 gets it with `-keypad` added.
 
+### Modals and popovers
+
+The keypad is drawn in the window that `MathProvider` is in. Anything that
+opens a new native window draws on top of it, so the keypad would be hidden
+behind. That includes React Native's `Modal`, react-native-screens' `modal`,
+`formSheet` and `pageSheet` presentations (which Expo Router's modal screens
+use), and popover libraries that wrap `Modal`. Put a `MathProvider` inside
+each of these that has a `MathEditor` or `MathInput` in it. The editors use
+the nearest provider, so its keypad shows above the modal's content:
+
+```tsx
+<Modal visible={visible}>
+  <MathProvider bottomInset={insets.bottom}>
+    <MathInput />
+  </MathProvider>
+</Modal>
+```
+
+Overlays drawn in the app's own window need no provider of their own. These
+include absolutely positioned views, portal-based sheets and popovers, and
+popover libraries in a mode that doesn't use `Modal`. Render them inside
+`MathProvider`, though: an overlay whose portal host is outside the provider
+can draw over the keypad.
+
 ## drawScene
 
 `drawScene(scene, options)` returns the Skia elements that draw a typeset
