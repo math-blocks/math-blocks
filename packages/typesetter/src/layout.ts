@@ -589,6 +589,15 @@ export const getCursorMetrics = (
 };
 
 /**
+ * How far an empty row's placeholder (see makeEmptyRowPlaceholder) reaches
+ * past the cursor at the top and the bottom. In RenderMode.Dynamic, with
+ * emptyRowPlaceholders on, every row is padded this much past the cursor too,
+ * so that filling an empty row doesn't change the size of the math.
+ */
+export const getEmptyRowPlaceholderPadding = (context: Context): number =>
+  PLACEHOLDER_PADDING * fontSizeForContext(context);
+
+/**
  * The box that stands in for the content of an empty row when the row gets a
  * placeholder (see Context's emptyRowPlaceholders). It's as wide as a "0"
  * advances, in the row's font size, so that it's the width of a digit in
@@ -606,7 +615,7 @@ export const makeEmptyRowPlaceholder = (context: Context): HBox => {
   const margin = PLACEHOLDER_MARGIN * fontSize;
   const width = (digitAdvance + 2 * PLACEHOLDER_PADDING) * fontSize + stroke;
   const cursor = getCursorMetrics(context.fontData.font, fontSize, stroke);
-  const padding = PLACEHOLDER_PADDING * fontSize;
+  const padding = getEmptyRowPlaceholderPadding(context);
   return {
     ...makeHBox(
       {

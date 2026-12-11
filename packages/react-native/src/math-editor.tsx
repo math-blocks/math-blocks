@@ -65,8 +65,10 @@ export type MathEditorProps = {
   readonly fontSize?: number;
   /**
    * How to typeset the math. Defaults to `RenderMode.Dynamic`, which makes
-   * every row at least as tall and deep as the cursor, so that typing a letter
-   * with an ascender or a descender doesn't change the size of the math.
+   * every row at least as tall and deep as the cursor, or as an empty row's
+   * placeholder when they're drawn, so that typing a letter with an ascender
+   * or a descender, or filling in an empty row, doesn't change the size of
+   * the math.
    */
   readonly renderMode?: Typesetter.RenderMode;
   readonly radicalDegreeAlgorithm?: Typesetter.RadicalDegreeAlgorithm;

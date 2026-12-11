@@ -199,6 +199,9 @@ test("dragging in MathEditor highlights the selection as MathRenderer's selectio
       <MathRenderer
         row={math}
         renderMode={Typesetter.RenderMode.Dynamic}
+        // As in MathEditor, by default: in dynamic mode, rows are as tall as
+        // the placeholders, so that filling one in doesn't change the height.
+        emptyRowPlaceholders="solid"
         selection={{
           anchor: { path: [], offset: 2 },
           focus: { path: [], offset: 5 },

@@ -406,8 +406,10 @@ describe('onCursorMove', () => {
     expect(after.left).toBeGreaterThan(1000);
     expect(after.left).toBeGreaterThan(before.left + 1000);
     expect(after.top).toBeGreaterThanOrEqual(500);
-    expect(after.right - after.left).toBe(after.width);
-    expect(after.bottom - after.top).toBe(after.height);
+    // Close, rather than equal: the box's edges are sums that aren't always
+    // exact in floating point.
+    expect(after.right - after.left).toBeCloseTo(after.width);
+    expect(after.bottom - after.top).toBeCloseTo(after.height);
     expect(after.height).toBe(FONT_SIZE);
   });
 
