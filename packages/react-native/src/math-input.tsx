@@ -398,8 +398,8 @@ export const MathInput = React.forwardRef<MathEditorHandle, MathInputProps>(
             size,
             variant,
             inline,
-            // Turning `disabled` on doesn't always blur the TextInput on iOS
-            // and Android, so a disabled input never shows the focus ring.
+            // Disabling the editor blurs it, but only after this render, so
+            // hide the focus ring at once.
             focused: focused && !disabled,
             invalid,
             readOnly,
