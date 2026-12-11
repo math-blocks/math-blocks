@@ -299,6 +299,31 @@ const processHBox = (box: types.HBox, loc: Point, context: Context): Group => {
     !context.inSelection &&
     sections.some((section) => section.some(isPlaceholderBox));
 
+  // Records the edges of the selection highlight, in scene coordinates, for
+  // handles that move either end of it. They're caret-sized boxes as tall as
+  // the highlight, at its left and right edges.
+  if (
+    layer === 'content' &&
+    hasSelection &&
+    box.content.type === 'selection' &&
+    context.selectionEdges
+  ) {
+    const rect = makeSelectionRect(
+      box.content.left,
+      box.content.selection,
+      ascent,
+      cursorHeight,
+      context.selectionColor,
+    );
+    const edge = (x: number): CursorBox => ({
+      x: context.origin.x + x - CURSOR_WIDTH / 2,
+      y: context.origin.y + pen.y + rect.y,
+      width: CURSOR_WIDTH,
+      height: rect.height,
+    });
+    context.selectionEdges.record(edge(rect.x), edge(rect.x + rect.width));
+  }
+
   sections.forEach((section, index) => {
     if (layer === 'content' && !context.inSelection && !cursorInPlaceholder) {
       if (box.content.type === 'cursor' && index === 1) {
@@ -850,6 +875,10 @@ type Context = {
   readonly origin: Point;
   // Collects the position of the cursor, on the selection layer.
   readonly cursor?: { readonly record: (box: CursorBox) => void };
+  // Collects the edges of the selection highlight, on the content layer.
+  readonly selectionEdges?: {
+    readonly record: (start: CursorBox, end: CursorBox) => void;
+  };
   // When computing "hitboxes", only Groups and Rect and returned.  Groups
   // remain unchanged from other layers, but Rects and the bounding boxes of
   // Glyphs and horizontal Kerns.
@@ -884,6 +913,16 @@ export type Scene = {
   // Where the cursor, or the focus of the selection, is. It's null when the
   // scene was typeset without a selection.
   readonly cursor: CursorBox | null;
+  /**
+   * The left and right edges of the selection highlight, as caret-wide boxes
+   * as tall as the highlight, in the same coordinates as `cursor`. They're
+   * the edges of what's drawn, so a selection that starts inside a fraction
+   * and ends outside it, which selects the whole fraction, has its edges at
+   * the fraction's sides. Both are null when the selection is collapsed or
+   * there's no selection.
+   */
+  readonly selectionStart: CursorBox | null;
+  readonly selectionEnd: CursorBox | null;
 };
 
 // Returns true if `box` or a box inside it has a selection to highlight, or a
@@ -952,13 +991,22 @@ export const processBox = (
     layer: 'content',
   };
   let cursor: CursorBox | null = null;
-  // The cursor's position is recorded while building the content layer, which
-  // is always built, unlike the selection layer.
+  let selectionStart: CursorBox | null = null;
+  let selectionEnd: CursorBox | null = null;
+  // The cursor's position and the selection's edges are recorded while
+  // building the content layer, which is always built, unlike the selection
+  // layer.
   const contentLayer = _processBox(box, loc, {
     ...context,
     cursor: {
       record: (box) => {
         cursor = box;
+      },
+    },
+    selectionEdges: {
+      record: (start, end) => {
+        selectionStart = start;
+        selectionEnd = end;
       },
     },
   });
@@ -979,6 +1027,8 @@ export const processBox = (
     debug: debugLayer,
     hitboxes: hitboxes,
     cursor: cursor,
+    selectionStart: selectionStart,
+    selectionEnd: selectionEnd,
   };
 
   return scene;
