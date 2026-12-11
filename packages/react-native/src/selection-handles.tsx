@@ -26,7 +26,7 @@ export const DEFAULT_SELECTION_HANDLE_COLOR: string =
 
 // Android draws a teardrop under each end. iOS, and the web, draw a bar
 // along each end with a dot on it: above the start and below the end.
-const ANDROID = Platform.OS === 'android';
+const isAndroid = (): boolean => Platform.OS === 'android';
 const BAR_WIDTH = 2;
 const DOT_SIZE = 10;
 const DROP_SIZE = 22;
@@ -34,7 +34,8 @@ const DROP_SIZE = 22;
 const DOT_OVERLAP = 1;
 // The smallest touch target each platform recommends: 44 pt on iOS, 48 dp on
 // Android.
-const TARGET_SIZE = ANDROID ? 48 : 44;
+const IOS_TARGET_SIZE = 44;
+const ANDROID_TARGET_SIZE = 48;
 
 type Side = 'start' | 'end';
 
@@ -89,9 +90,6 @@ const useOverlayBoxes = (
               return;
             }
             setBoxes((prev) => {
-              if (!viewRect || !clipRect) {
-                return null;
-              }
               if (
                 prev &&
                 sameRect(prev.view, viewRect) &&
@@ -212,11 +210,13 @@ const Handle = ({
   gesture,
   hidden,
 }: HandleProps): React.ReactElement => {
+  const android = isAndroid();
+  const targetSize = android ? ANDROID_TARGET_SIZE : IOS_TARGET_SIZE;
   const x = edge.x + edge.width / 2;
   const top = edge.y;
   const bottom = edge.y + edge.height;
   // The middle of the knob, which the touch target is centred on.
-  const knob: Point = ANDROID
+  const knob: Point = android
     ? {
         x: side === 'start' ? x - DROP_SIZE / 2 : x + DROP_SIZE / 2,
         y: bottom + DROP_SIZE / 2,
@@ -228,7 +228,7 @@ const Handle = ({
             ? top - DOT_SIZE / 2 + DOT_OVERLAP
             : bottom + DOT_SIZE / 2 - DOT_OVERLAP,
       };
-  const knobStyle = ANDROID
+  const knobStyle = android
     ? {
         width: DROP_SIZE,
         height: DROP_SIZE,
@@ -250,7 +250,7 @@ const Handle = ({
       pointerEvents="box-none"
       style={[StyleSheet.absoluteFill, hidden && styles.hidden]}
     >
-      {!ANDROID && (
+      {!android && (
         <View
           pointerEvents="none"
           style={{
@@ -269,7 +269,12 @@ const Handle = ({
           pointerEvents={hidden ? 'none' : 'auto'}
           style={[
             styles.target,
-            { left: knob.x - TARGET_SIZE / 2, top: knob.y - TARGET_SIZE / 2 },
+            {
+              left: knob.x - targetSize / 2,
+              top: knob.y - targetSize / 2,
+              width: targetSize,
+              height: targetSize,
+            },
           ]}
           testID={HANDLE_TEST_IDS[side]}
         >
@@ -345,8 +350,6 @@ export const SelectionHandles = (props: Props): React.ReactElement | null => {
 const styles = StyleSheet.create({
   target: {
     position: 'absolute',
-    width: TARGET_SIZE,
-    height: TARGET_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
   },

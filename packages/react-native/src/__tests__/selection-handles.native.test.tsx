@@ -19,7 +19,7 @@ import {
   render,
   screen,
 } from '@testing-library/react-native/pure';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { PointerType } from 'react-native-gesture-handler';
 import { createGestureController } from 'react-native-gesture-handler/jest-utils';
 import type { GestureController } from 'react-native-gesture-handler/jest-utils';
@@ -323,5 +323,24 @@ describe('selection handles', () => {
     expect(style('start')).not.toMatchObject({ opacity: 0 });
     expect(style('end')).toMatchObject({ opacity: 0 });
     expect(queryHandle('end')!.props.pointerEvents).toBe('none');
+  });
+
+  test('on Android, are teardrops under the ends, with bigger targets', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderEditor();
+    await doubleTap();
+    const style = (testID: string): Record<string, unknown> =>
+      StyleSheet.flatten(screen.getByTestId(testID, hidden).props.style);
+    // The square corner of each points up at its end of the selection.
+    expect(style(`${HANDLE_TEST_IDS.start}-knob`)).toMatchObject({
+      borderTopRightRadius: 0,
+    });
+    expect(style(`${HANDLE_TEST_IDS.end}-knob`)).toMatchObject({
+      borderTopLeftRadius: 0,
+    });
+    expect(style(HANDLE_TEST_IDS.start)).toMatchObject({
+      width: 48,
+      height: 48,
+    });
   });
 });
