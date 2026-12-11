@@ -260,6 +260,13 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     // the soft keyboard unless the app chose a keyboard with
     // showSoftInputOnFocus. A read-only or disabled editor can't be typed
     // in, so it leaves the keypad out too.
+    //
+    // An app usually has one MathProvider, at its root. It needs another
+    // inside anything that opens a new native window, such as a Modal, a
+    // react-native-screens or Expo Router modal or sheet, or a popover built
+    // on Modal: the root provider's keypad would be hidden behind it. The
+    // editor uses the nearest provider, which is the one in its window.
+    // The package's README has more under "Modals and popovers".
     const mathProvider = React.useContext(MathProviderContext);
     const scroller = React.useContext(ScrollerContext);
     const withKeypad =
