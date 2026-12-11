@@ -95,6 +95,55 @@ describe('MathEditor on iOS and Android', () => {
 // Touches on the math, as React Native's gesture responder system reports
 // them. The math's view is at the top-left of the page here, so a touch's
 // position on the page is its position in the view.
+describe('disabling a focused MathEditor', () => {
+  // Turning `disabled` on doesn't always blur the TextInput on iOS and
+  // Android, and the Jest preset's TextInput never sends a blur event for
+  // blur(), so these test the case where it doesn't.
+  const renderFocused = async (
+    onBlur: () => void,
+  ): Promise<(disabled: boolean) => Promise<void>> => {
+    const row = Editor.builders.row([]);
+    const editor = (disabled: boolean): React.ReactElement => (
+      <FontProvider value={stix}>
+        <MathEditor
+          row={row}
+          testID="editor"
+          onBlur={onBlur}
+          disabled={disabled}
+        />
+      </FontProvider>
+    );
+    await render(editor(false));
+    await fireEvent(getInput(), 'focus');
+    return (disabled) => screen.rerender(editor(disabled));
+  };
+
+  test('blurs it', async () => {
+    const onBlur = jest.fn();
+    const setDisabled = await renderFocused(onBlur);
+    await setDisabled(true);
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+
+  test("a blur event that comes later doesn't call onBlur again", async () => {
+    const onBlur = jest.fn();
+    const setDisabled = await renderFocused(onBlur);
+    await setDisabled(true);
+    await fireEvent(getInput(), 'blur');
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+
+  test("it isn't focused when it's enabled again", async () => {
+    const onBlur = jest.fn();
+    const setDisabled = await renderFocused(onBlur);
+    await setDisabled(true);
+    await setDisabled(false);
+    // A blur event now means it was still focused.
+    await fireEvent(getInput(), 'blur');
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('touches on MathEditor', () => {
   beforeEach(() => {
     jest.useFakeTimers();

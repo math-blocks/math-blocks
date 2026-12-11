@@ -10,3 +10,11 @@ export type {
   MathEditorHandle,
   MathEditorProps,
 } from './math-editor';
+export { MathInput, MATH_INPUT_COLORS } from './math-input';
+export type {
+  MathInputColors,
+  MathInputProps,
+  MathInputSize,
+  MathInputStyles,
+  MathInputVariant,
+} from './math-input';

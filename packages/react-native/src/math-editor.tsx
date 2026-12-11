@@ -70,6 +70,12 @@ export type MathEditorProps = {
   readonly row: Editor.types.CharRow;
   /** Whether the math can't be changed. Defaults to false. */
   readonly readonly?: boolean;
+  /**
+   * Whether the editor is turned off: the math can't be changed, focused or
+   * selected, and screen readers say it's dimmed. Defaults to false. Draw it
+   * muted with `color`.
+   */
+  readonly disabled?: boolean;
   /** Typesets the math in text style, to sit in a line of text. */
   readonly inline?: boolean;
   /** The font size, in pixels. Defaults to 64. */
@@ -222,6 +228,30 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       [core],
     );
     React.useImperativeHandle(ref, () => handle, [handle]);
+
+    // Whether the input has the focus, for handleBlur to call onBlur once
+    // per focus.
+    const activeRef = React.useRef(false);
+    const handleBlur = React.useCallback((): void => {
+      if (!activeRef.current) {
+        return;
+      }
+      activeRef.current = false;
+      setActive(false);
+      propsRef.current.onBlur?.();
+    }, []);
+
+    // Turning `disabled` on doesn't always blur the TextInput on iOS and
+    // Android, which would leave the cursor blinking and the editor focused
+    // after it's enabled again. So blur it, and stop being active even if
+    // the TextInput doesn't send a blur event; one that comes later does
+    // nothing.
+    React.useEffect(() => {
+      if (props.disabled) {
+        inputRef.current?.blur();
+        handleBlur();
+      }
+    }, [props.disabled, handleBlur]);
 
     // On iOS and Android, one keystroke fires two events: onKeyPress, which
     // applies the key to the editor (so `/` starts a fraction), and then
@@ -418,6 +448,8 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
         aria-valuetext={label !== undefined ? tex : undefined}
         accessibilityHint={props.accessibilityHint}
         aria-readonly={props.readonly || undefined}
+        aria-disabled={props.disabled || undefined}
+        disabled={props.disabled}
         style={props.style}
         testID={props.testID}
       >
@@ -434,14 +466,12 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           // oxlint-disable-next-line typescript/no-deprecated
           blurOnSubmit={Platform.OS === 'web' ? false : undefined}
           onFocus={() => {
+            activeRef.current = true;
             setActive(true);
             propsRef.current.onFocus?.();
           }}
-          onBlur={() => {
-            setActive(false);
-            propsRef.current.onBlur?.();
-          }}
-          editable={!props.readonly}
+          onBlur={handleBlur}
+          editable={!props.readonly && !props.disabled}
           showSoftInputOnFocus={props.showSoftInputOnFocus}
           // react-native-web ignores showSoftInputOnFocus. Browsers keep the
           // soft keyboard down for an input whose inputmode is none.
@@ -480,7 +510,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
             // cursor at the math's end, as a click there does on the web.
             // Long math makes this wider than the ScrollView, which scrolls.
             style={[size, { minWidth: scrollViewWidth ?? 0 }]}
-            {...touchHandlers}
+            {...(props.disabled ? undefined : touchHandlers)}
             testID={props.testID ? `${props.testID}-math` : undefined}
           >
             {/* Skia's web Canvas puts its style straight on a <div>, so it must

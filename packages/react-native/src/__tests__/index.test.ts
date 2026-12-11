@@ -5,7 +5,9 @@ test('exports', async () => {
   await LoadSkiaWeb();
   const ReactNativeMath = await import('../index');
   expect(Object.keys(ReactNativeMath).sort()).toEqual([
+    'MATH_INPUT_COLORS',
     'MathEditor',
+    'MathInput',
     'MathRenderer',
     'drawScene',
   ]);
