@@ -1,0 +1,39 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": [
+      "esnext",
+      "dom"
+    ],
+    "jsx": "react",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "types": [],
+    "paths": {
+      "@math-blocks/*": [
+        "../../packages/*/src"
+      ],
+      "@math-blocks/react-native/expo": [
+        "../../packages/react-native/src/expo.ts"
+      ],
+      "react": [
+        "./node_modules/@types/react"
+      ],
+      "react/*": [
+        "./node_modules/@types/react/*"
+      ]
+    }
+  },
+  "include": [
+    "src",
+    "index.ts",
+    "metro.config.js"
+  ],
+  "extends": "expo/tsconfig.base"
+}

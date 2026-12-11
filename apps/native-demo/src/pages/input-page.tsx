@@ -1,0 +1,114 @@
+import * as React from 'react';
+import { Text, View } from 'react-native';
+
+import * as Tex from '@math-blocks/tex';
+import type * as Editor from '@math-blocks/editor';
+import { MathInput } from '@math-blocks/react-native';
+import type {
+  MathInputSize,
+  MathInputVariant,
+} from '@math-blocks/react-native';
+
+import { Choice, Toggle, styles } from '../ui';
+
+const SAMPLE = Tex.parse('\\frac{1}{2}+x^2');
+
+// Whether `row` answers "Solve 2x + 3 = 7", as `4` or `x=4`.
+const isFour = (row: Editor.types.CharRow): boolean =>
+  ['4', 'x=4'].includes(Tex.print(row).replace(/\s/g, ''));
+
+/** `MathInput`: a math editor in a box, for answers in a form. */
+export const InputPage = (): React.ReactElement => {
+  const [size, setSize] = React.useState<MathInputSize>('medium');
+  const [variant, setVariant] = React.useState<MathInputVariant>('outlined');
+  const [disabled, setDisabled] = React.useState(false);
+  const [readOnly, setReadOnly] = React.useState(false);
+  const [invalid, setInvalid] = React.useState(false);
+  const [answer, setAnswer] = React.useState<{
+    readonly row: Editor.types.CharRow;
+    readonly checked: boolean;
+  } | null>(null);
+
+  const correct = answer !== null && isFour(answer.row);
+  const wrong = answer !== null && answer.checked && !correct;
+
+  return (
+    <>
+      <Text style={styles.title}>MathInput</Text>
+      <Text style={styles.subtitle}>
+        A MathEditor in a box that looks like a text field. Press the box
+        outside the math to focus it, with the cursor at the nearer end.
+      </Text>
+
+      <Choice
+        label="Size"
+        options={['small', 'medium', 'large'] as const}
+        value={size}
+        onChange={setSize}
+      />
+      <Choice
+        label="Variant"
+        options={['outlined', 'filled', 'underlined'] as const}
+        value={variant}
+        onChange={setVariant}
+      />
+      <View style={styles.row}>
+        <Toggle label="Disabled" value={disabled} onChange={setDisabled} />
+        <Toggle label="Read-only" value={readOnly} onChange={setReadOnly} />
+        <Toggle label="Invalid" value={invalid} onChange={setInvalid} />
+      </View>
+
+      <View style={{ marginTop: 16, gap: 12 }}>
+        <MathInput
+          size={size}
+          variant={variant}
+          disabled={disabled}
+          readOnly={readOnly}
+          invalid={invalid}
+          placeholder="Type some math"
+          testID="input-empty"
+        />
+        <MathInput
+          row={SAMPLE}
+          size={size}
+          variant={variant}
+          disabled={disabled}
+          readOnly={readOnly}
+          invalid={invalid}
+          suffix={<Text style={styles.note}>cm²</Text>}
+          testID="input-sample"
+        />
+      </View>
+
+      <Text style={[styles.title, { marginTop: 24 }]}>In a sentence</Text>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          marginTop: 8,
+        }}
+      >
+        <Text>Solve 2x + 3 = 7: x = </Text>
+        <MathInput
+          inline
+          placeholder="?"
+          invalid={wrong}
+          aria-label="Answer"
+          onChange={(state) => setAnswer({ row: state.row, checked: false })}
+          onSubmit={(state) => setAnswer({ row: state.row, checked: true })}
+          testID="input-answer"
+        />
+        <Text> and press Enter.</Text>
+      </View>
+      {answer?.checked && (
+        <Text
+          style={correct ? styles.note : styles.error}
+          testID="input-result"
+        >
+          {correct ? 'Correct!' : 'Not quite. Try again.'}
+        </Text>
+      )}
+    </>
+  );
+};

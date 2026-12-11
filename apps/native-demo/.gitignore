@@ -1,0 +1,5 @@
+# Copied from canvaskit-wasm by `setup-skia-web` on install.
+/public/canvaskit.wasm
+# Expo
+.expo/
+dist/
