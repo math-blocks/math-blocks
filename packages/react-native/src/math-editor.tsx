@@ -249,14 +249,14 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       : props.showSoftInputOnFocus;
     const mathProviderRef = React.useRef(withKeypad ? mathProvider : null);
     mathProviderRef.current = withKeypad ? mathProvider : null;
-    // When the editor gets the focus, it tells the provider. This ref
-    // remembers which provider it told and which handle it passed. On blur,
-    // the editor tells that same provider, using that same handle.
+    // When the editor gets the focus, it tells the provider and passes its
+    // handle. This ref keeps both until the blur, when the editor tells the
+    // provider again.
     //
-    // The ref is needed because by the time the blur happens, the editor
-    // may have become read-only or disabled, or may be unmounting. In those
-    // cases mathProviderRef is null, but the provider still needs to hear
-    // about the blur so that it can hide the keypad.
+    // mathProviderRef can't be used for the blur: by then the editor may
+    // have become read-only or disabled, or may be unmounting, which makes
+    // it null. The provider still needs to hear about the blur so that it
+    // can hide the keypad.
     const focusedProvider = React.useRef<{
       readonly mathProvider: MathProviderContextValue;
       readonly handle: MathEditorHandle;
