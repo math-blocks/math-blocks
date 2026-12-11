@@ -273,7 +273,7 @@ import {
     cursor is in, to just before or after it.
   - ⇤ and ⇥ move a slot at a time: to the start or end of the row the cursor
     is in, then into the row before or after it.
-  - ⌫ deletes, and ▾ hides the keypad.
+  - ⌫ deletes, and ⌨↓ hides the keypad.
 - The system keyboard never shows: it has characters that make no sense in
   math, and that math fonts have no glyphs for. Letters have their own tab.
 - The keypad takes space from the bottom of the provider's children, as the
