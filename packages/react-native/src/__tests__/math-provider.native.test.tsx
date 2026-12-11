@@ -430,21 +430,71 @@ const placeInWindow = (boxes: Record<string, [number, number]>): void => {
 };
 
 describe('MathScrollView', () => {
-  test('scrolls the focused editor above the keypad', async () => {
-    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+  // React Native's Jest preset mocks ScrollView as a class with none of
+  // the methods reveal uses, so they're stubbed here: the ScrollView's top
+  // is at the window's top, its content view is `content`, and the editor
+  // is at y 600 to 650 in that content.
+  const stubScrollView = (): jest.Mock => {
+    const content = {};
+    const proto = ScrollView.prototype as unknown as Record<string, unknown>;
+    const scrollTo = jest.fn();
+    Object.assign(proto, {
+      scrollTo,
+      getInnerViewRef: () => content,
+      measureInWindow: (
+        callback: (x: number, y: number, w: number, h: number) => void,
+      ) => callback(0, 0, 390, 800),
+    });
+    const MockView = View as unknown as {
+      prototype: { measureLayout: (...args: unknown[]) => void };
+    };
+    jest
+      .spyOn(MockView.prototype, 'measureLayout')
+      .mockImplementation(function (
+        this: { props: { testID?: string } },
+        relativeTo: unknown,
+        callback: unknown,
+      ) {
+        if (relativeTo === content && this.props.testID === 'input-editor') {
+          (callback as (x: number, y: number, w: number, h: number) => void)(
+            0,
+            600,
+            390,
+            50,
+          );
+        }
+      });
+    return scrollTo;
+  };
+  afterEach(() => {
+    const proto = ScrollView.prototype as unknown as Record<string, unknown>;
+    delete proto.scrollTo;
+    delete proto.getInnerViewRef;
+    delete proto.measureInWindow;
+    jest.restoreAllMocks();
+  });
+
+  test('scrolls the focused editor above the keypad, once', async () => {
+    const scrollTo = stubScrollView();
     await renderWithKeypad(
       <MathScrollView testID="scroll">
         <MathInput testID="input" />
       </MathScrollView>,
     );
-    // The editor sits at y 600 to 650, under the keypad's top at 500: the
-    // provider is 800 high and the keypad 300.
-    placeInWindow({ provider: [0, 800], 'input-editor': [600, 50] });
+    // The keypad's top is at 500: the provider is 800 high and the keypad
+    // 300.
+    placeInWindow({ provider: [0, 800] });
     await fireEvent(getInput('input-editor'), 'focus');
     await wait(50);
-    // 650 plus a margin of 16, less 500.
+    // 650 plus a margin of 16, less the 500 above the keypad.
     expect(scrollTo).toHaveBeenCalledWith({ y: 166, animated: true });
-    jest.restoreAllMocks();
+
+    // A second reveal before the scroll reports where it got to goes to the
+    // same place, rather than adding to where the first one was going.
+    await fireEvent(getInput('input-editor'), 'blur');
+    await fireEvent(getInput('input-editor'), 'focus');
+    await wait(50);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
   });
 
   test('passes scroll events on', async () => {
