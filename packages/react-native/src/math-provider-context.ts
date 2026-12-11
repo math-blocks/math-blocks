@@ -36,8 +36,8 @@ export type OverlayRect = {
 };
 
 /**
- * The layer `MathProvider` draws above the app and the keypad, for what an
- * editor shows outside its own bounds, such as selection handles and a
+ * The layer `MathProvider` draws above the app and below the keypad, for
+ * what an editor shows outside its own bounds, such as selection handles and a
  * loupe. An editor's `ScrollView` clips what's inside it, and so can the
  * views an app puts around the editor, so these go here instead. React
  * Native has no portals, so `OverlayPortal` stands in for one.
@@ -74,7 +74,10 @@ export type MathProviderContextValue = {
   readonly focus: (target: FocusedEditor) => void;
   /** Called when an editor loses the focus. */
   readonly blur: (handle: MathEditorHandle) => void;
-  /** The layer above the app and the keypad. It's the same on every render. */
+  /**
+   * The layer above the app and below the keypad. It's the same on every
+   * render.
+   */
   readonly overlay: OverlayHost;
 };
 
