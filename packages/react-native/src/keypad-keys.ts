@@ -24,6 +24,8 @@ export type KeypadPalette = {
   /** What screen readers call the tab. */
   readonly name: string;
   readonly keys: readonly KeypadKey[];
+  /** How many keys in a row. Defaults to `PALETTE_COLUMNS`. */
+  readonly columns?: number;
 };
 
 // A key that inserts `text`, showing it typeset from `tex`.
@@ -72,8 +74,8 @@ const matrix = (size: 2 | 3, delims: 'brackets' | 'parens'): KeypadKey => {
 
 /**
  * The keypad's tabs. The first, numbers and arithmetic, is the one shown
- * first. Each palette fills at most `PALETTE_COLUMNS` × `PALETTE_ROWS` keys,
- * in rows, so that every tab is the same height.
+ * first. Each palette fills at most `PALETTE_ROWS` rows of `columns` keys,
+ * so that every tab is the same height.
  */
 export const PALETTES: readonly KeypadPalette[] = [
   {
@@ -111,6 +113,16 @@ export const PALETTES: readonly KeypadPalette[] = [
       insert(',', 'Comma'),
       insert('+', 'Plus'),
     ],
+  },
+  {
+    id: 'letters',
+    tab: 'abc',
+    name: 'Letters',
+    // 26 letters in 4 rows: 7 to a row, with narrower keys.
+    columns: 7,
+    keys: [...'abcdefghijklmnopqrstuvwxyz'].map((letter) =>
+      insert(letter, letter),
+    ),
   },
   {
     id: 'operators',
@@ -256,7 +268,7 @@ export const SIDE_KEYS: readonly KeypadKey[] = [
 ];
 
 /**
- * The navigation keys under every palette, after the "ABC" key: out of the
+ * The navigation keys under every palette: out of the
  * current row backward, the arrows, and out of the current row forward.
  * Phones have no arrow keys, and React Native's TextInput doesn't report a
  * hardware keyboard's, so these are the way to move the cursor other than

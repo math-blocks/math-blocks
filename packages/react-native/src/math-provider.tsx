@@ -3,7 +3,6 @@ import { Canvas, Image, RoundedRect } from '@shopify/react-native-skia';
 import {
   Animated,
   Easing,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   StyleSheet,
@@ -23,7 +22,7 @@ import {
   PALETTE_ROWS,
   SIDE_KEYS,
 } from './keypad-keys';
-import type { KeypadKey } from './keypad-keys';
+import type { KeypadKey, KeypadPalette } from './keypad-keys';
 import { MathProviderContext } from './math-provider-context';
 import type {
   MathProviderContextValue,
@@ -113,9 +112,7 @@ export type MathProviderProps = {
   readonly bottomInset?: number;
   readonly style?: StyleProp<ViewStyle>;
   /**
-   * Finds the keypad in tests: its view gets the ID with `-keypad` added,
-   * and the bar that brings it back from the system keyboard the ID with
-   * `-bar` added.
+   * Finds the keypad in tests: its view gets the ID with `-keypad` added.
    */
   readonly testID?: string;
 };
@@ -140,66 +137,71 @@ const MATH_LABELS: readonly string[] = [
   ),
 ];
 
-// A key placed on the keypad's grid.
+// A key placed on the keypad, at x and y in the grid's Canvas.
 type Cell = {
-  readonly key: KeypadKey | SpecialKey;
-  readonly column: number;
-  readonly row: number;
+  readonly key: KeypadKey | typeof HIDE_KEY;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
   readonly action: boolean;
 };
 
-// A key the keypad handles itself, not the editor.
-type SpecialKey = {
-  readonly name: string;
-  readonly label: { readonly text: string };
-  readonly special: 'abc' | 'hide';
-};
-
-const ABC_KEY: SpecialKey = {
-  name: 'Letters keyboard',
-  label: { text: 'ABC' },
-  special: 'abc',
-};
-
-const HIDE_KEY: SpecialKey = {
+// The key that hides the keypad, which the keypad handles itself.
+const HIDE_KEY = {
   name: 'Hide keypad',
   label: { text: '▾' },
-  special: 'hide',
-};
+  hide: true,
+} as const;
 
-// The palette's keys and the columns right of and under it. The palette is
-// PALETTE_COLUMNS × PALETTE_ROWS; the column right of it has delete, the
-// slot keys and hide; the row under it has the ABC key and the navigation
-// keys.
-const COLUMNS = PALETTE_COLUMNS + 1;
+// A palette of PALETTE_ROWS rows, with a column right of it with delete, the
+// slot keys and hide, and a row under both with the navigation keys. The
+// side column's keys are as wide as a palette's keys when it has
+// PALETTE_COLUMNS columns. A palette with more, such as the letters, has
+// narrower keys, and the navigation keys share the bottom row evenly.
 const ROWS = PALETTE_ROWS + 1;
-const getCells = (keys: readonly KeypadKey[]): Cell[] => [
-  ...keys.map((key, i) => ({
-    key,
-    column: i % PALETTE_COLUMNS,
-    row: Math.floor(i / PALETTE_COLUMNS),
-    action: false,
-  })),
-  ...[...SIDE_KEYS, HIDE_KEY].map((key, row) => ({
-    key,
-    column: PALETTE_COLUMNS,
-    row,
-    action: true,
-  })),
-  ...[ABC_KEY, ...NAVIGATION_KEYS].map((key, column) => ({
-    key,
-    column,
-    row: PALETTE_ROWS,
-    action: true,
-  })),
-];
+const getCells = (
+  palette: KeypadPalette,
+  width: number,
+  keyHeight: number,
+  gap: number,
+): Cell[] => {
+  const unit = (width - PALETTE_COLUMNS * gap) / (PALETTE_COLUMNS + 1);
+  const columns = palette.columns ?? PALETTE_COLUMNS;
+  const keyWidth = (width - unit - gap - (columns - 1) * gap) / columns;
+  const navWidth =
+    (width - (NAVIGATION_KEYS.length - 1) * gap) / NAVIGATION_KEYS.length;
+  const top = (row: number): number => row * (keyHeight + gap);
+  return [
+    ...palette.keys.map((key, i) => ({
+      key,
+      x: (i % columns) * (keyWidth + gap),
+      y: top(Math.floor(i / columns)),
+      width: keyWidth,
+      action: false,
+    })),
+    ...[...SIDE_KEYS, HIDE_KEY].map((key, row) => ({
+      key,
+      x: width - unit,
+      y: top(row),
+      width: unit,
+      action: true,
+    })),
+    ...NAVIGATION_KEYS.map((key, i) => ({
+      key,
+      x: i * (navWidth + gap),
+      y: top(PALETTE_ROWS),
+      width: navWidth,
+      action: true,
+    })),
+  ];
+};
 
 type KeypadProps = {
   readonly width: number;
   readonly keypadStyle: MathKeypadStyle;
   readonly bottomInset: number;
   readonly onPress: (key: KeypadKey) => void;
-  readonly onSpecial: (key: SpecialKey['special']) => void;
+  readonly onHide: () => void;
 };
 
 // The keys: a row of tabs, then a grid that one Canvas draws, so that the
@@ -220,13 +222,8 @@ const Keypad = (props: KeypadProps): React.ReactElement => {
   });
 
   const width = Math.min(props.width, s.maxWidth) - 2 * s.gap;
-  const keyWidth = (width - (COLUMNS - 1) * s.gap) / COLUMNS;
   const height = ROWS * s.keyHeight + (ROWS - 1) * s.gap;
-  const cells = getCells(PALETTES[tab].keys);
-  const position = (cell: Cell): { x: number; y: number } => ({
-    x: cell.column * (keyWidth + s.gap),
-    y: cell.row * (s.keyHeight + s.gap),
-  });
+  const cells = getCells(PALETTES[tab], width, s.keyHeight, s.gap);
 
   return (
     <View
@@ -272,7 +269,7 @@ const Keypad = (props: KeypadProps): React.ReactElement => {
       <View style={{ width, height }}>
         <Canvas style={{ width, height }}>
           {cells.map((cell) => {
-            const { x, y } = position(cell);
+            const { x, y, width: keyWidth } = cell;
             const image =
               'tex' in cell.key.label
                 ? images?.get(cell.key.label.tex)
@@ -309,8 +306,7 @@ const Keypad = (props: KeypadProps): React.ReactElement => {
           })}
         </Canvas>
         {cells.map((cell) => {
-          const { x, y } = position(cell);
-          const { key } = cell;
+          const { key, x, y, width: keyWidth } = cell;
           return (
             <Pressable
               key={key.name}
@@ -319,9 +315,7 @@ const Keypad = (props: KeypadProps): React.ReactElement => {
               onPressIn={() => setPressed(key.name)}
               onPressOut={() => setPressed(null)}
               onPress={() =>
-                'special' in key
-                  ? props.onSpecial(key.special)
-                  : props.onPress(key)
+                'hide' in key ? props.onHide() : props.onPress(key)
               }
               style={[
                 styles.key,
@@ -368,18 +362,16 @@ const Keypad = (props: KeypadProps): React.ReactElement => {
  * The keypad slides up from the bottom when an editor gets the focus, and
  * down when no editor has it. Its keys type into the editor with the focus.
  * Tabs switch between palettes of keys: numbers and arithmetic first, then
- * operators, structures such as fractions and roots, Greek letters,
- * functions and calculus, and matrices. Under and beside every palette are
+ * letters, operators, structures such as fractions and roots, Greek
+ * letters, functions and calculus, and matrices. The system keyboard never
+ * shows: it has characters that make no sense in math, and that math fonts
+ * have no glyphs for. Under and beside every palette are
  * keys that move the cursor, into and out of fractions, superscripts and
  * matrix cells and between them, and delete.
  *
  * The keypad takes space from the bottom of the provider's children, as the
  * system keyboard takes space from the screen. To keep the focused editor in
  * sight above it, put the editors in a `MathScrollView`.
- *
- * The "ABC" key switches to the system keyboard, for letters, and a bar above
- * it switches back. On iOS, the provider keeps its children and that bar
- * above the system keyboard with a `KeyboardAvoidingView`.
  *
  * An editor that sets `showSoftInputOnFocus` doesn't use the keypad, nor does
  * a read-only or disabled one. It reads the font for its labels from
@@ -392,7 +384,6 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
   const [target, setTarget] = React.useState<FocusedEditor | null>(null);
   const targetRef = React.useRef(target);
   targetRef.current = target;
-  const [systemKeyboard, setSystemKeyboard] = React.useState(false);
   const blurTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const cancelBlur = (): void => {
@@ -406,7 +397,6 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
   const context = React.useMemo(
     (): MathProviderContextValue => ({
       focused: target,
-      systemKeyboard,
       focus: (next) => {
         cancelBlur();
         setTarget(next);
@@ -417,16 +407,14 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
           blurTimer.current = null;
           if (targetRef.current?.handle === handle) {
             setTarget(null);
-            // The next editor to get the focus gets the keypad again.
-            setSystemKeyboard(false);
           }
         }, BLUR_DELAY_MS);
       },
     }),
-    [target, systemKeyboard],
+    [target],
   );
 
-  const visible = target !== null && !systemKeyboard;
+  const visible = target !== null;
 
   // The keypad's height once laid out, and whether the children leave room
   // for it at the bottom. They make room as soon as it starts to slide in,
@@ -479,34 +467,10 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
     setKeypadHeight(e.nativeEvent.layout.height);
   };
 
-  // Switches between the keypad and the system keyboard. Focusing the
-  // editor again shows the keyboard it now asks for: the system's only
-  // reads showSoftInputOnFocus when the input gets the focus.
-  const switchKeyboard = (system: boolean): void => {
-    const handle = targetRef.current?.handle;
-    if (!handle) {
-      return;
-    }
-    setSystemKeyboard(system);
-    // After the editor has rendered with its new showSoftInputOnFocus.
-    requestAnimationFrame(() => {
-      handle.blur();
-      handle.focus();
-    });
-  };
-
   const handlePress = (key: KeypadKey): void => {
     const handle = targetRef.current?.handle;
     if (handle) {
       key.press(handle);
-    }
-  };
-
-  const handleSpecial = (key: SpecialKey['special']): void => {
-    if (key === 'abc') {
-      switchKeyboard(true);
-    } else {
-      targetRef.current?.handle.blur();
     }
   };
 
@@ -526,89 +490,53 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
 
   return (
     <MathProviderContext.Provider value={context}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[styles.root, props.style]}
+      <View
+        ref={rootRef}
+        style={[styles.root, styles.clip, props.style]}
+        onLayout={handleRootLayout}
+        testID={testID}
       >
         <View
-          ref={rootRef}
-          style={[styles.root, styles.clip]}
-          onLayout={handleRootLayout}
-          testID={testID}
+          style={[styles.root, { paddingBottom: reserved ? keypadHeight : 0 }]}
         >
-          <View
-            style={[
-              styles.root,
-              { paddingBottom: reserved ? keypadHeight : 0 },
-            ]}
-          >
-            {props.children}
-          </View>
-          {target !== null && systemKeyboard && (
-            <View
-              style={[styles.bar, { backgroundColor: keypadStyle.background }]}
-              testID={testID ? `${testID}-bar` : undefined}
-            >
-              <Pressable
-                accessibilityRole="button"
-                aria-label="Math keypad"
-                onPress={() => switchKeyboard(false)}
-                style={[
-                  styles.barButton,
-                  {
-                    backgroundColor: keypadStyle.actionKeyBackground,
-                    borderRadius: keypadStyle.radius,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: keypadStyle.labelColor,
-                    fontSize: keypadStyle.textSize,
-                  }}
-                >
-                  123
-                </Text>
-              </Pressable>
-            </View>
-          )}
-          <Animated.View
-            ref={keypadRef}
-            onLayout={handleKeypadLayout}
-            // Hidden from screen readers and touches while it's down.
-            pointerEvents={visible ? 'auto' : 'none'}
-            aria-hidden={!visible}
-            importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
-            style={[
-              styles.slider,
-              {
-                // Until it's laid out, its height is unknown, so it's kept
-                // out of sight.
-                opacity: keypadHeight === 0 ? 0 : 1,
-                transform: [
-                  {
-                    translateY: slide.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [keypadHeight, 0],
-                    }),
-                  },
-                ],
-              },
-            ]}
-            testID={testID ? `${testID}-keypad` : undefined}
-          >
-            {width > 0 && (
-              <Keypad
-                width={width}
-                keypadStyle={keypadStyle}
-                bottomInset={bottomInset}
-                onPress={handlePress}
-                onSpecial={handleSpecial}
-              />
-            )}
-          </Animated.View>
+          {props.children}
         </View>
-      </KeyboardAvoidingView>
+        <Animated.View
+          ref={keypadRef}
+          onLayout={handleKeypadLayout}
+          // Hidden from screen readers and touches while it's down.
+          pointerEvents={visible ? 'auto' : 'none'}
+          aria-hidden={!visible}
+          importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
+          style={[
+            styles.slider,
+            {
+              // Until it's laid out, its height is unknown, so it's kept
+              // out of sight.
+              opacity: keypadHeight === 0 ? 0 : 1,
+              transform: [
+                {
+                  translateY: slide.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [keypadHeight, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+          testID={testID ? `${testID}-keypad` : undefined}
+        >
+          {width > 0 && (
+            <Keypad
+              width={width}
+              keypadStyle={keypadStyle}
+              bottomInset={bottomInset}
+              onPress={handlePress}
+              onHide={() => targetRef.current?.handle.blur()}
+            />
+          )}
+        </Animated.View>
+      </View>
     </MathProviderContext.Provider>
   );
 };
@@ -628,10 +556,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bar: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    padding: 6,
-  },
-  barButton: { paddingHorizontal: 16, paddingVertical: 8 },
 });

@@ -166,7 +166,7 @@ describe('MathProvider', () => {
     );
     // The keys are there while the keypad is down, out of sight.
     await fireEvent.press(
-      screen.getByRole('button', { name: 'Letters keyboard', ...hidden }),
+      screen.getByRole('button', { name: 'Hide keypad', ...hidden }),
     );
     await fireEvent.press(screen.getByRole('button', { name: '7', ...hidden }));
     expect(isKeypadShown()).toBe(false);
@@ -319,23 +319,21 @@ describe('MathProvider', () => {
     expect(tex(handle)).toBe('\\begin{bmatrix}1&07\\\\08&1\\end{bmatrix}');
   });
 
-  test('the ABC key switches to the system keyboard, and a bar switches back', async () => {
+  test('has a tab of letters, and never shows the system keyboard', async () => {
     const handle = React.createRef<MathEditorHandle>();
     await renderWithKeypad(
       <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
     );
     await fireEvent(getInput(), 'focus');
-    jest.spyOn(handle.current!, 'focus');
-
-    await pressKey('Letters keyboard');
-    expect(isKeypadShown()).toBe(false);
-    expect(getInput().props.showSoftInputOnFocus).toBe(true);
-    expect(screen.getByTestId('provider-bar')).toBeTruthy();
-
-    await pressKey('Math keypad');
-    expect(isKeypadShown()).toBe(true);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Letters' }));
+    for (const name of ['a', 'm', 'z']) {
+      await pressKey(name);
+    }
+    expect(tex(handle)).toBe('amz');
+    expect(
+      screen.queryByRole('button', { name: 'Letters keyboard' }),
+    ).toBeNull();
     expect(getInput().props.showSoftInputOnFocus).toBe(false);
-    expect(screen.queryByTestId('provider-bar')).toBeNull();
   });
 
   test('the hide key takes the focus from the editor', async () => {

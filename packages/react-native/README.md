@@ -256,7 +256,7 @@ import {
   the system keyboard down.
 - Tabs switch between palettes of keys. The first, shown at the start, has
   numbers and arithmetic, laid out like a calculator. The others have
-  operators and relations, structures (fractions, roots, superscripts,
+  letters, operators and relations, structures (fractions, roots, superscripts,
   subscripts and delimiters), Greek letters, functions and calculus, and
   matrices.
 - Under and beside every palette are keys that move the cursor, since
@@ -269,9 +269,8 @@ import {
   - ⇤ and ⇥ move a slot at a time: to the start or end of the row the cursor
     is in, then into the row before or after it.
   - ⌫ deletes, and ▾ hides the keypad.
-- "ABC" switches to the system keyboard for letters. A bar with a "123"
-  button then switches back. On iOS, the provider keeps its children and the
-  bar above the system keyboard with a `KeyboardAvoidingView`.
+- The system keyboard never shows: it has characters that make no sense in
+  math, and that math fonts have no glyphs for. Letters have their own tab.
 - The keypad takes space from the bottom of the provider's children, as the
   system keyboard takes space from the screen. `MathScrollView` is a
   `ScrollView` that scrolls the focused editor above the keypad. It takes
@@ -288,7 +287,7 @@ key. On the web, the images are drawn on the CPU, since Skia's
 
 An editor that sets `showSoftInputOnFocus` doesn't use the keypad, nor does a
 read-only or disabled one. When the provider is given a `testID`, the keypad
-gets it with `-keypad` added, and the bar `-bar`.
+gets it with `-keypad` added.
 
 ## drawScene
 

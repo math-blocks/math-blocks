@@ -36,11 +36,6 @@ export type FocusedEditor = {
 export type MathProviderContextValue = {
   /** The editor with the focus, if any. */
   readonly focused: FocusedEditor | null;
-  /**
-   * Whether the user asked for the system keyboard, with the "ABC" key, in
-   * place of the keypad.
-   */
-  readonly systemKeyboard: boolean;
   /** Called when an editor gets the focus. */
   readonly focus: (target: FocusedEditor) => void;
   /** Called when an editor loses the focus. */

@@ -245,7 +245,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       !props.readonly &&
       !props.disabled;
     const showSoftInputOnFocus = withKeypad
-      ? keypad.systemKeyboard
+      ? false
       : props.showSoftInputOnFocus;
     const keypadRef = React.useRef(withKeypad ? keypad : null);
     keypadRef.current = withKeypad ? keypad : null;
