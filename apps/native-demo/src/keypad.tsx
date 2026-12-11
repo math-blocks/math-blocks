@@ -34,6 +34,7 @@ const drawAsRasterImage = async (
   const picture = await drawAsPicture(element);
   const surface = Skia.Surface.Make(size.width, size.height);
   if (!surface) {
+    picture.dispose();
     return null;
   }
   surface.getCanvas().drawPicture(picture);
