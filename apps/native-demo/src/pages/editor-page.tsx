@@ -167,6 +167,7 @@ export const EditorPage = (props: {
           keypadStyle={{ ...KEYPAD_THEMES[theme], labelSize }}
           onPress={pressKey}
           onRendered={setRenderTime}
+          testID="keypad"
         />
         {renderTime !== null && (
           <Text style={styles.note}>

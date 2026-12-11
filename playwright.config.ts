@@ -7,6 +7,9 @@ const PORT = 4173;
 
 export default defineConfig({
   testDir: './e2e',
+  // The React Native demo's smoke test has its own config,
+  // playwright.native.config.ts.
+  testIgnore: 'native-demo/**',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,

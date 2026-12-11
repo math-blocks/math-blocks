@@ -8,6 +8,8 @@
     "start": "expo start",
     "web": "expo start --web",
     "build:web": "expo export --platform web",
+    "export": "expo export --platform all",
+    "serve": "expo serve",
     "typecheck": "tsc -p tsconfig.json",
     "postinstall": "setup-skia-web public"
   },

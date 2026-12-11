@@ -1,0 +1,57 @@
+name: React Native demo
+
+# Builds apps/native-demo, the Expo app that shows @math-blocks/react-native,
+# and tests its web export. It only runs when the app or something it
+# uses can change: the packages, the app, the lockfile or this test.
+on:
+  push:
+    branches:
+      - main
+    # &paths names this list (a YAML anchor), and *paths below reuses it for
+    # pull requests, so the two triggers can't drift apart.
+    paths: &paths
+      - 'packages/**'
+      - 'apps/native-demo/**'
+      - 'e2e/native-demo/**'
+      - 'playwright.native.config.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/native-demo.yml'
+  pull_request:
+    paths: *paths
+
+permissions: {}
+
+jobs:
+  native-demo:
+    name: native demo
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    env:
+      CI: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Use Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: pnpm install
+        run: pnpm install --frozen-lockfile
+      - name: typecheck
+        run: pnpm --filter @math-blocks/native-demo typecheck
+      # Bundles the app for the web, and for iOS and Android as Hermes
+      # bytecode, the way Expo Go and a release build load it. A module that
+      # Metro or Hermes can't handle fails here.
+      - name: expo export
+        run: pnpm --filter @math-blocks/native-demo export
+      - name: Install Chromium for Playwright
+        run: pnpm playwright install --with-deps chromium
+      - name: smoke test
+        run: pnpm exec playwright test -c playwright.native.config.ts
