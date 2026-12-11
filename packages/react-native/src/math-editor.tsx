@@ -227,6 +227,30 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     );
     React.useImperativeHandle(ref, () => handle, [handle]);
 
+    // Whether the input has the focus, for handleBlur to call onBlur once
+    // per focus.
+    const activeRef = React.useRef(false);
+    const handleBlur = React.useCallback((): void => {
+      if (!activeRef.current) {
+        return;
+      }
+      activeRef.current = false;
+      setActive(false);
+      propsRef.current.onBlur?.();
+    }, []);
+
+    // Turning `disabled` on doesn't always blur the TextInput on iOS and
+    // Android, which would leave the cursor blinking and the editor focused
+    // after it's enabled again. So blur it, and stop being active even if
+    // the TextInput doesn't send a blur event; one that comes later does
+    // nothing.
+    React.useEffect(() => {
+      if (props.disabled) {
+        inputRef.current?.blur();
+        handleBlur();
+      }
+    }, [props.disabled, handleBlur]);
+
     // On iOS and Android, one keystroke fires two events: onKeyPress, which
     // applies the key to the editor (so `/` starts a fraction), and then
     // onChangeText, because the key press can't be cancelled and its
@@ -439,13 +463,11 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           // oxlint-disable-next-line typescript/no-deprecated
           blurOnSubmit={Platform.OS === 'web' ? false : undefined}
           onFocus={() => {
+            activeRef.current = true;
             setActive(true);
             propsRef.current.onFocus?.();
           }}
-          onBlur={() => {
-            setActive(false);
-            propsRef.current.onBlur?.();
-          }}
+          onBlur={handleBlur}
           editable={!props.readonly && !props.disabled}
           showSoftInputOnFocus={props.showSoftInputOnFocus}
           // react-native-web ignores showSoftInputOnFocus. Browsers keep the

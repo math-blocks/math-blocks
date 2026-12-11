@@ -226,6 +226,20 @@ describe('states', () => {
     expect(boxStyle().boxShadow).toBeUndefined();
   });
 
+  test('disabled while focused, then enabled again: no focus ring', async () => {
+    await renderInput();
+    await fireEvent(getInput(), 'focus');
+    for (const disabled of [true, false]) {
+      await screen.rerender(
+        <FontProvider value={stix}>
+          <MathInput testID="input" disabled={disabled} />
+        </FontProvider>,
+      );
+    }
+    expect(boxStyle()).toMatchObject({ borderColor: light.border });
+    expect(boxStyle().boxShadow).toBeUndefined();
+  });
+
   test('takes its colors from a dark color scheme', async () => {
     // React Native's Jest preset makes useColorScheme a mock that returns
     // 'light'. That's put back afterwards, since every test shares the mock.
