@@ -22,11 +22,12 @@ test('loads CanvasKit and the fonts, and draws math', async ({ page }) => {
   await expect(math.locator('canvas')).toBeVisible({ timeout: 30_000 });
 
   // Different math draws different pixels: if nothing were drawn, both
-  // screenshots would be blank.
+  // screenshots would be blank. Only the second screenshot is retried, until
+  // the canvas has drawn the new math.
+  const first = await math.screenshot();
+  await page.getByRole('button', { name: 'Example 2' }).click();
+  await expect(page.getByTestId('renderer-tex')).toHaveValue(/\\sum/);
   await expect(async () => {
-    const first = await math.screenshot();
-    await page.getByRole('button', { name: 'Example 2' }).click();
-    await expect(page.getByTestId('renderer-tex')).toHaveValue(/\\sum/);
     expect((await math.screenshot()).equals(first)).toBe(false);
   }).toPass({ timeout: 10_000 });
 
@@ -47,7 +48,9 @@ test('a MathInput takes a click and typed keys', async ({ page }) => {
 
   // The page checks the answer the editor reports in onSubmit.
   await expect(page.getByTestId('input-result')).toHaveText('Correct!');
-  expect((await input.screenshot()).equals(before)).toBe(false);
+  await expect(async () => {
+    expect((await input.screenshot()).equals(before)).toBe(false);
+  }).toPass({ timeout: 10_000 });
 
   expect(errors).toEqual([]);
 });
