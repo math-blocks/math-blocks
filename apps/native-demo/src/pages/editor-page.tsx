@@ -44,33 +44,15 @@ const KEYS: readonly EditorKey[] = [
   { label: ')', name: 'right parenthesis', action: { text: ')' } },
 ];
 
-// Style presets for the keypad, to try out looks.
+// Style presets for the keypad.
 const KEYPAD_THEMES: Record<string, Partial<KeypadStyle>> = {
   Light: DEFAULT_KEYPAD_STYLE,
-  Outlined: {
-    background: '#ffffff',
-    pressedBackground: '#eaf1fd',
-    borderWidth: 1.5,
-    borderColor: '#2f6fdf',
-    labelColor: '#2f6fdf',
-    placeholderColor: '#b6cdf5',
-    radius: 12,
-  },
   Dark: {
     background: '#30363d',
     pressedBackground: '#57606a',
     labelColor: '#f0f6fc',
     placeholderColor: '#6e7781',
     radius: 6,
-  },
-  Round: {
-    keyWidth: 60,
-    keyHeight: 60,
-    radius: 30,
-    background: '#ffe8cc',
-    pressedBackground: '#ffc078',
-    labelColor: '#7c2d12',
-    placeholderColor: '#fdba74',
   },
 };
 
