@@ -1,12 +1,14 @@
 name: React Native demo
 
 # Builds apps/native-demo, the Expo app that shows @math-blocks/react-native,
-# and smoke tests its web export. It only runs when the app or something it
+# and tests its web export. It only runs when the app or something it
 # uses can change: the packages, the app, the lockfile or this test.
 on:
   push:
     branches:
       - main
+    # &paths names this list (a YAML anchor), and *paths below reuses it for
+    # pull requests, so the two triggers can't drift apart.
     paths: &paths
       - 'packages/**'
       - 'apps/native-demo/**'
