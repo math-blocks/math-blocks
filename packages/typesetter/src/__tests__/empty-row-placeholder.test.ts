@@ -445,6 +445,67 @@ describe('filling in an empty row in dynamic mode', () => {
     expect(filled.height).toBeCloseTo(empty.height);
   });
 
+  // These press keys the way MathEditor does, so the cursor leaves the
+  // superscript the way it does when someone types.
+  describe('moving the cursor out of a superscript', () => {
+    const reducer = Editor.getReducer({});
+    const start: Editor.State = {
+      row: b.row([]),
+      selecting: false,
+      selection: makeSelection([], 0),
+    };
+    const press = (state: Editor.State, ...keys: string[]): Editor.State =>
+      keys.reduce((prev, key) => {
+        const action = Editor.keyToAction(key);
+        if (!action) {
+          throw new Error(`${key} does nothing in the editor`);
+        }
+        return reducer(prev, action);
+      }, state);
+    const heightOf = (state: Editor.State): number =>
+      render(state.row, { selection: state.selection }).height;
+    // In the superscript of x^2, at the top level, or neither.
+    const whereIs = (state: Editor.State): string => {
+      const { path } = state.selection.focus;
+      return path.length === 0 ? 'row' : path.length === 2 ? 'sup' : '?';
+    };
+
+    const inside = press(start, 'x', '^', '2');
+
+    test("ArrowRight out of x^2 doesn't change the height", () => {
+      const outside = press(inside, 'ArrowRight');
+      expect([whereIs(inside), whereIs(outside)]).toEqual(['sup', 'row']);
+      expect(heightOf(outside)).toBeCloseTo(heightOf(inside));
+    });
+
+    test("ArrowLeft back into x^2 doesn't change the height", () => {
+      const back = press(inside, 'ArrowRight', 'ArrowLeft');
+      expect(whereIs(back)).toBe('sup');
+      expect(heightOf(back)).toBeCloseTo(heightOf(inside));
+    });
+
+    test("ArrowRight out of an empty superscript doesn't change the height", () => {
+      const empty = press(start, 'x', '^');
+      const outside = press(empty, 'ArrowRight');
+      expect([whereIs(empty), whereIs(outside)]).toEqual(['sup', 'row']);
+      expect(placeholdersOf(render(outside.row))).toHaveLength(1);
+      expect(heightOf(outside)).toBeCloseTo(heightOf(empty));
+    });
+
+    test('typing x^2+1 keeps one height from the ^ on', () => {
+      const keys = ['2', 'ArrowRight', '+', '1'];
+      const states = keys.reduce(
+        (prev, key) => [...prev, press(prev[prev.length - 1], key)],
+        [press(start, 'x', '^')],
+      );
+      expect(whereIs(states[states.length - 1])).toBe('row');
+      const [first, ...rest] = states.map(heightOf);
+      for (const height of rest) {
+        expect(height).toBeCloseTo(first);
+      }
+    });
+  });
+
   test("doesn't change the height of a fraction", () => {
     const empty = render(b.row([b.frac([], [])]), {
       selection: makeSelection([], 1),
