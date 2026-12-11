@@ -32,9 +32,10 @@ current browser has. `export` bundles the app for the web, iOS and Android.
 
 `pnpm e2e:native`, from the repo root, exports the web build and runs
 Playwright tests on it (`e2e/native-demo/`): CanvasKit and the fonts load,
-math draws, a `MathInput` takes a click and typed keys, the editor page's
-keypad inserts math and redraws its labels in a new theme, and every font in
-the font picker loads and draws. The components themselves are tested in
+math draws, a `MathInput` takes a click and typed keys, the keypad comes up
+on a phone-sized screen with the focused input scrolled above it, types into
+it and redraws its labels in a new theme, and every font in the font picker
+loads and draws. The components themselves are tested in
 `packages/react-native`.
 
 CI's "React Native demo" workflow runs on changes to the packages or the app.
@@ -44,12 +45,15 @@ Hermes bytecode) and runs these tests.
 ## What's here
 
 The app has a page for each component. A font picker at the top switches the
-font on every page.
+font on every page, and a keypad picker switches the keypad between light and
+dark. The app is wrapped in `MathKeypadProvider`, so focusing any editor
+brings up the math keypad, and the page is a `MathKeypadScrollView`, which
+scrolls the editor above it.
 
 - **MathRenderer** (`src/pages/renderer-page.tsx`): TeX in, math out, with
   the renderer's size, empty-row placeholders, hitboxes and selection.
 - **MathEditor** (`src/pages/editor-page.tsx`): an editor with its TeX below
-  it, and an on-screen keypad that types into it.
+  it, and a switch to use the system keyboard in place of the keypad.
 - **MathInput** (`src/pages/input-page.tsx`): each size, variant and state, and
   an input in a sentence that checks the answer when you press Enter.
 
@@ -60,23 +64,15 @@ On the web, the page is in the URL's hash: `#renderer`, `#editor` or `#input`.
 `@math-blocks/fonts/native`. It imports all seven fonts so that the demo can
 switch between them; an app imports only the ones it uses.
 
-`src/keypad.tsx` is an example that lives in this app, not in the package. It
-tries off-screen rendering for an on-screen keypad. Each key's label is
-typeset once and drawn into an `SkImage` at the screen's pixel ratio, and one
-`Canvas` draws every key and its image, with transparent `Pressable`s on top
-for presses. The images are cached per font, label size, colors and pixel
-ratio. `KeypadStyle` sets the keys' size, shape, colors and border and the
-labels' color and size, so the look can be changed while the app runs.
-
 ## Off-screen rendering on the web
 
 Skia's `drawAsImage` draws into `Surface.MakeOffscreen`, which on the web
 makes a new WebGL context for each image. For 16 key labels that took about
 2 seconds in headless Chromium, and browsers lose their oldest contexts past
-about 16. The keypad records each label with `drawAsPicture` instead and plays
-it into a CPU raster surface (`Surface.Make`): all 16 labels take about
-250 ms the first time, while glyph outlines are first built, and about 20 ms
-after a style change. A raster surface works the same way on iOS and Android.
+about 16. The keypad in `@math-blocks/react-native` records each label with `drawAsPicture` instead and plays
+it into a CPU raster surface (`Surface.Make`). When this was measured, on an
+early keypad with 16 keys, the labels took about 250 ms the first time, while
+glyph outlines were first built, and about 20 ms after a style change. A raster surface works the same way on iOS and Android.
 
 ## Setup notes
 

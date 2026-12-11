@@ -1,0 +1,324 @@
+// MathKeypadProvider on iOS and Android: the keypad shows while an editor
+// inside it has the focus, in place of the system keyboard, and its keys type
+// into that editor. These run in Jest with React Native's preset; see
+// math-editor.native.test.tsx.
+import {
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  jest,
+  test,
+} from '@jest/globals';
+import * as React from 'react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native/pure';
+import { ScrollView, View } from 'react-native';
+
+import * as Editor from '@math-blocks/editor';
+import type { FontData } from '@math-blocks/opentype';
+import * as Tex from '@math-blocks/tex';
+
+import { MathEditor } from '../math-editor';
+import type { MathEditorHandle } from '../math-editor';
+import { MathInput } from '../math-input';
+import { MathKeypadProvider } from '../math-keypad';
+import { MathKeypadScrollView } from '../math-keypad-scroll-view';
+import { FontProvider } from './font-provider';
+import { loadStix } from './fonts';
+
+let stix: FontData;
+beforeAll(async () => {
+  stix = await loadStix();
+});
+afterEach(cleanup);
+
+const hidden = { includeHiddenElements: true };
+
+// Waits out the keypad's delay after a blur, and its slide.
+const wait = (ms: number): Promise<void> =>
+  act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+
+const renderWithKeypad = async (children: React.ReactNode): Promise<void> => {
+  await render(
+    <FontProvider value={stix}>
+      <MathKeypadProvider testID="provider">{children}</MathKeypadProvider>
+    </FontProvider>,
+  );
+  // Jest lays nothing out, so give the provider a phone's size: the keys
+  // are only drawn once it knows its width.
+  await fireEvent(screen.getByTestId('provider'), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 800 } },
+  });
+  await fireEvent(screen.getByTestId('provider-keypad', hidden), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 500, width: 390, height: 300 } },
+  });
+};
+
+const getInput = (testID = 'editor'): ReturnType<typeof screen.getByTestId> =>
+  screen.getByTestId(`${testID}-input`, hidden);
+
+const isKeypadShown = (): boolean => {
+  const keypad = screen.getByTestId('provider-keypad', hidden);
+  return keypad.props['aria-hidden'] === false;
+};
+
+const tex = (handle: React.RefObject<MathEditorHandle | null>): string =>
+  Tex.print(handle.current!.getState().row);
+
+const pressKey = (name: string): Promise<void> =>
+  fireEvent.press(screen.getByRole('button', { name }));
+
+describe('MathKeypadProvider', () => {
+  test('shows the keypad while an editor has the focus', async () => {
+    await renderWithKeypad(
+      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+    );
+    expect(isKeypadShown()).toBe(false);
+    // Keys that are down aren't there for screen readers.
+    expect(screen.queryByRole('button', { name: '7' })).toBeNull();
+
+    await fireEvent(getInput(), 'focus');
+    expect(isKeypadShown()).toBe(true);
+    expect(screen.getByRole('button', { name: '7' })).toBeTruthy();
+
+    await fireEvent(getInput(), 'blur');
+    await wait(100);
+    expect(isKeypadShown()).toBe(false);
+  });
+
+  test('keeps the system keyboard down', async () => {
+    await renderWithKeypad(
+      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+    );
+    expect(getInput().props.showSoftInputOnFocus).toBe(false);
+  });
+
+  test('stays up while the focus moves to another editor', async () => {
+    await renderWithKeypad(
+      <>
+        <MathInput testID="a" />
+        <MathInput testID="b" />
+      </>,
+    );
+    await fireEvent(getInput('a-editor'), 'focus');
+    // The first editor loses the focus before the second gets it.
+    await fireEvent(getInput('a-editor'), 'blur');
+    await fireEvent(getInput('b-editor'), 'focus');
+    await wait(100);
+    expect(isKeypadShown()).toBe(true);
+  });
+
+  test('types into the editor with the focus', async () => {
+    const a = React.createRef<MathEditorHandle>();
+    const b = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <>
+        <MathInput ref={a} testID="a" />
+        <MathInput ref={b} testID="b" />
+      </>,
+    );
+    await fireEvent(getInput('b-editor'), 'focus');
+    await pressKey('7');
+    await pressKey('Plus');
+    await pressKey('Fraction');
+    await pressKey('1');
+    expect(tex(a)).toBe('');
+    expect(tex(b)).toBe('7+\\frac{1}{}');
+  });
+
+  test('shows numbers and arithmetic first, and other palettes in tabs', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    for (const name of ['0', '9', 'Plus', 'Minus', 'Times', 'Divide']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    }
+    expect(screen.queryByRole('button', { name: 'alpha' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Greek letters' }));
+    expect(screen.queryByRole('button', { name: '7' })).toBeNull();
+    await pressKey('alpha');
+    expect(tex(handle)).toBe('\\alpha');
+  });
+
+  test('moves into and out of a fraction, and between its rows', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    await pressKey('Fraction');
+    await pressKey('1');
+    await pressKey('Move down');
+    await pressKey('2');
+    await pressKey('Move up');
+    await pressKey('3');
+    await pressKey('Move out, forward');
+    await pressKey('Plus');
+    expect(tex(handle)).toBe('\\frac{13}{2}+');
+
+    // Into the denominator from the right, then out backward.
+    await pressKey('Delete');
+    await pressKey('Move left');
+    await pressKey('4');
+    await pressKey('Move out, backward');
+    await pressKey('5');
+    expect(tex(handle)).toBe('5\\frac{13}{24}');
+  });
+
+  test('visits each slot in turn with the slot keys', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    await pressKey('Fraction');
+    await pressKey('1');
+    await pressKey('Next slot');
+    await pressKey('2');
+    // To the start of the denominator, then of the numerator.
+    await pressKey('Previous slot');
+    await pressKey('Previous slot');
+    await pressKey('3');
+    expect(tex(handle)).toBe('\\frac{31}{2}');
+  });
+
+  test('moves between the cells of a matrix', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Matrices' }));
+    await pressKey('2×2 matrix with brackets');
+    // Into the last cell, then up to the cell above it.
+    await pressKey('Move left');
+    await pressKey('Move up');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Numbers' }));
+    await pressKey('7');
+    // To the end of the next cell.
+    await pressKey('Next slot');
+    await pressKey('8');
+    expect(tex(handle)).toBe('\\begin{bmatrix}1&07\\\\08&1\\end{bmatrix}');
+  });
+
+  test('the ABC key switches to the system keyboard, and a bar switches back', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    jest.spyOn(handle.current!, 'focus');
+
+    await pressKey('Letters keyboard');
+    expect(isKeypadShown()).toBe(false);
+    expect(getInput().props.showSoftInputOnFocus).toBe(true);
+    expect(screen.getByTestId('provider-bar')).toBeTruthy();
+
+    await pressKey('Math keypad');
+    expect(isKeypadShown()).toBe(true);
+    expect(getInput().props.showSoftInputOnFocus).toBe(false);
+    expect(screen.queryByTestId('provider-bar')).toBeNull();
+  });
+
+  test('the hide key takes the focus from the editor', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    const blur = jest.spyOn(handle.current!, 'blur');
+    await pressKey('Hide keypad');
+    expect(blur).toHaveBeenCalled();
+  });
+
+  test("isn't used by an editor that chooses its keyboard, or can't be typed in", async () => {
+    await renderWithKeypad(
+      <>
+        <MathEditor
+          row={Editor.builders.row([])}
+          showSoftInputOnFocus={true}
+          testID="system"
+        />
+        <MathEditor
+          row={Editor.builders.row([])}
+          readonly={true}
+          testID="readonly"
+        />
+      </>,
+    );
+    await fireEvent(getInput('system'), 'focus');
+    expect(isKeypadShown()).toBe(false);
+    expect(getInput('system').props.showSoftInputOnFocus).toBe(true);
+    await fireEvent(getInput('system'), 'blur');
+
+    await fireEvent(getInput('readonly'), 'focus');
+    expect(isKeypadShown()).toBe(false);
+  });
+
+  test('hides when the focused editor is disabled', async () => {
+    const row = Editor.builders.row([]);
+    const tree = (disabled: boolean): React.ReactElement => (
+      <FontProvider value={stix}>
+        <MathKeypadProvider testID="provider">
+          <MathEditor row={row} disabled={disabled} testID="editor" />
+        </MathKeypadProvider>
+      </FontProvider>
+    );
+    await render(tree(false));
+    await fireEvent(getInput(), 'focus');
+    expect(isKeypadShown()).toBe(true);
+    await screen.rerender(tree(true));
+    await wait(100);
+    expect(isKeypadShown()).toBe(false);
+  });
+});
+
+// Where each view, by testID, is in the window: y and height. Jest lays
+// nothing out, and React Native's preset mocks View as a class whose
+// measureInWindow does nothing.
+const placeInWindow = (boxes: Record<string, [number, number]>): void => {
+  const MockView = View as unknown as {
+    prototype: {
+      measureInWindow: (
+        callback: (x: number, y: number, w: number, h: number) => void,
+      ) => void;
+    };
+  };
+  jest
+    .spyOn(MockView.prototype, 'measureInWindow')
+    .mockImplementation(function (
+      this: { props: { testID?: string } },
+      callback,
+    ) {
+      const [y, height] = boxes[this.props.testID ?? ''] ?? [0, 0];
+      callback(0, y, 390, height);
+    });
+};
+
+describe('MathKeypadScrollView', () => {
+  test('scrolls the focused editor above the keypad', async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    await renderWithKeypad(
+      <MathKeypadScrollView testID="scroll">
+        <MathInput testID="input" />
+      </MathKeypadScrollView>,
+    );
+    // The editor sits at y 600 to 650, under the keypad's top at 500: the
+    // provider is 800 high and the keypad 300.
+    placeInWindow({ provider: [0, 800], 'input-editor': [600, 50] });
+    await fireEvent(getInput('input-editor'), 'focus');
+    await wait(50);
+    // 650 plus a margin of 16, less 500.
+    expect(scrollTo).toHaveBeenCalledWith({ y: 166, animated: true });
+    jest.restoreAllMocks();
+  });
+});

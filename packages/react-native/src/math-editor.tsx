@@ -31,6 +31,8 @@ import * as Typesetter from '@math-blocks/typesetter';
 
 import { drawScene } from './draw-scene';
 import type { EmptyRowPlaceholders } from './draw-scene';
+import { KeypadContext, KeypadScrollerContext } from './math-keypad-context';
+import type { KeypadContextValue } from './math-keypad-context';
 import { useTouchSelection } from './use-touch-selection';
 
 /**
@@ -125,8 +127,9 @@ export type MathEditorProps = {
   /** See `MathRenderer`. */
   readonly onMissingGlyph?: MissingGlyphCallback;
   /**
-   * Whether focusing the editor shows the soft keyboard. Defaults to true.
-   * Turn it off when the app shows its own keypad.
+   * Whether focusing the editor shows the soft keyboard. Defaults to true,
+   * or, inside a `MathKeypadProvider`, to showing its keypad instead. Set it
+   * either way to leave that keypad out: false when the app shows its own.
    */
   readonly showSoftInputOnFocus?: boolean;
   /** Called when the editor gets the focus. */
@@ -214,6 +217,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     const recordMissingGlyph = useMissingGlyphs(props.onMissingGlyph);
 
     const inputRef = React.useRef<TextInputInstance>(null);
+    const rootRef = React.useRef<React.ComponentRef<typeof View>>(null);
     const canvasViewRef = React.useRef<React.ComponentRef<typeof View>>(null);
     const propsRef = React.useRef(props);
     propsRef.current = props;
@@ -229,6 +233,26 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     );
     React.useImperativeHandle(ref, () => handle, [handle]);
 
+    // The keypad of a MathKeypadProvider around the editor, which shows in
+    // place of the soft keyboard unless the app chose a keyboard with
+    // showSoftInputOnFocus. A read-only or disabled editor can't be typed
+    // in, so it leaves the keypad out too.
+    const keypad = React.useContext(KeypadContext);
+    const scroller = React.useContext(KeypadScrollerContext);
+    const withKeypad =
+      keypad !== null &&
+      props.showSoftInputOnFocus === undefined &&
+      !props.readonly &&
+      !props.disabled;
+    const showSoftInputOnFocus = withKeypad
+      ? keypad.systemKeyboard
+      : props.showSoftInputOnFocus;
+    const keypadRef = React.useRef(withKeypad ? keypad : null);
+    keypadRef.current = withKeypad ? keypad : null;
+    // The keypad told about the focus, to tell it about the blur too, even
+    // if the editor has since been made read-only or disabled.
+    const focusedKeypad = React.useRef<KeypadContextValue | null>(null);
+
     // Whether the input has the focus, for handleBlur to call onBlur once
     // per focus.
     const activeRef = React.useRef(false);
@@ -238,8 +262,17 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       }
       activeRef.current = false;
       setActive(false);
+      focusedKeypad.current?.blur(handle);
+      focusedKeypad.current = null;
       propsRef.current.onBlur?.();
-    }, []);
+    }, [handle]);
+    const handleFocus = (): void => {
+      activeRef.current = true;
+      setActive(true);
+      focusedKeypad.current = keypadRef.current;
+      focusedKeypad.current?.focus({ handle, view: rootRef, scroller });
+      propsRef.current.onFocus?.();
+    };
 
     // Turning `disabled` on doesn't always blur the TextInput on iOS and
     // Android, which would leave the cursor blinking and the editor focused
@@ -439,6 +472,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
 
     return (
       <Pressable
+        ref={rootRef}
         // Pressing the editor focuses it, which shows the soft keyboard.
         // Touches on the math are handled by the view the math is drawn in,
         // so this is for a press around the math, or a screen reader's.
@@ -465,18 +499,14 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           submitBehavior="submit"
           // oxlint-disable-next-line typescript/no-deprecated
           blurOnSubmit={Platform.OS === 'web' ? false : undefined}
-          onFocus={() => {
-            activeRef.current = true;
-            setActive(true);
-            propsRef.current.onFocus?.();
-          }}
+          onFocus={handleFocus}
           onBlur={handleBlur}
           editable={!props.readonly && !props.disabled}
-          showSoftInputOnFocus={props.showSoftInputOnFocus}
+          showSoftInputOnFocus={showSoftInputOnFocus}
           // react-native-web ignores showSoftInputOnFocus. Browsers keep the
           // soft keyboard down for an input whose inputmode is none.
           inputMode={
-            Platform.OS === 'web' && props.showSoftInputOnFocus === false
+            Platform.OS === 'web' && showSoftInputOnFocus === false
               ? 'none'
               : undefined
           }

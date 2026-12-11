@@ -143,9 +143,11 @@ with `textToActions`. Autocorrect and autocapitalize are off. Enter calls
 `onSubmit` and keeps the focus.
 
 The cursor blinks while the editor has the focus. `onCursorMove` gets its box
-in the window, from `measureInWindow`, after each change. Pass
-`showSoftInputOnFocus={false}` to keep the soft keyboard down, for example
-when the app shows its own keypad.
+in the window, from `measureInWindow`, after each change. Inside a
+`MathKeypadProvider`, focusing the editor shows the math keypad in place of
+the soft keyboard. Pass `showSoftInputOnFocus` to choose the keyboard
+yourself: `true` for the soft keyboard, or `false` to keep it down when the
+app shows a keypad of its own.
 
 Its `ref` is a `MathEditorHandle`, with the same methods as the web editor's
 handle: `insert`, `run`, `apply`, `getState`, `focus` and `blur`. `refresh`
@@ -156,8 +158,8 @@ you name it with `aria-label`. Pressing it, or activating it with a screen
 reader, focuses it.
 
 On iOS and Android, a `TextInput` reports only some keys: arrow keys on a
-hardware keyboard don't reach it. Tap to move the cursor, or use the handle's
-`run`, for example from buttons.
+hardware keyboard don't reach it. Tap to move the cursor, use the keypad's
+navigation keys, or call the handle's `run`, for example from buttons.
 
 The editor is never wider than the space it's given. Past that, the math
 scrolls sideways, and the editor scrolls just enough to keep the cursor in
@@ -225,6 +227,66 @@ leaves out the built-in look, so that `style` and `styles` are all there is.
 When the input is given a `testID`, the editor gets it with `-editor` added,
 the view around the math `-math`, the placeholder `-placeholder` and the
 suffix's view `-suffix`.
+
+## MathKeypadProvider
+
+`MathKeypadProvider` shows an on-screen keypad for math in place of the
+system keyboard while a `MathEditor` or `MathInput` inside it has the focus.
+Put one around the app, or a screen, rather than one per input, inside
+`FontDataContext`, whose font it draws the math on its keys in:
+
+```tsx
+import {
+  MathInput,
+  MathKeypadProvider,
+  MathKeypadScrollView,
+} from '@math-blocks/react-native';
+
+<MathKeypadProvider bottomInset={insets.bottom}>
+  <MathKeypadScrollView>
+    <MathInput placeholder="Your answer" />
+  </MathKeypadScrollView>
+</MathKeypadProvider>;
+```
+
+- The keypad slides up from the bottom when an editor gets the focus, and
+  down when none has it. It types into the editor with the focus, and keeps
+  the system keyboard down.
+- Tabs switch between palettes of keys. The first, shown at the start, has
+  numbers and arithmetic, laid out like a calculator. The others have
+  operators and relations, structures (fractions, roots, superscripts,
+  subscripts and delimiters), Greek letters, functions and calculus, and
+  matrices.
+- Under and beside every palette are keys that move the cursor, since
+  phones have no arrow keys:
+  - ← and → step into and out of fractions, superscripts and matrix cells.
+  - ↑ and ↓ move between a numerator and its denominator, and between the
+    rows of a matrix.
+  - "‹ out" and "out ›" jump out of the fraction, superscript or cell the
+    cursor is in, to just before or after it.
+  - ⇤ and ⇥ move a slot at a time: to the start or end of the row the cursor
+    is in, then into the row before or after it.
+  - ⌫ deletes, and ▾ hides the keypad.
+- "ABC" switches to the system keyboard for letters. A bar with a "123"
+  button then switches back. On iOS, the provider keeps its children and the
+  bar above the system keyboard with a `KeyboardAvoidingView`.
+- The keypad takes space from the bottom of the provider's children, as the
+  system keyboard takes space from the screen. `MathKeypadScrollView` is a
+  `ScrollView` that scrolls the focused editor above the keypad. It takes
+  the same props as `ScrollView`.
+- `bottomInset` leaves space under the keys, such as the bottom safe area
+  inset, for the home indicator.
+- `keypadStyle` changes the look: colors, sizes and the label size. The
+  light and dark looks are in `MATH_KEYPAD_STYLES`.
+
+The math on the keys is typeset once and drawn off screen into images, which
+one `Canvas` draws, so the keypad needs one Skia surface rather than one per
+key. On the web, the images are drawn on the CPU, since Skia's
+`drawAsImage` makes a WebGL context per image there.
+
+An editor that sets `showSoftInputOnFocus` doesn't use the keypad, nor does a
+read-only or disabled one. When the provider is given a `testID`, the keypad
+gets it with `-keypad` added, and the bar `-bar`.
 
 ## drawScene
 

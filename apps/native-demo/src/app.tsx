@@ -1,12 +1,5 @@
 import * as React from 'react';
-import {
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import {
   SafeAreaProvider,
   useSafeAreaInsets,
@@ -14,6 +7,11 @@ import {
 
 import type { FontFolder } from '@math-blocks/fonts';
 import { FontDataContext } from '@math-blocks/react-common';
+import {
+  MATH_KEYPAD_STYLES,
+  MathKeypadProvider,
+  MathKeypadScrollView,
+} from '@math-blocks/react-native';
 
 import { FONTS, useFont } from './fonts';
 import { EditorPage } from './pages/editor-page';
@@ -40,9 +38,13 @@ const getInitialPage = (): Page => {
   return PAGES.find((page) => page === hash) ?? 'renderer';
 };
 
+const KEYPAD_THEMES = ['light', 'dark'] as const;
+type KeypadTheme = (typeof KEYPAD_THEMES)[number];
+
 const Demo = (): React.ReactElement => {
   const [page, setPage] = React.useState(getInitialPage);
   const [folder, setFolder] = React.useState<FontFolder>('stix-two-math');
+  const [keypadTheme, setKeypadTheme] = React.useState<KeypadTheme>('light');
   const fontData = useFont(folder);
 
   const openPage = (next: Page): void => {
@@ -55,13 +57,9 @@ const Demo = (): React.ReactElement => {
   // Keeps the page clear of the notch or Dynamic Island, the status bar and
   // the home indicator.
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
-  const contentWidth =
-    Math.min(window.width - insets.left - insets.right, MAX_PAGE_WIDTH) -
-    2 * PAGE_PADDING;
 
-  return (
-    <ScrollView
+  const content = (
+    <MathKeypadScrollView
       style={styles.screen}
       contentContainerStyle={[
         styles.page,
@@ -72,8 +70,9 @@ const Demo = (): React.ReactElement => {
           marginRight: insets.right,
         },
       ]}
-      // Taps on the keypad and the controls go through while an editor has
-      // the focus, rather than only dismissing the keyboard.
+      // Taps on the controls go through while an editor has the focus,
+      // rather than only dismissing the keyboard. A tap on the page outside
+      // them takes the focus from the editor, which hides the keypad.
       keyboardShouldPersistTaps="handled"
     >
       <Text style={styles.heading}>@math-blocks/react-native</Text>
@@ -96,19 +95,43 @@ const Demo = (): React.ReactElement => {
           FONTS.find((font) => font.folder === value)?.name ?? value
         }
       />
+      <Choice
+        label="Keypad"
+        options={KEYPAD_THEMES}
+        value={keypadTheme}
+        onChange={setKeypadTheme}
+        format={(theme) => (theme === 'light' ? 'Light' : 'Dark')}
+      />
       <View style={styles.divider} />
       {fontData === null ? (
         <Text>Loading font…</Text>
       ) : (
-        <FontDataContext.Provider value={fontData}>
+        <>
           {page === 'renderer' && <RendererPage />}
-          {page === 'editor' && (
-            <EditorPage fontData={fontData} contentWidth={contentWidth} />
-          )}
+          {page === 'editor' && <EditorPage />}
           {page === 'input' && <InputPage />}
-        </FontDataContext.Provider>
+        </>
       )}
-    </ScrollView>
+    </MathKeypadScrollView>
+  );
+
+  // The keypad slides up over the bottom of the page when an editor gets the
+  // focus. It draws its labels in the font the page uses.
+  const keypad = (
+    <MathKeypadProvider
+      keypadStyle={MATH_KEYPAD_STYLES[keypadTheme]}
+      bottomInset={insets.bottom}
+      testID="keypad-provider"
+    >
+      {content}
+    </MathKeypadProvider>
+  );
+  return fontData === null ? (
+    keypad
+  ) : (
+    <FontDataContext.Provider value={fontData}>
+      {keypad}
+    </FontDataContext.Provider>
   );
 };
 
