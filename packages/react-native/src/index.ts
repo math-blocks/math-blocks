@@ -18,6 +18,6 @@ export type {
   MathInputStyles,
   MathInputVariant,
 } from './math-input';
-export { MathKeypadProvider, MATH_KEYPAD_STYLES } from './math-keypad';
-export type { MathKeypadProviderProps, MathKeypadStyle } from './math-keypad';
-export { MathKeypadScrollView } from './math-keypad-scroll-view';
+export { MathProvider, MATH_KEYPAD_STYLES } from './math-provider';
+export type { MathProviderProps, MathKeypadStyle } from './math-provider';
+export { MathScrollView } from './math-scroll-view';

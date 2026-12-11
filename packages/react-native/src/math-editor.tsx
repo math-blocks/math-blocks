@@ -31,8 +31,8 @@ import * as Typesetter from '@math-blocks/typesetter';
 
 import { drawScene } from './draw-scene';
 import type { EmptyRowPlaceholders } from './draw-scene';
-import { KeypadContext, KeypadScrollerContext } from './math-keypad-context';
-import type { KeypadContextValue } from './math-keypad-context';
+import { MathProviderContext, ScrollerContext } from './math-provider-context';
+import type { MathProviderContextValue } from './math-provider-context';
 import { useTouchSelection } from './use-touch-selection';
 
 /**
@@ -128,7 +128,7 @@ export type MathEditorProps = {
   readonly onMissingGlyph?: MissingGlyphCallback;
   /**
    * Whether focusing the editor shows the soft keyboard. Defaults to true,
-   * or, inside a `MathKeypadProvider`, to showing its keypad instead. Set it
+   * or, inside a `MathProvider`, to showing its keypad instead. Set it
    * either way to leave that keypad out: false when the app shows its own.
    */
   readonly showSoftInputOnFocus?: boolean;
@@ -233,12 +233,12 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     );
     React.useImperativeHandle(ref, () => handle, [handle]);
 
-    // The keypad of a MathKeypadProvider around the editor, which shows in
+    // The keypad of a MathProvider around the editor, which shows in
     // place of the soft keyboard unless the app chose a keyboard with
     // showSoftInputOnFocus. A read-only or disabled editor can't be typed
     // in, so it leaves the keypad out too.
-    const keypad = React.useContext(KeypadContext);
-    const scroller = React.useContext(KeypadScrollerContext);
+    const keypad = React.useContext(MathProviderContext);
+    const scroller = React.useContext(ScrollerContext);
     const withKeypad =
       keypad !== null &&
       props.showSoftInputOnFocus === undefined &&
@@ -251,7 +251,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     keypadRef.current = withKeypad ? keypad : null;
     // The keypad told about the focus, to tell it about the blur too, even
     // if the editor has since been made read-only or disabled.
-    const focusedKeypad = React.useRef<KeypadContextValue | null>(null);
+    const focusedKeypad = React.useRef<MathProviderContextValue | null>(null);
 
     // Whether the input has the focus, for handleBlur to call onBlur once
     // per focus.

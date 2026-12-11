@@ -46,8 +46,8 @@ Hermes bytecode) and runs these tests.
 
 The app has a page for each component. A font picker at the top switches the
 font on every page, and a keypad picker switches the keypad between light and
-dark. The app is wrapped in `MathKeypadProvider`, so focusing any editor
-brings up the math keypad, and the page is a `MathKeypadScrollView`, which
+dark. The app is wrapped in `MathProvider`, so focusing any editor
+brings up the math keypad, and the page is a `MathScrollView`, which
 scrolls the editor above it.
 
 - **MathRenderer** (`src/pages/renderer-page.tsx`): TeX in, math out, with

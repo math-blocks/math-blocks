@@ -24,12 +24,12 @@ import {
   SIDE_KEYS,
 } from './keypad-keys';
 import type { KeypadKey } from './keypad-keys';
-import { KeypadContext } from './math-keypad-context';
+import { MathProviderContext } from './math-provider-context';
 import type {
-  KeypadContextValue,
-  KeypadTarget,
+  MathProviderContextValue,
+  FocusedEditor,
   ViewRef,
-} from './math-keypad-context';
+} from './math-provider-context';
 
 /**
  * How the keypad looks. Changing a label's color or size draws the math
@@ -101,8 +101,8 @@ export const MATH_KEYPAD_STYLES: {
   },
 };
 
-/** The props of {@link MathKeypadProvider}. */
-export type MathKeypadProviderProps = {
+/** The props of {@link MathProvider}. */
+export type MathProviderProps = {
   readonly children?: React.ReactNode;
   /** Changes the keypad's look. Defaults to `MATH_KEYPAD_STYLES.light`. */
   readonly keypadStyle?: Partial<MathKeypadStyle>;
@@ -350,17 +350,18 @@ const Keypad = (props: KeypadProps): React.ReactElement => {
 };
 
 /**
- * Shows an on-screen keypad for math in place of the system keyboard while a
- * `MathEditor` or `MathInput` inside it has the focus. Put one around the
- * app, or the screen, rather than one per input:
+ * Goes around the app, or a screen, to give the `MathEditor`s and
+ * `MathInput`s inside it what a phone needs around them. For now that's an
+ * on-screen keypad for math, shown in place of the system keyboard while one
+ * of them has the focus. Put one around the app rather than one per input:
  *
  * ```tsx
  * <FontDataContext.Provider value={fontData}>
- *   <MathKeypadProvider bottomInset={insets.bottom}>
- *     <MathKeypadScrollView>
+ *   <MathProvider bottomInset={insets.bottom}>
+ *     <MathScrollView>
  *       <MathInput />
- *     </MathKeypadScrollView>
- *   </MathKeypadProvider>
+ *     </MathScrollView>
+ *   </MathProvider>
  * </FontDataContext.Provider>
  * ```
  *
@@ -374,7 +375,7 @@ const Keypad = (props: KeypadProps): React.ReactElement => {
  *
  * The keypad takes space from the bottom of the provider's children, as the
  * system keyboard takes space from the screen. To keep the focused editor in
- * sight above it, put the editors in a `MathKeypadScrollView`.
+ * sight above it, put the editors in a `MathScrollView`.
  *
  * The "ABC" key switches to the system keyboard, for letters, and a bar above
  * it switches back. On iOS, the provider keeps its children and that bar
@@ -384,13 +385,11 @@ const Keypad = (props: KeypadProps): React.ReactElement => {
  * a read-only or disabled one. It reads the font for its labels from
  * `FontDataContext`.
  */
-export const MathKeypadProvider = (
-  props: MathKeypadProviderProps,
-): React.ReactElement => {
+export const MathProvider = (props: MathProviderProps): React.ReactElement => {
   const keypadStyle = { ...MATH_KEYPAD_STYLES.light, ...props.keypadStyle };
   const { testID, bottomInset = 0 } = props;
 
-  const [target, setTarget] = React.useState<KeypadTarget | null>(null);
+  const [target, setTarget] = React.useState<FocusedEditor | null>(null);
   const targetRef = React.useRef(target);
   targetRef.current = target;
   const [systemKeyboard, setSystemKeyboard] = React.useState(false);
@@ -405,7 +404,8 @@ export const MathKeypadProvider = (
   React.useEffect(() => cancelBlur, []);
 
   const context = React.useMemo(
-    (): KeypadContextValue => ({
+    (): MathProviderContextValue => ({
+      focused: target,
       systemKeyboard,
       focus: (next) => {
         cancelBlur();
@@ -423,7 +423,7 @@ export const MathKeypadProvider = (
         }, BLUR_DELAY_MS);
       },
     }),
-    [systemKeyboard],
+    [target, systemKeyboard],
   );
 
   const visible = target !== null && !systemKeyboard;
@@ -525,7 +525,7 @@ export const MathKeypadProvider = (
   }, []);
 
   return (
-    <KeypadContext.Provider value={context}>
+    <MathProviderContext.Provider value={context}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[styles.root, props.style]}
@@ -609,7 +609,7 @@ export const MathKeypadProvider = (
           </Animated.View>
         </View>
       </KeyboardAvoidingView>
-    </KeypadContext.Provider>
+    </MathProviderContext.Provider>
   );
 };
 

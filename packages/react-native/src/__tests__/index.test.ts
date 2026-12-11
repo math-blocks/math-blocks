@@ -9,9 +9,9 @@ test('exports', async () => {
     'MATH_KEYPAD_STYLES',
     'MathEditor',
     'MathInput',
-    'MathKeypadProvider',
-    'MathKeypadScrollView',
+    'MathProvider',
     'MathRenderer',
+    'MathScrollView',
     'drawScene',
   ]);
 });

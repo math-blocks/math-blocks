@@ -144,7 +144,7 @@ with `textToActions`. Autocorrect and autocapitalize are off. Enter calls
 
 The cursor blinks while the editor has the focus. `onCursorMove` gets its box
 in the window, from `measureInWindow`, after each change. Inside a
-`MathKeypadProvider`, focusing the editor shows the math keypad in place of
+`MathProvider`, focusing the editor shows the math keypad in place of
 the soft keyboard. Pass `showSoftInputOnFocus` to choose the keyboard
 yourself: `true` for the soft keyboard, or `false` to keep it down when the
 app shows a keypad of its own.
@@ -228,25 +228,27 @@ When the input is given a `testID`, the editor gets it with `-editor` added,
 the view around the math `-math`, the placeholder `-placeholder` and the
 suffix's view `-suffix`.
 
-## MathKeypadProvider
+## MathProvider
 
-`MathKeypadProvider` shows an on-screen keypad for math in place of the
-system keyboard while a `MathEditor` or `MathInput` inside it has the focus.
-Put one around the app, or a screen, rather than one per input, inside
-`FontDataContext`, whose font it draws the math on its keys in:
+`MathProvider` goes around the app, or a screen, and gives the editors inside
+it what a phone needs around them. For now, that's an on-screen keypad for
+math, shown in place of the system keyboard while a `MathEditor` or
+`MathInput` inside it has the focus. Put one around the app rather than one
+per input, inside `FontDataContext`, whose font it draws the math on its keys
+in:
 
 ```tsx
 import {
   MathInput,
-  MathKeypadProvider,
-  MathKeypadScrollView,
+  MathProvider,
+  MathScrollView,
 } from '@math-blocks/react-native';
 
-<MathKeypadProvider bottomInset={insets.bottom}>
-  <MathKeypadScrollView>
+<MathProvider bottomInset={insets.bottom}>
+  <MathScrollView>
     <MathInput placeholder="Your answer" />
-  </MathKeypadScrollView>
-</MathKeypadProvider>;
+  </MathScrollView>
+</MathProvider>;
 ```
 
 - The keypad slides up from the bottom when an editor gets the focus, and
@@ -271,7 +273,7 @@ import {
   button then switches back. On iOS, the provider keeps its children and the
   bar above the system keyboard with a `KeyboardAvoidingView`.
 - The keypad takes space from the bottom of the provider's children, as the
-  system keyboard takes space from the screen. `MathKeypadScrollView` is a
+  system keyboard takes space from the screen. `MathScrollView` is a
   `ScrollView` that scrolls the focused editor above the keypad. It takes
   the same props as `ScrollView`.
 - `bottomInset` leaves space under the keys, such as the bottom safe area

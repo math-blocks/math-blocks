@@ -1,4 +1,4 @@
-// MathKeypadProvider on iOS and Android: the keypad shows while an editor
+// MathProvider on iOS and Android: the keypad shows while an editor
 // inside it has the focus, in place of the system keyboard, and its keys type
 // into that editor. These run in Jest with React Native's preset; see
 // math-editor.native.test.tsx.
@@ -28,9 +28,11 @@ import * as Tex from '@math-blocks/tex';
 import { MathEditor } from '../math-editor';
 import type { MathEditorHandle } from '../math-editor';
 import { MathInput } from '../math-input';
-import { MathKeypadProvider } from '../math-keypad';
-import type { MathKeypadProviderProps } from '../math-keypad';
-import { MathKeypadScrollView } from '../math-keypad-scroll-view';
+import { MathProvider } from '../math-provider';
+import type { MathProviderProps } from '../math-provider';
+import { MathProviderContext } from '../math-provider-context';
+import type { MathProviderContextValue } from '../math-provider-context';
+import { MathScrollView } from '../math-scroll-view';
 import { FontProvider } from './font-provider';
 import { loadStix } from './fonts';
 
@@ -48,13 +50,13 @@ const wait = (ms: number): Promise<void> =>
 
 const renderWithKeypad = async (
   children: React.ReactNode,
-  keypadStyle?: MathKeypadProviderProps['keypadStyle'],
+  keypadStyle?: MathProviderProps['keypadStyle'],
 ): Promise<void> => {
   await render(
     <FontProvider value={stix}>
-      <MathKeypadProvider testID="provider" keypadStyle={keypadStyle}>
+      <MathProvider testID="provider" keypadStyle={keypadStyle}>
         {children}
-      </MathKeypadProvider>
+      </MathProvider>
     </FontProvider>,
   );
   // Jest lays nothing out, so give the provider a phone's size: the keys
@@ -81,7 +83,7 @@ const tex = (handle: React.RefObject<MathEditorHandle | null>): string =>
 const pressKey = (name: string): Promise<void> =>
   fireEvent.press(screen.getByRole('button', { name }));
 
-describe('MathKeypadProvider', () => {
+describe('MathProvider', () => {
   test('shows the keypad while an editor has the focus', async () => {
     await renderWithKeypad(
       <MathEditor row={Editor.builders.row([])} testID="editor" />,
@@ -146,9 +148,9 @@ describe('MathKeypadProvider', () => {
   test('draws no math on the keys without a font', async () => {
     const make = jest.spyOn(Skia.Surface, 'Make');
     await render(
-      <MathKeypadProvider testID="provider">
+      <MathProvider testID="provider">
         <Text>No editors</Text>
-      </MathKeypadProvider>,
+      </MathProvider>,
     );
     await fireEvent(screen.getByTestId('provider'), 'layout', {
       nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 800 } },
@@ -169,6 +171,31 @@ describe('MathKeypadProvider', () => {
     await fireEvent.press(screen.getByRole('button', { name: '7', ...hidden }));
     expect(isKeypadShown()).toBe(false);
     expect(getInput().props.showSoftInputOnFocus).toBe(false);
+  });
+
+  test('tells what reads its context which editor has the focus', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    let focused: MathProviderContextValue['focused'] = null;
+    const Reader = (): null => {
+      focused = React.useContext(MathProviderContext)?.focused ?? null;
+      return null;
+    };
+    await renderWithKeypad(
+      <>
+        <MathEditor
+          ref={handle}
+          row={Editor.builders.row([])}
+          testID="editor"
+        />
+        <Reader />
+      </>,
+    );
+    expect(focused).toBeNull();
+    await fireEvent(getInput(), 'focus');
+    expect(focused!.handle).toBe(handle.current);
+    await fireEvent(getInput(), 'blur');
+    await wait(100);
+    expect(focused).toBeNull();
   });
 
   test('keeps the system keyboard down', async () => {
@@ -350,9 +377,9 @@ describe('MathKeypadProvider', () => {
     const row = Editor.builders.row([]);
     const tree = (disabled: boolean): React.ReactElement => (
       <FontProvider value={stix}>
-        <MathKeypadProvider testID="provider">
+        <MathProvider testID="provider">
           <MathEditor row={row} disabled={disabled} testID="editor" />
-        </MathKeypadProvider>
+        </MathProvider>
       </FontProvider>
     );
     await render(tree(false));
@@ -386,13 +413,13 @@ const placeInWindow = (boxes: Record<string, [number, number]>): void => {
     });
 };
 
-describe('MathKeypadScrollView', () => {
+describe('MathScrollView', () => {
   test('scrolls the focused editor above the keypad', async () => {
     const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
     await renderWithKeypad(
-      <MathKeypadScrollView testID="scroll">
+      <MathScrollView testID="scroll">
         <MathInput testID="input" />
-      </MathKeypadScrollView>,
+      </MathScrollView>,
     );
     // The editor sits at y 600 to 650, under the keypad's top at 500: the
     // provider is 800 high and the keypad 300.
@@ -407,9 +434,9 @@ describe('MathKeypadScrollView', () => {
   test('passes scroll events on', async () => {
     const onScroll = jest.fn();
     await renderWithKeypad(
-      <MathKeypadScrollView testID="scroll" onScroll={onScroll}>
+      <MathScrollView testID="scroll" onScroll={onScroll}>
         <MathInput testID="input" />
-      </MathKeypadScrollView>,
+      </MathScrollView>,
     );
     await fireEvent.scroll(screen.getByTestId('scroll'), {
       nativeEvent: { contentOffset: { x: 0, y: 40 } },

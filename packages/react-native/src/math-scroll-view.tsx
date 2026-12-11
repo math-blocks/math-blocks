@@ -7,8 +7,8 @@ import type {
   ScrollViewProps,
 } from 'react-native';
 
-import { KeypadScrollerContext } from './math-keypad-context';
-import type { KeypadScroller } from './math-keypad-context';
+import { ScrollerContext } from './math-provider-context';
+import type { EditorScroller } from './math-provider-context';
 
 // The space kept between a focused editor and the top of the keypad, so that
 // the box around a MathInput shows too.
@@ -16,18 +16,18 @@ const REVEAL_MARGIN = 16;
 
 /**
  * A `ScrollView` that scrolls the focused `MathEditor` or `MathInput` inside it
- * above the keypad of `MathKeypadProvider`, as the system scrolls a text field
+ * above the keypad of `MathProvider`, as the system scrolls a text field
  * above the system keyboard. It takes the same props as `ScrollView`.
  *
  * ```tsx
- * <MathKeypadProvider>
- *   <MathKeypadScrollView>
+ * <MathProvider>
+ *   <MathScrollView>
  *     <MathInput />
- *   </MathKeypadScrollView>
- * </MathKeypadProvider>
+ *   </MathScrollView>
+ * </MathProvider>
  * ```
  */
-export const MathKeypadScrollView = React.forwardRef<
+export const MathScrollView = React.forwardRef<
   ScrollViewInstance,
   ScrollViewProps
 >((props, ref) => {
@@ -37,7 +37,7 @@ export const MathKeypadScrollView = React.forwardRef<
   const offsetY = React.useRef(0);
 
   const scroller = React.useMemo(
-    (): KeypadScroller => ({
+    (): EditorScroller => ({
       reveal: (view, limit) => {
         view.measureInWindow((_x, y, _width, height) => {
           const overlap = y + height + REVEAL_MARGIN - limit;
@@ -61,15 +61,15 @@ export const MathKeypadScrollView = React.forwardRef<
   };
 
   return (
-    <KeypadScrollerContext.Provider value={scroller}>
+    <ScrollerContext.Provider value={scroller}>
       <ScrollView
         scrollEventThrottle={16}
         {...props}
         ref={scrollRef}
         onScroll={handleScroll}
       />
-    </KeypadScrollerContext.Provider>
+    </ScrollerContext.Provider>
   );
 });
 
-MathKeypadScrollView.displayName = 'MathKeypadScrollView';
+MathScrollView.displayName = 'MathScrollView';

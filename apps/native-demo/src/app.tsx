@@ -9,8 +9,8 @@ import type { FontFolder } from '@math-blocks/fonts';
 import { FontDataContext } from '@math-blocks/react-common';
 import {
   MATH_KEYPAD_STYLES,
-  MathKeypadProvider,
-  MathKeypadScrollView,
+  MathProvider,
+  MathScrollView,
 } from '@math-blocks/react-native';
 
 import { FONTS, useFont } from './fonts';
@@ -59,7 +59,7 @@ const Demo = (): React.ReactElement => {
   const insets = useSafeAreaInsets();
 
   const content = (
-    <MathKeypadScrollView
+    <MathScrollView
       style={styles.screen}
       contentContainerStyle={[
         styles.page,
@@ -112,19 +112,19 @@ const Demo = (): React.ReactElement => {
           {page === 'input' && <InputPage />}
         </>
       )}
-    </MathKeypadScrollView>
+    </MathScrollView>
   );
 
   // The keypad slides up over the bottom of the page when an editor gets the
   // focus. It draws its labels in the font the page uses.
   const keypad = (
-    <MathKeypadProvider
+    <MathProvider
       keypadStyle={MATH_KEYPAD_STYLES[keypadTheme]}
       bottomInset={insets.bottom}
       testID="keypad-provider"
     >
       {content}
-    </MathKeypadProvider>
+    </MathProvider>
   );
   return fontData === null ? (
     keypad

@@ -9,7 +9,7 @@ import { Choice, Toggle, styles } from '../ui';
 const INITIAL_ROW = Tex.parse('2x+\\frac{1}{3}=\\sqrt{y}');
 
 /**
- * `MathEditor`. Focusing it brings up the keypad of the `MathKeypadProvider`
+ * `MathEditor`. Focusing it brings up the keypad of the `MathProvider`
  * around the app, unless the system keyboard is turned on below.
  */
 export const EditorPage = (): React.ReactElement => {
