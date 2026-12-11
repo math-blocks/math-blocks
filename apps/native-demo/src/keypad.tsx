@@ -229,6 +229,7 @@ type Props<K extends Key> = {
   readonly keypadStyle?: Partial<KeypadStyle>;
   // Called once the labels are drawn, with how long that took.
   readonly onRendered?: (time: number) => void;
+  readonly testID?: string;
 };
 
 /**
@@ -281,7 +282,7 @@ export const Keypad = <K extends Key>(props: Props<K>): React.ReactElement => {
   });
 
   return (
-    <View style={{ width, height }}>
+    <View style={{ width, height }} testID={props.testID}>
       <Canvas style={{ width, height }}>
         {keys.map((key, i) => {
           const { x, y } = position(i);
