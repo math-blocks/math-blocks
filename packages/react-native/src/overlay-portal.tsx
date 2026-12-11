@@ -16,7 +16,7 @@ export type OverlayPortalProps = {
 
 /**
  * Draws its children in the overlay of the nearest `MathProvider`, above the
- * app and the keypad, instead of where it's rendered. Without a
+ * app and below the keypad, instead of where it's rendered. Without a
  * `MathProvider`, it draws nothing. Position the children absolutely, in the
  * overlay's coordinates: `OverlayHost.measure` turns a view's box into them.
  *

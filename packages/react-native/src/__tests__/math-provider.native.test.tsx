@@ -521,7 +521,7 @@ describe('OverlayPortal', () => {
   const overlay = (): ReturnType<typeof within> =>
     within(screen.getByTestId('provider-overlay'));
 
-  test('draws its children in the overlay, above the keypad', async () => {
+  test('draws its children in the overlay, above the app and below the keypad', async () => {
     await renderWithKeypad(
       <View testID="app">
         <OverlayPortal>
@@ -531,10 +531,12 @@ describe('OverlayPortal', () => {
     );
     expect(overlay().getByText('handle')).toBeTruthy();
     expect(within(screen.getByTestId('app')).queryByText('handle')).toBeNull();
-    // Drawn last, so on top of the keypad.
+    // Drawn after the app and before the keypad, so the keypad covers it.
     const root = screen.getByTestId('provider');
-    const layers = root.children as { props: { testID?: string } }[];
-    expect(layers[layers.length - 1]?.props.testID).toBe('provider-overlay');
+    const layers = (root.children as { props: { testID?: string } }[]).map(
+      (layer) => layer.props.testID,
+    );
+    expect(layers.slice(-2)).toEqual(['provider-overlay', 'provider-keypad']);
   });
 
   test('follows its children, and goes when it unmounts', async () => {
