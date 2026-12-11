@@ -394,7 +394,17 @@ export const MathInput = React.forwardRef<MathEditorHandle, MathInputProps>(
     const boxStyle = unstyled
       ? undefined
       : getMathInputBoxStyle(
-          { size, variant, inline, focused, invalid, readOnly, disabled },
+          {
+            size,
+            variant,
+            inline,
+            // Turning `disabled` on doesn't always blur the TextInput on iOS
+            // and Android, so a disabled input never shows the focus ring.
+            focused: focused && !disabled,
+            invalid,
+            readOnly,
+            disabled,
+          },
           colors,
         );
 
