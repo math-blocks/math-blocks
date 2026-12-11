@@ -630,8 +630,9 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
 MathEditor.displayName = 'MathEditor';
 
 const styles = StyleSheet.create({
-  // GestureHandlerRootView fills its parent by default. The editor's sizes
-  // itself to its content instead.
+  // GestureHandlerRootView fills its parent by default: it uses `flex: 1`
+  // only when it's given no style (`style ?? { flex: 1 }`), so an empty style
+  // replaces that, and the editor's sizes itself to its content instead.
   gestureRoot: {},
   // The input that takes the keys. It has to be on screen, and have a size,
   // for iOS and Android to focus it and show the keyboard, so it's made
