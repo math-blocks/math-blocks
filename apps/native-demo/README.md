@@ -30,14 +30,16 @@ current browser has. `export` bundles the app for the web, iOS and Android.
 
 ## Tests
 
-`pnpm e2e:native`, from the repo root, exports the web build and runs a
-Playwright smoke test on it (`e2e/native-demo/`): CanvasKit and the fonts
-load, math draws, and a `MathInput` takes a click and typed keys. The
-components themselves are tested in `packages/react-native`.
+`pnpm e2e:native`, from the repo root, exports the web build and runs
+Playwright tests on it (`e2e/native-demo/`): CanvasKit and the fonts load,
+math draws, a `MathInput` takes a click and typed keys, the editor page's
+keypad inserts math and redraws its labels in a new theme, and every font in
+the font picker loads and draws. The components themselves are tested in
+`packages/react-native`.
 
 CI's "React Native demo" workflow runs on changes to the packages or the app.
 It typechecks the app, exports it for every platform (iOS and Android as
-Hermes bytecode) and runs the smoke test.
+Hermes bytecode) and runs these tests.
 
 ## What's here
 
