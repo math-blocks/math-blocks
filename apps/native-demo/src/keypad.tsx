@@ -124,7 +124,11 @@ export const renderKeyImage = (
         },
       );
       return image ? { image, width, height } : null;
-    })();
+    })().catch((error: unknown) => {
+      // Forget the failure, so the next render draws the label again.
+      images.delete(cacheKey);
+      throw error;
+    });
     images.set(cacheKey, result);
   }
   return result;
@@ -158,7 +162,11 @@ export const useKeyImages = (
     const start = performance.now();
     void Promise.all(
       keys.map((key) =>
-        renderKeyImage(key.label, fontData, fontSize, colors, pixelRatio),
+        // A label that fails to draw leaves its key blank, rather than the
+        // whole keypad.
+        renderKeyImage(key.label, fontData, fontSize, colors, pixelRatio).catch(
+          () => null,
+        ),
       ),
     ).then((images) => {
       if (!cancelled) {
