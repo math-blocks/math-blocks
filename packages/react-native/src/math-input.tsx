@@ -373,15 +373,13 @@ export const MathInput = React.forwardRef<MathEditorHandle, MathInputProps>(
     // the editor. Only a press on the box's own padding, left of the math,
     // goes to the start: a press on the suffix, which is a child of the box,
     // has a locationX in the suffix, so it's left out.
+    // The Pressable is disabled along with the input, so this isn't called
+    // then.
     const handleBoxPress = (e: GestureResponderEvent): void => {
-      const handle = editor.current;
-      if (!handle || disabled) {
-        return;
-      }
       const onBox = e.target === e.currentTarget;
       const before = onBox && e.nativeEvent.locationX < mathX.current;
-      handle.run(before ? 'moveToStart' : 'moveToEnd');
-      handle.focus();
+      editor.current?.run(before ? 'moveToStart' : 'moveToEnd');
+      editor.current?.focus();
     };
 
     const empty = current.children.length === 0;
