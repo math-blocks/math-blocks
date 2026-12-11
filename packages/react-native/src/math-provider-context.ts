@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { View } from 'react-native';
+import type { LayoutRectangle, View } from 'react-native';
 
 import type { MathEditorHandle } from './math-editor';
 
@@ -27,14 +27,6 @@ export type FocusedEditor = {
   readonly scroller: EditorScroller | null;
 };
 
-/** A box in the overlay's coordinates, from its top-left corner. */
-export type OverlayRect = {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-};
-
 /**
  * The layer `MathProvider` draws above the app and below the keypad, for
  * what an editor shows outside its own bounds, such as selection handles and a
@@ -57,7 +49,7 @@ export type OverlayHost = {
    */
   readonly measure: (
     view: ViewRef,
-    callback: (rect: OverlayRect) => void,
+    callback: (rect: LayoutRectangle) => void,
   ) => void;
 };
 
