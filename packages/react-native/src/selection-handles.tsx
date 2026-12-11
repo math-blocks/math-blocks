@@ -1,0 +1,354 @@
+import * as React from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import type { PanGesture } from 'react-native-gesture-handler';
+
+import * as Editor from '@math-blocks/editor';
+import * as Typesetter from '@math-blocks/typesetter';
+
+import { MathProviderContext } from './math-provider-context';
+import type { OverlayRect, ViewRef } from './math-provider-context';
+import { OverlayPortal } from './overlay-portal';
+
+/**
+ * The `testID`s of the handles' touch targets, and of their gestures, which
+ * gesture-handler's `getByGestureTestId` finds in tests. The dot or teardrop
+ * in each gets the ID with `-knob` added.
+ */
+export const HANDLE_TEST_IDS = {
+  start: 'selection-start-handle',
+  end: 'selection-end-handle',
+} as const;
+
+/** The handles' color when `selectionHandleColor` is left out. */
+export const DEFAULT_SELECTION_HANDLE_COLOR: string =
+  Platform.OS === 'android' ? '#1a73e8' : '#007aff';
+
+// Android draws a teardrop under each end. iOS, and the web, draw a bar
+// along each end with a dot on it: above the start and below the end.
+const ANDROID = Platform.OS === 'android';
+const BAR_WIDTH = 2;
+const DOT_SIZE = 10;
+const DROP_SIZE = 22;
+// How far the dot overlaps the bar, so that there's no gap between them.
+const DOT_OVERLAP = 1;
+// The smallest touch target each platform recommends: 44 pt on iOS, 48 dp on
+// Android.
+const TARGET_SIZE = ANDROID ? 48 : 44;
+
+type Side = 'start' | 'end';
+
+type Point = { readonly x: number; readonly y: number };
+
+type Props = {
+  /** Whether the handles show, unless one is being dragged. */
+  readonly shown: boolean;
+  readonly color: string;
+  /** The view the math is drawn in. */
+  readonly view: React.RefObject<ViewRef | null>;
+  /** The editor's view. A handle past either of its sides is hidden. */
+  readonly clip: React.RefObject<ViewRef | null>;
+  readonly scene: Typesetter.SceneGraph.Scene;
+  /** Returns the scene that's drawn now, for the gesture callbacks. */
+  readonly getScene: () => Typesetter.SceneGraph.Scene;
+  readonly getState: () => Editor.State;
+  readonly apply: (action: Editor.Action) => Editor.State;
+  /** Called with the selection after each change a handle makes. */
+  readonly onChange: (selection: Editor.Selection) => void;
+};
+
+const sameRect = (a: OverlayRect, b: OverlayRect): boolean =>
+  a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+
+type Boxes = { readonly view: OverlayRect; readonly clip: OverlayRect };
+
+// Where `view` and `clip` are in the overlay, measured each frame while
+// `shown`, since the editor can move without telling anything: a scroll view
+// around it, or the editor's own, can scroll.
+const useOverlayBoxes = (
+  shown: boolean,
+  view: React.RefObject<ViewRef | null>,
+  clip: React.RefObject<ViewRef | null>,
+): Boxes | null => {
+  const overlay = React.useContext(MathProviderContext)?.overlay;
+  const [boxes, setBoxes] = React.useState<Boxes | null>(null);
+  React.useEffect(() => {
+    if (!shown || !overlay) {
+      setBoxes(null);
+      return;
+    }
+    let stopped = false;
+    let frame = 0;
+    const tick = (): void => {
+      const viewNode = view.current;
+      const clipNode = clip.current;
+      if (viewNode && clipNode) {
+        overlay.measure(viewNode, (viewRect) => {
+          overlay.measure(clipNode, (clipRect) => {
+            if (stopped) {
+              return;
+            }
+            setBoxes((prev) => {
+              if (!viewRect || !clipRect) {
+                return null;
+              }
+              if (
+                prev &&
+                sameRect(prev.view, viewRect) &&
+                sameRect(prev.clip, clipRect)
+              ) {
+                return prev;
+              }
+              return { view: viewRect, clip: clipRect };
+            });
+          });
+        });
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [shown, overlay, view, clip]);
+  return boxes;
+};
+
+// Drags one end of the selection, keeping the other where it is.
+const useHandleDrag = (
+  side: Side,
+  latest: React.RefObject<Props>,
+  setDragging: (side: Side | null) => void,
+): PanGesture => {
+  // Where the grabbed end's caret was, in the math's view, and where the
+  // touch was in the window, when the drag started.
+  const grab = React.useRef<{
+    readonly caret: Point;
+    readonly touch: Point;
+  } | null>(null);
+
+  return usePanGesture({
+    runOnJS: true,
+    disableReanimated: true,
+    // A handle moves as soon as it's touched and dragged.
+    minDistance: 0,
+    testID: HANDLE_TEST_IDS[side],
+    onActivate: (e) => {
+      const { getScene, getState, apply, onChange } = latest.current;
+      const scene = getScene();
+      const edge = side === 'start' ? scene.selectionStart : scene.selectionEnd;
+      if (!edge) {
+        return;
+      }
+      // The selection's ends as carets in the row that holds both, so that a
+      // selection widened to a whole fraction keeps that fraction: the
+      // grabbed end is the focus, which moves, and the other the anchor.
+      const { path, start, end } = Editor.SelectionUtils.getPathAndRange(
+        getState().selection,
+      );
+      const next = apply({
+        type: 'SetSelection',
+        selection: {
+          anchor: { path, offset: side === 'start' ? end : start },
+          focus: { path, offset: side === 'start' ? start : end },
+        },
+      });
+      onChange(next.selection);
+      const offset = Typesetter.SceneGraph.getSceneOffset(scene);
+      grab.current = {
+        caret: {
+          x: offset.x + edge.x + edge.width / 2,
+          y: offset.y + edge.y + edge.height / 2,
+        },
+        touch: { x: e.absoluteX, y: e.absoluteY },
+      };
+      setDragging(side);
+    },
+    onUpdate: (e) => {
+      const from = grab.current;
+      if (!from) {
+        return;
+      }
+      const { getScene, apply, onChange } = latest.current;
+      // The caret moves as far as the touch, rather than jumping to it, so
+      // that the end doesn't move when the handle is grabbed off centre. The
+      // touch is measured in the window, since the handle moves under it.
+      const point = {
+        x: from.caret.x + e.absoluteX - from.touch.x,
+        y: from.caret.y + e.absoluteY - from.touch.y,
+      };
+      const scene = getScene();
+      const next = apply({
+        type: 'UpdateSelection',
+        intersections: Typesetter.hitTestScene(
+          scene,
+          Typesetter.clampToScene(scene, point),
+        ),
+        selecting: true,
+      });
+      onChange(next.selection);
+    },
+    onFinalize: () => {
+      grab.current = null;
+      setDragging(null);
+    },
+  });
+};
+
+type HandleProps = {
+  readonly side: Side;
+  // The end's caret-wide box, in the overlay.
+  readonly edge: OverlayRect;
+  readonly color: string;
+  readonly gesture: PanGesture;
+  readonly hidden: boolean;
+};
+
+const Handle = ({
+  side,
+  edge,
+  color,
+  gesture,
+  hidden,
+}: HandleProps): React.ReactElement => {
+  const x = edge.x + edge.width / 2;
+  const top = edge.y;
+  const bottom = edge.y + edge.height;
+  // The middle of the knob, which the touch target is centred on.
+  const knob: Point = ANDROID
+    ? {
+        x: side === 'start' ? x - DROP_SIZE / 2 : x + DROP_SIZE / 2,
+        y: bottom + DROP_SIZE / 2,
+      }
+    : {
+        x,
+        y:
+          side === 'start'
+            ? top - DOT_SIZE / 2 + DOT_OVERLAP
+            : bottom + DOT_SIZE / 2 - DOT_OVERLAP,
+      };
+  const knobStyle = ANDROID
+    ? {
+        width: DROP_SIZE,
+        height: DROP_SIZE,
+        borderRadius: DROP_SIZE / 2,
+        // The square corner points at the end of the selection.
+        ...(side === 'start'
+          ? { borderTopRightRadius: 0 }
+          : { borderTopLeftRadius: 0 }),
+        backgroundColor: color,
+      }
+    : {
+        width: DOT_SIZE,
+        height: DOT_SIZE,
+        borderRadius: DOT_SIZE / 2,
+        backgroundColor: color,
+      };
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[StyleSheet.absoluteFill, hidden && styles.hidden]}
+    >
+      {!ANDROID && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: x - BAR_WIDTH / 2,
+            top,
+            width: BAR_WIDTH,
+            height: edge.height,
+            backgroundColor: color,
+          }}
+        />
+      )}
+      <GestureDetector gesture={gesture}>
+        <View
+          // A hidden handle can't be grabbed.
+          pointerEvents={hidden ? 'none' : 'auto'}
+          style={[
+            styles.target,
+            { left: knob.x - TARGET_SIZE / 2, top: knob.y - TARGET_SIZE / 2 },
+          ]}
+          testID={HANDLE_TEST_IDS[side]}
+        >
+          <View style={knobStyle} testID={`${HANDLE_TEST_IDS[side]}-knob`} />
+        </View>
+      </GestureDetector>
+    </View>
+  );
+};
+
+/**
+ * Draws a handle at each end of a selection, in the overlay of the
+ * `MathProvider` around the editor, and lets the user drag either end. Without
+ * a `MathProvider`, it draws nothing.
+ */
+export const SelectionHandles = (props: Props): React.ReactElement | null => {
+  const latest = React.useRef(props);
+  latest.current = props;
+  const [dragging, setDragging] = React.useState<Side | null>(null);
+  const startGesture = useHandleDrag('start', latest, setDragging);
+  const endGesture = useHandleDrag('end', latest, setDragging);
+
+  // A handle that's being dragged stays, even if the selection collapses
+  // under it, so that its gesture goes on.
+  const shown = props.shown || dragging !== null;
+  const boxes = useOverlayBoxes(shown, props.view, props.clip);
+  if (!shown || !boxes) {
+    return null;
+  }
+
+  const { scene } = props;
+  const start = scene.selectionStart ?? (dragging ? scene.cursor : null);
+  const end = scene.selectionEnd ?? (dragging ? scene.cursor : null);
+  if (!start || !end) {
+    return null;
+  }
+  const offset = Typesetter.SceneGraph.getSceneOffset(scene);
+  const toOverlay = (box: Typesetter.SceneGraph.CursorBox): OverlayRect => ({
+    x: boxes.view.x + offset.x + box.x,
+    y: boxes.view.y + offset.y + box.y,
+    width: box.width,
+    height: box.height,
+  });
+  // A handle whose end is scrolled out of the editor is hidden, but kept
+  // while it's dragged.
+  const outside = (edge: OverlayRect): boolean => {
+    const x = edge.x + edge.width / 2;
+    return x < boxes.clip.x - 1 || x > boxes.clip.x + boxes.clip.width + 1;
+  };
+  const startEdge = toOverlay(start);
+  const endEdge = toOverlay(end);
+
+  return (
+    <OverlayPortal>
+      <Handle
+        side="start"
+        edge={startEdge}
+        color={props.color}
+        gesture={startGesture}
+        hidden={dragging !== 'start' && outside(startEdge)}
+      />
+      <Handle
+        side="end"
+        edge={endEdge}
+        color={props.color}
+        gesture={endGesture}
+        hidden={dragging !== 'end' && outside(endEdge)}
+      />
+    </OverlayPortal>
+  );
+};
+
+const styles = StyleSheet.create({
+  target: {
+    position: 'absolute',
+    width: TARGET_SIZE,
+    height: TARGET_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hidden: { opacity: 0 },
+});

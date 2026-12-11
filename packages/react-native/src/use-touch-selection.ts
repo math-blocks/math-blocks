@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Platform } from 'react-native';
 import {
+  PointerType,
   usePanGesture,
   useSimultaneousGestures,
   useTapGesture,
@@ -54,6 +55,10 @@ type Options = {
   readonly apply: (action: Editor.Action) => void;
   // Runs a command, for a double tap.
   readonly run: (command: 'selectAll') => void;
+  // Called when a touch, rather than a mouse, has made a selection: a drag
+  // that selected has ended, or a double tap selected all. The editor then
+  // shows handles to change it.
+  readonly onTouchSelect: () => void;
 };
 
 export type TouchSelection = {
@@ -81,6 +86,8 @@ export type TouchSelection = {
  *   that dragging past it selects up to its start or end.
  * - A double tap selects all of the math, as a double click does in the web
  *   editor.
+ * - A selection that a touch made, rather than a mouse, gets handles, through
+ *   `onTouchSelect`.
  *
  * A touch only places the cursor when it ends as a tap, or when a long press
  * or a drag starts, rather than as soon as it starts, so that a swipe doesn't
@@ -93,6 +100,7 @@ export const useTouchSelection = ({
   focus,
   apply,
   run,
+  onTouchSelect,
 }: Options): TouchSelection => {
   const [selecting, setSelecting] = React.useState(false);
   // Whether the drag gesture is selecting, for its end to stop selecting
@@ -105,6 +113,8 @@ export const useTouchSelection = ({
   const activeAtBegin = React.useRef(false);
   // Where the drag began.
   const dragStart = React.useRef<Point | null>(null);
+  // Whether the drag is a mouse's, which gets no handles.
+  const dragByMouse = React.useRef(false);
   const activeRef = React.useRef(active);
   activeRef.current = active;
   // When the last double tap selected all. The double tap and the second of
@@ -115,8 +125,8 @@ export const useTouchSelection = ({
   // The callbacks are recreated on every render, so they read the latest
   // props through this ref rather than the ones from when the gesture was
   // made.
-  const latest = React.useRef({ getScene, focus, apply, run });
-  latest.current = { getScene, focus, apply, run };
+  const latest = React.useRef({ getScene, focus, apply, run, onTouchSelect });
+  latest.current = { getScene, focus, apply, run, onTouchSelect };
 
   // Hit-tests a point in the drawing and moves the cursor there, or extends
   // the selection to it.
@@ -143,6 +153,9 @@ export const useTouchSelection = ({
       selectingRef.current = false;
       latest.current.apply({ type: 'StopSelecting' });
       setSelecting(false);
+      if (!dragByMouse.current) {
+        latest.current.onTouchSelect();
+      }
     }
   };
 
@@ -171,10 +184,13 @@ export const useTouchSelection = ({
     numberOfTaps: 2,
     maxDelay: DOUBLE_TAP_MS,
     maxDistance: DOUBLE_TAP_SLOP,
-    onActivate: () => {
+    onActivate: (e) => {
       lastDoubleTap.current = Date.now();
       latest.current.focus();
       latest.current.run('selectAll');
+      if (e.pointerType !== PointerType.MOUSE) {
+        latest.current.onTouchSelect();
+      }
     },
   });
 
@@ -189,6 +205,7 @@ export const useTouchSelection = ({
     onBegin: (e) => {
       activeAtBegin.current = activeRef.current;
       dragStart.current = { x: e.x, y: e.y };
+      dragByMouse.current = e.pointerType === PointerType.MOUSE;
     },
     onActivate: (e) => {
       // On the web, only a focused editor selects with a drag. Otherwise the

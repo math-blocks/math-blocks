@@ -1,0 +1,327 @@
+// The handles at the ends of a selection made by touch, on iOS and Android.
+// These run in Jest with React Native's preset; see
+// math-editor.native.test.tsx. Platform.OS is 'ios', so the handles are bars
+// with dots.
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  jest,
+  test,
+} from '@jest/globals';
+import * as React from 'react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native/pure';
+import { StyleSheet, View } from 'react-native';
+import { PointerType } from 'react-native-gesture-handler';
+import { createGestureController } from 'react-native-gesture-handler/jest-utils';
+import type { GestureController } from 'react-native-gesture-handler/jest-utils';
+
+import type { FontData } from '@math-blocks/opentype';
+import * as Tex from '@math-blocks/tex';
+
+import { MathEditor } from '../math-editor';
+import type { MathEditorHandle } from '../math-editor';
+import { MathProvider } from '../math-provider';
+import { HANDLE_TEST_IDS } from '../selection-handles';
+import { GESTURE_TEST_IDS } from '../use-touch-selection';
+import { FontProvider } from './font-provider';
+import { loadStix } from './fonts';
+
+let stix: FontData;
+beforeAll(async () => {
+  stix = await loadStix();
+});
+
+// Where each view, by testID, is in the window: x, y, width and height. Jest
+// lays nothing out, and React Native's preset mocks View as a class whose
+// measureInWindow does nothing. Views not listed are at the top-left and
+// 390 wide, a phone's width.
+let boxes: Record<string, readonly [number, number, number, number]> = {};
+beforeEach(() => {
+  boxes = {};
+  const MockView = View as unknown as {
+    prototype: {
+      measureInWindow: (
+        callback: (x: number, y: number, w: number, h: number) => void,
+      ) => void;
+    };
+  };
+  jest
+    .spyOn(MockView.prototype, 'measureInWindow')
+    .mockImplementation(function (
+      this: { props: { testID?: string } },
+      callback,
+    ) {
+      callback(...(boxes[this.props.testID ?? ''] ?? [0, 0, 390, 100]));
+    });
+});
+afterEach(async () => {
+  await cleanup();
+  jest.restoreAllMocks();
+});
+
+type Point = { readonly x: number; readonly y: number };
+
+// Far left and far right of the math, in the math's view. Touches past the
+// math are clamped to it.
+const START = { x: -100, y: 20 };
+const END = { x: 10000, y: 20 };
+
+const hidden = { includeHiddenElements: true };
+
+// Waits for the handles to measure where the editor is, which they do each
+// frame.
+const frame = (): Promise<void> =>
+  act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+const renderEditor = async (
+  options: { provider?: boolean; handleColor?: string } = {},
+): Promise<React.RefObject<MathEditorHandle | null>> => {
+  const { provider = true } = options;
+  const handle = React.createRef<MathEditorHandle>();
+  const editor = (
+    <MathEditor
+      ref={handle}
+      row={Tex.parse('abc')}
+      selectionHandleColor={options.handleColor}
+      testID="editor"
+    />
+  );
+  await render(
+    <FontProvider value={stix}>
+      {provider ? (
+        <MathProvider testID="provider">{editor}</MathProvider>
+      ) : (
+        editor
+      )}
+    </FontProvider>,
+  );
+  await fireEvent(screen.getByTestId('editor-input', hidden), 'focus');
+  return handle;
+};
+
+type Step = readonly [keyof GestureController, Record<string, unknown>];
+const fire = async (
+  testID: string,
+  steps: readonly Step[],
+  controller: GestureController = createGestureController(testID),
+): Promise<void> => {
+  for (const [method, event] of steps) {
+    await act(() => {
+      controller[method](event);
+    });
+  }
+  await frame();
+};
+
+const longPressDrag = (
+  from: Point,
+  to: Point,
+  pointerType = PointerType.TOUCH,
+): Promise<void> =>
+  fire(GESTURE_TEST_IDS.drag, [
+    ['begin', { ...from, pointerType }],
+    ['activate', { ...from, pointerType }],
+    ['update', { ...to, pointerType }],
+    ['end', { ...to, pointerType }],
+  ]);
+
+const doubleTap = (pointerType = PointerType.TOUCH): Promise<void> =>
+  fire(GESTURE_TEST_IDS.doubleTap, [
+    ['begin', { ...START, pointerType }],
+    ['activate', { ...START, pointerType }],
+    ['end', { ...START, pointerType }],
+  ]);
+
+// Drags a handle by `dx` and `dy`, through each of `moves`, as the window
+// measures the touch.
+const dragHandle = (
+  side: keyof typeof HANDLE_TEST_IDS,
+  moves: readonly Point[],
+): Promise<void> =>
+  fire(HANDLE_TEST_IDS[side], [
+    ['begin', { absoluteX: 200, absoluteY: 200 }],
+    ['activate', { absoluteX: 200, absoluteY: 200 }],
+    ...moves.map(({ x, y }): Step => [
+      'update',
+      { absoluteX: 200 + x, absoluteY: 200 + y },
+    ]),
+    ['end', { absoluteX: 200, absoluteY: 200 }],
+  ]);
+
+const queryHandle = (
+  side: keyof typeof HANDLE_TEST_IDS,
+): ReturnType<typeof screen.queryByTestId> =>
+  screen.queryByTestId(HANDLE_TEST_IDS[side], hidden);
+
+const handlesShown = (): boolean =>
+  queryHandle('start') !== null && queryHandle('end') !== null;
+
+const selection = (
+  handle: React.RefObject<MathEditorHandle | null>,
+): [number, number] => {
+  const { anchor, focus } = handle.current!.getState().selection;
+  return [anchor.offset, focus.offset];
+};
+
+const mathWidth = (): number =>
+  (
+    StyleSheet.flatten(screen.getByTestId('editor-math').props.style) as {
+      readonly width: number;
+    }
+  ).width;
+
+describe('selection handles', () => {
+  test('show after a long press and a drag select', async () => {
+    const handle = await renderEditor();
+    expect(handlesShown()).toBe(false);
+    await longPressDrag(START, END);
+    expect(selection(handle)).toEqual([0, 3]);
+    expect(handlesShown()).toBe(true);
+  });
+
+  test('show after a double tap selects all', async () => {
+    await renderEditor();
+    await doubleTap();
+    expect(handlesShown()).toBe(true);
+  });
+
+  test("don't show for a selection a mouse made", async () => {
+    await renderEditor();
+    await longPressDrag(START, END, PointerType.MOUSE);
+    expect(handlesShown()).toBe(false);
+    await doubleTap(PointerType.MOUSE);
+    expect(handlesShown()).toBe(false);
+  });
+
+  test('sit at the ends of the selection', async () => {
+    await renderEditor();
+    await doubleTap();
+    const left = (side: keyof typeof HANDLE_TEST_IDS): number =>
+      (StyleSheet.flatten(queryHandle(side)!.props.style) as { left: number })
+        .left;
+    // The touch targets are 44 wide, centred on the ends: the end handle is
+    // as far right of the start's as the math is wide, give or take the
+    // room the drawing leaves for a cursor.
+    expect(left('start')).toBeGreaterThan(-23);
+    expect(left('start')).toBeLessThan(-20);
+    expect(left('end') - left('start')).toBeGreaterThan(mathWidth() - 4);
+    expect(left('end') - left('start')).toBeLessThan(mathWidth());
+  });
+
+  test('take their color from selectionHandleColor', async () => {
+    await renderEditor({ handleColor: '#ff8800' });
+    await doubleTap();
+    const knob = screen.getByTestId(`${HANDLE_TEST_IDS.start}-knob`, hidden);
+    expect(StyleSheet.flatten(knob.props.style)).toMatchObject({
+      backgroundColor: '#ff8800',
+    });
+  });
+
+  test('hide when the user types', async () => {
+    const handle = await renderEditor();
+    await doubleTap();
+    await act(() => {
+      handle.current!.insert('x');
+    });
+    await frame();
+    expect(handlesShown()).toBe(false);
+  });
+
+  test('hide when the editor loses the focus', async () => {
+    await renderEditor();
+    await doubleTap();
+    await fireEvent(screen.getByTestId('editor-input', hidden), 'blur');
+    await frame();
+    expect(handlesShown()).toBe(false);
+  });
+
+  test("don't show without a MathProvider", async () => {
+    await renderEditor({ provider: false });
+    await doubleTap();
+    expect(handlesShown()).toBe(false);
+  });
+
+  test("grabbing a handle off centre doesn't move its end", async () => {
+    const handle = await renderEditor();
+    await doubleTap();
+    // The touch went down 200 from the window's corner, nowhere near the
+    // end, and hasn't moved.
+    await dragHandle('end', [{ x: 0, y: 0 }]);
+    expect(selection(handle)).toEqual([0, 3]);
+    expect(handlesShown()).toBe(true);
+  });
+
+  test('dragging the end handle moves the end and keeps the start', async () => {
+    const handle = await renderEditor();
+    await doubleTap();
+    // Back past the start collapses the selection, and the handles stay
+    // while the drag goes on.
+    const controller = createGestureController(HANDLE_TEST_IDS.end);
+    await fire(
+      HANDLE_TEST_IDS.end,
+      [
+        ['begin', { absoluteX: 0, absoluteY: 0 }],
+        ['activate', { absoluteX: 0, absoluteY: 0 }],
+        ['update', { absoluteX: -10000, absoluteY: 0 }],
+      ],
+      controller,
+    );
+    expect(selection(handle)).toEqual([0, 0]);
+    expect(handlesShown()).toBe(true);
+    await fire(
+      HANDLE_TEST_IDS.end,
+      [
+        ['update', { absoluteX: 10000, absoluteY: 0 }],
+        ['end', { absoluteX: 10000, absoluteY: 0 }],
+      ],
+      controller,
+    );
+    expect(selection(handle)).toEqual([0, 3]);
+    expect(handlesShown()).toBe(true);
+  });
+
+  test('a drag that ends with the selection collapsed hides them', async () => {
+    await renderEditor();
+    await doubleTap();
+    await dragHandle('end', [{ x: -10000, y: 0 }]);
+    expect(handlesShown()).toBe(false);
+  });
+
+  test('dragging one end past the other flips the selection', async () => {
+    const handle = await renderEditor();
+    // From the end to the middle of the math, which selects "c", or "bc".
+    await longPressDrag(END, { x: mathWidth() / 2, y: 20 });
+    const [, middle] = selection(handle);
+    expect([1, 2]).toContain(middle);
+    // The start handle, past the end: the end stays, as the anchor, and the
+    // start goes to the end of the math.
+    await dragHandle('start', [{ x: 10000, y: 0 }]);
+    expect(selection(handle)).toEqual([3, 3]);
+    // The end handle, past the start.
+    await longPressDrag(END, { x: mathWidth() / 2, y: 20 });
+    await dragHandle('end', [{ x: -10000, y: 0 }]);
+    expect(selection(handle)).toEqual([middle, 0]);
+  });
+
+  test('a handle scrolled out of the editor is hidden', async () => {
+    await renderEditor();
+    // The editor shows only the first 20 points of the math.
+    boxes = { editor: [0, 0, 20, 100] };
+    await doubleTap();
+    // The view around the handle's bar and touch target.
+    const style = (side: keyof typeof HANDLE_TEST_IDS): unknown =>
+      StyleSheet.flatten(queryHandle(side)!.parent!.parent!.props.style);
+    expect(style('start')).not.toMatchObject({ opacity: 0 });
+    expect(style('end')).toMatchObject({ opacity: 0 });
+    expect(queryHandle('end')!.props.pointerEvents).toBe('none');
+  });
+});
