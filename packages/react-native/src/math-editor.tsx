@@ -501,7 +501,10 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
         >
           <View
             ref={canvasViewRef}
-            style={size}
+            // At least as wide as the editor, so that a tap right of the
+            // math reaches the touch handlers, which put the cursor at the
+            // math's end, as a click there does on the web.
+            style={[size, { minWidth: viewportWidth ?? 0 }]}
             {...(props.disabled ? undefined : touchHandlers)}
             testID={props.testID ? `${props.testID}-math` : undefined}
           >
