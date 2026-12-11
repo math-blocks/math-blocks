@@ -326,7 +326,9 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
 
     // The math scrolls sideways in a ScrollView when it's wider than the
     // editor. scrollX and viewportWidth follow the ScrollView, which has no
-    // way to read them back.
+    // way to read them back. viewportWidth is the ScrollView's own width:
+    // the part of the editor the math is seen through, not the screen's
+    // width or the math's.
     const scrollRef = React.useRef<ScrollViewInstance>(null);
     const scrollX = React.useRef(0);
     const [viewportWidth, setViewportWidth] = React.useState<number | null>(
@@ -471,9 +473,11 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
         >
           <View
             ref={canvasViewRef}
-            // At least as wide as the editor, so that a tap right of the
-            // math reaches the touch handlers, which put the cursor at the
-            // math's end, as a click there does on the web.
+            // As wide as the math, and at least as wide as the ScrollView.
+            // Short math then still fills the editor, so a tap in the empty
+            // space right of it reaches the touch handlers, which put the
+            // cursor at the math's end, as a click there does on the web.
+            // Long math makes this wider than the ScrollView, which scrolls.
             style={[size, { minWidth: viewportWidth ?? 0 }]}
             {...touchHandlers}
             testID={props.testID ? `${props.testID}-math` : undefined}
