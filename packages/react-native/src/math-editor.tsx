@@ -256,36 +256,38 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     );
     React.useImperativeHandle(ref, () => handle, [handle]);
 
-    // The keypad of a MathProvider around the editor, which shows in
-    // place of the soft keyboard unless the app chose a keyboard with
+    // The MathProvider around the editor, whose keypad shows in place of
+    // the soft keyboard unless the app chose a keyboard with
     // showSoftInputOnFocus. A read-only or disabled editor can't be typed
     // in, so it leaves the keypad out too.
-    const keypad = React.useContext(MathProviderContext);
+    const mathProvider = React.useContext(MathProviderContext);
     const scroller = React.useContext(ScrollerContext);
     const withKeypad =
-      keypad !== null &&
+      mathProvider !== null &&
       props.showSoftInputOnFocus === undefined &&
       !props.readonly &&
       !props.disabled;
     const showSoftInputOnFocus = withKeypad
       ? false
       : props.showSoftInputOnFocus;
-    const keypadRef = React.useRef(withKeypad ? keypad : null);
-    keypadRef.current = withKeypad ? keypad : null;
-    // The keypad told about the focus, and the handle it was told about, to
+    const mathProviderRef = React.useRef(withKeypad ? mathProvider : null);
+    mathProviderRef.current = withKeypad ? mathProvider : null;
+    // The provider told about the focus, and the handle it was told about, to
     // tell it about the blur too, even if the editor has since been made
     // read-only or disabled, or is unmounted.
-    const focusedKeypad = React.useRef<{
-      readonly keypad: MathProviderContextValue;
+    const focusedProvider = React.useRef<{
+      readonly mathProvider: MathProviderContextValue;
       readonly handle: MathEditorHandle;
     } | null>(null);
-    const releaseKeypad = React.useCallback((): void => {
-      focusedKeypad.current?.keypad.blur(focusedKeypad.current.handle);
-      focusedKeypad.current = null;
+    const releaseProvider = React.useCallback((): void => {
+      focusedProvider.current?.mathProvider.blur(
+        focusedProvider.current.handle,
+      );
+      focusedProvider.current = null;
     }, []);
     // An editor that's unmounted while it has the focus may get no blur
     // event, which would leave the keypad up, typing into nothing.
-    React.useEffect(() => releaseKeypad, [releaseKeypad]);
+    React.useEffect(() => releaseProvider, [releaseProvider]);
 
     // Whether the input has the focus, for handleBlur to call onBlur once
     // per focus.
@@ -296,15 +298,15 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       }
       activeRef.current = false;
       setActive(false);
-      releaseKeypad();
+      releaseProvider();
       propsRef.current.onBlur?.();
-    }, [releaseKeypad]);
+    }, [releaseProvider]);
     const handleFocus = (): void => {
       activeRef.current = true;
       setActive(true);
-      const keypad = keypadRef.current;
-      focusedKeypad.current = keypad && { keypad, handle };
-      keypad?.focus({ handle, view: rootRef, scroller });
+      const mathProvider = mathProviderRef.current;
+      focusedProvider.current = mathProvider && { mathProvider, handle };
+      mathProvider?.focus({ handle, view: rootRef, scroller });
       propsRef.current.onFocus?.();
     };
 
