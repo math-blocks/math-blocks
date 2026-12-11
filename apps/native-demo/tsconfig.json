@@ -19,9 +19,6 @@
       "@math-blocks/*": [
         "../../packages/*/src"
       ],
-      "@math-blocks/fonts/native/*": [
-        "../../packages/fonts/native/*"
-      ],
       "@math-blocks/react-native/expo": [
         "../../packages/react-native/src/expo.ts"
       ],
