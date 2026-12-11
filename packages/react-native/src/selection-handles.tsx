@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
+import type { LayoutRectangle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import type { PanGesture } from 'react-native-gesture-handler';
 
@@ -7,7 +8,7 @@ import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import { MathProviderContext } from './math-provider-context';
-import type { OverlayRect, ViewRef } from './math-provider-context';
+import type { ViewRef } from './math-provider-context';
 import { OverlayPortal } from './overlay-portal';
 
 /**
@@ -58,10 +59,10 @@ type Props = {
   readonly onChange: (selection: Editor.Selection) => void;
 };
 
-const sameRect = (a: OverlayRect, b: OverlayRect): boolean =>
+const sameRect = (a: LayoutRectangle, b: LayoutRectangle): boolean =>
   a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 
-type Boxes = { readonly view: OverlayRect; readonly clip: OverlayRect };
+type Boxes = { readonly view: LayoutRectangle; readonly clip: LayoutRectangle };
 
 // Where `view` and `clip` are in the overlay, measured each frame while
 // `shown`, since the editor can move without telling anything: a scroll view
@@ -197,7 +198,7 @@ const useHandleDrag = (
 type HandleProps = {
   readonly side: Side;
   // The end's caret-wide box, in the overlay.
-  readonly edge: OverlayRect;
+  readonly edge: LayoutRectangle;
   readonly color: string;
   readonly gesture: PanGesture;
   readonly hidden: boolean;
@@ -312,7 +313,9 @@ export const SelectionHandles = (props: Props): React.ReactElement | null => {
     return null;
   }
   const offset = Typesetter.SceneGraph.getSceneOffset(scene);
-  const toOverlay = (box: Typesetter.SceneGraph.CursorBox): OverlayRect => ({
+  const toOverlay = (
+    box: Typesetter.SceneGraph.CursorBox,
+  ): LayoutRectangle => ({
     x: boxes.view.x + offset.x + box.x,
     y: boxes.view.y + offset.y + box.y,
     width: box.width,
@@ -320,7 +323,7 @@ export const SelectionHandles = (props: Props): React.ReactElement | null => {
   });
   // A handle whose end is scrolled out of the editor is hidden, but kept
   // while it's dragged.
-  const outside = (edge: OverlayRect): boolean => {
+  const outside = (edge: LayoutRectangle): boolean => {
     const x = edge.x + edge.width / 2;
     return x < boxes.clip.x - 1 || x > boxes.clip.x + boxes.clip.width + 1;
   };
