@@ -88,3 +88,29 @@ test('a mouse drag on a focused MathEditor selects', async ({ page }) => {
 
   expect(errors).toEqual([]);
 });
+
+// After a tap, a touch screen's browser sends the mouse events the tap stands
+// for, which jsdom doesn't. By then the keypad has come up and scrolled the
+// page, so they'd land elsewhere and take the focus back off the editor.
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('a tap focuses a MathEditor, and it takes typed keys', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 400, height: 760 });
+    const errors = collectErrors(page);
+    await page.goto('/#editor');
+
+    const math = page.getByTestId('editor-math');
+    await expect(math.locator('canvas')).toBeVisible({ timeout: 30_000 });
+    const box = (await math.boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width - 5, box.y + box.height / 2);
+
+    await expect(page.getByTestId('editor-input')).toBeFocused();
+    await page.keyboard.type('9');
+    await expect(page.getByTestId('editor-tex')).toHaveText(/9$/);
+
+    expect(errors).toEqual([]);
+  });
+});
