@@ -58,6 +58,8 @@ const typeset = (
 const drawCase = async (
   scene: Typesetter.SceneGraph.Scene,
   fingerX: number,
+  // How far down the screen the editor is.
+  editorTop = 390,
 ): Promise<SkImage> => {
   const offset = Typesetter.SceneGraph.getSceneOffset(scene);
   const drawing = Typesetter.SceneGraph.getSceneSize(scene);
@@ -65,8 +67,13 @@ const drawCase = async (
   const layout = layOutLoupe({
     layer: { width: 390, height: 800 },
     insets: { top: 0, left: 0, right: 0 },
-    view: { x: 20, y: 400, width: drawing.width, height: drawing.height },
-    clip: { x: 10, y: 390, width: 370, height: drawing.height + 20 },
+    view: {
+      x: 20,
+      y: editorTop + 10,
+      width: drawing.width,
+      height: drawing.height,
+    },
+    clip: { x: 10, y: editorTop, width: 370, height: drawing.height + 20 },
     drawing,
     caret: {
       x: offset.x + caret.x,
@@ -111,5 +118,11 @@ describe('drawLoupe', () => {
     const scene = typeset('x^2+\\frac{1}{2}', 32, 0);
     const image = await drawCase(scene, 0);
     expectToMatchImageSnapshot(headless, image, 'loupe-left-edge');
+  });
+
+  test('with no room above the editor, goes beside the finger', async () => {
+    const scene = typeset('x^2+\\frac{1}{2}', 32, 2);
+    const image = await drawCase(scene, scene.cursor!.x, 10);
+    expectToMatchImageSnapshot(headless, image, 'loupe-beside-finger');
   });
 });
