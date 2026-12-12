@@ -123,6 +123,10 @@ describe('getSceneBaseline', () => {
         ),
         x,
       ],
+      // The matrix is centred on the math axis, 16.51px above the baseline
+      // (STIX's AxisHeight, 0.258em at 64px). It reaches 248.01px above the
+      // baseline and 214.99px below it, so the baseline is 248.013px down
+      // from the top: 16.51px below the middle of the 463px drawing.
       248.013,
       463,
     ],
