@@ -1,12 +1,18 @@
-// Tests for drawScene. The text snapshots show the Skia elements it returns,
-// which is what decides what's drawn, in a short text form. The other tests
+// Tests for drawScene and recordScene. The text snapshots show the canvas
+// calls that a scene is drawn with, which is what decides what's drawn, in a
+// short text form. The other tests
 // draw scenes with Skia's headless mode, which draws with CanvasKit (Skia
 // compiled to WebAssembly) in Node: some check pixels, and PNG snapshots in
 // __image_snapshots__ show each feature as it's drawn. See
 // https://shopify.github.io/react-native-skia/docs/getting-started/headless
 import * as React from 'react';
 import { LoadSkiaWeb } from '@shopify/react-native-skia/lib/module/web';
-import type { SkImage, SkPath } from '@shopify/react-native-skia';
+import type {
+  SkCanvas,
+  SkImage,
+  SkPaint,
+  SkPath,
+} from '@shopify/react-native-skia';
 
 import * as Editor from '@math-blocks/editor';
 import type { FontData } from '@math-blocks/opentype';
@@ -21,6 +27,7 @@ import { expectToMatchImageSnapshot } from './image-snapshot';
 type Headless = typeof import('@shopify/react-native-skia/lib/module/headless');
 
 let drawScene: typeof DrawScene.drawScene;
+let drawSceneOnCanvas: typeof RecordScene.drawSceneOnCanvas;
 let recordScene: typeof RecordScene.recordScene;
 let headless: Headless;
 let stix: FontData;
@@ -30,7 +37,7 @@ beforeAll(async () => {
   // Skia's web build and the headless module read the CanvasKit instance
   // that LoadSkiaWeb sets up, so they're imported after it.
   ({ drawScene } = await import('../draw-scene'));
-  ({ recordScene } = await import('../record-scene'));
+  ({ drawSceneOnCanvas, recordScene } = await import('../record-scene'));
   headless = await import('@shopify/react-native-skia/lib/module/headless');
   stix = await loadStix();
 });
@@ -69,11 +76,28 @@ const round = (value: number): number => Math.round(value * 1000) / 1000;
 const isPath = (value: object): value is SkPath =>
   'getBounds' in value && typeof value.getBounds === 'function';
 
-const isPoint = (value: object): value is { x: number; y: number } =>
-  'x' in value &&
-  'y' in value &&
-  typeof value.x === 'number' &&
-  typeof value.y === 'number';
+const isPaint = (value: object): value is SkPaint =>
+  'getStrokeWidth' in value && typeof value.getStrokeWidth === 'function';
+
+const hex = (channel: number): string =>
+  Math.round(channel * 255)
+    .toString(16)
+    .padStart(2, '0');
+
+// A paint, by its color (with its alpha), and its stroke's width, join and cap if it strokes.
+const formatPaint = (paint: SkPaint): string => {
+  const [r, g, b, a] = paint.getColor();
+  const parts = [`#${[r, g, b, a].map(hex).join('')}`];
+  const width = paint.getStrokeWidth();
+  if (width > 0) {
+    parts.push(
+      `stroke=${round(width)}`,
+      `join=${paint.getStrokeJoin()}`,
+      `cap=${paint.getStrokeCap()}`,
+    );
+  }
+  return `paint(${parts.join(' ')})`;
+};
 
 const formatValue = (value: unknown): string => {
   if (typeof value === 'number') {
@@ -82,58 +106,70 @@ const formatValue = (value: unknown): string => {
   if (typeof value === 'string') {
     return JSON.stringify(value);
   }
-  if (React.isValidElement(value)) {
-    return formatLines(value).join(' ');
-  }
-  if (Array.isArray(value)) {
-    return `[${value.map(formatValue).join(', ')}]`;
-  }
   if (value !== null && typeof value === 'object') {
     // A glyph's outline, which is shown by its bounds in font units.
     if (isPath(value)) {
       const { x, y, width, height } = value.getBounds();
       return `path(${[x, y, width, height].map(round).join(' ')})`;
     }
-    // A point from vec(), which keeps a reference to CanvasKit.
-    if (isPoint(value)) {
-      return `(${round(value.x)}, ${round(value.y)})`;
+    if (isPaint(value)) {
+      return formatPaint(value);
     }
-    return `{${Object.entries(value)
-      .map(([key, v]) => `${key}: ${formatValue(v)}`)
-      .join(', ')}}`;
+    if ('rect' in value && 'rx' in value && 'ry' in value) {
+      return `rrect(${formatValue(value.rect)} r=${formatValue(value.rx)})`;
+    }
+    if ('x' in value && 'y' in value && 'width' in value && 'height' in value) {
+      const { x, y, width, height } = value as Record<string, number>;
+      return `rect(${[x, y, width, height].map(round).join(' ')})`;
+    }
   }
   return String(value);
 };
 
-// One line per element, with its children indented below it.
-const formatLines = (element: React.ReactNode, indent = ''): string[] => {
-  if (!React.isValidElement(element)) {
-    return [];
-  }
-  const { type } = element;
-  const name =
-    typeof type === 'string' ? type : (type as { name: string }).name;
-  const { children, ...props } = element.props as Record<string, unknown> & {
-    children?: React.ReactNode;
-  };
-  const attributes = Object.entries(props)
-    .filter(([, value]) => value !== undefined)
-    .map(([key, value]) => `${key}=${formatValue(value)}`);
-  return [
-    `${indent}${[name, ...attributes].join(' ')}`,
-    ...React.Children.toArray(children).flatMap((child) =>
-      formatLines(child, `${indent}  `),
-    ),
-  ];
+// The calls a scene is drawn with, one per line, indented between each save
+// and its restore.
+const formatCalls = (
+  scene: Typesetter.SceneGraph.Scene,
+  options?: DrawScene.DrawSceneOptions,
+): string[] => {
+  const lines: string[] = [];
+  let indent = '';
+  const canvas = new Proxy(
+    {},
+    {
+      get:
+        (_, name: string) =>
+        (...args: unknown[]): void => {
+          if (name === 'restore') {
+            indent = indent.slice(2);
+          }
+          lines.push(`${indent}${[name, ...args.map(formatValue)].join(' ')}`);
+          if (name === 'save' || name === 'saveLayer') {
+            indent += '  ';
+          }
+        },
+    },
+  ) as SkCanvas;
+  drawSceneOnCanvas(canvas, scene, options);
+  return lines;
 };
 
-const formatTree = (element: React.ReactElement): string =>
-  `\n${formatLines(element).join('\n')}\n`;
+// How a paint of `color` shows in formatCalls's lines, up to its stroke.
+const colorText = async (color: string): Promise<string> => {
+  const { Skia } = await import('@shopify/react-native-skia');
+  const [r, g, b, a] = Skia.Color(color);
+  return `paint(#${[r, g, b, a].map(hex).join('')}`;
+};
+
+const formatTree = (
+  scene: Typesetter.SceneGraph.Scene,
+  options?: DrawScene.DrawSceneOptions,
+): string => `\n${formatCalls(scene, options).join('\n')}\n`;
 
 describe('drawScene', () => {
   test('glyphs, a fraction rule and a radical', () => {
     const scene = typeset(Tex.parse('\\frac{a+b}{\\sqrt{c}}'));
-    expect(formatTree(drawScene(scene))).toMatchSnapshot();
+    expect(formatTree(scene)).toMatchSnapshot();
   });
 
   test('a pending glyph is in a half-opacity layer', () => {
@@ -147,7 +183,7 @@ describe('drawScene', () => {
       ]),
       { renderMode: Typesetter.RenderMode.Dynamic },
     );
-    expect(formatTree(drawScene(scene))).toMatchSnapshot();
+    expect(formatTree(scene)).toMatchSnapshot();
   });
 
   test('a pending delimiter built from parts is dimmed as a whole', () => {
@@ -169,17 +205,21 @@ describe('drawScene', () => {
         ),
       ]),
     );
-    const lines = formatLines(drawScene(scene));
+    const lines = formatCalls(scene);
     // Only the pending parenthesis's group is dimmed: parts that overlap,
     // dimmed one by one, would look darker where they overlap.
-    const dimmed = lines.filter((line) => line.includes('layer='));
+    const dimmed = lines.filter((line) => line.includes('saveLayer'));
     expect(dimmed).toHaveLength(1);
     const index = lines.indexOf(dimmed[0]);
     const indent = (line: string): number => line.search(/\S/);
+    const end = lines.findIndex(
+      (line, i) => i > index && indent(line) <= indent(dimmed[0]),
+    );
     const parts = lines
-      .slice(index + 1)
-      .filter((line) => indent(line) === indent(dimmed[0]) + 2);
-    expect(dimmed[0]).toMatch(/^ *Group transform=\[\{translateX: [\d.]+\}/);
+      .slice(index + 1, end)
+      .filter((line) => line.trim().startsWith('drawPath'));
+    // The group is moved to where it goes in the layer, and its parts drawn.
+    expect(lines[index + 1]).toMatch(/^ *translate [\d.]+ /);
     expect(parts.length).toBeGreaterThan(1);
   });
 
@@ -187,7 +227,7 @@ describe('drawScene', () => {
     const scene = typeset(row([char('θ'), char('+'), char('π', true)]), {
       fontData: await loadStixBaseOnly(),
     });
-    expect(formatTree(drawScene(scene))).toMatchSnapshot();
+    expect(formatTree(scene)).toMatchSnapshot();
   });
 
   test('glyph strokes', async () => {
@@ -195,7 +235,7 @@ describe('drawScene', () => {
       fontData: await loadLatinModern(),
       glyphStrokeWidth: 0.015,
     });
-    expect(formatTree(drawScene(scene))).toMatchSnapshot();
+    expect(formatTree(scene)).toMatchSnapshot();
   });
 
   test('an interpolated glyph', () => {
@@ -223,14 +263,14 @@ describe('drawScene', () => {
         style: {},
       },
     };
-    const element = drawScene({
+    const text = formatTree({
       ...scene,
       content: {
         ...scene.content,
         children: [...scene.content.children, interpolated],
       },
     });
-    expect(formatTree(element)).toMatchSnapshot();
+    expect(text).toMatchSnapshot();
   });
 
   describe('empty row placeholders', () => {
@@ -249,28 +289,25 @@ describe('drawScene', () => {
       });
 
     test('solid', () => {
-      expect(
-        formatTree(drawScene(scene(), { placeholders: 'solid' })),
-      ).toMatchSnapshot();
+      expect(formatTree(scene(), { placeholders: 'solid' })).toMatchSnapshot();
     });
 
     test('dashed', () => {
-      expect(
-        formatTree(drawScene(scene(), { placeholders: 'dashed' })),
-      ).toMatchSnapshot();
+      expect(formatTree(scene(), { placeholders: 'dashed' })).toMatchSnapshot();
     });
 
-    test('with colors of their own', () => {
-      const element = drawScene(scene(), {
+    test('with colors of their own', async () => {
+      const text = formatTree(scene(), {
         placeholders: 'dashed',
         placeholderColors: { borderColor: 'gray', activeBorderColor: 'red' },
       });
-      const text = formatTree(element);
-      expect(text).toContain('color="gray"');
-      expect(text).toContain('color="red"');
+      expect(text).toContain(await colorText('gray'));
+      expect(text).toContain(await colorText('red'));
       // The colors it leaves out are the defaults.
       expect(text).toContain(
-        `color="${Typesetter.SceneGraph.PLACEHOLDER_COLORS.light.activeBackground}"`,
+        await colorText(
+          Typesetter.SceneGraph.PLACEHOLDER_COLORS.light.activeBackground,
+        ),
       );
     });
   });
@@ -283,28 +320,25 @@ describe('drawScene', () => {
       },
       selectionColor: '#b4d5fe',
     });
-    expect(formatTree(drawScene(scene))).toMatchSnapshot();
+    expect(formatTree(scene)).toMatchSnapshot();
   });
 
   test('hitboxes', () => {
     const scene = typeset(Tex.parse('x^2'));
-    expect(
-      formatTree(drawScene(scene, { showHitboxes: true })),
-    ).toMatchSnapshot();
+    expect(formatTree(scene, { showHitboxes: true })).toMatchSnapshot();
   });
 
-  test('a color and a highlight', () => {
+  test('a color and a highlight', async () => {
     const scene = typeset(Tex.parse('\\frac{1}{2}'));
-    const text = formatTree(
-      drawScene(scene, { color: 'teal', highlight: 'yellow' }),
-    );
+    const lines = formatCalls(scene, { color: 'teal', highlight: 'yellow' });
     const { width, height } = Typesetter.SceneGraph.getSceneSize(scene);
     // The highlight covers the whole drawing, behind the math.
-    expect(text.split('\n')[2]).toEqual(
-      `  Rect x=0 y=0 width=${round(width)} height=${round(height)} color="yellow"`,
+    expect(lines[0]).toEqual(
+      `drawRect rect(0 0 ${round(width)} ${round(height)}) ${await colorText('yellow')})`,
     );
-    expect(text).toContain('color="teal"');
-    expect(text).not.toContain('color="black"');
+    const text = lines.join('\n');
+    expect(text).toContain(await colorText('teal'));
+    expect(text).not.toContain(await colorText('black'));
   });
 });
 
@@ -495,26 +529,7 @@ describe('PNG snapshots', () => {
     }),
   };
 
-  // recordScene draws the same as drawScene, so each PNG is checked against
-  // both.
-  const drawings = {
-    drawScene: (
-      scene: Typesetter.SceneGraph.Scene,
-      options?: DrawScene.DrawSceneOptions,
-    ): React.ReactElement => drawScene(scene, options),
-    recordScene: (
-      scene: Typesetter.SceneGraph.Scene,
-      options?: DrawScene.DrawSceneOptions,
-    ): React.ReactElement => (
-      <headless.Picture picture={recordScene(scene, options)} />
-    ),
-  };
-
-  test.each(
-    Object.keys(cases).flatMap((name) =>
-      (['drawScene', 'recordScene'] as const).map((by) => [name, by] as const),
-    ),
-  )('%s, drawn by %s', async (name, by) => {
+  test.each(Object.keys(cases))('%s', async (name) => {
     const { scene, options } = await cases[name]();
     const { width, height } = Typesetter.SceneGraph.getSceneSize(scene);
     const surface = headless.makeOffscreenSurface(
@@ -527,7 +542,7 @@ describe('PNG snapshots', () => {
       surface,
       <headless.Group>
         <headless.Fill color="white" />
-        {drawings[by](scene, options)}
+        {drawScene(scene, options)}
       </headless.Group>,
     );
     expectToMatchImageSnapshot(headless, image, name);

@@ -38,8 +38,8 @@ import type {
 import * as TeX from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
+import { useRecordedScene } from './draw-scene';
 import type { DrawSceneOptions, EmptyRowPlaceholders } from './draw-scene';
-import { useRecordedScene } from './record-scene';
 import { useEdgeAutoScroll } from './edge-auto-scroll';
 import type { Drag } from './edge-auto-scroll';
 import { Loupe, makeFingerStore } from './loupe';

@@ -1,8 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
-// How the editor's pictures are disposed of. What recordScene draws is
-// checked against drawScene in draw-scene.test.tsx.
+// How the pictures of scenes are disposed of. What they draw is checked in
+// draw-scene.test.tsx.
 import { act, renderHook } from '@testing-library/react';
 import { LoadSkiaWeb } from '@shopify/react-native-skia/lib/module/web';
 import type { SkPicture } from '@shopify/react-native-skia';
@@ -12,16 +12,16 @@ import * as Tex from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import type { DrawSceneOptions } from '../draw-scene';
-import type * as RecordScene from '../record-scene';
+import type * as DrawScene from '../draw-scene';
 import { loadStix } from './fonts';
 
-let useRecordedScene: typeof RecordScene.useRecordedScene;
+let useRecordedScene: typeof DrawScene.useRecordedScene;
 let stix: FontData;
 
 beforeAll(async () => {
   await LoadSkiaWeb();
   // Imported after LoadSkiaWeb, which sets up the CanvasKit it records with.
-  ({ useRecordedScene } = await import('../record-scene'));
+  ({ useRecordedScene } = await import('../draw-scene'));
   stix = await loadStix();
 });
 
