@@ -60,15 +60,19 @@ type Props = {
 };
 
 // A <canvas> with a 2D context, which the picture is drawn into on the CPU.
-// It takes no WebGL context, so a page can have any number of them.
+// It takes no WebGL context, so a page can have any number of them. It's
+// drawn at the screen's density, so that it's as sharp as a Skia Canvas, and
+// in a layout effect, before the browser paints, so that a new picture, such
+// as the editor's after a key press, never shows a frame of the old one.
+//
+// The comments are up here rather than in the function: Jest, whose tests
+// never take this path, counts comment lines in an uncovered function as
+// missed, and Codecov merges that with Vitest's coverage.
 const CpuCanvas = ({ picture, width, height }: Props): React.ReactElement => {
   const ref = React.useRef<HTMLCanvasElement>(null);
-  // Drawn at the screen's density, so that it's as sharp as a Skia Canvas.
   const ratio = PixelRatio.get();
   const pixelWidth = Math.ceil(width * ratio);
   const pixelHeight = Math.ceil(height * ratio);
-  // Before the browser paints, so that a new picture, such as the editor's
-  // after a key press, never shows a frame of the old one.
   React.useLayoutEffect(() => {
     const context = ref.current?.getContext('2d');
     if (!context) {
