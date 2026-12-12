@@ -1,5 +1,18 @@
 # @math-blocks/typesetter
 
+## 0.2.2
+
+### Patch Changes
+
+- bb8e292: In `RenderMode.Dynamic` with `emptyRowPlaceholders` on, every row is now at least as tall and deep as an empty row's placeholder, which reaches a little past the cursor. Filling in an empty row, such as an empty superscript or numerator, no longer makes the math about a pixel shorter.
+- e1cf91c: Export the arithmetic a renderer needs to draw a scene from `SceneGraph`, so the SVG renderer and other renderers, such as a React Native one, draw the same thing: `getSceneOffset`, `getSceneSize` and `CURSOR_WIDTH`, the glyph stroke widths (`getStroke` and `getStrokeInFontUnits`), the box and "?" drawn for a glyph the font couldn't provide (`getPlaceholderGlyphGeometry`), a walk over a scene's distinct glyphs (`forEachGlyph`), and the default colors of the placeholders in empty rows (`PLACEHOLDER_COLORS`).
+- f1dd59b: Record the edges of the selection highlight on the typeset scene as `selectionStart` and `selectionEnd`, caret-wide boxes as tall as the highlight, so that an editor can draw handles at both ends of a selection. They're the edges of what's drawn, so a selection widened to a whole fraction has them at the fraction's sides.
+- 765d2ca: Export the geometry an editor needs to place the cursor from a tap or click and to keep it in view, without the DOM: `hitTestScene` and `clampToScene` take a point in pixels from the top-left of the drawn scene, and `getScrollLeftToShow`, `getCursorMargin` and the `ScrollView` type work out how far to scroll.
+- b8a0703: Make the placeholder in an empty row, such as an empty denominator, as tall as the cursor instead of as tall as a digit, and draw the cursor inside it at full height. The cursor no longer grows when the first character is typed. Empty rows with placeholders are taller than before, so empty fractions, scripts and root indexes are laid out a little differently.
+- Updated dependencies
+  - @math-blocks/editor@0.3.1
+  - @math-blocks/opentype@0.3.1
+
 ## 0.2.1
 
 ### Patch Changes

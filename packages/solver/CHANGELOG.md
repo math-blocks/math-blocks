@@ -1,5 +1,61 @@
 # @math-blocks/solver
 
+## 0.4.0
+
+### Minor Changes
+
+- 17bc735: `solveProblem` can differentiate an equation with the new `Differentiate` problem, which names the variable to differentiate with respect to:
+
+  - A function definition, `f(x) = x^3 - 4x^2 + 5`, gives `f′(x) = 3x^2 - 8x`. `f(x)` has to be a `Function` node, which `Editor.parse` makes when its `functions` option lists `f`. With more than one argument, as in `f(x, y) = x^2 y`, the derivatives are partial: `∂f/∂y = x^2`.
+  - An equation in two variables with one of them alone on a side, such as `y = x^2 - 6x + 1`, gives `dy/dx = 2x - 6`. Differentiating `x = 2y + 3` with respect to `x` first solves it for `y`, then gives `dy/dx = 1/2`.
+  - An equation in three or more variables solved for one of them, such as `z = x^2 y + 3y`, gives a partial derivative: `∂z/∂x = 2xy`.
+
+  `e` is Euler's number only when it's an `E` node (`Editor.parse`'s `constants` option); a variable named `e` is like any other variable. The steps differentiate both sides, split a sum into one derivative per term (the new `StepKind.SumRule`), apply a rule to each term, and simplify.
+
+  `getApplicableProblems` offers it for each variable where it works. A function definition's kind is the new `NodeKind` `'function'`, its variables leave out the function's name, and it isn't offered to be solved.
+
+  `Problem` and `NodeKind` have new members, so a `switch` over them that checks it's exhaustive needs a case for each.
+
+- 7fd2762: Remove the deprecated `message` field from `Step`. Use `step.kind` (a `StepKind`) to tell steps apart, and word any text you show for a step in your app, where it can also be translated.
+- d9caa7a: `simplify` and the `SimplifyExpression` problem simplify square, cube and other roots:
+
+  - A root that comes out exactly is evaluated: `\sqrt{4} → 2`, `\sqrt[3]{-8} → -2`, `\sqrt{\frac{9}{16}} → \frac{3}{4}`, `\sqrt{0.25} → 0.5`, `\sqrt{x^2} → |x|` and `\sqrt{x^4} → x^2` (the new `StepKind.EvaluateRoot`).
+  - A root of a whole number is written in simplest radical form, `\sqrt{75} → 5\sqrt{3}` (`StepKind.SimplifyRadical`), with substeps `\sqrt{25 \cdot 3}` (`FactorRadicand`), `\sqrt{25}\sqrt{3}` (`SplitRoot`) and `5\sqrt{3}` (`EvaluateRoot`).
+  - Roots with the same index are multiplied, `\sqrt{2}\sqrt{8} → \sqrt{2 \cdot 8} → \sqrt{16} → 4` (`StepKind.MultiplyRadicals`).
+  - Like radicals are collected like like terms, `2\sqrt{3} + 5\sqrt{3} → 7\sqrt{3}`.
+
+  A product of products is written as one product with the rational numbers first, so that they can be multiplied: `(2x)(3x) → (2)(3)(x)(x) → 6xx → 6x^2` and `2\sqrt{3} \cdot 5\sqrt{6} → 30\sqrt{2}` (`StepKind.RegroupFactors`). Before, `simplify` returned no step for these.
+
+  Expressions and equations with roots in them no longer throw `cannot parse a number from Root node`.
+
+  `StepKind` and `Step` have new members, so a `switch` over them that checks it's exhaustive needs a case for each.
+
+- 055a65c: `simplify` rewrites subtracting a negative as adding, in a step of the new kind `StepKind.SubtractingNegativeIsAdding`. `x - -3` now simplifies to `x + 3` and `3k - -1` to `3k + 1`, where before there was no solution, and `5k + -2k - -1` simplifies to `3k + 1` instead of `3k - -1`. Expressions that already simplified get the new step first: `2 - -3` goes `2 + 3`, then `5`. A `switch` over every `StepKind` needs a case for the new kind.
+
+### Patch Changes
+
+- 4d40fbf: `simplify` cancels repeated negation, so `--x` becomes `x` and `---9` becomes `-9`, in a new step of kind `StepKind.NegativeOfNegativeIsPositive`. Solving `x=--1` now gives `x=1`.
+- a6ef3c9: Differentiating applies the chain rule to a power of anything with the variable in it, not just to powers of Euler's number, so `(2x + 1)^3` and `(x^2 + 1)^5` can be differentiated. A `ChainRule` step writes `n·u′·u^(n−1)`, with the differentiation of `u` as its substep, and simplifying gives answers like `10x(x^2 + 1)^4`. The exponent still has to be a constant.
+- fbd06b9: Collecting like terms reads every number in a term as part of its coefficient, wherever it's written, so `x · 6 - 2x` simplifies to `4x` instead of `-x`, and `8 · 1/9 · x` has the coefficient `8/9` instead of `8`. A power of a number, such as `7^3` in `x · 7^3`, is left in the term until it's been evaluated.
+- 5bc46cb: Simplifying keeps decimals as decimals when the result ends, e.g. `1.3b+7.8-3.2b` simplifies to `-1.9b+7.8` instead of `-\frac{19b}{10}+7.8`, and `\frac{x}{2.5}` to `0.4x`. The result is still a fraction when an input is a fraction or the decimal would repeat. Solving a linear equation with a decimal coefficient whose reciprocal isn't a whole number divides both sides by it, e.g. `\frac{-1.9x}{-1.9}=\frac{2.2}{-1.9}`, which also fixes `-1.9x=2.2` returning no solution.
+- 6e6a1ad: A "distribute division" step over a negative denominator now has substeps: divide each term, then take the negative out of each term's denominator. They use the new step kinds `DivideEachTerm`, `DividingTwoNegativesIsPositive` and `DividingPositiveByNegativeIsNegative`. The steps themselves, and their results, are the same as before.
+- b290e15: Distributing writes a fraction times a whole number as a fraction, e.g. `2(\frac{1}{3} + x) -> \frac{2}{3} + 2x`, instead of `fraction.js`'s repeating decimal (`0.(6)`), and keeps the sign of a negative coefficient, e.g. `(x - 1)(--1) -> --x - 1`.
+- 61f2e63: Dropping a zero at the start of a sum writes the subtraction after it as a negative, so `0 - 2y` simplifies to a well-formed `-2y`. Before, it left a lone subtraction, and solving `x = 0 - 2y` for `y` gave up after running out of depth.
+
+  Reducing a fraction also moves a negative sign in front when there's nothing to cancel, so `\frac{-1}{x^2}` simplifies to `-\frac{1}{x^2}`, the way reducing `\frac{-4}{6}` already gives `-\frac{2}{3}`.
+
+- 7f84617: Adding the numbers in a sum whose only like terms are numbers, such as `2 - 2 + 7y/3` or `x + 1 + 4`, is an 'evaluate addition' step instead of 'collect like terms'. 'Collect like terms' is now only used when there are like terms with variables to collect, such as `2x + x`.
+- 7233eb5: Simplifying a product splits a negated product into its factors, so `(-2)(-0.5x)` simplifies to `x` instead of stopping at `2(0.5x)`, and a factor with two negatives, such as `--6`, counts as positive. This fixes solving a linear equation whose only variable term has a negative decimal coefficient, such as `-0.5x=2.5` or `2.5=2-0.5x`, which returned no solution.
+- 779a28a: `solveProblem` no longer splits a rational expression in a derivative into a fraction per term, so the quotient rule's answer is one fraction with a simplified numerator: `\frac{x^2}{x-1}` now gives `\frac{x^2-2x}{(x-1)^2}` instead of three fractions over `(x-1)^2`. `simplify` now writes a power of a power with one exponent, as in `(x^2)^3 -> x^{2 \cdot 3} -> x^6`, with the new `StepKind.PowerOfPower`.
+- 5269005: "Simplify multiplication" steps now have substeps: multiplying two negatives is a positive (one for each pair), multiplying a negative by a positive is negative (for a negative left over), and the new `DropMultiplyingByOne` step kind for dropping factors of one. When only one of these applies, the step is that one instead of a "simplify multiplication" step, e.g. `1x -> x` is a "drop multiplying by one" step. The results are the same as before.
+- 8574dbf: Solving a linear relation whose variable is already alone on one side now simplifies the other side, e.g. `x=\frac{12}{2}` solves to `x=6` and `b=(-4)(-1)` to `b=4`. It used to return the relation unchanged with no steps.
+- a0d0d04: `solveQuadratic` and `solveProblem` solve a quadratic equation by taking square roots when it can't be factored and the variable only appears inside a square, e.g. `x^2 = 7` → `x = \pm\sqrt{7}` → `x = \sqrt{7}, x = -\sqrt{7}`, `3x^2 - 12 = 0` → `x^2 = 4` → … and `(x - 1)^2 = 4` → `x - 1 = \pm 2` → `x = 3, x = -1`. This adds three step kinds, `StepKind.IsolateSquare`, `StepKind.TakeSquareRootOfBothSides` and `StepKind.SplitPlusMinus`, and two section kinds, `SectionKind.IsolateSquare` and `SectionKind.TakeSquareRoot`. `x^2 = 0` has the single answer `x = 0`. `x^2 = -4` has no real solutions: the 'solve quadratic' step and the solution have `numberOfSolutions: NumberOfSolutions.None`, and the answer is the equation with the square alone on one side. `solveLinear` treats a root of a number, such as `\sqrt{7}` in `x - 1 = \sqrt{7}`, as a number.
+- ae7c103: Add an `EvaluateExpression` problem to `solveProblem`, with `values` for the expression's variables, e.g. `8a - 1 + 0.5b` with `a = 1/4` and `b = 10`. Its solution starts with a new `StepKind.SubstituteValues` step that puts in the values, with a `StepKind.Substitute` substep for each variable when there's more than one, and then simplifies. The `Values` type is exported too.
+- 8d7c1bf: `SimplifyExpression` now fully expands products of polynomials. A product of a sum and two or more other factors, such as `2x(2x - 5)`, is distributed, so `(2x + 5)(2x - 5)` simplifies to `4x^2 - 25` instead of stopping at `2x(2x - 5) + 10x - 25`. A product of three or more factors with two or more sums, such as `6(x + 2)(x - 5)` or `(x + 1)(x + 2)(x + 3)`, has its sums multiplied together a pair at a time, where before it got no solution.
+- af9de95: `simplify` and `solveProblem` no longer add a "simplify multiplication" step that leaves the math written the same, such as `-3.5x -> -3.5x` for `(-3.5)(x)`. A product whose only negative factor is the first one is left as it is. `reduce-fraction` now handles negative factors, e.g. `\frac{(-a)(b)}{b} -> -a` rather than `--a`, and "subtracting a negative is adding" applies to `a - (-b)(c)` too.
+- Updated dependencies
+  - @math-blocks/semantic@0.4.1
+
 ## 0.3.0
 
 ### Minor Changes

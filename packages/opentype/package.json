@@ -1,6 +1,6 @@
 {
     "name": "@math-blocks/opentype",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "description": "Parses OpenType fonts that have a MATH table, and loads font subsets",
     "repository": {
         "type": "git",

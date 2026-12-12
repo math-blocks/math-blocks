@@ -1,6 +1,6 @@
 {
     "name": "@math-blocks/react-native",
-    "version": "0.0.0",
+    "version": "0.1.0",
     "description": "React Native components for rendering and editing math, drawn with React Native Skia",
     "repository": {
         "type": "git",
