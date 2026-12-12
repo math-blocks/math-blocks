@@ -2,7 +2,6 @@ import * as Semantic from '@math-blocks/semantic';
 
 import { canonicalForm } from '../oracle/canonical';
 import { Rational } from '../oracle/rational';
-import { isSolvedFor } from '../solve-linear/solve-linear';
 import { getSimplifyStepsStrategy } from '../simplify/simplify';
 
 import { nextStep } from './next-steps';
@@ -157,26 +156,35 @@ export const ready = (node: Node, options: ReadyOptions = {}): boolean => {
   }
   const variable =
     options.variable ??
-    (variables.size === 1
-      ? Semantic.builders.identifier([...variables][0])
-      : undefined);
-  if (!variable || !isSolvedFor(node, variable)) {
+    (variables.size === 1 ? [...variables.values()][0] : undefined);
+  if (!variable) {
     return false;
   }
-  const other = left.type === NodeType.Identifier ? right : left;
-  return isSimplified(other);
+  const key = orderKey(variable);
+  const isVariable = (side: Node): boolean =>
+    side.type === NodeType.Identifier && orderKey(side) === key;
+  const hasVariable = (side: Node): boolean =>
+    [...variablesOf(side).keys()].includes(key);
+  if (isVariable(left) && !hasVariable(right)) {
+    return isSimplified(right);
+  }
+  if (isVariable(right) && !hasVariable(left)) {
+    return isSimplified(left);
+  }
+  return false;
 };
 
-const variablesOf = (node: Node): Set<string> => {
-  const names = new Set<string>();
+// Keyed by `orderKey`, so `x_1` and `x_2` are different variables.
+const variablesOf = (node: Node): Map<string, Semantic.types.Identifier> => {
+  const variables = new Map<string, Semantic.types.Identifier>();
   Semantic.util.traverse(node, {
     enter: (n) => {
       if (n.type === NodeType.Identifier) {
-        names.add(n.name);
+        variables.set(orderKey(n), n);
       }
     },
   });
-  return names;
+  return variables;
 };
 
 /**

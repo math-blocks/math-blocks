@@ -142,6 +142,8 @@ describe('ready', () => {
       '-x = 4',
       '1 + 2 = 3',
       'x = y',
+      'x_1 = x_2',
+      'x_1 = x_2 + 1',
     ])('%s is not finished', (input) => {
       expect(ready(parse(input))).toBe(false);
     });
@@ -154,6 +156,16 @@ describe('ready', () => {
       const y = Semantic.builders.identifier('y');
       expect(ready(parse('y = 2x + 1'), { variable: y })).toBe(true);
       expect(ready(parse('y = 2x + 1'))).toBe(false);
+    });
+
+    test('tells subscripted variables apart', () => {
+      expect(ready(parse('x_1 = 4'))).toBe(true);
+      const x1 = parse('x_1');
+      if (x1.type !== Semantic.NodeType.Identifier) {
+        throw new Error('expected an identifier');
+      }
+      expect(ready(parse('x_1 = 2x_2'), { variable: x1 })).toBe(true);
+      expect(ready(parse('x_2 = 2x_1'), { variable: x1 })).toBe(false);
     });
   });
 });
