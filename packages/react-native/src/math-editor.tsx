@@ -84,7 +84,7 @@ export type CursorRect = {
   readonly height: number;
 };
 
-/** The props of {@link MathEditor}. */
+/** The props of `MathEditor`. */
 export type MathEditorProps = FontScalingProps & {
   /** The math to edit. Passing a new `row` starts the editor over with it. */
   readonly row: Editor.types.CharRow;

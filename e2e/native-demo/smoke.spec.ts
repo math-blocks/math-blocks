@@ -106,7 +106,10 @@ test.describe('on a touch screen', () => {
 
     const math = page.getByTestId('unstyled-editor-math');
     await expect(math.locator('canvas')).toBeVisible({ timeout: 30_000 });
-    const box = (await math.boundingBox())!;
+    // A tap on the input past the math's end puts the cursor at the end.
+    const box = (await page.getByTestId('unstyled').boundingBox())!;
+    const mathBox = (await math.boundingBox())!;
+    expect(box.width).toBeGreaterThan(mathBox.width + 10);
     await page.touchscreen.tap(box.x + box.width - 5, box.y + box.height / 2);
 
     await expect(page.getByTestId('unstyled-editor-input')).toBeFocused();
