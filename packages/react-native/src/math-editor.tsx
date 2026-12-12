@@ -28,7 +28,8 @@ import * as TeX from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import { drawScene } from './draw-scene';
-import type { EmptyRowPlaceholders } from './draw-scene';
+import type { DrawSceneOptions, EmptyRowPlaceholders } from './draw-scene';
+import { Loupe } from './loupe';
 import { MathProviderContext, ScrollerContext } from './math-provider-context';
 import type { MathProviderContextValue } from './math-provider-context';
 import {
@@ -384,7 +385,12 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       selectionColor = DEFAULT_SELECTION_COLOR,
     } = props;
 
-    const cursorVisible = useBlink(active, state);
+    // Where the finger is in the view the math is drawn in, while it moves
+    // the cursor or a selection's end, for the loupe; null when no finger is.
+    const [loupeX, setLoupeX] = React.useState<number | null>(null);
+    // The cursor stays shown, rather than blinking, while the loupe shows it.
+    const cursorVisible =
+      useBlink(active, state) || (active && loupeX !== null);
 
     const context: Typesetter.Context = {
       fontData,
@@ -410,6 +416,13 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       selectionColor,
     });
     const size = Typesetter.SceneGraph.getSceneSize(scene);
+    const drawOptions: DrawSceneOptions = {
+      color: props.color,
+      showHitboxes: props.showHitboxes,
+      placeholders:
+        emptyRowPlaceholders === 'none' ? undefined : emptyRowPlaceholders,
+      placeholderColors: props.placeholderColors,
+    };
 
     const latestScene = React.useRef(scene);
     latestScene.current = scene;
@@ -419,7 +432,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     // mouse changing the selection hides them.
     const [touchSelection, setTouchSelection] =
       React.useState<Editor.Selection | null>(null);
-    const { gesture, selecting } = useTouchSelection({
+    const { gesture, selecting, movingCursor } = useTouchSelection({
       view: canvasViewRef,
       getScene: () => latestScene.current,
       active,
@@ -428,6 +441,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       apply: handle.apply,
       run: handle.run,
       onTouchSelect: () => setTouchSelection(handle.getState().selection),
+      onLoupe: setLoupeX,
     });
 
     // The math scrolls sideways in a ScrollView when it's wider than the
@@ -570,8 +584,8 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
             onScroll={handleScroll}
             scrollEventThrottle={16}
             onLayout={handleLayout}
-            // A drag that's selecting doesn't scroll.
-            scrollEnabled={!selecting}
+            // A drag that's selecting, or moving the cursor, doesn't scroll.
+            scrollEnabled={!selecting && !movingCursor}
             // Taps on the math reach it while the keyboard is up, rather than
             // only closing the keyboard.
             keyboardShouldPersistTaps="always"
@@ -590,17 +604,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
               >
                 {/* Skia's web Canvas puts its style straight on a <div>, so it must
               be one plain object. */}
-                <Canvas style={size}>
-                  {drawScene(scene, {
-                    color: props.color,
-                    showHitboxes: props.showHitboxes,
-                    placeholders:
-                      emptyRowPlaceholders === 'none'
-                        ? undefined
-                        : emptyRowPlaceholders,
-                    placeholderColors: props.placeholderColors,
-                  })}
-                </Canvas>
+                <Canvas style={size}>{drawScene(scene, drawOptions)}</Canvas>
               </View>
             </GestureDetector>
           </ScrollView>
@@ -620,6 +624,14 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           getState={handle.getState}
           apply={handle.apply}
           onChange={setTouchSelection}
+          onLoupe={setLoupeX}
+        />
+        <Loupe
+          fingerX={active ? loupeX : null}
+          scene={scene}
+          view={canvasViewRef}
+          clip={rootRef}
+          options={drawOptions}
         />
       </Pressable>
     );

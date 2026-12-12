@@ -24,6 +24,19 @@ export type MathProviderProps = {
    * `useSafeAreaInsets()`, so that they stay clear of the home indicator.
    */
   readonly bottomInset?: number;
+  /**
+   * Space to leave at the top, such as the top safe area inset from
+   * `useSafeAreaInsets()`, so that the loupe shown above an editor near the
+   * top stays clear of the status bar and the notch.
+   */
+  readonly topInset?: number;
+  /**
+   * Space the loupe keeps clear of on the left, such as the left safe area
+   * inset of a phone turned on its side.
+   */
+  readonly leftInset?: number;
+  /** Space the loupe keeps clear of on the right; see `leftInset`. */
+  readonly rightInset?: number;
   readonly style?: StyleProp<ViewStyle>;
   /**
    * Finds the keypad in tests: its view gets the ID with `-keypad` added.
@@ -47,7 +60,7 @@ const BLUR_DELAY_MS = 50;
  *
  * ```tsx
  * <FontDataContext.Provider value={fontData}>
- *   <MathProvider bottomInset={insets.bottom}>
+ *   <MathProvider bottomInset={insets.bottom} topInset={insets.top}>
  *     <MathScrollView>
  *       <MathInput />
  *     </MathScrollView>
@@ -71,8 +84,9 @@ const BLUR_DELAY_MS = 50;
  *
  * Above the children and below the keypad, it draws a layer for what an
  * editor shows outside its own bounds, such as selection handles, which a
- * `ScrollView` around the editor would otherwise clip. The keypad covers
- * it, as the system keyboard covers a text field's handles.
+ * `ScrollView` around the editor would otherwise clip, and the loupe that
+ * magnifies the math while a finger moves the cursor. The keypad covers it,
+ * as the system keyboard covers a text field's handles and loupe.
  *
  * An editor that sets `showSoftInputOnFocus` doesn't use the keypad, nor does
  * a read-only or disabled one. It reads the font for its labels from
@@ -80,7 +94,13 @@ const BLUR_DELAY_MS = 50;
  */
 export const MathProvider = (props: MathProviderProps): React.ReactElement => {
   const keypadStyle = { ...MATH_KEYPAD_STYLES.light, ...props.keypadStyle };
-  const { testID, bottomInset = 0 } = props;
+  const {
+    testID,
+    bottomInset = 0,
+    topInset = 0,
+    leftInset = 0,
+    rightInset = 0,
+  } = props;
 
   const [target, setTarget] = React.useState<FocusedEditor | null>(null);
   const targetRef = React.useRef(target);
@@ -116,14 +136,20 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
       measure: (view, callback) => {
         // The layer is there from the provider's first render on, before an
         // editor inside it can ask.
-        overlayRef.current?.measureInWindow((layerX, layerY) => {
-          view.measureInWindow((x, y, width, height) => {
-            callback({ x: x - layerX, y: y - layerY, width, height });
-          });
-        });
+        overlayRef.current?.measureInWindow(
+          (layerX, layerY, layerWidth, layerHeight) => {
+            view.measureInWindow((x, y, width, height) => {
+              callback(
+                { x: x - layerX, y: y - layerY, width, height },
+                { width: layerWidth, height: layerHeight },
+              );
+            });
+          },
+        );
       },
+      insets: { top: topInset, left: leftInset, right: rightInset },
     }),
-    [],
+    [topInset, leftInset, rightInset],
   );
 
   const context = React.useMemo(

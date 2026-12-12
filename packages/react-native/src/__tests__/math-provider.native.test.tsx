@@ -620,11 +620,31 @@ describe('OverlayPortal', () => {
     );
     // The overlay starts 100 down the window, under a header.
     placeInWindow({ 'provider-overlay': [100, 700], target: [250, 40] });
-    const rect = await new Promise((resolve) => {
-      host!.measure(target.current!, resolve);
+    const measured = await new Promise((resolve) => {
+      host!.measure(target.current!, (rect, layer) => resolve({ rect, layer }));
     });
-    expect(rect).toEqual({ x: 0, y: 150, width: 390, height: 40 });
+    // The view's box, and the overlay's size.
+    expect(measured).toEqual({
+      rect: { x: 0, y: 150, width: 390, height: 40 },
+      layer: { width: 390, height: 700 },
+    });
     jest.restoreAllMocks();
+  });
+
+  test('passes its insets on, for the loupe to keep clear of', async () => {
+    const insets: unknown[] = [];
+    const Probe = (): null => {
+      insets.push(React.useContext(MathProviderContext)?.overlay.insets);
+      return null;
+    };
+    await render(
+      <FontProvider value={stix}>
+        <MathProvider topInset={47} leftInset={10} rightInset={20}>
+          <Probe />
+        </MathProvider>
+      </FontProvider>,
+    );
+    expect(insets.at(-1)).toEqual({ top: 47, left: 10, right: 20 });
   });
 
   test('gives editors the same overlay while the focus moves', async () => {

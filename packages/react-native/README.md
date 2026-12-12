@@ -183,6 +183,15 @@ Touches on the math work like this:
   past it, and the math doesn't scroll while it's selecting.
 - A double tap selects all of the math, like a double click in the web
   editor.
+- On a focused editor with nothing selected, a drag that starts on the
+  cursor, or close to it, moves the cursor straight away, with no long press,
+  and doesn't scroll.
+- While a finger moves the cursor, drags to select, or drags a selection
+  handle, a loupe above the editor shows the math under it, magnified so
+  that the cursor is about 32 pt tall (at least 1×, at most 2×). It hides when
+  the finger lifts. A mouse gets no loupe. Like the selection handles, it's
+  drawn by the `MathProvider` around the editor, so an editor without one
+  has none.
 
 When the editor is given a `testID`, the view the math is drawn in has the
 `testID` with `-math` added, and the `ScrollView` around it `-scroll`.
@@ -249,7 +258,12 @@ import {
   MathScrollView,
 } from '@math-blocks/react-native';
 
-<MathProvider bottomInset={insets.bottom}>
+<MathProvider
+  bottomInset={insets.bottom}
+  topInset={insets.top}
+  leftInset={insets.left}
+  rightInset={insets.right}
+>
   <MathScrollView>
     <MathInput placeholder="Your answer" />
   </MathScrollView>
@@ -281,7 +295,9 @@ import {
   `ScrollView` that scrolls the focused editor above the keypad. It takes
   the same props as `ScrollView`.
 - `bottomInset` leaves space under the keys, such as the bottom safe area
-  inset, for the home indicator.
+  inset, for the home indicator. `topInset`, `leftInset` and `rightInset` are
+  space the loupe keeps clear of, such as the other safe area insets, for the
+  status bar and the notch.
 - `keypadStyle` changes the look: colors, sizes and the label size. The
   light and dark looks are in `MATH_KEYPAD_STYLES`.
 
