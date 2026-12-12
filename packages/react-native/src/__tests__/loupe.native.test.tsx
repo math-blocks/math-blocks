@@ -273,9 +273,9 @@ describe('the loupe', () => {
     ).toBeGreaterThan(0);
     await select([['end', { ...END, pointerType: PointerType.TOUCH }]]);
   });
-  test('zooms smoothly when the caret changes size', async () => {
-    // Small enough for the loupe to zoom in, and for the card to grow
-    // with the zoom rather than stop at its tallest.
+  test('keeps its zoom when the caret changes size', async () => {
+    // Small enough for the card to grow with the zoom rather than stop at
+    // its tallest, if it changed.
     const handle = await renderEditor({ tex: 'x^{2}a', fontSize: 20 });
     const drag = startGesture(GESTURE_TEST_IDS.cursorDrag);
     const from = caretAtEnd();
@@ -287,7 +287,6 @@ describe('the loupe', () => {
     ]);
     expect(handle.current!.getState().selection.focus.path).toEqual([]);
     expect(loupeShown()).toBe(true);
-    // The card is as tall as the math, zoomed, so it grows with the zoom.
     const height = (): number =>
       (
         StyleSheet.flatten(
@@ -295,27 +294,12 @@ describe('the loupe', () => {
         ) as { height: number }
       ).height;
     const before = height();
-    // The clock only moves when the test moves it, so that slow renders
-    // don't skip the animation.
-    jest.useFakeTimers({ now: Date.now() });
-    try {
-      // Into the superscript, whose smaller caret the loupe zooms in more
-      // on.
-      await act(() => handle.current!.run('moveLeft'));
-      await act(() => handle.current!.run('moveLeft'));
-      expect(handle.current!.getState().selection.focus.path.length).toBe(2);
-      // It doesn't jump to the new zoom, but grows to it.
-      expect(height()).toBe(before);
-      await act(() => jest.advanceTimersByTime(50));
-      const during = height();
-      await act(() => jest.advanceTimersByTime(200));
-      const after = height();
-      expect(after).toBeGreaterThan(before);
-      expect(during).toBeGreaterThan(before);
-      expect(during).toBeLessThan(after);
-    } finally {
-      jest.useRealTimers();
-    }
+    // Into the superscript, whose caret is smaller.
+    await act(() => handle.current!.run('moveLeft'));
+    await act(() => handle.current!.run('moveLeft'));
+    expect(handle.current!.getState().selection.focus.path.length).toBe(2);
+    await frame();
+    expect(height()).toBe(before);
     await drag([['end', {}]]);
   });
 });

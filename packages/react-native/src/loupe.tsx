@@ -14,12 +14,7 @@ import * as Typesetter from '@math-blocks/typesetter';
 
 import { drawScene } from './draw-scene';
 import type { DrawSceneOptions } from './draw-scene';
-import {
-  getLoupeZoom,
-  layOutLoupe,
-  LOUPE_RADIUS,
-  POINTER_WIDTH,
-} from './loupe-layout';
+import { layOutLoupe, LOUPE_RADIUS, POINTER_WIDTH } from './loupe-layout';
 import type { LoupeLayout, LoupeSide } from './loupe-layout';
 import { MathProviderContext } from './math-provider-context';
 import type { ViewRef } from './math-provider-context';
@@ -29,8 +24,7 @@ import { useOverlayBoxes } from './overlay-boxes';
 /** The loupe's `testID`, which finds it in tests. */
 export const LOUPE_TEST_ID = 'math-loupe';
 
-// How long the loupe takes to fade and grow in, and to slide to another row
-// or zoom in or out.
+// How long the loupe takes to fade and grow in, and to slide to another row.
 const SHOW_MS = 100;
 const SLIDE_MS = 100;
 // How big the loupe starts when it grows in.
@@ -123,17 +117,14 @@ export const drawLoupe = (
 };
 
 // Follows `target`, sliding to a new value over SLIDE_MS rather than jumping
-// to it. It returns how far the value shown is from `target`. While
-// `enabled` is false, the value jumps to `target`, and starts from there
-// once it's true again.
-const useSlide = (target: number, enabled = true): number => {
+// to it. It returns how far the value shown is from `target`.
+const useSlide = (target: number): number => {
   const [lag, setLag] = React.useState(0);
   const previous = React.useRef(target);
   React.useLayoutEffect(() => {
-    const from = enabled ? previous.current - target + lag : 0;
+    const from = previous.current - target + lag;
     previous.current = target;
     if (from === 0) {
-      setLag(0);
       return;
     }
     const start = Date.now();
@@ -150,8 +141,8 @@ const useSlide = (target: number, enabled = true): number => {
     return () => cancelAnimationFrame(frame);
     // Only a new target starts a slide; lag is read as it is then.
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [target, enabled]);
-  return enabled ? lag : 0;
+  }, [target]);
+  return lag;
 };
 
 type CardProps = {
@@ -225,6 +216,8 @@ type Props = {
   readonly clip: React.RefObject<ViewRef | null>;
   /** How the editor draws the math, which the loupe draws the same way. */
   readonly options: DrawSceneOptions;
+  /** The editor's font size, which sets the loupe's zoom. */
+  readonly fontSize: number;
 };
 
 /**
@@ -242,10 +235,6 @@ export const Loupe = (props: Props): React.ReactElement | null => {
   const side = React.useRef<LoupeSide | null>(null);
   const { scene, fingerX } = props;
   const caret = scene.cursor;
-  // The zoom changes smoothly when the caret changes size, such as on going
-  // into or out of a superscript, rather than jumping.
-  const targetZoom = caret ? getLoupeZoom(caret.height) : 1;
-  const zoom = targetZoom + useSlide(targetZoom, shown && boxes !== null);
   let layout: LoupeLayout | null = null;
   if (fingerX !== null && boxes && insets && caret) {
     const offset = Typesetter.SceneGraph.getSceneOffset(scene);
@@ -265,7 +254,7 @@ export const Loupe = (props: Props): React.ReactElement | null => {
       lastX: offset.x + scene.width,
       fingerX,
       side: side.current,
-      zoom,
+      fontSize: props.fontSize,
     });
   }
   const nextSide = layout?.side ?? null;

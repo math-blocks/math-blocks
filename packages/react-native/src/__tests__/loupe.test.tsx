@@ -57,6 +57,7 @@ const typeset = (
 // the finger at `fingerX` in the math.
 const drawCase = async (
   scene: Typesetter.SceneGraph.Scene,
+  fontSize: number,
   fingerX: number,
   // How far down the screen the editor is.
   editorTop = 390,
@@ -85,6 +86,7 @@ const drawCase = async (
     lastX: offset.x + scene.width,
     fingerX,
     side: null,
+    fontSize,
   });
   const { bounds } = layout;
   const surface = headless.makeOffscreenSurface(
@@ -102,27 +104,27 @@ const drawCase = async (
 };
 
 describe('drawLoupe', () => {
-  test('magnifies small math twice', async () => {
+  test('magnifies small math the most', async () => {
     const scene = typeset('x^2+\\frac{1}{2}', 16, 2);
-    const image = await drawCase(scene, scene.cursor!.x);
+    const image = await drawCase(scene, 16, scene.cursor!.x);
     expectToMatchImageSnapshot(headless, image, 'loupe-small-font');
   });
 
-  test('shows large math as it is, cut to the card', async () => {
+  test('magnifies large math the least, cut to the card', async () => {
     const scene = typeset('x^2+\\frac{1}{2}=y', 64, 2);
-    const image = await drawCase(scene, scene.cursor!.x);
+    const image = await drawCase(scene, 64, scene.cursor!.x);
     expectToMatchImageSnapshot(headless, image, 'loupe-large-font');
   });
 
   test("at the screen's left edge, points along to the cursor", async () => {
     const scene = typeset('x^2+\\frac{1}{2}', 32, 0);
-    const image = await drawCase(scene, 0);
+    const image = await drawCase(scene, 32, 0);
     expectToMatchImageSnapshot(headless, image, 'loupe-left-edge');
   });
 
   test('with no room above the editor, goes beside the finger', async () => {
     const scene = typeset('x^2+\\frac{1}{2}', 32, 2);
-    const image = await drawCase(scene, scene.cursor!.x, 10);
+    const image = await drawCase(scene, 32, scene.cursor!.x, 10);
     expectToMatchImageSnapshot(headless, image, 'loupe-beside-finger');
   });
 });

@@ -7,7 +7,8 @@ import {
 import type { LoupeInput, LoupeLayout } from '../loupe-layout';
 
 // A phone-sized overlay with an editor halfway down it, holding math 300 wide
-// and 80 tall, whose caret is 40 tall.
+// and 80 tall, whose caret is 40 tall, at a font size the loupe magnifies
+// the least.
 const input = (changes: Partial<LoupeInput> = {}): LoupeInput => ({
   layer: { width: 390, height: 800 },
   insets: { top: 0, right: 0, bottom: 0, left: 0 },
@@ -19,6 +20,7 @@ const input = (changes: Partial<LoupeInput> = {}): LoupeInput => ({
   lastX: 301,
   fingerX: 150,
   side: null,
+  fontSize: 64,
   ...changes,
 });
 
@@ -33,12 +35,16 @@ const toOverlay = (
 });
 
 describe('layOutLoupe', () => {
-  test('zooms so the caret is about 32 pt tall, between 1x and 2x', () => {
-    const zoom = (height: number): number =>
-      layOutLoupe(input({ caret: { x: 150, y: 20, width: 2, height } })).zoom;
-    expect(zoom(24)).toBeCloseTo(32 / 24);
-    expect(zoom(10)).toBe(2);
-    expect(zoom(64)).toBe(1);
+  test('zooms math to 40 pt, between 1.25x and 2.5x, whatever the caret', () => {
+    const zoom = (fontSize: number, height = 40): number =>
+      layOutLoupe(
+        input({ fontSize, caret: { x: 150, y: 20, width: 2, height } }),
+      ).zoom;
+    expect(zoom(20)).toBe(2);
+    expect(zoom(10)).toBe(2.5);
+    expect(zoom(64)).toBe(1.25);
+    // A smaller caret, as in a superscript, doesn't change it.
+    expect(zoom(20, 14)).toBe(2);
   });
 
   test('sits above the editor, centred on the finger, pointing at it', () => {
@@ -52,11 +58,9 @@ describe('layOutLoupe', () => {
   });
 
   test('shows the whole math when it fits, centred', () => {
-    const layout = layOutLoupe(
-      input({ caret: { x: 150, y: 20, width: 2, height: 32 } }),
-    );
-    expect(layout.zoom).toBe(1);
-    expect(layout.card.height).toBe(80 + 16);
+    const layout = layOutLoupe(input());
+    expect(layout.zoom).toBe(1.25);
+    expect(layout.card.height).toBe(80 * 1.25 + 16);
     expect(toOverlay(layout, 0, 0).y).toBe(layout.card.y + 8);
   });
 

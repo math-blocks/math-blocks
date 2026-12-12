@@ -669,6 +669,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           view={canvasViewRef}
           clip={rootRef}
           options={drawOptions}
+          fontSize={fontSize}
         />
       </Pressable>
     );

@@ -2,12 +2,13 @@ import type { LayoutRectangle } from 'react-native';
 
 import type { LayerSize, Insets } from './math-provider-context';
 
-// The card's size and corners, in points. It's as wide as a phone's loupe,
-// and tall enough for a fraction or two at the loupe's zoom.
-export const LOUPE_WIDTH = 210;
-export const LOUPE_MAX_HEIGHT = 110;
+// The card's size and corners, in points. It's a little bigger than a
+// phone's loupe for text, and tall enough for a fraction or two at the
+// loupe's zoom.
+export const LOUPE_WIDTH = 240;
+export const LOUPE_MAX_HEIGHT = 130;
 // How tall the card is when it shrinks to the cursor's row, near the top.
-export const LOUPE_ROW_HEIGHT = 56;
+export const LOUPE_ROW_HEIGHT = 64;
 export const LOUPE_RADIUS = 14;
 // Space above and below the math inside the card.
 const PADDING = 8;
@@ -25,12 +26,12 @@ const SIDE_GAP = 28;
 // other side before it flips there, once it runs off on its own side, so
 // that it doesn't flicker between them.
 const FLIP_ROOM = 40;
-// How tall the cursor is in the loupe, which sets the zoom, and the zoom's
-// limits. At MathEditor's default font size the cursor is already about as
-// tall, so the loupe only lifts the math out from under the finger.
-const CURSOR_HEIGHT = 32;
-const MIN_ZOOM = 1;
-const MAX_ZOOM = 2;
+// The font size the loupe shows the math at, which sets the zoom, and the
+// zoom's limits. Math at MathEditor's default font size is already bigger,
+// so it gets the least zoom.
+const LOUPE_FONT_SIZE = 40;
+const MIN_ZOOM = 1.25;
+const MAX_ZOOM = 2.5;
 // Room left around the card and pointer in the loupe's canvas for the shadow.
 export const SHADOW_MARGIN = 16;
 
@@ -64,19 +65,18 @@ export type LoupeInput = {
    * beside the finger.
    */
   readonly side: LoupeSide | null;
-  /**
-   * The zoom to draw at, while it moves to `getLoupeZoom` of the caret's
-   * height after the caret changes size. It's that zoom when left out.
-   */
-  readonly zoom?: number;
+  /** The editor's font size, which sets the zoom. */
+  readonly fontSize: number;
 };
 
 /**
- * How much the loupe magnifies the math around a caret `caretHeight` tall:
- * enough to draw the caret about CURSOR_HEIGHT tall, within the limits.
+ * How much the loupe magnifies the math of an editor whose font size is
+ * `fontSize`: enough to show it at LOUPE_FONT_SIZE, within the limits. It
+ * stays the same for the whole editor, rather than changing with the size
+ * of the caret, which jumps between a superscript and the row around it.
  */
-export const getLoupeZoom = (caretHeight: number): number =>
-  clamp(CURSOR_HEIGHT / caretHeight, MIN_ZOOM, MAX_ZOOM);
+export const getLoupeZoom = (fontSize: number): number =>
+  clamp(LOUPE_FONT_SIZE / fontSize, MIN_ZOOM, MAX_ZOOM);
 
 export type LoupeLayout = {
   /** Above the editor, or beside the finger when there's no room above. */
@@ -130,7 +130,7 @@ const getTranslateY = (
  */
 export const layOutLoupe = (input: LoupeInput): LoupeLayout => {
   const { layer, insets, view, clip, caret } = input;
-  const zoom = input.zoom ?? getLoupeZoom(caret.height);
+  const zoom = getLoupeZoom(input.fontSize);
   const fingerX = clamp(input.fingerX, input.firstX, input.lastX);
   // The finger and the caret in the overlay.
   const x = view.x + fingerX;
