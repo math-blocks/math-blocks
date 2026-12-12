@@ -74,6 +74,9 @@ export type LoupeInput = {
  * `fontSize`: enough to show it at LOUPE_FONT_SIZE, within the limits. It
  * stays the same for the whole editor, rather than changing with the size
  * of the caret, which jumps between a superscript and the row around it.
+ *
+ * @param fontSize The editor's font size.
+ * @returns The zoom, as a scale factor.
  */
 export const getLoupeZoom = (fontSize: number): number =>
   clamp(LOUPE_FONT_SIZE / fontSize, MIN_ZOOM, MAX_ZOOM);
