@@ -534,7 +534,7 @@ const MathInputPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <DemoPage title="Math fields" route="/math-input">
+      <DemoPage title="Math input" route="/math-input">
         <div className={styles.body}>
           <main className={styles.main}>
             <div className={styles.intro}>

@@ -72,8 +72,8 @@ const PAGES = [
   { path: '/baseline', heading: 'Baseline Alignment Demo', drawsMath: true },
   { path: '/narrow-editor', heading: 'Narrow editors', drawsMath: true },
   { path: '/worksheet', heading: 'Worksheet', drawsMath: true },
-  { path: '/math-input', heading: 'Math fields', drawsMath: true },
-  { path: '/math-view', heading: 'Math renderer', drawsMath: true },
+  { path: '/math-input', heading: 'Math input', drawsMath: true },
+  { path: '/math-view', heading: 'Math view', drawsMath: true },
   { path: '/fonts', heading: 'Fonts and typography', drawsMath: true },
 ];
 
@@ -992,7 +992,7 @@ const mathField = (
   };
 };
 
-test.describe('math fields', () => {
+test.describe('math inputs', () => {
   test('checking answers marks each field correct or not', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/math-input');
@@ -1050,7 +1050,7 @@ test.describe('math fields', () => {
   });
 });
 
-test.describe('the mouse cursor over math fields', () => {
+test.describe('the mouse cursor over math inputs', () => {
   // The cursor CSS gives the element under the middle of `locator`.
   const cursorOver = async (locator: Locator): Promise<string> => {
     await locator.scrollIntoViewIfNeeded();
@@ -1094,10 +1094,10 @@ test('the theme picked on one demo page is kept on the others', async ({
 
   await page
     .getByRole('navigation', { name: 'Demos' })
-    .getByRole('link', { name: 'Math renderer' })
+    .getByRole('link', { name: 'Math view' })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'Math renderer', level: 1 }),
+    page.getByRole('heading', { name: 'Math view', level: 1 }),
   ).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-demo-theme', 'dark');
   expect(errors).toEqual([]);
@@ -1259,8 +1259,8 @@ test("the math in the Solver's notes sits on the text's baseline", async ({
 
 test.describe('navigation', () => {
   const DEMO_TITLES = [
-    'Math fields',
-    'Math renderer',
+    'Math input',
+    'Math view',
     'Fonts and typography',
     'Driving the editor from code',
     'Parser',
@@ -1376,9 +1376,9 @@ test.describe('navigation', () => {
     await expect(menu).toBeFocused();
 
     await menu.click();
-    await toc.getByRole('link', { name: 'Math renderer' }).click();
+    await toc.getByRole('link', { name: 'Math view' }).click();
     await expect(
-      page.getByRole('heading', { name: 'Math renderer', level: 1 }),
+      page.getByRole('heading', { name: 'Math view', level: 1 }),
     ).toBeVisible();
     await expect(toc).toBeHidden();
     expect(errors).toEqual([]);

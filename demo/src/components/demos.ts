@@ -22,13 +22,13 @@ export type Demo = {
 export const DEMOS: readonly Demo[] = [
   {
     to: '/math-input',
-    label: 'Math fields',
+    label: 'Math input',
     description:
       'The editor as a form input: sizes, styles, states, placeholders, and blanks inside a sentence.',
   },
   {
     to: '/math-view',
-    label: 'Math renderer',
+    label: 'Math view',
     description:
       'Math for reading: in running text, as numbered equations, and in worked solutions.',
   },

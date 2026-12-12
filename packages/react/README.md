@@ -226,7 +226,7 @@ click to focus, the states, the data attributes and the ARIA attributes. The
 editor's own border and padding stay off either way, since the box is its
 frame.
 
-The Math fields page in the demo restyles an input both ways: once with only
+The Math input page in the demo restyles an input both ways: once with only
 the variables, and once with `unstyled` and the page's own classes.
 
 ## MathEditor
