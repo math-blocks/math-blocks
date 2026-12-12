@@ -18,6 +18,8 @@ import {
   render,
   screen,
 } from '@testing-library/react-native/pure';
+import * as Skia from '@shopify/react-native-skia';
+import type { SkPicture } from '@shopify/react-native-skia';
 import { StyleSheet, View } from 'react-native';
 import { PointerType, State } from 'react-native-gesture-handler';
 import { createGestureController } from 'react-native-gesture-handler/jest-utils';
@@ -219,6 +221,46 @@ describe('the loupe', () => {
     expect(loupeShown()).toBe(true);
     await drag([['end', { absoluteX: 180, absoluteY: 200 }]]);
     expect(loupeShown()).toBe(false);
+  });
+
+  test('draws a picture of the math, made once it changes', async () => {
+    const picture = {} as SkPicture;
+    // The module itself, rather than the copy `import * as` makes of it.
+    const skia = jest.requireMock<typeof Skia>('@shopify/react-native-skia');
+    const draw = jest
+      .spyOn(skia, 'drawAsPicture')
+      .mockReturnValue(Promise.resolve(picture));
+    try {
+      await renderEditor();
+      const drag = startGesture(GESTURE_TEST_IDS.cursorDrag);
+      const from = caretAtEnd();
+      await drag([
+        ['begin', from],
+        ['activate', from],
+        ['update', { translationX: -mathWidth() / 2, translationY: 0 }],
+      ]);
+      expect(loupeShown()).toBe(true);
+      expect(draw).toHaveBeenCalled();
+      // Once the picture is made, the loupe draws it, rather than the scene.
+      await act(() => Promise.resolve());
+      const drawsPicture = (node: unknown): boolean => {
+        if (Array.isArray(node)) {
+          return node.some(drawsPicture);
+        }
+        if (node === null || typeof node !== 'object') {
+          return false;
+        }
+        const { props, children } = node as {
+          readonly props?: { readonly picture?: unknown };
+          readonly children?: unknown;
+        };
+        return props?.picture === picture || drawsPicture(children ?? null);
+      };
+      expect(drawsPicture(screen.toJSON())).toBe(true);
+      await drag([['end', {}]]);
+    } finally {
+      draw.mockRestore();
+    }
   });
 
   test('sits above the editor', async () => {
