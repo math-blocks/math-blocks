@@ -49,6 +49,8 @@ describe('divideOnlyOneTerm', () => {
     expect(results(divideOnlyOneTerm, '\\frac{4x}{2}')).toEqual([]);
     expect(results(divideOnlyOneTerm, '2x = 6')).toEqual([]);
     expect(results(divideOnlyOneTerm, '\\frac{x + 1}{y}')).toEqual([]);
+    expect(results(divideOnlyOneTerm, 'x + 0 = 5')).toEqual([]);
+    expect(results(divideOnlyOneTerm, '0x + 1 = 2')).toEqual([]);
   });
 });
 

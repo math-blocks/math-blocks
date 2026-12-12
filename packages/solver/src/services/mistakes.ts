@@ -206,8 +206,11 @@ export const divideOnlyOneTerm: MistakeRule = {
       }
       for (let i = 0; i < terms.length; i++) {
         const { coeff, factors } = splitTerm(unsubtracted(terms[i]));
+        if (coeff <= ONE || factors.length === 0) {
+          continue;
+        }
         const divided = divideTerm(unsubtracted(terms[i]), coeff);
-        if (coeff <= ONE || factors.length === 0 || !divided) {
+        if (!divided) {
           continue;
         }
         const other = node.args[1 - side];
