@@ -13,7 +13,8 @@ It exports:
 - `MathProvider`, which goes around the app and shows a math keypad in place
   of the system keyboard, and `MathScrollView`, which keeps the focused
   editor above the keypad;
-- `drawScene`, for drawing typeset math in a Skia drawing of your own;
+- `drawScene`, `drawSceneOnCanvas`, `drawSceneToPicture` and
+  `useScenePicture`, for drawing typeset math in a Skia drawing of your own;
 - `loadMathFont`, from `@math-blocks/react-native/expo`.
 
 It shares the typesetter, the editing model and the fonts with
@@ -397,6 +398,56 @@ The scene is drawn as one Skia picture, recorded with canvas calls, rather
 than as an element for each glyph, which is several times quicker to draw.
 The picture is recorded again only when the scene or one of the options
 changes, and disposed of once it's replaced or the element unmounts.
+
+### Drawing several scenes in one picture
+
+A drawing with several pieces of math in it, such as a diagram with math
+labels over a background, is quickest recorded as one picture, rather than
+with a `drawScene` element for each label. `drawSceneOnCanvas(canvas, scene,
+options)` draws a scene with Skia's canvas calls, with its top-left corner at
+the canvas's origin, and leaves the canvas's transform as it found it:
+
+```tsx
+import * as React from 'react';
+import { Canvas, Picture, Skia } from '@shopify/react-native-skia';
+import { drawSceneOnCanvas } from '@math-blocks/react-native';
+
+const Diagram = ({ labels }: Props) => {
+  const picture = React.useMemo(() => {
+    const recorder = Skia.PictureRecorder();
+    const canvas = recorder.beginRecording();
+    drawBackground(canvas);
+    for (const { scene, x, y } of labels) {
+      canvas.save();
+      canvas.translate(x, y);
+      drawSceneOnCanvas(canvas, scene, { color: 'navy' });
+      canvas.restore();
+    }
+    const picture = recorder.finishRecordingAsPicture();
+    recorder.dispose();
+    return picture;
+  }, [labels]);
+  // Dispose of each picture a frame after it's replaced.
+  React.useEffect(
+    () => () => requestAnimationFrame(() => picture.dispose()),
+    [picture],
+  );
+  return (
+    <Canvas style={{ width: 300, height: 200 }}>
+      <Picture picture={picture} />
+    </Canvas>
+  );
+};
+```
+
+`drawSceneToPicture(scene, options)` records one scene as a picture. Whoever
+records a picture owns it and must dispose of it once nothing draws it: on the
+web it lives in CanvasKit's memory, which isn't garbage collected, and on
+iOS and Android it's freed only when its JavaScript object is collected.
+Dispose of a replaced picture a frame after the new one is drawn, as above,
+since a canvas may still be drawing it. `useScenePicture(scene, options)` does
+this for one scene in a component: it returns the scene's picture, recorded
+again only when the scene or one of the options' values changes.
 
 ## Not supported yet
 
