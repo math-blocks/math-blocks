@@ -6,7 +6,7 @@ import HomePage from './home/home-page';
 import EditorPage from './editor/editor-page';
 import EditorApiPage from './editor-api/editor-api-page';
 import MathFieldsPage from './math-fields/math-fields-page';
-import MathRendererPage from './math-renderer/math-renderer-page';
+import MathViewPage from './math-renderer/math-view-page';
 import FontsPage from './fonts/fonts-page';
 import ParserPage from './parser/parser-page';
 import SolverPage from './solver/solver-page';
@@ -32,7 +32,7 @@ const router = createHashRouter([
   { path: '/', Component: HomePage },
   { path: '/editor', Component: EditorPage },
   { path: '/math-fields', Component: MathFieldsPage },
-  { path: '/math-renderer', Component: MathRendererPage },
+  { path: '/math-renderer', Component: MathViewPage },
   { path: '/fonts', Component: FontsPage },
   { path: '/editor-api', Component: EditorApiPage },
   { path: '/parser', Component: ParserPage },

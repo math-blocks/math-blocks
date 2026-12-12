@@ -17,7 +17,7 @@ import {
   styled,
 } from '../shared/sample-math';
 
-import styles from './math-renderer-page.module.css';
+import styles from './math-view-page.module.css';
 
 // Inline math: text style, at the paragraph's size.
 const Inline: React.FunctionComponent<{
@@ -312,7 +312,7 @@ const Reference: React.FunctionComponent = () => (
   </section>
 );
 
-const MathRendererPage: React.FunctionComponent = () => {
+const MathViewPage: React.FunctionComponent = () => {
   const fontData = useFont('stix-two-math');
   if (!fontData) {
     return null;
@@ -339,4 +339,4 @@ const MathRendererPage: React.FunctionComponent = () => {
   );
 };
 
-export default MathRendererPage;
+export default MathViewPage;
