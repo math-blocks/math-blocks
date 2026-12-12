@@ -204,14 +204,15 @@ When the editor is given a `testID`, the view the math is drawn in has the
 ## MathInput
 
 `MathInput` is a `MathEditor` in a box that looks like a text field, for
-answers in a form. It takes the same props as the web `MathInput`:
+answers in a form. It takes the web `MathInput`'s props, except that it's
+sized with `fontSize`, like `Text`, rather than with a `size`:
 
 ```tsx
 import { MathInput } from '@math-blocks/react-native';
 
 <MathInput
   placeholder="Your answer"
-  size="large"
+  fontSize={30}
   variant="filled"
   invalid={wrong}
   suffix={<Text>cm</Text>}
@@ -220,9 +221,10 @@ import { MathInput } from '@math-blocks/react-native';
 />;
 ```
 
-- `size` is `small`, `medium` (the default) or `large`, and sets the padding,
-  the minimum height and the math's font size. `fontSize` overrides the font
-  size.
+- `fontSize` is the math's font size, 22 by default, or 18 for an inline
+  input. The padding, minimum height and corner radius grow with it: at 22
+  they're the web input's medium size's, and 16 and 30 come close to its
+  small and large sizes.
 - `variant` is `outlined` (the default), `filled` or `underlined`.
 - `inline` makes a small box that sits in a line of text, in a row of views.
 - `disabled`, `readOnly` and `invalid` change the look. A disabled input
@@ -237,7 +239,7 @@ Pressing the box outside the math focuses the editor, with the cursor at
 whichever end of the math is nearer. Its `ref` is the editor's
 `MathEditorHandle`.
 
-The look is a `StyleSheet` with the web input's sizes and colors, light or
+The look is a `StyleSheet` with the web input's spacing and colors, light or
 dark from `useColorScheme()`. The colors are in `MATH_INPUT_COLORS`. To change
 it, pass `style` for the box or `styles` for its parts (`root`, `math`,
 `placeholder` and `suffix`), which go after the built-in styles. `unstyled`
@@ -246,6 +248,26 @@ leaves out the built-in look, so that `style` and `styles` are all there is.
 When the input is given a `testID`, the editor gets it with `-editor` added,
 the view around the math `-math`, the placeholder `-placeholder` and the
 suffix's view `-suffix`.
+
+## Text size
+
+`MathRenderer`, `MathEditor` and `MathInput` follow the system text size, as
+React Native's `Text` does: Dynamic Type on iOS, and the font size setting on
+Android. Their `fontSize` is the size at the default text size, and it's
+multiplied by the window's `fontScale`, so that math grows with the text
+around it, and changes when the user changes the setting. `MathInput`'s box
+grows with its math, and a string placeholder scales as `Text` does.
+
+They take `Text`'s two props for it:
+
+- `allowFontScaling={false}` draws the math at `fontSize` whatever the text
+  size, for math that has to fit a fixed space.
+- `maxFontSizeMultiplier` limits how far the text size scales it, e.g. `1.5`.
+  Leave it out, or pass `0`, for no limit.
+
+The math keypad's keys keep their size, since they're sized to fit the
+screen. The math on them doesn't scale; their text labels, such as the tab
+names, do, as `Text` does.
 
 ## MathProvider
 

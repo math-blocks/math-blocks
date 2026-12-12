@@ -16,10 +16,11 @@ import type {
 
 import * as Editor from '@math-blocks/editor';
 
+import { useFontScale } from './font-scale';
+import type { FontScalingProps } from './font-scale';
 import { MathEditor } from './math-editor';
 import type { MathEditorHandle, MathEditorProps } from './math-editor';
 
-export type MathInputSize = 'small' | 'medium' | 'large';
 export type MathInputVariant = 'outlined' | 'filled' | 'underlined';
 
 /**
@@ -88,7 +89,7 @@ export const MATH_INPUT_COLORS: {
   },
 };
 
-export type MathInputProps = {
+export type MathInputProps = FontScalingProps & {
   /**
    * The math the input starts with. Defaults to an empty row. A new `row`
    * replaces the math and starts a new undo history, as with `MathEditor`.
@@ -101,19 +102,11 @@ export type MathInputProps = {
    */
   readonly placeholder?: React.ReactNode;
   /**
-   * Sets the padding, the minimum height, the corner radius and the math's
-   * font size. Defaults to `'medium'`.
-   */
-  readonly size?: MathInputSize;
-  /**
    * `'outlined'` (the default) draws a border all round, `'filled'` a shaded
    * box with a bottom border, and `'underlined'` only a bottom border.
    */
   readonly variant?: MathInputVariant;
-  /**
-   * A small input that sits on a line of text, e.g. a blank in a sentence.
-   * It ignores `size`.
-   */
+  /** A small input that sits on a line of text, e.g. a blank in a sentence. */
   readonly inline?: boolean;
   /** The math can't be changed or focused, and is drawn muted. */
   readonly disabled?: boolean;
@@ -122,15 +115,17 @@ export type MathInputProps = {
   /** Marks the math as wrong, e.g. after a check, with a red border. */
   readonly invalid?: boolean;
   /**
-   * Leaves out the built-in look (the box, its colors, the sizes and the
+   * Leaves out the built-in look (the box, its colors, its padding and the
    * placeholder's position) but keeps the behaviour, for apps that style the
    * input themselves with `style` and `styles`.
    */
   readonly unstyled?: boolean;
   /**
-   * The math's font size. Defaults to 16, 22 or 30 for the small, medium and
-   * large sizes, and 18 for an inline input. Only the math changes: the
-   * size's padding and minimum height stay as they are.
+   * The math's font size, in pixels, at the default system text size.
+   * Defaults to 22, or 18 for an inline input. The box's padding, minimum
+   * height and corner radius grow and shrink with it. The math and the box
+   * are both scaled by the system text size, as `Text` is, unless
+   * `allowFontScaling` is false; so is a string `placeholder`.
    */
   readonly fontSize?: number;
   /** Shown inside the box after the math, e.g. a "Correct" badge or a unit. */
@@ -178,15 +173,12 @@ export type MathInputProps = {
   readonly testID?: string;
 };
 
-const FONT_SIZES: Record<MathInputSize, number> = {
-  small: 16,
-  medium: 22,
-  large: 30,
-};
+const DEFAULT_FONT_SIZE = 22;
 const INLINE_FONT_SIZE = 18;
 
-// The box's padding, minimum height and corner radius for each size, from the
-// web MathInput's stylesheet.
+// The box's padding, minimum height and corner radius, from the web
+// MathInput's stylesheet: its medium size, whose math is 22px, and its inline
+// input, whose math is 18px. They grow in step with the math's font size.
 type Metrics = {
   readonly paddingVertical: number;
   readonly paddingHorizontal: number;
@@ -194,25 +186,11 @@ type Metrics = {
   readonly minHeight: number;
 };
 
-const SIZES: Record<MathInputSize, Metrics> = {
-  small: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    minHeight: 36,
-  },
-  medium: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    minHeight: 48,
-  },
-  large: {
-    paddingVertical: 12,
-    paddingHorizontal: 18,
-    borderRadius: 12,
-    minHeight: 60,
-  },
+const BOX: Metrics = {
+  paddingVertical: 10,
+  paddingHorizontal: 14,
+  borderRadius: 10,
+  minHeight: 48,
 };
 
 const INLINE: Metrics = {
@@ -221,9 +199,18 @@ const INLINE: Metrics = {
   borderRadius: 8,
   minHeight: 0,
 };
+const INLINE_MIN_WIDTH = 40;
+
+const scaleMetrics = (metrics: Metrics, scale: number): Metrics => ({
+  paddingVertical: metrics.paddingVertical * scale,
+  paddingHorizontal: metrics.paddingHorizontal * scale,
+  borderRadius: metrics.borderRadius * scale,
+  minHeight: metrics.minHeight * scale,
+});
 
 type BoxState = {
-  readonly size: MathInputSize;
+  /** The math's font size, after the system text size scales it. */
+  readonly fontSize: number;
   readonly variant: MathInputVariant;
   readonly inline: boolean;
   readonly focused: boolean;
@@ -241,13 +228,18 @@ export const getMathInputBoxStyle = (
   state: BoxState,
   colors: MathInputColors,
 ): ViewStyle => {
-  const metrics = state.inline ? INLINE : SIZES[state.size];
+  const scale =
+    state.fontSize / (state.inline ? INLINE_FONT_SIZE : DEFAULT_FONT_SIZE);
   let style: ViewStyle = {
-    ...metrics,
+    ...scaleMetrics(state.inline ? INLINE : BOX, scale),
     backgroundColor: colors.background,
   };
   if (state.inline) {
-    style = { ...style, alignSelf: 'flex-start', minWidth: 40 };
+    style = {
+      ...style,
+      alignSelf: 'flex-start',
+      minWidth: INLINE_MIN_WIDTH * scale,
+    };
   }
   switch (state.variant) {
     case 'outlined':
@@ -302,7 +294,7 @@ export const getMathInputBoxStyle = (
 
 /**
  * A `MathEditor` drawn as a form input: a box with a placeholder, a focus
- * ring, sizes, variants, and disabled, read-only and invalid states, like the
+ * ring, variants, and disabled, read-only and invalid states, like the
  * web `MathInput`. A press on the box outside the math focuses the editor,
  * with the cursor at the nearer end of the math. Pass a `ref` to get the
  * editor's `MathEditorHandle`.
@@ -316,19 +308,21 @@ export const MathInput = React.forwardRef<MathEditorHandle, MathInputProps>(
     const {
       row,
       placeholder,
-      size = 'medium',
       variant = 'outlined',
       inline = false,
       disabled = false,
       readOnly = false,
       invalid = false,
       unstyled = false,
-      fontSize,
+      fontSize: unscaledFontSize,
       suffix,
       styles: partStyles = {},
       testID,
     } = props;
 
+    const fontSize =
+      (unscaledFontSize ?? (inline ? INLINE_FONT_SIZE : DEFAULT_FONT_SIZE)) *
+      useFontScale(props);
     const colors =
       useColorScheme() === 'dark'
         ? MATH_INPUT_COLORS.dark
@@ -395,7 +389,7 @@ export const MathInput = React.forwardRef<MathEditorHandle, MathInputProps>(
       ? undefined
       : getMathInputBoxStyle(
           {
-            size,
+            fontSize,
             variant,
             inline,
             // Disabling the editor blurs it, but only after this render, so
@@ -429,9 +423,9 @@ export const MathInput = React.forwardRef<MathEditorHandle, MathInputProps>(
             disabled={disabled}
             inline={inline}
             emptyRowPlaceholders={props.emptyRowPlaceholders}
-            fontSize={
-              fontSize ?? (inline ? INLINE_FONT_SIZE : FONT_SIZES[size])
-            }
+            fontSize={fontSize}
+            // fontSize is already scaled by the system text size.
+            allowFontScaling={false}
             color={props.color ?? (disabled ? colors.muted : colors.text)}
             showSoftInputOnFocus={props.showSoftInputOnFocus}
             onChange={(state) => {
@@ -470,6 +464,8 @@ export const MathInput = React.forwardRef<MathEditorHandle, MathInputProps>(
                     partStyles.placeholder,
                   ]}
                   numberOfLines={1}
+                  allowFontScaling={props.allowFontScaling}
+                  maxFontSizeMultiplier={props.maxFontSizeMultiplier}
                 >
                   {placeholder}
                 </Text>
