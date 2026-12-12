@@ -167,7 +167,7 @@ import { MathInput } from '@math-blocks/react-native';
   small and large sizes.
 - `variant` is `outlined` (the default), `filled` or `underlined`.
 - `inline` makes a small box that sits in a line of text, in a row of views.
-- `disabled`, `readOnly` and `invalid` change the look. A disabled input
+- `disabled`, `readonly` and `invalid` change the look. A disabled input
   can't be focused or edited, and draws the math muted. A read-only one can
   be focused and selected but not changed.
 - `placeholder` shows while the math is empty. A string is drawn as text and

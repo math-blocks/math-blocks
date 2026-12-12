@@ -138,7 +138,7 @@ export type MathInputProps = FontScalingProps &
     /** The math can't be changed or focused, and is drawn muted. */
     readonly disabled?: boolean;
     /** The math can be selected, but not changed. */
-    readonly readOnly?: boolean;
+    readonly readonly?: boolean;
     /** Marks the math as wrong, e.g. after a check, with a red border. */
     readonly invalid?: boolean;
     /**
@@ -249,7 +249,7 @@ type BoxState = {
   readonly inline: boolean;
   readonly focused: boolean;
   readonly invalid: boolean;
-  readonly readOnly: boolean;
+  readonly readonly: boolean;
   readonly disabled: boolean;
 };
 
@@ -309,7 +309,7 @@ export const getMathInputBoxStyle = (
   if (state.invalid) {
     style = { ...style, borderColor: colors.invalid };
   }
-  if (state.readOnly) {
+  if (state.readonly) {
     style = {
       ...style,
       borderColor: 'transparent',
@@ -345,7 +345,7 @@ export const MathInput = React.forwardRef<MathInputHandle, MathInputProps>(
       variant = 'outlined',
       inline = false,
       disabled = false,
-      readOnly = false,
+      readonly = false,
       invalid = false,
       unstyled = false,
       fontSize: unscaledFontSize,
@@ -433,7 +433,7 @@ export const MathInput = React.forwardRef<MathInputHandle, MathInputProps>(
             // hide the focus ring at once.
             focused: focused && !disabled,
             invalid,
-            readOnly,
+            readonly,
             disabled,
           },
           colors,
@@ -456,7 +456,7 @@ export const MathInput = React.forwardRef<MathInputHandle, MathInputProps>(
           <MathEditor
             ref={setEditor}
             math={initial}
-            readonly={readOnly}
+            readonly={readonly}
             disabled={disabled}
             inline={inline}
             emptyRowPlaceholders={props.emptyRowPlaceholders}

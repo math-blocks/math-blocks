@@ -16,7 +16,7 @@ const INITIAL_ROW = Tex.parse('2x+\\frac{1}{3}=\\sqrt{y}');
 export const UnstyledPage = (): React.ReactElement => {
   const [row, setRow] = React.useState(INITIAL_ROW);
   const [fontSize, setFontSize] = React.useState(32);
-  const [readOnly, setReadOnly] = React.useState(false);
+  const [readonly, setReadonly] = React.useState(false);
   const [systemKeyboard, setSystemKeyboard] = React.useState(false);
   const [submitted, setSubmitted] = React.useState<string | null>(null);
 
@@ -36,7 +36,7 @@ export const UnstyledPage = (): React.ReactElement => {
           unstyled
           math={INITIAL_ROW}
           fontSize={fontSize}
-          readOnly={readOnly}
+          readonly={readonly}
           // Left out, the editor uses the keypad.
           showSoftInputOnFocus={systemKeyboard ? true : undefined}
           onChange={(state) => setRow(state.row)}
@@ -62,7 +62,7 @@ export const UnstyledPage = (): React.ReactElement => {
         format={(size) => `${size}px`}
       />
       <View style={styles.row}>
-        <Toggle label="Read-only" value={readOnly} onChange={setReadOnly} />
+        <Toggle label="Read-only" value={readonly} onChange={setReadonly} />
         <Toggle
           label="System keyboard instead of the keypad"
           value={systemKeyboard}

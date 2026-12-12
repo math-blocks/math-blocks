@@ -235,8 +235,8 @@ describe('states', () => {
     expect(boxStyle().borderColor).toBe(light.invalid);
   });
 
-  test("readOnly: a muted box, and the math can't be changed", async () => {
-    await renderInput({ readOnly: true });
+  test("readonly: a muted box, and the math can't be changed", async () => {
+    await renderInput({ readonly: true });
     expect(boxStyle()).toMatchObject({
       borderColor: 'transparent',
       backgroundColor: light.mutedBackground,
