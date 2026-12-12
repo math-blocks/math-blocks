@@ -1,8 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
-// How the editor's pictures are disposed of. What recordScene draws is
-// checked against drawScene in draw-scene.test.tsx.
+// How the pictures of scenes are disposed of. What they draw is checked in
+// draw-scene.test.tsx.
 import { act, renderHook } from '@testing-library/react';
 import { LoadSkiaWeb } from '@shopify/react-native-skia/lib/module/web';
 import type { SkPicture } from '@shopify/react-native-skia';
@@ -12,16 +12,16 @@ import * as Tex from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import type { DrawSceneOptions } from '../draw-scene';
-import type * as RecordScene from '../record-scene';
+import type * as DrawScene from '../draw-scene';
 import { loadStix } from './fonts';
 
-let useRecordedScene: typeof RecordScene.useRecordedScene;
+let useScenePicture: typeof DrawScene.useScenePicture;
 let stix: FontData;
 
 beforeAll(async () => {
   await LoadSkiaWeb();
   // Imported after LoadSkiaWeb, which sets up the CanvasKit it records with.
-  ({ useRecordedScene } = await import('../record-scene'));
+  ({ useScenePicture } = await import('../draw-scene'));
   stix = await loadStix();
 });
 
@@ -37,7 +37,7 @@ const typeset = (tex: string): Typesetter.SceneGraph.Scene =>
 
 const options: DrawSceneOptions = {};
 
-describe('useRecordedScene', () => {
+describe('useScenePicture', () => {
   let frames: FrameRequestCallback[];
   beforeEach(() => {
     frames = [];
@@ -64,7 +64,7 @@ describe('useRecordedScene', () => {
   test('keeps the same picture while the scene is the same', () => {
     const scene = typeset('x^2');
     const { result, rerender } = renderHook(() =>
-      useRecordedScene(scene, options),
+      useScenePicture(scene, options),
     );
     const first = result.current;
     rerender();
@@ -73,9 +73,34 @@ describe('useRecordedScene', () => {
     expect(isDisposed(first)).toBe(false);
   });
 
+  test('keeps the picture for new options objects with the same values', () => {
+    const scene = typeset('x^2');
+    const { result, rerender } = renderHook(
+      ({ options }: { options: DrawSceneOptions }) =>
+        useScenePicture(scene, options),
+      {
+        initialProps: {
+          options: {
+            color: 'teal',
+            placeholderColors: { borderColor: 'gray' },
+          },
+        },
+      },
+    );
+    const first = result.current;
+    rerender({
+      options: { color: 'teal', placeholderColors: { borderColor: 'gray' } },
+    });
+    expect(result.current).toBe(first);
+    rerender({
+      options: { color: 'teal', placeholderColors: { borderColor: 'red' } },
+    });
+    expect(result.current).not.toBe(first);
+  });
+
   test('disposes of a picture a frame after a new scene replaces it', () => {
     const { result, rerender } = renderHook(
-      ({ scene }) => useRecordedScene(scene, options),
+      ({ scene }) => useScenePicture(scene, options),
       { initialProps: { scene: typeset('x^2') } },
     );
     const first = result.current;
@@ -91,7 +116,7 @@ describe('useRecordedScene', () => {
 
   test('disposes of the last picture a frame after unmounting', () => {
     const { result, unmount } = renderHook(() =>
-      useRecordedScene(typeset('x^2'), options),
+      useScenePicture(typeset('x^2'), options),
     );
     const picture = result.current;
     unmount();

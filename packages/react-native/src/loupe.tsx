@@ -81,7 +81,7 @@ const makeOutline = (
  * top-left corner is there.
  *
  * @param layout Where the loupe goes, and how far it magnifies.
- * @param picture The editor's drawing of its math, from `recordScene`.
+ * @param picture The editor's drawing of its math, from `drawSceneToPicture`.
  * @param slideY How far the drawing is moved down from where the layout puts
  *   it, while it slides to another row.
  * @returns The loupe's Skia elements.

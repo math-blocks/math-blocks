@@ -1,4 +1,3 @@
-import * as React from 'react';
 import {
   PaintStyle,
   Skia,
@@ -16,20 +15,139 @@ import { UnreachableCaseError } from '@math-blocks/core';
 import * as OpenType from '@math-blocks/opentype';
 import { SceneGraph } from '@math-blocks/typesetter';
 
-import {
-  PLACEHOLDER_BORDER_WIDTH,
-  getPath,
-  getSceneDrawContext,
-  skiaPathFromFontPath,
-} from './draw-scene';
-import type { DrawContext, DrawSceneOptions } from './draw-scene';
+// A Skia port of SceneRenderer in @math-blocks/react. It draws the same scene
+// graph, layer by layer, with Skia's canvas calls instead of SVG elements, and
+// records them as a picture, which `drawScene` and the editor draw. The
+// arithmetic is shared with the SVG renderer through the helpers in
+// SceneGraph, so both draw the same thing. On the web, Skia draws with
+// CanvasKit into a <canvas>; on iOS and Android it draws with the native Skia
+// module, from the same code.
+//
+// Canvas calls, rather than Skia's React elements, because an editor draws
+// its math again each time the cursor or selection moves, and the loupe draws
+// it as the finger moves: recording a picture takes a fraction of the time
+// that rendering an element for each glyph, and drawing them, does.
 
-// drawScene's drawing, made with Skia's canvas calls rather than its React
-// elements. The editor draws math again each time the cursor or selection
-// moves, and the loupe draws it as the finger moves: a picture recorded with
-// these calls takes a fraction of the time that rendering drawScene's
-// elements, and drawing them, does on a phone. The PNG snapshots in
-// draw-scene.test.tsx check that both draw exactly the same.
+/**
+ * Builds a Skia path from a glyph's outline in a font.
+ *
+ * @param path The outline's commands, from `@math-blocks/opentype`.
+ * @returns The Skia path.
+ */
+export const skiaPathFromFontPath = (path: OpenType.Path): SkPath => {
+  const builder = Skia.PathBuilder.Make();
+  for (const cmd of path) {
+    switch (cmd.type) {
+      case 'M':
+        builder.moveTo(cmd.x, cmd.y);
+        break;
+      case 'L':
+        builder.lineTo(cmd.x, cmd.y);
+        break;
+      case 'C':
+        builder.cubicTo(cmd.x1, cmd.y1, cmd.x2, cmd.y2, cmd.x, cmd.y);
+        break;
+      case 'Q':
+        builder.quadTo(cmd.x1, cmd.y1, cmd.x, cmd.y);
+        break;
+      default:
+        builder.close();
+    }
+  }
+  return builder.build();
+};
+
+// A font's glyph outlines never change, so each glyph's SkPath is built once
+// per font and reused by every render and every renderer. This plays the role
+// of the SVG renderer's <defs>.
+const pathCache = new WeakMap<OpenType.Font, Map<number, SkPath>>();
+
+/**
+ * Gets the Skia path of a glyph, built the first time it's asked for.
+ *
+ * @param font The font the glyph is in.
+ * @param glyphID The glyph's ID in the font.
+ * @returns The glyph's path, the same one each time.
+ */
+export const getPath = (font: OpenType.Font, glyphID: number): SkPath => {
+  let paths = pathCache.get(font);
+  if (!paths) {
+    paths = new Map();
+    pathCache.set(font, paths);
+  }
+  let path = paths.get(glyphID);
+  if (path === undefined) {
+    path = skiaPathFromFontPath(font.getGlyph(glyphID).path);
+    paths.set(glyphID, path);
+  }
+  return path;
+};
+
+/**
+ * How empty rows, such as an empty numerator or subscript, are drawn:
+ * - `'solid'`: a light gray filled box, which disappears, leaving only the
+ *   cursor, in the row the cursor is in while the editor has focus.
+ * - `'dashed'`: a box with a dashed outline and no fill. In the row the cursor
+ *   is in, while the editor has focus, the outline is blue and the box is
+ *   filled light blue.
+ * - `'none'`: nothing; an empty row is left blank.
+ *
+ * The same as `EmptyRowPlaceholders` in `@math-blocks/react`. The colors are
+ * set with `placeholderColors`.
+ */
+export type EmptyRowPlaceholders = 'dashed' | 'solid' | 'none';
+
+export type DrawContext = {
+  // The color that SVG's `currentColor` resolves to: the color the scene is
+  // drawn in, or the color of the nearest group that sets one.
+  readonly color: string;
+  readonly placeholders: Exclude<EmptyRowPlaceholders, 'none'>;
+  readonly placeholderColors: SceneGraph.PlaceholderColors;
+};
+
+/** Options for `drawScene`. */
+export type DrawSceneOptions = {
+  /**
+   * The color glyphs and rules are drawn in where the scene doesn't give one,
+   * the role CSS `color` plays for the SVG renderer. Defaults to black.
+   */
+  readonly color?: string;
+  /** Draws the bounding box of each group and glyph. */
+  readonly showHitboxes?: boolean;
+  /** A color to fill the whole drawing with, behind the math. */
+  readonly highlight?: string;
+  /**
+   * How to draw the placeholders in empty rows, which the scene has when it
+   * was typeset with the context's `emptyRowPlaceholders` on. Defaults to
+   * `'solid'`.
+   */
+  readonly placeholders?: Exclude<EmptyRowPlaceholders, 'none'>;
+  /**
+   * The placeholders' colors. Any left out are the light color scheme's (see
+   * `SceneGraph.PLACEHOLDER_COLORS` in `@math-blocks/typesetter`).
+   */
+  readonly placeholderColors?: Partial<SceneGraph.PlaceholderColors>;
+};
+
+/**
+ * The colors and placeholder style a scene is drawn with.
+ *
+ * @param options The options it's drawn with.
+ * @returns The options' values, with the defaults for those left out.
+ */
+export const getSceneDrawContext = (
+  options: DrawSceneOptions,
+): DrawContext => ({
+  color: options.color ?? 'black',
+  placeholders: options.placeholders ?? 'solid',
+  placeholderColors: {
+    ...SceneGraph.PLACEHOLDER_COLORS.light,
+    ...options.placeholderColors,
+  },
+});
+
+// The width of a dashed placeholder's outline, as in the SVG renderer.
+export const PLACEHOLDER_BORDER_WIDTH = 1.5;
 
 const { getStroke, getStrokeInFontUnits } = SceneGraph;
 
@@ -284,23 +402,46 @@ const drawNode = (
 };
 
 /**
- * Records what `drawScene(scene, options)` draws as a picture, with canvas
- * calls, which is much quicker than rendering drawScene's elements.
+ * Draws a scene on a canvas, with the top-left corner of the drawing at the
+ * canvas's origin. {@link drawSceneToPicture} draws it on a picture recorder's
+ * canvas; tests draw it on a canvas that writes down each call.
  *
+ * @param canvas The canvas to draw on.
  * @param scene The scene to draw.
- * @param options How to draw it, as for `drawScene`.
- * @returns The picture, `SceneGraph.getSceneSize(scene)` in size, with the
- *   drawing's top-left corner at (0, 0).
+ * @param options How to draw it.
  */
-export const recordScene = (
+export const drawSceneOnCanvas = (
+  canvas: SkCanvas,
   scene: SceneGraph.Scene,
   options: DrawSceneOptions = {},
-): SkPicture => {
+): void => {
+  const context = getSceneDrawContext(options);
   const { width, height } = SceneGraph.getSceneSize(scene);
   const { x: padding, y: yAdjust } = SceneGraph.getSceneOffset(scene);
   paints = new Map();
   try {
-    return record(scene, options, width, height, padding, yAdjust);
+    if (options.highlight !== undefined) {
+      canvas.drawRect(
+        Skia.XYWHRect(0, 0, width, height),
+        makePaint(options.highlight),
+      );
+    }
+    canvas.save();
+    canvas.translate(padding, yAdjust);
+    // The selection layer is empty when nothing is selected and there's no
+    // cursor to draw.
+    if (scene.selection.children.length > 0) {
+      drawGroup(canvas, scene.selection, context);
+    }
+    drawGroup(canvas, scene.content, context);
+    canvas.restore();
+    // As in the SVG renderer, the hitboxes aren't moved down by yAdjust.
+    if (options.showHitboxes) {
+      canvas.save();
+      canvas.translate(padding, 0);
+      drawGroup(canvas, scene.hitboxes, context);
+      canvas.restore();
+    }
   } finally {
     for (const paint of paints.values()) {
       paint.dispose?.();
@@ -309,76 +450,25 @@ export const recordScene = (
   }
 };
 
-const record = (
-  scene: SceneGraph.Scene,
-  options: DrawSceneOptions,
-  width: number,
-  height: number,
-  padding: number,
-  yAdjust: number,
-): SkPicture => {
-  const context = getSceneDrawContext(options);
-  const recorder = Skia.PictureRecorder();
-  // Without bounds, as drawAsPicture records, so that nothing drawn past
-  // the scene's edges, such as a hitbox, is cut off.
-  const canvas = recorder.beginRecording();
-  if (options.highlight !== undefined) {
-    canvas.drawRect(
-      Skia.XYWHRect(0, 0, width, height),
-      makePaint(options.highlight),
-    );
-  }
-  canvas.save();
-  canvas.translate(padding, yAdjust);
-  if (scene.selection.children.length > 0) {
-    drawGroup(canvas, scene.selection, context);
-  }
-  drawGroup(canvas, scene.content, context);
-  canvas.restore();
-  if (options.showHitboxes) {
-    canvas.save();
-    canvas.translate(padding, 0);
-    drawGroup(canvas, scene.hitboxes, context);
-    canvas.restore();
-  }
-  const picture = recorder.finishRecordingAsPicture();
-  recorder.dispose();
-  return picture;
-};
-
 /**
- * Records `scene` with {@link recordScene} each time it or `options` change,
- * and disposes of each picture once it's been replaced and nothing draws it
- * any more.
- *
- * On the web, a picture lives in CanvasKit's memory, which isn't garbage
- * collected, so a picture that isn't disposed of is never freed. On iOS and
- * Android it's freed once its JavaScript object is collected, which may be
- * long after it's replaced. An editor makes a new picture on each edit and
- * each move of the cursor, so either way the old ones would pile up.
- *
- * A picture is disposed of a frame after it's replaced, or after the
- * component unmounts, rather than at once: by then the canvases that drew it,
- * the editor's and the loupe's, have drawn the new one.
+ * Records a scene as a picture. `drawScene` draws one, and `MathEditor` and
+ * its loupe draw the one `useScenePicture` keeps.
  *
  * @param scene The scene to draw.
- * @param options How to draw it, as for `drawScene`.
- * @returns The picture of the scene, the same one until `scene` or `options`
- *   changes.
+ * @param options How to draw it.
+ * @returns The picture, `SceneGraph.getSceneSize(scene)` in size, with the
+ *   drawing's top-left corner at (0, 0).
  */
-export const useRecordedScene = (
+export const drawSceneToPicture = (
   scene: SceneGraph.Scene,
-  options: DrawSceneOptions,
+  options: DrawSceneOptions = {},
 ): SkPicture => {
-  const picture = React.useMemo(
-    () => recordScene(scene, options),
-    [scene, options],
-  );
-  React.useEffect(
-    () => () => {
-      requestAnimationFrame(() => picture.dispose?.());
-    },
-    [picture],
-  );
+  const recorder = Skia.PictureRecorder();
+  // Without bounds, so that nothing drawn past the scene's edges, such as a
+  // hitbox, is cut off.
+  const canvas = recorder.beginRecording();
+  drawSceneOnCanvas(canvas, scene, options);
+  const picture = recorder.finishRecordingAsPicture();
+  recorder.dispose();
   return picture;
 };

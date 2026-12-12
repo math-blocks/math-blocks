@@ -342,11 +342,16 @@ can draw over the keypad.
 
 ## drawScene
 
-`drawScene(scene, options)` returns the Skia elements that draw a typeset
+`drawScene(scene, options)` returns the Skia element that draws a typeset
 scene, without a `Canvas`, for drawing math as part of something else, or
 off screen with Skia's `drawAsPicture`. The drawing's top-left corner is at
 (0, 0), and its size is `SceneGraph.getSceneSize(scene)` from
 `@math-blocks/typesetter`.
+
+The scene is drawn as one Skia picture, recorded with canvas calls, rather
+than as an element for each glyph, which is several times quicker to draw.
+The picture is recorded again only when the scene or one of the options
+changes, and disposed of once it's replaced or the element unmounts.
 
 ## Development
 
@@ -354,6 +359,18 @@ The package uses React 19, while the rest of the repository uses React 18.
 pnpm installs both: this package's `node_modules` has React 19 and its types,
 and `pnpm-workspace.yaml` keeps `@types/react` from being hoisted, so that
 packages that don't declare it still find React 18's types at the root.
+
+### On the web
+
+The web build (react-native-web, with Skia drawing through CanvasKit) is for
+developing and testing: the demo and the e2e tests run on it. It has a limit
+that iOS and Android don't: each Skia `Canvas`, and so each `MathRenderer` and
+`MathEditor`, takes a WebGL context of its own, and browsers only keep about
+16 of them on a page. Past that, the canvases fail to draw and show a broken
+image. Keep pages you develop or test on the web to fewer pieces of math than
+that. [#1510](https://github.com/math-blocks/math-blocks/issues/1510) tracks a
+workaround. Off-screen drawing, such as the keypad's key images, uses the CPU
+on the web for the same reason (see `MathProvider`).
 
 ### Tests
 
@@ -366,7 +383,7 @@ would otherwise get React 18.
 - **Components** run in jsdom with React Testing Library, the same as
   `@math-blocks/react`'s. The tests mock Skia, whose `Canvas` needs a native
   module or CanvasKit.
-- **Rendering** snapshots describe the Skia elements `drawScene` returns. A few
+- **Rendering** snapshots list the canvas calls a scene is drawn with. A few
   tests also draw with Skia's
   [headless mode](https://shopify.github.io/react-native-skia/docs/getting-started/headless),
   which draws with CanvasKit, Skia compiled to WebAssembly, in Node, and check

@@ -12,14 +12,14 @@ import * as Typesetter from '@math-blocks/typesetter';
 
 import type * as Loupe from '../loupe';
 import { layOutLoupe } from '../loupe-layout';
-import type * as RecordScene from '../record-scene';
+import type * as DrawSceneToPicture from '../draw-scene-to-picture';
 import { loadStix } from './fonts';
 import { expectToMatchImageSnapshot } from './image-snapshot';
 
 type Headless = typeof import('@shopify/react-native-skia/lib/module/headless');
 
 let drawLoupe: typeof Loupe.drawLoupe;
-let recordScene: typeof RecordScene.recordScene;
+let drawSceneToPicture: typeof DrawSceneToPicture.drawSceneToPicture;
 let headless: Headless;
 let stix: FontData;
 
@@ -27,7 +27,7 @@ beforeAll(async () => {
   await LoadSkiaWeb();
   // Imported after LoadSkiaWeb, which sets up the CanvasKit they draw with.
   ({ drawLoupe } = await import('../loupe'));
-  ({ recordScene } = await import('../record-scene'));
+  ({ drawSceneToPicture } = await import('../draw-scene-to-picture'));
   headless = await import('@shopify/react-native-skia/lib/module/headless');
   stix = await loadStix();
 });
@@ -101,7 +101,7 @@ const drawCase = async (
     surface,
     <headless.Group>
       <headless.Fill color="#e5e5ea" />
-      {drawLoupe(layout, recordScene(scene))}
+      {drawLoupe(layout, drawSceneToPicture(scene))}
     </headless.Group>,
   );
 };
