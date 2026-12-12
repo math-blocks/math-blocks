@@ -1,5 +1,14 @@
 # @math-blocks/react-common
 
+## 0.0.2
+
+### Patch Changes
+
+- 7a13f4c: `typesetMath` also returns the math's `baseline`, in pixels from the top of the drawing.
+- 31b397e: Add `typesetMath`, which typesets math the way `MathView` does, with the same defaults, and returns the scene, its size and the characters the font can't draw, without reporting them.
+- Updated dependencies
+  - @math-blocks/typesetter@0.2.3
+
 ## 0.0.1
 
 ### Patch Changes

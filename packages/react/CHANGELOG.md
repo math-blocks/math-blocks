@@ -1,5 +1,14 @@
 # @math-blocks/react
 
+## 0.5.1
+
+### Patch Changes
+
+- 31b397e: `MathView` typesets with `typesetMath` from `@math-blocks/react-common`, the same code as the React Native `MathView`. It draws the same as before.
+- Updated dependencies
+  - @math-blocks/react-common@0.0.2
+  - @math-blocks/typesetter@0.2.3
+
 ## 0.5.0
 
 ### Minor Changes
