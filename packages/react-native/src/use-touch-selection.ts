@@ -13,6 +13,8 @@ import type { ComposedGesture } from 'react-native-gesture-handler';
 import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
 
+import type { Drag } from './edge-auto-scroll';
+
 // How far, in pixels, a touch can move and still count as a tap rather than
 // a drag. It's about the slop React Native's Pressable allows.
 const TAP_SLOP = 10;
@@ -75,9 +77,13 @@ type Options = {
   // that selected has ended, or a double tap selected all. The editor then
   // shows handles to change it.
   readonly onTouchSelect: () => void;
-  // Called while a finger moves the cursor, or drags to select, with where
-  // it is in the view, for the loupe to follow, and with null when it lifts.
-  readonly onLoupe: (fingerX: number | null) => void;
+  // Called as a drag moves the cursor, or selects, with where it is in the
+  // view and how to move what it drags, for the loupe to follow and the
+  // math to scroll at its edges, and with null when it ends.
+  readonly onDrag: (drag: Drag | null) => void;
+  // The math's ScrollView's offset. A drag that moves the cursor follows the
+  // finger in the math, which can scroll under it.
+  readonly getScrollX: () => number;
 };
 
 export type TouchSelection = {
@@ -109,8 +115,9 @@ export type TouchSelection = {
  * - On a focused editor with no selection, a touch that starts on the caret,
  *   or within `CARET_SLOP` of it, and drags moves the cursor straight away,
  *   with no long press, and doesn't scroll.
- * - While a finger moves the cursor, or drags to select, `onLoupe` says where
- *   it is, for a loupe that shows the math under it. A mouse gets no loupe.
+ * - While a finger moves the cursor, or a drag selects, `onDrag` says where
+ *   it is, for a loupe that shows the math under it and to scroll the math
+ *   when it holds near an edge.
  * - A double tap selects all of the math, as a double click does in the web
  *   editor.
  * - A selection that a touch made, rather than a mouse, gets handles, through
@@ -129,7 +136,8 @@ export const useTouchSelection = ({
   apply,
   run,
   onTouchSelect,
-  onLoupe,
+  onDrag,
+  getScrollX,
 }: Options): TouchSelection => {
   const [selecting, setSelecting] = React.useState(false);
   // Whether the drag gesture is selecting, for its end to stop selecting
@@ -160,15 +168,28 @@ export const useTouchSelection = ({
     apply,
     run,
     onTouchSelect,
-    onLoupe,
+    onDrag,
+    getScrollX,
   });
-  latest.current = { getScene, focus, apply, run, onTouchSelect, onLoupe };
+  latest.current = {
+    getScene,
+    focus,
+    apply,
+    run,
+    onTouchSelect,
+    onDrag,
+    getScrollX,
+  };
 
   const [movingCursor, setMovingCursor] = React.useState(false);
   // Where the caret was, in the view, when a drag that moves it began, or
   // null when no drag is moving it. A ref, which the other gestures read
   // straight away.
-  const cursorGrab = React.useRef<Point | null>(null);
+  const cursorGrab = React.useRef<{
+    readonly caret: Point;
+    // The math's scroll offset then.
+    readonly scrollX: number;
+  } | null>(null);
   // Whether the drag moving the cursor has gone far enough to show the
   // loupe. Before that, it may yet be a tap.
   const cursorMoved = React.useRef(false);
@@ -198,8 +219,8 @@ export const useTouchSelection = ({
       selectingRef.current = false;
       latest.current.apply({ type: 'StopSelecting' });
       setSelecting(false);
+      latest.current.onDrag(null);
       if (!dragByMouse.current) {
-        latest.current.onLoupe(null);
         latest.current.onTouchSelect();
       }
     }
@@ -224,12 +245,20 @@ export const useTouchSelection = ({
     return { x: left + cursor.width / 2, y: top + cursor.height / 2 };
   };
 
+  const reportSelecting = (point: Point): void => {
+    latest.current.onDrag({
+      ...point,
+      move: (to) => placeFocus(to, true),
+      byMouse: dragByMouse.current,
+    });
+  };
+
   const stopMovingCursor = (): void => {
     if (cursorGrab.current) {
       cursorGrab.current = null;
       cursorMoved.current = false;
       setMovingCursor(false);
-      latest.current.onLoupe(null);
+      latest.current.onDrag(null);
     }
   };
 
@@ -321,16 +350,12 @@ export const useTouchSelection = ({
       // activated, which is a little way along it.
       startSelecting(dragStart.current ?? { x: e.x, y: e.y });
       latest.current.focus();
-      if (!dragByMouse.current) {
-        latest.current.onLoupe(e.x);
-      }
+      reportSelecting({ x: e.x, y: e.y });
     },
     onUpdate: (e) => {
       if (selectingRef.current) {
         placeFocus({ x: e.x, y: e.y }, true);
-        if (!dragByMouse.current) {
-          latest.current.onLoupe(e.x);
-        }
+        reportSelecting({ x: e.x, y: e.y });
       }
     },
     // Called when the drag ends, and when it fails or a scroll view takes
@@ -355,21 +380,29 @@ export const useTouchSelection = ({
         GestureStateManager.fail(e.handlerTag);
         return;
       }
-      cursorGrab.current = caret;
+      cursorGrab.current = {
+        caret,
+        scrollX: latest.current.getScrollX(),
+      };
       cursorMoved.current = false;
       setMovingCursor(true);
       GestureStateManager.activate(e.handlerTag);
     },
     onUpdate: (e) => {
-      const caret = cursorGrab.current;
-      if (!caret) {
+      const grab = cursorGrab.current;
+      if (!grab) {
         return;
       }
       // The caret moves as far as the finger, rather than jumping to it, so
-      // that it doesn't move when the touch lands beside it.
+      // that it doesn't move when the touch lands beside it. The math may
+      // have scrolled under the finger since, which moves it further.
       const point = {
-        x: caret.x + e.translationX,
-        y: caret.y + e.translationY,
+        x:
+          grab.caret.x +
+          e.translationX +
+          latest.current.getScrollX() -
+          grab.scrollX,
+        y: grab.caret.y + e.translationY,
       };
       placeFocus(point, false);
       if (
@@ -377,7 +410,11 @@ export const useTouchSelection = ({
         Math.hypot(e.translationX, e.translationY) > TAP_SLOP
       ) {
         cursorMoved.current = true;
-        latest.current.onLoupe(point.x);
+        latest.current.onDrag({
+          ...point,
+          move: (to) => placeFocus(to, false),
+          byMouse: false,
+        });
       }
     },
     onFinalize: stopMovingCursor,

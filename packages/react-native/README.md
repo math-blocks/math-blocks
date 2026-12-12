@@ -192,6 +192,11 @@ Touches on the math work like this:
   the finger lifts. A mouse gets no loupe. Like the selection handles, it's
   drawn by the `MathProvider` around the editor, so an editor without one
   has none.
+- When math is wider than the editor, a drag that moves the cursor, selects,
+  or drags a handle scrolls the math while it holds within 32 pt (a quarter
+  of the width, in a narrower editor) of the
+  editor's left or right edge, faster the nearer it is, so that it can reach
+  math out of view without letting go. It stops at the math's start and end.
 
 When the editor is given a `testID`, the view the math is drawn in has the
 `testID` with `-math` added, and the `ScrollView` around it `-scroll`.
