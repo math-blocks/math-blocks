@@ -56,16 +56,16 @@ one entry per font, so an app bundles only the fonts it imports. In an Expo
 app, `loadMathFont` from `@math-blocks/react-native/expo` loads one:
 
 ```tsx
-import stixTwoMath from '@math-blocks/fonts/native/stix-two-math';
-import { FontDataContext } from '@math-blocks/react-common';
-import { MathView } from '@math-blocks/react-native';
-import { loadMathFont } from '@math-blocks/react-native/expo';
-import { parse } from '@math-blocks/tex';
+import stixTwoMath from "@math-blocks/fonts/native/stix-two-math";
+import { FontDataContext } from "@math-blocks/react-common";
+import { MathView } from "@math-blocks/react-native";
+import { loadMathFont } from "@math-blocks/react-native/expo";
+import { parse } from "@math-blocks/tex";
 
-const fontData = await loadMathFont(stixTwoMath, ['calculus']);
+const fontData = await loadMathFont(stixTwoMath, ["calculus"]);
 
 <FontDataContext.Provider value={fontData}>
-  <MathView math={parse('x^2+1')} />
+  <MathView math={parse("x^2+1")} />
 </FontDataContext.Provider>;
 ```
 
@@ -73,10 +73,10 @@ Metro needs `woff` in its asset extensions to bundle the subsets. In
 `metro.config.js`:
 
 ```js
-const { getDefaultConfig } = require('expo/metro-config');
+const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
-config.resolver.assetExts.push('woff');
+config.resolver.assetExts.push("woff");
 module.exports = config;
 ```
 
@@ -97,9 +97,9 @@ An app without Expo loads the subsets however it can get their bytes, and
 builds the `FontData` with `loadFontSubsets`:
 
 ```ts
-import { getFontData, loadFontSubsets } from '@math-blocks/opentype';
+import { getFontData, loadFontSubsets } from "@math-blocks/opentype";
 
-const font = await loadFontSubsets(['calculus'], async (group) => {
+const font = await loadFontSubsets(["calculus"], async (group) => {
   // Return the subset's bytes as an ArrayBuffer, or anything with an
   // arrayBuffer() method, such as a fetch Response. For example, from files
   // bundled with the app, or from a copy of
@@ -120,12 +120,12 @@ size of the math. It reads the font from `FontDataContext` in
 `@math-blocks/react-common`:
 
 ```tsx
-import { FontDataContext } from '@math-blocks/react-common';
-import { MathView } from '@math-blocks/react-native';
-import { parse } from '@math-blocks/tex';
+import { FontDataContext } from "@math-blocks/react-common";
+import { MathView } from "@math-blocks/react-native";
+import { parse } from "@math-blocks/tex";
 
 <FontDataContext.Provider value={fontData}>
-  <MathView math={parse('x^2+1')} fontSize={32} color="#222" />
+  <MathView math={parse("x^2+1")} fontSize={32} color="#222" />
 </FontDataContext.Provider>;
 ```
 
@@ -148,7 +148,7 @@ rather than with a `size`, and the web `MathEditor`'s props that don't need
 the DOM, such as `renderMode`, `fontVariations` and `onCursorMove`:
 
 ```tsx
-import { MathInput } from '@math-blocks/react-native';
+import { MathInput } from "@math-blocks/react-native";
 
 <MathInput
   placeholder="Your answer"
@@ -257,8 +257,11 @@ Touches on the math work like this:
   cursor, or close to it, moves the cursor straight away, with no long press,
   and doesn't scroll.
 - While a finger moves the cursor, drags to select, or drags a selection
-  handle, a loupe above the editor shows the math under it, magnified so
-  that the cursor is about 32 pt tall (at least 1×, at most 2×). It hides when
+  handle, a loupe above the editor shows the math under it, magnified to
+  look like a 40 pt font (at least 1.25×, at most 2.5×). When there isn't
+  room above the editor for the math at that size, the loupe zooms out, down
+  to 1×, and if it still doesn't fit, it goes beside the finger instead. It
+  never goes below the editor, where the finger would hide it. It hides when
   the finger lifts. A mouse gets no loupe. Like the selection handles, it's
   drawn by the `MathProvider` around the editor, so an editor without one
   has none.
@@ -306,8 +309,8 @@ import {
   MathInput,
   MathProvider,
   MathScrollView,
-} from '@math-blocks/react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+} from "@math-blocks/react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 <MathProvider insets={useSafeAreaInsets()}>
   <MathScrollView>
