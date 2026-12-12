@@ -411,16 +411,49 @@ describe('selection handles', () => {
     expect(handlesShown()).toBe(true);
   });
 
+  test('are drawn with the math, and move as it scrolls', async () => {
+    // Jest has no UI thread to set the offset on, as iOS and Android do. The
+    // web follows the scroll events in JavaScript.
+    jest.replaceProperty(Platform, 'OS', 'web');
+    await renderEditor();
+    await doubleTap();
+    const knob = screen.getByTestId(`${HANDLE_TEST_IDS.start}-knob`, hidden);
+    // The math's view starts where the ScrollView does, and the start's dot
+    // is over the start of the math.
+    const { left } = StyleSheet.flatten(knob.props.style) as {
+      readonly left: number;
+    };
+    expect(left).toBeGreaterThan(-5);
+    expect(left).toBeLessThan(0);
+    await fireEvent.scroll(screen.getByTestId('editor-scroll'), {
+      nativeEvent: { contentOffset: { x: 12, y: 0 } },
+    });
+    const layer = screen.getByTestId('selection-handles', hidden);
+    expect(StyleSheet.flatten(layer.props.style)).toMatchObject({
+      transform: [{ translateX: -12 }],
+    });
+  });
+
   test('a handle scrolled out of the editor is hidden', async () => {
     await renderEditor();
     // The editor shows only the first 20 points of the math.
     boxes = { editor: [0, 0, 20, 100] };
+    await fireEvent(screen.getByTestId('editor-scroll'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 20, height: 100 } },
+    });
     await doubleTap();
-    // The view around the handle's bar and touch target.
-    const style = (side: keyof typeof HANDLE_TEST_IDS): unknown =>
-      StyleSheet.flatten(queryHandle(side)!.parent!.parent!.props.style);
-    expect(style('start')).not.toMatchObject({ opacity: 0 });
-    expect(style('end')).toMatchObject({ opacity: 0 });
+    // The handles are drawn with the math, and fade as it scrolls.
+    const opacity = (side: keyof typeof HANDLE_TEST_IDS): unknown =>
+      (
+        StyleSheet.flatten(
+          screen.getByTestId(`${HANDLE_TEST_IDS[side]}-mark`, hidden).props
+            .style,
+        ) as { readonly opacity: unknown }
+      ).opacity;
+    expect(opacity('start')).toBe(1);
+    expect(opacity('end')).toBe(0);
+    // Their touch targets, in the overlay, can't be grabbed.
+    expect(queryHandle('start')!.props.pointerEvents).toBe('auto');
     expect(queryHandle('end')!.props.pointerEvents).toBe('none');
   });
 
