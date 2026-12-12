@@ -60,9 +60,14 @@ const compareCarets = (
   return x.length - y.length;
 };
 
-// On iOS, and on the web, which draws iOS's handles, a dragged end stops at
-// the other one and keeps one node selected, as iOS's text selection does.
-// Android lets the ends cross, and the selection flips.
+/**
+ * Whether a dragged end of the selection can cross the other one. On iOS, and
+ * on the web, which draws iOS's handles, a dragged end stops at the other one
+ * and keeps one node selected, as iOS's text selection does. Android lets the
+ * ends cross, and the selection flips.
+ *
+ * @returns True on Android.
+ */
 const endsCanCross = (): boolean => isAndroid();
 
 type Point = { readonly x: number; readonly y: number };
@@ -221,9 +226,14 @@ const useHandleDrag = (
   });
 };
 
-// Where a handle is drawn for an end whose caret-wide box is `edge`: the bar
-// along the end, on iOS and the web, and the knob, which the touch target is
-// centred on.
+/**
+ * Where a handle is drawn for one end of the selection.
+ *
+ * @param side Which end it's for.
+ * @param edge The end's caret-wide box, in the math's view.
+ * @returns The x of the bar along the end, on iOS and the web; the centre of
+ *   the knob, which the touch target is centred on; and the target's size.
+ */
 const getHandleShape = (
   side: Side,
   edge: LayoutRectangle,
@@ -267,11 +277,21 @@ type MarkProps = {
   readonly dragging: boolean;
 };
 
-// A mark whose end is scrolled out of the editor is hidden, but kept while
-// it's dragged. It fades on the UI thread, as the math scrolls: it shows
-// while `scrollX` keeps its end in the editor. The interpolation is made
-// again only when the end or the width changes, not on every render, since
-// with the native driver each new one is set up on the native side.
+/**
+ * The opacity of a handle's mark. A mark whose end is scrolled out of the
+ * editor is hidden, but kept while it's dragged. It fades on the UI thread, as
+ * the math scrolls. The interpolation is made again only when the end or the
+ * width changes, not on every render, since with the native driver each new
+ * one is set up on the native side.
+ *
+ * @param centerX The x of the mark's end, in the math's view.
+ * @param scrollX The math's scroll offset.
+ * @param viewportWidth The ScrollView's width, or null until it's known.
+ * @param dragging Whether the handle is being dragged.
+ * @returns An interpolation of `scrollX` that's 1 while it keeps the end in
+ *   the editor and 0 otherwise, or 1 while dragging or before the width is
+ *   known.
+ */
 const useMarkOpacity = (
   centerX: number,
   scrollX: Animated.Value,
