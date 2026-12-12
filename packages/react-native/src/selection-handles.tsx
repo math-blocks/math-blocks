@@ -8,10 +8,12 @@ import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import type { Drag } from './edge-auto-scroll';
+import { useFrameThrottle } from './frame-throttle';
 import { MathProviderContext } from './math-provider-context';
 import type { ViewRef } from './math-provider-context';
 import { useOverlayBoxes } from './overlay-boxes';
 import { OverlayPortal } from './overlay-portal';
+import { useStableConfig } from './use-stable-config';
 
 /**
  * The `testID`s of the handles' touch targets, and of their gestures, which
@@ -147,78 +149,86 @@ const useHandleDrag = (
     onChange(next.selection);
   };
 
-  return usePanGesture({
-    runOnJS: true,
-    disableReanimated: true,
-    // A handle moves as soon as it's touched and dragged.
-    minDistance: 0,
-    testID: HANDLE_TEST_IDS[side],
-    onActivate: (e) => {
-      const { getScene, getState, apply, onChange } = latest.current;
-      const scene = getScene();
-      const edge = side === 'start' ? scene.selectionStart : scene.selectionEnd;
-      if (!edge) {
-        return;
-      }
-      // The selection's ends as carets in the row that holds both, so that a
-      // selection widened to a whole fraction keeps that fraction: the
-      // grabbed end is the focus, which moves, and the other the anchor.
-      const { path, start, end } = Editor.SelectionUtils.getPathAndRange(
-        getState().selection,
-      );
-      const next = apply({
-        type: 'SetSelection',
-        selection: {
-          anchor: { path, offset: side === 'start' ? end : start },
-          focus: { path, offset: side === 'start' ? start : end },
-        },
-      });
-      onChange(next.selection);
-      const offset = Typesetter.SceneGraph.getSceneOffset(scene);
-      grab.current = {
-        caret: {
-          x: offset.x + edge.x + edge.width / 2,
-          y: offset.y + edge.y + edge.height / 2,
-        },
-        touch: { x: e.absoluteX, y: e.absoluteY },
-        scrollX: latest.current.getScrollX(),
-      };
-      setDragging(side);
-      latest.current.onDrag({
-        ...grab.current.caret,
-        move: moveTo,
-        byMouse: false,
-      });
-    },
-    onUpdate: (e) => {
-      const from = grab.current;
-      if (!from) {
-        return;
-      }
-      // The caret moves as far as the touch, rather than jumping to it, so
-      // that the end doesn't move when the handle is grabbed off centre. The
-      // touch is measured in the window, since the handle moves under it,
-      // and the math may have scrolled under it, which moves it further.
-      const point = {
-        x:
-          from.caret.x +
-          e.absoluteX -
-          from.touch.x +
-          latest.current.getScrollX() -
-          from.scrollX,
-        y: from.caret.y + e.absoluteY - from.touch.y,
-      };
-      moveTo(point);
-      latest.current.onDrag({ ...point, move: moveTo, byMouse: false });
-    },
-    onFinalize: () => {
-      if (grab.current) {
-        latest.current.onDrag(null);
-      }
-      grab.current = null;
-      setDragging(null);
-    },
+  const move = useFrameThrottle((point: Point): void => {
+    moveTo(point);
+    latest.current.onDrag({ ...point, move: moveTo, byMouse: false });
   });
+
+  return usePanGesture(
+    useStableConfig({
+      runOnJS: true,
+      disableReanimated: true,
+      // A handle moves as soon as it's touched and dragged.
+      minDistance: 0,
+      testID: HANDLE_TEST_IDS[side],
+      onActivate: (e) => {
+        const { getScene, getState, apply, onChange } = latest.current;
+        const scene = getScene();
+        const edge =
+          side === 'start' ? scene.selectionStart : scene.selectionEnd;
+        if (!edge) {
+          return;
+        }
+        // The selection's ends as carets in the row that holds both, so that a
+        // selection widened to a whole fraction keeps that fraction: the
+        // grabbed end is the focus, which moves, and the other the anchor.
+        const { path, start, end } = Editor.SelectionUtils.getPathAndRange(
+          getState().selection,
+        );
+        const next = apply({
+          type: 'SetSelection',
+          selection: {
+            anchor: { path, offset: side === 'start' ? end : start },
+            focus: { path, offset: side === 'start' ? start : end },
+          },
+        });
+        onChange(next.selection);
+        const offset = Typesetter.SceneGraph.getSceneOffset(scene);
+        grab.current = {
+          caret: {
+            x: offset.x + edge.x + edge.width / 2,
+            y: offset.y + edge.y + edge.height / 2,
+          },
+          touch: { x: e.absoluteX, y: e.absoluteY },
+          scrollX: latest.current.getScrollX(),
+        };
+        setDragging(side);
+        latest.current.onDrag({
+          ...grab.current.caret,
+          move: moveTo,
+          byMouse: false,
+        });
+      },
+      onUpdate: (e) => {
+        const from = grab.current;
+        if (!from) {
+          return;
+        }
+        // The caret moves as far as the touch, rather than jumping to it, so
+        // that the end doesn't move when the handle is grabbed off centre. The
+        // touch is measured in the window, since the handle moves under it,
+        // and the math may have scrolled under it, which moves it further.
+        const point = {
+          x:
+            from.caret.x +
+            e.absoluteX -
+            from.touch.x +
+            latest.current.getScrollX() -
+            from.scrollX,
+          y: from.caret.y + e.absoluteY - from.touch.y,
+        };
+        move.run(point);
+      },
+      onFinalize: () => {
+        move.flush();
+        if (grab.current) {
+          latest.current.onDrag(null);
+        }
+        grab.current = null;
+        setDragging(null);
+      },
+    }),
+  );
 };
 
 // Where a handle is drawn for an end whose caret-wide box is `edge`: the bar
