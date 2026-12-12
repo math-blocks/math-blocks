@@ -7,8 +7,8 @@ import { useFontData, useMissingGlyphs } from '@math-blocks/react-common';
 
 import { useFontSettings } from './font-settings';
 import type { CssFontSettings } from './font-settings';
-import SceneRenderer from './scene-renderer';
-import type { EmptyRowPlaceholders } from './scene-renderer';
+import SceneView from './scene-view';
+import type { EmptyRowPlaceholders } from './scene-view';
 import { HiddenMathml } from './editor-mathml';
 import { useRendererSelection } from './use-renderer-selection';
 import { useNativeSelection, useSelectionColor } from './native-selection';
@@ -178,7 +178,7 @@ export const MathView = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
   // math, so it's hidden from them, and the math isn't read twice.
   return (
     <>
-      <SceneRenderer
+      <SceneView
         ref={setSvgRef}
         scene={scene}
         showHitboxes={showHitboxes}

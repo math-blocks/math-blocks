@@ -20,7 +20,7 @@ import { FontDataContext } from '@math-blocks/react-common';
 import MathEditor from '../math-editor';
 import MathInput from '../math-input';
 import MathView from '../math-view';
-import type { EmptyRowPlaceholders } from '../scene-renderer';
+import type { EmptyRowPlaceholders } from '../scene-view';
 
 const { row, char, frac } = Editor.builders;
 
@@ -202,7 +202,7 @@ describe('MathView', () => {
 });
 
 describe('default placeholder colors', () => {
-  // The custom properties that hold each color in scene-renderer.module.css.
+  // The custom properties that hold each color in scene-view.module.css.
   const PROPERTIES: Record<keyof SceneGraph.PlaceholderColors, string> = {
     borderColor: '--_math-placeholder-border-color',
     activeBorderColor: '--_math-placeholder-active-border-color',
@@ -214,7 +214,7 @@ describe('default placeholder colors', () => {
   // the order the rules are written.
   const rules = (): Record<string, string>[] => {
     const css = fs.readFileSync(
-      path.join(__dirname, '../scene-renderer.module.css'),
+      path.join(__dirname, '../scene-view.module.css'),
       'utf8',
     );
     return [...css.matchAll(/\{([^{}]*)\}/g)].map(([, body]) =>

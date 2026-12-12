@@ -13,8 +13,8 @@ import {
 import { useFontSettings } from './font-settings';
 import type { CssFontSettings } from './font-settings';
 import styles from './editor.module.css';
-import SceneRenderer from './scene-renderer';
-import type { EmptyRowPlaceholders } from './scene-renderer';
+import SceneView from './scene-view';
+import type { EmptyRowPlaceholders } from './scene-view';
 import useEventListener from './use-event-listener';
 import { useEditorShortcuts } from './shortcuts';
 import type { ShortcutsConfig } from './shortcuts';
@@ -605,7 +605,7 @@ const MathEditorWithRef = (
         // out of the tab order. A read-only editor isn't, so it keeps it.
         tabIndex={props.readonly ? undefined : -1}
       >
-        <SceneRenderer
+        <SceneView
           scene={scene}
           ref={svgRef}
           showHitboxes={showHitboxes}

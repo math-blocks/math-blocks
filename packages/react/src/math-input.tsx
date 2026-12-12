@@ -4,7 +4,7 @@ import cx from 'classnames';
 import * as Editor from '@math-blocks/editor';
 
 import MathEditor from './math-editor';
-import type { EmptyRowPlaceholders } from './scene-renderer';
+import type { EmptyRowPlaceholders } from './scene-view';
 import type { MathEditorHandle } from './editor-handle';
 import styles from './math-input.module.css';
 

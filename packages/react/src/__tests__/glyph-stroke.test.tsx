@@ -21,7 +21,7 @@ import * as Typesetter from '@math-blocks/typesetter';
 import { FontDataContext } from '@math-blocks/react-common';
 
 import MathView from '../math-view';
-import SceneRenderer from '../scene-renderer';
+import SceneView from '../scene-view';
 
 const ASSETS = path.join(__dirname, '../../../../assets');
 const SUBSETS = path.join(__dirname, '../../../fonts/subsets');
@@ -247,7 +247,7 @@ describe('glyphStrokeWidth', () => {
         },
       };
       const svg = renderSvg(
-        <SceneRenderer
+        <SceneView
           scene={{
             ...scene,
             content: {

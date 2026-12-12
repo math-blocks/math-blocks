@@ -9,7 +9,7 @@ import { macros } from '@math-blocks/tex';
 import { FontDataContext } from '@math-blocks/react-common';
 
 import MathView from '../math-view';
-import SceneRenderer from '../scene-renderer';
+import SceneView from '../scene-view';
 
 const { row, char: glyph, frac, limits, root, subsup, macro } = Editor.builders;
 const { applyColorMapToEditorNode } = Editor.transforms;
@@ -771,9 +771,7 @@ const renderActiveEmptyRows = (
     showCursor: true,
     showActivePlaceholder: true,
   });
-  return (
-    <SceneRenderer scene={scene} style={style} placeholders={placeholders} />
-  );
+  return <SceneView scene={scene} style={style} placeholders={placeholders} />;
 };
 
 export const ActiveSolidEmptyRows = ({

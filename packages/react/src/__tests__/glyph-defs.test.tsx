@@ -1,4 +1,4 @@
-// SceneRenderer stores each distinct glyph outline once in the SVG's <defs>
+// SceneView stores each distinct glyph outline once in the SVG's <defs>
 // and draws every occurrence with <use>. See
 // https://github.com/math-blocks/math-blocks/issues/758.
 // These tests render to markup strings, not with @testing-library/react.
@@ -16,7 +16,7 @@ import * as Typesetter from '@math-blocks/typesetter';
 import { FontDataContext } from '@math-blocks/react-common';
 
 import MathView from '../math-view';
-import SceneRenderer from '../scene-renderer';
+import SceneView from '../scene-view';
 import { expandGlyphUses } from '../test-util';
 
 const ASSETS = path.join(__dirname, '../../../../assets');
@@ -211,7 +211,7 @@ describe('glyph definitions', () => {
         glyph: { ...char.glyph, fontData: data },
       }));
       return toMarkup(
-        <SceneRenderer
+        <SceneView
           scene={{ ...scene, content: { ...scene.content, children: chars } }}
         />,
       );
@@ -307,7 +307,7 @@ describe('glyph definitions', () => {
       },
     };
     const svg = toMarkup(
-      <SceneRenderer
+      <SceneView
         scene={{
           ...scene,
           content: {

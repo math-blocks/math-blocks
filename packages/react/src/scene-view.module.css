@@ -1,7 +1,7 @@
 /*
  * The default colors of the placeholders in empty rows, for the light and dark
  * color schemes. An app changes them with the --math-placeholder-* custom
- * properties, which SceneRenderer reads first, set on the editor or on any
+ * properties, which SceneView reads first, set on the editor or on any
  * element around it. An element around the math with data-theme="light" or
  * data-theme="dark" picks the scheme, as for MathInput and MathKeypad. The
  * [data-theme='light'] selector is more specific than the dark color scheme's

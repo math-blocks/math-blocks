@@ -20,7 +20,7 @@ import * as Typesetter from '@math-blocks/typesetter';
 import { FontDataContext } from '@math-blocks/react-common';
 
 import MathView from '../math-view';
-import SceneRenderer from '../scene-renderer';
+import SceneView from '../scene-view';
 
 const ASSETS = path.join(__dirname, '../../../../assets');
 
@@ -165,7 +165,7 @@ describe('MathView accessibility', () => {
   });
 });
 
-describe('SceneRenderer', () => {
+describe('SceneView', () => {
   test("doesn't hide its SVG unless asked, as MathEditor relies on", () => {
     const scene = Typesetter.typeset(parseTex('x'), {
       fontData,
@@ -175,7 +175,7 @@ describe('SceneRenderer', () => {
       cramped: false,
       operators: [],
     });
-    const { container } = render(<SceneRenderer scene={scene} />);
+    const { container } = render(<SceneView scene={scene} />);
 
     expect(container.querySelector('svg')).not.toHaveAttribute('aria-hidden');
   });
