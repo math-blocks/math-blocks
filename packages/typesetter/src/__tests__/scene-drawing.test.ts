@@ -86,9 +86,8 @@ describe('getSceneBaseline', () => {
   const x = b.char('x');
 
   // Where the glyph of the "x" (math italic, U+1D465) at the top level of
-  // the scene sits, in the
-  // drawing: the content layer is drawn moved down by the scene offset, and a
-  // glyph's y is its baseline.
+  // the scene sits, in the drawing: the content layer is drawn moved down by
+  // the scene offset, and a glyph's y is its baseline.
   const baselineOfX = (scene: SceneGraph.Scene): number => {
     const glyph = scene.content.children.find(
       (node): node is SceneGraph.Glyph =>
@@ -100,10 +99,19 @@ describe('getSceneBaseline', () => {
     return SceneGraph.getSceneOffset(scene).y + scene.content.y + glyph.y;
   };
 
-  test.each<[string, Editor.types.CharNode[]]>([
-    ['a single letter', [x]],
-    ['a letter with a descender', [x, b.char('+'), b.char('y')]],
-    ['a fraction', [b.frac([b.char('1')], [b.char('2')]), b.char('+'), x]],
+  // The baseline and the drawing's height, in pixels, at 64px in STIX Two
+  // Math. The height is rounded up to a whole pixel, and the baseline is
+  // that far from the bottom less the math's depth.
+  test.each<[string, Editor.types.CharNode[], number, number]>([
+    ['a single letter', [x], 31.36, 32],
+    // The "+" is taller than the "x", so the baseline is lower.
+    ['a letter with a descender', [x, b.char('+'), b.char('y')], 35.92, 50],
+    [
+      'a fraction',
+      [b.frac([b.char('1')], [b.char('2')]), b.char('+'), x],
+      69.52,
+      106,
+    ],
     [
       'a tall matrix',
       [
@@ -115,14 +123,19 @@ describe('getSceneBaseline', () => {
         ),
         x,
       ],
+      248.013,
+      463,
     ],
-  ])('is where the letters sit, with %s', (_, children) => {
-    const scene = typeset(b.row(children), makeContext(stix));
-    const baseline = SceneGraph.getSceneBaseline(scene);
-    expect(baseline).toBeCloseTo(baselineOfX(scene), 6);
-    expect(baseline).toBeGreaterThan(0);
-    expect(baseline).toBeLessThanOrEqual(scene.height);
-  });
+  ])(
+    'is where the letters sit, with %s',
+    (_, children, expectedBaseline, expectedHeight) => {
+      const scene = typeset(b.row(children), makeContext(stix));
+      const baseline = SceneGraph.getSceneBaseline(scene);
+      expect(baseline).toBeCloseTo(expectedBaseline, 3);
+      expect(scene.height).toEqual(expectedHeight);
+      expect(baseline).toBeCloseTo(baselineOfX(scene), 6);
+    },
+  );
 
   test('a single letter has almost no depth', () => {
     const scene = typeset(b.row([x]), makeContext(stix));
