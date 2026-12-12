@@ -1,6 +1,6 @@
-import type { LayoutRectangle } from "react-native";
+import type { LayoutRectangle } from 'react-native';
 
-import type { LayerSize, Insets } from "./math-provider-context";
+import type { LayerSize, Insets } from './math-provider-context';
 
 // The card's size and corners, in points. It's a little bigger than a
 // phone's loupe for text, and tall enough for a fraction or two at the
@@ -41,7 +41,7 @@ const clamp = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), Math.max(min, max));
 
 /** Which side of the finger the card is on when it doesn't fit above it. */
-export type LoupeSide = "left" | "right";
+export type LoupeSide = 'left' | 'right';
 
 export type LoupeInput = {
   readonly layer: LayerSize;
@@ -88,7 +88,7 @@ export type LoupeLayout = {
    * Above the editor, or beside the finger when the math doesn't fit above
    * it, even zoomed out.
    */
-  readonly placement: "above" | LoupeSide;
+  readonly placement: 'above' | LoupeSide;
   /** The card, in the overlay. */
   readonly card: LayoutRectangle;
   /** The tip of the pointer, in the overlay. */
@@ -157,15 +157,15 @@ export const layOutLoupe = (input: LoupeInput): LoupeLayout => {
   const bottom = clip.y - GAP_ABOVE_EDITOR - POINTER_LENGTH;
 
   const finish = (
-    placement: LoupeLayout["placement"],
+    placement: LoupeLayout['placement'],
     zoom: number,
     card: LayoutRectangle,
     base: { x: number; y: number },
   ): LoupeLayout => {
     const tip =
-      placement === "above"
+      placement === 'above'
         ? { x: base.x, y: base.y + POINTER_LENGTH }
-        : placement === "right"
+        : placement === 'right'
           ? { x: base.x - POINTER_LENGTH, y: base.y }
           : { x: base.x + POINTER_LENGTH, y: base.y };
     const left = Math.min(card.x, tip.x) - SHADOW_MARGIN;
@@ -175,7 +175,7 @@ export const layOutLoupe = (input: LoupeInput): LoupeLayout => {
     const translateY = getTranslateY(card.height, zoom, input);
     // The caret's column is drawn over the pointer when the card is above,
     // and in the card's middle when it's beside the finger.
-    const column = placement === "above" ? base.x - card.x : card.width / 2;
+    const column = placement === 'above' ? base.x - card.x : card.width / 2;
     return {
       placement,
       card,
@@ -185,7 +185,7 @@ export const layOutLoupe = (input: LoupeInput): LoupeLayout => {
       translateX: column - fingerX * zoom,
       translateY,
       bounds: { x: left, y: top, width: right - left, height: lower - top },
-      side: placement === "above" ? input.side : placement,
+      side: placement === 'above' ? input.side : placement,
     };
   };
 
@@ -208,20 +208,20 @@ export const layOutLoupe = (input: LoupeInput): LoupeLayout => {
       x: clamp(x, left + inset, left + LOUPE_WIDTH - inset),
       y: bottom,
     };
-    return finish("above", zoom, card, base);
+    return finish('above', zoom, card, base);
   }
 
   // Beside the finger: on the side it was on, if any, or else the side with
   // more room. It flips once it runs off the screen there, if it runs off
   // less on the other side.
   const overflow = (side: LoupeSide): number =>
-    side === "right"
+    side === 'right'
       ? x + SIDE_GAP + LOUPE_WIDTH - maxRight
       : minLeft - (x - SIDE_GAP - LOUPE_WIDTH);
   const other = (side: LoupeSide): LoupeSide =>
-    side === "right" ? "left" : "right";
+    side === 'right' ? 'left' : 'right';
   let side: LoupeSide =
-    input.side ?? (overflow("right") <= overflow("left") ? "right" : "left");
+    input.side ?? (overflow('right') <= overflow('left') ? 'right' : 'left');
   if (
     overflow(side) > 0 &&
     (overflow(other(side)) <= 0 ||
@@ -238,7 +238,7 @@ export const layOutLoupe = (input: LoupeInput): LoupeLayout => {
   // On a narrow screen it may not fit on either side; it then stays on the
   // screen, over the finger's side.
   const left = clamp(
-    side === "right"
+    side === 'right'
       ? x + SIDE_GAP - POINTER_LENGTH
       : x - SIDE_GAP + POINTER_LENGTH - LOUPE_WIDTH,
     minLeft,
@@ -247,7 +247,7 @@ export const layOutLoupe = (input: LoupeInput): LoupeLayout => {
   const card = { x: left, y: top, width: LOUPE_WIDTH, height };
   const inset = LOUPE_RADIUS + POINTER_WIDTH / 2;
   const base = {
-    x: side === "right" ? left : left + LOUPE_WIDTH,
+    x: side === 'right' ? left : left + LOUPE_WIDTH,
     y: clamp(caretY, top + inset, top + height - inset),
   };
   return finish(side, fullZoom, card, base);
