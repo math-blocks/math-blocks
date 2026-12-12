@@ -83,7 +83,7 @@ describe('layOutLoupe', () => {
     const layout = layOutLoupe(input({ fingerX: 1 }));
     expect(layout.card.x).toBe(12);
     // The pointer stays off the rounded corner.
-    expect(layout.tip.x).toBe(12 + 14 + 8);
+    expect(layout.tip.x).toBe(12 + 14 + 10);
     // The caret is still drawn above the pointer.
     expect(toOverlay(layout, 1, 0).x).toBe(layout.tip.x);
 

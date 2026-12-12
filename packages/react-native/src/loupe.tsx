@@ -1,5 +1,12 @@
 import * as React from 'react';
-import { Canvas, Group, Path, Shadow, Skia } from '@shopify/react-native-skia';
+import {
+  Canvas,
+  Group,
+  Path,
+  PathOp,
+  Shadow,
+  Skia,
+} from '@shopify/react-native-skia';
 import { Animated, Easing, StyleSheet } from 'react-native';
 import type { LayoutRectangle } from 'react-native';
 
@@ -24,43 +31,47 @@ const SLIDE_MS = 100;
 const START_SCALE = 0.8;
 
 const CARD_COLOR = 'white';
-const SHADOW_COLOR = 'rgba(0, 0, 0, 0.3)';
+const SHADOW_COLOR = 'rgba(0, 0, 0, 0.2)';
 
 // The card and its pointer, as one shape, in the canvas, whose top-left
-// corner is at `origin` in the overlay.
+// corner is at `origin` in the overlay. The two are joined into one outline,
+// rather than drawn as two shapes in one path, where the strip they overlap
+// in can cancel out and leave a seam, and so that the shadow falls around
+// the outline as a whole.
 const makeOutline = (
   layout: LoupeLayout,
   origin: { readonly x: number; readonly y: number },
 ): ReturnType<typeof Skia.Path.Make> => {
   const { card, base, tip, placement } = layout;
-  const builder = Skia.PathBuilder.Make();
-  builder.addRRect(
-    Skia.RRectXY(
-      Skia.XYWHRect(
-        card.x - origin.x,
-        card.y - origin.y,
-        card.width,
-        card.height,
+  const body = Skia.PathBuilder.Make()
+    .addRRect(
+      Skia.RRectXY(
+        Skia.XYWHRect(
+          card.x - origin.x,
+          card.y - origin.y,
+          card.width,
+          card.height,
+        ),
+        LOUPE_RADIUS,
+        LOUPE_RADIUS,
       ),
-      LOUPE_RADIUS,
-      LOUPE_RADIUS,
-    ),
-  );
+    )
+    .build();
   const half = POINTER_WIDTH / 2;
-  // The pointer starts a little inside the card, so that it joins it without
-  // a seam.
+  // The pointer starts a little inside the card, so that the two overlap.
+  const pointer = Skia.PathBuilder.Make();
   if (placement === 'above') {
-    builder.moveTo(base.x - half - origin.x, base.y - 1 - origin.y);
-    builder.lineTo(tip.x - origin.x, tip.y - origin.y);
-    builder.lineTo(base.x + half - origin.x, base.y - 1 - origin.y);
+    pointer.moveTo(base.x - half - origin.x, base.y - 1 - origin.y);
+    pointer.lineTo(tip.x - origin.x, tip.y - origin.y);
+    pointer.lineTo(base.x + half - origin.x, base.y - 1 - origin.y);
   } else {
     const inside = placement === 'right' ? 1 : -1;
-    builder.moveTo(base.x + inside - origin.x, base.y - half - origin.y);
-    builder.lineTo(tip.x - origin.x, tip.y - origin.y);
-    builder.lineTo(base.x + inside - origin.x, base.y + half - origin.y);
+    pointer.moveTo(base.x + inside - origin.x, base.y - half - origin.y);
+    pointer.lineTo(tip.x - origin.x, tip.y - origin.y);
+    pointer.lineTo(base.x + inside - origin.x, base.y + half - origin.y);
   }
-  builder.close();
-  return builder.build();
+  pointer.close();
+  return Skia.Path.MakeFromOp(body, pointer.build(), PathOp.Union) ?? body;
 };
 
 /**
@@ -88,7 +99,7 @@ export const drawLoupe = (
   return (
     <Group>
       <Path path={makeOutline(layout, origin)} color={CARD_COLOR}>
-        <Shadow dx={0} dy={2} blur={8} color={SHADOW_COLOR} />
+        <Shadow dx={0} dy={1} blur={6} color={SHADOW_COLOR} />
       </Path>
       <Group clip={clip}>
         <Group
