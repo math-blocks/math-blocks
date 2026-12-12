@@ -1,13 +1,11 @@
 import * as React from 'react';
 import { Canvas } from '@shopify/react-native-skia';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import {
-  Platform,
-  Pressable,
+  GestureDetector,
+  GestureHandlerRootView,
   ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+} from 'react-native-gesture-handler';
 import type {
   LayoutChangeEvent,
   NativeScrollEvent,
@@ -406,9 +404,11 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
 
     const latestScene = React.useRef(scene);
     latestScene.current = scene;
-    const { handlers: touchHandlers, selecting } = useTouchSelection({
+    const { gesture, selecting } = useTouchSelection({
+      view: canvasViewRef,
       getScene: () => latestScene.current,
       active,
+      enabled: !props.disabled,
       focus: handle.focus,
       apply: handle.apply,
       run: handle.run,
@@ -544,45 +544,51 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           importantForAccessibility="no-hide-descendants"
           testID={props.testID ? `${props.testID}-input` : undefined}
         />
-        <ScrollView
-          ref={scrollRef}
-          horizontal
-          onScroll={handleScroll}
-          scrollEventThrottle={16}
-          onLayout={handleLayout}
-          // A drag that's selecting doesn't scroll.
-          scrollEnabled={!selecting}
-          // Taps on the math reach it while the keyboard is up, rather than
-          // only closing the keyboard.
-          keyboardShouldPersistTaps="always"
-          testID={props.testID ? `${props.testID}-scroll` : undefined}
-        >
-          <View
-            ref={canvasViewRef}
-            // As wide as the math, and at least as wide as the ScrollView.
-            // Short math then still fills the editor, so a tap in the empty
-            // space right of it reaches the touch handlers, which put the
-            // cursor at the math's end, as a click there does on the web.
-            // Long math makes this wider than the ScrollView, which scrolls.
-            style={[size, { minWidth: scrollViewWidth ?? 0 }]}
-            {...(props.disabled ? undefined : touchHandlers)}
-            testID={props.testID ? `${props.testID}-math` : undefined}
+        {/* gesture-handler only recognizes gestures inside a
+          GestureHandlerRootView. The editor has its own, so that apps don't
+          need one; one inside another does nothing more. */}
+        <GestureHandlerRootView style={styles.gestureRoot}>
+          <ScrollView
+            ref={scrollRef}
+            horizontal
+            onScroll={handleScroll}
+            scrollEventThrottle={16}
+            onLayout={handleLayout}
+            // A drag that's selecting doesn't scroll.
+            scrollEnabled={!selecting}
+            // Taps on the math reach it while the keyboard is up, rather than
+            // only closing the keyboard.
+            keyboardShouldPersistTaps="always"
+            testID={props.testID ? `${props.testID}-scroll` : undefined}
           >
-            {/* Skia's web Canvas puts its style straight on a <div>, so it must
+            <GestureDetector gesture={gesture}>
+              <View
+                ref={canvasViewRef}
+                // As wide as the math, and at least as wide as the ScrollView.
+                // Short math then still fills the editor, so a tap in the empty
+                // space right of it reaches the gestures, which put the
+                // cursor at the math's end, as a click there does on the web.
+                // Long math makes this wider than the ScrollView, which scrolls.
+                style={[size, { minWidth: scrollViewWidth ?? 0 }]}
+                testID={props.testID ? `${props.testID}-math` : undefined}
+              >
+                {/* Skia's web Canvas puts its style straight on a <div>, so it must
               be one plain object. */}
-            <Canvas style={size}>
-              {drawScene(scene, {
-                color: props.color,
-                showHitboxes: props.showHitboxes,
-                placeholders:
-                  emptyRowPlaceholders === 'none'
-                    ? undefined
-                    : emptyRowPlaceholders,
-                placeholderColors: props.placeholderColors,
-              })}
-            </Canvas>
-          </View>
-        </ScrollView>
+                <Canvas style={size}>
+                  {drawScene(scene, {
+                    color: props.color,
+                    showHitboxes: props.showHitboxes,
+                    placeholders:
+                      emptyRowPlaceholders === 'none'
+                        ? undefined
+                        : emptyRowPlaceholders,
+                    placeholderColors: props.placeholderColors,
+                  })}
+                </Canvas>
+              </View>
+            </GestureDetector>
+          </ScrollView>
+        </GestureHandlerRootView>
       </Pressable>
     );
   },
@@ -591,6 +597,10 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
 MathEditor.displayName = 'MathEditor';
 
 const styles = StyleSheet.create({
+  // GestureHandlerRootView fills its parent by default: it uses `flex: 1`
+  // only when it's given no style (`style ?? { flex: 1 }`), so an empty style
+  // replaces that, and the editor's sizes itself to its content instead.
+  gestureRoot: {},
   // The input that takes the keys. It has to be on screen, and have a size,
   // for iOS and Android to focus it and show the keyboard, so it's made
   // transparent rather than hidden.

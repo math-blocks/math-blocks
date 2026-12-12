@@ -15,8 +15,13 @@ editor and fonts with `@math-blocks/react`. The plan is in the
 - React 19
 - React Native 0.88 or later
 - `@shopify/react-native-skia` 2.14 or later
+- `react-native-gesture-handler` 3.3 or later
 
-These follow the versions Expo's SDK 58 lists. `expo` and `expo-asset` are
+These follow the versions Expo's SDK 58 lists. In an Expo app, install the
+native ones with `npx expo install`, so that they match the app's SDK.
+`MathEditor` and `MathInput` recognize touches with gesture-handler and wrap
+themselves in its `GestureHandlerRootView`, so an app doesn't need its own,
+though one around the app does no harm. `expo` and `expo-asset` are
 optional: only `@math-blocks/react-native/expo` needs them (see below).
 
 ## Loading a font

@@ -48,6 +48,9 @@ export default defineConfig({
         // hooks or context, so in its tests every import of React from source
         // gets the package's own React 19.
         extends: true,
+        // React Native's bundlers define __DEV__, and gesture-handler's web
+        // build reads it.
+        define: { __DEV__: true },
         resolve: {
           // Skia's web build, as Metro and webpack pick it for the web, so
           // that it draws with CanvasKit rather than looking for its native

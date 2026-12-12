@@ -18,7 +18,12 @@ export default {
   testMatch: ['<rootDir>/src/**/*.native.test.{ts,tsx}'],
   // Skia's environment loads CanvasKit, which its mock draws with.
   testEnvironment: '@shopify/react-native-skia/jestEnv.js',
-  setupFiles: ['@shopify/react-native-skia/jestSetup.js'],
+  setupFiles: [
+    '@shopify/react-native-skia/jestSetup.js',
+    // Mocks gesture-handler's native module, so that its gestures can be
+    // driven with fireGestureHandler.
+    'react-native-gesture-handler/jestSetup.js',
+  ],
   // Babel, with React Native's preset, rather than a faster transpiler such
   // as SWC or esbuild: React Native ships its source as Flow, which only
   // Babel can strip, and the preset runs React Native's own plugins, such as
@@ -35,7 +40,7 @@ export default {
   // Node can't run as it is, such as Flow types and ES modules. pnpm keeps
   // packages under node_modules/.pnpm, so both layouts are matched.
   transformIgnorePatterns: [
-    'node_modules/(?!(\\.pnpm/[^/]+/node_modules/)?(react-native|@react-native|@shopify/react-native-skia|canvaskit-wasm)(/|$))',
+    'node_modules/(?!(\\.pnpm/[^/]+/node_modules/)?(react-native|@react-native|@shopify/react-native-skia|react-native-gesture-handler|canvaskit-wasm)(/|$))',
   ],
   // With --coverage, in CI, Codecov picks up coverage/lcov.info and merges it
   // with Vitest's. Its paths are from the repository's root, like Vitest's,
