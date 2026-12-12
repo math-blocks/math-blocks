@@ -223,6 +223,26 @@ describe('the loupe', () => {
     expect(loupeShown()).toBe(false);
   });
 
+  test("a move that leaves the cursor where it was doesn't change the state", async () => {
+    const handle = await renderEditor();
+    const drag = startGesture(GESTURE_TEST_IDS.cursorDrag);
+    const from = caretAtEnd();
+    await drag([
+      ['begin', from],
+      ['activate', from],
+      ['update', { translationX: -mathWidth() / 2, translationY: 0 }],
+    ]);
+    const state = handle.current!.getState();
+    await drag([
+      ['update', { translationX: -mathWidth() / 2 + 0.5, translationY: 0 }],
+    ]);
+    // The same state, so the editor doesn't render, or lay out its math,
+    // again.
+    expect(handle.current!.getState()).toBe(state);
+    expect(loupeShown()).toBe(true);
+    await drag([['end', {}]]);
+  });
+
   test('draws a picture of the math, made once it changes', async () => {
     const picture = {} as SkPicture;
     // The module itself, rather than the copy `import * as` makes of it.

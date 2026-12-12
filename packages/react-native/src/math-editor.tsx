@@ -38,7 +38,7 @@ import { drawScene } from './draw-scene';
 import type { DrawSceneOptions, EmptyRowPlaceholders } from './draw-scene';
 import { useEdgeAutoScroll } from './edge-auto-scroll';
 import type { Drag } from './edge-auto-scroll';
-import { Loupe } from './loupe';
+import { Loupe, makeFingerStore } from './loupe';
 import { MathProviderContext, ScrollerContext } from './math-provider-context';
 import type { MathProviderContextValue } from './math-provider-context';
 import {
@@ -228,6 +228,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     const { state, handle: core } = useEditorState({
       row: props.row,
       onChange: props.onChange,
+      reducer,
     });
     const [active, setActive] = React.useState(false);
     const fontData = useFontData('MathEditor');
@@ -396,10 +397,14 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
 
     // Where the finger is in the view the math is drawn in, while it moves
     // the cursor or a selection's end, for the loupe; null when no finger is.
-    const [loupeX, setLoupeX] = React.useState<number | null>(null);
+    const [finger] = React.useState(makeFingerStore);
+    const [loupeShown, setLoupeShown] = React.useState(false);
+    const setLoupeX = (x: number | null): void => {
+      finger.set(x);
+      setLoupeShown(x !== null);
+    };
     // The cursor stays shown, rather than blinking, while the loupe shows it.
-    const cursorVisible =
-      useBlink(active, state) || (active && loupeX !== null);
+    const cursorVisible = useBlink(active, state) || (active && loupeShown);
 
     // The math is typeset, and its drawing made, again only when something
     // they depend on changes, and not on every render: a drag renders the
@@ -737,7 +742,8 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           />
         </GestureHandlerRootView>
         <Loupe
-          fingerX={active ? loupeX : null}
+          finger={finger}
+          enabled={active}
           scene={scene}
           view={canvasViewRef}
           clip={rootRef}
@@ -754,6 +760,28 @@ MathEditor.displayName = 'MathEditor';
 // gesture-handler's ScrollView, which can set an Animated.Value on the UI
 // thread as it scrolls.
 const AnimatedScrollView = Animated.createAnimatedComponent(ScrollView);
+
+const baseReducer = Editor.getReducer(TeX.macros);
+
+const sameCaret = (
+  a: Editor.Selection['anchor'],
+  b: Editor.Selection['anchor'],
+): boolean => a.offset === b.offset && Editor.PathUtils.equals(a.path, b.path);
+
+// The editor's reducer, but an action that leaves the state as it was returns
+// the same state. A drag applies an action each time the finger moves, and
+// most leave the selection where it was; a new state would render the editor
+// again, and lay out its math, for nothing.
+const reducer: Editor.Reducer = (state, action) => {
+  const next = baseReducer(state, action);
+  return next !== state &&
+    next.row === state.row &&
+    next.selecting === state.selecting &&
+    sameCaret(next.selection.anchor, state.selection.anchor) &&
+    sameCaret(next.selection.focus, state.selection.focus)
+    ? state
+    : next;
+};
 
 const styles = StyleSheet.create({
   // GestureHandlerRootView fills its parent by default: it uses `flex: 1`
