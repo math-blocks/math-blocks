@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import * as React from 'react';
-import { render, renderHook, screen } from '@testing-library/react';
+import { render, renderHook } from '@testing-library/react';
 
 import type * as Editor from '@math-blocks/editor';
 import type { FontData } from '@math-blocks/opentype';
@@ -15,8 +15,12 @@ import { FontProvider } from './font-provider';
 import { loadStix, loadStixBaseOnly } from './fonts';
 
 vi.mock('@shopify/react-native-skia', () => import('./skia-mock'));
+// drawScene, wrapped so that the tests see the scene MathView draws.
+vi.mock('../draw-scene', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../draw-scene')>();
+  return { ...actual, drawScene: vi.fn(actual.drawScene) };
+});
 
-const { Canvas } = await import('@shopify/react-native-skia');
 const { MathView } = await import('../math-view');
 const { drawScene } = await import('../draw-scene');
 const { useMathScene } = await import('../use-math-scene');
@@ -31,23 +35,18 @@ const selection: Editor.Selection = {
   focus: { path: [], offset: 2 },
 };
 
-// Draws the scene from useMathScene as MathView draws its own.
-const Probe = ({
-  math,
-  options,
-}: {
-  readonly math: Editor.types.CharRow;
-  readonly options: MathSceneOptions;
-}): React.ReactElement => {
-  const { scene, width, height } = useMathScene(math, options);
-  const placeholders = options.emptyRowPlaceholders ?? 'none';
-  return (
-    <Canvas style={{ width, height }}>
-      {drawScene(scene, {
-        placeholders: placeholders === 'none' ? undefined : placeholders,
-      })}
-    </Canvas>
+// A wrapper for render and renderHook that provides `fontData`.
+const withFont = (
+  fontData: FontData,
+): React.FC<{ children: React.ReactNode }> => {
+  const Wrapper = ({
+    children,
+  }: {
+    readonly children: React.ReactNode;
+  }): React.ReactElement => (
+    <FontProvider value={fontData}>{children}</FontProvider>
   );
+  return Wrapper;
 };
 
 describe('useMathScene', () => {
@@ -67,21 +66,33 @@ describe('useMathScene', () => {
         selectionColor: 'pink',
       },
     ],
-  ])('draws what MathView draws, with %s', (_, tex, options) => {
+  ])('makes the scene MathView draws, with %s', (_, tex, options) => {
     const math = Tex.parse(tex);
-    const { unmount } = render(
-      <FontProvider value={stix}>
-        <MathView math={math} {...options} />
-      </FontProvider>,
-    );
-    const fromMathView = screen.getByTestId('canvas').outerHTML;
-    unmount();
-    render(
-      <FontProvider value={stix}>
-        <Probe math={math} options={options} />
-      </FontProvider>,
-    );
-    expect(screen.getByTestId('canvas').outerHTML).toEqual(fromMathView);
+    vi.mocked(drawScene).mockClear();
+    render(<MathView math={math} {...options} />, { wrapper: withFont(stix) });
+    // The scene MathView passed to drawScene, the last time it rendered.
+    const [drawn] = vi.mocked(drawScene).mock.lastCall ?? [];
+    expect(drawn).toBeDefined();
+
+    const { result } = renderHook(() => useMathScene(math, options), {
+      wrapper: withFont(stix),
+    });
+    // The whole scene graph: every glyph, rule and box, with its position,
+    // size, color and font.
+    expect(result.current.scene).toEqual(drawn);
+  });
+
+  test('makes a different scene from MathView when an option differs', () => {
+    const math = Tex.parse('x^2');
+    vi.mocked(drawScene).mockClear();
+    render(<MathView math={math} fontSize={30} />, {
+      wrapper: withFont(stix),
+    });
+    const [drawn] = vi.mocked(drawScene).mock.lastCall ?? [];
+    const { result } = renderHook(() => useMathScene(math, { fontSize: 31 }), {
+      wrapper: withFont(stix),
+    });
+    expect(result.current.scene).not.toEqual(drawn);
   });
 
   test('matches typesetMath at the same size', () => {
