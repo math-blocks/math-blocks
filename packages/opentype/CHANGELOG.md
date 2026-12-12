@@ -1,5 +1,12 @@
 # @math-blocks/opentype
 
+## 0.3.1
+
+### Patch Changes
+
+- e1cf91c: Export `lerpPath`, which interpolates between two outlines with the same commands, such as a glyph and its variation.
+- d97f7b3: WOFF fonts load where `DecompressionStream` is missing, such as on Hermes, the JavaScript engine React Native and Expo Go use. Their tables are inflated with fflate there, which is loaded only on that path (about 2 KB gzipped). Browsers and Node keep using `DecompressionStream`.
+
 ## 0.3.0
 
 ### Minor Changes

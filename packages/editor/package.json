@@ -1,6 +1,6 @@
 {
     "name": "@math-blocks/editor",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "description": "Framework-independent editor model and operations for math",
     "repository": {
         "type": "git",

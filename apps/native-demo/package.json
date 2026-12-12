@@ -1,6 +1,6 @@
 {
   "name": "@math-blocks/native-demo",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "description": "Demo of @math-blocks/react-native: runs on iOS and Android with Expo Go and on the web with react-native-web",
   "main": "index.ts",

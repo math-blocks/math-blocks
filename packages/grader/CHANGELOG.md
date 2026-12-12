@@ -1,5 +1,23 @@
 # @math-blocks/grader
 
+## 0.5.1
+
+### Patch Changes
+
+- c8f138b: Add `checkExpressionStep`, which checks a step of an Evaluate, Expand or Factor problem and says whether it's the answer:
+
+  - Evaluate: a step is correct when it equals the previous step once the previous step has the values the new step put in, so substituting some of the values is a correct step.
+  - Expand and factor: a step is correct when it's equivalent to the previous step.
+
+  The result's `answer` is `'final'`, `'needs-simplifying'` or `'none'`. The forms that count as the answer can be passed as `answerForms`: `'simplified-number'`, `'standard-form-polynomial'`, `'product-of-binomials'` and `'power-of-binomial'`. `getAnswerStatus` checks a node against them on its own.
+
+- d9caa7a: `checkStep` checks steps with roots in them, such as `\sqrt{75} → 5\sqrt{3}` or `\sqrt{4}x = 6 → 2x = 6`, instead of throwing `cannot parse a number from Root node`.
+- a0d0d04: `checkStep` checks steps that solve a quadratic by taking square roots. It treats `x = \pm 2` as the same answer as `x = 2, x = -2`, solves each equation of a list such as `x - 1 = 2, x - 1 = -2`, and tries a quadratic as written before expanding it, so `(x - 1)^2 = 7` → `x - 1 = \pm\sqrt{7}` can be checked. Two quadratics with no real solutions, such as `x^2 = -4` and `x^2 + 4 = 0`, are equivalent.
+- 7cbb8e3: A correct step of an evaluate problem from `checkExpressionStep` now lists the variables it still hasn't substituted as `unsubstituted`, so an app can tell a correct step that still has values to put in from one that has them all. Subscripted variables, such as `c_1`, no longer get the value of `c`, and no longer compare equal to `c`.
+- Updated dependencies
+  - @math-blocks/solver@0.4.0
+  - @math-blocks/semantic@0.4.1
+
 ## 0.5.0
 
 ### Minor Changes
