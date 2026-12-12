@@ -12,7 +12,10 @@
 // so it doesn't need this; see skia-reload-fix.web.ts.
 import { SkiaViewNativeId } from '@shopify/react-native-skia/src/views/SkiaViewNativeId';
 
-// The native side reads the numbers as 32-bit ints.
+// Skia starts at 1000 and adds 1 for each canvas. Anything under 10,000 is
+// still Skia's own numbering, which is moved past 10,000 to a random start, so
+// it isn't moved again if this runs twice. The native side reads the numbers
+// as 32-bit ints, so the start stays below 2^31.
 if (SkiaViewNativeId.current < 10_000) {
   SkiaViewNativeId.current = 10_000 + Math.floor(Math.random() * 1_000_000_000);
 }
