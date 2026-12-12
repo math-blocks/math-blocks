@@ -66,7 +66,7 @@ const drawCase = async (
   const caret = scene.cursor!;
   const layout = layOutLoupe({
     layer: { width: 390, height: 800 },
-    insets: { top: 0, left: 0, right: 0 },
+    insets: { top: 0, right: 0, bottom: 0, left: 0 },
     view: {
       x: 20,
       y: editorTop + 10,

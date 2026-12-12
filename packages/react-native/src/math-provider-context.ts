@@ -53,20 +53,24 @@ export type OverlayHost = {
   ) => void;
   /**
    * How far from each edge of the overlay something drawn in it, such as a
-   * loupe, keeps clear of: the `MathProvider`'s `topInset`, `leftInset` and
-   * `rightInset`.
+   * loupe, keeps clear of: the `MathProvider`'s `insets`, with 0 for any it
+   * leaves out.
    */
-  readonly insets: OverlayInsets;
+  readonly insets: Insets;
 };
 
 /** The overlay's size, which `OverlayHost.measure` also gives. */
 export type LayerSize = { readonly width: number; readonly height: number };
 
-/** See `OverlayHost.insets`. */
-export type OverlayInsets = {
+/**
+ * Space at each edge of the screen, such as the safe area insets from
+ * `useSafeAreaInsets()`, which have this shape.
+ */
+export type Insets = {
   readonly top: number;
-  readonly left: number;
   readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
 };
 
 /**

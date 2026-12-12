@@ -14,6 +14,7 @@ import { MathProviderContext } from './math-provider-context';
 import type {
   MathProviderContextValue,
   FocusedEditor,
+  Insets,
   OverlayHost,
   ViewRef,
 } from './math-provider-context';
@@ -24,24 +25,14 @@ export type MathProviderProps = {
   /** Changes the keypad's look. Defaults to `MATH_KEYPAD_STYLES.light`. */
   readonly keypadStyle?: Partial<MathKeypadStyle>;
   /**
-   * Space to leave under the keys, such as the bottom safe area inset from
-   * `useSafeAreaInsets()`, so that they stay clear of the home indicator.
+   * Space to leave at the edges of the screen, such as the safe area insets
+   * from `useSafeAreaInsets()`, which can be passed as they are. The keys
+   * stay clear of the bottom, left and right ones, for the home indicator and
+   * for a notch when the phone is turned sideways. The loupe stays clear of
+   * the top, left and right ones, for the status bar and the notch. Any left
+   * out is 0.
    */
-  readonly bottomInset?: number;
-  /**
-   * Space to leave at the top, such as the top safe area inset from
-   * `useSafeAreaInsets()`, so that the loupe shown above an editor near the
-   * top stays clear of the status bar and the notch.
-   */
-  readonly topInset?: number;
-  /**
-   * Space to leave beside the keys and the loupe, such as the left and
-   * right safe area insets, so that they stay clear of a notch when the
-   * phone is turned sideways.
-   */
-  readonly leftInset?: number;
-  /** Space to leave on the right; see `leftInset`. */
-  readonly rightInset?: number;
+  readonly insets?: Partial<Insets>;
   readonly style?: StyleProp<ViewStyle>;
   /**
    * Finds the keypad in tests: its view gets the ID with `-keypad` added.
@@ -65,7 +56,7 @@ const BLUR_DELAY_MS = 50;
  *
  * ```tsx
  * <FontDataContext.Provider value={fontData}>
- *   <MathProvider bottomInset={insets.bottom} topInset={insets.top}>
+ *   <MathProvider insets={useSafeAreaInsets()}>
  *     <MathScrollView>
  *       <MathInput />
  *     </MathScrollView>
@@ -101,13 +92,13 @@ const BLUR_DELAY_MS = 50;
  */
 export const MathProvider = (props: MathProviderProps): React.ReactElement => {
   const keypadStyle = { ...MATH_KEYPAD_STYLES.light, ...props.keypadStyle };
+  const { testID } = props;
   const {
-    testID,
-    bottomInset = 0,
-    topInset = 0,
-    leftInset = 0,
-    rightInset = 0,
-  } = props;
+    top: topInset = 0,
+    right: rightInset = 0,
+    bottom: bottomInset = 0,
+    left: leftInset = 0,
+  } = props.insets ?? {};
 
   const [target, setTarget] = React.useState<FocusedEditor | null>(null);
   const targetRef = React.useRef(target);
@@ -154,9 +145,14 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
           },
         );
       },
-      insets: { top: topInset, left: leftInset, right: rightInset },
+      insets: {
+        top: topInset,
+        right: rightInset,
+        bottom: bottomInset,
+        left: leftInset,
+      },
     }),
-    [topInset, leftInset, rightInset],
+    [topInset, rightInset, bottomInset, leftInset],
   );
 
   const context = React.useMemo(

@@ -1,6 +1,6 @@
 import type { LayoutRectangle } from 'react-native';
 
-import type { LayerSize, OverlayInsets } from './math-provider-context';
+import type { LayerSize, Insets } from './math-provider-context';
 
 // The card's size and corners, in points. It's as wide as a phone's loupe,
 // and tall enough for a fraction or two at the loupe's zoom.
@@ -42,7 +42,7 @@ export type LoupeSide = 'left' | 'right';
 
 export type LoupeInput = {
   readonly layer: LayerSize;
-  readonly insets: OverlayInsets;
+  readonly insets: Insets;
   /** The view the math is drawn in, in the overlay. */
   readonly view: LayoutRectangle;
   /** The editor, in the overlay. The card goes above it. */
