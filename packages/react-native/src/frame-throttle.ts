@@ -16,6 +16,13 @@ export type FrameThrottle<A> = {
   readonly cancel: () => void;
 };
 
+/**
+ * Makes a {@link FrameThrottle} of `fn`. {@link useFrameThrottle} makes one
+ * for a component.
+ *
+ * @param fn The function to run at most once a frame.
+ * @returns The throttle.
+ */
 export const makeFrameThrottle = <A>(
   fn: (arg: A) => void,
 ): FrameThrottle<A> => {
@@ -68,6 +75,10 @@ export const makeFrameThrottle = <A>(
  * of the cursor or a selection's end renders the editor, so only the latest
  * move in a frame is acted on: the first at once, and the last when the
  * frame ends.
+ *
+ * @param fn The function to run at most once a frame.
+ * @returns The throttle, the same one from render to render. A move waiting
+ *   for the frame is dropped when the component unmounts.
  */
 export const useFrameThrottle = <A>(fn: (arg: A) => void): FrameThrottle<A> => {
   const latest = React.useRef(fn);

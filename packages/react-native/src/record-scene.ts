@@ -83,8 +83,13 @@ const makePaint = (color: string, stroke?: Stroke): SkPaint =>
     },
   );
 
-// The layer a pending glyph or group is drawn in, which composites it at half
-// opacity as a whole.
+/**
+ * Saves the canvas's state before drawing a glyph or group. A pending one is
+ * drawn in a layer, which composites it at half opacity as a whole.
+ *
+ * @param canvas The canvas being recorded.
+ * @param pending Whether the glyph or group is pending.
+ */
 const saveLayer = (canvas: SkCanvas, pending: boolean | undefined): void => {
   if (pending) {
     canvas.saveLayer(
@@ -280,6 +285,11 @@ const drawNode = (
 /**
  * Records what `drawScene(scene, options)` draws as a picture, with canvas
  * calls, which is much quicker than rendering drawScene's elements.
+ *
+ * @param scene The scene to draw.
+ * @param options How to draw it, as for `drawScene`.
+ * @returns The picture, `SceneGraph.getSceneSize(scene)` in size, with the
+ *   drawing's top-left corner at (0, 0).
  */
 export const recordScene = (
   scene: SceneGraph.Scene,

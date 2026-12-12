@@ -23,6 +23,12 @@ import { SceneGraph } from '@math-blocks/typesetter';
 // with CanvasKit into a <canvas>; on iOS and Android it draws with the native
 // Skia module, from the same code.
 
+/**
+ * Builds a Skia path from a glyph's outline in a font.
+ *
+ * @param path The outline's commands, from `@math-blocks/opentype`.
+ * @returns The Skia path.
+ */
 export const skiaPathFromFontPath = (path: OpenType.Path): SkPath => {
   const builder = Skia.PathBuilder.Make();
   for (const cmd of path) {
@@ -51,6 +57,13 @@ export const skiaPathFromFontPath = (path: OpenType.Path): SkPath => {
 // of the SVG renderer's <defs>.
 const pathCache = new WeakMap<OpenType.Font, Map<number, SkPath>>();
 
+/**
+ * Gets the Skia path of a glyph, built the first time it's asked for.
+ *
+ * @param font The font the glyph is in.
+ * @param glyphID The glyph's ID in the font.
+ * @returns The glyph's path, the same one each time.
+ */
 export const getPath = (font: OpenType.Font, glyphID: number): SkPath => {
   let paths = pathCache.get(font);
   if (!paths) {
@@ -370,7 +383,12 @@ export type DrawSceneOptions = {
   readonly placeholderColors?: Partial<SceneGraph.PlaceholderColors>;
 };
 
-// The colors and placeholder style a scene is drawn with, from the options.
+/**
+ * The colors and placeholder style a scene is drawn with.
+ *
+ * @param options The options it's drawn with.
+ * @returns The options' values, with the defaults for those left out.
+ */
 export const getSceneDrawContext = (
   options: DrawSceneOptions,
 ): DrawContext => ({

@@ -26,6 +26,9 @@ const sameValues = (a: Config, b: Config): boolean => {
  * out in a component is on every render. The editor renders each time a
  * drag moves the cursor or the selection, so each of its gestures would be
  * set up again on every move.
+ *
+ * @param config The config written out in this render.
+ * @returns The stable config.
  */
 export const useStableConfig = <T extends Config>(config: T): T => {
   const latest = React.useRef(config);
