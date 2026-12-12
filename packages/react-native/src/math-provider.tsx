@@ -190,10 +190,10 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
   // the keypad's layout.
   const [{ width, height }, setSize] = React.useState({ width: 0, height: 0 });
   const handleRootLayout = (e: LayoutChangeEvent): void => {
-    const { width, height } = e.nativeEvent.layout;
-    setSize((size) =>
-      size.width === width && size.height === height ? size : { width, height },
-    );
+    const layout = e.nativeEvent.layout;
+    if (layout.width !== width || layout.height !== height) {
+      setSize({ width: layout.width, height: layout.height });
+    }
   };
   const orientation = getKeypadOrientation(
     keypadStyle,
