@@ -3,6 +3,13 @@
 export { MathView } from './math-view';
 export type { MathViewProps } from './math-view';
 export type { FontScalingProps } from './font-scale';
+export { useMathScene } from './use-math-scene';
+export type { MathSceneOptions } from './use-math-scene';
+export { typesetMath } from '@math-blocks/react-common';
+export type {
+  TypesetMathOptions,
+  TypesetMathResult,
+} from '@math-blocks/react-common';
 export { drawScene, useScenePicture } from './draw-scene';
 export type { DrawSceneOptions, EmptyRowPlaceholders } from './draw-scene';
 export { drawSceneOnCanvas, drawSceneToPicture } from './draw-scene-to-picture';

@@ -9,3 +9,5 @@ export {
 export type { MissingGlyphCallback, MissingGlyphs } from './use-missing-glyphs';
 export { useEditorState } from './use-editor-state';
 export type { EditorStateOptions, EditorStateResult } from './use-editor-state';
+export { typesetMath } from './typeset-math';
+export type { TypesetMathOptions, TypesetMathResult } from './typeset-math';

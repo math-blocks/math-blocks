@@ -10,6 +10,7 @@
   "references": [
     {"path": "../editor"},
     {"path": "../opentype"},
-    {"path": "../tex"}
+    {"path": "../tex"},
+    {"path": "../typesetter"}
   ]
 }
