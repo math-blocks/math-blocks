@@ -24,7 +24,7 @@ import {
   unclosed,
 } from '../shared/sample-math';
 
-import styles from './math-fields-page.module.css';
+import styles from './math-input-page.module.css';
 
 // The math in `row` as TeX without spaces, for comparing answers.
 const tex = (row: Editor.types.CharRow): string =>
@@ -526,7 +526,7 @@ const Reference: React.FunctionComponent = () => (
   </section>
 );
 
-const MathFieldsPage: React.FunctionComponent = () => {
+const MathInputPage: React.FunctionComponent = () => {
   const fontData = useFont(FONTS[0].folder);
   if (!fontData) {
     return null;
@@ -562,4 +562,4 @@ const MathFieldsPage: React.FunctionComponent = () => {
   );
 };
 
-export default MathFieldsPage;
+export default MathInputPage;
