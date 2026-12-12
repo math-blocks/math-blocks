@@ -60,11 +60,12 @@ import stixTwoMath from '@math-blocks/fonts/native/stix-two-math';
 import { FontDataContext } from '@math-blocks/react-common';
 import { MathView } from '@math-blocks/react-native';
 import { loadMathFont } from '@math-blocks/react-native/expo';
+import { parse } from '@math-blocks/tex';
 
 const fontData = await loadMathFont(stixTwoMath, ['calculus']);
 
 <FontDataContext.Provider value={fontData}>
-  <MathView row={row} />
+  <MathView math={parse('x^2+1')} />
 </FontDataContext.Provider>;
 ```
 
@@ -124,11 +125,11 @@ import { MathView } from '@math-blocks/react-native';
 import { parse } from '@math-blocks/tex';
 
 <FontDataContext.Provider value={fontData}>
-  <MathView row={parse('x^2+1')} fontSize={32} color="#222" />
+  <MathView math={parse('x^2+1')} fontSize={32} color="#222" />
 </FontDataContext.Provider>;
 ```
 
-It takes the props of the web `MathView` that don't need the DOM: `row`,
+It takes the props of the web `MathView` that don't need the DOM: `math`,
 `fontSize`, `mathStyle`, `renderMode`, `radicalDegreeAlgorithm`,
 `glyphStrokeWidth`, `fontVariations`, `emptyRowPlaceholders`, `selection`,
 `showHitboxes` and `onMissingGlyph`. React Native has no CSS for it to read
@@ -205,8 +206,8 @@ The math in the box edits with the same editing model as the web
 `MathEditor`: the same reducer, key mapping and commands. Like `MathView`, it
 reads the font from `FontDataContext`.
 
-Pass the same `row` object until you mean to start the editor over: a new
-`row`, even one with the same math, resets it. Keep it in state or a ref,
+Pass the same `math` object until you mean to start the editor over: a new
+`math`, even one with the same math, resets it. Keep it in state or a ref,
 rather than parsing it on each render.
 
 It takes keys from a hidden `TextInput`, which it focuses when it's pressed.

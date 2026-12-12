@@ -59,7 +59,7 @@ test('MathInput passes the editor props on to its editor', async () => {
   } as const satisfies Partial<MathInputProps>;
   await render(
     <FontProvider value={stix}>
-      <MathInput row={Tex.parse('x')} {...passed} />
+      <MathInput math={Tex.parse('x')} {...passed} />
     </FontProvider>,
   );
   expect(mockEditorProps.at(-1)).toMatchObject(passed);

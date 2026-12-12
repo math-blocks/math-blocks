@@ -79,7 +79,7 @@ export const InputPage = (): React.ReactElement => {
           testID="input-empty"
         />
         <MathInput
-          row={SAMPLE}
+          math={SAMPLE}
           fontSize={fontSize}
           variant={variant}
           disabled={disabled}
@@ -96,7 +96,7 @@ export const InputPage = (): React.ReactElement => {
       </Text>
       <View style={{ marginTop: 8 }}>
         <MathInput
-          row={EVERYTHING}
+          math={EVERYTHING}
           fontSize={fontSize}
           variant={variant}
           disabled={disabled}

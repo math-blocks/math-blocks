@@ -43,7 +43,7 @@ const renderEditor = (props: Partial<MathEditorProps> = {}): Rendered => {
     <FontProvider value={stix}>
       <MathEditor
         ref={handle}
-        row={Editor.builders.row([])}
+        math={Editor.builders.row([])}
         testID="editor"
         {...props}
         {...more}
@@ -94,7 +94,7 @@ describe('MathEditor', () => {
     });
 
     test('Backspace deletes', () => {
-      const { handle, input } = renderEditor({ row: Tex.parse('ab') });
+      const { handle, input } = renderEditor({ math: Tex.parse('ab') });
       act(() => {
         handle.current!.run('moveToEnd');
       });
@@ -103,7 +103,7 @@ describe('MathEditor', () => {
     });
 
     test('the arrow keys move the cursor', () => {
-      const { handle, input } = renderEditor({ row: Tex.parse('ab') });
+      const { handle, input } = renderEditor({ math: Tex.parse('ab') });
       act(() => {
         handle.current!.run('moveToEnd');
       });
@@ -146,7 +146,7 @@ describe('MathEditor', () => {
     });
 
     test('Shift on its own does nothing', () => {
-      const { handle, input } = renderEditor({ row: Tex.parse('ab') });
+      const { handle, input } = renderEditor({ math: Tex.parse('ab') });
       act(() => {
         handle.current!.run('moveToEnd');
       });
@@ -179,7 +179,7 @@ describe('MathEditor', () => {
 
   test('Enter calls onSubmit with the state and keeps the focus', () => {
     const onSubmit = vi.fn();
-    const { input } = renderEditor({ row: Tex.parse('x'), onSubmit });
+    const { input } = renderEditor({ math: Tex.parse('x'), onSubmit });
     act(() => input.focus());
     press(input, 'Enter');
     expect(onSubmit).toHaveBeenCalledTimes(1);
@@ -192,7 +192,7 @@ describe('MathEditor', () => {
       const onFocus = vi.fn();
       const onBlur = vi.fn();
       const { input } = renderEditor({
-        row: Tex.parse('x'),
+        math: Tex.parse('x'),
         onFocus,
         onBlur,
       });
@@ -214,7 +214,7 @@ describe('MathEditor', () => {
     test('the cursor blinks while focused, and shows again on each change', () => {
       vi.useFakeTimers();
       try {
-        const { input } = renderEditor({ row: Tex.parse('x') });
+        const { input } = renderEditor({ math: Tex.parse('x') });
         act(() => input.focus());
         expect(cursorIsDrawn()).toBe(true);
         act(() => {
@@ -246,7 +246,7 @@ describe('MathEditor', () => {
   test("readonly: keys and text change nothing, and the input isn't editable", () => {
     const onChange = vi.fn();
     const { handle, input } = renderEditor({
-      row: Tex.parse('x'),
+      math: Tex.parse('x'),
       readonly: true,
       onChange,
     });
@@ -308,13 +308,13 @@ describe('MathEditor', () => {
 
   describe('accessibility', () => {
     test("the math's TeX is the label", () => {
-      const { editor } = renderEditor({ row: Tex.parse('\\frac{1}{2}') });
+      const { editor } = renderEditor({ math: Tex.parse('\\frac{1}{2}') });
       expect(editor).toHaveAttribute('aria-label', '\\frac{1}{2}');
     });
 
     test('aria-label names it, and the TeX is its value', () => {
       const { editor } = renderEditor({
-        row: Tex.parse('x'),
+        math: Tex.parse('x'),
         'aria-label': 'Answer',
       });
       expect(editor).toHaveAttribute('aria-label', 'Answer');
@@ -345,9 +345,9 @@ describe('MathEditor', () => {
   });
 
   test('a new row starts the editor over', () => {
-    const { handle, input, rerender } = renderEditor({ row: Tex.parse('a') });
+    const { handle, input, rerender } = renderEditor({ math: Tex.parse('a') });
     type(input, 'b');
-    rerender({ row: Tex.parse('c') });
+    rerender({ math: Tex.parse('c') });
     expect(tex(handle.current!.getState())).toEqual('c');
   });
 });
@@ -359,7 +359,7 @@ describe('onMissingGlyph', () => {
     const element = (callback: typeof onMissingGlyph): React.ReactElement => (
       <FontProvider value={base}>
         <MathEditor
-          row={Tex.parse('\\theta+\\theta')}
+          math={Tex.parse('\\theta+\\theta')}
           onMissingGlyph={callback}
           testID="editor"
         />

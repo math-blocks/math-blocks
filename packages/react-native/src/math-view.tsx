@@ -17,7 +17,7 @@ import type { EmptyRowPlaceholders } from './draw-scene';
 /** The props of {@link MathView}. */
 export type MathViewProps = FontScalingProps & {
   /** The math to draw. */
-  readonly row: Editor.types.CharRow;
+  readonly math: Editor.types.CharRow;
   /**
    * The font size, in pixels, at the default system text size. Defaults to
    * 64. It's scaled by the system text size, as `Text`'s is, unless
@@ -90,7 +90,7 @@ export type MathViewProps = FontScalingProps & {
 const DEFAULT_SELECTION_COLOR = '#b4d5fe';
 
 /**
- * Typesets `row` and draws it with React Native Skia, in a view the size of
+ * Typesets `math` and draws it with React Native Skia, in a view the size of
  * the math. It reads the font from `FontDataContext` in
  * `@math-blocks/react-common`.
  *
@@ -104,7 +104,7 @@ export const MathView = (props: MathViewProps): React.ReactElement => {
   const fontData = useFontData('MathView');
   const recordMissingGlyph = useMissingGlyphs(props.onMissingGlyph);
   const {
-    row,
+    math: row,
     fontSize: unscaledFontSize = 64,
     mathStyle = Typesetter.MathStyle.Display,
     renderMode = Typesetter.RenderMode.Static,

@@ -90,7 +90,7 @@ const renderEditor = async (
   const editor = (
     <MathEditor
       ref={handle}
-      row={Tex.parse(tex)}
+      math={Tex.parse(tex)}
       selectionHandleColor={options.handleColor}
       testID="editor"
     />

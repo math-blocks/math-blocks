@@ -86,8 +86,8 @@ export type CursorRect = {
 
 /** The props of `MathEditor`. */
 export type MathEditorProps = FontScalingProps & {
-  /** The math to edit. Passing a new `row` starts the editor over with it. */
-  readonly row: Editor.types.CharRow;
+  /** The math to edit. Passing a new `math` starts the editor over with it. */
+  readonly math: Editor.types.CharRow;
   /** Whether the math can't be changed. Defaults to false. */
   readonly readonly?: boolean;
   /**
@@ -236,7 +236,7 @@ const getModifiers = (
 export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
   (props, ref) => {
     const { state, handle: core } = useEditorState({
-      row: props.row,
+      row: props.math,
       onChange: props.onChange,
       reducer,
     });

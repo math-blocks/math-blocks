@@ -29,7 +29,7 @@ const renderWithFont = (
 
 describe('MathView', () => {
   test('is an image labelled with the TeX of the math', () => {
-    renderWithFont(<MathView row={Tex.parse('\\frac{1}{2}+x')} />);
+    renderWithFont(<MathView math={Tex.parse('\\frac{1}{2}+x')} />);
     const image = screen.getByRole('img');
     expect(image).toHaveAccessibleName('\\frac{1}{2}+x');
     expect(image).toContainElement(screen.getByTestId('canvas'));
@@ -37,7 +37,7 @@ describe('MathView', () => {
 
   test('aria-hidden hides it from screen readers', () => {
     renderWithFont(
-      <MathView row={Tex.parse('x+1')} aria-hidden={true} testID="math" />,
+      <MathView math={Tex.parse('x+1')} aria-hidden={true} testID="math" />,
     );
     expect(screen.queryByRole('img')).toBeNull();
     const view = screen.getByTestId('math');
@@ -47,7 +47,7 @@ describe('MathView', () => {
 
   test('the view and canvas are the size of the scene', () => {
     const row = Tex.parse('x^2');
-    renderWithFont(<MathView row={row} fontSize={40} testID="math" />);
+    renderWithFont(<MathView math={row} fontSize={40} testID="math" />);
     const scene = Typesetter.typeset(row, {
       fontData: stix,
       baseFontSize: 40,
@@ -68,10 +68,10 @@ describe('MathView', () => {
 
   test('a larger font size makes a larger canvas', () => {
     const row = Tex.parse('x');
-    const { unmount } = renderWithFont(<MathView row={row} fontSize={20} />);
+    const { unmount } = renderWithFont(<MathView math={row} fontSize={20} />);
     const small = Number(screen.getByTestId('canvas').dataset.width);
     unmount();
-    renderWithFont(<MathView row={row} fontSize={80} />);
+    renderWithFont(<MathView math={row} fontSize={80} />);
     const large = Number(screen.getByTestId('canvas').dataset.width);
     expect(large).toBeGreaterThan(small * 3);
   });
@@ -79,7 +79,7 @@ describe('MathView', () => {
   test('keeps its own style', () => {
     renderWithFont(
       <MathView
-        row={Tex.parse('x')}
+        math={Tex.parse('x')}
         style={{ backgroundColor: 'rgb(255, 0, 0)' }}
         testID="math"
       />,
@@ -91,7 +91,7 @@ describe('MathView', () => {
 
   test('throws a clear error without a font', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => render(<MathView row={Tex.parse('x')} />)).toThrow(
+    expect(() => render(<MathView math={Tex.parse('x')} />)).toThrow(
       'MathView needs a font: render it inside a FontDataContext.Provider',
     );
   });
@@ -102,7 +102,7 @@ describe('MathView', () => {
       const onMissingGlyph = vi.fn();
       const { rerender } = renderWithFont(
         <MathView
-          row={Tex.parse('\\theta+\\theta')}
+          math={Tex.parse('\\theta+\\theta')}
           onMissingGlyph={onMissingGlyph}
         />,
         base,
@@ -114,7 +114,7 @@ describe('MathView', () => {
       rerender(
         <FontProvider value={base}>
           <MathView
-            row={Tex.parse('\\theta+\\theta')}
+            math={Tex.parse('\\theta+\\theta')}
             onMissingGlyph={onMissingGlyph}
           />
         </FontProvider>,
@@ -125,7 +125,7 @@ describe('MathView', () => {
     test('isn’t called when every character can be drawn', () => {
       const onMissingGlyph = vi.fn();
       renderWithFont(
-        <MathView row={Tex.parse('x+1')} onMissingGlyph={onMissingGlyph} />,
+        <MathView math={Tex.parse('x+1')} onMissingGlyph={onMissingGlyph} />,
       );
       expect(onMissingGlyph).not.toHaveBeenCalled();
     });
@@ -140,11 +140,11 @@ describe('MathView', () => {
       anchor: { path: [], offset: 0 },
       focus: { path: [], offset: 2 },
     };
-    const { container, rerender } = renderWithFont(<MathView row={row} />);
+    const { container, rerender } = renderWithFont(<MathView math={row} />);
     const without = container.querySelectorAll('sk-rect').length;
     rerender(
       <FontProvider value={stix}>
-        <MathView row={row} selection={selection} />
+        <MathView math={row} selection={selection} />
       </FontProvider>,
     );
     expect(container.querySelectorAll('sk-rect').length).toBeGreaterThan(

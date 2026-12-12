@@ -16,6 +16,7 @@ import type {
 
 import * as Editor from '@math-blocks/editor';
 
+import type { EmptyRowPlaceholders } from './draw-scene';
 import { useFontScale } from './font-scale';
 import type { FontScalingProps } from './font-scale';
 import { MathEditor } from './math-editor';
@@ -114,10 +115,13 @@ type EditorProps = Pick<
 export type MathInputProps = FontScalingProps &
   EditorProps & {
     /**
-     * The math the input starts with. Defaults to an empty row. A new `row`
-     * replaces the math and starts a new undo history, as with `MathEditor`.
+     * The math the input starts with, e.g. from `parse()` in
+     * `@math-blocks/tex`. Defaults to empty math. A new `math` object, even
+     * one with the same math, replaces the math and starts a new undo
+     * history, so keep it in state or a ref rather than parsing it on each
+     * render.
      */
-    readonly row?: Editor.types.CharRow;
+    readonly math?: Editor.types.CharRow;
     /**
      * Shown where the cursor sits while the math is empty. A string is drawn
      * in the placeholder's style, and is also the screen reader hint when
@@ -154,11 +158,12 @@ export type MathInputProps = FontScalingProps &
     /** Shown inside the box after the math, e.g. a "Correct" badge or a unit. */
     readonly suffix?: React.ReactNode;
     /**
-     * How to draw empty rows inside the math, such as an empty numerator, as
-     * for `MathEditor`. Defaults to `'solid'`. `placeholder` is shown instead
-     * while the whole input is empty.
+     * How to draw empty rows inside the math, such as an empty numerator, so
+     * that the user can see where they are: `'solid'` (the default) or
+     * `'dashed'` boxes, or `'none'`. `placeholder` is shown instead while the
+     * whole input is empty.
      */
-    readonly emptyRowPlaceholders?: MathEditorProps['emptyRowPlaceholders'];
+    readonly emptyRowPlaceholders?: EmptyRowPlaceholders;
     /**
      * The color of the math. Defaults to the color scheme's text color, or its
      * muted color while disabled.
@@ -180,7 +185,10 @@ export type MathInputProps = FontScalingProps &
     /** Called when the input loses the focus. */
     readonly onBlur?: () => void;
 
-    /** Names the input for screen readers. See `MathEditor`. */
+    /**
+     * Names the input for screen readers, who then hear the math's TeX as its
+     * value. Without it, the TeX is its name.
+     */
     readonly 'aria-label'?: string;
     /** Tells screen readers what the input is for, or how to use it. */
     readonly accessibilityHint?: string;
@@ -191,8 +199,10 @@ export type MathInputProps = FontScalingProps &
     readonly styles?: MathInputStyles;
     /**
      * Finds the input in tests. The editor inside it gets the ID with
-     * `-editor` added (see `MathEditor`'s `testID`), the view around it
-     * `-math`, the placeholder `-placeholder` and the suffix's view `-suffix`.
+     * `-editor` added, its hidden text input `-editor-input`, the view the
+     * math is drawn in `-editor-math` and its `ScrollView` `-editor-scroll`.
+     * The view around the editor gets `-math`, the placeholder
+     * `-placeholder` and the suffix's view `-suffix`.
      */
     readonly testID?: string;
   };
@@ -317,20 +327,20 @@ export const getMathInputBoxStyle = (
 };
 
 /**
- * A `MathEditor` drawn as a form input: a box with a placeholder, a focus
+ * Edits math in a box drawn as a form input, with a placeholder, a focus
  * ring, variants, and disabled, read-only and invalid states, like the
  * web `MathInput`. A press on the box outside the math focuses the editor,
  * with the cursor at the nearer end of the math. Pass a `ref` to get the
  * input's `MathInputHandle`.
  *
- * It reads the font from `FontDataContext`, as `MathEditor` does, and picks
+ * It reads the font from `FontDataContext`, as `MathView` does, and picks
  * its colors from the system's light or dark color scheme
  * (`MATH_INPUT_COLORS`).
  */
 export const MathInput = React.forwardRef<MathInputHandle, MathInputProps>(
   (props, ref) => {
     const {
-      row,
+      math,
       placeholder,
       variant = 'outlined',
       inline = false,
@@ -352,8 +362,11 @@ export const MathInput = React.forwardRef<MathInputHandle, MathInputProps>(
         ? MATH_INPUT_COLORS.dark
         : MATH_INPUT_COLORS.light;
 
-    const initial = React.useMemo(() => row ?? Editor.builders.row([]), [row]);
-    // The latest row, to know whether to show the placeholder. A new `row`
+    const initial = React.useMemo(
+      () => math ?? Editor.builders.row([]),
+      [math],
+    );
+    // The latest row, to know whether to show the placeholder. A new `math`
     // replaces it, as it replaces the editor's math.
     const [current, setCurrent] = React.useState(initial);
     const [shown, setShown] = React.useState(initial);
@@ -442,7 +455,7 @@ export const MathInput = React.forwardRef<MathInputHandle, MathInputProps>(
         >
           <MathEditor
             ref={setEditor}
-            row={initial}
+            math={initial}
             readonly={readOnly}
             disabled={disabled}
             inline={inline}

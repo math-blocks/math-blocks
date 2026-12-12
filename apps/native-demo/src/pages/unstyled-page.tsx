@@ -34,7 +34,7 @@ export const UnstyledPage = (): React.ReactElement => {
       <View style={styles.preview}>
         <MathInput
           unstyled
-          row={INITIAL_ROW}
+          math={INITIAL_ROW}
           fontSize={fontSize}
           readOnly={readOnly}
           // Left out, the editor uses the keypad.

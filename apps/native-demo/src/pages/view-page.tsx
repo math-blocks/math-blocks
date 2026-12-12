@@ -107,7 +107,7 @@ export const ViewPage = (): React.ReactElement => {
           // Wide math scrolls sideways, rather than running off the page.
           <ScrollView horizontal>
             <MathView
-              row={parsed.row}
+              math={parsed.row}
               fontSize={fontSize}
               showHitboxes={showHitboxes}
               emptyRowPlaceholders={placeholders}

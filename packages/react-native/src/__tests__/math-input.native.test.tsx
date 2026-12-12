@@ -94,7 +94,7 @@ describe('sizes', () => {
 
   test('the math is bigger with a bigger fontSize', async () => {
     const heightFor = async (fontSize: number): Promise<number> => {
-      await renderInput({ fontSize, row: Tex.parse('x') });
+      await renderInput({ fontSize, math: Tex.parse('x') });
       const height = mathHeight();
       await cleanup();
       return height;
@@ -107,12 +107,12 @@ describe('sizes', () => {
   });
 
   test('the math and the box follow the system text size', async () => {
-    await renderInput({ fontSize: 33, row: Tex.parse('x') });
+    await renderInput({ fontSize: 33, math: Tex.parse('x') });
     const height = mathHeight();
     await cleanup();
     // 1.5 times the default 22 is 33.
     setFontScale(1.5);
-    await renderInput({ row: Tex.parse('x') });
+    await renderInput({ math: Tex.parse('x') });
     expect(boxStyle()).toMatchObject({ paddingVertical: 15, minHeight: 72 });
     expect(mathHeight()).toBe(height);
   });
@@ -128,11 +128,11 @@ describe('sizes', () => {
 
   test('the editor inside doesn’t scale the math a second time', async () => {
     setFontScale(1.5);
-    await renderInput({ fontSize: 20, row: Tex.parse('x') });
+    await renderInput({ fontSize: 20, math: Tex.parse('x') });
     const scaled = mathHeight();
     await cleanup();
     setFontScale(1);
-    await renderInput({ fontSize: 30, row: Tex.parse('x') });
+    await renderInput({ fontSize: 30, math: Tex.parse('x') });
     expect(scaled).toBe(mathHeight());
   });
 
@@ -248,7 +248,7 @@ describe('states', () => {
     const handle = await renderInput({
       disabled: true,
       invalid: true,
-      row: Tex.parse('x'),
+      math: Tex.parse('x'),
     });
     const focus = jest.spyOn(handle.current!, 'focus');
     expect(boxStyle()).toMatchObject({
@@ -328,7 +328,7 @@ describe('placeholder', () => {
   });
 
   test("isn't shown over math", async () => {
-    await renderInput({ placeholder: 'Your answer', row: Tex.parse('x') });
+    await renderInput({ placeholder: 'Your answer', math: Tex.parse('x') });
     expect(
       screen.queryByText('Your answer', { includeHiddenElements: true }),
     ).toBeNull();
@@ -345,13 +345,13 @@ describe('placeholder', () => {
   });
 
   test('shows again when a new, empty row replaces the math', async () => {
-    await renderInput({ placeholder: 'Answer', row: Tex.parse('x') });
+    await renderInput({ placeholder: 'Answer', math: Tex.parse('x') });
     expect(
       screen.queryByText('Answer', { includeHiddenElements: true }),
     ).toBeNull();
     await screen.rerender(
       <FontProvider value={stix}>
-        <MathInput testID="input" placeholder="Answer" row={Tex.parse('')} />
+        <MathInput testID="input" placeholder="Answer" math={Tex.parse('')} />
       </FontProvider>,
     );
     expect(
@@ -392,7 +392,7 @@ describe('pressing the box outside the math', () => {
   };
 
   test('left of the math focuses the editor with the cursor at the start', async () => {
-    const handle = await renderInput({ row: Tex.parse('abc') });
+    const handle = await renderInput({ math: Tex.parse('abc') });
     handle.current!.run('moveToEnd');
     const focus = jest.spyOn(handle.current!, 'focus');
     await pressBox(MATH_X - 5);
@@ -401,7 +401,7 @@ describe('pressing the box outside the math', () => {
   });
 
   test('past the math focuses the editor with the cursor at the end', async () => {
-    const handle = await renderInput({ row: Tex.parse('abc') });
+    const handle = await renderInput({ math: Tex.parse('abc') });
     const focus = jest.spyOn(handle.current!, 'focus');
     await pressBox(10000);
     expect(handle.current!.getState().selection.focus.offset).toBe(3);
@@ -410,7 +410,7 @@ describe('pressing the box outside the math', () => {
 
   test('on the suffix puts the cursor at the end', async () => {
     const handle = await renderInput({
-      row: Tex.parse('abc'),
+      math: Tex.parse('abc'),
       suffix: <Text>cm</Text>,
     });
     await fireEvent.press(screen.getByText('cm'), {

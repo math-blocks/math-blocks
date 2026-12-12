@@ -37,12 +37,12 @@ type Props = FontScalingProps & { readonly fontSize: number };
 
 const components = {
   MathView: {
-    element: (props: Props) => <MathView row={ROW} testID="m" {...props} />,
+    element: (props: Props) => <MathView math={ROW} testID="m" {...props} />,
     // The view the math is drawn in, which is the math's size.
     view: 'm',
   },
   MathEditor: {
-    element: (props: Props) => <MathEditor row={ROW} testID="m" {...props} />,
+    element: (props: Props) => <MathEditor math={ROW} testID="m" {...props} />,
     view: 'm-math',
   },
 };

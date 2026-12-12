@@ -62,7 +62,7 @@ const renderEditor = async (
   const handle = React.createRef<MathEditorHandle>();
   await render(
     <FontProvider value={stix}>
-      <MathEditor ref={handle} row={row} testID="editor" />
+      <MathEditor ref={handle} math={row} testID="editor" />
     </FontProvider>,
   );
   return handle;
@@ -117,7 +117,7 @@ describe('disabling a focused MathEditor', () => {
     const editor = (disabled: boolean): React.ReactElement => (
       <FontProvider value={stix}>
         <MathEditor
-          row={row}
+          math={row}
           testID="editor"
           onBlur={onBlur}
           disabled={disabled}
@@ -434,7 +434,7 @@ describe('touches on MathEditor', () => {
       <FontProvider value={stix}>
         <MathEditor
           ref={handle}
-          row={Tex.parse('abc')}
+          math={Tex.parse('abc')}
           disabled={true}
           testID="editor"
         />
