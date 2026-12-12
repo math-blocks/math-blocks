@@ -44,7 +44,7 @@ const PennstanderMath: React.FunctionComponent<{
 // A small picture of each demo page, for its card. They're decorative: the
 // card's title and description say what the page is.
 const PREVIEWS: Record<DemoRoute, () => React.ReactNode> = {
-  '/math-fields': () => (
+  '/math-input': () => (
     <div className={styles.fieldsPreview}>
       <span className={`${styles.fakeField} ${styles.fakeFieldFocused}`}>
         <PreviewMath row={b.row(chars('x=−2,−3'))} fontSize={19} />
@@ -54,7 +54,7 @@ const PREVIEWS: Record<DemoRoute, () => React.ReactNode> = {
       </span>
     </div>
   ),
-  '/math-renderer': () => <PreviewMath row={baselSum()} fontSize={22} />,
+  '/math-view': () => <PreviewMath row={baselSum()} fontSize={22} />,
   '/fonts': () => (
     <div className={styles.fontsPreview}>
       <PreviewMath row={parabolaArea()} fontSize={22} />

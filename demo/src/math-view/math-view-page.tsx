@@ -320,7 +320,7 @@ const MathViewPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <DemoPage title="Math renderer" route="/math-renderer">
+      <DemoPage title="Math renderer" route="/math-view">
         <main className={styles.main}>
           <div className={styles.intro}>
             <h2 className={styles.heading}>Math for reading, not editing</h2>

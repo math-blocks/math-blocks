@@ -72,8 +72,8 @@ const PAGES = [
   { path: '/baseline', heading: 'Baseline Alignment Demo', drawsMath: true },
   { path: '/narrow-editor', heading: 'Narrow editors', drawsMath: true },
   { path: '/worksheet', heading: 'Worksheet', drawsMath: true },
-  { path: '/math-fields', heading: 'Math fields', drawsMath: true },
-  { path: '/math-renderer', heading: 'Math renderer', drawsMath: true },
+  { path: '/math-input', heading: 'Math fields', drawsMath: true },
+  { path: '/math-view', heading: 'Math renderer', drawsMath: true },
   { path: '/fonts', heading: 'Fonts and typography', drawsMath: true },
 ];
 
@@ -995,7 +995,7 @@ const mathField = (
 test.describe('math fields', () => {
   test('checking answers marks each field correct or not', async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto('#/math-fields');
+    await page.goto('#/math-input');
     const roots = mathField(page, 'Roots');
     await expect(roots.textbox).toBeVisible();
 
@@ -1019,7 +1019,7 @@ test.describe('math fields', () => {
 
   test("clicking a field's label focuses it", async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto('#/math-fields');
+    await page.goto('#/math-input');
     const field = mathField(page, 'Formula').box;
 
     await page.getByText('Formula', { exact: true }).click();
@@ -1031,7 +1031,7 @@ test.describe('math fields', () => {
     page,
   }) => {
     const errors = watchErrors(page);
-    await page.goto('#/math-fields');
+    await page.goto('#/math-input');
     const formula = mathField(page, 'Formula').textbox;
 
     const message = page.getByText('isn’t a complete expression');
@@ -1074,7 +1074,7 @@ test.describe('the mouse cursor over math fields', () => {
   });
 
   test("follows a math field's state", async ({ page }) => {
-    await page.goto('#/math-fields');
+    await page.goto('#/math-input');
     const math = (name: string): Locator =>
       mathField(page, name).textbox.locator('svg').first();
     expect(await cursorOver(math('Filled'))).toBe('text');
@@ -1088,7 +1088,7 @@ test('the theme picked on one demo page is kept on the others', async ({
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('#/math-fields');
+  await page.goto('#/math-input');
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-demo-theme', 'dark');
 

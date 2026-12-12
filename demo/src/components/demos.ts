@@ -5,8 +5,8 @@
 // Each demo's route. A new demo needs its route here, which makes the home
 // page's previews, keyed by route, fail to compile until it has one too.
 export type DemoRoute =
-  | '/math-fields'
-  | '/math-renderer'
+  | '/math-input'
+  | '/math-view'
   | '/fonts'
   | '/editor-api'
   | '/parser'
@@ -21,13 +21,13 @@ export type Demo = {
 
 export const DEMOS: readonly Demo[] = [
   {
-    to: '/math-fields',
+    to: '/math-input',
     label: 'Math fields',
     description:
       'The editor as a form input: sizes, styles, states, placeholders, and blanks inside a sentence.',
   },
   {
-    to: '/math-renderer',
+    to: '/math-view',
     label: 'Math renderer',
     description:
       'Math for reading: in running text, as numbered equations, and in worked solutions.',
