@@ -29,6 +29,8 @@ import * as Typesetter from '@math-blocks/typesetter';
 
 import { drawScene } from './draw-scene';
 import type { DrawSceneOptions, EmptyRowPlaceholders } from './draw-scene';
+import { useEdgeAutoScroll } from './edge-auto-scroll';
+import type { Drag } from './edge-auto-scroll';
 import { Loupe } from './loupe';
 import { MathProviderContext, ScrollerContext } from './math-provider-context';
 import type { MathProviderContextValue } from './math-provider-context';
@@ -427,23 +429,6 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     const latestScene = React.useRef(scene);
     latestScene.current = scene;
 
-    // The selection a touch made, or a handle changed last. Handles show
-    // while it's still the editor's selection, so that typing, a key, or a
-    // mouse changing the selection hides them.
-    const [touchSelection, setTouchSelection] =
-      React.useState<Editor.Selection | null>(null);
-    const { gesture, selecting, movingCursor } = useTouchSelection({
-      view: canvasViewRef,
-      getScene: () => latestScene.current,
-      active,
-      enabled: !props.disabled,
-      focus: handle.focus,
-      apply: handle.apply,
-      run: handle.run,
-      onTouchSelect: () => setTouchSelection(handle.getState().selection),
-      onLoupe: setLoupeX,
-    });
-
     // The math scrolls sideways in a ScrollView when it's wider than the
     // editor. scrollX and scrollViewWidth follow the ScrollView, which has
     // no way to read them back. scrollViewWidth is the part of the editor
@@ -459,6 +444,54 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     const handleLayout = (e: LayoutChangeEvent): void => {
       setScrollViewWidth(e.nativeEvent.layout.width);
     };
+
+    // While a drag holds near the left or right edge, the math scrolls, and
+    // what it drags follows. The loupe follows a touch's drag.
+    const scrollViewWidthRef = React.useRef(scrollViewWidth);
+    scrollViewWidthRef.current = scrollViewWidth;
+    const mathWidthRef = React.useRef(0);
+    mathWidthRef.current = Math.max(size.width, scrollViewWidth ?? 0);
+    const dragByMouse = React.useRef(false);
+    // Whether a drag is moving the cursor or a selection's end. The math
+    // then scrolls only at its edges, rather than to the cursor after each
+    // move, so that it doesn't jump past the finger.
+    const dragging = React.useRef(false);
+    const autoScroll = useEdgeAutoScroll({
+      scrollRef,
+      scrollX,
+      getViewportWidth: () => scrollViewWidthRef.current,
+      getContentWidth: () => mathWidthRef.current,
+      onScrolled: (point) => {
+        if (!dragByMouse.current) {
+          setLoupeX(point.x);
+        }
+      },
+    });
+    const handleDrag = (drag: Drag | null): void => {
+      dragByMouse.current = drag?.byMouse ?? false;
+      dragging.current = drag !== null;
+      setLoupeX(drag && !drag.byMouse ? drag.x : null);
+      autoScroll(drag);
+    };
+    const getScrollX = (): number => scrollX.current;
+
+    // The selection a touch made, or a handle changed last. Handles show
+    // while it's still the editor's selection, so that typing, a key, or a
+    // mouse changing the selection hides them.
+    const [touchSelection, setTouchSelection] =
+      React.useState<Editor.Selection | null>(null);
+    const { gesture, selecting, movingCursor } = useTouchSelection({
+      view: canvasViewRef,
+      getScene: () => latestScene.current,
+      active,
+      enabled: !props.disabled,
+      focus: handle.focus,
+      apply: handle.apply,
+      run: handle.run,
+      onTouchSelect: () => setTouchSelection(handle.getState().selection),
+      onDrag: handleDrag,
+      getScrollX,
+    });
 
     const { cursor } = scene;
     const offset = Typesetter.SceneGraph.getSceneOffset(scene);
@@ -489,11 +522,14 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     // After the state changes, or the cursor moves, scroll to the cursor and
     // report where it is in the window. Re-renders that change neither, such
     // as focusing the editor, leave the scroll position alone, so that it
-    // stays where the user swiped it.
+    // stays where the user swiped it. A drag scrolls the math itself, at its
+    // edges.
     const onCursorMoveRef = React.useRef(props.onCursorMove);
     onCursorMoveRef.current = props.onCursorMove;
     React.useLayoutEffect(() => {
-      scrollToCursor();
+      if (!dragging.current) {
+        scrollToCursor();
+      }
       const view = canvasViewRef.current;
       if (!cursor || !view || !onCursorMoveRef.current) {
         return;
@@ -624,7 +660,8 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           getState={handle.getState}
           apply={handle.apply}
           onChange={setTouchSelection}
-          onLoupe={setLoupeX}
+          onDrag={handleDrag}
+          getScrollX={getScrollX}
         />
         <Loupe
           fingerX={active ? loupeX : null}

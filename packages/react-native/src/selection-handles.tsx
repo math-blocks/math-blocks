@@ -7,6 +7,7 @@ import type { PanGesture } from 'react-native-gesture-handler';
 import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
 
+import type { Drag } from './edge-auto-scroll';
 import type { ViewRef } from './math-provider-context';
 import { useOverlayBoxes } from './overlay-boxes';
 import { OverlayPortal } from './overlay-portal';
@@ -81,10 +82,13 @@ type Props = {
   /** Called with the selection after each change a handle makes. */
   readonly onChange: (selection: Editor.Selection) => void;
   /**
-   * Called while a handle is dragged, with where its end is in `view`, for
-   * the loupe to follow, and with null when it's let go.
+   * Called as a handle is dragged, with where its end is in `view` and how
+   * to move it, for the loupe to follow and the math to scroll at its edges,
+   * and with null when it's let go.
    */
-  readonly onLoupe: (fingerX: number | null) => void;
+  readonly onDrag: (drag: Drag | null) => void;
+  /** The math's ScrollView's offset, which can change under the handle. */
+  readonly getScrollX: () => number;
 };
 
 // Drags one end of the selection, keeping the other where it is.
@@ -98,7 +102,40 @@ const useHandleDrag = (
   const grab = React.useRef<{
     readonly caret: Point;
     readonly touch: Point;
+    // The math's scroll offset then.
+    readonly scrollX: number;
   } | null>(null);
+
+  // Moves the grabbed end to `point`, in the math's view.
+  const moveTo = (point: Point): void => {
+    const { getScene, apply, onChange } = latest.current;
+    const scene = getScene();
+    let next = apply({
+      type: 'UpdateSelection',
+      intersections: Typesetter.hitTestScene(
+        scene,
+        Typesetter.clampToScene(scene, point),
+      ),
+      selecting: true,
+    });
+    const { anchor, focus } = next.selection;
+    const order = compareCarets(focus, anchor);
+    if (!endsCanCross() && (side === 'end' ? order <= 0 : order >= 0)) {
+      // The end reached or passed the other one: keep the node next to the
+      // anchor, on the dragged end's side.
+      next = apply({
+        type: 'SetSelection',
+        selection: {
+          anchor,
+          focus: {
+            path: anchor.path,
+            offset: anchor.offset + (side === 'end' ? 1 : -1),
+          },
+        },
+      });
+    }
+    onChange(next.selection);
+  };
 
   return usePanGesture({
     runOnJS: true,
@@ -134,54 +171,39 @@ const useHandleDrag = (
           y: offset.y + edge.y + edge.height / 2,
         },
         touch: { x: e.absoluteX, y: e.absoluteY },
+        scrollX: latest.current.getScrollX(),
       };
       setDragging(side);
-      latest.current.onLoupe(grab.current.caret.x);
+      latest.current.onDrag({
+        ...grab.current.caret,
+        move: moveTo,
+        byMouse: false,
+      });
     },
     onUpdate: (e) => {
       const from = grab.current;
       if (!from) {
         return;
       }
-      const { getScene, apply, onChange, onLoupe } = latest.current;
       // The caret moves as far as the touch, rather than jumping to it, so
       // that the end doesn't move when the handle is grabbed off centre. The
-      // touch is measured in the window, since the handle moves under it.
+      // touch is measured in the window, since the handle moves under it,
+      // and the math may have scrolled under it, which moves it further.
       const point = {
-        x: from.caret.x + e.absoluteX - from.touch.x,
+        x:
+          from.caret.x +
+          e.absoluteX -
+          from.touch.x +
+          latest.current.getScrollX() -
+          from.scrollX,
         y: from.caret.y + e.absoluteY - from.touch.y,
       };
-      const scene = getScene();
-      let next = apply({
-        type: 'UpdateSelection',
-        intersections: Typesetter.hitTestScene(
-          scene,
-          Typesetter.clampToScene(scene, point),
-        ),
-        selecting: true,
-      });
-      const { anchor, focus } = next.selection;
-      const order = compareCarets(focus, anchor);
-      if (!endsCanCross() && (side === 'end' ? order <= 0 : order >= 0)) {
-        // The end reached or passed the other one: keep the node next to the
-        // anchor, on the dragged end's side.
-        next = apply({
-          type: 'SetSelection',
-          selection: {
-            anchor,
-            focus: {
-              path: anchor.path,
-              offset: anchor.offset + (side === 'end' ? 1 : -1),
-            },
-          },
-        });
-      }
-      onChange(next.selection);
-      onLoupe(point.x);
+      moveTo(point);
+      latest.current.onDrag({ ...point, move: moveTo, byMouse: false });
     },
     onFinalize: () => {
       if (grab.current) {
-        latest.current.onLoupe(null);
+        latest.current.onDrag(null);
       }
       grab.current = null;
       setDragging(null);
