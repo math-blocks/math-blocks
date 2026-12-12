@@ -308,4 +308,39 @@ describe('UpdateSelection', () => {
 
     expect(newState).toBe(state);
   });
+
+  describe('a hit on a row where none of its children are', () => {
+    const makeState = (): State => ({
+      row: b.row([
+        b.char('a'),
+        b.delimited([b.char('x'), b.char('y')], b.char('('), b.char(')')),
+      ]),
+      selection: SelectionUtils.makeSelection([], 0),
+      selecting: false,
+    });
+
+    it.each([
+      ['left', 0],
+      ['right', 2],
+    ] as const)('puts the cursor at the %s end of that row', (side, offset) => {
+      const state = makeState();
+      const delimited = state.row.children[1];
+      if (delimited.type !== 'delimited') {
+        throw new Error('expected a delimited node');
+      }
+
+      const newState = reducer(state, {
+        type: 'UpdateSelection',
+        intersections: [
+          { type: 'content', id: delimited.id, side },
+          { type: 'content', id: delimited.children[0].id, side },
+        ],
+        selecting: false,
+      });
+
+      expect(newState.selection).toEqual(
+        SelectionUtils.makeSelection([1, 0], offset),
+      );
+    });
+  });
 });

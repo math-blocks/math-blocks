@@ -4,9 +4,12 @@ import {
   Group,
   Path,
   PathOp,
+  Picture,
   Shadow,
   Skia,
+  drawAsPicture,
 } from '@shopify/react-native-skia';
+import type { SkPicture } from '@shopify/react-native-skia';
 import { Animated, Easing, StyleSheet } from 'react-native';
 import type { LayoutRectangle } from 'react-native';
 
@@ -86,6 +89,9 @@ export const drawLoupe = (
   // How far the drawing is moved down from where the layout puts it, while
   // it slides to another row.
   slideY = 0,
+  // The scene drawn already, by useScenePicture, which is much quicker to
+  // draw again than the scene.
+  picture: SkPicture | null = null,
 ): React.ReactElement => {
   const origin = { x: layout.bounds.x, y: layout.bounds.y };
   const { card, zoom } = layout;
@@ -109,11 +115,39 @@ export const drawLoupe = (
             { scale: zoom },
           ]}
         >
-          {drawScene(scene, options)}
+          {picture ? <Picture picture={picture} /> : drawScene(scene, options)}
         </Group>
       </Group>
     </Group>
   );
+};
+
+// The scene drawn as a picture, made again when the scene changes. The loupe
+// draws again each time the finger moves, and as it slides, and drawing the
+// whole scene each time is too slow on a phone for long math. Until the
+// picture of a new scene is ready, which takes a moment, the last one is
+// returned, or null for the first.
+const useScenePicture = (
+  scene: Typesetter.SceneGraph.Scene,
+  options: DrawSceneOptions,
+): SkPicture | null => {
+  const [picture, setPicture] = React.useState<SkPicture | null>(null);
+  React.useEffect(() => {
+    let current = true;
+    // Skia's Jest mock of drawAsPicture returns nothing.
+    const drawn = drawAsPicture(drawScene(scene, options)) as
+      | Promise<SkPicture>
+      | undefined;
+    void drawn?.then((next) => {
+      if (current) {
+        setPicture(next);
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [scene, options]);
+  return picture;
 };
 
 // Follows `target`, sliding to a new value over SLIDE_MS rather than jumping
@@ -169,6 +203,7 @@ const LoupeCanvas = ({
   // The drawing slides when it moves to another row, but follows the finger
   // along a row at once.
   const slideY = useSlide(layout.translateY);
+  const picture = useScenePicture(scene, options);
   const { bounds, tip } = layout;
   // It grows from the pointer's tip.
   const pivot = { x: tip.x - bounds.x, y: tip.y - bounds.y };
@@ -197,18 +232,49 @@ const LoupeCanvas = ({
       testID={LOUPE_TEST_ID}
     >
       <Canvas style={{ width: size.width, height: size.height }}>
-        {drawLoupe(scene, layout, options, slideY)}
+        {drawLoupe(scene, layout, options, slideY, picture)}
       </Canvas>
     </Animated.View>
   );
 };
 
+/**
+ * Where the finger is, in the view the math is drawn in, while it moves the
+ * cursor or a selection's end, or null when no finger is. It's kept outside
+ * React's state, so that a move of the finger renders only the loupe, rather
+ * than the editor around it.
+ */
+export type FingerStore = {
+  readonly get: () => number | null;
+  readonly set: (x: number | null) => void;
+  readonly subscribe: (listener: () => void) => () => void;
+};
+
+export const makeFingerStore = (): FingerStore => {
+  let x: number | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => x,
+    set: (next) => {
+      if (next !== x) {
+        x = next;
+        for (const listener of listeners) {
+          listener();
+        }
+      }
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+};
+
 type Props = {
-  /**
-   * Where the finger is, in the view the math is drawn in, while it moves
-   * the cursor or a selection's end, or null to hide the loupe.
-   */
-  readonly fingerX: number | null;
+  /** Where the finger is. The loupe shows while it's set. */
+  readonly finger: FingerStore;
+  /** Whether the loupe can show: false while the editor isn't focused. */
+  readonly enabled: boolean;
   readonly scene: Typesetter.SceneGraph.Scene;
   /** The view the math is drawn in. */
   readonly view: React.RefObject<ViewRef | null>;
@@ -216,22 +282,30 @@ type Props = {
   readonly clip: React.RefObject<ViewRef | null>;
   /** How the editor draws the math, which the loupe draws the same way. */
   readonly options: DrawSceneOptions;
+  /** The editor's font size, which sets the loupe's zoom. */
+  readonly fontSize: number;
 };
 
 /**
  * Shows the math around the cursor, or the selection's moving end,
  * magnified above the editor, in the overlay of the `MathProvider` around
- * it, while `fingerX` is set. Without a `MathProvider`, it draws nothing.
+ * it, while the finger is set. Without a `MathProvider`, it draws nothing.
  */
 export const Loupe = (props: Props): React.ReactElement | null => {
-  const shown = props.fingerX !== null;
+  const x = React.useSyncExternalStore(
+    props.finger.subscribe,
+    props.finger.get,
+    props.finger.get,
+  );
+  const fingerX = props.enabled ? x : null;
+  const shown = fingerX !== null;
   const boxes = useOverlayBoxes(shown, props.view, props.clip);
   const insets = React.useContext(MathProviderContext)?.overlay.insets;
   // Which side of the finger the card is on, when it's beside it, kept for
   // the whole drag. It's stored after each committed render, so that a
   // render React throws away or repeats doesn't change it.
   const side = React.useRef<LoupeSide | null>(null);
-  const { scene, fingerX } = props;
+  const { scene } = props;
   const caret = scene.cursor;
   let layout: LoupeLayout | null = null;
   if (fingerX !== null && boxes && insets && caret) {
@@ -252,6 +326,7 @@ export const Loupe = (props: Props): React.ReactElement | null => {
       lastX: offset.x + scene.width,
       fingerX,
       side: side.current,
+      fontSize: props.fontSize,
     });
   }
   const nextSide = layout?.side ?? null;

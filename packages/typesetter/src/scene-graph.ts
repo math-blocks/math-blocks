@@ -1080,6 +1080,52 @@ const getBounds = (child: Group | Rect, translation: Point): Bounds => {
       };
 };
 
+// How far a hitbox group's children reach, in the coordinates its own are
+// in. A group's bounds can leave some of them out: an integral's lower limit
+// sits to the left of the box its limits are laid out in, tucked under the
+// sign. Hit testing looks inside a group whose children reach the point, even
+// when its own bounds don't. Hitboxes don't change once typeset, so they're
+// kept.
+const extents = new WeakMap<Group, Bounds>();
+
+const getExtent = (child: Group | Rect, translation: Point): Bounds => {
+  const own = getBounds(child, translation);
+  if (child.type !== 'group') {
+    return own;
+  }
+  let extent = extents.get(child);
+  if (!extent) {
+    let left = own.x - translation.x;
+    let top = own.y - translation.y;
+    let right = left + own.width;
+    let bottom = top + own.height;
+    for (const grandchild of child.children) {
+      if (grandchild.type !== 'group' && grandchild.type !== 'rect') {
+        continue;
+      }
+      const box = getExtent(grandchild, { x: child.x, y: child.y });
+      left = Math.min(left, box.x);
+      top = Math.min(top, box.y);
+      right = Math.max(right, box.x + box.width);
+      bottom = Math.max(bottom, box.y + box.height);
+    }
+    extent = { x: left, y: top, width: right - left, height: bottom - top };
+    extents.set(child, extent);
+  }
+  return {
+    x: extent.x + translation.x,
+    y: extent.y + translation.y,
+    width: extent.width,
+    height: extent.height,
+  };
+};
+
+const isPointInExtent = (point: Point, extent: Bounds): boolean =>
+  point.x > extent.x &&
+  point.x < extent.x + extent.width &&
+  point.y > extent.y &&
+  point.y < extent.y + extent.height;
+
 const getIntersection = (
   child: Group | Rect,
   side: types.Side,
@@ -1118,20 +1164,30 @@ export const findIntersections = (
     const bounds = getBounds(child, translation);
     const side = isPointInBounds(point, bounds);
 
-    if (side) {
-      const intersection = getIntersection(child, side);
+    // A group whose children reach the point, though its own bounds don't,
+    // is hit too, on the side of its middle the point is on.
+    const reached =
+      !side &&
+      child.type === 'group' &&
+      isPointInExtent(point, getExtent(child, translation));
+
+    if (side || reached) {
+      const intersection = getIntersection(
+        child,
+        side || (point.x < bounds.x + bounds.width / 2 ? 'left' : 'right'),
+      );
       if (intersection) {
         result.push(intersection);
       }
+    }
 
-      if (child.type === 'group') {
-        const newTranslation = {
-          x: child.x + translation.x,
-          y: child.y + translation.y,
-        };
+    if (child.type === 'group' && (side || reached)) {
+      const newTranslation = {
+        x: child.x + translation.x,
+        y: child.y + translation.y,
+      };
 
-        result.push(...findIntersections(point, child, newTranslation));
-      }
+      result.push(...findIntersections(point, child, newTranslation));
     }
   }
 

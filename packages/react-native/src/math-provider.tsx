@@ -19,6 +19,60 @@ import type {
   ViewRef,
 } from './math-provider-context';
 
+// The entries of a MathProvider's overlay, which OverlayLayer subscribes to.
+type OverlayStore = {
+  readonly set: (key: string, content: React.ReactNode) => void;
+  readonly remove: (key: string) => void;
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly getEntries: () => ReadonlyMap<string, React.ReactNode>;
+};
+
+const makeOverlayStore = (): OverlayStore => {
+  let entries: ReadonlyMap<string, React.ReactNode> = new Map();
+  const listeners = new Set<() => void>();
+  const update = (next: ReadonlyMap<string, React.ReactNode>): void => {
+    entries = next;
+    for (const listener of listeners) {
+      listener();
+    }
+  };
+  return {
+    set: (key, content) => update(new Map(entries).set(key, content)),
+    remove: (key) => {
+      if (entries.has(key)) {
+        const next = new Map(entries);
+        next.delete(key);
+        update(next);
+      }
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getEntries: () => entries,
+  };
+};
+
+// Draws the overlay's entries, and renders again on its own when they change.
+const OverlayLayer = ({
+  store,
+}: {
+  readonly store: OverlayStore;
+}): React.ReactElement => {
+  const entries = React.useSyncExternalStore(
+    store.subscribe,
+    store.getEntries,
+    store.getEntries,
+  );
+  return (
+    <>
+      {[...entries].map(([key, content]) => (
+        <React.Fragment key={key}>{content}</React.Fragment>
+      ))}
+    </>
+  );
+};
+
 /** The props of {@link MathProvider}. */
 export type MathProviderProps = {
   readonly children?: React.ReactNode;
@@ -113,24 +167,16 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
   };
   React.useEffect(() => cancelBlur, []);
 
-  // What the editors show above the app, by key, in the order they
-  // were first set.
-  const [overlayEntries, setOverlayEntries] = React.useState<
-    ReadonlyMap<string, React.ReactNode>
-  >(() => new Map());
+  // What the editors show above the app, by key, in the order they were
+  // first set. It's kept outside React's state, and only OverlayLayer
+  // renders it, so that an editor's loupe or handles, which change with each
+  // move of a finger, don't render the whole provider, and the keypad, again.
+  const [overlayStore] = React.useState(makeOverlayStore);
   const overlayRef = React.useRef<ViewRef>(null);
   const overlay = React.useMemo(
     (): OverlayHost => ({
-      set: (key, content) => {
-        setOverlayEntries((entries) => new Map(entries).set(key, content));
-      },
-      remove: (key) => {
-        setOverlayEntries((entries) => {
-          const next = new Map(entries);
-          next.delete(key);
-          return next;
-        });
-      },
+      set: overlayStore.set,
+      remove: overlayStore.remove,
       measure: (view, callback) => {
         // The layer is there from the provider's first render on, before an
         // editor inside it can ask.
@@ -152,7 +198,7 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
         left: leftInset,
       },
     }),
-    [topInset, rightInset, bottomInset, leftInset],
+    [overlayStore, topInset, rightInset, bottomInset, leftInset],
   );
 
   const context = React.useMemo(
@@ -288,9 +334,7 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
           testID={testID ? `${testID}-overlay` : undefined}
         >
           <GestureHandlerRootView pointerEvents="box-none" style={styles.root}>
-            {[...overlayEntries].map(([key, content]) => (
-              <React.Fragment key={key}>{content}</React.Fragment>
-            ))}
+            <OverlayLayer store={overlayStore} />
           </GestureHandlerRootView>
         </View>
         <Animated.View

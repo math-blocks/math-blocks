@@ -13,6 +13,14 @@ import { Choice, Toggle, styles } from '../ui';
 
 const SAMPLE = Tex.parse('\\frac{1}{2}+x^2');
 
+// Every kind of node the editor has, to try cursor placement and selection
+// on: delimiters, sums and limits, fractions, roots with and without an index,
+// subscripts and superscripts, accents, operator names and a matrix. It's
+// wider than a phone, so it scrolls too.
+const EVERYTHING = Tex.parse(
+  String.raw`f(x)=\sum_{n=1}^{\infty}\frac{\sqrt[3]{x^{2n}}}{n!}+\left(\int_{0}^{1}\hat{v}_{i}\,dt\right)^{2}-\lim_{h\to0}\sin\theta+\vec{AB}\cdot\begin{pmatrix}a_{1}&\frac{1}{2}\\\bar{y}&\sqrt{z}\end{pmatrix}`,
+);
+
 // Whether `row` answers "Solve 2x + 3 = 7", as `4` or `x=4`.
 const isFour = (row: Editor.types.CharRow): boolean =>
   ['4', 'x=4'].includes(Tex.print(row).replace(/\s/g, ''));
@@ -77,6 +85,23 @@ export const InputPage = (): React.ReactElement => {
           invalid={invalid}
           suffix={<Text style={styles.note}>cm²</Text>}
           testID="input-sample"
+        />
+      </View>
+
+      <Text style={[styles.title, { marginTop: 24 }]}>Every kind of node</Text>
+      <Text style={styles.subtitle}>
+        For trying out cursor placement and selection.
+      </Text>
+      <View style={{ marginTop: 8 }}>
+        <MathInput
+          row={EVERYTHING}
+          size={size}
+          variant={variant}
+          disabled={disabled}
+          readOnly={readOnly}
+          invalid={invalid}
+          aria-label="Every kind of node"
+          testID="input-everything"
         />
       </View>
 

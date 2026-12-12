@@ -18,11 +18,7 @@ import type {
 } from 'react-native';
 
 import * as Editor from '@math-blocks/editor';
-import {
-  useEditorState,
-  useFontData,
-  useMissingGlyphs,
-} from '@math-blocks/react-common';
+import { useEditorState, useFontData } from '@math-blocks/react-common';
 import type { MissingGlyphCallback } from '@math-blocks/react-common';
 import * as TeX from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
@@ -31,7 +27,7 @@ import { drawScene } from './draw-scene';
 import type { DrawSceneOptions, EmptyRowPlaceholders } from './draw-scene';
 import { useEdgeAutoScroll } from './edge-auto-scroll';
 import type { Drag } from './edge-auto-scroll';
-import { Loupe } from './loupe';
+import { Loupe, makeFingerStore } from './loupe';
 import { MathProviderContext, ScrollerContext } from './math-provider-context';
 import type { MathProviderContextValue } from './math-provider-context';
 import {
@@ -221,10 +217,10 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     const { state, handle: core } = useEditorState({
       row: props.row,
       onChange: props.onChange,
+      reducer,
     });
     const [active, setActive] = React.useState(false);
     const fontData = useFontData('MathEditor');
-    const recordMissingGlyph = useMissingGlyphs(props.onMissingGlyph);
 
     const inputRef = React.useRef<TextInputInstance>(null);
     const rootRef = React.useRef<React.ComponentRef<typeof View>>(null);
@@ -389,42 +385,118 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
 
     // Where the finger is in the view the math is drawn in, while it moves
     // the cursor or a selection's end, for the loupe; null when no finger is.
-    const [loupeX, setLoupeX] = React.useState<number | null>(null);
+    const [finger] = React.useState(makeFingerStore);
+    const [loupeShown, setLoupeShown] = React.useState(false);
+    const setLoupeX = (x: number | null): void => {
+      finger.set(x);
+      setLoupeShown(x !== null);
+    };
     // The cursor stays shown, rather than blinking, while the loupe shows it.
-    const cursorVisible =
-      useBlink(active, state) || (active && loupeX !== null);
+    const cursorVisible = useBlink(active, state) || (active && loupeShown);
 
-    const context: Typesetter.Context = {
+    // The math is typeset, and its drawing made, again only when something
+    // they depend on changes, and not on every render: a drag renders the
+    // editor each time the finger moves, for the loupe, and long math takes
+    // a while to lay out and draw on a phone.
+    const {
+      fontVariations,
+      renderMode = Typesetter.RenderMode.Dynamic,
+      radicalDegreeAlgorithm,
+      glyphStrokeWidth,
+      color,
+      showHitboxes,
+      placeholderColors,
+    } = props;
+    const showActivePlaceholder = active && !props.readonly;
+    // The characters the font can't draw are recorded as the math is
+    // typeset, rather than with useMissingGlyphs, whose callback is new on
+    // each render and would typeset the math again on every render.
+    const reportsMissingGlyphs = props.onMissingGlyph !== undefined;
+    const { scene, missingGlyphs } = React.useMemo(() => {
+      const missing = new Map<string, readonly [string, string | undefined]>();
+      const recordMissingGlyph = reportsMissingGlyphs
+        ? (char: string, group: string | undefined): void => {
+            missing.set(`${char}\u0000${group ?? ''}`, [char, group]);
+          }
+        : undefined;
+      return {
+        missingGlyphs: missing,
+        scene: Typesetter.typeset(
+          state.row,
+          {
+            fontData,
+            fontVariations,
+            baseFontSize: fontSize,
+            mathStyle: inline
+              ? Typesetter.MathStyle.Text
+              : Typesetter.MathStyle.Display,
+            cramped: false,
+            renderMode,
+            radicalDegreeAlgorithm,
+            glyphStrokeWidth,
+            selection: state.selection,
+            emptyRowPlaceholders: emptyRowPlaceholders !== 'none',
+            operators: TeX.operators,
+            recordMissingGlyph,
+          },
+          {
+            showCursor: cursorVisible,
+            // A read-only editor's rows can't be filled in, so none is shown
+            // as the one to fill in next.
+            showActivePlaceholder,
+            selectionColor,
+          },
+        ),
+      };
+    }, [
+      state.row,
+      state.selection,
       fontData,
-      fontVariations: props.fontVariations,
-      baseFontSize: fontSize,
-      mathStyle: inline
-        ? Typesetter.MathStyle.Text
-        : Typesetter.MathStyle.Display,
-      cramped: false,
-      renderMode: props.renderMode ?? Typesetter.RenderMode.Dynamic,
-      radicalDegreeAlgorithm: props.radicalDegreeAlgorithm,
-      glyphStrokeWidth: props.glyphStrokeWidth,
-      selection: state.selection,
-      emptyRowPlaceholders: emptyRowPlaceholders !== 'none',
-      operators: TeX.operators,
-      recordMissingGlyph,
-    };
-    const scene = Typesetter.typeset(state.row, context, {
-      showCursor: cursorVisible,
-      // A read-only editor's rows can't be filled in, so none is shown as the
-      // one to fill in next.
-      showActivePlaceholder: active && !props.readonly,
+      fontVariations,
+      fontSize,
+      inline,
+      renderMode,
+      radicalDegreeAlgorithm,
+      glyphStrokeWidth,
+      emptyRowPlaceholders,
+      reportsMissingGlyphs,
+      cursorVisible,
+      showActivePlaceholder,
       selectionColor,
-    });
+    ]);
+    // onMissingGlyph is called after render, with the characters missing
+    // from the math as last typeset, each once, and again only when they
+    // change, so it can set state without a render loop.
+    const lastMissingGlyphs = React.useRef('');
+    React.useEffect(() => {
+      const { onMissingGlyph } = propsRef.current;
+      if (!onMissingGlyph) {
+        return;
+      }
+      const key = [...missingGlyphs.keys()].sort().join('\u0001');
+      if (key === lastMissingGlyphs.current) {
+        return;
+      }
+      lastMissingGlyphs.current = key;
+      for (const [char, group] of missingGlyphs.values()) {
+        onMissingGlyph(char, group);
+      }
+    }, [missingGlyphs]);
     const size = Typesetter.SceneGraph.getSceneSize(scene);
-    const drawOptions: DrawSceneOptions = {
-      color: props.color,
-      showHitboxes: props.showHitboxes,
-      placeholders:
-        emptyRowPlaceholders === 'none' ? undefined : emptyRowPlaceholders,
-      placeholderColors: props.placeholderColors,
-    };
+    const drawOptions = React.useMemo(
+      (): DrawSceneOptions => ({
+        color,
+        showHitboxes,
+        placeholders:
+          emptyRowPlaceholders === 'none' ? undefined : emptyRowPlaceholders,
+        placeholderColors,
+      }),
+      [color, showHitboxes, emptyRowPlaceholders, placeholderColors],
+    );
+    const drawing = React.useMemo(
+      () => drawScene(scene, drawOptions),
+      [scene, drawOptions],
+    );
 
     const latestScene = React.useRef(scene);
     latestScene.current = scene;
@@ -640,7 +712,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
               >
                 {/* Skia's web Canvas puts its style straight on a <div>, so it must
               be one plain object. */}
-                <Canvas style={size}>{drawScene(scene, drawOptions)}</Canvas>
+                <Canvas style={size}>{drawing}</Canvas>
               </View>
             </GestureDetector>
           </ScrollView>
@@ -664,11 +736,13 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           getScrollX={getScrollX}
         />
         <Loupe
-          fingerX={active ? loupeX : null}
+          finger={finger}
+          enabled={active}
           scene={scene}
           view={canvasViewRef}
           clip={rootRef}
           options={drawOptions}
+          fontSize={fontSize}
         />
       </Pressable>
     );
@@ -676,6 +750,28 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
 );
 
 MathEditor.displayName = 'MathEditor';
+
+const baseReducer = Editor.getReducer(TeX.macros);
+
+const sameCaret = (
+  a: Editor.Selection['anchor'],
+  b: Editor.Selection['anchor'],
+): boolean => a.offset === b.offset && Editor.PathUtils.equals(a.path, b.path);
+
+// The editor's reducer, but an action that leaves the state as it was returns
+// the same state. A drag applies an action each time the finger moves, and
+// most leave the selection where it was; a new state would render the editor
+// again, and lay out its math, for nothing.
+const reducer: Editor.Reducer = (state, action) => {
+  const next = baseReducer(state, action);
+  return next !== state &&
+    next.row === state.row &&
+    next.selecting === state.selecting &&
+    sameCaret(next.selection.anchor, state.selection.anchor) &&
+    sameCaret(next.selection.focus, state.selection.focus)
+    ? state
+    : next;
+};
 
 const styles = StyleSheet.create({
   // GestureHandlerRootView fills its parent by default: it uses `flex: 1`
