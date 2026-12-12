@@ -329,6 +329,14 @@ runs, following the Ideas framework's services:
   (see "Dead ends"). Give them a strategy whose steps are the ones a student
   takes, such as `getSimplifyStepsStrategy()` rather than
   `getSimplifyStrategy()`, which groups everything into one step.
+- `workedSolution(node, strategy)` takes the preferred step again and
+  again, following the strategy from where each step leaves it, from any
+  expression the student has reached.
+- `hintLadder(node, strategy)` gives three hints for the preferred step,
+  each with more detail: its kind (the strategy's label, such as
+  `MoveTermsToOneSide`), then the first operation in it and the part of the
+  expression it applies to, then the expression after the step. They're
+  kinds and nodes: the caller words them for its students.
 
 The preferred step is chosen by strategy order first: a step offered earlier
 wins. Steps the strategy ranks equally share a `tieGroup` on their branch.
