@@ -32,7 +32,7 @@ export const InputPage = (): React.ReactElement => {
   const [fontSize, setFontSize] = React.useState<FontSize>(22);
   const [variant, setVariant] = React.useState<MathInputVariant>('outlined');
   const [disabled, setDisabled] = React.useState(false);
-  const [readOnly, setReadOnly] = React.useState(false);
+  const [readonly, setReadonly] = React.useState(false);
   const [invalid, setInvalid] = React.useState(false);
   const [answer, setAnswer] = React.useState<{
     readonly row: Editor.types.CharRow;
@@ -46,8 +46,8 @@ export const InputPage = (): React.ReactElement => {
     <>
       <Text style={styles.title}>MathInput</Text>
       <Text style={styles.subtitle}>
-        A MathEditor in a box that looks like a text field. Press the box
-        outside the math to focus it, with the cursor at the nearer end.
+        Math edited in a box that looks like a text field. Press the box outside
+        the math to focus it, with the cursor at the nearer end.
       </Text>
 
       <Choice
@@ -64,7 +64,7 @@ export const InputPage = (): React.ReactElement => {
       />
       <View style={styles.row}>
         <Toggle label="Disabled" value={disabled} onChange={setDisabled} />
-        <Toggle label="Read-only" value={readOnly} onChange={setReadOnly} />
+        <Toggle label="Read-only" value={readonly} onChange={setReadonly} />
         <Toggle label="Invalid" value={invalid} onChange={setInvalid} />
       </View>
 
@@ -73,17 +73,17 @@ export const InputPage = (): React.ReactElement => {
           fontSize={fontSize}
           variant={variant}
           disabled={disabled}
-          readOnly={readOnly}
+          readonly={readonly}
           invalid={invalid}
           placeholder="Type some math"
           testID="input-empty"
         />
         <MathInput
-          row={SAMPLE}
+          math={SAMPLE}
           fontSize={fontSize}
           variant={variant}
           disabled={disabled}
-          readOnly={readOnly}
+          readonly={readonly}
           invalid={invalid}
           suffix={<Text style={styles.note}>cm²</Text>}
           testID="input-sample"
@@ -96,11 +96,11 @@ export const InputPage = (): React.ReactElement => {
       </Text>
       <View style={{ marginTop: 8 }}>
         <MathInput
-          row={EVERYTHING}
+          math={EVERYTHING}
           fontSize={fontSize}
           variant={variant}
           disabled={disabled}
-          readOnly={readOnly}
+          readonly={readonly}
           invalid={invalid}
           aria-label="Every kind of node"
           testID="input-everything"

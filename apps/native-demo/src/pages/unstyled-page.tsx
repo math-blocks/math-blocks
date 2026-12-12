@@ -2,17 +2,18 @@ import * as React from 'react';
 import { Text, View } from 'react-native';
 
 import * as Tex from '@math-blocks/tex';
-import { MathEditor } from '@math-blocks/react-native';
+import { MathInput } from '@math-blocks/react-native';
 
 import { Choice, Toggle, styles } from '../ui';
 
 const INITIAL_ROW = Tex.parse('2x+\\frac{1}{3}=\\sqrt{y}');
 
 /**
- * `MathEditor`. Focusing it brings up the keypad of the `MathProvider`
+ * An unstyled `MathInput`: math edited in place, with no box, in the page's
+ * own preview area. Focusing it brings up the keypad of the `MathProvider`
  * around the app, unless the system keyboard is turned on below.
  */
-export const EditorPage = (): React.ReactElement => {
+export const UnstyledPage = (): React.ReactElement => {
   const [row, setRow] = React.useState(INITIAL_ROW);
   const [fontSize, setFontSize] = React.useState(32);
   const [readonly, setReadonly] = React.useState(false);
@@ -21,16 +22,19 @@ export const EditorPage = (): React.ReactElement => {
 
   return (
     <>
-      <Text style={styles.title}>MathEditor</Text>
+      <Text style={styles.title}>Unstyled MathInput</Text>
       <Text style={styles.subtitle}>
-        Tap to place the cursor. On a phone, long press and then drag to select,
-        and swipe to scroll. In a browser, click and drag. Type `/` for a
-        fraction, `^` for a superscript and `_` for a subscript.
+        With `unstyled`, MathInput has no border, padding or background, for
+        math edited in place or in a box the app draws itself. Tap to place the
+        cursor. On a phone, long press and then drag to select, and swipe to
+        scroll. In a browser, click and drag. Type `/` for a fraction, `^` for a
+        superscript and `_` for a subscript.
       </Text>
 
       <View style={styles.preview}>
-        <MathEditor
-          row={INITIAL_ROW}
+        <MathInput
+          unstyled
+          math={INITIAL_ROW}
           fontSize={fontSize}
           readonly={readonly}
           // Left out, the editor uses the keypad.
@@ -38,12 +42,12 @@ export const EditorPage = (): React.ReactElement => {
           onChange={(state) => setRow(state.row)}
           onSubmit={(state) => setSubmitted(Tex.print(state.row))}
           aria-label="Math editor"
-          testID="editor"
+          testID="unstyled"
         />
       </View>
 
       <Text style={styles.label}>TeX</Text>
-      <Text style={styles.code} selectable testID="editor-tex">
+      <Text style={styles.code} selectable testID="unstyled-tex">
         {Tex.print(row)}
       </Text>
       {submitted !== null && (

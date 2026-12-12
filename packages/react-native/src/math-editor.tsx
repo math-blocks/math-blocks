@@ -84,10 +84,10 @@ export type CursorRect = {
   readonly height: number;
 };
 
-/** The props of {@link MathEditor}. */
+/** The props of `MathEditor`. */
 export type MathEditorProps = FontScalingProps & {
-  /** The math to edit. Passing a new `row` starts the editor over with it. */
-  readonly row: Editor.types.CharRow;
+  /** The math to edit. Passing a new `math` starts the editor over with it. */
+  readonly math: Editor.types.CharRow;
   /** Whether the math can't be changed. Defaults to false. */
   readonly readonly?: boolean;
   /**
@@ -136,7 +136,7 @@ export type MathEditorProps = FontScalingProps & {
    * Defaults to the platform's blue.
    */
   readonly selectionHandleColor?: string;
-  /** The placeholders' colors; see `MathRenderer`. */
+  /** The placeholders' colors; see `MathView`. */
   readonly placeholderColors?: Partial<Typesetter.SceneGraph.PlaceholderColors>;
   /** Draws the bounding box of each group and glyph. */
   readonly showHitboxes?: boolean;
@@ -151,7 +151,7 @@ export type MathEditorProps = FontScalingProps & {
    * show something beside the cursor.
    */
   readonly onCursorMove?: (rect: CursorRect) => void;
-  /** See `MathRenderer`. */
+  /** See `MathView`. */
   readonly onMissingGlyph?: MissingGlyphCallback;
   /**
    * Whether focusing the editor shows the soft keyboard. Defaults to true,
@@ -236,7 +236,7 @@ const getModifiers = (
 export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
   (props, ref) => {
     const { state, handle: core } = useEditorState({
-      row: props.row,
+      row: props.math,
       onChange: props.onChange,
       reducer,
     });

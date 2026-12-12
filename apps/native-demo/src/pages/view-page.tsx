@@ -3,7 +3,7 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 
 import * as Tex from '@math-blocks/tex';
 import type * as Editor from '@math-blocks/editor';
-import { MathRenderer } from '@math-blocks/react-native';
+import { MathView } from '@math-blocks/react-native';
 import type { EmptyRowPlaceholders } from '@math-blocks/react-native';
 
 import { Chip, Choice, Toggle, styles } from '../ui';
@@ -34,8 +34,8 @@ const selectFirst = (count: number): Editor.Selection => ({
   focus: { path: [], offset: count },
 });
 
-/** `MathRenderer`: TeX in, math out, with the renderer's options. */
-export const RendererPage = (): React.ReactElement => {
+/** `MathView`: TeX in, math out, with its options. */
+export const ViewPage = (): React.ReactElement => {
   const [tex, setTex] = React.useState(EXAMPLES[0]);
   const [fontSize, setFontSize] = React.useState(48);
   const [showHitboxes, setShowHitboxes] = React.useState(false);
@@ -47,7 +47,7 @@ export const RendererPage = (): React.ReactElement => {
 
   return (
     <>
-      <Text style={styles.title}>MathRenderer</Text>
+      <Text style={styles.title}>MathView</Text>
       <Text style={styles.subtitle}>
         Draws math with React Native Skia: natively on iOS and Android, and with
         CanvasKit through react-native-web in a browser.
@@ -61,7 +61,7 @@ export const RendererPage = (): React.ReactElement => {
         autoCapitalize="none"
         autoCorrect={false}
         multiline
-        testID="renderer-tex"
+        testID="view-tex"
       />
       <View style={styles.row}>
         {EXAMPLES.map((example, i) => (
@@ -106,8 +106,8 @@ export const RendererPage = (): React.ReactElement => {
         ) : (
           // Wide math scrolls sideways, rather than running off the page.
           <ScrollView horizontal>
-            <MathRenderer
-              row={parsed.row}
+            <MathView
+              math={parsed.row}
               fontSize={fontSize}
               showHitboxes={showHitboxes}
               emptyRowPlaceholders={placeholders}
@@ -116,7 +116,7 @@ export const RendererPage = (): React.ReactElement => {
                   ? selectFirst(Math.min(2, parsed.row.children.length))
                   : undefined
               }
-              testID="renderer-math"
+              testID="view-math"
             />
           </ScrollView>
         )}

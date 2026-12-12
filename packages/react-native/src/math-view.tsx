@@ -14,10 +14,10 @@ import { useFontScale } from './font-scale';
 import type { FontScalingProps } from './font-scale';
 import type { EmptyRowPlaceholders } from './draw-scene';
 
-/** The props of {@link MathRenderer}. */
-export type MathRendererProps = FontScalingProps & {
+/** The props of {@link MathView}. */
+export type MathViewProps = FontScalingProps & {
   /** The math to draw. */
-  readonly row: Editor.types.CharRow;
+  readonly math: Editor.types.CharRow;
   /**
    * The font size, in pixels, at the default system text size. Defaults to
    * 64. It's scaled by the system text size, as `Text`'s is, unless
@@ -90,21 +90,21 @@ export type MathRendererProps = FontScalingProps & {
 const DEFAULT_SELECTION_COLOR = '#b4d5fe';
 
 /**
- * Typesets `row` and draws it with React Native Skia, in a view the size of
+ * Typesets `math` and draws it with React Native Skia, in a view the size of
  * the math. It reads the font from `FontDataContext` in
  * `@math-blocks/react-common`.
  *
  * Screen readers read it as an image whose label is the math's TeX.
  *
- * It's the React Native counterpart of `MathRenderer` in `@math-blocks/react`,
+ * It's the React Native counterpart of `MathView` in `@math-blocks/react`,
  * without what needs the DOM: hidden MathML, selecting with a mouse or across
  * the page's text, and reading font settings from CSS.
  */
-export const MathRenderer = (props: MathRendererProps): React.ReactElement => {
-  const fontData = useFontData('MathRenderer');
+export const MathView = (props: MathViewProps): React.ReactElement => {
+  const fontData = useFontData('MathView');
   const recordMissingGlyph = useMissingGlyphs(props.onMissingGlyph);
   const {
-    row,
+    math: row,
     fontSize: unscaledFontSize = 64,
     mathStyle = Typesetter.MathStyle.Display,
     renderMode = Typesetter.RenderMode.Static,
@@ -114,7 +114,7 @@ export const MathRenderer = (props: MathRendererProps): React.ReactElement => {
   const fontSize = unscaledFontSize * useFontScale(props);
 
   // The typesetter reports missing glyphs while it runs, so it runs on every
-  // render, as it does in the web MathRenderer, for useMissingGlyphs to see
+  // render, as it does in the web MathView, for useMissingGlyphs to see
   // them.
   const context: Typesetter.Context = {
     fontData,

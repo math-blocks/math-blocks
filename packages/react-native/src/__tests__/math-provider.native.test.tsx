@@ -92,7 +92,7 @@ const pressKey = (name: string): Promise<void> =>
 describe('MathProvider', () => {
   test('shows the keypad while an editor has the focus', async () => {
     await renderWithKeypad(
-      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+      <MathEditor math={Editor.builders.row([])} testID="editor" />,
     );
     expect(isKeypadShown()).toBe(false);
     // Keys that are down aren't there for screen readers.
@@ -135,7 +135,7 @@ describe('MathProvider', () => {
     // A label size of its own, so that no label is in the cache from
     // another test, where drawing it failed.
     await renderWithKeypad(
-      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+      <MathEditor math={Editor.builders.row([])} testID="editor" />,
       { labelSize: 23 },
     );
     await fireEvent(getInput(), 'focus');
@@ -168,7 +168,7 @@ describe('MathProvider', () => {
 
   test('keys do nothing while no editor has the focus', async () => {
     await renderWithKeypad(
-      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+      <MathEditor math={Editor.builders.row([])} testID="editor" />,
     );
     // The keys are there while the keypad is down, out of sight.
     await fireEvent.press(
@@ -190,7 +190,7 @@ describe('MathProvider', () => {
       <>
         <MathEditor
           ref={handle}
-          row={Editor.builders.row([])}
+          math={Editor.builders.row([])}
           testID="editor"
         />
         <Reader />
@@ -206,7 +206,7 @@ describe('MathProvider', () => {
 
   test('keeps the system keyboard down', async () => {
     await renderWithKeypad(
-      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+      <MathEditor math={Editor.builders.row([])} testID="editor" />,
     );
     expect(getInput().props.showSoftInputOnFocus).toBe(false);
   });
@@ -250,7 +250,11 @@ describe('MathProvider', () => {
   test('shows numbers and arithmetic first, and other palettes in tabs', async () => {
     const handle = React.createRef<MathEditorHandle>();
     await renderWithKeypad(
-      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+      <MathEditor
+        ref={handle}
+        math={Editor.builders.row([])}
+        testID="editor"
+      />,
     );
     await fireEvent(getInput(), 'focus');
     for (const name of ['0', '9', 'Plus', 'Minus', 'Times', 'Divide']) {
@@ -267,7 +271,11 @@ describe('MathProvider', () => {
   test('moves into and out of a fraction, and between its rows', async () => {
     const handle = React.createRef<MathEditorHandle>();
     await renderWithKeypad(
-      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+      <MathEditor
+        ref={handle}
+        math={Editor.builders.row([])}
+        testID="editor"
+      />,
     );
     await fireEvent(getInput(), 'focus');
     await pressKey('Fraction');
@@ -292,7 +300,11 @@ describe('MathProvider', () => {
   test('undoes and redoes', async () => {
     const handle = React.createRef<MathEditorHandle>();
     await renderWithKeypad(
-      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+      <MathEditor
+        ref={handle}
+        math={Editor.builders.row([])}
+        testID="editor"
+      />,
     );
     await fireEvent(getInput(), 'focus');
     await pressKey('7');
@@ -309,7 +321,11 @@ describe('MathProvider', () => {
   test('has a tab of trig functions and the letters for angles', async () => {
     const handle = React.createRef<MathEditorHandle>();
     await renderWithKeypad(
-      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+      <MathEditor
+        ref={handle}
+        math={Editor.builders.row([])}
+        testID="editor"
+      />,
     );
     await fireEvent(getInput(), 'focus');
     await fireEvent.press(screen.getByRole('tab', { name: 'Trigonometry' }));
@@ -325,7 +341,11 @@ describe('MathProvider', () => {
   test('moves between the cells of a matrix', async () => {
     const handle = React.createRef<MathEditorHandle>();
     await renderWithKeypad(
-      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+      <MathEditor
+        ref={handle}
+        math={Editor.builders.row([])}
+        testID="editor"
+      />,
     );
     await fireEvent(getInput(), 'focus');
     await fireEvent.press(screen.getByRole('tab', { name: 'Matrices' }));
@@ -344,7 +364,11 @@ describe('MathProvider', () => {
   test('has a tab of letters, and never shows the system keyboard', async () => {
     const handle = React.createRef<MathEditorHandle>();
     await renderWithKeypad(
-      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+      <MathEditor
+        ref={handle}
+        math={Editor.builders.row([])}
+        testID="editor"
+      />,
     );
     await fireEvent(getInput(), 'focus');
     await fireEvent.press(screen.getByRole('tab', { name: 'Letters' }));
@@ -361,7 +385,11 @@ describe('MathProvider', () => {
   test('the hide key takes the focus from the editor', async () => {
     const handle = React.createRef<MathEditorHandle>();
     await renderWithKeypad(
-      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+      <MathEditor
+        ref={handle}
+        math={Editor.builders.row([])}
+        testID="editor"
+      />,
     );
     await fireEvent(getInput(), 'focus');
     const blur = jest.spyOn(handle.current!, 'blur');
@@ -373,12 +401,12 @@ describe('MathProvider', () => {
     await renderWithKeypad(
       <>
         <MathEditor
-          row={Editor.builders.row([])}
+          math={Editor.builders.row([])}
           showSoftInputOnFocus={true}
           testID="system"
         />
         <MathEditor
-          row={Editor.builders.row([])}
+          math={Editor.builders.row([])}
           readonly={true}
           testID="readonly"
         />
@@ -398,7 +426,7 @@ describe('MathProvider', () => {
     const tree = (shown: boolean): React.ReactElement => (
       <FontProvider value={stix}>
         <MathProvider testID="provider">
-          {shown && <MathEditor row={row} testID="editor" />}
+          {shown && <MathEditor math={row} testID="editor" />}
         </MathProvider>
       </FontProvider>
     );
@@ -416,7 +444,7 @@ describe('MathProvider', () => {
     const tree = (disabled: boolean): React.ReactElement => (
       <FontProvider value={stix}>
         <MathProvider testID="provider">
-          <MathEditor row={row} disabled={disabled} testID="editor" />
+          <MathEditor math={row} disabled={disabled} testID="editor" />
         </MathProvider>
       </FontProvider>
     );
@@ -466,7 +494,7 @@ describe('MathProvider turned sideways', () => {
 
   test('lays the keys out in three rows on a short, wide screen', async () => {
     await renderWithKeypad(
-      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+      <MathEditor math={Editor.builders.row([])} testID="editor" />,
     );
     await fireEvent(getInput(), 'focus');
     // Upright: 7 columns of keys across the 378 points inside the gaps,
@@ -505,7 +533,7 @@ describe('MathProvider turned sideways', () => {
 
   test('keeps the upright layout on a wide screen with room for it', async () => {
     await renderWithKeypad(
-      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+      <MathEditor math={Editor.builders.row([])} testID="editor" />,
     );
     await fireEvent(getInput(), 'focus');
     // A tablet turned sideways: wider than it is tall, but the keypad
@@ -518,7 +546,7 @@ describe('MathProvider turned sideways', () => {
     await render(
       <FontProvider value={stix}>
         <MathProvider testID="provider" insets={{ left: 59, right: 47 }}>
-          <MathEditor row={Editor.builders.row([])} testID="editor" />
+          <MathEditor math={Editor.builders.row([])} testID="editor" />
         </MathProvider>
       </FontProvider>,
     );
@@ -783,7 +811,7 @@ describe('OverlayPortal', () => {
     await renderWithKeypad(
       <>
         <Probe />
-        <MathEditor row={Editor.builders.row([])} testID="editor" />
+        <MathEditor math={Editor.builders.row([])} testID="editor" />
       </>,
     );
     await fireEvent(getInput(), 'focus');

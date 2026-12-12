@@ -9,11 +9,10 @@ test('exports', { timeout: 20_000 }, async () => {
   expect(Object.keys(ReactNativeMath).sort()).toEqual([
     'MATH_INPUT_COLORS',
     'MATH_KEYPAD_STYLES',
-    'MathEditor',
     'MathInput',
     'MathProvider',
-    'MathRenderer',
     'MathScrollView',
+    'MathView',
     'drawScene',
   ]);
 });

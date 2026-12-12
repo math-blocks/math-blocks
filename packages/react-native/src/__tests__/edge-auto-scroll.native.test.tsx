@@ -90,7 +90,7 @@ const renderEditor = async (
       <MathProvider testID="provider">
         <MathEditor
           ref={handle}
-          row={Tex.parse('abcdefghijklmnop')}
+          math={Tex.parse('abcdefghijklmnop')}
           testID="editor"
         />
       </MathProvider>

@@ -14,28 +14,28 @@ import {
 } from '@math-blocks/react-native';
 
 import { FONTS, useFont } from './fonts';
-import { EditorPage } from './pages/editor-page';
 import { InputPage } from './pages/input-page';
-import { RendererPage } from './pages/renderer-page';
+import { UnstyledPage } from './pages/unstyled-page';
+import { ViewPage } from './pages/view-page';
 import { Chip, Choice, styles as ui } from './ui';
 
-const PAGES = ['renderer', 'editor', 'input'] as const;
+const PAGES = ['view', 'input', 'unstyled'] as const;
 type Page = (typeof PAGES)[number];
 
 const PAGE_NAMES: Record<Page, string> = {
-  renderer: 'MathRenderer',
-  editor: 'MathEditor',
+  view: 'MathView',
   input: 'MathInput',
+  unstyled: 'Unstyled',
 };
 
 // On the web, the page is in the URL's hash, such as `#input`, so that a
 // link or a reload opens it.
 const getInitialPage = (): Page => {
   if (Platform.OS !== 'web') {
-    return 'renderer';
+    return 'view';
   }
   const hash = globalThis.location?.hash.slice(1);
-  return PAGES.find((page) => page === hash) ?? 'renderer';
+  return PAGES.find((page) => page === hash) ?? 'view';
 };
 
 const KEYPAD_THEMES = ['light', 'dark'] as const;
@@ -107,9 +107,9 @@ const Demo = (): React.ReactElement => {
         <Text>Loading font…</Text>
       ) : (
         <>
-          {page === 'renderer' && <RendererPage />}
-          {page === 'editor' && <EditorPage />}
+          {page === 'view' && <ViewPage />}
           {page === 'input' && <InputPage />}
+          {page === 'unstyled' && <UnstyledPage />}
         </>
       )}
     </MathScrollView>
