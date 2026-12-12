@@ -3,10 +3,15 @@
 // text form. The other tests draw with @napi-rs/canvas, a Canvas 2D API for
 // Node: some check pixels, and PNG snapshots in __image_snapshots__ show each
 // feature as it's drawn.
+import fs from 'fs';
+import path from 'path';
+import { Blob } from 'buffer';
+
 import { createCanvas, Path2D } from '@napi-rs/canvas';
 import type { Canvas } from '@napi-rs/canvas';
 
 import * as Editor from '@math-blocks/editor';
+import { getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
 import * as Tex from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
@@ -323,6 +328,30 @@ describe('drawScene calls', () => {
     expect(text).not.toContain('"black"');
   });
 
+  test("a group's stroke is the color of what's in it", () => {
+    const scene = typeset(Tex.parse('x'));
+    const text = formatTree({
+      ...scene,
+      content: { ...scene.content, style: { stroke: 'purple' } },
+    });
+    expect(text).toContain('fillStyle = "purple"');
+    expect(text).not.toContain('"black"');
+  });
+
+  test('throws on a node of an unknown type', () => {
+    const scene = typeset(Tex.parse('x'));
+    const unknown = {
+      type: 'circle',
+      style: {},
+    } as unknown as Typesetter.SceneGraph.Node;
+    expect(() =>
+      formatCalls({
+        ...scene,
+        content: { ...scene.content, children: [unknown] },
+      }),
+    ).toThrow();
+  });
+
   test("leaves the context's state as it found it", () => {
     const lines = formatCalls(typeset(assembled(5, true)), {
       showHitboxes: true,
@@ -397,6 +426,34 @@ describe('drawing with @napi-rs/canvas', () => {
     expect(maxAlpha(drawing, x.x + 2, x.x + x.width - 2)).toEqual(255);
     // Where the stroke overlaps the fill, it's no darker than elsewhere.
     expect(maxAlpha(drawing, y.x + 4, y.x + y.width)).toBeCloseTo(128, -1);
+  });
+
+  test("draws a TrueType font's quadratic outlines", async () => {
+    const file = path.join(
+      __dirname,
+      '../../../../assets/PennstanderMathVF.ttf',
+    );
+    const fontData = getFontData(
+      await parse(new Blob([fs.readFileSync(file)])),
+      'Pennstander',
+    );
+    const drawing = draw(typeset(Tex.parse('x+1'), { fontData }));
+    expect(maxAlpha(drawing, 0, drawing.width)).toEqual(255);
+  });
+
+  test("without OffscreenCanvas, makes a layer with the canvas's document", () => {
+    vi.stubGlobal('OffscreenCanvas', undefined);
+    const scene = typeset(assembled(5, true));
+    const { width, height } = Typesetter.SceneGraph.getSceneSize(scene);
+    const canvas = createCanvas(Math.ceil(width), Math.ceil(height));
+    const createElement = vi.fn(() => createCanvas(1, 1));
+    const element = Object.assign(canvas, {
+      ownerDocument: { createElement },
+    });
+    const context = getContext(canvas);
+    Object.defineProperty(context, 'canvas', { value: element });
+    drawScene(context, scene);
+    expect(createElement).toHaveBeenCalledWith('canvas');
   });
 
   test('without OffscreenCanvas or a document, draws a pending group with globalAlpha', () => {
