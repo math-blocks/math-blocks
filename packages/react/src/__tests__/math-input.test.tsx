@@ -164,7 +164,7 @@ describe('data attributes', () => {
       variant: 'underlined',
       invalid: true,
       disabled: true,
-      readOnly: true,
+      readonly: true,
       inline: true,
     });
     expect(root).toHaveAttribute('data-size', 'large');
@@ -320,10 +320,10 @@ describe('click to focus', () => {
   });
 
   test('does nothing for a disabled or read-only input, or another button', () => {
-    for (const props of [{ disabled: true }, { readOnly: true }, {}]) {
+    for (const props of [{ disabled: true }, { readonly: true }, {}]) {
       const { root, input } = setup({ math: abc(), ...props });
       placeMath(root, 20, 60);
-      const button = 'disabled' in props || 'readOnly' in props ? 0 : 2;
+      const button = 'disabled' in props || 'readonly' in props ? 0 : 2;
       fireEvent.mouseDown(root, { button, clientX: 200 });
       expect(input).not.toHaveFocus();
     }

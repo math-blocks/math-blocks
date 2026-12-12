@@ -145,7 +145,7 @@ puts the cursor where it was clicked. Pass a `ref` to get the editor's
 | `variant` | `'outlined'` (the default), `'filled'` or `'underlined'`. |
 | `inline` | A small input that sits on a line of text, e.g. a blank in a sentence. Its math is 18 px and it ignores `size`. |
 | `disabled` | Can't be changed or focused, and is drawn muted. Sets `aria-disabled`. |
-| `readOnly` | Can be selected and copied, not changed. Sets `aria-readonly`. |
+| `readonly` | Can be selected and copied, not changed. Sets `aria-readonly`. |
 | `invalid` | Marks the math as wrong. Sets `aria-invalid`. |
 | `unstyled` | Drops the built-in look and keeps the behaviour (see below). |
 | `fontSize` | The math's font size in pixels, in place of the size's. Only the math changes: the size's padding and minimum height stay as they are, and the box grows to fit the math. To change the spacing too, pick the size closest to the font size you want, or set `--math-input-padding` and `--math-input-min-height`. |

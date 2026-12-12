@@ -360,7 +360,7 @@ const Reference: React.FunctionComponent = () => (
         <MathInput
           aria-label="Read-only"
           math={roots()}
-          readOnly
+          readonly
           className={styles.fill}
         />
       </Specimen>

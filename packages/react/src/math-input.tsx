@@ -46,7 +46,7 @@ export type MathInputProps = {
   // The math can't be changed or focused, and is drawn muted.
   readonly disabled?: boolean;
   // The math can be selected and copied, but not changed.
-  readonly readOnly?: boolean;
+  readonly readonly?: boolean;
   // Marks the math as wrong, e.g. after a check. Sets `aria-invalid`. Point
   // `aria-describedby` at the text that says what's wrong.
   readonly invalid?: boolean;
@@ -109,7 +109,7 @@ const MathInputWithRef = (
     variant = 'outlined',
     inline = false,
     disabled = false,
-    readOnly = false,
+    readonly = false,
     invalid = false,
     unstyled = false,
     fontSize,
@@ -163,7 +163,7 @@ const MathInputWithRef = (
       data-empty={flag(empty)}
       data-invalid={flag(invalid)}
       data-disabled={flag(disabled)}
-      data-readonly={flag(readOnly)}
+      data-readonly={flag(readonly)}
       onFocus={(e) => {
         setFocused(true);
         onFocus?.(e);
@@ -189,7 +189,7 @@ const MathInputWithRef = (
           // border and padding, with or without `unstyled`.
           className={styles.editor}
           math={initial}
-          readonly={readOnly || disabled}
+          readonly={readonly || disabled}
           inline={inline}
           emptyRowPlaceholders={emptyRowPlaceholders}
           fontSize={fontSize ?? (inline ? INLINE_FONT_SIZE : FONT_SIZES[size])}
