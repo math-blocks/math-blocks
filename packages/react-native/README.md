@@ -550,13 +550,15 @@ packages that don't declare it still find React 18's types at the root.
 
 The web build (react-native-web, with Skia drawing through CanvasKit) is for
 developing and testing: the demo and the e2e tests run on it. It has a limit
-that iOS and Android don't: each Skia `Canvas`, and so each `MathView` and
-`MathInput`, takes a WebGL context of its own, and browsers only keep about
-16 of them on a page. Past that, the canvases fail to draw and show a broken
-image. Keep pages you develop or test on the web to fewer pieces of math than
-that. [#1510](https://github.com/math-blocks/math-blocks/issues/1510) tracks a
-workaround. Off-screen drawing, such as the keypad's key images, uses the CPU
-on the web for the same reason (see `MathProvider`).
+that iOS and Android don't: each Skia `Canvas` takes a WebGL context of its
+own, and browsers only keep about 16 of them on a page. Past that, the oldest
+canvases stop drawing. So on the web, `MathView` and `MathInput` don't draw
+into a Skia `Canvas`: they play their math's picture back on the CPU, with a
+raster surface, and put the pixels in a plain `<canvas>` with a 2D context.
+A page can then have as much math as it likes. Only the keypad, and the loupe
+while it's shown, take a WebGL context each. Off-screen drawing, such as the
+keypad's key images, uses the CPU on the web for the same reason. On iOS and
+Android, everything draws on the GPU.
 
 ### Tests
 

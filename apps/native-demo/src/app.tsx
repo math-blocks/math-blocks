@@ -15,17 +15,19 @@ import {
 
 import { FONTS, useFont } from './fonts';
 import { InputPage } from './pages/input-page';
+import { ManyPage } from './pages/many-page';
 import { UnstyledPage } from './pages/unstyled-page';
 import { ViewPage } from './pages/view-page';
 import { Chip, Choice, styles as ui } from './ui';
 
-const PAGES = ['view', 'input', 'unstyled'] as const;
+const PAGES = ['view', 'input', 'unstyled', 'many'] as const;
 type Page = (typeof PAGES)[number];
 
 const PAGE_NAMES: Record<Page, string> = {
   view: 'MathView',
   input: 'MathInput',
   unstyled: 'Unstyled',
+  many: 'Lots of math',
 };
 
 // On the web, the page is in the URL's hash, such as `#input`, so that a
@@ -110,6 +112,7 @@ const Demo = (): React.ReactElement => {
           {page === 'view' && <ViewPage />}
           {page === 'input' && <InputPage />}
           {page === 'unstyled' && <UnstyledPage />}
+          {page === 'many' && <ManyPage />}
         </>
       )}
     </MathScrollView>

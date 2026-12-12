@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { Canvas } from '@shopify/react-native-skia';
 import { View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 
@@ -8,7 +7,8 @@ import { useFontData } from '@math-blocks/react-common';
 import * as TeX from '@math-blocks/tex';
 import type * as Typesetter from '@math-blocks/typesetter';
 
-import { drawScene } from './draw-scene';
+import { useScenePicture } from './draw-scene';
+import { PictureCanvas } from './picture-canvas';
 import { useMathScene } from './use-math-scene';
 import type { MathSceneOptions } from './use-math-scene';
 
@@ -90,6 +90,14 @@ export const MathView = (props: MathViewProps): React.ReactElement => {
     onLayoutMetrics.current?.({ width, height, baseline });
   }, [width, height, baseline]);
 
+  const picture = useScenePicture(scene, {
+    color: props.color,
+    showHitboxes: props.showHitboxes,
+    placeholders:
+      emptyRowPlaceholders === 'none' ? undefined : emptyRowPlaceholders,
+    placeholderColors: props.placeholderColors,
+  });
+
   const hidden = props['aria-hidden'] === true;
   const label = React.useMemo(
     () => (hidden ? undefined : TeX.print(row)),
@@ -105,17 +113,7 @@ export const MathView = (props: MathViewProps): React.ReactElement => {
       style={[props.style, size]}
       testID={props.testID}
     >
-      {/* Skia's web Canvas puts its style straight on a <div>, so it must be
-          one plain object, not an array or a StyleSheet ID. */}
-      <Canvas style={size}>
-        {drawScene(scene, {
-          color: props.color,
-          showHitboxes: props.showHitboxes,
-          placeholders:
-            emptyRowPlaceholders === 'none' ? undefined : emptyRowPlaceholders,
-          placeholderColors: props.placeholderColors,
-        })}
-      </Canvas>
+      <PictureCanvas picture={picture} width={width} height={height} />
     </View>
   );
 };

@@ -123,12 +123,17 @@ describe('MathProvider', () => {
           >,
       );
     const image = { dispose: () => {} };
+    const snapshot = jest.fn(() => image);
     const make = jest.spyOn(Skia.Surface, 'Make').mockImplementation(
       () =>
         ({
-          getCanvas: () => ({ drawPicture: () => {} }),
+          getCanvas: () => ({
+            clear: () => {},
+            scale: () => {},
+            drawPicture: () => {},
+          }),
           flush: () => {},
-          makeImageSnapshot: () => image,
+          makeImageSnapshot: snapshot,
           dispose: () => {},
         }) as unknown as ReturnType<typeof Skia.Surface.Make>,
     );
@@ -147,6 +152,8 @@ describe('MathProvider', () => {
     expect(sizes.every(({ width, height }) => width > 0 && height > 0)).toBe(
       true,
     );
+    // And each was drawn into its image.
+    expect(snapshot).toHaveBeenCalledTimes(sizes.length);
     make.mockRestore();
     picture.mockRestore();
   });

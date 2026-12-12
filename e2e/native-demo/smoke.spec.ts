@@ -186,3 +186,59 @@ test.describe('on a touch screen', () => {
     expect(errors).toEqual([]);
   });
 });
+
+// Browsers keep only about 16 WebGL contexts on a page, and Chrome loses the
+// oldest past that. On the web, math is drawn on the CPU into 2D canvases, so
+// a page with more math than that draws all of it.
+test('a page with more math than WebGL contexts draws all of it', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  const warnings: string[] = [];
+  page.on('console', (message) => {
+    if (/WebGL/i.test(message.text())) {
+      warnings.push(message.text());
+    }
+  });
+  await page.goto('/#many');
+
+  const canvases = page.locator(
+    '[data-testid^="many-view-"] canvas, [data-testid^="many-input-"] canvas',
+  );
+  await expect(canvases.first()).toBeVisible({ timeout: 30_000 });
+  await expect(canvases).toHaveCount(44);
+
+  // Every canvas has something drawn in it, which needs a 2D context: a
+  // WebGL one would have none to read.
+  await expect(async () => {
+    const drawn = await canvases.evaluateAll((elements) =>
+      elements.map((element) => {
+        const canvas = element as HTMLCanvasElement;
+        const context = canvas.getContext('2d');
+        if (!context || canvas.width === 0 || canvas.height === 0) {
+          return false;
+        }
+        const { data } = context.getImageData(
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+        return data.some((value, i) => i % 4 === 3 && value > 0);
+      }),
+    );
+    expect(drawn).toEqual(Array(44).fill(true));
+  }).toPass({ timeout: 10_000 });
+
+  // An editor that's typed into draws again, on the CPU too.
+  const input = page.getByTestId('many-input-0');
+  const before = await input.screenshot();
+  await input.click();
+  await page.keyboard.type('+1');
+  await expect(async () => {
+    expect((await input.screenshot()).equals(before)).toBe(false);
+  }).toPass({ timeout: 10_000 });
+
+  expect(warnings).toEqual([]);
+  expect(errors).toEqual([]);
+});
