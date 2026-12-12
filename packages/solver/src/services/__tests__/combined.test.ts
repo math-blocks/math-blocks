@@ -62,6 +62,12 @@ describe('explainStep', () => {
 
   test('stops at the limit on expressions', () => {
     expect(explain('2x + 3 = 7', '2x = 4', { maxStates: 5 })).toEqual([]);
+    // One expression is enough for a single step: the expressions it
+    // reaches are compared, never tried.
+    expect(
+      explain('2(x + 1) + 3x', '2x + 2 + 3x', { maxStates: 1 }),
+    ).not.toEqual([]);
+    expect(explain('2(x + 1) + 3x', '5x + 2', { maxStates: 1 })).toEqual([]);
   });
 
   test('uses mistake rules only when asked', () => {

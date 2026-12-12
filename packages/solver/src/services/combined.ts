@@ -34,8 +34,11 @@ export type ExplainOptions = {
   /** The longest sequence to look for. Defaults to 3. */
   readonly maxDepth?: number;
   /**
-   * The most expressions to look at before giving up on longer sequences.
-   * Defaults to 5,000. Sequences found before then are still reported.
+   * The most expressions to try every rule on, which is what the search
+   * spends its time on. Defaults to 100, which keeps a step that nothing
+   * explains to a few hundred milliseconds on a two-line equation. The
+   * search stops once they're spent, and reports the sequences found by
+   * then.
    */
   readonly maxStates?: number;
   /** Whether to use mistake rules too. Defaults to false. */
@@ -152,7 +155,6 @@ const withMistakes: readonly Rule[] = [
  * it.
  */
 function* movesFrom(node: Node, rules: readonly Rule[]): Generator<Move> {
-  // Only relations at the root can take a step on both sides.
   for (const rule of rules) {
     for (const rewrite of rewritesAnywhere(node, rule.apply)) {
       yield {
@@ -188,7 +190,7 @@ export const explainStep = (
 ): Explanation[] => {
   const {
     maxDepth = 3,
-    maxStates = 5000,
+    maxStates = 100,
     mistakes = false,
     maxPathsPerState = 20,
   } = options;
@@ -202,13 +204,21 @@ export const explainStep = (
   let layer = new Map<string, { node: Node; paths: Move[][] }>([
     [orderKey(before), { node: before, paths: [[]] }],
   ]);
-  let states = 1;
-  for (let depth = 1; depth <= maxDepth && layer.size > 0; depth++) {
+  let expanded = 0;
+  search: for (let depth = 1; depth <= maxDepth && layer.size > 0; depth++) {
     const next = new Map<string, { node: Node; paths: Move[][] }>();
     for (const { node, paths } of layer.values()) {
+      if (expanded >= maxStates) {
+        break search;
+      }
+      expanded += 1;
       for (const move of movesFrom(node, rules)) {
         if (similar(move.node, after)) {
           found.push(...paths.map((path) => [...path, move]));
+          continue;
+        }
+        if (depth === maxDepth) {
+          // Nothing reached now gets expanded.
           continue;
         }
         const key = orderKey(move.node);
@@ -217,10 +227,6 @@ export const explainStep = (
         }
         let entry = next.get(key);
         if (!entry) {
-          if (states >= maxStates) {
-            continue;
-          }
-          states += 1;
           entry = { node: move.node, paths: [] };
           next.set(key, entry);
           seen.add(key);
