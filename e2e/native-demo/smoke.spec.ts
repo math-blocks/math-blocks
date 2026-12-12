@@ -58,16 +58,18 @@ test('a MathInput takes a click and typed keys', async ({ page }) => {
 // A mouse down on the math moves the browser's focus off the editor's hidden
 // input until the click focuses it again, which jsdom doesn't do. The drag
 // has to select anyway, from where the mouse went down.
-test('a mouse drag on a focused MathEditor selects', async ({ page }) => {
+test('a mouse drag on a focused unstyled MathInput selects', async ({
+  page,
+}) => {
   // Tall enough that the keypad, which comes up on focus, doesn't cover the
   // editor.
   await page.setViewportSize({ width: 700, height: 1100 });
   const errors = collectErrors(page);
-  await page.goto('/#editor');
+  await page.goto('/#unstyled');
 
-  const math = page.getByTestId('editor-math');
+  const math = page.getByTestId('unstyled-editor-math');
   await expect(math.locator('canvas')).toBeVisible({ timeout: 30_000 });
-  const tex = page.getByTestId('editor-tex');
+  const tex = page.getByTestId('unstyled-tex');
   await expect(tex).toHaveText('2x+\\frac{1}{3}=\\sqrt{y}');
 
   await math.click({ position: { x: 5, y: 40 } });
@@ -95,21 +97,21 @@ test('a mouse drag on a focused MathEditor selects', async ({ page }) => {
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true });
 
-  test('a tap focuses a MathEditor, and it takes typed keys', async ({
+  test('a tap focuses an unstyled MathInput, and it takes typed keys', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 400, height: 760 });
     const errors = collectErrors(page);
-    await page.goto('/#editor');
+    await page.goto('/#unstyled');
 
-    const math = page.getByTestId('editor-math');
+    const math = page.getByTestId('unstyled-editor-math');
     await expect(math.locator('canvas')).toBeVisible({ timeout: 30_000 });
     const box = (await math.boundingBox())!;
     await page.touchscreen.tap(box.x + box.width - 5, box.y + box.height / 2);
 
-    await expect(page.getByTestId('editor-input')).toBeFocused();
+    await expect(page.getByTestId('unstyled-editor-input')).toBeFocused();
     await page.keyboard.type('9');
-    await expect(page.getByTestId('editor-tex')).toHaveText(/9$/);
+    await expect(page.getByTestId('unstyled-tex')).toHaveText(/9$/);
 
     expect(errors).toEqual([]);
   });
@@ -121,9 +123,9 @@ test.describe('on a touch screen', () => {
   }) => {
     await page.setViewportSize({ width: 400, height: 760 });
     const errors = collectErrors(page);
-    await page.goto('/#editor');
+    await page.goto('/#unstyled');
 
-    const math = page.getByTestId('editor-math');
+    const math = page.getByTestId('unstyled-editor-math');
     const canvas = math.locator('canvas');
     await expect(canvas).toBeVisible({ timeout: 30_000 });
     const before = (await math.boundingBox())!;
@@ -131,8 +133,8 @@ test.describe('on a touch screen', () => {
       before.x + before.width - 5,
       before.y + before.height / 2,
     );
-    await expect(page.getByTestId('editor-input')).toBeFocused();
-    const tex = await page.getByTestId('editor-tex').textContent();
+    await expect(page.getByTestId('unstyled-editor-input')).toBeFocused();
+    const tex = await page.getByTestId('unstyled-tex').textContent();
 
     // The keypad came up and scrolled the editor above it. Once it's still,
     // the cursor is at the end of the math, which is the canvas's right
@@ -162,7 +164,7 @@ test.describe('on a touch screen', () => {
 
     const loupe = page.getByTestId('math-loupe');
     await expect(loupe).toBeVisible();
-    const editor = (await page.getByTestId('editor').boundingBox())!;
+    const editor = (await page.getByTestId('unstyled').boundingBox())!;
     const shown = (await loupe.boundingBox())!;
     // Above the editor, give or take the room its canvas leaves for the
     // shadow, and over the finger.
@@ -175,8 +177,8 @@ test.describe('on a touch screen', () => {
     // The cursor moved back into the math: typing goes there, not at the
     // end.
     await page.keyboard.type('9');
-    await expect(page.getByTestId('editor-tex')).not.toHaveText(`${tex}9`);
-    await expect(page.getByTestId('editor-tex')).toHaveText(/9/);
+    await expect(page.getByTestId('unstyled-tex')).not.toHaveText(`${tex}9`);
+    await expect(page.getByTestId('unstyled-tex')).toHaveText(/9/);
 
     expect(errors).toEqual([]);
   });

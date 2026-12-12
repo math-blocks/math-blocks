@@ -8,8 +8,8 @@ react-native-web for development and testing (see [On the web](#on-the-web)).
 It exports:
 
 - `MathView`, which draws math;
-- `MathEditor`, which edits it, with touch selection, handles and a loupe;
-- `MathInput`, a `MathEditor` in a box that looks like a text field;
+- `MathInput`, which edits math in a box that looks like a text field, or
+  without one, with touch selection, handles and a loupe;
 - `MathProvider`, which goes around the app and shows a math keypad in place
   of the system keyboard, and `MathScrollView`, which keeps the focused
   editor above the keypad;
@@ -43,8 +43,8 @@ packages with its package manager and leaves out `expo` and `expo-asset`
 
 These follow the versions Expo's SDK 58 lists. In an Expo app, install the
 native ones with `npx expo install`, so that they match the app's SDK.
-`MathEditor` and `MathInput` recognize touches with gesture-handler and wrap
-themselves in its `GestureHandlerRootView`, so an app doesn't need its own,
+`MathInput` recognizes touches with gesture-handler and wraps
+itself in its `GestureHandlerRootView`, so an app doesn't need its own,
 though one around the app does no harm. `expo` and `expo-asset` are
 optional: only `@math-blocks/react-native/expo` needs them (see below).
 
@@ -139,26 +139,71 @@ Screen readers read it as an image whose label is the math's TeX, e.g.
 `\frac{1}{2}`. Pass `aria-hidden` to hide it from them, for example when the
 math is decorative or the app gives its own description.
 
-## MathEditor
+## MathInput
 
-`MathEditor` edits math with the same editing model as the web `MathEditor`:
-the same reducer, key mapping and commands. Like `MathView`, it reads the
-font from `FontDataContext`:
+`MathInput` edits math, in a box that looks like a text field. It takes the
+web `MathInput`'s props, except that it's sized with `fontSize`, like `Text`,
+rather than with a `size`, and the web `MathEditor`'s props that don't need
+the DOM, such as `renderMode`, `fontVariations` and `onCursorMove`:
 
 ```tsx
-import { MathEditor } from '@math-blocks/react-native';
-import type { MathEditorHandle } from '@math-blocks/react-native';
+import { MathInput } from '@math-blocks/react-native';
 
-const editor = React.useRef<MathEditorHandle>(null);
-
-<MathEditor
-  ref={editor}
-  row={row}
-  fontSize={32}
+<MathInput
+  placeholder="Your answer"
+  fontSize={30}
+  variant="filled"
+  invalid={wrong}
+  suffix={<Text>cm</Text>}
   onChange={(state) => setAnswer(state.row)}
   onSubmit={(state) => check(state.row)}
 />;
 ```
+
+- `fontSize` is the math's font size, 22 by default, or 18 for an inline
+  input. The padding, minimum height and corner radius grow with it: at 22
+  they're the web input's medium size's, and 16 and 30 come close to its
+  small and large sizes.
+- `variant` is `outlined` (the default), `filled` or `underlined`.
+- `inline` makes a small box that sits in a line of text, in a row of views.
+- `disabled`, `readOnly` and `invalid` change the look. A disabled input
+  can't be focused or edited, and draws the math muted. A read-only one can
+  be focused and selected but not changed.
+- `placeholder` shows while the math is empty. A string is drawn as text and
+  is also the screen reader hint, unless you pass `accessibilityHint`. Any
+  other node is drawn as it is.
+- `suffix` is drawn at the box's right end, for units or a status.
+
+Pressing the box outside the math focuses the editor, with the cursor at
+whichever end of the math is nearer.
+
+The look is a `StyleSheet` with the web input's spacing and colors, light or
+dark from `useColorScheme()`. The colors are in `MATH_INPUT_COLORS`. To change
+it, pass `style` for the box or `styles` for its parts (`root`, `math`,
+`placeholder` and `suffix`), which go after the built-in styles. `unstyled`
+leaves out the built-in look (the border, padding, background and the
+placeholder's position), so that `style` and `styles` are all there is: use
+it for math that's edited in place, without a box, or in a box of your own:
+
+```tsx
+<MathInput
+  unstyled
+  fontSize={32}
+  color={theme.text}
+  style={{ padding: 8 }}
+  onChange={(state) => setRow(state.row)}
+/>
+```
+
+When the input is given a `testID`, the editor gets it with `-editor` added,
+the view around the math `-math`, the placeholder `-placeholder` and the
+suffix's view `-suffix`.
+
+### Editing
+
+The math in the box edits with the same editing model as the web
+`MathEditor`: the same reducer, key mapping and commands. Like `MathView`, it
+reads the font from `FontDataContext`.
 
 Pass the same `row` object until you mean to start the editor over: a new
 `row`, even one with the same math, resets it. Keep it in state or a ref,
@@ -178,7 +223,7 @@ the soft keyboard. Pass `showSoftInputOnFocus` to choose the keyboard
 yourself: `true` for the soft keyboard, or `false` to keep it down when the
 app shows a keypad of its own.
 
-Its `ref` is a `MathEditorHandle`, with the same methods as the web editor's
+Its `ref` is a `MathInputHandle`, with the same methods as the web editor's
 handle: `insert`, `run`, `apply`, `getState`, `focus` and `blur`. `refresh`
 does nothing, since there's no CSS to read font settings from.
 
@@ -222,60 +267,12 @@ Touches on the math work like this:
   editor's left or right edge, faster the nearer it is, so that it can reach
   math out of view without letting go. It stops at the math's start and end.
 
-When the editor is given a `testID`, the view the math is drawn in has the
-`testID` with `-math` added, and the `ScrollView` around it `-scroll`.
-
-## MathInput
-
-`MathInput` is a `MathEditor` in a box that looks like a text field, for
-answers in a form. It takes the web `MathInput`'s props, except that it's
-sized with `fontSize`, like `Text`, rather than with a `size`:
-
-```tsx
-import { MathInput } from '@math-blocks/react-native';
-
-<MathInput
-  placeholder="Your answer"
-  fontSize={30}
-  variant="filled"
-  invalid={wrong}
-  suffix={<Text>cm</Text>}
-  onChange={(state) => setAnswer(state.row)}
-  onSubmit={(state) => check(state.row)}
-/>;
-```
-
-- `fontSize` is the math's font size, 22 by default, or 18 for an inline
-  input. The padding, minimum height and corner radius grow with it: at 22
-  they're the web input's medium size's, and 16 and 30 come close to its
-  small and large sizes.
-- `variant` is `outlined` (the default), `filled` or `underlined`.
-- `inline` makes a small box that sits in a line of text, in a row of views.
-- `disabled`, `readOnly` and `invalid` change the look. A disabled input
-  can't be focused or edited, and draws the math muted. A read-only one can
-  be focused and selected but not changed.
-- `placeholder` shows while the math is empty. A string is drawn as text and
-  is also the screen reader hint, unless you pass `accessibilityHint`. Any
-  other node is drawn as it is.
-- `suffix` is drawn at the box's right end, for units or a status.
-
-Pressing the box outside the math focuses the editor, with the cursor at
-whichever end of the math is nearer. Its `ref` is the editor's
-`MathEditorHandle`.
-
-The look is a `StyleSheet` with the web input's spacing and colors, light or
-dark from `useColorScheme()`. The colors are in `MATH_INPUT_COLORS`. To change
-it, pass `style` for the box or `styles` for its parts (`root`, `math`,
-`placeholder` and `suffix`), which go after the built-in styles. `unstyled`
-leaves out the built-in look, so that `style` and `styles` are all there is.
-
-When the input is given a `testID`, the editor gets it with `-editor` added,
-the view around the math `-math`, the placeholder `-placeholder` and the
-suffix's view `-suffix`.
+The view the math is drawn in has the input's `testID` with `-editor-math`
+added, and the `ScrollView` around it `-editor-scroll`.
 
 ## Text size
 
-`MathView`, `MathEditor` and `MathInput` follow the system text size, as
+`MathView` and `MathInput` follow the system text size, as
 React Native's `Text` does: Dynamic Type on iOS, and the font size setting on
 Android. Their `fontSize` is the size at the default text size, and it's
 multiplied by the window's `fontScale`, so that math grows with the text
@@ -297,7 +294,7 @@ names, do, as `Text` does.
 
 `MathProvider` goes around the app, or a screen, and gives the editors inside
 it what a phone needs around them: an on-screen keypad for math, shown in
-place of the system keyboard while a `MathEditor` or `MathInput` inside it has
+place of the system keyboard while a `MathInput` inside it has
 the focus, and the layer that the selection handles and the loupe are drawn
 in. Put one around the app rather than one
 per input, inside `FontDataContext`, whose font it draws the math on its keys
@@ -370,7 +367,7 @@ opens a new native window draws on top of it, so the keypad would be hidden
 behind. That includes React Native's `Modal`, react-native-screens' `modal`,
 `formSheet` and `pageSheet` presentations (which Expo Router's modal screens
 use), and popover libraries that wrap `Modal`. Put a `MathProvider` inside
-each of these that has a `MathEditor` or `MathInput` in it. The editors use
+each of these that has a `MathInput` in it. The editors use
 the nearest provider, so its keypad shows above the modal's content:
 
 ```tsx
@@ -427,7 +424,7 @@ packages that don't declare it still find React 18's types at the root.
 The web build (react-native-web, with Skia drawing through CanvasKit) is for
 developing and testing: the demo and the e2e tests run on it. It has a limit
 that iOS and Android don't: each Skia `Canvas`, and so each `MathView` and
-`MathEditor`, takes a WebGL context of its own, and browsers only keep about
+`MathInput`, takes a WebGL context of its own, and browsers only keep about
 16 of them on a page. Past that, the canvases fail to draw and show a broken
 image. Keep pages you develop or test on the web to fewer pieces of math than
 that. [#1510](https://github.com/math-blocks/math-blocks/issues/1510) tracks a

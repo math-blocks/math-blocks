@@ -2,48 +2,52 @@ import * as React from 'react';
 import { Text, View } from 'react-native';
 
 import * as Tex from '@math-blocks/tex';
-import { MathEditor } from '@math-blocks/react-native';
+import { MathInput } from '@math-blocks/react-native';
 
 import { Choice, Toggle, styles } from '../ui';
 
 const INITIAL_ROW = Tex.parse('2x+\\frac{1}{3}=\\sqrt{y}');
 
 /**
- * `MathEditor`. Focusing it brings up the keypad of the `MathProvider`
+ * An unstyled `MathInput`: math edited in place, with no box, in the page's
+ * own preview area. Focusing it brings up the keypad of the `MathProvider`
  * around the app, unless the system keyboard is turned on below.
  */
-export const EditorPage = (): React.ReactElement => {
+export const UnstyledPage = (): React.ReactElement => {
   const [row, setRow] = React.useState(INITIAL_ROW);
   const [fontSize, setFontSize] = React.useState(32);
-  const [readonly, setReadonly] = React.useState(false);
+  const [readOnly, setReadOnly] = React.useState(false);
   const [systemKeyboard, setSystemKeyboard] = React.useState(false);
   const [submitted, setSubmitted] = React.useState<string | null>(null);
 
   return (
     <>
-      <Text style={styles.title}>MathEditor</Text>
+      <Text style={styles.title}>Unstyled MathInput</Text>
       <Text style={styles.subtitle}>
-        Tap to place the cursor. On a phone, long press and then drag to select,
-        and swipe to scroll. In a browser, click and drag. Type `/` for a
-        fraction, `^` for a superscript and `_` for a subscript.
+        With `unstyled`, MathInput has no border, padding or background, for
+        math edited in place or in a box the app draws itself. Tap to place the
+        cursor. On a phone, long press and then drag to select, and swipe to
+        scroll. In a browser, click and drag. Type `/` for a fraction, `^` for a
+        superscript and `_` for a subscript.
       </Text>
 
       <View style={styles.preview}>
-        <MathEditor
+        <MathInput
+          unstyled
           row={INITIAL_ROW}
           fontSize={fontSize}
-          readonly={readonly}
+          readOnly={readOnly}
           // Left out, the editor uses the keypad.
           showSoftInputOnFocus={systemKeyboard ? true : undefined}
           onChange={(state) => setRow(state.row)}
           onSubmit={(state) => setSubmitted(Tex.print(state.row))}
           aria-label="Math editor"
-          testID="editor"
+          testID="unstyled"
         />
       </View>
 
       <Text style={styles.label}>TeX</Text>
-      <Text style={styles.code} selectable testID="editor-tex">
+      <Text style={styles.code} selectable testID="unstyled-tex">
         {Tex.print(row)}
       </Text>
       {submitted !== null && (
@@ -58,7 +62,7 @@ export const EditorPage = (): React.ReactElement => {
         format={(size) => `${size}px`}
       />
       <View style={styles.row}>
-        <Toggle label="Read-only" value={readonly} onChange={setReadonly} />
+        <Toggle label="Read-only" value={readOnly} onChange={setReadOnly} />
         <Toggle
           label="System keyboard instead of the keypad"
           value={systemKeyboard}

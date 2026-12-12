@@ -64,7 +64,7 @@ or drawing. File a bug for anything that fails, saying which phone and OS.
       matrices and the trig tab.
 - [ ] Backspace, undo, redo and the arrow keys, including in and out of a
       fraction, work from the keypad.
-- [ ] With the system keyboard switch on (Editor page), typing works with the
+- [ ] With the system keyboard switch on (Unstyled page), typing works with the
       soft keyboard, including `/`, `^` and `_`, and autocomplete or
       dictation types text.
 - [ ] With a hardware keyboard (Bluetooth, or the simulator's), typing works.
@@ -114,12 +114,13 @@ scrolls the editor above it.
 
 - **MathView** (`src/pages/view-page.tsx`): TeX in, math out, with
   its size, empty-row placeholders, hitboxes and selection.
-- **MathEditor** (`src/pages/editor-page.tsx`): an editor with its TeX below
-  it, and a switch to use the system keyboard in place of the keypad.
 - **MathInput** (`src/pages/input-page.tsx`): a few font sizes, each variant and state, and
   an input in a sentence that checks the answer when you press Enter.
+- **Unstyled** (`src/pages/unstyled-page.tsx`): an `unstyled` `MathInput`,
+  with no box, its TeX below it, and a switch to use the system keyboard in
+  place of the keypad.
 
-On the web, the page is in the URL's hash: `#view`, `#editor` or `#input`.
+On the web, the page is in the URL's hash: `#view`, `#input` or `#unstyled`.
 
 `src/fonts.ts` loads the fonts with `loadMathFont` from
 `@math-blocks/react-native/expo` and the Metro assets in

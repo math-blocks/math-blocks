@@ -14,18 +14,18 @@ import {
 } from '@math-blocks/react-native';
 
 import { FONTS, useFont } from './fonts';
-import { EditorPage } from './pages/editor-page';
 import { InputPage } from './pages/input-page';
+import { UnstyledPage } from './pages/unstyled-page';
 import { ViewPage } from './pages/view-page';
 import { Chip, Choice, styles as ui } from './ui';
 
-const PAGES = ['view', 'editor', 'input'] as const;
+const PAGES = ['view', 'input', 'unstyled'] as const;
 type Page = (typeof PAGES)[number];
 
 const PAGE_NAMES: Record<Page, string> = {
   view: 'MathView',
-  editor: 'MathEditor',
   input: 'MathInput',
+  unstyled: 'Unstyled',
 };
 
 // On the web, the page is in the URL's hash, such as `#input`, so that a
@@ -108,8 +108,8 @@ const Demo = (): React.ReactElement => {
       ) : (
         <>
           {page === 'view' && <ViewPage />}
-          {page === 'editor' && <EditorPage />}
           {page === 'input' && <InputPage />}
+          {page === 'unstyled' && <UnstyledPage />}
         </>
       )}
     </MathScrollView>

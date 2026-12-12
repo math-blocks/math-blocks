@@ -22,7 +22,7 @@ import { StyleSheet, Text } from 'react-native';
 import type { FontData } from '@math-blocks/opentype';
 import * as Tex from '@math-blocks/tex';
 
-import type { MathEditorHandle } from '../math-editor';
+import type { MathInputHandle } from '../math-input';
 import { MATH_INPUT_COLORS, MathInput } from '../math-input';
 import type { MathInputProps } from '../math-input';
 import { FontProvider } from './font-provider';
@@ -42,8 +42,8 @@ const { light, dark } = MATH_INPUT_COLORS;
 
 const renderInput = async (
   props: Partial<MathInputProps> = {},
-): Promise<React.RefObject<MathEditorHandle | null>> => {
-  const handle = React.createRef<MathEditorHandle>();
+): Promise<React.RefObject<MathInputHandle | null>> => {
+  const handle = React.createRef<MathInputHandle>();
   await render(
     <FontProvider value={stix}>
       <MathInput ref={handle} testID="input" {...props} />
@@ -467,7 +467,7 @@ describe('styling', () => {
 });
 
 test('a callback ref gets the editor’s handle', async () => {
-  const ref = jest.fn<(handle: MathEditorHandle | null) => void>();
+  const ref = jest.fn<(handle: MathInputHandle | null) => void>();
   await render(
     <FontProvider value={stix}>
       <MathInput ref={ref} />

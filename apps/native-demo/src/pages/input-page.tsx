@@ -46,8 +46,8 @@ export const InputPage = (): React.ReactElement => {
     <>
       <Text style={styles.title}>MathInput</Text>
       <Text style={styles.subtitle}>
-        A MathEditor in a box that looks like a text field. Press the box
-        outside the math to focus it, with the cursor at the nearer end.
+        Math edited in a box that looks like a text field. Press the box outside
+        the math to focus it, with the cursor at the nearer end.
       </Text>
 
       <Choice

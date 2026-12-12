@@ -89,89 +89,113 @@ export const MATH_INPUT_COLORS: {
   },
 };
 
-export type MathInputProps = FontScalingProps & {
-  /**
-   * The math the input starts with. Defaults to an empty row. A new `row`
-   * replaces the math and starts a new undo history, as with `MathEditor`.
-   */
-  readonly row?: Editor.types.CharRow;
-  /**
-   * Shown where the cursor sits while the math is empty. A string is drawn
-   * in the placeholder's style, and is also the screen reader hint when
-   * `accessibilityHint` is left out.
-   */
-  readonly placeholder?: React.ReactNode;
-  /**
-   * `'outlined'` (the default) draws a border all round, `'filled'` a shaded
-   * box with a bottom border, and `'underlined'` only a bottom border.
-   */
-  readonly variant?: MathInputVariant;
-  /** A small input that sits on a line of text, e.g. a blank in a sentence. */
-  readonly inline?: boolean;
-  /** The math can't be changed or focused, and is drawn muted. */
-  readonly disabled?: boolean;
-  /** The math can be selected, but not changed. */
-  readonly readOnly?: boolean;
-  /** Marks the math as wrong, e.g. after a check, with a red border. */
-  readonly invalid?: boolean;
-  /**
-   * Leaves out the built-in look (the box, its colors, its padding and the
-   * placeholder's position) but keeps the behaviour, for apps that style the
-   * input themselves with `style` and `styles`.
-   */
-  readonly unstyled?: boolean;
-  /**
-   * The math's font size, in pixels, at the default system text size.
-   * Defaults to 22, or 18 for an inline input. The box's padding, minimum
-   * height and corner radius grow and shrink with it. The math and the box
-   * are both scaled by the system text size, as `Text` is, unless
-   * `allowFontScaling` is false; so is a string `placeholder`.
-   */
-  readonly fontSize?: number;
-  /** Shown inside the box after the math, e.g. a "Correct" badge or a unit. */
-  readonly suffix?: React.ReactNode;
-  /**
-   * How to draw empty rows inside the math, such as an empty numerator, as
-   * for `MathEditor`. Defaults to `'solid'`. `placeholder` is shown instead
-   * while the whole input is empty.
-   */
-  readonly emptyRowPlaceholders?: MathEditorProps['emptyRowPlaceholders'];
-  /**
-   * The color of the math. Defaults to the color scheme's text color, or its
-   * muted color while disabled.
-   */
-  readonly color?: string;
-  /**
-   * Whether focusing the input shows the soft keyboard. Defaults to true.
-   * Turn it off when the app shows its own keypad.
-   */
-  readonly showSoftInputOnFocus?: boolean;
+/**
+ * The handle a `MathInput`'s `ref` gets: `insert`, `run`, `apply` and
+ * `getState`, as on the web editor's handle, and `focus` and `blur`.
+ */
+export type MathInputHandle = MathEditorHandle;
 
-  /** Called after every change, including when only the cursor moves. */
-  readonly onChange?: (state: Editor.State) => unknown;
-  /** Called when Enter is pressed in the input. */
-  readonly onSubmit?: (state: Editor.State) => unknown;
-  /** Called when the input gets the focus. */
-  readonly onFocus?: () => void;
-  /** Called when the input loses the focus. */
-  readonly onBlur?: () => void;
+// The editor's props that MathInput passes on as they are, documented on
+// MathEditorProps.
+type EditorProps = Pick<
+  MathEditorProps,
+  | 'renderMode'
+  | 'radicalDegreeAlgorithm'
+  | 'glyphStrokeWidth'
+  | 'fontVariations'
+  | 'selectionColor'
+  | 'selectionHandleColor'
+  | 'placeholderColors'
+  | 'showHitboxes'
+  | 'onCursorMove'
+  | 'onMissingGlyph'
+>;
 
-  /** Names the input for screen readers. See `MathEditor`. */
-  readonly 'aria-label'?: string;
-  /** Tells screen readers what the input is for, or how to use it. */
-  readonly accessibilityHint?: string;
+export type MathInputProps = FontScalingProps &
+  EditorProps & {
+    /**
+     * The math the input starts with. Defaults to an empty row. A new `row`
+     * replaces the math and starts a new undo history, as with `MathEditor`.
+     */
+    readonly row?: Editor.types.CharRow;
+    /**
+     * Shown where the cursor sits while the math is empty. A string is drawn
+     * in the placeholder's style, and is also the screen reader hint when
+     * `accessibilityHint` is left out.
+     */
+    readonly placeholder?: React.ReactNode;
+    /**
+     * `'outlined'` (the default) draws a border all round, `'filled'` a shaded
+     * box with a bottom border, and `'underlined'` only a bottom border.
+     */
+    readonly variant?: MathInputVariant;
+    /** A small input that sits on a line of text, e.g. a blank in a sentence. */
+    readonly inline?: boolean;
+    /** The math can't be changed or focused, and is drawn muted. */
+    readonly disabled?: boolean;
+    /** The math can be selected, but not changed. */
+    readonly readOnly?: boolean;
+    /** Marks the math as wrong, e.g. after a check, with a red border. */
+    readonly invalid?: boolean;
+    /**
+     * Leaves out the built-in look (the box, its colors, its padding and the
+     * placeholder's position) but keeps the behaviour, for apps that style the
+     * input themselves with `style` and `styles`.
+     */
+    readonly unstyled?: boolean;
+    /**
+     * The math's font size, in pixels, at the default system text size.
+     * Defaults to 22, or 18 for an inline input. The box's padding, minimum
+     * height and corner radius grow and shrink with it. The math and the box
+     * are both scaled by the system text size, as `Text` is, unless
+     * `allowFontScaling` is false; so is a string `placeholder`.
+     */
+    readonly fontSize?: number;
+    /** Shown inside the box after the math, e.g. a "Correct" badge or a unit. */
+    readonly suffix?: React.ReactNode;
+    /**
+     * How to draw empty rows inside the math, such as an empty numerator, as
+     * for `MathEditor`. Defaults to `'solid'`. `placeholder` is shown instead
+     * while the whole input is empty.
+     */
+    readonly emptyRowPlaceholders?: MathEditorProps['emptyRowPlaceholders'];
+    /**
+     * The color of the math. Defaults to the color scheme's text color, or its
+     * muted color while disabled.
+     */
+    readonly color?: string;
+    /**
+     * Whether focusing the input shows the soft keyboard. Defaults to true,
+     * or, inside a `MathProvider`, to showing its keypad instead. Set it
+     * either way to leave that keypad out: false when the app shows its own.
+     */
+    readonly showSoftInputOnFocus?: boolean;
 
-  /** The box's style, after the built-in one. */
-  readonly style?: StyleProp<ViewStyle>;
-  /** Styles for the input's parts. See `MathInputStyles`. */
-  readonly styles?: MathInputStyles;
-  /**
-   * Finds the input in tests. The editor inside it gets the ID with
-   * `-editor` added (see `MathEditor`'s `testID`), the view around it
-   * `-math`, the placeholder `-placeholder` and the suffix's view `-suffix`.
-   */
-  readonly testID?: string;
-};
+    /** Called after every change, including when only the cursor moves. */
+    readonly onChange?: (state: Editor.State) => unknown;
+    /** Called when Enter is pressed in the input. */
+    readonly onSubmit?: (state: Editor.State) => unknown;
+    /** Called when the input gets the focus. */
+    readonly onFocus?: () => void;
+    /** Called when the input loses the focus. */
+    readonly onBlur?: () => void;
+
+    /** Names the input for screen readers. See `MathEditor`. */
+    readonly 'aria-label'?: string;
+    /** Tells screen readers what the input is for, or how to use it. */
+    readonly accessibilityHint?: string;
+
+    /** The box's style, after the built-in one. */
+    readonly style?: StyleProp<ViewStyle>;
+    /** Styles for the input's parts. See `MathInputStyles`. */
+    readonly styles?: MathInputStyles;
+    /**
+     * Finds the input in tests. The editor inside it gets the ID with
+     * `-editor` added (see `MathEditor`'s `testID`), the view around it
+     * `-math`, the placeholder `-placeholder` and the suffix's view `-suffix`.
+     */
+    readonly testID?: string;
+  };
 
 const DEFAULT_FONT_SIZE = 22;
 const INLINE_FONT_SIZE = 18;
@@ -297,13 +321,13 @@ export const getMathInputBoxStyle = (
  * ring, variants, and disabled, read-only and invalid states, like the
  * web `MathInput`. A press on the box outside the math focuses the editor,
  * with the cursor at the nearer end of the math. Pass a `ref` to get the
- * editor's `MathEditorHandle`.
+ * input's `MathInputHandle`.
  *
  * It reads the font from `FontDataContext`, as `MathEditor` does, and picks
  * its colors from the system's light or dark color scheme
  * (`MATH_INPUT_COLORS`).
  */
-export const MathInput = React.forwardRef<MathEditorHandle, MathInputProps>(
+export const MathInput = React.forwardRef<MathInputHandle, MathInputProps>(
   (props, ref) => {
     const {
       row,
@@ -423,6 +447,16 @@ export const MathInput = React.forwardRef<MathEditorHandle, MathInputProps>(
             disabled={disabled}
             inline={inline}
             emptyRowPlaceholders={props.emptyRowPlaceholders}
+            renderMode={props.renderMode}
+            radicalDegreeAlgorithm={props.radicalDegreeAlgorithm}
+            glyphStrokeWidth={props.glyphStrokeWidth}
+            fontVariations={props.fontVariations}
+            selectionColor={props.selectionColor}
+            selectionHandleColor={props.selectionHandleColor}
+            placeholderColors={props.placeholderColors}
+            showHitboxes={props.showHitboxes}
+            onCursorMove={props.onCursorMove}
+            onMissingGlyph={props.onMissingGlyph}
             fontSize={fontSize}
             // fontSize is already scaled by the system text size.
             allowFontScaling={false}
