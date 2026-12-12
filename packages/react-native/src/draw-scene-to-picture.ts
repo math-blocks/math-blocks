@@ -12,7 +12,7 @@ import type {
 } from '@shopify/react-native-skia';
 
 import { UnreachableCaseError } from '@math-blocks/core';
-import * as OpenType from '@math-blocks/opentype';
+import type * as OpenType from '@math-blocks/opentype';
 import { SceneGraph } from '@math-blocks/typesetter';
 
 // A Skia port of SceneView in @math-blocks/react. It draws the same scene
@@ -57,31 +57,18 @@ export const skiaPathFromFontPath = (path: OpenType.Path): SkPath => {
   return builder.build();
 };
 
-// A font's glyph outlines never change, so each glyph's SkPath is built once
-// per font and reused by every render and every renderer. This plays the role
-// of the SVG renderer's <defs>.
-const pathCache = new WeakMap<OpenType.Font, Map<number, SkPath>>();
-
 /**
- * Gets the Skia path of a glyph, built the first time it's asked for.
+ * Gets the Skia path of a glyph, built the first time it's asked for. A
+ * font's glyph outlines never change, so each glyph's SkPath is built once per
+ * font and reused by every render and every renderer. This plays the role of
+ * the SVG renderer's <defs>.
  *
  * @param font The font the glyph is in.
  * @param glyphID The glyph's ID in the font.
  * @returns The glyph's path, the same one each time.
  */
-export const getPath = (font: OpenType.Font, glyphID: number): SkPath => {
-  let paths = pathCache.get(font);
-  if (!paths) {
-    paths = new Map();
-    pathCache.set(font, paths);
-  }
-  let path = paths.get(glyphID);
-  if (path === undefined) {
-    path = skiaPathFromFontPath(font.getGlyph(glyphID).path);
-    paths.set(glyphID, path);
-  }
-  return path;
-};
+export const getPath: (font: OpenType.Font, glyphID: number) => SkPath =
+  SceneGraph.makeGlyphPathCache(skiaPathFromFontPath);
 
 /**
  * How empty rows, such as an empty numerator or subscript, are drawn:
@@ -146,10 +133,7 @@ export const getSceneDrawContext = (
   },
 });
 
-// The width of a dashed placeholder's outline, as in the SVG renderer.
-export const PLACEHOLDER_BORDER_WIDTH = 1.5;
-
-const { getStroke, getStrokeInFontUnits } = SceneGraph;
+const { PLACEHOLDER_BORDER_WIDTH, PLACEHOLDER_DASH } = SceneGraph;
 
 const isNone = (color: string | undefined): boolean => color === 'none';
 
@@ -195,7 +179,9 @@ const makePaint = (color: string, stroke?: Stroke): SkPaint =>
           paint.setStrokeCap(stroke.cap);
         }
         if (stroke.dashed) {
-          paint.setPathEffect(Skia.PathEffect.MakeDash([3, 2], 0));
+          paint.setPathEffect(
+            Skia.PathEffect.MakeDash([...PLACEHOLDER_DASH], 0),
+          );
         }
       }
       return paint;
@@ -228,9 +214,7 @@ const drawOutline = (
   canvas: SkCanvas,
   path: SkPath,
   color: string,
-  strokeWidth: number,
-  [x, y, scale]: readonly [number, number, number],
-  pending: boolean | undefined,
+  { x, y, scale, strokeWidth, pending }: SceneGraph.GlyphPlacement,
 ): void => {
   saveLayer(canvas, pending);
   canvas.translate(x, y);
@@ -264,25 +248,18 @@ const drawGlyph = (
       ),
       makePaint(color, { width: box.strokeWidth }),
     );
-    drawOutline(
-      canvas,
-      getPath(glyph.fontData.font, mark.glyphID),
-      color,
-      mark.strokeWidth,
-      [mark.x, mark.y, mark.scale],
-      false,
-    );
+    drawOutline(canvas, getPath(glyph.fontData.font, mark.glyphID), color, {
+      ...mark,
+      pending: false,
+    });
     canvas.restore();
     return;
   }
-  const { font } = glyph.fontData;
   drawOutline(
     canvas,
-    getPath(font, glyph.glyphID),
+    getPath(glyph.fontData.font, glyph.glyphID),
     color,
-    getStrokeInFontUnits(glyph, font),
-    [node.x + getStroke(glyph) / 2, node.y, glyph.size / font.head.unitsPerEm],
-    glyph.pending,
+    SceneGraph.getGlyphPlacement(node),
   );
 };
 
@@ -291,17 +268,11 @@ const drawInterpolatedGlyph = (
   node: SceneGraph.InterpolatedGlyph,
   context: DrawContext,
 ): void => {
-  const { interpolatedGlyph: glyph, amount, style } = node;
-  const { font } = glyph.fontData;
-  const { path: path1 } = font.getGlyph(glyph.glyphID1);
-  const { path: path2 } = font.getGlyph(glyph.glyphID2);
   drawOutline(
     canvas,
-    skiaPathFromFontPath(OpenType.lerpPath(path1, path2, amount)),
-    style.fill ?? context.color,
-    getStrokeInFontUnits(glyph, font),
-    [node.x + getStroke(glyph) / 2, node.y, glyph.size / font.head.unitsPerEm],
-    glyph.pending,
+    skiaPathFromFontPath(SceneGraph.getInterpolatedGlyphPath(node)),
+    node.style.fill ?? context.color,
+    SceneGraph.getGlyphPlacement(node),
   );
 };
 
@@ -312,12 +283,8 @@ const drawPlaceholder = (
   context: DrawContext,
 ): void => {
   const colors = context.placeholderColors;
-  const r = Math.min(2, node.width / 8);
-  const box = Skia.RRectXY(
-    Skia.XYWHRect(node.x, node.y, node.width, node.height),
-    r,
-    r,
-  );
+  const { x, y, width, height, radius } = SceneGraph.getPlaceholderBox(node);
+  const box = Skia.RRectXY(Skia.XYWHRect(x, y, width, height), radius, radius);
   if (context.placeholders === 'solid') {
     if (state === 'idle') {
       canvas.drawRRect(box, makePaint(colors.solidBackground));

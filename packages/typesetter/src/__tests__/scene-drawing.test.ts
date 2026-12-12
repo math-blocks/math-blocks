@@ -4,7 +4,7 @@ import path from 'path';
 import { Blob } from 'buffer';
 
 import * as Editor from '@math-blocks/editor';
-import { getFontData, parse } from '@math-blocks/opentype';
+import { getFontData, lerpPath, parse } from '@math-blocks/opentype';
 
 import * as Layout from '../layout';
 import { typeset } from '../typeset';
@@ -198,6 +198,132 @@ describe('getStroke and getStrokeInFontUnits', () => {
     expect(SceneGraph.getStrokeInFontUnits(glyph, stix.font)).toBe(
       0.02 * stix.font.head.unitsPerEm,
     );
+  });
+});
+
+const interpolatedNode = (
+  fontData: FontData,
+  amount: number,
+  strokeWidth?: number,
+): SceneGraph.InterpolatedGlyph => ({
+  type: 'interpolated',
+  x: 10,
+  y: 20,
+  width: 0,
+  amount,
+  interpolatedGlyph: {
+    type: 'InterpolatedGlyph',
+    glyphID1: fontData.font.getGlyphID('('),
+    glyphID2: fontData.font.getGlyphID(')'),
+    amount,
+    size: 64,
+    fontData,
+    isDelimiter: true,
+    pending: true,
+    strokeWidth,
+    style: STYLE,
+  },
+  style: STYLE,
+});
+
+describe('getGlyphPlacement', () => {
+  test('scales a glyph from font units to its size, at its position', () => {
+    const glyph = Layout.makeGlyph(
+      'x',
+      stix.font.getGlyphID('x'),
+      makeContext(stix),
+    );
+    expect(SceneGraph.getGlyphPlacement(charNode(glyph, 10, 20))).toEqual({
+      x: 10,
+      y: 20,
+      scale: glyph.size / stix.font.head.unitsPerEm,
+      strokeWidth: 0,
+      pending: false,
+    });
+  });
+
+  test('moves a stroked glyph half its stroke to the right', () => {
+    const glyph = Layout.makeGlyph(
+      'x',
+      stix.font.getGlyphID('x'),
+      makeContext(stix, 0.02),
+    );
+    const placement = SceneGraph.getGlyphPlacement(charNode(glyph, 10, 20));
+    expect(placement.x).toBeCloseTo(10 + SceneGraph.getStroke(glyph) / 2);
+    expect(placement.strokeWidth).toBe(
+      SceneGraph.getStrokeInFontUnits(glyph, stix.font),
+    );
+  });
+
+  test('places an interpolated glyph the same way, and says it is pending', () => {
+    const node = interpolatedNode(stix, 0.5, 0.02);
+    expect(SceneGraph.getGlyphPlacement(node)).toEqual({
+      x: 10 + SceneGraph.getStroke(node.interpolatedGlyph) / 2,
+      y: 20,
+      scale: 64 / stix.font.head.unitsPerEm,
+      strokeWidth: SceneGraph.getStrokeInFontUnits(
+        node.interpolatedGlyph,
+        stix.font,
+      ),
+      pending: true,
+    });
+  });
+});
+
+describe('getInterpolatedGlyphPath', () => {
+  test("is between the two glyphs' outlines by the amount", () => {
+    const node = interpolatedNode(stix, 0.25);
+    const { glyphID1, glyphID2 } = node.interpolatedGlyph;
+    expect(SceneGraph.getInterpolatedGlyphPath(node)).toEqual(
+      lerpPath(
+        stix.font.getGlyph(glyphID1).path,
+        stix.font.getGlyph(glyphID2).path,
+        0.25,
+      ),
+    );
+  });
+});
+
+describe('makeGlyphPathCache', () => {
+  test('converts each glyph once per font and returns the same path', () => {
+    const convert = vi.fn((path: unknown) => ({ path }));
+    const getPath = SceneGraph.makeGlyphPathCache(convert);
+    const id = stix.font.getGlyphID('x');
+
+    const first = getPath(stix.font, id);
+    expect(getPath(stix.font, id)).toBe(first);
+    expect(first.path).toBe(stix.font.getGlyph(id).path);
+    expect(convert).toHaveBeenCalledTimes(1);
+
+    // The same glyph ID in another font is another glyph.
+    expect(getPath(latinModern.font, id)).not.toBe(first);
+    expect(convert).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('getPlaceholderBox', () => {
+  const rect = (width: number): SceneGraph.Rect => ({
+    type: 'rect',
+    x: 1,
+    y: 2,
+    width,
+    height: 30,
+    placeholder: 'idle',
+    style: STYLE,
+  });
+
+  test("is the rect's box with corners of radius 2", () => {
+    expect(SceneGraph.getPlaceholderBox(rect(20))).toEqual({
+      x: 1,
+      y: 2,
+      width: 20,
+      height: 30,
+      radius: 2,
+    });
+  });
+
+  test('rounds the corners of a narrow box less', () => {
+    expect(SceneGraph.getPlaceholderBox(rect(8)).radius).toBe(1);
   });
 });
 

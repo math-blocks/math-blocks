@@ -2,9 +2,16 @@
 // @math-blocks/react and the Skia renderer in @math-blocks/react-native. They
 // only do arithmetic on the scene, so each renderer draws the same thing.
 
-import type { Font, FontData } from '@math-blocks/opentype';
+import { lerpPath } from '@math-blocks/opentype';
+import type { Font, FontData, Path } from '@math-blocks/opentype';
 
-import type { Node, Glyph, Scene } from './scene-graph';
+import type {
+  Node,
+  Glyph,
+  InterpolatedGlyph,
+  Rect,
+  Scene,
+} from './scene-graph';
 
 /**
  * The width of the cursor, in pixels. A renderer leaves half of it as padding
@@ -88,6 +95,130 @@ export const getStrokeInFontUnits = (
   glyph: { readonly strokeWidth?: number },
   font: Font,
 ): number => (glyph.strokeWidth ?? 0) * font.head.unitsPerEm;
+
+/**
+ * Where and how big to draw a glyph's outline. See {@link getGlyphPlacement}.
+ */
+export type GlyphPlacement = {
+  /**
+   * Where the outline's origin goes in the scene. A stroked outline is drawn
+   * half the stroke to the right of the glyph's position, where the
+   * typesetter made room for it, so `x` includes that.
+   */
+  readonly x: number;
+  readonly y: number;
+  /**
+   * How much to scale the outline, which is in font units, to the glyph's
+   * size. Outlines point y up, so a renderer flips them: it scales by
+   * (`scale`, `-scale`).
+   */
+  readonly scale: number;
+  /**
+   * The width of the stroke around the outline, in font units, since the
+   * stroke is scaled with the outline. 0 when the outline is only filled.
+   */
+  readonly strokeWidth: number;
+  /** Whether the glyph is pending, which renderers draw at half opacity. */
+  readonly pending: boolean;
+};
+
+/**
+ * Where and how big to draw the outline of a glyph or an interpolated glyph.
+ * The outline is glyph `node.glyph.glyphID` in its font for a glyph, and
+ * {@link getInterpolatedGlyphPath} for an interpolated glyph. A glyph the
+ * font couldn't provide is drawn with {@link getPlaceholderGlyphGeometry}
+ * instead.
+ */
+export const getGlyphPlacement = (
+  node: Glyph | InterpolatedGlyph,
+): GlyphPlacement => {
+  const glyph = node.type === 'char' ? node.glyph : node.interpolatedGlyph;
+  const { font } = glyph.fontData;
+  return {
+    x: node.x + getStroke(glyph) / 2,
+    y: node.y,
+    scale: glyph.size / font.head.unitsPerEm,
+    strokeWidth: getStrokeInFontUnits(glyph, font),
+    pending: glyph.pending ?? false,
+  };
+};
+
+/**
+ * The outline of an interpolated glyph, between its two glyphs by its
+ * `amount`, in font units. Both glyphs are in the same font.
+ */
+export const getInterpolatedGlyphPath = (node: InterpolatedGlyph): Path => {
+  const { interpolatedGlyph: glyph, amount } = node;
+  const { font } = glyph.fontData;
+  return lerpPath(
+    font.getGlyph(glyph.glyphID1).path,
+    font.getGlyph(glyph.glyphID2).path,
+    amount,
+  );
+};
+
+/**
+ * Makes a cache of glyph outlines converted to a renderer's own path type,
+ * such as an SVG path string or a Skia path. A font's outlines never change,
+ * so each glyph's is converted once per font, the first time it's asked for,
+ * and the same path is returned after that.
+ *
+ * @param convert Converts an outline, in font units, to the renderer's path.
+ * @returns A function that gets the path of glyph `glyphID` in `font`.
+ */
+export const makeGlyphPathCache = <P>(
+  convert: (path: Path) => P,
+): ((font: Font, glyphID: number) => P) => {
+  const cache = new WeakMap<Font, Map<number, P>>();
+  return (font, glyphID) => {
+    let paths = cache.get(font);
+    if (!paths) {
+      paths = new Map();
+      cache.set(font, paths);
+    }
+    let path = paths.get(glyphID);
+    if (path === undefined) {
+      path = convert(font.getGlyph(glyphID).path);
+      paths.set(glyphID, path);
+    }
+    return path;
+  };
+};
+
+/**
+ * The rounded box that a placeholder in an empty row is drawn as (see the
+ * context's `emptyRowPlaceholders`): a rect node whose `placeholder` is set.
+ */
+export type PlaceholderBox = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  /** The radius of its corners. */
+  readonly radius: number;
+};
+
+/**
+ * The box to draw for the placeholder in an empty row, from its rect node.
+ * The corners are rounded less on a narrow box, so that a small placeholder,
+ * e.g. in a subscript, still looks like a box.
+ */
+export const getPlaceholderBox = (node: Rect): PlaceholderBox => ({
+  x: node.x,
+  y: node.y,
+  width: node.width,
+  height: node.height,
+  radius: Math.min(2, node.width / 8),
+});
+
+/** The width of a dashed placeholder's outline, in pixels. */
+export const PLACEHOLDER_BORDER_WIDTH = 1.5;
+
+/**
+ * The dash pattern of a dashed placeholder's outline, in pixels: a dash's
+ * length, then the gap's.
+ */
+export const PLACEHOLDER_DASH: readonly [number, number] = [3, 2];
 
 /**
  * Where to draw a glyph the font couldn't provide, which is drawn as a rounded
