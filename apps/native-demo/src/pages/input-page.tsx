@@ -4,10 +4,7 @@ import { Text, View } from 'react-native';
 import * as Tex from '@math-blocks/tex';
 import type * as Editor from '@math-blocks/editor';
 import { MathInput } from '@math-blocks/react-native';
-import type {
-  MathInputSize,
-  MathInputVariant,
-} from '@math-blocks/react-native';
+import type { MathInputVariant } from '@math-blocks/react-native';
 
 import { Choice, Toggle, styles } from '../ui';
 
@@ -25,9 +22,14 @@ const EVERYTHING = Tex.parse(
 const isFour = (row: Editor.types.CharRow): boolean =>
   ['4', 'x=4'].includes(Tex.print(row).replace(/\s/g, ''));
 
+// Font sizes to try, from the web MathInput's small, medium and large sizes.
+// The box grows with the math, and both follow the system text size.
+const FONT_SIZES = [16, 22, 30] as const;
+type FontSize = (typeof FONT_SIZES)[number];
+
 /** `MathInput`: a math editor in a box, for answers in a form. */
 export const InputPage = (): React.ReactElement => {
-  const [size, setSize] = React.useState<MathInputSize>('medium');
+  const [fontSize, setFontSize] = React.useState<FontSize>(22);
   const [variant, setVariant] = React.useState<MathInputVariant>('outlined');
   const [disabled, setDisabled] = React.useState(false);
   const [readOnly, setReadOnly] = React.useState(false);
@@ -49,10 +51,10 @@ export const InputPage = (): React.ReactElement => {
       </Text>
 
       <Choice
-        label="Size"
-        options={['small', 'medium', 'large'] as const}
-        value={size}
-        onChange={setSize}
+        label="Font size"
+        options={FONT_SIZES}
+        value={fontSize}
+        onChange={setFontSize}
       />
       <Choice
         label="Variant"
@@ -68,7 +70,7 @@ export const InputPage = (): React.ReactElement => {
 
       <View style={{ marginTop: 16, gap: 12 }}>
         <MathInput
-          size={size}
+          fontSize={fontSize}
           variant={variant}
           disabled={disabled}
           readOnly={readOnly}
@@ -78,7 +80,7 @@ export const InputPage = (): React.ReactElement => {
         />
         <MathInput
           row={SAMPLE}
-          size={size}
+          fontSize={fontSize}
           variant={variant}
           disabled={disabled}
           readOnly={readOnly}
@@ -95,7 +97,7 @@ export const InputPage = (): React.ReactElement => {
       <View style={{ marginTop: 8 }}>
         <MathInput
           row={EVERYTHING}
-          size={size}
+          fontSize={fontSize}
           variant={variant}
           disabled={disabled}
           readOnly={readOnly}

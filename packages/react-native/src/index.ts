@@ -2,6 +2,7 @@
 // Native Skia.
 export { MathRenderer } from './math-renderer';
 export type { MathRendererProps } from './math-renderer';
+export type { FontScalingProps } from './font-scale';
 export { drawScene } from './draw-scene';
 export type { DrawSceneOptions, EmptyRowPlaceholders } from './draw-scene';
 export { MathEditor } from './math-editor';
@@ -14,7 +15,6 @@ export { MathInput, MATH_INPUT_COLORS } from './math-input';
 export type {
   MathInputColors,
   MathInputProps,
-  MathInputSize,
   MathInputStyles,
   MathInputVariant,
 } from './math-input';

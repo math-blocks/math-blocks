@@ -10,13 +10,19 @@ import * as TeX from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import { drawScene } from './draw-scene';
+import { useFontScale } from './font-scale';
+import type { FontScalingProps } from './font-scale';
 import type { EmptyRowPlaceholders } from './draw-scene';
 
 /** The props of {@link MathRenderer}. */
-export type MathRendererProps = {
+export type MathRendererProps = FontScalingProps & {
   /** The math to draw. */
   readonly row: Editor.types.CharRow;
-  /** The font size, in pixels. Defaults to 64. */
+  /**
+   * The font size, in pixels, at the default system text size. Defaults to
+   * 64. It's scaled by the system text size, as `Text`'s is, unless
+   * `allowFontScaling` is false.
+   */
   readonly fontSize?: number;
   /** Defaults to display style. */
   readonly mathStyle?: Typesetter.MathStyle;
@@ -99,12 +105,13 @@ export const MathRenderer = (props: MathRendererProps): React.ReactElement => {
   const recordMissingGlyph = useMissingGlyphs(props.onMissingGlyph);
   const {
     row,
-    fontSize = 64,
+    fontSize: unscaledFontSize = 64,
     mathStyle = Typesetter.MathStyle.Display,
     renderMode = Typesetter.RenderMode.Static,
     emptyRowPlaceholders = 'none',
     selectionColor = DEFAULT_SELECTION_COLOR,
   } = props;
+  const fontSize = unscaledFontSize * useFontScale(props);
 
   // The typesetter reports missing glyphs while it runs, so it runs on every
   // render, as it does in the web MathRenderer, for useMissingGlyphs to see

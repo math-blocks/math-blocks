@@ -24,9 +24,10 @@ import * as Tex from '@math-blocks/tex';
 
 import type { MathEditorHandle } from '../math-editor';
 import { MATH_INPUT_COLORS, MathInput } from '../math-input';
-import type { MathInputProps, MathInputSize } from '../math-input';
+import type { MathInputProps } from '../math-input';
 import { FontProvider } from './font-provider';
 import { loadStix } from './fonts';
+import { setFontScale } from './jest-font-scale';
 
 let stix: FontData;
 beforeAll(async () => {
@@ -67,59 +68,111 @@ const mathHeight = (): number =>
   ).height;
 
 describe('sizes', () => {
-  test.each([
-    ['small', 6, 10, 8, 36],
-    ['medium', 10, 14, 10, 48],
-    ['large', 12, 18, 12, 60],
-  ] as const)(
-    '%s has the web input’s padding, radius and minimum height',
-    async (
-      size,
-      paddingVertical,
-      paddingHorizontal,
-      borderRadius,
-      minHeight,
-    ) => {
-      await renderInput({ size });
-      expect(boxStyle()).toMatchObject({
-        paddingVertical,
-        paddingHorizontal,
-        borderRadius,
-        minHeight,
-      });
-    },
-  );
+  afterEach(() => {
+    setFontScale(1);
+  });
 
-  test('the math is bigger in a bigger input', async () => {
-    const heightFor = async (size: MathInputSize): Promise<number> => {
-      await renderInput({ size, row: Tex.parse('x') });
+  test('the default has the web medium input’s padding, radius and minimum height', async () => {
+    await renderInput();
+    expect(boxStyle()).toMatchObject({
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      borderRadius: 10,
+      minHeight: 48,
+    });
+  });
+
+  test('the box grows in step with fontSize', async () => {
+    await renderInput({ fontSize: 33 });
+    expect(boxStyle()).toMatchObject({
+      paddingVertical: 15,
+      paddingHorizontal: 21,
+      borderRadius: 15,
+      minHeight: 72,
+    });
+  });
+
+  test('the math is bigger with a bigger fontSize', async () => {
+    const heightFor = async (fontSize: number): Promise<number> => {
+      await renderInput({ fontSize, row: Tex.parse('x') });
       const height = mathHeight();
       await cleanup();
       return height;
     };
-    const small = await heightFor('small');
-    const medium = await heightFor('medium');
-    const large = await heightFor('large');
+    const small = await heightFor(16);
+    const medium = await heightFor(22);
+    const large = await heightFor(30);
     expect(small).toBeLessThan(medium);
     expect(medium).toBeLessThan(large);
   });
 
-  test('fontSize sets the math’s size, but not the box’s', async () => {
-    await renderInput({ size: 'small', row: Tex.parse('x') });
-    const small = mathHeight();
+  test('the math and the box follow the system text size', async () => {
+    await renderInput({ fontSize: 33, row: Tex.parse('x') });
+    const height = mathHeight();
     await cleanup();
-    await renderInput({ size: 'small', fontSize: 32, row: Tex.parse('x') });
-    expect(mathHeight()).toBeGreaterThan(small);
-    expect(boxStyle()).toMatchObject({ minHeight: 36, paddingVertical: 6 });
+    // 1.5 times the default 22 is 33.
+    setFontScale(1.5);
+    await renderInput({ row: Tex.parse('x') });
+    expect(boxStyle()).toMatchObject({ paddingVertical: 15, minHeight: 72 });
+    expect(mathHeight()).toBe(height);
   });
 
-  test('inline ignores size, and sits on a line of text', async () => {
-    await renderInput({ inline: true, size: 'large' });
+  test('a string placeholder follows the system text size', async () => {
+    await renderInput({ placeholder: 'Type' });
+    // Text scales itself unless allowFontScaling is false.
+    expect(
+      screen.getByText('Type', { includeHiddenElements: true }).props
+        .allowFontScaling,
+    ).toBeUndefined();
+  });
+
+  test('the editor inside doesn’t scale the math a second time', async () => {
+    setFontScale(1.5);
+    await renderInput({ fontSize: 20, row: Tex.parse('x') });
+    const scaled = mathHeight();
+    await cleanup();
+    setFontScale(1);
+    await renderInput({ fontSize: 30, row: Tex.parse('x') });
+    expect(scaled).toBe(mathHeight());
+  });
+
+  test('allowFontScaling={false} ignores the system text size', async () => {
+    setFontScale(1.5);
+    await renderInput({ allowFontScaling: false, placeholder: 'Type' });
+    expect(boxStyle()).toMatchObject({ paddingVertical: 10, minHeight: 48 });
+    expect(
+      screen.getByText('Type', { includeHiddenElements: true }).props
+        .allowFontScaling,
+    ).toBe(false);
+  });
+
+  test('maxFontSizeMultiplier limits the system text size', async () => {
+    setFontScale(2);
+    await renderInput({ maxFontSizeMultiplier: 1.5, placeholder: 'Type' });
+    expect(boxStyle()).toMatchObject({ paddingVertical: 15, minHeight: 72 });
+    expect(
+      screen.getByText('Type', { includeHiddenElements: true }).props
+        .maxFontSizeMultiplier,
+    ).toBe(1.5);
+  });
+
+  test('inline sits on a line of text, with smaller padding', async () => {
+    await renderInput({ inline: true });
     expect(boxStyle()).toMatchObject({
       paddingVertical: 3,
       paddingHorizontal: 8,
       minHeight: 0,
+      minWidth: 40,
       alignSelf: 'flex-start',
+    });
+  });
+
+  test('an inline input’s padding grows with its fontSize', async () => {
+    await renderInput({ inline: true, fontSize: 27 });
+    expect(boxStyle()).toMatchObject({
+      paddingVertical: 4.5,
+      paddingHorizontal: 12,
+      minWidth: 60,
     });
   });
 });

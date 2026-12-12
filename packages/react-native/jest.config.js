@@ -23,6 +23,7 @@ export default {
     // Mocks gesture-handler's native module, so that its gestures can be
     // driven with fireGestureHandler.
     'react-native-gesture-handler/jestSetup.js',
+    '<rootDir>/src/__tests__/jest-font-scale.ts',
   ],
   // Babel, with React Native's preset, rather than a faster transpiler such
   // as SWC or esbuild: React Native ships its source as Flow, which only

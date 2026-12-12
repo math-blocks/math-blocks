@@ -42,6 +42,8 @@ import { useScenePicture } from './draw-scene';
 import type { DrawSceneOptions, EmptyRowPlaceholders } from './draw-scene';
 import { useEdgeAutoScroll } from './edge-auto-scroll';
 import type { Drag } from './edge-auto-scroll';
+import { useFontScale } from './font-scale';
+import type { FontScalingProps } from './font-scale';
 import { Loupe, makeFingerStore } from './loupe';
 import { MathProviderContext, ScrollerContext } from './math-provider-context';
 import type { MathProviderContextValue } from './math-provider-context';
@@ -83,7 +85,7 @@ export type CursorRect = {
 };
 
 /** The props of {@link MathEditor}. */
-export type MathEditorProps = {
+export type MathEditorProps = FontScalingProps & {
   /** The math to edit. Passing a new `row` starts the editor over with it. */
   readonly row: Editor.types.CharRow;
   /** Whether the math can't be changed. Defaults to false. */
@@ -96,7 +98,11 @@ export type MathEditorProps = {
   readonly disabled?: boolean;
   /** Typesets the math in text style, to sit in a line of text. */
   readonly inline?: boolean;
-  /** The font size, in pixels. Defaults to 64. */
+  /**
+   * The font size, in pixels, at the default system text size. Defaults to
+   * 64. It's scaled by the system text size, as `Text`'s is, unless
+   * `allowFontScaling` is false.
+   */
   readonly fontSize?: number;
   /**
    * How to typeset the math. Defaults to `RenderMode.Dynamic`, which makes
@@ -392,11 +398,12 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     };
 
     const {
-      fontSize = 64,
+      fontSize: unscaledFontSize = 64,
       inline,
       emptyRowPlaceholders = 'solid',
       selectionColor = DEFAULT_SELECTION_COLOR,
     } = props;
+    const fontSize = unscaledFontSize * useFontScale(props);
 
     // Where the finger is in the view the math is drawn in, while it moves
     // the cursor or a selection's end, for the loupe; null when no finger is.
