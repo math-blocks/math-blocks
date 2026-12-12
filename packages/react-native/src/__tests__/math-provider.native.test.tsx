@@ -20,7 +20,7 @@ import {
   within,
 } from '@testing-library/react-native/pure';
 import { Skia } from '@shopify/react-native-skia';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import * as Editor from '@math-blocks/editor';
 import type { FontData } from '@math-blocks/opentype';
@@ -289,21 +289,37 @@ describe('MathProvider', () => {
     expect(tex(handle)).toBe('5\\frac{13}{24}');
   });
 
-  test('visits each slot in turn with the slot keys', async () => {
+  test('undoes and redoes', async () => {
     const handle = React.createRef<MathEditorHandle>();
     await renderWithKeypad(
       <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
     );
     await fireEvent(getInput(), 'focus');
-    await pressKey('Fraction');
-    await pressKey('1');
-    await pressKey('Next slot');
-    await pressKey('2');
-    // To the start of the denominator, then of the numerator.
-    await pressKey('Previous slot');
-    await pressKey('Previous slot');
-    await pressKey('3');
-    expect(tex(handle)).toBe('\\frac{31}{2}');
+    await pressKey('7');
+    await pressKey('8');
+    await pressKey('Undo');
+    expect(tex(handle)).toBe('7');
+    await pressKey('Undo');
+    expect(tex(handle)).toBe('');
+    await pressKey('Redo');
+    await pressKey('Redo');
+    expect(tex(handle)).toBe('78');
+  });
+
+  test('has a tab of trig functions and the letters for angles', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Trigonometry' }));
+    await pressKey('secant');
+    await pressKey('theta');
+    // The inverse is the function with a superscript of −1, and the cursor
+    // is after it, ready for the argument.
+    await pressKey('inverse sine');
+    await pressKey('pi');
+    expect(tex(handle)).toBe('\\sec\\theta\\sin^{-1}\\pi');
   });
 
   test('moves between the cells of a matrix', async () => {
@@ -319,10 +335,10 @@ describe('MathProvider', () => {
     await pressKey('Move up');
     await fireEvent.press(screen.getByRole('tab', { name: 'Numbers' }));
     await pressKey('7');
-    // To the end of the next cell.
-    await pressKey('Next slot');
+    // Down to the cell below.
+    await pressKey('Move down');
     await pressKey('8');
-    expect(tex(handle)).toBe('\\begin{bmatrix}1&07\\\\08&1\\end{bmatrix}');
+    expect(tex(handle)).toBe('\\begin{bmatrix}1&07\\\\0&18\\end{bmatrix}');
   });
 
   test('has a tab of letters, and never shows the system keyboard', async () => {
@@ -435,6 +451,91 @@ const placeInWindow = (boxes: Record<string, [number, number]>): void => {
     });
 };
 
+describe('MathProvider turned sideways', () => {
+  // Where a key is, in the grid of keys.
+  const place = (name: string): Record<string, unknown> => {
+    const { left, top, width, height } = StyleSheet.flatten(
+      screen.getByRole('button', { name }).props.style,
+    );
+    return { left, top, width, height };
+  };
+  const resize = (width: number, height: number): Promise<void> =>
+    fireEvent(screen.getByTestId('provider'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width, height } },
+    });
+
+  test('lays the keys out in three rows on a short, wide screen', async () => {
+    await renderWithKeypad(
+      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    // Upright: 7 columns of keys across the 378 points inside the gaps,
+    // with 1 in the third row and the navigation keys in two columns.
+    const unit = (378 - 6 * 6) / 7;
+    expect(place('1')).toEqual({
+      left: unit + 6,
+      top: 2 * 52,
+      width: unit,
+      height: 46,
+    });
+    expect(place('Undo')).toEqual({
+      left: 5 * (unit + 6),
+      top: 52,
+      width: unit,
+      height: 46,
+    });
+
+    // Sideways: 14 columns, the digits in the first row, and the keys
+    // shorter.
+    await resize(844, 390);
+    const wide = (844 - 12 - 13 * 6) / 14;
+    expect(place('1')).toMatchObject({ left: 0, top: 0, height: 40 });
+    expect(place('0')).toMatchObject({ left: 9 * (wide + 6), top: 0 });
+    expect(place('Move out, forward')).toEqual({
+      left: 12 * (wide + 6),
+      top: 2 * 46,
+      width: 2 * wide + 6,
+      height: 40,
+    });
+
+    // Upright again.
+    await resize(390, 800);
+    expect(place('1')).toMatchObject({ top: 2 * 52, height: 46 });
+  });
+
+  test('keeps the upright layout on a wide screen with room for it', async () => {
+    await renderWithKeypad(
+      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    // A tablet turned sideways: wider than it is tall, but the keypad
+    // takes well under half of its height.
+    await resize(1024, 768);
+    expect(place('1')).toMatchObject({ top: 2 * 52, height: 46 });
+  });
+
+  test('keeps the keys clear of the sides', async () => {
+    await render(
+      <FontProvider value={stix}>
+        <MathProvider testID="provider" leftInset={59} rightInset={47}>
+          <MathEditor row={Editor.builders.row([])} testID="editor" />
+        </MathProvider>
+      </FontProvider>,
+    );
+    await resize(852, 393);
+    await fireEvent(getInput(), 'focus');
+    const keypad = screen.getByTestId('provider-keypad').children[0];
+    const style = StyleSheet.flatten(
+      (keypad as unknown as { props: { style: object } }).props.style,
+    ) as Record<string, number>;
+    expect(style.paddingLeft).toBe(6 + 59);
+    expect(style.paddingRight).toBe(6 + 47);
+    // The keys fill what's left.
+    const wide = (852 - 59 - 47 - 12 - 13 * 6) / 14;
+    expect(place('Delete')).toMatchObject({ width: wide });
+  });
+});
+
 describe('MathScrollView', () => {
   // React Native's Jest preset mocks ScrollView as a class with none of
   // the methods reveal uses, so they're stubbed here: the ScrollView's top
@@ -501,6 +602,29 @@ describe('MathScrollView', () => {
     await fireEvent(getInput('input-editor'), 'focus');
     await wait(50);
     expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  test('scrolls the focused editor above the keypad again when the screen turns', async () => {
+    const scrollTo = stubScrollView();
+    await renderWithKeypad(
+      <MathScrollView testID="scroll">
+        <MathInput testID="input" />
+      </MathScrollView>,
+    );
+    placeInWindow({ provider: [0, 800] });
+    await fireEvent(getInput('input-editor'), 'focus');
+    await wait(50);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 166, animated: true });
+
+    // Turned sideways, the provider is 400 high, and the keypad's top,
+    // still 300 high in this test, is at 100.
+    placeInWindow({ provider: [0, 400] });
+    await fireEvent(screen.getByTestId('provider'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 844, height: 400 } },
+    });
+    await wait(50);
+    // 650 plus a margin of 16, less the 100 above the keypad.
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 566, animated: true });
   });
 
   test('passes scroll events on', async () => {

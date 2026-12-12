@@ -281,18 +281,22 @@ import {
 - Tabs switch between palettes of keys. The first, shown at the start, has
   numbers and arithmetic, laid out like a calculator. The others have
   letters, operators and relations, structures (fractions, roots, superscripts,
-  subscripts and delimiters), Greek letters, functions and calculus, and
-  matrices.
-- Under and beside every palette are keys that move the cursor, since
-  phones have no arrow keys:
+  subscripts and delimiters), Greek letters, trigonometry (with θ, π and
+  the inverse and hyperbolic functions), calculus, and matrices.
+- Beside every palette are keys that edit and move the cursor, since phones
+  have no arrow keys:
   - ← and → step into and out of fractions, superscripts and matrix cells.
   - ↑ and ↓ move between a numerator and its denominator, and between the
     rows of a matrix.
   - "‹ out" and "out ›" jump out of the fraction, superscript or cell the
     cursor is in, to just before or after it.
-  - ⇤ and ⇥ move a slot at a time: to the start or end of the row the cursor
-    is in, then into the row before or after it.
+  - Undo and redo, which the editor has no other way to do on a phone.
   - ⌫ deletes, and ⌨↓ hides the keypad.
+- On a phone turned sideways, the keypad has three rows of keys, wider and
+  shorter, rather than five, so that it leaves more of the screen for the
+  app. Palettes such as the numbers there have a few extra keys, in the room
+  the wider rows leave. A tablet, or a window wide enough and tall enough,
+  keeps the upright layout.
 - The system keyboard never shows: it has characters that make no sense in
   math, and that math fonts have no glyphs for. Letters have their own tab.
 - The keypad takes space from the bottom of the provider's children, as the
@@ -300,9 +304,10 @@ import {
   `ScrollView` that scrolls the focused editor above the keypad. It takes
   the same props as `ScrollView`.
 - `bottomInset` leaves space under the keys, such as the bottom safe area
-  inset, for the home indicator. `topInset`, `leftInset` and `rightInset` are
-  space the loupe keeps clear of, such as the other safe area insets, for the
-  status bar and the notch.
+  inset, for the home indicator. `leftInset` and `rightInset` leave space
+  beside the keys, such as the side safe area insets, for a notch when the
+  phone is turned sideways. The loupe keeps clear of them too, and of
+  `topInset`, such as the top safe area inset, for the status bar.
 - `keypadStyle` changes the look: colors, sizes and the label size. The
   light and dark looks are in `MATH_KEYPAD_STYLES`.
 

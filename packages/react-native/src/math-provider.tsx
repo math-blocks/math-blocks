@@ -4,7 +4,11 @@ import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import type { KeypadKey } from './keypad-keys';
-import { Keypad, MATH_KEYPAD_STYLES } from './math-keypad';
+import {
+  getKeypadOrientation,
+  Keypad,
+  MATH_KEYPAD_STYLES,
+} from './math-keypad';
 import type { MathKeypadStyle } from './math-keypad';
 import { MathProviderContext } from './math-provider-context';
 import type {
@@ -31,11 +35,12 @@ export type MathProviderProps = {
    */
   readonly topInset?: number;
   /**
-   * Space the loupe keeps clear of on the left, such as the left safe area
-   * inset of a phone turned on its side.
+   * Space to leave beside the keys and the loupe, such as the left and
+   * right safe area insets, so that they stay clear of a notch when the
+   * phone is turned sideways.
    */
   readonly leftInset?: number;
-  /** Space the loupe keeps clear of on the right; see `leftInset`. */
+  /** Space to leave on the right; see `leftInset`. */
   readonly rightInset?: number;
   readonly style?: StyleProp<ViewStyle>;
   /**
@@ -72,11 +77,13 @@ const BLUR_DELAY_MS = 50;
  * down when no editor has it. Its keys type into the editor with the focus.
  * Tabs switch between palettes of keys: numbers and arithmetic first, then
  * letters, operators, structures such as fractions and roots, Greek
- * letters, functions and calculus, and matrices. The system keyboard never
+ * letters, trigonometry, calculus, and matrices. The system keyboard never
  * shows: it has characters that make no sense in math, and that math fonts
- * have no glyphs for. Under and beside every palette are
- * keys that move the cursor, into and out of fractions, superscripts and
- * matrix cells and between them, and delete.
+ * have no glyphs for. Beside every palette are keys that move the cursor,
+ * into and out of fractions, superscripts and matrix cells and between
+ * them, delete, and undo and redo. On a phone turned sideways, the keypad
+ * switches to a layout with three rows of keys, which leaves more of the
+ * screen for the app.
  *
  * The keypad takes space from the bottom of the provider's children, as the
  * system keyboard takes space from the screen. To keep the focused editor in
@@ -199,7 +206,24 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
     return () => animation.stop();
   }, [visible, slide]);
 
-  // Once there's room for the keypad, scroll the focused editor above it.
+  // The provider's size, which changes when the screen turns, and with it
+  // the keypad's layout.
+  const [{ width, height }, setSize] = React.useState({ width: 0, height: 0 });
+  const handleRootLayout = (e: LayoutChangeEvent): void => {
+    const layout = e.nativeEvent.layout;
+    if (layout.width !== width || layout.height !== height) {
+      setSize({ width: layout.width, height: layout.height });
+    }
+  };
+  const orientation = getKeypadOrientation(
+    keypadStyle,
+    width,
+    height,
+    bottomInset,
+  );
+
+  // Once there's room for the keypad, scroll the focused editor above it,
+  // and again when the screen turns, which moves the editor and the keypad.
   const rootRef = React.useRef<ViewRef>(null);
   React.useEffect(() => {
     if (!visible || !reserved || !target?.scroller || keypadHeight === 0) {
@@ -216,12 +240,8 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [visible, reserved, target, keypadHeight]);
+  }, [visible, reserved, target, keypadHeight, width, height]);
 
-  const [width, setWidth] = React.useState(0);
-  const handleRootLayout = (e: LayoutChangeEvent): void => {
-    setWidth(e.nativeEvent.layout.width);
-  };
   const handleKeypadLayout = (e: LayoutChangeEvent): void => {
     setKeypadHeight(e.nativeEvent.layout.height);
   };
@@ -305,8 +325,11 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
           {width > 0 && (
             <Keypad
               width={width}
+              orientation={orientation}
               keypadStyle={keypadStyle}
               bottomInset={bottomInset}
+              leftInset={leftInset}
+              rightInset={rightInset}
               onPress={handlePress}
               onHide={() => targetRef.current?.handle.blur()}
             />
