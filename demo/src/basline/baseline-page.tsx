@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 import { builders as b } from '@math-blocks/editor';
-import { MathRenderer, FontDataContext } from '@math-blocks/react';
+import { MathView, FontDataContext } from '@math-blocks/react';
 import {
   RadicalDegreeAlgorithm,
   MathStyle,
@@ -43,9 +43,9 @@ const BaselinePage: React.FunctionComponent = () => {
         <p>Hello, world!</p>
         <p>
           Hello,{' '}
-          <MathRenderer
+          <MathView
             fontSize={fontSize}
-            row={simpleRow}
+            math={simpleRow}
             radicalDegreeAlgorithm={RadicalDegreeAlgorithm.OpenType}
             showHitboxes={false}
             mathStyle={MathStyle.Display}
@@ -57,18 +57,18 @@ const BaselinePage: React.FunctionComponent = () => {
           Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do
           eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad
           minim veniam, quis nostrud exercitation{' '}
-          <MathRenderer
+          <MathView
             fontSize={fontSize}
-            row={simpleRow}
+            math={simpleRow}
             radicalDegreeAlgorithm={RadicalDegreeAlgorithm.OpenType}
             showHitboxes={false}
             mathStyle={MathStyle.Display}
             renderMode={RenderMode.Static}
           />{' '}
           ullamco laboris nisi ut aliquip ex{' '}
-          <MathRenderer
+          <MathView
             fontSize={fontSize}
-            row={simpleRow}
+            math={simpleRow}
             radicalDegreeAlgorithm={RadicalDegreeAlgorithm.OpenType}
             showHitboxes={false}
             mathStyle={MathStyle.Display}
@@ -81,9 +81,9 @@ const BaselinePage: React.FunctionComponent = () => {
         </p>
         <p className={styles.customSelection}>
           With the page’s own selection color: Hello,{' '}
-          <MathRenderer
+          <MathView
             fontSize={fontSize}
-            row={simpleRow}
+            math={simpleRow}
             radicalDegreeAlgorithm={RadicalDegreeAlgorithm.OpenType}
             showHitboxes={false}
             mathStyle={MathStyle.Display}

@@ -91,7 +91,7 @@ export type MouseSelectionHandlers = {
 
 /**
  * Turns mouse input over typeset math into selection actions: the mouse
- * handling that MathEditor and MathRenderer share. It doesn't own the
+ * handling that MathEditor and MathView share. It doesn't own the
  * selection. The component applies the actions to its own state, e.g. with
  * the editor's reducer.
  */

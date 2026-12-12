@@ -67,7 +67,7 @@ const setup = (
   const { container } = render(
     <FontDataContext.Provider value={fontData}>
       <MathEditor
-        row={props.row ?? math}
+        math={props.row ?? math}
         readonly={props.readonly ?? false}
         inline={props.inline}
         onChange={onChange}

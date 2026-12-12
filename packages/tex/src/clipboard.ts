@@ -18,7 +18,7 @@ export const selectionToTeX = (
 };
 
 // The delimiters TeX is often set off by in text, such as the `$…$` and
-// `$$…$$` a text selection across a MathRenderer is copied with.
+// `$$…$$` a text selection across a MathView is copied with.
 const DELIMITERS: readonly (readonly [string, string])[] = [
   ['$$', '$$'],
   ['\\[', '\\]'],

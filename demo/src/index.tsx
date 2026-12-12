@@ -5,8 +5,8 @@ import { createHashRouter, Navigate, RouterProvider } from 'react-router-dom';
 import HomePage from './home/home-page';
 import EditorPage from './editor/editor-page';
 import EditorApiPage from './editor-api/editor-api-page';
-import MathFieldsPage from './math-fields/math-fields-page';
-import MathRendererPage from './math-renderer/math-renderer-page';
+import MathInputPage from './math-input/math-input-page';
+import MathViewPage from './math-view/math-view-page';
 import FontsPage from './fonts/fonts-page';
 import ParserPage from './parser/parser-page';
 import SolverPage from './solver/solver-page';
@@ -31,8 +31,8 @@ const NotFound = (): React.ReactElement => {
 const router = createHashRouter([
   { path: '/', Component: HomePage },
   { path: '/editor', Component: EditorPage },
-  { path: '/math-fields', Component: MathFieldsPage },
-  { path: '/math-renderer', Component: MathRendererPage },
+  { path: '/math-input', Component: MathInputPage },
+  { path: '/math-view', Component: MathViewPage },
   { path: '/fonts', Component: FontsPage },
   { path: '/editor-api', Component: EditorApiPage },
   { path: '/parser', Component: ParserPage },

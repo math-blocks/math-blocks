@@ -4,7 +4,7 @@ import cx from 'classnames';
 import * as Editor from '@math-blocks/editor';
 
 import MathEditor from './math-editor';
-import type { EmptyRowPlaceholders } from './scene-renderer';
+import type { EmptyRowPlaceholders } from './scene-view';
 import type { MathEditorHandle } from './editor-handle';
 import styles from './math-input.module.css';
 
@@ -27,9 +27,9 @@ export type MathInputClassNames = {
 };
 
 export type MathInputProps = {
-  // The math the input starts with. Defaults to an empty row. A new `row`
+  // The math the input starts with. Defaults to empty math. A new `math`
   // replaces the math and starts a new undo history, as with MathEditor.
-  readonly row?: Editor.types.CharRow;
+  readonly math?: Editor.types.CharRow;
   // Shown, in the page's font, where the cursor sits while the row is empty.
   // A string is also set as the textbox's `aria-placeholder`. For any other
   // node, pass `aria-placeholder` to give screen readers its text.
@@ -46,7 +46,7 @@ export type MathInputProps = {
   // The math can't be changed or focused, and is drawn muted.
   readonly disabled?: boolean;
   // The math can be selected and copied, but not changed.
-  readonly readOnly?: boolean;
+  readonly readonly?: boolean;
   // Marks the math as wrong, e.g. after a check. Sets `aria-invalid`. Point
   // `aria-describedby` at the text that says what's wrong.
   readonly invalid?: boolean;
@@ -103,13 +103,13 @@ const MathInputWithRef = (
   ref: React.ForwardedRef<MathEditorHandle>,
 ): React.ReactElement => {
   const {
-    row,
+    math,
     placeholder,
     size = 'medium',
     variant = 'outlined',
     inline = false,
     disabled = false,
-    readOnly = false,
+    readonly = false,
     invalid = false,
     unstyled = false,
     fontSize,
@@ -125,8 +125,8 @@ const MathInputWithRef = (
     classNames = {},
   } = props;
 
-  const initial = React.useMemo(() => row ?? Editor.builders.row([]), [row]);
-  // The latest row, to know whether to show the placeholder. A new `row`
+  const initial = React.useMemo(() => math ?? Editor.builders.row([]), [math]);
+  // The latest row, to know whether to show the placeholder. A new `math`
   // replaces it, as it replaces the editor's math.
   const [current, setCurrent] = React.useState(initial);
   const [shown, setShown] = React.useState(initial);
@@ -163,7 +163,7 @@ const MathInputWithRef = (
       data-empty={flag(empty)}
       data-invalid={flag(invalid)}
       data-disabled={flag(disabled)}
-      data-readonly={flag(readOnly)}
+      data-readonly={flag(readonly)}
       onFocus={(e) => {
         setFocused(true);
         onFocus?.(e);
@@ -188,8 +188,8 @@ const MathInputWithRef = (
           // The box is the editor's frame, so this drops the editor's own
           // border and padding, with or without `unstyled`.
           className={styles.editor}
-          row={initial}
-          readonly={readOnly || disabled}
+          math={initial}
+          readonly={readonly || disabled}
           inline={inline}
           emptyRowPlaceholders={emptyRowPlaceholders}
           fontSize={fontSize ?? (inline ? INLINE_FONT_SIZE : FONT_SIZES[size])}

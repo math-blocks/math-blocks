@@ -13,14 +13,14 @@ import '@math-blocks/react/index.css';
 ```
 
 Without it, the editor has no border or focus outline and the keypad isn't laid
-out as a grid. `MathRenderer` doesn't need the stylesheet.
+out as a grid. `MathView` doesn't need the stylesheet.
 
 The class names in the stylesheet are generated and can change between
 releases, so don't target them from your own CSS. To restyle `MathEditor`, pass
 it a `className` or `style` prop. `MathInput` has CSS variables, data
 attributes and named parts for restyling (see below).
 
-## MathRenderer
+## MathView
 
 ### Selecting
 
@@ -75,20 +75,20 @@ it in a color of your own instead.
 
 ### Accessibility
 
-`MathRenderer` draws math as an SVG of glyph outlines, which screen readers
+`MathView` draws math as an SVG of glyph outlines, which screen readers
 can't read. So next to the SVG it renders the same math as Presentation
 MathML, hidden visually but not from assistive technology, and marks the SVG
 `aria-hidden` so the math is read once:
 
 ```tsx
-<MathRenderer row={row} />
+<MathView math={row} />
 // <svg aria-hidden="true" ...>...</svg>
 // <span style="position: absolute; width: 1px; height: 1px; ...">
 //   <math display="block"><mfrac>...</mfrac></math>
 // </span>
 ```
 
-The MathML is built from `row`, the same tree that's drawn, so it works for
+The MathML is built from `math`, the same tree that's drawn, so it works for
 incomplete input such as an empty fraction slot.
 
 Screen readers with MathML support read the math, let users move through its
@@ -102,7 +102,7 @@ Pass `aria-hidden` when the math is decorative, or when the page provides
 its own accessible alternative. The SVG stays hidden and the MathML is left
 out.
 
-The `<math>` element follows the SVG in the DOM, so `MathRenderer` renders two
+The `<math>` element follows the SVG in the DOM, so `MathView` renders two
 elements: the SVG (which a forwarded `ref` points at) and the visually hidden
 `<span>`. The `<span>` is absolutely positioned, so it takes up no space.
 
@@ -139,13 +139,13 @@ puts the cursor where it was clicked. Pass a `ref` to get the editor's
 
 | Prop | Description |
 | --- | --- |
-| `row` | The math it starts with. Defaults to an empty row. |
+| `math` | The math it starts with. Defaults to empty math. |
 | `placeholder` | Text or any React node, shown in the page's font while the row is empty. A string is also the textbox's `aria-placeholder`. |
 | `size` | `'small'`, `'medium'` (the default) or `'large'`: the padding, minimum height, radius and math font size (16, 22 or 30 px). |
 | `variant` | `'outlined'` (the default), `'filled'` or `'underlined'`. |
 | `inline` | A small input that sits on a line of text, e.g. a blank in a sentence. Its math is 18 px and it ignores `size`. |
 | `disabled` | Can't be changed or focused, and is drawn muted. Sets `aria-disabled`. |
-| `readOnly` | Can be selected and copied, not changed. Sets `aria-readonly`. |
+| `readonly` | Can be selected and copied, not changed. Sets `aria-readonly`. |
 | `invalid` | Marks the math as wrong. Sets `aria-invalid`. |
 | `unstyled` | Drops the built-in look and keeps the behaviour (see below). |
 | `fontSize` | The math's font size in pixels, in place of the size's. Only the math changes: the size's padding and minimum height stay as they are, and the box grows to fit the math. To change the spacing too, pick the size closest to the font size you want, or set `--math-input-padding` and `--math-input-min-height`. |
@@ -226,7 +226,7 @@ click to focus, the states, the data attributes and the ARIA attributes. The
 editor's own border and padding stay off either way, since the box is its
 frame.
 
-The Math fields page in the demo restyles an input both ways: once with only
+The Math input page in the demo restyles an input both ways: once with only
 the variables, and once with `unstyled` and the page's own classes.
 
 ## MathEditor
@@ -245,7 +245,7 @@ from there into the math selects, as in `MathInput`. Leave it out otherwise:
 `MathInput` sets it for its own box.
 
 Double-clicking the editor, on the math or on empty space beside it, selects
-all of the math, as it does in a `MathRenderer`. A read-only editor selects
+all of the math, as it does in a `MathView`. A read-only editor selects
 too, so its math can be copied.
 
 TODO:
@@ -279,7 +279,7 @@ read-only editor, whose rows can't be filled in. The editor's top-level row
 never gets a placeholder: `MathInput` shows its `placeholder` text when the
 whole editor is empty.
 
-`MathRenderer` takes the same prop, but defaults to `'none'`, since rendered
+`MathView` takes the same prop, but defaults to `'none'`, since rendered
 math is usually complete. Its placeholders are never drawn as active.
 
 Placeholders are only drawn: they aren't in the MathML that screen readers
@@ -305,7 +305,7 @@ colours above are used.
 ### Copying, cutting and pasting
 
 Copying a selection in the editor (Ctrl+C, or Cmd+C on macOS) puts it on the
-clipboard the way `MathRenderer` does: as TeX in `text/plain` and as MathML in
+clipboard the way `MathView` does: as TeX in `text/plain` and as MathML in
 `text/html`. Cutting (Ctrl+X or Cmd+X) copies the selection and then deletes
 it, as Backspace would, in one undo step. A read-only editor can be copied
 from but not cut from.
@@ -314,7 +314,7 @@ Pasting (Ctrl+V or Cmd+V) reads the clipboard's text as TeX, with `parse`
 from `@math-blocks/tex`, and puts its math at the cursor, or in place of the
 selection, in one undo step. Delimiters around the whole text, such as
 `$…$`, `$$…$$`, `\(…\)` and `\[…\]`, are dropped, so math copied from a
-`MathRenderer`, from another editor or from a document pastes as math. Text
+`MathView`, from another editor or from a document pastes as math. Text
 that isn't TeX the parser understands changes nothing, and a read-only editor
 can't be pasted into.
 
@@ -376,7 +376,7 @@ A read-only editor has no shortcuts.
 
 Undo and redo step through changes to the math. Moving the cursor isn't a
 step, and undo puts the cursor back where it was before the change. Passing a
-new `row` starts a new history.
+new `math` starts a new history.
 
 #### Changing them
 
@@ -387,7 +387,7 @@ defaults.
 
 ```tsx
 <MathEditor
-  row={row}
+  math={row}
   readonly={false}
   shortcuts={{
     redo: ['Mod+Shift+Z'], // only Cmd+Shift+Z or Ctrl+Shift+Z
@@ -431,12 +431,12 @@ but none of its types are part of this package's API.
 
 ## Variable fonts
 
-`MathRenderer` and `MathEditor` draw a variable font at its Regular instance.
+`MathView` and `MathEditor` draw a variable font at its Regular instance.
 To draw it somewhere else, set its axes, by tag, with the `fontVariations`
 prop:
 
 ```tsx
-<MathEditor row={row} readonly={false} fontVariations={{ wght: 600 }} />
+<MathEditor math={row} readonly={false} fontVariations={{ wght: 600 }} />
 ```
 
 Axes the prop leaves out take the font's Regular instance. Static fonts and
@@ -454,7 +454,7 @@ the component or any ancestor, if their `cssFontSettings` prop asks them to:
 ```
 
 ```tsx
-<MathRenderer row={row} cssFontSettings="observe" />
+<MathView math={row} cssFontSettings="observe" />
 ```
 
 Glyphs are drawn as SVG paths, which the browser doesn't apply
@@ -479,7 +479,7 @@ components don't read `font-weight`.
 ## GlyphDefsProvider
 
 Wrap a page with lots of math on it in a `GlyphDefsProvider`. Every
-`MathRenderer` and `MathEditor` inside it then shares one hidden `<svg>` that
+`MathView` and `MathEditor` inside it then shares one hidden `<svg>` that
 holds the outline of each glyph once, instead of each SVG storing its own copy.
 
 ```tsx

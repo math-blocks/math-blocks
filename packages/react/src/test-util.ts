@@ -23,7 +23,7 @@ export const parse = (str: string): types.Node => {
  * Takes SVG markup from renderToStaticMarkup() and replaces each glyph <use>
  * with the <path> it references: the same attributes, with `href` replaced by
  * the definition's `d`. The <defs> block is removed. This is the markup
- * SceneRenderer produced before it deduplicated glyph outlines.
+ * SceneView produced before it deduplicated glyph outlines.
  *
  * `sharedDefs` holds the definitions from a GlyphDefsProvider's hidden <svg>
  * (see readGlyphDefs), which a <use> may reference instead of its own SVG's.

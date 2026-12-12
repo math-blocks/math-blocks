@@ -19,7 +19,7 @@ import { macros, parse as parseTex } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 import { FontDataContext } from '@math-blocks/react-common';
 
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 
 const grouped = new Set(glyphGroups.flatMap((group) => group.codePoints));
 
@@ -102,7 +102,7 @@ describe('glyphGroupsForRow', () => {
       expect(() =>
         ReactDOMServer.renderToStaticMarkup(
           <FontDataContext.Provider value={fontData}>
-            <MathRenderer row={row} mathStyle={mathStyle} />
+            <MathView math={row} mathStyle={mathStyle} />
           </FontDataContext.Provider>,
         ),
       ).not.toThrow();

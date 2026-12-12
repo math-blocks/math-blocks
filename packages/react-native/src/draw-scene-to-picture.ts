@@ -15,7 +15,7 @@ import { UnreachableCaseError } from '@math-blocks/core';
 import * as OpenType from '@math-blocks/opentype';
 import { SceneGraph } from '@math-blocks/typesetter';
 
-// A Skia port of SceneRenderer in @math-blocks/react. It draws the same scene
+// A Skia port of SceneView in @math-blocks/react. It draws the same scene
 // graph, layer by layer, with Skia's canvas calls instead of SVG elements, and
 // records them as a picture, which `drawScene` and the editor draw. The
 // arithmetic is shared with the SVG renderer through the helpers in

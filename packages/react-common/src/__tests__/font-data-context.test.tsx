@@ -12,7 +12,7 @@ describe('useFontData', () => {
   test('returns the font from the nearest provider', () => {
     // Only `font` is checked, so a stand-in will do.
     const fontData = { font: {}, fontFamily: 'Test' } as unknown as FontData;
-    const { result } = renderHook(() => useFontData('MathRenderer'), {
+    const { result } = renderHook(() => useFontData('MathView'), {
       wrapper: ({ children }: { children: React.ReactNode }) => (
         <FontDataContext.Provider value={fontData}>
           {children}

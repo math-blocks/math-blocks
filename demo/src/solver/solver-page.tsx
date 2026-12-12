@@ -387,7 +387,7 @@ const SolverPage: React.FunctionComponent = () => {
                 Problem
               </h3>
               <MathInput
-                row={editorRow}
+                math={editorRow}
                 aria-labelledby="problem-title"
                 onChange={(state) => setInput(state.row)}
                 className={styles.editor}

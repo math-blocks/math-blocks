@@ -84,7 +84,7 @@ const ParserContent: React.FunctionComponent = () => {
           <MathEditor
             fontSize={48}
             readonly={false}
-            row={simpleRow}
+            math={simpleRow}
             onChange={handleChange}
             className={styles.editor}
           />

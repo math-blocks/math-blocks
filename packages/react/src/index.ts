@@ -1,10 +1,10 @@
 import MathKeypad from './math-keypad';
-import MathRenderer from './math-renderer';
+import MathView from './math-view';
 import MathmlRenderer from './mathml-renderer';
 import MathEditor from './math-editor';
 import MathInput from './math-input';
 
-export { MathKeypad, MathRenderer, MathmlRenderer, MathEditor, MathInput };
+export { MathKeypad, MathView, MathmlRenderer, MathEditor, MathInput };
 export type {
   MathInputClassNames,
   MathInputProps,
@@ -12,7 +12,7 @@ export type {
   MathInputVariant,
 } from './math-input';
 export type { CursorRect } from './math-editor';
-export type { EmptyRowPlaceholders } from './scene-renderer';
+export type { EmptyRowPlaceholders } from './scene-view';
 export { FontDataContext } from '@math-blocks/react-common';
 export { GlyphDefsProvider, getStandaloneSvg } from './glyph-defs';
 export { getDefaultShortcuts, getShortcuts } from './shortcuts';

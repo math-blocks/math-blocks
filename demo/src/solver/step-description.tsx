@@ -3,7 +3,7 @@ import * as React from 'react';
 import * as Editor from '@math-blocks/editor';
 import * as Semantic from '@math-blocks/semantic';
 import * as Solver from '@math-blocks/solver';
-import { MathRenderer } from '@math-blocks/react';
+import { MathView } from '@math-blocks/react';
 import { MathStyle } from '@math-blocks/typesetter';
 
 import type { LinkColours, Side } from './solution-lines';
@@ -35,8 +35,8 @@ const InlineMath = ({
   readonly color?: string;
 }): React.ReactElement => (
   <span className={styles.inlineMath}>
-    <MathRenderer
-      row={Editor.print(
+    <MathView
+      math={Editor.print(
         color ? { ...node, style: { ...node.style, color } } : node,
       )}
       fontSize={17}

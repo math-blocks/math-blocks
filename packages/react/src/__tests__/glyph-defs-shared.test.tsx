@@ -23,7 +23,7 @@ import { parse as parseTex } from '@math-blocks/tex';
 import { FontDataContext } from '@math-blocks/react-common';
 
 import MathEditor from '../math-editor';
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 import { GlyphDefsProvider, getStandaloneSvg } from '../glyph-defs';
 import { expandGlyphUses, readGlyphDefs } from '../test-util';
 
@@ -92,10 +92,7 @@ const renderers = (
 ): React.ReactElement => (
   <>
     {expressions.map((row, i) => (
-      <MathRenderer
-        key={i}
-        row={typeof row === 'string' ? parseTex(row) : row}
-      />
+      <MathView key={i} math={typeof row === 'string' ? parseTex(row) : row} />
     ))}
   </>
 );
@@ -130,8 +127,8 @@ describe('GlyphDefsProvider', () => {
       <FontDataContext.Provider value={fontData}>
         <GlyphDefsProvider>
           {renderers(EXPRESSIONS)}
-          <MathEditor row={parseTex('x=1')} readonly={false} />
-          <MathEditor row={parseTex('x=2')} readonly={false} />
+          <MathEditor math={parseTex('x=1')} readonly={false} />
+          <MathEditor math={parseTex('x=2')} readonly={false} />
         </GlyphDefsProvider>
       </FontDataContext.Provider>,
     );
@@ -161,11 +158,11 @@ describe('GlyphDefsProvider', () => {
         <GlyphDefsProvider>
           {EXPRESSIONS.map((tex) => (
             <React.Profiler key={tex} id={tex} onRender={onRender}>
-              <MathRenderer row={parseTex(tex)} />
+              <MathView math={parseTex(tex)} />
             </React.Profiler>
           ))}
-          <MathEditor row={parseTex('x=1')} readonly={false} />
-          <MathEditor row={parseTex('x=2')} readonly={false} />
+          <MathEditor math={parseTex('x=1')} readonly={false} />
+          <MathEditor math={parseTex('x=2')} readonly={false} />
         </GlyphDefsProvider>
       </FontDataContext.Provider>,
     );
@@ -195,10 +192,10 @@ describe('GlyphDefsProvider', () => {
     const { container } = render(
       <GlyphDefsProvider>
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer row={parseTex('x')} />
+          <MathView math={parseTex('x')} />
         </FontDataContext.Provider>
         <FontDataContext.Provider value={lm}>
-          <MathRenderer row={parseTex('x')} />
+          <MathView math={parseTex('x')} />
         </FontDataContext.Provider>
       </GlyphDefsProvider>,
     );
@@ -214,7 +211,7 @@ describe('GlyphDefsProvider', () => {
       expandGlyphUses(
         ReactDOMServer.renderToStaticMarkup(
           <FontDataContext.Provider value={data}>
-            <MathRenderer row={parseTex('x')} />
+            <MathView math={parseTex('x')} />
           </FontDataContext.Provider>,
         ),
       );

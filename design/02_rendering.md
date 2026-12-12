@@ -36,7 +36,7 @@ The typesetter doesn't actually render anything to screen.  The actually
 rendering is done by components in `@math-blocks/react`.  This package contains
 the following components:
 
-- `MathRenderer` - use the typesetter to convert an editor tree to a scene
+- `MathView` - use the typesetter to convert an editor tree to a scene
   graph and then renders it using SVG nodes
 - `MathEditor` - same as `MathRender`, but also adds event listeners that
   integrate with the reducer from `@math-blocks/editor` to implement editing

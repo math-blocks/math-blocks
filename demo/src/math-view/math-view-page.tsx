@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { FontDataContext, MathRenderer } from '@math-blocks/react';
+import { FontDataContext, MathView } from '@math-blocks/react';
 import { builders as b } from '@math-blocks/editor';
 import type { types } from '@math-blocks/editor';
 import { MathStyle } from '@math-blocks/typesetter';
@@ -17,14 +17,14 @@ import {
   styled,
 } from '../shared/sample-math';
 
-import styles from './math-renderer-page.module.css';
+import styles from './math-view-page.module.css';
 
 // Inline math: text style, at the paragraph's size.
 const Inline: React.FunctionComponent<{
   readonly row: types.CharRow;
   readonly fontSize?: number;
 }> = ({ row, fontSize = 19 }) => (
-  <MathRenderer row={row} fontSize={fontSize} mathStyle={MathStyle.Text} />
+  <MathView math={row} fontSize={fontSize} mathStyle={MathStyle.Text} />
 );
 
 // A display equation, centered, with its number at the right.
@@ -33,7 +33,7 @@ const Equation: React.FunctionComponent<{
   readonly number: number;
 }> = ({ row, number }) => (
   <div className={styles.equation}>
-    <MathRenderer row={row} fontSize={28} mathStyle={MathStyle.Display} />
+    <MathView math={row} fontSize={28} mathStyle={MathStyle.Display} />
     <span className={styles.equationNumber}>({number})</span>
   </div>
 );
@@ -120,8 +120,8 @@ const Examples: React.FunctionComponent = () => (
         Works like text
       </h3>
       <div className={styles.copyTarget}>
-        <MathRenderer
-          row={quadraticFormula()}
+        <MathView
+          math={quadraticFormula()}
           fontSize={30}
           mathStyle={MathStyle.Display}
         />
@@ -140,8 +140,8 @@ const Examples: React.FunctionComponent = () => (
       <span className={styles.kicker}>Styled</span>
       <h3 id="steps-title" className={styles.exampleTitle}>
         Solve{' '}
-        <MathRenderer
-          row={b.row(chars('2x+6=10'))}
+        <MathView
+          math={b.row(chars('2x+6=10'))}
           fontSize={19}
           mathStyle={MathStyle.Text}
         />
@@ -151,8 +151,8 @@ const Examples: React.FunctionComponent = () => (
           <li key={step.text}>
             <span className={styles.prose}>{step.text}</span>
             <div className={styles.stepMath}>
-              <MathRenderer
-                row={step.row}
+              <MathView
+                math={step.row}
                 fontSize={26}
                 mathStyle={MathStyle.Display}
               />
@@ -186,8 +186,8 @@ const PennstanderSpecimen: React.FunctionComponent = () => {
     <Specimen caption="Pennstander Math, from its own FontDataContext.">
       {fontData && (
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
-            row={parabolaArea()}
+          <MathView
+            math={parabolaArea()}
             fontSize={24}
             mathStyle={MathStyle.Display}
           />
@@ -210,8 +210,8 @@ const MissingGlyphSpecimen: React.FunctionComponent = () => {
         </>
       }
     >
-      <MathRenderer
-        row={b.row(chars('x∈\u{1F642}'))}
+      <MathView
+        math={b.row(chars('x∈\u{1F642}'))}
         fontSize={26}
         mathStyle={MathStyle.Display}
         onMissingGlyph={(char) =>
@@ -229,7 +229,7 @@ const Reference: React.FunctionComponent = () => (
         Renderer reference
       </h2>
       <p className={styles.lede}>
-        The props that change how <code>MathRenderer</code> draws, side by side.
+        The props that change how <code>MathView</code> draws, side by side.
       </p>
     </div>
 
@@ -243,8 +243,8 @@ const Reference: React.FunctionComponent = () => (
           </>
         }
       >
-        <MathRenderer
-          row={baselSum()}
+        <MathView
+          math={baselSum()}
           fontSize={26}
           mathStyle={MathStyle.Display}
         />
@@ -257,11 +257,7 @@ const Reference: React.FunctionComponent = () => (
           </>
         }
       >
-        <MathRenderer
-          row={baselSum()}
-          fontSize={26}
-          mathStyle={MathStyle.Text}
-        />
+        <MathView math={baselSum()} fontSize={26} mathStyle={MathStyle.Text} />
       </Specimen>
     </div>
 
@@ -269,8 +265,8 @@ const Reference: React.FunctionComponent = () => (
     <div className={styles.grid}>
       {[16, 24, 34].map((size) => (
         <Specimen key={size} caption={<code>fontSize=&#123;{size}&#125;</code>}>
-          <MathRenderer
-            row={parabolaArea()}
+          <MathView
+            math={parabolaArea()}
             fontSize={size}
             mathStyle={MathStyle.Display}
           />
@@ -290,8 +286,8 @@ const Reference: React.FunctionComponent = () => (
           </>
         }
       >
-        <MathRenderer
-          row={eulersIdentity()}
+        <MathView
+          math={eulersIdentity()}
           fontSize={26}
           mathStyle={MathStyle.Display}
         />
@@ -305,8 +301,8 @@ const Reference: React.FunctionComponent = () => (
           </>
         }
       >
-        <MathRenderer
-          row={quadraticFormula()}
+        <MathView
+          math={quadraticFormula()}
           fontSize={22}
           mathStyle={MathStyle.Display}
           showHitboxes
@@ -316,7 +312,7 @@ const Reference: React.FunctionComponent = () => (
   </section>
 );
 
-const MathRendererPage: React.FunctionComponent = () => {
+const MathViewPage: React.FunctionComponent = () => {
   const fontData = useFont('stix-two-math');
   if (!fontData) {
     return null;
@@ -324,12 +320,12 @@ const MathRendererPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <DemoPage title="Math renderer" route="/math-renderer">
+      <DemoPage title="Math view" route="/math-view">
         <main className={styles.main}>
           <div className={styles.intro}>
             <h2 className={styles.heading}>Math for reading, not editing</h2>
             <p className={styles.lede}>
-              <code>MathRenderer</code> draws math with the same fonts and
+              <code>MathView</code> draws math with the same fonts and
               typesetting as the editor, for content people read: running text,
               display equations, cards and worked solutions. It can be selected
               and copied, and screen readers get its MathML.
@@ -343,4 +339,4 @@ const MathRendererPage: React.FunctionComponent = () => {
   );
 };
 
-export default MathRendererPage;
+export default MathViewPage;

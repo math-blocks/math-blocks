@@ -12,7 +12,7 @@ import {
   useIsClient,
   useIsomorphicLayoutEffect,
 } from './glyph-defs';
-import styles from './scene-renderer.module.css';
+import styles from './scene-view.module.css';
 
 const svgPathFromFontPath = (path: OpenType.Path): string => {
   let result = '';
@@ -298,7 +298,7 @@ const drawLine = (node: SceneGraph.Line, key: string): React.ReactElement => (
 
 // A CSS color for a placeholder: the app's custom property `name` if it's set,
 // or else the stylesheet's default, which follows the light or dark color
-// scheme (see scene-renderer.module.css), or else `fallback`, for an SVG
+// scheme (see scene-view.module.css), or else `fallback`, for an SVG
 // shown without the stylesheet, e.g. one saved with getStandaloneSvg.
 const placeholderVar = (name: string, fallback: string): string =>
   `var(--math-placeholder-${name}, var(--_math-placeholder-${name}, ${fallback}))`;
@@ -434,7 +434,7 @@ type Props = {
   readonly style?: React.CSSProperties;
   readonly showHitboxes?: boolean;
   // Hides the whole SVG from assistive technology, for when the page provides
-  // its own accessible alternative, such as MathRenderer's hidden MathML.
+  // its own accessible alternative, such as MathView's hidden MathML.
   readonly accessibilityHidden?: boolean;
   // A color to highlight the whole SVG with, as selected text is highlighted.
   // It covers the padding at either side of the math too, so that the
@@ -451,7 +451,7 @@ type Props = {
   readonly onDoubleClick?: React.MouseEventHandler<SVGSVGElement>;
 };
 
-const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
+const SceneView = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
   const {
     scene,
     style,
@@ -556,6 +556,6 @@ const SceneRenderer = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
   );
 });
 
-SceneRenderer.displayName = 'SceneRenderer';
+SceneView.displayName = 'SceneView';
 
-export default SceneRenderer;
+export default SceneView;

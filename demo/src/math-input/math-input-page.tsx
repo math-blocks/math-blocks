@@ -4,7 +4,7 @@ import {
   FontDataContext,
   MathInput,
   MathKeypad,
-  MathRenderer,
+  MathView,
 } from '@math-blocks/react';
 import type { MathEditorHandle, MathInputProps } from '@math-blocks/react';
 import * as Editor from '@math-blocks/editor';
@@ -24,7 +24,7 @@ import {
   unclosed,
 } from '../shared/sample-math';
 
-import styles from './math-fields-page.module.css';
+import styles from './math-input-page.module.css';
 
 // The math in `row` as TeX without spaces, for comparing answers.
 const tex = (row: Editor.types.CharRow): string =>
@@ -85,14 +85,14 @@ const AnswerField: React.FunctionComponent<AnswerFieldProps> = ({
   validate = false,
   result,
   help,
-  row,
+  math,
   className,
   onChange,
   onFocus,
   onBlur,
   ...props
 }) => {
-  const initial = React.useMemo(() => row ?? Editor.builders.row([]), [row]);
+  const initial = React.useMemo(() => math ?? Editor.builders.row([]), [math]);
   const [current, setCurrent] = React.useState(initial);
   const [focused, setFocused] = React.useState(false);
   const input = React.useRef<MathEditorHandle>(null);
@@ -128,7 +128,7 @@ const AnswerField: React.FunctionComponent<AnswerFieldProps> = ({
       <MathInput
         {...props}
         ref={input}
-        row={initial}
+        math={initial}
         className={[className, result === 'correct' && styles.correct]
           .filter(Boolean)
           .join(' ')}
@@ -192,8 +192,8 @@ const FormExample: React.FunctionComponent = () => {
         </h3>
         <p className={styles.prompt}>
           Find both roots of{' '}
-          <MathRenderer
-            row={Editor.builders.row([
+          <MathView
+            math={Editor.builders.row([
               Editor.builders.char('x'),
               Editor.builders.subsup(undefined, chars('2')),
               ...chars('−5x+6=0'),
@@ -272,8 +272,8 @@ const SentenceExample: React.FunctionComponent = () => (
     {/* A div, not a p: each blank is an editor, which is drawn in divs. */}
     <div className={styles.sentence}>
       The quadratic formula gives the roots of{' '}
-      <MathRenderer
-        row={Editor.builders.row([
+      <MathView
+        math={Editor.builders.row([
           ...chars('ax'),
           Editor.builders.subsup(undefined, chars('2')),
           ...chars('+bx+c=0'),
@@ -283,8 +283,8 @@ const SentenceExample: React.FunctionComponent = () => (
       />{' '}
       as <MathInput inline aria-label="The quadratic formula" placeholder="?" />
       , so for{' '}
-      <MathRenderer
-        row={Editor.builders.row(chars('2x+4=0'))}
+      <MathView
+        math={Editor.builders.row(chars('2x+4=0'))}
         fontSize={18}
         mathStyle={MathStyle.Text}
       />{' '}
@@ -332,7 +332,7 @@ const Reference: React.FunctionComponent = () => (
         />
       </Specimen>
       <Specimen title="Filled">
-        <MathInput aria-label="Filled" row={roots()} className={styles.fill} />
+        <MathInput aria-label="Filled" math={roots()} className={styles.fill} />
       </Specimen>
       <Specimen
         title="Invalid"
@@ -340,7 +340,7 @@ const Reference: React.FunctionComponent = () => (
       >
         <AnswerField
           aria-label="Invalid"
-          row={unclosed()}
+          math={unclosed()}
           validate
           className={styles.fill}
         />
@@ -348,7 +348,7 @@ const Reference: React.FunctionComponent = () => (
       <Specimen title="Disabled">
         <MathInput
           aria-label="Disabled"
-          row={linearEquation()}
+          math={linearEquation()}
           disabled
           className={styles.fill}
         />
@@ -359,15 +359,15 @@ const Reference: React.FunctionComponent = () => (
       >
         <MathInput
           aria-label="Read-only"
-          row={roots()}
-          readOnly
+          math={roots()}
+          readonly
           className={styles.fill}
         />
       </Specimen>
       <Specimen title="Correct">
         <AnswerField
           aria-label="Correct"
-          row={roots()}
+          math={roots()}
           result="correct"
           className={styles.fill}
         />
@@ -377,13 +377,13 @@ const Reference: React.FunctionComponent = () => (
     <h3 className={styles.groupTitle}>Sizes</h3>
     <div className={styles.grid}>
       <Specimen title="Small" caption="16 px math, 36 px tall.">
-        <MathInput aria-label="Small" row={linearEquation()} size="small" />
+        <MathInput aria-label="Small" math={linearEquation()} size="small" />
       </Specimen>
       <Specimen title="Medium" caption="22 px math, 48 px tall.">
-        <MathInput aria-label="Medium" row={linearEquation()} size="medium" />
+        <MathInput aria-label="Medium" math={linearEquation()} size="medium" />
       </Specimen>
       <Specimen title="Large" caption="30 px math, 60 px tall.">
-        <MathInput aria-label="Large" row={linearEquation()} size="large" />
+        <MathInput aria-label="Large" math={linearEquation()} size="large" />
       </Specimen>
     </div>
 
@@ -393,7 +393,7 @@ const Reference: React.FunctionComponent = () => (
         title="Grows taller for tall math"
         caption="A fraction or a root makes the box taller, never clipped."
       >
-        <MathInput aria-label="Tall math" row={quadraticFormula()} />
+        <MathInput aria-label="Tall math" math={quadraticFormula()} />
       </Specimen>
       <Specimen
         title="Fixed width scrolls"
@@ -401,14 +401,14 @@ const Reference: React.FunctionComponent = () => (
       >
         <MathInput
           aria-label="Fixed width"
-          row={longPolynomial()}
+          math={longPolynomial()}
           style={{ width: 300 }}
         />
       </Specimen>
       <Specimen title="Fills its container">
         <MathInput
           aria-label="Fills its container"
-          row={roots()}
+          math={roots()}
           className={styles.fill}
         />
       </Specimen>
@@ -419,7 +419,7 @@ const Reference: React.FunctionComponent = () => (
       <Specimen title="Outlined" caption="The default.">
         <MathInput
           aria-label="Outlined style"
-          row={linearEquation()}
+          math={linearEquation()}
           variant="outlined"
           className={styles.fill}
         />
@@ -427,7 +427,7 @@ const Reference: React.FunctionComponent = () => (
       <Specimen title="Filled" caption="For dense forms.">
         <MathInput
           aria-label="Filled style"
-          row={linearEquation()}
+          math={linearEquation()}
           variant="filled"
           className={styles.fill}
         />
@@ -435,7 +435,7 @@ const Reference: React.FunctionComponent = () => (
       <Specimen title="Underlined" caption="Like a blank on paper.">
         <MathInput
           aria-label="Underlined style"
-          row={linearEquation()}
+          math={linearEquation()}
           variant="underlined"
           className={styles.fill}
         />
@@ -449,7 +449,7 @@ const Reference: React.FunctionComponent = () => (
       >
         <MathInput
           aria-label="Solid empty rows"
-          row={emptyTemplates()}
+          math={emptyTemplates()}
           emptyRowPlaceholders="solid"
           className={styles.fill}
         />
@@ -460,7 +460,7 @@ const Reference: React.FunctionComponent = () => (
       >
         <MathInput
           aria-label="Dashed empty rows"
-          row={emptyTemplates()}
+          math={emptyTemplates()}
           emptyRowPlaceholders="dashed"
           className={styles.fill}
         />
@@ -468,7 +468,7 @@ const Reference: React.FunctionComponent = () => (
       <Specimen title="None" caption="Blank, with room left for the cursor.">
         <MathInput
           aria-label="No empty row placeholders"
-          row={emptyTemplates()}
+          math={emptyTemplates()}
           emptyRowPlaceholders="none"
           className={styles.fill}
         />
@@ -489,7 +489,7 @@ const Reference: React.FunctionComponent = () => (
           />
           <MathInput
             aria-label="Restyled with CSS variables"
-            row={linearEquation()}
+            math={linearEquation()}
             className={styles.fill}
           />
         </div>
@@ -513,7 +513,7 @@ const Reference: React.FunctionComponent = () => (
             unstyled
             invalid
             aria-label="Unstyled with the page’s classes, invalid"
-            row={unclosed()}
+            math={unclosed()}
             className={styles.notebook}
             classNames={{
               math: styles.notebookMath,
@@ -526,7 +526,7 @@ const Reference: React.FunctionComponent = () => (
   </section>
 );
 
-const MathFieldsPage: React.FunctionComponent = () => {
+const MathInputPage: React.FunctionComponent = () => {
   const fontData = useFont(FONTS[0].folder);
   if (!fontData) {
     return null;
@@ -534,7 +534,7 @@ const MathFieldsPage: React.FunctionComponent = () => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <DemoPage title="Math fields" route="/math-fields">
+      <DemoPage title="Math input" route="/math-input">
         <div className={styles.body}>
           <main className={styles.main}>
             <div className={styles.intro}>
@@ -562,4 +562,4 @@ const MathFieldsPage: React.FunctionComponent = () => {
   );
 };
 
-export default MathFieldsPage;
+export default MathInputPage;

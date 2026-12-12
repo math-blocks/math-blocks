@@ -13,8 +13,8 @@ import {
 import { useFontSettings } from './font-settings';
 import type { CssFontSettings } from './font-settings';
 import styles from './editor.module.css';
-import SceneRenderer from './scene-renderer';
-import type { EmptyRowPlaceholders } from './scene-renderer';
+import SceneView from './scene-view';
+import type { EmptyRowPlaceholders } from './scene-view';
 import useEventListener from './use-event-listener';
 import { useEditorShortcuts } from './shortcuts';
 import type { ShortcutsConfig } from './shortcuts';
@@ -51,9 +51,8 @@ export type CursorRect = {
 };
 
 type Props = {
-  // The initial value for the editor
-  // consider renaming to `content` or something like that
-  readonly row: Editor.types.CharRow;
+  // The math the editor starts with. A new `math` starts the editor over.
+  readonly math: Editor.types.CharRow;
   // TODO: add a `selection` prop
   // consider grouping row/content and selection together into
   // an `Editor` type.
@@ -81,7 +80,7 @@ type Props = {
   // or a descender, or filling in an empty row, doesn't change the size of
   // the math.
   // `RenderMode.Static` makes each row only as tall and deep as its contents,
-  // as `MathRenderer` does by default.
+  // as `MathView` does by default.
   readonly renderMode?: Typesetter.RenderMode;
   // How to draw empty rows, such as an empty numerator, subscript or matrix
   // cell, so that the user can see where they are (see EmptyRowPlaceholders).
@@ -164,7 +163,7 @@ const MathEditorWithRef = (
   // the ref. So each change is applied to the latest state, recorded in the
   // undo history and passed to onChange the same way.
   const { state, handle: core } = useEditorState({
-    row: props.row,
+    row: props.math,
     onChange: props.onChange,
   });
   const [active, setActive] = useState<boolean>(false);
@@ -285,7 +284,7 @@ const MathEditorWithRef = (
   } = props;
 
   // Copying puts the selection on the clipboard as TeX and as MathML, the way
-  // MathRenderer does. The browser fires copy and cut on the focused element,
+  // MathView does. The browser fires copy and cut on the focused element,
   // which is the hidden <input> while the editor is active. Returns whether
   // there was anything to copy.
   const copySelection = (
@@ -299,7 +298,7 @@ const MathEditorWithRef = (
     if (!content || !writeToClipboard(e.nativeEvent, content)) {
       return false;
     }
-    // Keep the page's own copy handlers, such as MathRenderer's for a text
+    // Keep the page's own copy handlers, such as MathView's for a text
     // selection elsewhere on the page, from replacing what's copied.
     e.stopPropagation();
     return true;
@@ -320,7 +319,7 @@ const MathEditorWithRef = (
   };
 
   // Pasting reads the clipboard's text as TeX, e.g. math copied from a
-  // MathRenderer or another editor, and puts it at the cursor or in place of
+  // MathView or another editor, and puts it at the cursor or in place of
   // the selection, in one undo step. Text that isn't TeX the parser
   // understands changes nothing.
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>): void => {
@@ -555,7 +554,7 @@ const MathEditorWithRef = (
         );
       }}
       // A double click selects all of the math, as it does in a
-      // MathRenderer, so it can be copied or typed over without dragging
+      // MathView, so it can be copied or typed over without dragging
       // across all of it. Its two mouse downs have already put the cursor
       // where it was clicked. A read-only editor selects too, for copying.
       onDoubleClick={(e) => {
@@ -605,7 +604,7 @@ const MathEditorWithRef = (
         // out of the tab order. A read-only editor isn't, so it keeps it.
         tabIndex={props.readonly ? undefined : -1}
       >
-        <SceneRenderer
+        <SceneView
           scene={scene}
           ref={svgRef}
           showHitboxes={showHitboxes}

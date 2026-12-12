@@ -5,13 +5,13 @@ import { UnreachableCaseError } from '@math-blocks/core';
 import { operators } from '@math-blocks/tex';
 
 // Turns an editor tree into Presentation MathML, for screen readers.
-// MathRenderer renders it, visually hidden, next to the SVG it draws, and
+// MathView renders it, visually hidden, next to the SVG it draws, and
 // hides the SVG from assistive technology. Screen readers that support MathML
 // (VoiceOver, NVDA with MathCAT, JAWS) then read the math, let users move
 // through its parts, and can show it in braille.
 //
 // The MathML is built from the editor tree rather than the semantic tree:
-// that's what MathRenderer draws, and it always works, while parsing to a
+// that's what MathView draws, and it always works, while parsing to a
 // semantic tree fails on incomplete input such as an empty fraction slot.
 
 const { NodeType, AccentType } = Editor;
@@ -530,7 +530,7 @@ const printNode = (node: Node): React.ReactElement => {
 // jsdom or in browsers without MathML Core support (Chrome before 109).
 //
 // It also can't be selected, so that a text selection across the math doesn't
-// copy the MathML's text, e.g. "x2+1" for x² + 1. MathRenderer copies TeX in
+// copy the MathML's text, e.g. "x2+1" for x² + 1. MathView copies TeX in
 // its place (see native-selection.ts); before it hydrates, or without
 // JavaScript, the math is left out of what's copied. This doesn't change what
 // screen readers read.
@@ -567,7 +567,7 @@ export const mathElement = (
 
 /**
  * Presentation MathML for an editor row, hidden visually but not from
- * assistive technology. MathRenderer renders it next to its SVG.
+ * assistive technology. MathView renders it next to its SVG.
  */
 export const HiddenMathml = React.forwardRef<HTMLSpanElement, Props>(
   ({ row, display }, ref) => (

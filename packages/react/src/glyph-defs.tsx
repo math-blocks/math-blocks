@@ -190,7 +190,7 @@ type ProviderProps = {
 };
 
 /**
- * Shares glyph definitions between every MathRenderer and MathEditor inside
+ * Shares glyph definitions between every MathView and MathEditor inside
  * it: the outline of each glyph is stored once, in one hidden <svg>, instead
  * of once in each renderer's SVG. Put it near the root of a page with lots of
  * math on it.

@@ -19,8 +19,8 @@ import { FontDataContext } from '@math-blocks/react-common';
 
 import MathEditor from '../math-editor';
 import MathInput from '../math-input';
-import MathRenderer from '../math-renderer';
-import type { EmptyRowPlaceholders } from '../scene-renderer';
+import MathView from '../math-view';
+import type { EmptyRowPlaceholders } from '../scene-view';
 
 const { row, char, frac } = Editor.builders;
 
@@ -67,7 +67,7 @@ const setupEditor = (
   const { container } = render(
     withFont(
       <MathEditor
-        row={props.row ?? math()}
+        math={props.row ?? math()}
         readonly={props.readonly ?? false}
         emptyRowPlaceholders={props.emptyRowPlaceholders}
       />,
@@ -159,25 +159,25 @@ describe('MathEditor', () => {
 describe('MathInput', () => {
   test('passes emptyRowPlaceholders through to the editor', () => {
     const { container, rerender } = render(
-      withFont(<MathInput row={math()} />),
+      withFont(<MathInput math={math()} />),
     );
     expect(placeholdersIn(container)).toHaveLength(2);
-    rerender(withFont(<MathInput row={math()} emptyRowPlaceholders="none" />));
+    rerender(withFont(<MathInput math={math()} emptyRowPlaceholders="none" />));
     expect(placeholdersIn(container)).toEqual([]);
   });
 });
 
-describe('MathRenderer', () => {
+describe('MathView', () => {
   test("doesn't draw placeholders by default", () => {
-    const { container } = render(withFont(<MathRenderer row={math()} />));
+    const { container } = render(withFont(<MathView math={math()} />));
     expect(placeholdersIn(container)).toEqual([]);
   });
 
   test('draws idle placeholders when asked to', () => {
     const { container } = render(
       withFont(
-        <MathRenderer
-          row={math()}
+        <MathView
+          math={math()}
           emptyRowPlaceholders="dashed"
           showCursor={true}
           selection={Editor.SelectionUtils.makeSelection([2, 0], 0)}
@@ -191,7 +191,7 @@ describe('MathRenderer', () => {
     const mathml = (placeholders: EmptyRowPlaceholders): string => {
       const { container, unmount } = render(
         withFont(
-          <MathRenderer row={math()} emptyRowPlaceholders={placeholders} />,
+          <MathView math={math()} emptyRowPlaceholders={placeholders} />,
         ),
       );
       const html = container.querySelector('math')?.outerHTML ?? '';
@@ -204,7 +204,7 @@ describe('MathRenderer', () => {
 });
 
 describe('default placeholder colors', () => {
-  // The custom properties that hold each color in scene-renderer.module.css.
+  // The custom properties that hold each color in scene-view.module.css.
   const PROPERTIES: Record<keyof SceneGraph.PlaceholderColors, string> = {
     borderColor: '--_math-placeholder-border-color',
     activeBorderColor: '--_math-placeholder-active-border-color',
@@ -216,7 +216,7 @@ describe('default placeholder colors', () => {
   // the order the rules are written.
   const rules = (): Record<string, string>[] => {
     const css = fs.readFileSync(
-      path.join(__dirname, '../scene-renderer.module.css'),
+      path.join(__dirname, '../scene-view.module.css'),
       'utf8',
     );
     return [...css.matchAll(/\{([^{}]*)\}/g)].map(([, body]) =>

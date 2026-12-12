@@ -1,5 +1,5 @@
 // A page with lots of math on it: a worksheet of problems drawn with
-// MathRenderer, and a few MathEditors for answers. Every SVG shares one set of
+// MathView, and a few MathEditors for answers. Every SVG shares one set of
 // glyph definitions through GlyphDefsProvider. With `?shared=0` in the URL,
 // the page renders without the provider, so each SVG has its own <defs>; the
 // e2e tests compare the two. "Show problem 1 as an image" draws the first
@@ -12,7 +12,7 @@ import {
   FontDataContext,
   GlyphDefsProvider,
   MathEditor,
-  MathRenderer,
+  MathView,
   getStandaloneSvg,
 } from '@math-blocks/react';
 import * as Tex from '@math-blocks/tex';
@@ -54,9 +54,9 @@ const Worksheet: React.FunctionComponent = () => {
       <ol style={{ columns: 2 }}>
         {PROBLEMS.map((tex, i) => (
           <li key={tex} style={{ marginBottom: 12 }}>
-            <MathRenderer
+            <MathView
               ref={i === 0 ? firstProblem : undefined}
-              row={Tex.parse(tex)}
+              math={Tex.parse(tex)}
               fontSize={24}
             />
           </li>
@@ -67,7 +67,7 @@ const Worksheet: React.FunctionComponent = () => {
         <div key={i} style={{ marginBottom: 8 }}>
           <MathEditor
             readonly={false}
-            row={Tex.parse(`x=${i + 1}`)}
+            math={Tex.parse(`x=${i + 1}`)}
             fontSize={24}
             style={{ minWidth: 300 }}
           />

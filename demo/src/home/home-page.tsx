@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
 
-import { FontDataContext, MathRenderer } from '@math-blocks/react';
+import { FontDataContext, MathView } from '@math-blocks/react';
 import { builders as b } from '@math-blocks/editor';
 import type { types } from '@math-blocks/editor';
 import { MathStyle } from '@math-blocks/typesetter';
@@ -21,8 +21,8 @@ const PreviewMath: React.FunctionComponent<{
   readonly row: types.CharRow;
   readonly fontSize?: number;
 }> = ({ row, fontSize = 22 }) => (
-  <MathRenderer
-    row={row}
+  <MathView
+    math={row}
     fontSize={fontSize}
     mathStyle={MathStyle.Display}
     aria-hidden
@@ -44,7 +44,7 @@ const PennstanderMath: React.FunctionComponent<{
 // A small picture of each demo page, for its card. They're decorative: the
 // card's title and description say what the page is.
 const PREVIEWS: Record<DemoRoute, () => React.ReactNode> = {
-  '/math-fields': () => (
+  '/math-input': () => (
     <div className={styles.fieldsPreview}>
       <span className={`${styles.fakeField} ${styles.fakeFieldFocused}`}>
         <PreviewMath row={b.row(chars('x=−2,−3'))} fontSize={19} />
@@ -54,7 +54,7 @@ const PREVIEWS: Record<DemoRoute, () => React.ReactNode> = {
       </span>
     </div>
   ),
-  '/math-renderer': () => <PreviewMath row={baselSum()} fontSize={22} />,
+  '/math-view': () => <PreviewMath row={baselSum()} fontSize={22} />,
   '/fonts': () => (
     <div className={styles.fontsPreview}>
       <PreviewMath row={parabolaArea()} fontSize={22} />

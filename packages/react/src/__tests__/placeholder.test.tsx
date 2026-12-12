@@ -24,7 +24,7 @@ import { parse as parseTex } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 import { FontDataContext } from '@math-blocks/react-common';
 
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 import { expandGlyphUses } from '../test-util';
 
 const ASSETS = path.join(__dirname, '../../../../assets');
@@ -49,8 +49,8 @@ const renderSvg = (
   const missing: Missing[] = [];
   const { container, unmount } = render(
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={row}
+      <MathView
+        math={row}
         mathStyle={mathStyle}
         onMissingGlyph={(char, group) => missing.push([char, group])}
       />
@@ -310,7 +310,7 @@ describe('onMissingGlyph', () => {
     readonly onMissingGlyph: (char: string, group: string | undefined) => void;
   }): React.ReactElement => (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer row={parseTex(tex)} onMissingGlyph={onMissingGlyph} />
+      <MathView math={parseTex(tex)} onMissingGlyph={onMissingGlyph} />
     </FontDataContext.Provider>
   );
 
@@ -433,8 +433,8 @@ test('an integral in a limits node with fewer than two size variants uses its ba
 describe('useFontData', () => {
   test('explains that a font is needed when there is no provider', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    expect(() => render(<MathRenderer row={parseTex('x')} />)).toThrow(
-      'MathRenderer needs a font: render it inside a FontDataContext.Provider',
+    expect(() => render(<MathView math={parseTex('x')} />)).toThrow(
+      'MathView needs a font: render it inside a FontDataContext.Provider',
     );
   });
 });

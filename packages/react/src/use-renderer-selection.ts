@@ -199,7 +199,7 @@ type Options = {
 
 export type RendererSelection = {
   // What the user has selected, or undefined when nothing is selected. A
-  // collapsed selection counts as nothing, because MathRenderer doesn't show
+  // collapsed selection counts as nothing, because MathView doesn't show
   // a cursor.
   readonly selection: Editor.Selection | undefined;
   // Starts selecting. Undefined when the math isn't selectable.
@@ -209,7 +209,7 @@ export type RendererSelection = {
 };
 
 /**
- * The selection the user makes by dragging across a MathRenderer's math. It
+ * The selection the user makes by dragging across a MathView's math. It
  * uses the editor's selection model, so it follows the math's structure.
  *
  * Like the page's own text selection, it's cleared by a mouse down anywhere

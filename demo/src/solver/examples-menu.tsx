@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 import * as Tex from '@math-blocks/tex';
-import { MathRenderer } from '@math-blocks/react';
+import { MathView } from '@math-blocks/react';
 
 import type { Example, ExampleGroup } from './examples';
 import styles from './examples-menu.module.css';
@@ -229,7 +229,7 @@ const ExamplesMenuWithRef = (
                       }}
                     >
                       <span className={styles.math} aria-hidden="true">
-                        <MathRenderer row={rows.get(example)!} fontSize={19} />
+                        <MathView math={rows.get(example)!} fontSize={19} />
                       </span>
                       {(example.note || checked) && (
                         <span className={styles.end}>

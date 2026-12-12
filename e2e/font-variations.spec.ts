@@ -1,5 +1,5 @@
 // End-to-end tests of CSS font-variation-settings, which MathEditor and
-// MathRenderer read to choose where to draw a variable font when their
+// MathView read to choose where to draw a variable font when their
 // cssFontSettings prop asks them to. The demo's editor sets it to
 // 'observe', so in a real browser style-observer notices when the CSS
 // changes, and the math is redrawn without anyone calling refresh().

@@ -259,7 +259,7 @@ describe('MathKeypad with MathEditor', () => {
         <div data-testid="first">
           <MathEditor
             ref={first}
-            row={Editor.builders.row([])}
+            math={Editor.builders.row([])}
             readonly={false}
             onChange={(state) => props.onChange('first', state)}
           />
@@ -268,7 +268,7 @@ describe('MathKeypad with MathEditor', () => {
         <div data-testid="second">
           <MathEditor
             ref={second}
-            row={Editor.builders.row([])}
+            math={Editor.builders.row([])}
             readonly={false}
             onChange={(state) => props.onChange('second', state)}
           />
@@ -320,13 +320,13 @@ describe('MathKeypad without an editor', () => {
         <MathKeypad />
         <MathEditor
           ref={first}
-          row={Editor.builders.row([])}
+          math={Editor.builders.row([])}
           readonly={false}
           onChange={(state) => onChange('first', state)}
         />
         <MathEditor
           ref={second}
-          row={Editor.builders.row([])}
+          math={Editor.builders.row([])}
           readonly={options.secondReadonly ?? false}
           onChange={(state) => onChange('second', state)}
         />

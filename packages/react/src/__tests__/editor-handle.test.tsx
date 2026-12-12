@@ -57,7 +57,7 @@ const setup = (
     <FontDataContext.Provider value={fontData}>
       <MathEditor
         ref={ref}
-        row={math}
+        math={math}
         readonly={props.readonly ?? false}
         onChange={onChange}
         onSubmit={props.onSubmit}

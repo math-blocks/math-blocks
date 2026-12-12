@@ -1,4 +1,4 @@
-// SceneRenderer stores each distinct glyph outline once in the SVG's <defs>
+// SceneView stores each distinct glyph outline once in the SVG's <defs>
 // and draws every occurrence with <use>. See
 // https://github.com/math-blocks/math-blocks/issues/758.
 // These tests render to markup strings, not with @testing-library/react.
@@ -15,8 +15,8 @@ import { parse as parseTex } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 import { FontDataContext } from '@math-blocks/react-common';
 
-import MathRenderer from '../math-renderer';
-import SceneRenderer from '../scene-renderer';
+import MathView from '../math-view';
+import SceneView from '../scene-view';
 import { expandGlyphUses } from '../test-util';
 
 const ASSETS = path.join(__dirname, '../../../../assets');
@@ -61,7 +61,7 @@ const countBy = (items: readonly string[]): Record<string, number> => {
 
 describe('glyph definitions', () => {
   test('a repeated glyph gets one definition and several <use> elements', () => {
-    const svg = toMarkup(<MathRenderer row={parseTex('x^2+x^2+x^2')} />);
+    const svg = toMarkup(<MathView math={parseTex('x^2+x^2+x^2')} />);
 
     // 'x', '2' and '+': the superscript '2' shares one definition with
     // itself even though it's drawn three times.
@@ -84,7 +84,7 @@ describe('glyph definitions', () => {
   });
 
   test('the same glyph at different sizes shares a definition', () => {
-    const svg = toMarkup(<MathRenderer row={parseTex('2^2')} />);
+    const svg = toMarkup(<MathView math={parseTex('2^2')} />);
 
     expect(getDefIds(svg)).toHaveLength(1);
     const transforms = [...svg.matchAll(/<use [^>]*transform="([^"]+)"/g)].map(
@@ -97,7 +97,7 @@ describe('glyph definitions', () => {
   });
 
   test('definition IDs are separate from editor node IDs', () => {
-    const svg = toMarkup(<MathRenderer row={parseTex('x+x')} />);
+    const svg = toMarkup(<MathView math={parseTex('x+x')} />);
 
     for (const id of getDefIds(svg)) {
       expect(id).toMatch(/^mb[A-Za-z0-9_-]*-STIX2-\d+$/);
@@ -107,8 +107,8 @@ describe('glyph definitions', () => {
   test('two renderers on the same page use different definition IDs', () => {
     const svg = toMarkup(
       <div>
-        <MathRenderer row={parseTex('x+1')} />
-        <MathRenderer row={parseTex('x+1')} />
+        <MathView math={parseTex('x+1')} />
+        <MathView math={parseTex('x+1')} />
       </div>,
     );
 
@@ -135,7 +135,7 @@ describe('glyph definitions', () => {
       { ...Editor.builders.char('y'), style: { color: 'red' } },
       Editor.builders.char('z', true),
     ]);
-    const svg = toMarkup(<MathRenderer row={row} />);
+    const svg = toMarkup(<MathView math={row} />);
     const uses = svg.match(/<use [^>]*>/g) ?? [];
 
     expect(uses).toHaveLength(3);
@@ -149,7 +149,7 @@ describe('glyph definitions', () => {
   });
 
   test('translations are rounded to a thousandth of a pixel', () => {
-    const svg = toMarkup(<MathRenderer row={parseTex('\\frac{1}{3}+x^2')} />);
+    const svg = toMarkup(<MathView math={parseTex('\\frac{1}{3}+x^2')} />);
     const translations = svg.match(/translate\([^)]*\)/g) ?? [];
 
     expect(translations.length).toBeGreaterThan(0);
@@ -163,7 +163,7 @@ describe('glyph definitions', () => {
   test('placeholders draw their own "?" and get no definition', () => {
     const svg = toMarkup(
       <FontDataContext.Provider value={baseOnly}>
-        <MathRenderer row={parseTex('θ+θ+1')} />
+        <MathView math={parseTex('θ+θ+1')} />
       </FontDataContext.Provider>,
     );
 
@@ -211,7 +211,7 @@ describe('glyph definitions', () => {
         glyph: { ...char.glyph, fontData: data },
       }));
       return toMarkup(
-        <SceneRenderer
+        <SceneView
           scene={{ ...scene, content: { ...scene.content, children: chars } }}
         />,
       );
@@ -307,7 +307,7 @@ describe('glyph definitions', () => {
       },
     };
     const svg = toMarkup(
-      <SceneRenderer
+      <SceneView
         scene={{
           ...scene,
           content: {

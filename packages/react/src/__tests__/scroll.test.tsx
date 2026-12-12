@@ -110,7 +110,7 @@ const setup = (props: Props = {}): Setup => {
   const ui = (props: Props): React.ReactElement => (
     <FontDataContext.Provider value={fontData}>
       <MathEditor
-        row={long}
+        math={long}
         readonly={false}
         fontSize={FONT_SIZE}
         onCursorMove={onCursorMove}
@@ -313,7 +313,7 @@ describe('MathEditor scroll to cursor', () => {
     press('End', { ctrlKey: true });
     expect(scroller.scrollLeft).toBeGreaterThan(0);
 
-    rerender({ row: row(chars('1+2+3+4+5+6+7+8+9+10')) });
+    rerender({ math: row(chars('1+2+3+4+5+6+7+8+9+10')) });
     // A new row puts the cursor at its start.
     expect(scroller.scrollLeft).toBe(0);
     expectCursorInView();

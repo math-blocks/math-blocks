@@ -100,7 +100,7 @@
   font-weight: 600;
 }
 
-/* Math in a note sits on the text's baseline. MathRenderer lowers its SVG by
+/* Math in a note sits on the text's baseline. MathView lowers its SVG by
    the math's depth for that, so the wrapper must stay a plain inline box: a
    flex box would ignore the SVG's vertical-align. */
 .inlineMath {

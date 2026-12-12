@@ -1,5 +1,5 @@
 // Fixtures for the snapshot tests in renderer.test.tsx. Each one renders a
-// MathRenderer with the font data the test loads.
+// MathView with the font data the test loads.
 import * as React from 'react';
 
 import * as Editor from '@math-blocks/editor';
@@ -8,8 +8,8 @@ import type { FontData } from '@math-blocks/opentype';
 import { macros } from '@math-blocks/tex';
 import { FontDataContext } from '@math-blocks/react-common';
 
-import MathRenderer from '../math-renderer';
-import SceneRenderer from '../scene-renderer';
+import MathView from '../math-view';
+import SceneView from '../scene-view';
 
 const { row, char: glyph, frac, limits, root, subsup, macro } = Editor.builders;
 const { applyColorMapToEditorNode } = Editor.transforms;
@@ -33,7 +33,7 @@ export const Equation = ({ fontData }: FixtureProps): React.ReactElement => {
   const fontSize = 60;
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer row={math} style={style} fontSize={fontSize} />
+      <MathView math={math} style={style} fontSize={fontSize} />
     </FontDataContext.Provider>
   );
 };
@@ -56,8 +56,8 @@ export const Cursor = ({ fontData }: FixtureProps): React.ReactElement => {
   const fontSize = 60;
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={math}
+      <MathView
+        math={math}
         selection={selection}
         style={style}
         fontSize={fontSize}
@@ -86,8 +86,8 @@ export const Selection = ({ fontData }: FixtureProps): React.ReactElement => {
   const fontSize = 60;
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={math}
+      <MathView
+        math={math}
         selection={selection}
         style={style}
         fontSize={fontSize}
@@ -113,8 +113,8 @@ export const Pythagoras = ({ fontData }: FixtureProps): React.ReactElement => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={pythagoras}
+      <MathView
+        math={pythagoras}
         style={style}
         fontSize={fontSize}
         showCursor={true}
@@ -150,7 +150,7 @@ export const QuadraticEquation = ({
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer row={math} style={style} fontSize={fontSize} />
+      <MathView math={math} style={style} fontSize={fontSize} />
     </FontDataContext.Provider>
   );
 };
@@ -168,8 +168,8 @@ export const Limit = ({ fontData }: FixtureProps): React.ReactElement => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={math}
+      <MathView
+        math={math}
         style={style}
         fontSize={fontSize}
         renderMode={Typesetter.RenderMode.Dynamic}
@@ -191,8 +191,8 @@ export const InlineLimit = ({ fontData }: FixtureProps): React.ReactElement => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={math}
+      <MathView
+        math={math}
         style={style}
         fontSize={fontSize}
         renderMode={Typesetter.RenderMode.Dynamic}
@@ -215,7 +215,7 @@ export const Summation = ({ fontData }: FixtureProps): React.ReactElement => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer row={math} style={style} fontSize={fontSize} />
+      <MathView math={math} style={style} fontSize={fontSize} />
     </FontDataContext.Provider>
   );
 };
@@ -235,8 +235,8 @@ export const InlineSummation = ({
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={math}
+      <MathView
+        math={math}
         style={style}
         fontSize={fontSize}
         mathStyle={Typesetter.MathStyle.Text}
@@ -260,7 +260,7 @@ export const Integral = ({ fontData }: FixtureProps): React.ReactElement => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer row={math} style={style} fontSize={fontSize} />
+      <MathView math={math} style={style} fontSize={fontSize} />
     </FontDataContext.Provider>
   );
 };
@@ -282,8 +282,8 @@ export const InlineIntegral = ({
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={math}
+      <MathView
+        math={math}
         style={style}
         fontSize={fontSize}
         mathStyle={Typesetter.MathStyle.Text}
@@ -311,7 +311,7 @@ export const ColorizedFraction = ({
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer row={math} style={style} fontSize={fontSize} />
+      <MathView math={math} style={style} fontSize={fontSize} />
     </FontDataContext.Provider>
   );
 };
@@ -333,7 +333,7 @@ export const TallDelimiters = ({
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer row={editNode} style={style} fontSize={fontSize} />
+      <MathView math={editNode} style={style} fontSize={fontSize} />
     </FontDataContext.Provider>
   );
 };
@@ -367,8 +367,8 @@ export const TallDelimitersWithCursor = ({
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={state.row}
+      <MathView
+        math={state.row}
         selection={state.selection}
         style={style}
         fontSize={fontSize}
@@ -405,8 +405,8 @@ export const TallDelimitersWithSelection = ({
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={state.row}
+      <MathView
+        math={state.row}
         selection={state.selection}
         style={style}
         fontSize={fontSize}
@@ -426,8 +426,8 @@ export const RadicalWithDegreeDynamic = ({
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={editNode}
+      <MathView
+        math={editNode}
         style={style}
         fontSize={fontSize}
         renderMode={Typesetter.RenderMode.Dynamic}
@@ -450,8 +450,8 @@ export const RadicalWithLargeDegreeDynamic = ({
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={editNode}
+      <MathView
+        math={editNode}
         style={style}
         fontSize={fontSize}
         renderMode={Typesetter.RenderMode.Dynamic}
@@ -479,8 +479,8 @@ export const NestedRadicals = ({
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={editNode}
+      <MathView
+        math={editNode}
         style={style}
         fontSize={fontSize}
         renderMode={renderMode}
@@ -510,8 +510,8 @@ export const SubscriptSuperscriptStressTest = ({
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={editNode}
+      <MathView
+        math={editNode}
         style={style}
         fontSize={fontSize}
         renderMode={Typesetter.RenderMode.Dynamic}
@@ -540,8 +540,8 @@ export const ScriptsOnTallDelimiters = ({
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={editNode}
+      <MathView
+        math={editNode}
         style={style}
         fontSize={fontSize}
         renderMode={Typesetter.RenderMode.Dynamic}
@@ -577,8 +577,8 @@ export const Cancelling = ({ fontData }: FixtureProps): React.ReactElement => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={editNode}
+      <MathView
+        math={editNode}
         style={style}
         fontSize={fontSize}
         renderMode={Typesetter.RenderMode.Dynamic}
@@ -625,8 +625,8 @@ export const Matrix = ({ fontData }: FixtureProps): React.ReactElement => {
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={matrix}
+      <MathView
+        math={matrix}
         style={style}
         fontSize={fontSize}
         renderMode={Typesetter.RenderMode.Dynamic}
@@ -650,8 +650,8 @@ export const InProgressMacro = ({
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={math}
+      <MathView
+        math={math}
         style={style}
         fontSize={fontSize}
         renderMode={Typesetter.RenderMode.Dynamic}
@@ -684,8 +684,8 @@ export const GlyphAssemblies = ({
 
   return (
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
-        row={editNode}
+      <MathView
+        math={editNode}
         style={style}
         fontSize={40}
         mathStyle={Typesetter.MathStyle.Display}
@@ -716,15 +716,15 @@ const emptyRows = (): Editor.types.CharRow =>
     }),
   ]);
 
-// The empty rows as MathRenderer draws them, with none of them active.
+// The empty rows as MathView draws them, with none of them active.
 const renderEmptyRows = (
   fontData: FontData,
   emptyRowPlaceholders: 'solid' | 'dashed',
   mathStyle = Typesetter.MathStyle.Display,
 ): React.ReactElement => (
   <FontDataContext.Provider value={fontData}>
-    <MathRenderer
-      row={emptyRows()}
+    <MathView
+      math={emptyRows()}
       style={style}
       fontSize={60}
       mathStyle={mathStyle}
@@ -747,7 +747,7 @@ export const InlineSolidEmptyRows = ({
   renderEmptyRows(fontData, 'solid', Typesetter.MathStyle.Text);
 
 // The empty rows as a focused MathEditor draws them, with the cursor in the
-// numerator, which makes its placeholder active. MathRenderer never draws an
+// numerator, which makes its placeholder active. MathView never draws an
 // active placeholder, so this typesets the scene and draws it directly.
 const renderActiveEmptyRows = (
   fontData: FontData,
@@ -771,9 +771,7 @@ const renderActiveEmptyRows = (
     showCursor: true,
     showActivePlaceholder: true,
   });
-  return (
-    <SceneRenderer scene={scene} style={style} placeholders={placeholders} />
-  );
+  return <SceneView scene={scene} style={style} placeholders={placeholders} />;
 };
 
 export const ActiveSolidEmptyRows = ({
