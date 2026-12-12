@@ -26,15 +26,11 @@ import type {
 
 import * as Editor from '@math-blocks/editor';
 import {
-  addMissingGlyph,
+  useEditorScene,
   useEditorState,
   useFontData,
-  useReportMissingGlyphs,
 } from '@math-blocks/react-common';
-import type {
-  MissingGlyphCallback,
-  MissingGlyphs,
-} from '@math-blocks/react-common';
+import type { MissingGlyphCallback } from '@math-blocks/react-common';
 import * as TeX from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
@@ -420,75 +416,24 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     // they depend on changes, and not on every render: a drag renders the
     // editor each time the finger moves, for the loupe, and long math takes
     // a while to lay out and draw on a phone.
-    const {
-      fontVariations,
-      renderMode = Typesetter.RenderMode.Dynamic,
-      radicalDegreeAlgorithm,
-      glyphStrokeWidth,
-      color,
-      showHitboxes,
-      placeholderColors,
-    } = props;
-    const showActivePlaceholder = active && !props.readonly;
-    // The characters the font can't draw are recorded as the math is
-    // typeset, into a map made with the scene, rather than with
-    // useMissingGlyphs, whose callback is new on each render and would
-    // typeset the math again on every render.
-    const reportsMissingGlyphs = props.onMissingGlyph !== undefined;
-    const { scene, missingGlyphs } = React.useMemo(() => {
-      const missing: MissingGlyphs = new Map();
-      const recordMissingGlyph = reportsMissingGlyphs
-        ? (char: string, group: string | undefined): void => {
-            addMissingGlyph(missing, char, group);
-          }
-        : undefined;
-      return {
-        missingGlyphs: missing,
-        scene: Typesetter.typeset(
-          state.row,
-          {
-            fontData,
-            fontVariations,
-            baseFontSize: fontSize,
-            mathStyle: inline
-              ? Typesetter.MathStyle.Text
-              : Typesetter.MathStyle.Display,
-            cramped: false,
-            renderMode,
-            radicalDegreeAlgorithm,
-            glyphStrokeWidth,
-            selection: state.selection,
-            emptyRowPlaceholders: emptyRowPlaceholders !== 'none',
-            operators: TeX.operators,
-            recordMissingGlyph,
-          },
-          {
-            showCursor: cursorVisible,
-            // A read-only editor's rows can't be filled in, so none is shown
-            // as the one to fill in next.
-            showActivePlaceholder,
-            selectionColor,
-          },
-        ),
-      };
-    }, [
-      state.row,
-      state.selection,
+    const { color, showHitboxes, placeholderColors } = props;
+    const { scene, width, height } = useEditorScene(state, {
       fontData,
-      fontVariations,
       fontSize,
       inline,
-      renderMode,
-      radicalDegreeAlgorithm,
-      glyphStrokeWidth,
+      renderMode: props.renderMode,
+      radicalDegreeAlgorithm: props.radicalDegreeAlgorithm,
+      glyphStrokeWidth: props.glyphStrokeWidth,
+      fontVariations: props.fontVariations,
       emptyRowPlaceholders,
-      reportsMissingGlyphs,
-      cursorVisible,
-      showActivePlaceholder,
+      active,
+      readonly: props.readonly,
+      // The cursor blinks by being typeset with and without it.
+      showCursor: cursorVisible,
       selectionColor,
-    ]);
-    useReportMissingGlyphs(missingGlyphs, props.onMissingGlyph);
-    const size = Typesetter.SceneGraph.getSceneSize(scene);
+      onMissingGlyph: props.onMissingGlyph,
+    });
+    const size = { width, height };
     const drawOptions = React.useMemo(
       (): DrawSceneOptions => ({
         color,

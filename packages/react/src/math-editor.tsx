@@ -3,11 +3,10 @@ import cx from 'classnames';
 
 import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
-import { operators } from '@math-blocks/tex';
 import {
+  useEditorScene,
   useEditorState,
   useFontData,
-  useMissingGlyphs,
 } from '@math-blocks/react-common';
 
 import { useFontSettings } from './font-settings';
@@ -169,7 +168,6 @@ const MathEditorWithRef = (
   const [active, setActive] = useState<boolean>(false);
 
   const fontData = useFontData('MathEditor');
-  const recordMissingGlyph = useMissingGlyphs(props.onMissingGlyph);
   const fontSettings = useFontSettings(
     props.fontVariations,
     props.cssFontSettings ?? 'off',
@@ -338,23 +336,6 @@ const MathEditorWithRef = (
     handle.apply({ type: 'InsertRow', row });
   };
 
-  const context: Typesetter.Context = {
-    fontData: fontData,
-    fontVariations: fontSettings.fontVariations,
-    baseFontSize: fontSize,
-    mathStyle: inline
-      ? Typesetter.MathStyle.Text
-      : Typesetter.MathStyle.Display,
-    cramped: false,
-    renderMode: props.renderMode ?? Typesetter.RenderMode.Dynamic,
-    radicalDegreeAlgorithm: props.radicalDegreeAlgorithm,
-    glyphStrokeWidth: props.glyphStrokeWidth,
-    selection: state.selection,
-    emptyRowPlaceholders: emptyRowPlaceholders !== 'none',
-    operators: operators,
-    recordMissingGlyph,
-  };
-
   // A selection is highlighted in the selectionColor prop if it's given, or
   // else the page's ::selection color, read when the selection starts.
   const pageSelectionColor = useSelectionColor(
@@ -363,15 +344,23 @@ const MathEditorWithRef = (
       !Editor.SelectionUtils.isCollapsed(state.selection),
   );
 
-  const options: Typesetter.Options = {
+  const { scene } = useEditorScene(state, {
+    fontData,
+    fontSize,
+    inline,
+    renderMode: props.renderMode,
+    radicalDegreeAlgorithm: props.radicalDegreeAlgorithm,
+    glyphStrokeWidth: props.glyphStrokeWidth,
+    fontVariations: fontSettings.fontVariations,
+    emptyRowPlaceholders,
+    active,
+    readonly: props.readonly,
+    // CSS blinks the cursor, so it's in the scene whenever the editor has
+    // the focus.
     showCursor: active,
-    // A read-only editor's rows can't be filled in, so none is shown as the
-    // one to fill in next.
-    showActivePlaceholder: active && !props.readonly,
     selectionColor: props.selectionColor ?? pageSelectionColor,
-  };
-
-  const scene = Typesetter.typeset(state.row, context, options);
+    onMissingGlyph: props.onMissingGlyph,
+  });
 
   // While the mouse button is down after a mouse down on the math, follow the
   // mouse on the whole page, not only over the editor. A move outside the
