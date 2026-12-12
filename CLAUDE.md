@@ -29,6 +29,8 @@
 - Start each PR's description with the whole chain, marking the PR, e.g. `` **Stack:** `main` ← #1 (`a`) ← **#2 (`b`)** ← #3 (`c`) ``, and say that the PRs merge from the bottom up.
 - Each PR's diff and description cover only its own changes, and it adds changesets only for its own changes.
 - When a lower branch changes (a review fix, or `main` merged in), merge it into each branch above it, in order, and run the checks on each before pushing. Merge instead of rebasing, so updating the stack never needs a force-push.
+- To bring a branch up to date, fetch the branches one at a time and merge each one by name: `git fetch origin <branch>`, then `git merge origin/<branch>`. Never merge `FETCH_HEAD`. After a fetch of several branches it names only one of them, and not always the one you meant.
+- Before pushing a branch that other open PRs are based on, run `pnpm check-stack <branch>`. GitHub marks a PR as merged and closes it as soon as its base branch contains its head commit, and a PR closed that way can't be reopened. The script fails if the push would do that to any PR based on the branch.
 
 ## Solver
 

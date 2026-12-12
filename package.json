@@ -43,6 +43,7 @@
     "build": "tsdown",
     "check-dist-types": "node scripts/check-dist-types/check.mjs",
     "check-readme": "node scripts/check-readme-packages.mjs",
+    "check-stack": "node scripts/check-stack.mjs",
     "codegen": "tsx packages/semantic/src/codegen.ts",
     "build-demo": "vite build",
     "build-demo-ci": "vite build --base=/math-blocks/",
