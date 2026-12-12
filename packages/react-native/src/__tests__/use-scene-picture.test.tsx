@@ -76,13 +76,14 @@ describe('useScenePicture', () => {
   test('keeps the picture for new options objects with the same values', () => {
     const scene = typeset('x^2');
     const { result, rerender } = renderHook(
-      ({ options }) => useScenePicture(scene, options),
+      ({ options }: { options: DrawSceneOptions }) =>
+        useScenePicture(scene, options),
       {
         initialProps: {
           options: {
             color: 'teal',
             placeholderColors: { borderColor: 'gray' },
-          } as DrawSceneOptions,
+          },
         },
       },
     );
