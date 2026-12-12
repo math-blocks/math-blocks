@@ -234,6 +234,40 @@ describe('the loupe', () => {
     expect(style.top).toBeGreaterThan(EDITOR_TOP - 160);
     await drag([['end', {}]]);
   });
+
+  test('follows the cursor to another row, sliding to it', async () => {
+    // Taller than the loupe, which then shows the cursor's row.
+    const handle = await renderEditor({
+      tex: '\\frac{\\frac{a}{b}}{\\frac{c}{d}}',
+    });
+    const select = startGesture(GESTURE_TEST_IDS.drag);
+    await select([
+      ['begin', { ...END, pointerType: PointerType.TOUCH }],
+      ['activate', { ...END, pointerType: PointerType.TOUCH }],
+    ]);
+    expect(loupeShown()).toBe(true);
+    // Dragging down moves the selection's end into the denominator, whose
+    // row is lower down.
+    const loupe = screen.getByTestId(LOUPE_TEST_ID, hidden);
+    const before = StyleSheet.flatten(loupe.props.style) as { top: number };
+    await select([
+      [
+        'update',
+        { x: mathWidth() - 5, y: 1000, pointerType: PointerType.TOUCH },
+      ],
+    ]);
+    await frame();
+    expect(loupeShown()).toBe(true);
+    // The card stays put above the editor while the math slides in it.
+    const after = StyleSheet.flatten(
+      screen.getByTestId(LOUPE_TEST_ID, hidden).props.style,
+    ) as { top: number };
+    expect(after.top).toBe(before.top);
+    expect(
+      handle.current!.getState().selection.focus.path.length,
+    ).toBeGreaterThan(0);
+    await select([['end', { ...END, pointerType: PointerType.TOUCH }]]);
+  });
 });
 
 describe('a drag that starts on the caret', () => {
