@@ -122,8 +122,8 @@ test.describe('the keypad', () => {
 
 test('the font picker loads and draws every font', async ({ page }) => {
   const errors = collectErrors(page);
-  await page.goto('/#renderer');
-  const math = page.getByTestId('renderer-math');
+  await page.goto('/#view');
+  const math = page.getByTestId('view-math');
   await expect(math.locator('canvas')).toBeVisible({ timeout: 30_000 });
 
   // STIX Two Math is the first font and the one the demo starts with. Each

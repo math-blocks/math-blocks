@@ -1,4 +1,4 @@
-// MathRenderer and MathEditor follow the system text size, as React Native's
+// MathView and MathEditor follow the system text size, as React Native's
 // Text does. These run in Jest, whose React Native preset lets a test set the
 // window's fontScale; see jest-font-scale.ts. MathInput's own tests are in
 // math-input.native.test.tsx.
@@ -17,7 +17,7 @@ import * as Tex from '@math-blocks/tex';
 
 import type { FontScalingProps } from '../font-scale';
 import { MathEditor } from '../math-editor';
-import { MathRenderer } from '../math-renderer';
+import { MathView } from '../math-view';
 import { FontProvider } from './font-provider';
 import { loadStix } from './fonts';
 import { setFontScale } from './jest-font-scale';
@@ -36,8 +36,8 @@ const ROW = Tex.parse('\\frac{x}{2}');
 type Props = FontScalingProps & { readonly fontSize: number };
 
 const components = {
-  MathRenderer: {
-    element: (props: Props) => <MathRenderer row={ROW} testID="m" {...props} />,
+  MathView: {
+    element: (props: Props) => <MathView row={ROW} testID="m" {...props} />,
     // The view the math is drawn in, which is the math's size.
     view: 'm',
   },

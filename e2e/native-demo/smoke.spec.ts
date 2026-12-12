@@ -15,10 +15,10 @@ const collectErrors = (page: Page): string[] => {
 
 test('loads CanvasKit and the fonts, and draws math', async ({ page }) => {
   const errors = collectErrors(page);
-  await page.goto('/#renderer');
+  await page.goto('/#view');
 
   // The app shows "Loading font…" until CanvasKit and the font have loaded.
-  const math = page.getByTestId('renderer-math');
+  const math = page.getByTestId('view-math');
   await expect(math.locator('canvas')).toBeVisible({ timeout: 30_000 });
 
   // Different math draws different pixels: if nothing were drawn, both
@@ -26,7 +26,7 @@ test('loads CanvasKit and the fonts, and draws math', async ({ page }) => {
   // the canvas has drawn the new math.
   const first = await math.screenshot();
   await page.getByRole('button', { name: 'Example 2' }).click();
-  await expect(page.getByTestId('renderer-tex')).toHaveValue(/\\sum/);
+  await expect(page.getByTestId('view-tex')).toHaveValue(/\\sum/);
   await expect(async () => {
     expect((await math.screenshot()).equals(first)).toBe(false);
   }).toPass({ timeout: 10_000 });

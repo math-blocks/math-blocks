@@ -7,7 +7,7 @@ react-native-web for development and testing (see [On the web](#on-the-web)).
 
 It exports:
 
-- `MathRenderer`, which draws math;
+- `MathView`, which draws math;
 - `MathEditor`, which edits it, with touch selection, handles and a loupe;
 - `MathInput`, a `MathEditor` in a box that looks like a text field;
 - `MathProvider`, which goes around the app and shows a math keypad in place
@@ -58,13 +58,13 @@ app, `loadMathFont` from `@math-blocks/react-native/expo` loads one:
 ```tsx
 import stixTwoMath from '@math-blocks/fonts/native/stix-two-math';
 import { FontDataContext } from '@math-blocks/react-common';
-import { MathRenderer } from '@math-blocks/react-native';
+import { MathView } from '@math-blocks/react-native';
 import { loadMathFont } from '@math-blocks/react-native/expo';
 
 const fontData = await loadMathFont(stixTwoMath, ['calculus']);
 
 <FontDataContext.Provider value={fontData}>
-  <MathRenderer row={row} />
+  <MathView row={row} />
 </FontDataContext.Provider>;
 ```
 
@@ -81,7 +81,7 @@ module.exports = config;
 
 `loadMathFont` always loads the `base` subset, plus the glyph groups you list (see
 `glyphGroups` in `@math-blocks/opentype`). Characters in groups that aren't
-loaded are drawn as placeholders, and `MathRenderer`'s `onMissingGlyph` names
+loaded are drawn as placeholders, and `MathView`'s `onMissingGlyph` names
 the group to load. It resolves each subset with `expo-asset` and fetches it
 with `expo/fetch`, since React Native's own `fetch` can't always return an
 `ArrayBuffer`.
@@ -112,23 +112,23 @@ The subsets are WOFF files. `@math-blocks/opentype` decompresses them with
 `DecompressionStream` where there is one, and with fflate on Hermes, which has
 none.
 
-## MathRenderer
+## MathView
 
-`MathRenderer` typesets math and draws it in a Skia `Canvas`, in a view the
+`MathView` typesets math and draws it in a Skia `Canvas`, in a view the
 size of the math. It reads the font from `FontDataContext` in
 `@math-blocks/react-common`:
 
 ```tsx
 import { FontDataContext } from '@math-blocks/react-common';
-import { MathRenderer } from '@math-blocks/react-native';
+import { MathView } from '@math-blocks/react-native';
 import { parse } from '@math-blocks/tex';
 
 <FontDataContext.Provider value={fontData}>
-  <MathRenderer row={parse('x^2+1')} fontSize={32} color="#222" />
+  <MathView row={parse('x^2+1')} fontSize={32} color="#222" />
 </FontDataContext.Provider>;
 ```
 
-It takes the props of the web `MathRenderer` that don't need the DOM: `row`,
+It takes the props of the web `MathView` that don't need the DOM: `row`,
 `fontSize`, `mathStyle`, `renderMode`, `radicalDegreeAlgorithm`,
 `glyphStrokeWidth`, `fontVariations`, `emptyRowPlaceholders`, `selection`,
 `showHitboxes` and `onMissingGlyph`. React Native has no CSS for it to read
@@ -142,7 +142,7 @@ math is decorative or the app gives its own description.
 ## MathEditor
 
 `MathEditor` edits math with the same editing model as the web `MathEditor`:
-the same reducer, key mapping and commands. Like `MathRenderer`, it reads the
+the same reducer, key mapping and commands. Like `MathView`, it reads the
 font from `FontDataContext`:
 
 ```tsx
@@ -275,7 +275,7 @@ suffix's view `-suffix`.
 
 ## Text size
 
-`MathRenderer`, `MathEditor` and `MathInput` follow the system text size, as
+`MathView`, `MathEditor` and `MathInput` follow the system text size, as
 React Native's `Text` does: Dynamic Type on iOS, and the font size setting on
 Android. Their `fontSize` is the size at the default text size, and it's
 multiplied by the window's `fontScale`, so that math grows with the text
@@ -408,7 +408,7 @@ changes, and disposed of once it's replaced or the element unmounts.
   has ([#1491](https://github.com/math-blocks/math-blocks/issues/1491)).
 - **A hardware keyboard's arrow keys and shortcuts** on iOS and Android,
   which React Native's `TextInput` doesn't report. Typing works.
-- **Selecting** math drawn by `MathRenderer`, which the web renderer allows
+- **Selecting** math drawn by `MathView`, which the web `MathView` allows
   along with the page's text.
 - **Android's insertion handle**, the teardrop under the cursor after a tap
   ([#1477](https://github.com/math-blocks/math-blocks/issues/1477)).
@@ -426,7 +426,7 @@ packages that don't declare it still find React 18's types at the root.
 
 The web build (react-native-web, with Skia drawing through CanvasKit) is for
 developing and testing: the demo and the e2e tests run on it. It has a limit
-that iOS and Android don't: each Skia `Canvas`, and so each `MathRenderer` and
+that iOS and Android don't: each Skia `Canvas`, and so each `MathView` and
 `MathEditor`, takes a WebGL context of its own, and browsers only keep about
 16 of them on a page. Past that, the canvases fail to draw and show a broken
 image. Keep pages you develop or test on the web to fewer pieces of math than

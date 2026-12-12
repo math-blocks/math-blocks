@@ -136,7 +136,7 @@ export type MathEditorProps = FontScalingProps & {
    * Defaults to the platform's blue.
    */
   readonly selectionHandleColor?: string;
-  /** The placeholders' colors; see `MathRenderer`. */
+  /** The placeholders' colors; see `MathView`. */
   readonly placeholderColors?: Partial<Typesetter.SceneGraph.PlaceholderColors>;
   /** Draws the bounding box of each group and glyph. */
   readonly showHitboxes?: boolean;
@@ -151,7 +151,7 @@ export type MathEditorProps = FontScalingProps & {
    * show something beside the cursor.
    */
   readonly onCursorMove?: (rect: CursorRect) => void;
-  /** See `MathRenderer`. */
+  /** See `MathView`. */
   readonly onMissingGlyph?: MissingGlyphCallback;
   /**
    * Whether focusing the editor shows the soft keyboard. Defaults to true,

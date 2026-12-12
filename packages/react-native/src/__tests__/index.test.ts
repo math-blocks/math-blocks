@@ -12,7 +12,7 @@ test('exports', { timeout: 20_000 }, async () => {
     'MathEditor',
     'MathInput',
     'MathProvider',
-    'MathRenderer',
+    'MathView',
     'MathScrollView',
     'drawScene',
   ]);

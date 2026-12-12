@@ -16,14 +16,14 @@ import {
 import { FONTS, useFont } from './fonts';
 import { EditorPage } from './pages/editor-page';
 import { InputPage } from './pages/input-page';
-import { RendererPage } from './pages/renderer-page';
+import { ViewPage } from './pages/view-page';
 import { Chip, Choice, styles as ui } from './ui';
 
-const PAGES = ['renderer', 'editor', 'input'] as const;
+const PAGES = ['view', 'editor', 'input'] as const;
 type Page = (typeof PAGES)[number];
 
 const PAGE_NAMES: Record<Page, string> = {
-  renderer: 'MathRenderer',
+  view: 'MathView',
   editor: 'MathEditor',
   input: 'MathInput',
 };
@@ -32,10 +32,10 @@ const PAGE_NAMES: Record<Page, string> = {
 // link or a reload opens it.
 const getInitialPage = (): Page => {
   if (Platform.OS !== 'web') {
-    return 'renderer';
+    return 'view';
   }
   const hash = globalThis.location?.hash.slice(1);
-  return PAGES.find((page) => page === hash) ?? 'renderer';
+  return PAGES.find((page) => page === hash) ?? 'view';
 };
 
 const KEYPAD_THEMES = ['light', 'dark'] as const;
@@ -107,7 +107,7 @@ const Demo = (): React.ReactElement => {
         <Text>Loading font…</Text>
       ) : (
         <>
-          {page === 'renderer' && <RendererPage />}
+          {page === 'view' && <ViewPage />}
           {page === 'editor' && <EditorPage />}
           {page === 'input' && <InputPage />}
         </>

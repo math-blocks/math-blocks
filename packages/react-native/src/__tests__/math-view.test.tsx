@@ -14,7 +14,7 @@ import { loadStix, loadStixBaseOnly } from './fonts';
 
 vi.mock('@shopify/react-native-skia', () => import('./skia-mock'));
 
-const { MathRenderer } = await import('../math-renderer');
+const { MathView } = await import('../math-view');
 
 let stix: FontData;
 beforeAll(async () => {
@@ -27,9 +27,9 @@ const renderWithFont = (
 ): ReturnType<typeof render> =>
   render(<FontProvider value={fontData}>{element}</FontProvider>);
 
-describe('MathRenderer', () => {
+describe('MathView', () => {
   test('is an image labelled with the TeX of the math', () => {
-    renderWithFont(<MathRenderer row={Tex.parse('\\frac{1}{2}+x')} />);
+    renderWithFont(<MathView row={Tex.parse('\\frac{1}{2}+x')} />);
     const image = screen.getByRole('img');
     expect(image).toHaveAccessibleName('\\frac{1}{2}+x');
     expect(image).toContainElement(screen.getByTestId('canvas'));
@@ -37,7 +37,7 @@ describe('MathRenderer', () => {
 
   test('aria-hidden hides it from screen readers', () => {
     renderWithFont(
-      <MathRenderer row={Tex.parse('x+1')} aria-hidden={true} testID="math" />,
+      <MathView row={Tex.parse('x+1')} aria-hidden={true} testID="math" />,
     );
     expect(screen.queryByRole('img')).toBeNull();
     const view = screen.getByTestId('math');
@@ -47,7 +47,7 @@ describe('MathRenderer', () => {
 
   test('the view and canvas are the size of the scene', () => {
     const row = Tex.parse('x^2');
-    renderWithFont(<MathRenderer row={row} fontSize={40} testID="math" />);
+    renderWithFont(<MathView row={row} fontSize={40} testID="math" />);
     const scene = Typesetter.typeset(row, {
       fontData: stix,
       baseFontSize: 40,
@@ -68,19 +68,17 @@ describe('MathRenderer', () => {
 
   test('a larger font size makes a larger canvas', () => {
     const row = Tex.parse('x');
-    const { unmount } = renderWithFont(
-      <MathRenderer row={row} fontSize={20} />,
-    );
+    const { unmount } = renderWithFont(<MathView row={row} fontSize={20} />);
     const small = Number(screen.getByTestId('canvas').dataset.width);
     unmount();
-    renderWithFont(<MathRenderer row={row} fontSize={80} />);
+    renderWithFont(<MathView row={row} fontSize={80} />);
     const large = Number(screen.getByTestId('canvas').dataset.width);
     expect(large).toBeGreaterThan(small * 3);
   });
 
   test('keeps its own style', () => {
     renderWithFont(
-      <MathRenderer
+      <MathView
         row={Tex.parse('x')}
         style={{ backgroundColor: 'rgb(255, 0, 0)' }}
         testID="math"
@@ -93,8 +91,8 @@ describe('MathRenderer', () => {
 
   test('throws a clear error without a font', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => render(<MathRenderer row={Tex.parse('x')} />)).toThrow(
-      'MathRenderer needs a font: render it inside a FontDataContext.Provider',
+    expect(() => render(<MathView row={Tex.parse('x')} />)).toThrow(
+      'MathView needs a font: render it inside a FontDataContext.Provider',
     );
   });
 
@@ -103,7 +101,7 @@ describe('MathRenderer', () => {
       const base = await loadStixBaseOnly();
       const onMissingGlyph = vi.fn();
       const { rerender } = renderWithFont(
-        <MathRenderer
+        <MathView
           row={Tex.parse('\\theta+\\theta')}
           onMissingGlyph={onMissingGlyph}
         />,
@@ -115,7 +113,7 @@ describe('MathRenderer', () => {
       // Rendering the same math again doesn't report it again.
       rerender(
         <FontProvider value={base}>
-          <MathRenderer
+          <MathView
             row={Tex.parse('\\theta+\\theta')}
             onMissingGlyph={onMissingGlyph}
           />
@@ -127,7 +125,7 @@ describe('MathRenderer', () => {
     test('isn’t called when every character can be drawn', () => {
       const onMissingGlyph = vi.fn();
       renderWithFont(
-        <MathRenderer row={Tex.parse('x+1')} onMissingGlyph={onMissingGlyph} />,
+        <MathView row={Tex.parse('x+1')} onMissingGlyph={onMissingGlyph} />,
       );
       expect(onMissingGlyph).not.toHaveBeenCalled();
     });
@@ -142,11 +140,11 @@ describe('MathRenderer', () => {
       anchor: { path: [], offset: 0 },
       focus: { path: [], offset: 2 },
     };
-    const { container, rerender } = renderWithFont(<MathRenderer row={row} />);
+    const { container, rerender } = renderWithFont(<MathView row={row} />);
     const without = container.querySelectorAll('sk-rect').length;
     rerender(
       <FontProvider value={stix}>
-        <MathRenderer row={row} selection={selection} />
+        <MathView row={row} selection={selection} />
       </FontProvider>,
     );
     expect(container.querySelectorAll('sk-rect').length).toBeGreaterThan(

@@ -53,7 +53,7 @@ or drawing. File a bug for anything that fails, saying which phone and OS.
 
 - [ ] The app opens and every font in the font picker loads and draws on each
       page.
-- [ ] The Renderer page draws the TeX typed into it, and its size,
+- [ ] The MathView page draws the TeX typed into it, and its size,
       placeholder, hitbox and selection controls change the drawing.
 
 **Typing**
@@ -112,14 +112,14 @@ dark. The app is wrapped in `MathProvider`, so focusing any editor
 brings up the math keypad, and the page is a `MathScrollView`, which
 scrolls the editor above it.
 
-- **MathRenderer** (`src/pages/renderer-page.tsx`): TeX in, math out, with
-  the renderer's size, empty-row placeholders, hitboxes and selection.
+- **MathView** (`src/pages/view-page.tsx`): TeX in, math out, with
+  its size, empty-row placeholders, hitboxes and selection.
 - **MathEditor** (`src/pages/editor-page.tsx`): an editor with its TeX below
   it, and a switch to use the system keyboard in place of the keypad.
 - **MathInput** (`src/pages/input-page.tsx`): a few font sizes, each variant and state, and
   an input in a sentence that checks the answer when you press Enter.
 
-On the web, the page is in the URL's hash: `#renderer`, `#editor` or `#input`.
+On the web, the page is in the URL's hash: `#view`, `#editor` or `#input`.
 
 `src/fonts.ts` loads the fonts with `loadMathFont` from
 `@math-blocks/react-native/expo` and the Metro assets in

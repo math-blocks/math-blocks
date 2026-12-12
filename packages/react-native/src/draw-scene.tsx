@@ -106,7 +106,7 @@ const ScenePicture = ({
  * Returns the Skia element that draws `scene`, with the top-left corner of the
  * drawing at (0, 0). The drawing is `SceneGraph.getSceneSize(scene)` in size.
  *
- * `MathRenderer` draws it in a `Canvas`. It can also be drawn off screen, for
+ * `MathView` draws it in a `Canvas`. It can also be drawn off screen, for
  * example into a picture with Skia's `drawAsPicture`, to draw math as part of
  * something else. The scene is drawn as one picture, recorded with Skia's
  * canvas calls, which is much quicker than an element for each glyph. The
