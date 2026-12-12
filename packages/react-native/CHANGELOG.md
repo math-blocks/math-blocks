@@ -1,5 +1,17 @@
 # @math-blocks/react-native
 
+## 0.1.1
+
+### Patch Changes
+
+- f5ecfba: When there isn't room above the editor for the loupe, it zooms out, down to 1×, to fit all of the math there, and goes beside the finger if it still doesn't fit, instead of cutting off tall math such as a fraction in a short card.
+- 88b3a06: Export `drawSceneOnCanvas`, `drawSceneToPicture` and `useScenePicture`, for drawing typeset math with Skia's canvas calls as part of a picture of your own, such as a diagram with several math labels.
+- 7a13f4c: `MathView` takes an `onLayoutMetrics` callback, which reports the math's width, height and baseline, so that a parent can line it up with the text around it. `useMathScene` returns the baseline too.
+- 31b397e: Add `useMathScene`, which typesets math the way `MathView` does, from the same props, for drawing it in a Skia drawing of your own. `MathView` uses it, and only typesets again when the math or one of its typesetting props changes. `typesetMath` is re-exported from `@math-blocks/react-common`.
+- Updated dependencies
+  - @math-blocks/react-common@0.0.2
+  - @math-blocks/typesetter@0.2.3
+
 ## 0.1.0
 
 ### Minor Changes
