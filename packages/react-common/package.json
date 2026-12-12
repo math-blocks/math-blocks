@@ -1,6 +1,6 @@
 {
     "name": "@math-blocks/react-common",
-    "version": "0.0.0",
+    "version": "0.0.1",
     "description": "React context and hooks shared by @math-blocks/react and @math-blocks/react-native",
     "repository": {
         "type": "git",

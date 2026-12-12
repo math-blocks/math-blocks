@@ -1,6 +1,6 @@
 {
     "name": "@math-blocks/grader",
-    "version": "0.5.0",
+    "version": "0.5.1",
     "description": "Checks whether each step a student writes when solving a math problem is valid",
     "repository": {
         "type": "git",
