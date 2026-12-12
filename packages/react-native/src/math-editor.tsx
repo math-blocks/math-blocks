@@ -394,37 +394,80 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     const cursorVisible =
       useBlink(active, state) || (active && loupeX !== null);
 
-    const context: Typesetter.Context = {
-      fontData,
-      fontVariations: props.fontVariations,
-      baseFontSize: fontSize,
-      mathStyle: inline
-        ? Typesetter.MathStyle.Text
-        : Typesetter.MathStyle.Display,
-      cramped: false,
-      renderMode: props.renderMode ?? Typesetter.RenderMode.Dynamic,
-      radicalDegreeAlgorithm: props.radicalDegreeAlgorithm,
-      glyphStrokeWidth: props.glyphStrokeWidth,
-      selection: state.selection,
-      emptyRowPlaceholders: emptyRowPlaceholders !== 'none',
-      operators: TeX.operators,
-      recordMissingGlyph,
-    };
-    const scene = Typesetter.typeset(state.row, context, {
-      showCursor: cursorVisible,
-      // A read-only editor's rows can't be filled in, so none is shown as the
-      // one to fill in next.
-      showActivePlaceholder: active && !props.readonly,
-      selectionColor,
-    });
+    // The math is typeset, and its drawing made, again only when something
+    // they depend on changes, and not on every render: a drag renders the
+    // editor each time the finger moves, for the loupe, and long math takes
+    // a while to lay out and draw on a phone.
+    const {
+      fontVariations,
+      renderMode = Typesetter.RenderMode.Dynamic,
+      radicalDegreeAlgorithm,
+      glyphStrokeWidth,
+      color,
+      showHitboxes,
+      placeholderColors,
+    } = props;
+    const showActivePlaceholder = active && !props.readonly;
+    const scene = React.useMemo(
+      () =>
+        Typesetter.typeset(
+          state.row,
+          {
+            fontData,
+            fontVariations,
+            baseFontSize: fontSize,
+            mathStyle: inline
+              ? Typesetter.MathStyle.Text
+              : Typesetter.MathStyle.Display,
+            cramped: false,
+            renderMode,
+            radicalDegreeAlgorithm,
+            glyphStrokeWidth,
+            selection: state.selection,
+            emptyRowPlaceholders: emptyRowPlaceholders !== 'none',
+            operators: TeX.operators,
+            recordMissingGlyph,
+          },
+          {
+            showCursor: cursorVisible,
+            // A read-only editor's rows can't be filled in, so none is shown
+            // as the one to fill in next.
+            showActivePlaceholder,
+            selectionColor,
+          },
+        ),
+      [
+        state.row,
+        state.selection,
+        fontData,
+        fontVariations,
+        fontSize,
+        inline,
+        renderMode,
+        radicalDegreeAlgorithm,
+        glyphStrokeWidth,
+        emptyRowPlaceholders,
+        recordMissingGlyph,
+        cursorVisible,
+        showActivePlaceholder,
+        selectionColor,
+      ],
+    );
     const size = Typesetter.SceneGraph.getSceneSize(scene);
-    const drawOptions: DrawSceneOptions = {
-      color: props.color,
-      showHitboxes: props.showHitboxes,
-      placeholders:
-        emptyRowPlaceholders === 'none' ? undefined : emptyRowPlaceholders,
-      placeholderColors: props.placeholderColors,
-    };
+    const drawOptions = React.useMemo(
+      (): DrawSceneOptions => ({
+        color,
+        showHitboxes,
+        placeholders:
+          emptyRowPlaceholders === 'none' ? undefined : emptyRowPlaceholders,
+        placeholderColors,
+      }),
+      [color, showHitboxes, emptyRowPlaceholders, placeholderColors],
+    );
+    const drawing = React.useMemo(
+      () => drawScene(scene, drawOptions),
+      [scene, drawOptions],
+    );
 
     const latestScene = React.useRef(scene);
     latestScene.current = scene;
@@ -640,7 +683,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
               >
                 {/* Skia's web Canvas puts its style straight on a <div>, so it must
               be one plain object. */}
-                <Canvas style={size}>{drawScene(scene, drawOptions)}</Canvas>
+                <Canvas style={size}>{drawing}</Canvas>
               </View>
             </GestureDetector>
           </ScrollView>

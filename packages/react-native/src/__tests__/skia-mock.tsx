@@ -48,6 +48,8 @@ export const Rect = element('sk-rect');
 export const RoundedRect = element('sk-rounded-rect');
 export const DashPathEffect = element('sk-dash');
 export const Paint = element('sk-paint');
+export const Picture = element('sk-picture');
+export const drawAsPicture = (): Promise<object> => Promise.resolve({});
 
 export const vec = (
   x: number,

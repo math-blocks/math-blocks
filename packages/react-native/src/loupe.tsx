@@ -4,9 +4,12 @@ import {
   Group,
   Path,
   PathOp,
+  Picture,
   Shadow,
   Skia,
+  drawAsPicture,
 } from '@shopify/react-native-skia';
+import type { SkPicture } from '@shopify/react-native-skia';
 import { Animated, Easing, StyleSheet } from 'react-native';
 import type { LayoutRectangle } from 'react-native';
 
@@ -86,6 +89,9 @@ export const drawLoupe = (
   // How far the drawing is moved down from where the layout puts it, while
   // it slides to another row.
   slideY = 0,
+  // The scene drawn already, by useScenePicture, which is much quicker to
+  // draw again than the scene.
+  picture: SkPicture | null = null,
 ): React.ReactElement => {
   const origin = { x: layout.bounds.x, y: layout.bounds.y };
   const { card, zoom } = layout;
@@ -109,11 +115,39 @@ export const drawLoupe = (
             { scale: zoom },
           ]}
         >
-          {drawScene(scene, options)}
+          {picture ? <Picture picture={picture} /> : drawScene(scene, options)}
         </Group>
       </Group>
     </Group>
   );
+};
+
+// The scene drawn as a picture, made again when the scene changes. The loupe
+// draws again each time the finger moves, and as it slides, and drawing the
+// whole scene each time is too slow on a phone for long math. Until the
+// picture of a new scene is ready, which takes a moment, the last one is
+// returned, or null for the first.
+const useScenePicture = (
+  scene: Typesetter.SceneGraph.Scene,
+  options: DrawSceneOptions,
+): SkPicture | null => {
+  const [picture, setPicture] = React.useState<SkPicture | null>(null);
+  React.useEffect(() => {
+    let current = true;
+    // Skia's Jest mock of drawAsPicture returns nothing.
+    const drawn = drawAsPicture(drawScene(scene, options)) as
+      | Promise<SkPicture>
+      | undefined;
+    void drawn?.then((next) => {
+      if (current) {
+        setPicture(next);
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [scene, options]);
+  return picture;
 };
 
 // Follows `target`, sliding to a new value over SLIDE_MS rather than jumping
@@ -169,6 +203,7 @@ const LoupeCanvas = ({
   // The drawing slides when it moves to another row, but follows the finger
   // along a row at once.
   const slideY = useSlide(layout.translateY);
+  const picture = useScenePicture(scene, options);
   const { bounds, tip } = layout;
   // It grows from the pointer's tip.
   const pivot = { x: tip.x - bounds.x, y: tip.y - bounds.y };
@@ -197,7 +232,7 @@ const LoupeCanvas = ({
       testID={LOUPE_TEST_ID}
     >
       <Canvas style={{ width: size.width, height: size.height }}>
-        {drawLoupe(scene, layout, options, slideY)}
+        {drawLoupe(scene, layout, options, slideY, picture)}
       </Canvas>
     </Animated.View>
   );
