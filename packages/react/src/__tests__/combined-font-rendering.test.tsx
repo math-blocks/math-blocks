@@ -20,7 +20,7 @@ import { parse as parseTex } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 import { FontDataContext } from '@math-blocks/react-common';
 
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 import { expandGlyphUses } from '../test-util';
 
 // The source fonts, and the subsets that @math-blocks/fonts ships.
@@ -100,7 +100,7 @@ const render = (
   expandGlyphUses(
     ReactDOMServer.renderToStaticMarkup(
       <FontDataContext.Provider value={fontData}>
-        <MathRenderer row={row} mathStyle={mathStyle} />
+        <MathView row={row} mathStyle={mathStyle} />
       </FontDataContext.Provider>,
     ),
   );

@@ -15,7 +15,7 @@ import { parse as parseTex } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 import { FontDataContext } from '@math-blocks/react-common';
 
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 import SceneRenderer from '../scene-renderer';
 import { expandGlyphUses } from '../test-util';
 
@@ -61,7 +61,7 @@ const countBy = (items: readonly string[]): Record<string, number> => {
 
 describe('glyph definitions', () => {
   test('a repeated glyph gets one definition and several <use> elements', () => {
-    const svg = toMarkup(<MathRenderer row={parseTex('x^2+x^2+x^2')} />);
+    const svg = toMarkup(<MathView row={parseTex('x^2+x^2+x^2')} />);
 
     // 'x', '2' and '+': the superscript '2' shares one definition with
     // itself even though it's drawn three times.
@@ -84,7 +84,7 @@ describe('glyph definitions', () => {
   });
 
   test('the same glyph at different sizes shares a definition', () => {
-    const svg = toMarkup(<MathRenderer row={parseTex('2^2')} />);
+    const svg = toMarkup(<MathView row={parseTex('2^2')} />);
 
     expect(getDefIds(svg)).toHaveLength(1);
     const transforms = [...svg.matchAll(/<use [^>]*transform="([^"]+)"/g)].map(
@@ -97,7 +97,7 @@ describe('glyph definitions', () => {
   });
 
   test('definition IDs are separate from editor node IDs', () => {
-    const svg = toMarkup(<MathRenderer row={parseTex('x+x')} />);
+    const svg = toMarkup(<MathView row={parseTex('x+x')} />);
 
     for (const id of getDefIds(svg)) {
       expect(id).toMatch(/^mb[A-Za-z0-9_-]*-STIX2-\d+$/);
@@ -107,8 +107,8 @@ describe('glyph definitions', () => {
   test('two renderers on the same page use different definition IDs', () => {
     const svg = toMarkup(
       <div>
-        <MathRenderer row={parseTex('x+1')} />
-        <MathRenderer row={parseTex('x+1')} />
+        <MathView row={parseTex('x+1')} />
+        <MathView row={parseTex('x+1')} />
       </div>,
     );
 
@@ -135,7 +135,7 @@ describe('glyph definitions', () => {
       { ...Editor.builders.char('y'), style: { color: 'red' } },
       Editor.builders.char('z', true),
     ]);
-    const svg = toMarkup(<MathRenderer row={row} />);
+    const svg = toMarkup(<MathView row={row} />);
     const uses = svg.match(/<use [^>]*>/g) ?? [];
 
     expect(uses).toHaveLength(3);
@@ -149,7 +149,7 @@ describe('glyph definitions', () => {
   });
 
   test('translations are rounded to a thousandth of a pixel', () => {
-    const svg = toMarkup(<MathRenderer row={parseTex('\\frac{1}{3}+x^2')} />);
+    const svg = toMarkup(<MathView row={parseTex('\\frac{1}{3}+x^2')} />);
     const translations = svg.match(/translate\([^)]*\)/g) ?? [];
 
     expect(translations.length).toBeGreaterThan(0);
@@ -163,7 +163,7 @@ describe('glyph definitions', () => {
   test('placeholders draw their own "?" and get no definition', () => {
     const svg = toMarkup(
       <FontDataContext.Provider value={baseOnly}>
-        <MathRenderer row={parseTex('θ+θ+1')} />
+        <MathView row={parseTex('θ+θ+1')} />
       </FontDataContext.Provider>,
     );
 

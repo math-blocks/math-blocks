@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-// The page's own text selection across text and MathRenderer's math: the
+// The page's own text selection across text and MathView's math: the
 // math it covers is highlighted, and copying puts each expression's TeX in
 // place of the math, in order.
 import fs from 'fs';
@@ -20,7 +20,7 @@ import { parse as parseTex } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 import { FontDataContext } from '@math-blocks/react-common';
 
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 import { selectionColor, toText } from '../native-selection';
 
 let fontData: FontData;
@@ -37,7 +37,7 @@ afterEach(() => {
 
 const MATH_NS = 'xmlns="http://www.w3.org/1998/Math/MathML"';
 
-type MathProps = Partial<React.ComponentProps<typeof MathRenderer>>;
+type MathProps = Partial<React.ComponentProps<typeof MathView>>;
 
 const quadratic = parseTex('x^2+1=0');
 
@@ -50,13 +50,13 @@ const renderPage = (
     <FontDataContext.Provider value={fontData}>
       <p>
         Solve{' '}
-        <MathRenderer
+        <MathView
           row={quadratic}
           mathStyle={Typesetter.MathStyle.Text}
           {...first}
         />{' '}
         for x, then{' '}
-        <MathRenderer
+        <MathView
           row={parseTex('y-1')}
           mathStyle={Typesetter.MathStyle.Text}
           {...second}
@@ -319,7 +319,7 @@ describe('the highlight’s color', () => {
     render(
       <FontDataContext.Provider value={fontData}>
         <p>
-          <MathRenderer
+          <MathView
             row={quadratic}
             selection={Editor.SelectionUtils.selectAll(quadratic)}
             {...props}
@@ -478,7 +478,7 @@ describe('copying', () => {
     const page = (row: Editor.types.CharRow): React.ReactElement => (
       <FontDataContext.Provider value={fontData}>
         <p>
-          Solve <MathRenderer row={row} /> now.
+          Solve <MathView row={row} /> now.
         </p>
       </FontDataContext.Provider>
     );
@@ -494,7 +494,7 @@ describe('copying', () => {
     const { container, unmount } = render(
       <FontDataContext.Provider value={fontData}>
         <p>
-          Solve <MathRenderer row={parseTex('x')} /> now.
+          Solve <MathView row={parseTex('x')} /> now.
         </p>
       </FontDataContext.Provider>,
     );
@@ -525,7 +525,7 @@ describe('before hydration', () => {
   test('the hidden MathML can’t be selected, so it isn’t copied as text', () => {
     const markup = ReactDOMServer.renderToStaticMarkup(
       <FontDataContext.Provider value={fontData}>
-        <MathRenderer row={parseTex('x^2')} />
+        <MathView row={parseTex('x^2')} />
       </FontDataContext.Provider>,
     );
 

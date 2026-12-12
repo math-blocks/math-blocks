@@ -15,7 +15,7 @@ const DEFAULT_GUTTER_WIDTH = 50;
 // spec leaves it to the layout engine, so these and LINE_SKIP come from TeX.
 // See https://learn.microsoft.com/en-us/typography/opentype/spec/math.
 // They don't depend on the render mode, so a table has the same rows in
-// `MathRenderer` as in `MathEditor`.
+// `MathView` as in `MathEditor`.
 const STRUT_HEIGHT = 0.85;
 const STRUT_DEPTH = 0.35;
 

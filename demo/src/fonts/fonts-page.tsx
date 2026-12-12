@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { FontDataContext, MathRenderer } from '@math-blocks/react';
+import { FontDataContext, MathView } from '@math-blocks/react';
 import { builders as b } from '@math-blocks/editor';
 import type { types } from '@math-blocks/editor';
 import { glyphGroups } from '@math-blocks/opentype';
@@ -89,7 +89,7 @@ const limit = (): types.CharRow =>
 
 const Text: React.FunctionComponent<{ readonly row: types.CharRow }> = ({
   row,
-}) => <MathRenderer row={row} fontSize={17} mathStyle={MathStyle.Text} />;
+}) => <MathView row={row} fontSize={17} mathStyle={MathStyle.Text} />;
 
 const Gallery: React.FunctionComponent = () => {
   const [specimen, setSpecimen] = React.useState<Specimen>('formula');
@@ -128,14 +128,14 @@ const Gallery: React.FunctionComponent = () => {
                   </div>
                   <div className={styles.specimen}>
                     {specimen === 'formula' && (
-                      <MathRenderer
+                      <MathView
                         row={quadraticFormula()}
                         fontSize={26}
                         mathStyle={MathStyle.Display}
                       />
                     )}
                     {specimen === 'glyphs' && (
-                      <MathRenderer
+                      <MathView
                         row={GLYPHS}
                         fontSize={20}
                         mathStyle={MathStyle.Display}
@@ -174,7 +174,7 @@ const Gallery: React.FunctionComponent = () => {
                 <span>{font.name.replace(' Math', '')}</span>
                 <WithFont folder={font.folder}>
                   {() => (
-                    <MathRenderer
+                    <MathView
                       row={eulersIdentity()}
                       fontSize={18}
                       mathStyle={MathStyle.Text}
@@ -255,7 +255,7 @@ const Display = (props: {
   readonly row: types.CharRow;
   readonly fontSize?: number;
 }): React.ReactElement => (
-  <MathRenderer
+  <MathView
     row={props.row}
     fontSize={props.fontSize ?? 30}
     mathStyle={MathStyle.Display}
@@ -288,7 +288,7 @@ const VariableFont: React.FunctionComponent = () => {
           <div className={styles.examples}>
             {WEIGHTS.map((weight) => (
               <Example key={weight.label} caption={weight.label}>
-                <MathRenderer
+                <MathView
                   row={fraction}
                   fontSize={28}
                   mathStyle={MathStyle.Display}
@@ -310,7 +310,7 @@ const VariableFont: React.FunctionComponent = () => {
             onChange={setSlant}
           />
           <div className={styles.centered}>
-            <MathRenderer
+            <MathView
               row={quadratic}
               fontSize={34}
               mathStyle={MathStyle.Display}
@@ -336,7 +336,7 @@ const MissingGlyph: React.FunctionComponent = () => {
         </>
       }
     >
-      <MathRenderer
+      <MathView
         row={b.row(chars('x∈\u{1F642}'))}
         fontSize={30}
         mathStyle={MathStyle.Display}
@@ -366,7 +366,7 @@ const Features: React.FunctionComponent = () => (
             <Example caption="Text, inside a sentence">
               <p className={styles.prose}>
                 The Basel sum{' '}
-                <MathRenderer
+                <MathView
                   row={baselSum()}
                   fontSize={18}
                   mathStyle={MathStyle.Text}
@@ -447,7 +447,7 @@ const Features: React.FunctionComponent = () => (
                 <div className={styles.line}>
                   {['a', 'b', 'g'].map((letter) => (
                     <span key={letter} className={styles.bounds}>
-                      <MathRenderer
+                      <MathView
                         row={b.row(chars(letter))}
                         fontSize={56}
                         renderMode={mode}
@@ -486,7 +486,7 @@ const Features: React.FunctionComponent = () => (
                       key={stroke}
                       caption={stroke === 0 ? 'No stroke' : `${stroke} em`}
                     >
-                      <MathRenderer
+                      <MathView
                         row={b.row([b.frac(chars('∂u'), chars('∂x'))])}
                         fontSize={34}
                         mathStyle={MathStyle.Display}
@@ -510,7 +510,7 @@ const Features: React.FunctionComponent = () => (
                 },
               ].map(({ algorithm, label }) => (
                 <Example key={label} caption={label}>
-                  <MathRenderer
+                  <MathView
                     row={b.row([b.root(chars('3'), chars('x'))])}
                     fontSize={34}
                     mathStyle={MathStyle.Display}

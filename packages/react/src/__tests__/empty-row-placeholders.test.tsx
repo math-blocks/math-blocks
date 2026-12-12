@@ -19,7 +19,7 @@ import { FontDataContext } from '@math-blocks/react-common';
 
 import MathEditor from '../math-editor';
 import MathInput from '../math-input';
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 import type { EmptyRowPlaceholders } from '../scene-renderer';
 
 const { row, char, frac } = Editor.builders;
@@ -167,16 +167,16 @@ describe('MathInput', () => {
   });
 });
 
-describe('MathRenderer', () => {
+describe('MathView', () => {
   test("doesn't draw placeholders by default", () => {
-    const { container } = render(withFont(<MathRenderer row={math()} />));
+    const { container } = render(withFont(<MathView row={math()} />));
     expect(placeholdersIn(container)).toEqual([]);
   });
 
   test('draws idle placeholders when asked to', () => {
     const { container } = render(
       withFont(
-        <MathRenderer
+        <MathView
           row={math()}
           emptyRowPlaceholders="dashed"
           showCursor={true}
@@ -190,9 +190,7 @@ describe('MathRenderer', () => {
   test("placeholders add nothing to the hidden MathML that's read aloud", () => {
     const mathml = (placeholders: EmptyRowPlaceholders): string => {
       const { container, unmount } = render(
-        withFont(
-          <MathRenderer row={math()} emptyRowPlaceholders={placeholders} />,
-        ),
+        withFont(<MathView row={math()} emptyRowPlaceholders={placeholders} />),
       );
       const html = container.querySelector('math')?.outerHTML ?? '';
       unmount();

@@ -1,10 +1,10 @@
 import MathKeypad from './math-keypad';
-import MathRenderer from './math-renderer';
+import MathView from './math-view';
 import MathmlRenderer from './mathml-renderer';
 import MathEditor from './math-editor';
 import MathInput from './math-input';
 
-export { MathKeypad, MathRenderer, MathmlRenderer, MathEditor, MathInput };
+export { MathKeypad, MathView, MathmlRenderer, MathEditor, MathInput };
 export type {
   MathInputClassNames,
   MathInputProps,

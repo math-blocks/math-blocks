@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-// A drag that starts in MathRenderer's math and leaves it for the text around
+// A drag that starts in MathView's math and leaves it for the text around
 // it becomes a text selection that takes in all of the math. jsdom has no
 // layout, so the browser's caret lookup (caretPositionFromPoint, or the older
 // caretRangeFromPoint) is stubbed to return a position in the page's text.
@@ -18,7 +18,7 @@ import { getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
 import { FontDataContext } from '@math-blocks/react-common';
 
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 
 const { row, char } = Editor.builders;
 
@@ -66,7 +66,7 @@ const renderPage = (): HTMLElement =>
   render(
     <FontDataContext.Provider value={fontData}>
       <p>
-        <span>Solve</span> <MathRenderer row={math} /> <span>for x.</span>
+        <span>Solve</span> <MathView row={math} /> <span>for x.</span>
       </p>
     </FontDataContext.Provider>,
   ).container;

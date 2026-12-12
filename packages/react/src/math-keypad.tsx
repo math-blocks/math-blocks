@@ -8,7 +8,7 @@ import styles from './keypad.module.css';
 
 import type { MathEditorHandle } from './editor-handle';
 import { getFocusedEditor } from './focused-editor';
-import MathRenderer from './math-renderer';
+import MathView from './math-view';
 import * as Icons from './keypad-icons';
 
 type Key = {
@@ -49,7 +49,7 @@ const MathLabel = ({ text }: { readonly text: string }): React.ReactElement => {
     return <span className={styles.glyph}>{text}</span>;
   }
   return (
-    <MathRenderer
+    <MathView
       row={row}
       fontSize={26}
       mathStyle={Typesetter.MathStyle.Text}

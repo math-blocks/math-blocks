@@ -20,7 +20,7 @@ import { parse as parseTex } from '@math-blocks/tex';
 import { FontDataContext } from '@math-blocks/react-common';
 
 import MathEditor from '../math-editor';
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 import { expandGlyphUses } from '../test-util';
 
 let fontData: FontData;
@@ -76,7 +76,7 @@ test('typing in one of several editors changes only its own SVG', () => {
     <FontDataContext.Provider value={fontData}>
       <MathEditor row={parseTex('x+y')} readonly={false} />
       <MathEditor row={parseTex('2a')} readonly={false} />
-      <MathRenderer row={parseTex('x+1')} />
+      <MathView row={parseTex('x+1')} />
     </FontDataContext.Provider>,
   );
   const [editor1, editor2, renderer] = Array.from(

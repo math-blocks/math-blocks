@@ -17,7 +17,7 @@ import { parse as parseTex, print } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 import { FontDataContext } from '@math-blocks/react-common';
 
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 import {
   getSelectedRow,
   rowFromClipboard,
@@ -257,7 +257,7 @@ test('writeToClipboard does nothing without a clipboard', () => {
   expect(event.defaultPrevented).toBe(false);
 });
 
-describe('copying from a MathRenderer', () => {
+describe('copying from a MathView', () => {
   let fontData: FontData;
 
   beforeAll(async () => {
@@ -299,7 +299,7 @@ describe('copying from a MathRenderer', () => {
     render(
       <FontDataContext.Provider value={fontData}>
         <p>
-          Solve <MathRenderer row={linear} {...props} /> for x.
+          Solve <MathView row={linear} {...props} /> for x.
         </p>
       </FontDataContext.Provider>,
     ).container;

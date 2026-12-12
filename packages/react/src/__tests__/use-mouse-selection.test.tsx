@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-// The mouse handling MathEditor and MathRenderer share: dragging over the math
+// The mouse handling MathEditor and MathView share: dragging over the math
 // dispatches UpdateSelection actions, and letting go dispatches StopSelecting.
 import fs from 'fs';
 import path from 'path';
@@ -20,7 +20,7 @@ import { macros } from '@math-blocks/tex';
 import { FontDataContext } from '@math-blocks/react-common';
 
 import MathEditor from '../math-editor';
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 import { useMouseSelection } from '../use-mouse-selection';
 import type {
   MouseSelectionHandlers,
@@ -180,7 +180,7 @@ describe('useMouseSelection', () => {
 const getSelectionLayer = (svg: Element): string =>
   svg.querySelector('svg > g')?.firstElementChild?.outerHTML ?? '';
 
-test("dragging in MathEditor highlights the selection as MathRenderer's selection prop draws it", () => {
+test("dragging in MathEditor highlights the selection as MathView's selection prop draws it", () => {
   const math = getMath();
   const { container } = render(
     <FontDataContext.Provider value={fontData}>
@@ -196,7 +196,7 @@ test("dragging in MathEditor highlights the selection as MathRenderer's selectio
 
   const expected = render(
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
+      <MathView
         row={math}
         renderMode={Typesetter.RenderMode.Dynamic}
         // As in MathEditor, by default: in dynamic mode, rows are as tall as

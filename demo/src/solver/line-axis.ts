@@ -3,7 +3,7 @@ import * as Typesetter from '@math-blocks/typesetter';
 import { macros } from '@math-blocks/tex';
 import type { FontData } from '@math-blocks/opentype';
 
-// The operators MathRenderer typesets with.
+// The operators MathView typesets with.
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
 
 /**
@@ -66,10 +66,10 @@ const findNode = (
 };
 
 /**
- * Typesets `row` as MathRenderer does at `fontSize`, and measures it on each
+ * Typesets `row` as MathView does at `fontSize`, and measures it on each
  * side of the middle of its child `anchor`.
  *
- * It matches a MathRenderer that's given no `fontVariations` and reads no
+ * It matches a MathView that's given no `fontVariations` and reads no
  * font settings from CSS, as in the All steps view. Variations could change
  * the glyphs' advances.
  */

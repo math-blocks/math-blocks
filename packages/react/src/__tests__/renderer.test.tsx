@@ -19,7 +19,7 @@ import * as Tex from '@math-blocks/tex';
 import { macros } from '@math-blocks/tex';
 import { FontDataContext } from '@math-blocks/react-common';
 
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 import * as fixtures from './renderer-fixtures';
 import * as TestUtil from '../test-util';
 
@@ -166,7 +166,7 @@ expect.extend({
     const currentTestName = state.currentTestName as string;
 
     // TODO: format the output
-    // MathRenderer renders hidden MathML for screen readers after its SVG.
+    // MathView renders hidden MathML for screen readers after its SVG.
     // The snapshots are SVG images, so they only hold the SVG; the MathML is
     // checked in editor-mathml.test.tsx and accessibility.test.tsx.
     const output = ReactDOMServer.renderToStaticMarkup(element).replace(
@@ -368,7 +368,7 @@ describe('renderer', () => {
 
       const markup = ReactDOMServer.renderToStaticMarkup(
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
+          <MathView
             row={row}
             fontSize={60}
             mathStyle={Typesetter.MathStyle.Display}
@@ -443,7 +443,7 @@ describe('renderer', () => {
       test('1 cursor at the end (dynamic)', () => {
         expect(
           <FontDataContext.Provider value={fontData}>
-            <MathRenderer
+            <MathView
               fontSize={fontSize}
               row={state.row}
               selection={state.selection}
@@ -462,7 +462,7 @@ describe('renderer', () => {
 
         expect(
           <FontDataContext.Provider value={fontData}>
-            <MathRenderer
+            <MathView
               fontSize={fontSize}
               row={state.row}
               selection={state.selection}
@@ -483,7 +483,7 @@ describe('renderer', () => {
 
         expect(
           <FontDataContext.Provider value={fontData}>
-            <MathRenderer
+            <MathView
               fontSize={fontSize}
               row={state.row}
               selection={state.selection}
@@ -506,7 +506,7 @@ describe('renderer', () => {
 
         expect(
           <FontDataContext.Provider value={fontData}>
-            <MathRenderer
+            <MathView
               fontSize={fontSize}
               row={state.row}
               selection={state.selection}
@@ -585,7 +585,7 @@ describe('renderer', () => {
 
         expect(
           <FontDataContext.Provider value={fontData}>
-            <MathRenderer
+            <MathView
               fontSize={fontSize}
               row={state.row}
               selection={state.selection}
@@ -605,7 +605,7 @@ describe('renderer', () => {
 
         expect(
           <FontDataContext.Provider value={fontData}>
-            <MathRenderer
+            <MathView
               fontSize={fontSize}
               row={state.row}
               selection={state.selection}
@@ -626,7 +626,7 @@ describe('renderer', () => {
 
         expect(
           <FontDataContext.Provider value={fontData}>
-            <MathRenderer
+            <MathView
               fontSize={fontSize}
               row={state.row}
               selection={state.selection}
@@ -648,7 +648,7 @@ describe('renderer', () => {
 
         expect(
           <FontDataContext.Provider value={fontData}>
-            <MathRenderer
+            <MathView
               fontSize={fontSize}
               row={state.row}
               selection={state.selection}
@@ -674,7 +674,7 @@ describe('renderer', () => {
 
       expect(
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
+          <MathView
             fontSize={fontSize}
             row={subsups}
             renderMode={Typesetter.RenderMode.Dynamic}
@@ -777,7 +777,7 @@ describe('renderer', () => {
             letters.map((letter) => {
               const element = (
                 <FontDataContext.Provider value={fontData}>
-                  <MathRenderer
+                  <MathView
                     fontSize={60}
                     row={examples[example](letter)}
                     renderMode={renderMode}
@@ -872,7 +872,7 @@ describe('renderer', () => {
 
         const render = (math: Editor.types.CharRow): React.ReactElement => (
           <FontDataContext.Provider value={fontData}>
-            <MathRenderer fontSize={60} row={math} renderMode={renderMode} />
+            <MathView fontSize={60} row={math} renderMode={renderMode} />
           </FontDataContext.Provider>
         );
 
@@ -993,7 +993,7 @@ describe('renderer', () => {
 
       expect(
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
+          <MathView
             row={node}
             fontSize={fontSize}
             style={{ background: 'white' }}
@@ -1134,7 +1134,7 @@ describe('renderer', () => {
 
       expect(
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
+          <MathView
             row={row}
             showCursor={true}
             fontSize={fontSize}
@@ -1164,7 +1164,7 @@ describe('renderer', () => {
 
       expect(
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
+          <MathView
             row={row}
             showCursor={true}
             fontSize={fontSize}
@@ -1189,7 +1189,7 @@ describe('renderer', () => {
       ]);
       expect(
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
+          <MathView
             row={node}
             fontSize={60}
             renderMode={Typesetter.RenderMode.Dynamic}
@@ -1216,7 +1216,7 @@ describe('renderer', () => {
 
       expect(
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
+          <MathView
             row={row}
             selection={selection}
             showCursor={true}
@@ -1241,7 +1241,7 @@ describe('renderer', () => {
       const fontData = await stixFontLoader();
       return (
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
+          <MathView
             row={math}
             selection={selection}
             showCursor={true}
@@ -1328,7 +1328,7 @@ describe('renderer', () => {
 
       expect(
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
+          <MathView
             row={row}
             showCursor={true}
             fontSize={fontSize}
@@ -1353,7 +1353,7 @@ describe('renderer', () => {
 
       expect(
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
+          <MathView
             row={row}
             showCursor={true}
             fontSize={fontSize}
@@ -1378,7 +1378,7 @@ describe('renderer', () => {
 
       expect(
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
+          <MathView
             row={row}
             showCursor={true}
             fontSize={fontSize}
@@ -1403,7 +1403,7 @@ describe('renderer', () => {
 
       expect(
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
+          <MathView
             row={row}
             showCursor={true}
             fontSize={fontSize}
@@ -1426,7 +1426,7 @@ describe('renderer', () => {
 
       expect(
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
+          <MathView
             row={row}
             showCursor={true}
             fontSize={fontSize}
@@ -1451,7 +1451,7 @@ describe('renderer', () => {
 
       expect(
         <FontDataContext.Provider value={fontData}>
-          <MathRenderer
+          <MathView
             row={row}
             showCursor={true}
             fontSize={fontSize}
@@ -1479,7 +1479,7 @@ describe("placeholders for characters the font can't draw", () => {
     const fontData = await loadBaseOnly();
     expect(
       <FontDataContext.Provider value={fontData}>
-        <MathRenderer row={Tex.parse(tex)} fontSize={60} />
+        <MathView row={Tex.parse(tex)} fontSize={60} />
       </FontDataContext.Provider>,
     ).toMatchSVGSnapshot();
   });
@@ -1491,7 +1491,7 @@ describe("placeholders for characters the font can't draw", () => {
     const node = row([glyph('x'), glyph('+'), glyph('\u03B8', true)]);
     expect(
       <FontDataContext.Provider value={fontData}>
-        <MathRenderer row={node} fontSize={60} />
+        <MathView row={node} fontSize={60} />
       </FontDataContext.Provider>,
     ).toMatchSVGSnapshot();
   });
@@ -1514,7 +1514,7 @@ describe('glyph stroke', () => {
     const fontData = await lmFontLoader();
     expect(
       <FontDataContext.Provider value={fontData}>
-        <MathRenderer
+        <MathView
           row={Tex.parse('x^2+2xy+y^2=\\frac{a+b}{\\sqrt{c}}')}
           fontSize={60}
           glyphStrokeWidth={GLYPH_STROKE_WIDTH}
@@ -1540,7 +1540,7 @@ describe('glyph stroke', () => {
     ]);
     expect(
       <FontDataContext.Provider value={fontData}>
-        <MathRenderer
+        <MathView
           row={node}
           fontSize={60}
           renderMode={Typesetter.RenderMode.Dynamic}
@@ -1557,7 +1557,7 @@ describe('glyph stroke', () => {
     const node = row([glyph('x'), glyph('+'), glyph('θ', true)]);
     expect(
       <FontDataContext.Provider value={fontData}>
-        <MathRenderer
+        <MathView
           row={node}
           fontSize={60}
           glyphStrokeWidth={GLYPH_STROKE_WIDTH}
@@ -1680,7 +1680,7 @@ describe('formula specimens', () => {
           const data = await loadFont(folder, family);
           expect(
             <FontDataContext.Provider value={data}>
-              <MathRenderer
+              <MathView
                 row={formula.row()}
                 style={{ background: 'white' }}
                 fontSize={60}
@@ -1727,7 +1727,7 @@ describe('TeX from other tools', () => {
     const fontData = await stixFontLoader();
     expect(
       <FontDataContext.Provider value={fontData}>
-        <MathRenderer row={Tex.parse(tex)} fontSize={60} />
+        <MathView row={Tex.parse(tex)} fontSize={60} />
       </FontDataContext.Provider>,
     ).toMatchSVGSnapshot();
   });
@@ -1794,7 +1794,7 @@ describe('max and min', () => {
     const fontData = await stixFontLoader();
     expect(
       <FontDataContext.Provider value={fontData}>
-        <MathRenderer row={node()} fontSize={60} />
+        <MathView row={node()} fontSize={60} />
       </FontDataContext.Provider>,
     ).toMatchSVGSnapshot();
   });
@@ -1823,7 +1823,7 @@ describe('operator names', () => {
     const fontData = await stixFontLoader();
     expect(
       <FontDataContext.Provider value={fontData}>
-        <MathRenderer row={Tex.parse(tex)} fontSize={60} />
+        <MathView row={Tex.parse(tex)} fontSize={60} />
       </FontDataContext.Provider>,
     ).toMatchSVGSnapshot();
   });
@@ -1832,7 +1832,7 @@ describe('operator names', () => {
     const fontData = await stixFontLoader();
     expect(
       <FontDataContext.Provider value={fontData}>
-        <MathRenderer
+        <MathView
           row={row([glyph('sin'), glyph('cos'), glyph('x')])}
           fontSize={60}
         />
@@ -1871,7 +1871,7 @@ describe('spacing', () => {
     ]);
     expect(
       <FontDataContext.Provider value={fontData}>
-        <MathRenderer row={math} fontSize={60} />
+        <MathView row={math} fontSize={60} />
       </FontDataContext.Provider>,
     ).toMatchSVGSnapshot();
   });
@@ -1883,7 +1883,7 @@ describe('spacing', () => {
     const selection = Editor.SelectionUtils.makeRangeSelection([], 1, [], 2);
     expect(
       <FontDataContext.Provider value={fontData}>
-        <MathRenderer
+        <MathView
           row={math}
           selection={selection}
           showCursor={true}

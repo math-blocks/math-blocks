@@ -434,7 +434,7 @@ type Props = {
   readonly style?: React.CSSProperties;
   readonly showHitboxes?: boolean;
   // Hides the whole SVG from assistive technology, for when the page provides
-  // its own accessible alternative, such as MathRenderer's hidden MathML.
+  // its own accessible alternative, such as MathView's hidden MathML.
   readonly accessibilityHidden?: boolean;
   // A color to highlight the whole SVG with, as selected text is highlighted.
   // It covers the padding at either side of the math too, so that the

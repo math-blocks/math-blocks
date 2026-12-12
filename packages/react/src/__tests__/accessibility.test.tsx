@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-// MathRenderer renders Presentation MathML for screen readers next to its SVG,
+// MathView renders Presentation MathML for screen readers next to its SVG,
 // visually hidden, and hides the SVG from them so the math is read once. See
 // https://github.com/math-blocks/math-blocks/issues/86.
 import fs from 'fs';
@@ -19,7 +19,7 @@ import { parse as parseTex } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 import { FontDataContext } from '@math-blocks/react-common';
 
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 import SceneRenderer from '../scene-renderer';
 
 const ASSETS = path.join(__dirname, '../../../../assets');
@@ -54,10 +54,10 @@ const withFont = (element: React.ReactElement): React.ReactElement => (
 const isHidden = (element: Element): boolean =>
   element.closest('[aria-hidden="true"]') !== null;
 
-describe('MathRenderer accessibility', () => {
+describe('MathView accessibility', () => {
   test('the SVG is hidden from assistive technology', () => {
     const { container } = render(
-      withFont(<MathRenderer row={parseTex('\\frac{1}{\\sqrt{2}}')} />),
+      withFont(<MathView row={parseTex('\\frac{1}{\\sqrt{2}}')} />),
     );
 
     const svg = container.querySelector('svg');
@@ -68,7 +68,7 @@ describe('MathRenderer accessibility', () => {
 
   test('screen readers get MathML for the math instead', () => {
     const { container } = render(
-      withFont(<MathRenderer row={parseTex('x^2+1')} />),
+      withFont(<MathView row={parseTex('x^2+1')} />),
     );
 
     const math = getMath(container);
@@ -85,9 +85,7 @@ describe('MathRenderer accessibility', () => {
   });
 
   test('the MathML is hidden visually, but not with display or visibility', () => {
-    const { container } = render(
-      withFont(<MathRenderer row={parseTex('x')} />),
-    );
+    const { container } = render(withFont(<MathView row={parseTex('x')} />));
 
     const wrapper = getMath(container).parentElement;
     expect(wrapper?.tagName).toBe('SPAN');
@@ -103,16 +101,13 @@ describe('MathRenderer accessibility', () => {
 
   test('display matches the math style', () => {
     const { container, rerender } = render(
-      withFont(<MathRenderer row={parseTex('x')} />),
+      withFont(<MathView row={parseTex('x')} />),
     );
     expect(getMath(container).getAttribute('display')).toBe('block');
 
     rerender(
       withFont(
-        <MathRenderer
-          row={parseTex('x')}
-          mathStyle={Typesetter.MathStyle.Text}
-        />,
+        <MathView row={parseTex('x')} mathStyle={Typesetter.MathStyle.Text} />,
       ),
     );
     expect(getMath(container).getAttribute('display')).toBe('inline');
@@ -120,7 +115,7 @@ describe('MathRenderer accessibility', () => {
 
   test('aria-hidden leaves out the MathML', () => {
     const { container } = render(
-      withFont(<MathRenderer row={parseTex('x^2')} aria-hidden={true} />),
+      withFont(<MathView row={parseTex('x^2')} aria-hidden={true} />),
     );
 
     expect(container.querySelector('math')).toBeNull();
@@ -132,17 +127,17 @@ describe('MathRenderer accessibility', () => {
 
   test('the MathML updates when the math changes', () => {
     const { container, rerender } = render(
-      withFont(<MathRenderer row={parseTex('x')} />),
+      withFont(<MathView row={parseTex('x')} />),
     );
     expect(getMath(container).textContent).toBe('x');
 
-    rerender(withFont(<MathRenderer row={parseTex('y')} />));
+    rerender(withFont(<MathView row={parseTex('y')} />));
     expect(getMath(container).textContent).toBe('y');
   });
 
   test('the MathML is in server-rendered markup', () => {
     const markup = ReactDOMServer.renderToStaticMarkup(
-      withFont(<MathRenderer row={parseTex('x^2')} />),
+      withFont(<MathView row={parseTex('x^2')} />),
     );
 
     expect(markup).toMatch(/^<svg [^>]*aria-hidden="true"/);
@@ -155,7 +150,7 @@ describe('MathRenderer accessibility', () => {
   test('renders without React warnings', () => {
     // A fraction of two single elements once gave both parts the same key.
     const error = vi.spyOn(console, 'error');
-    render(withFont(<MathRenderer row={parseTex('\\frac{1}{2}+x_1^2')} />));
+    render(withFont(<MathView row={parseTex('\\frac{1}{2}+x_1^2')} />));
     expect(error).not.toHaveBeenCalled();
     error.mockRestore();
   });
@@ -163,7 +158,7 @@ describe('MathRenderer accessibility', () => {
   test('a forwarded ref still points at the SVG', () => {
     const ref = React.createRef<SVGSVGElement>();
     const { container } = render(
-      withFont(<MathRenderer ref={ref} row={parseTex('x')} />),
+      withFont(<MathView ref={ref} row={parseTex('x')} />),
     );
 
     expect(ref.current).toBe(container.querySelector('svg'));

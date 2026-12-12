@@ -1,6 +1,6 @@
 // Reads the CSS font settings that apply to math. Glyphs are drawn as SVG
 // paths, so the browser doesn't apply properties such as
-// `font-variation-settings` to them; MathEditor and MathRenderer read the
+// `font-variation-settings` to them; MathEditor and MathView read the
 // computed values and typeset with them instead. That lets a theme or an
 // ancestor element choose where to draw a variable font, and keeps the math
 // matching text around it in the same font.
@@ -78,12 +78,12 @@ const sameValues = (
   );
 };
 
-// Every mounted MathEditor's and MathRenderer's way of reading its settings
+// Every mounted MathEditor's and MathView's way of reading its settings
 // again; see refreshFontSettings.
 const mounted = new Set<() => void>();
 
 /**
- * Reads the CSS font settings again for every MathEditor and MathRenderer on
+ * Reads the CSS font settings again for every MathEditor and MathView on
  * the page whose `cssFontSettings` is `'read'` or `'observe'`, and
  * re-typesets the ones whose settings changed. Ones set to `'observe'` notice
  * most changes on their own: call this after changing settings in a browser
@@ -172,7 +172,7 @@ const watch = (probe: Element, refresh: () => void): (() => void) => {
 };
 
 /**
- * Whether a MathEditor or MathRenderer takes font settings from CSS, as well
+ * Whether a MathEditor or MathView takes font settings from CSS, as well
  * as from its props:
  *
  * - `'off'`, the default: only from its props. It never reads computed

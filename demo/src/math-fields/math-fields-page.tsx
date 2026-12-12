@@ -4,7 +4,7 @@ import {
   FontDataContext,
   MathInput,
   MathKeypad,
-  MathRenderer,
+  MathView,
 } from '@math-blocks/react';
 import type { MathEditorHandle, MathInputProps } from '@math-blocks/react';
 import * as Editor from '@math-blocks/editor';
@@ -192,7 +192,7 @@ const FormExample: React.FunctionComponent = () => {
         </h3>
         <p className={styles.prompt}>
           Find both roots of{' '}
-          <MathRenderer
+          <MathView
             row={Editor.builders.row([
               Editor.builders.char('x'),
               Editor.builders.subsup(undefined, chars('2')),
@@ -272,7 +272,7 @@ const SentenceExample: React.FunctionComponent = () => (
     {/* A div, not a p: each blank is an editor, which is drawn in divs. */}
     <div className={styles.sentence}>
       The quadratic formula gives the roots of{' '}
-      <MathRenderer
+      <MathView
         row={Editor.builders.row([
           ...chars('ax'),
           Editor.builders.subsup(undefined, chars('2')),
@@ -283,7 +283,7 @@ const SentenceExample: React.FunctionComponent = () => (
       />{' '}
       as <MathInput inline aria-label="The quadratic formula" placeholder="?" />
       , so for{' '}
-      <MathRenderer
+      <MathView
         row={Editor.builders.row(chars('2x+4=0'))}
         fontSize={18}
         mathStyle={MathStyle.Text}

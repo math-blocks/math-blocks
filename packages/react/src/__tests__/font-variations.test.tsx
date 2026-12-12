@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 // The fontVariations prop and CSS font-variation-settings, which choose where
-// MathEditor and MathRenderer draw a variable font.
+// MathEditor and MathView draw a variable font.
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
@@ -17,7 +17,7 @@ import type { Font, FontData } from '@math-blocks/opentype';
 import { FontDataContext } from '@math-blocks/react-common';
 
 import MathEditor from '../math-editor';
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 import {
   parseFontVariationSettings,
   refreshFontSettings,
@@ -109,11 +109,11 @@ const drawsAt = (container: HTMLElement): string =>
 // Renderers here read and watch CSS unless a test says otherwise. They
 // don't by default; see the 'cssFontSettings' tests.
 const renderer = (
-  props: Partial<React.ComponentProps<typeof MathRenderer>> = {},
+  props: Partial<React.ComponentProps<typeof MathView>> = {},
   font = fontData,
 ): React.ReactElement => (
   <FontDataContext.Provider value={font}>
-    <MathRenderer row={math} cssFontSettings="observe" {...props} />
+    <MathView row={math} cssFontSettings="observe" {...props} />
   </FontDataContext.Provider>
 );
 
@@ -135,7 +135,7 @@ describe('parseFontVariationSettings', () => {
   });
 });
 
-describe('MathRenderer', () => {
+describe('MathView', () => {
   test('draws a variable font at its Regular instance by default', () => {
     const { container } = render(renderer());
     expect(drawsAt(container)).toBe('Regular');

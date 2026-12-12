@@ -1,4 +1,4 @@
-// The Presentation MathML that MathRenderer renders, visually hidden, for
+// The Presentation MathML that MathView renders, visually hidden, for
 // screen readers. See https://github.com/math-blocks/math-blocks/issues/86.
 import React from 'react';
 import ReactDOMServer from 'react-dom/server';

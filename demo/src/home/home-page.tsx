@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
 
-import { FontDataContext, MathRenderer } from '@math-blocks/react';
+import { FontDataContext, MathView } from '@math-blocks/react';
 import { builders as b } from '@math-blocks/editor';
 import type { types } from '@math-blocks/editor';
 import { MathStyle } from '@math-blocks/typesetter';
@@ -21,7 +21,7 @@ const PreviewMath: React.FunctionComponent<{
   readonly row: types.CharRow;
   readonly fontSize?: number;
 }> = ({ row, fontSize = 22 }) => (
-  <MathRenderer
+  <MathView
     row={row}
     fontSize={fontSize}
     mathStyle={MathStyle.Display}

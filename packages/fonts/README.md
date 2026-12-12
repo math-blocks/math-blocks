@@ -19,7 +19,7 @@ groups you need, and provide the result:
 
 ```tsx
 import { fromBaseUrl, getFontData, loadFontSubsets } from '@math-blocks/opentype';
-import { FontDataContext, MathRenderer } from '@math-blocks/react';
+import { FontDataContext, MathView } from '@math-blocks/react';
 
 const font = await loadFontSubsets(
   ['base', 'calculus'],
@@ -27,7 +27,7 @@ const font = await loadFontSubsets(
 );
 
 <FontDataContext.Provider value={getFontData(font, 'stix-two-math')}>
-  <MathRenderer row={row} />
+  <MathView row={row} />
 </FontDataContext.Provider>;
 ```
 

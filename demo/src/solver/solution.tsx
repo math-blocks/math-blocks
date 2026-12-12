@@ -3,7 +3,7 @@ import classNames from 'classnames';
 
 import * as Editor from '@math-blocks/editor';
 import * as Semantic from '@math-blocks/semantic';
-import { FontDataContext, MathRenderer } from '@math-blocks/react';
+import { FontDataContext, MathView } from '@math-blocks/react';
 import * as Solver from '@math-blocks/solver';
 
 import {
@@ -146,7 +146,7 @@ const LineMath = ({
         style={{ width: Math.max(0, axis.left) }}
       />
       <span className={styles.math}>
-        <MathRenderer
+        <MathView
           row={row}
           fontSize={fontSize}
           style={{ marginLeft: -axis.left }}
@@ -512,7 +512,7 @@ const InlineMath = ({
   readonly node: Semantic.types.Node;
 }): React.ReactElement => (
   <span className={styles.sectionMath}>
-    <MathRenderer row={Editor.print(node)} fontSize={16} />
+    <MathView row={Editor.print(node)} fontSize={16} />
   </span>
 );
 
@@ -770,7 +770,7 @@ const SolutionSteps = ({
                     data-testid="solution-answer"
                   >
                     <span className={styles.answerLabel}>Answer</span>
-                    <MathRenderer row={answer} fontSize={26} />
+                    <MathView row={answer} fontSize={26} />
                   </div>
                 )}
               </div>

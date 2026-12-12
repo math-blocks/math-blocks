@@ -81,7 +81,7 @@ type Props = {
   // or a descender, or filling in an empty row, doesn't change the size of
   // the math.
   // `RenderMode.Static` makes each row only as tall and deep as its contents,
-  // as `MathRenderer` does by default.
+  // as `MathView` does by default.
   readonly renderMode?: Typesetter.RenderMode;
   // How to draw empty rows, such as an empty numerator, subscript or matrix
   // cell, so that the user can see where they are (see EmptyRowPlaceholders).
@@ -285,7 +285,7 @@ const MathEditorWithRef = (
   } = props;
 
   // Copying puts the selection on the clipboard as TeX and as MathML, the way
-  // MathRenderer does. The browser fires copy and cut on the focused element,
+  // MathView does. The browser fires copy and cut on the focused element,
   // which is the hidden <input> while the editor is active. Returns whether
   // there was anything to copy.
   const copySelection = (
@@ -299,7 +299,7 @@ const MathEditorWithRef = (
     if (!content || !writeToClipboard(e.nativeEvent, content)) {
       return false;
     }
-    // Keep the page's own copy handlers, such as MathRenderer's for a text
+    // Keep the page's own copy handlers, such as MathView's for a text
     // selection elsewhere on the page, from replacing what's copied.
     e.stopPropagation();
     return true;
@@ -320,7 +320,7 @@ const MathEditorWithRef = (
   };
 
   // Pasting reads the clipboard's text as TeX, e.g. math copied from a
-  // MathRenderer or another editor, and puts it at the cursor or in place of
+  // MathView or another editor, and puts it at the cursor or in place of
   // the selection, in one undo step. Text that isn't TeX the parser
   // understands changes nothing.
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>): void => {
@@ -555,7 +555,7 @@ const MathEditorWithRef = (
         );
       }}
       // A double click selects all of the math, as it does in a
-      // MathRenderer, so it can be copied or typed over without dragging
+      // MathView, so it can be copied or typed over without dragging
       // across all of it. Its two mouse downs have already put the cursor
       // where it was clicked. A read-only editor selects too, for copying.
       onDoubleClick={(e) => {

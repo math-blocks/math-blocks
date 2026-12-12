@@ -20,7 +20,7 @@ import { parse as parseTex } from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 import { FontDataContext } from '@math-blocks/react-common';
 
-import MathRenderer from '../math-renderer';
+import MathView from '../math-view';
 import SceneRenderer from '../scene-renderer';
 
 const ASSETS = path.join(__dirname, '../../../../assets');
@@ -51,7 +51,7 @@ const toMarkup = (
 ): string =>
   ReactDOMServer.renderToStaticMarkup(
     <FontDataContext.Provider value={fontData}>
-      <MathRenderer
+      <MathView
         row={row}
         fontSize={FONT_SIZE}
         glyphStrokeWidth={glyphStrokeWidth}
@@ -127,7 +127,7 @@ describe('glyphStrokeWidth', () => {
   describe('when it is on', () => {
     test('glyphs are stroked in their fill colour', () => {
       const svg = renderSvg(
-        <MathRenderer
+        <MathView
           row={parseTex('x')}
           fontSize={FONT_SIZE}
           glyphStrokeWidth={STROKE_WIDTH}
@@ -152,7 +152,7 @@ describe('glyphStrokeWidth', () => {
       const x = b.char('x');
       const row = b.row([{ ...x, style: { color: 'red' } }]);
       const svg = renderSvg(
-        <MathRenderer
+        <MathView
           row={row}
           fontSize={FONT_SIZE}
           glyphStrokeWidth={STROKE_WIDTH}
@@ -186,7 +186,7 @@ describe('glyphStrokeWidth', () => {
     test('a <use> glyph has its opacity on the element with the fill and stroke', () => {
       const row = b.row([b.char('x'), b.char('2', true)]);
       const svg = renderSvg(
-        <MathRenderer
+        <MathView
           row={row}
           fontSize={FONT_SIZE}
           glyphStrokeWidth={STROKE_WIDTH}
@@ -273,7 +273,7 @@ describe('glyphStrokeWidth', () => {
     test('a placeholder has its opacity on the group around its box and mark', () => {
       const row = b.row([b.char('x'), b.char('θ', true)]);
       const svg = renderSvg(
-        <MathRenderer
+        <MathView
           row={row}
           fontSize={FONT_SIZE}
           glyphStrokeWidth={STROKE_WIDTH}
@@ -311,7 +311,7 @@ describe('glyphStrokeWidth', () => {
         ),
       ]);
       const svg = renderSvg(
-        <MathRenderer
+        <MathView
           row={row}
           fontSize={FONT_SIZE}
           glyphStrokeWidth={STROKE_WIDTH}
@@ -337,7 +337,7 @@ describe('glyphStrokeWidth', () => {
       }
       const row = b.row([b.delimited(content, b.char('('), b.char(')', true))]);
       const svg = renderSvg(
-        <MathRenderer
+        <MathView
           row={row}
           fontSize={FONT_SIZE}
           glyphStrokeWidth={STROKE_WIDTH}

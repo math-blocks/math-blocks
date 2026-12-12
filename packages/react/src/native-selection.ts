@@ -4,7 +4,7 @@ import type * as Editor from '@math-blocks/editor';
 
 import { rowToClipboard } from './clipboard';
 
-// The page's own text selection doesn't take in MathRenderer's math: the SVG
+// The page's own text selection doesn't take in MathView's math: the SVG
 // has no text, and the hidden MathML for screen readers can't be selected (see
 // editor-mathml.tsx). So that a text selection across the math behaves as if
 // the math were text, this module
