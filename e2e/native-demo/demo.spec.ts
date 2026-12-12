@@ -1,7 +1,6 @@
-// The React Native demo's own wiring, on its web export: the editor page's
-// on-screen keypad and the font picker. The keypad and the font list live in
-// the app (apps/native-demo), not in @math-blocks/react-native, so nothing
-// else tests them.
+// The React Native demo on its web export: the on-screen keypad, which needs
+// a real browser to lay out, slide in and scroll the page, and the demo's
+// own font picker.
 import fs from 'fs';
 
 import { expect, test } from '@playwright/test';
@@ -36,51 +35,86 @@ const FONTS: readonly { readonly name: string }[] = (
 ).fonts;
 
 test.describe('the keypad', () => {
+  // A phone's screen, where the keypad covers the bottom half of the page.
+  test.use({ viewport: { width: 390, height: 844 } });
+
   test.beforeEach(async ({ page }) => {
-    await page.goto('/#editor');
-    await expect(page.getByTestId('editor').locator('canvas')).toBeVisible({
-      timeout: 30_000,
-    });
+    await page.goto('/#input');
+    await expect(
+      page.getByTestId('input-sample').locator('canvas'),
+    ).toBeVisible({ timeout: 30_000 });
   });
 
-  test('inserts math and gives the focus back to the editor', async ({
+  test('comes up over the page, with the input above it, and types into it', async ({
     page,
   }) => {
     const errors = collectErrors(page);
-    const tex = page.getByTestId('editor-tex');
-    await expect(tex).toHaveText('2x+\\frac{1}{3}=\\sqrt{y}');
+    const keypad = page.getByTestId('keypad-provider-keypad');
+    await expect(keypad).toHaveAttribute('aria-hidden', 'true');
 
-    // A click at the right end of the math puts the cursor after it.
-    const editor = page.getByTestId('editor');
-    const box = await editor.boundingBox();
-    await editor.click({
-      position: { x: box!.width - 4, y: box!.height / 2 },
-    });
+    // The answer field is near the bottom of the page, where the keypad
+    // comes up.
+    const input = page.getByTestId('input-answer');
+    await input.click();
+    await expect(keypad).not.toHaveAttribute('aria-hidden', 'true');
 
-    // A key with text inserts it.
-    await page
-      .getByRole('button', { name: 'plus or minus', exact: true })
-      .click();
-    await expect(tex).toHaveText('2x+\\frac{1}{3}=\\sqrt{y}\\pm');
+    // Once the keypad has slid in, the page has scrolled the input above it.
+    await expect(async () => {
+      const inputBox = (await input.boundingBox())!;
+      const keypadBox = (await keypad.boundingBox())!;
+      expect(keypadBox.y + keypadBox.height).toBeCloseTo(844, 0);
+      expect(inputBox.y + inputBox.height).toBeLessThanOrEqual(keypadBox.y);
+    }).toPass();
 
-    // A key with a command runs it. The key hands the focus back to the
-    // editor, so typing goes into the new fraction's numerator.
-    await page.getByRole('button', { name: 'fraction', exact: true }).click();
-    await page.keyboard.type('1');
-    await expect(tex).toHaveText('2x+\\frac{1}{3}=\\sqrt{y}\\pm\\frac{1}{}');
+    // Keys type into the focused input: the 123 tab's keys, the arrows, and
+    // another tab's.
+    for (const name of ['Fraction', '1', 'Move down', '2', 'Move right']) {
+      await page.getByRole('button', { name, exact: true }).click();
+    }
+    await page.getByRole('tab', { name: 'Greek letters' }).click();
+    await page.getByRole('button', { name: 'pi', exact: true }).click();
+    // The focus stayed in the input, so typing goes on where the keys left
+    // off.
+    await page.keyboard.type('x');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('input-result')).toHaveText(
+      'Not quite. Try again.',
+    );
+
+    // The hide key puts the keypad away.
+    await page.getByRole('button', { name: 'Hide keypad' }).click();
+    await expect(keypad).toHaveAttribute('aria-hidden', 'true');
 
     expect(errors).toEqual([]);
   });
 
   test('draws its labels again in a new theme', async ({ page }) => {
     const errors = collectErrors(page);
-    const keypad = page.getByTestId('keypad');
-    // The page says how long the labels took once they're drawn.
-    await expect(page.getByText(/^Labels drawn in/)).toBeVisible();
-    const light = await keypad.screenshot();
+    const input = page.getByTestId('input-answer');
+    const keypad = page.getByTestId('keypad-provider-keypad');
+    // Brings the keypad up, and waits for it to stop sliding and for its
+    // labels to be drawn.
+    const showKeypad = async (): Promise<Buffer> => {
+      await input.click();
+      await expect(keypad).not.toHaveAttribute('aria-hidden', 'true');
+      let shot = await keypad.screenshot();
+      await expect(async () => {
+        await page.waitForTimeout(300);
+        const next = await keypad.screenshot();
+        const same = next.equals(shot);
+        shot = next;
+        expect(same).toBe(true);
+      }).toPass();
+      return shot;
+    };
+    const light = await showKeypad();
 
+    // Pressing the theme takes the focus from the input, which hides the
+    // keypad.
     await page.getByRole('button', { name: 'Dark', exact: true }).click();
-    await expectRedrawn(keypad, light);
+    await expect(keypad).toHaveAttribute('aria-hidden', 'true');
+    const dark = await showKeypad();
+    expect(dark.equals(light)).toBe(false);
 
     expect(errors).toEqual([]);
   });

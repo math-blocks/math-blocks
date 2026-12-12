@@ -143,9 +143,11 @@ with `textToActions`. Autocorrect and autocapitalize are off. Enter calls
 `onSubmit` and keeps the focus.
 
 The cursor blinks while the editor has the focus. `onCursorMove` gets its box
-in the window, from `measureInWindow`, after each change. Pass
-`showSoftInputOnFocus={false}` to keep the soft keyboard down, for example
-when the app shows its own keypad.
+in the window, from `measureInWindow`, after each change. Inside a
+`MathProvider`, focusing the editor shows the math keypad in place of
+the soft keyboard. Pass `showSoftInputOnFocus` to choose the keyboard
+yourself: `true` for the soft keyboard, or `false` to keep it down when the
+app shows a keypad of its own.
 
 Its `ref` is a `MathEditorHandle`, with the same methods as the web editor's
 handle: `insert`, `run`, `apply`, `getState`, `focus` and `blur`. `refresh`
@@ -156,8 +158,8 @@ you name it with `aria-label`. Pressing it, or activating it with a screen
 reader, focuses it.
 
 On iOS and Android, a `TextInput` reports only some keys: arrow keys on a
-hardware keyboard don't reach it. Tap to move the cursor, or use the handle's
-`run`, for example from buttons.
+hardware keyboard don't reach it. Tap to move the cursor, use the keypad's
+navigation keys, or call the handle's `run`, for example from buttons.
 
 The editor is never wider than the space it's given. Past that, the math
 scrolls sideways, and the editor scrolls just enough to keep the cursor in
@@ -225,6 +227,91 @@ leaves out the built-in look, so that `style` and `styles` are all there is.
 When the input is given a `testID`, the editor gets it with `-editor` added,
 the view around the math `-math`, the placeholder `-placeholder` and the
 suffix's view `-suffix`.
+
+## MathProvider
+
+`MathProvider` goes around the app, or a screen, and gives the editors inside
+it what a phone needs around them. For now, that's an on-screen keypad for
+math, shown in place of the system keyboard while a `MathEditor` or
+`MathInput` inside it has the focus. Put one around the app rather than one
+per input, inside `FontDataContext`, whose font it draws the math on its keys
+in:
+
+```tsx
+import {
+  MathInput,
+  MathProvider,
+  MathScrollView,
+} from '@math-blocks/react-native';
+
+<MathProvider bottomInset={insets.bottom}>
+  <MathScrollView>
+    <MathInput placeholder="Your answer" />
+  </MathScrollView>
+</MathProvider>;
+```
+
+- The keypad slides up from the bottom when an editor gets the focus, and
+  down when none has it. It types into the editor with the focus, and keeps
+  the system keyboard down.
+- Tabs switch between palettes of keys. The first, shown at the start, has
+  numbers and arithmetic, laid out like a calculator. The others have
+  letters, operators and relations, structures (fractions, roots, superscripts,
+  subscripts and delimiters), Greek letters, functions and calculus, and
+  matrices.
+- Under and beside every palette are keys that move the cursor, since
+  phones have no arrow keys:
+  - ← and → step into and out of fractions, superscripts and matrix cells.
+  - ↑ and ↓ move between a numerator and its denominator, and between the
+    rows of a matrix.
+  - "‹ out" and "out ›" jump out of the fraction, superscript or cell the
+    cursor is in, to just before or after it.
+  - ⇤ and ⇥ move a slot at a time: to the start or end of the row the cursor
+    is in, then into the row before or after it.
+  - ⌫ deletes, and ⌨↓ hides the keypad.
+- The system keyboard never shows: it has characters that make no sense in
+  math, and that math fonts have no glyphs for. Letters have their own tab.
+- The keypad takes space from the bottom of the provider's children, as the
+  system keyboard takes space from the screen. `MathScrollView` is a
+  `ScrollView` that scrolls the focused editor above the keypad. It takes
+  the same props as `ScrollView`.
+- `bottomInset` leaves space under the keys, such as the bottom safe area
+  inset, for the home indicator.
+- `keypadStyle` changes the look: colors, sizes and the label size. The
+  light and dark looks are in `MATH_KEYPAD_STYLES`.
+
+The math on the keys is typeset once and drawn off screen into images, which
+one `Canvas` draws, so the keypad needs one Skia surface rather than one per
+key. On the web, the images are drawn on the CPU, since Skia's
+`drawAsImage` makes a WebGL context per image there.
+
+An editor that sets `showSoftInputOnFocus` doesn't use the keypad, nor does a
+read-only or disabled one. When the provider is given a `testID`, the keypad
+gets it with `-keypad` added.
+
+### Modals and popovers
+
+The keypad is drawn in the window that `MathProvider` is in. Anything that
+opens a new native window draws on top of it, so the keypad would be hidden
+behind. That includes React Native's `Modal`, react-native-screens' `modal`,
+`formSheet` and `pageSheet` presentations (which Expo Router's modal screens
+use), and popover libraries that wrap `Modal`. Put a `MathProvider` inside
+each of these that has a `MathEditor` or `MathInput` in it. The editors use
+the nearest provider, so its keypad shows above the modal's content:
+
+```tsx
+<Modal visible={visible}>
+  <MathProvider bottomInset={insets.bottom}>
+    <MathInput />
+  </MathProvider>
+</Modal>
+```
+
+Overlays drawn in the app's own window need no provider of their own. These
+include absolutely positioned views, portal-based sheets and popovers, and
+popover libraries in a mode that doesn't use `Modal`. Render them inside
+`MathProvider`, though: an overlay whose portal host is outside the provider
+can draw over the keypad.
 
 ## drawScene
 

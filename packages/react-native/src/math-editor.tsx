@@ -31,6 +31,8 @@ import * as Typesetter from '@math-blocks/typesetter';
 
 import { drawScene } from './draw-scene';
 import type { EmptyRowPlaceholders } from './draw-scene';
+import { MathProviderContext, ScrollerContext } from './math-provider-context';
+import type { MathProviderContextValue } from './math-provider-context';
 import { useTouchSelection } from './use-touch-selection';
 
 /**
@@ -125,8 +127,9 @@ export type MathEditorProps = {
   /** See `MathRenderer`. */
   readonly onMissingGlyph?: MissingGlyphCallback;
   /**
-   * Whether focusing the editor shows the soft keyboard. Defaults to true.
-   * Turn it off when the app shows its own keypad.
+   * Whether focusing the editor shows the soft keyboard. Defaults to true,
+   * or, inside a `MathProvider`, to showing its keypad instead. Set it
+   * either way to leave that keypad out: false when the app shows its own.
    */
   readonly showSoftInputOnFocus?: boolean;
   /** Called when the editor gets the focus. */
@@ -214,6 +217,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     const recordMissingGlyph = useMissingGlyphs(props.onMissingGlyph);
 
     const inputRef = React.useRef<TextInputInstance>(null);
+    const rootRef = React.useRef<React.ComponentRef<typeof View>>(null);
     const canvasViewRef = React.useRef<React.ComponentRef<typeof View>>(null);
     const propsRef = React.useRef(props);
     propsRef.current = props;
@@ -229,6 +233,51 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     );
     React.useImperativeHandle(ref, () => handle, [handle]);
 
+    // The MathProvider around the editor, whose keypad shows in place of
+    // the soft keyboard unless the app chose a keyboard with
+    // showSoftInputOnFocus. A read-only or disabled editor can't be typed
+    // in, so it leaves the keypad out too.
+    //
+    // An app usually has one MathProvider, at its root. It needs another
+    // inside anything that opens a new native window, such as a Modal, a
+    // react-native-screens or Expo Router modal or sheet, or a popover built
+    // on Modal: the root provider's keypad would be hidden behind it. The
+    // editor uses the nearest provider, which is the one in its window.
+    // The package's README has more under "Modals and popovers".
+    const mathProvider = React.useContext(MathProviderContext);
+    const scroller = React.useContext(ScrollerContext);
+    const withKeypad =
+      mathProvider !== null &&
+      props.showSoftInputOnFocus === undefined &&
+      !props.readonly &&
+      !props.disabled;
+    const showSoftInputOnFocus = withKeypad
+      ? false
+      : props.showSoftInputOnFocus;
+    const mathProviderRef = React.useRef(withKeypad ? mathProvider : null);
+    mathProviderRef.current = withKeypad ? mathProvider : null;
+    // When the editor gets the focus, it tells the provider and passes its
+    // handle. This ref keeps both until the blur, when the editor tells the
+    // provider again.
+    //
+    // mathProviderRef can't be used for the blur: by then the editor may
+    // have become read-only or disabled, or may be unmounting, which makes
+    // it null. The provider still needs to hear about the blur so that it
+    // can hide the keypad.
+    const focusedProvider = React.useRef<{
+      readonly mathProvider: MathProviderContextValue;
+      readonly handle: MathEditorHandle;
+    } | null>(null);
+    const releaseProvider = React.useCallback((): void => {
+      focusedProvider.current?.mathProvider.blur(
+        focusedProvider.current.handle,
+      );
+      focusedProvider.current = null;
+    }, []);
+    // An editor that's unmounted while it has the focus may get no blur
+    // event, which would leave the keypad up, typing into nothing.
+    React.useEffect(() => releaseProvider, [releaseProvider]);
+
     // Whether the input has the focus, for handleBlur to call onBlur once
     // per focus.
     const activeRef = React.useRef(false);
@@ -238,8 +287,17 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       }
       activeRef.current = false;
       setActive(false);
+      releaseProvider();
       propsRef.current.onBlur?.();
-    }, []);
+    }, [releaseProvider]);
+    const handleFocus = (): void => {
+      activeRef.current = true;
+      setActive(true);
+      const mathProvider = mathProviderRef.current;
+      focusedProvider.current = mathProvider && { mathProvider, handle };
+      mathProvider?.focus({ handle, view: rootRef, scroller });
+      propsRef.current.onFocus?.();
+    };
 
     // Turning `disabled` on doesn't always blur the TextInput on iOS and
     // Android, which would leave the cursor blinking and the editor focused
@@ -439,6 +497,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
 
     return (
       <Pressable
+        ref={rootRef}
         // Pressing the editor focuses it, which shows the soft keyboard.
         // Touches on the math are handled by the view the math is drawn in,
         // so this is for a press around the math, or a screen reader's.
@@ -465,18 +524,14 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           submitBehavior="submit"
           // oxlint-disable-next-line typescript/no-deprecated
           blurOnSubmit={Platform.OS === 'web' ? false : undefined}
-          onFocus={() => {
-            activeRef.current = true;
-            setActive(true);
-            propsRef.current.onFocus?.();
-          }}
+          onFocus={handleFocus}
           onBlur={handleBlur}
           editable={!props.readonly && !props.disabled}
-          showSoftInputOnFocus={props.showSoftInputOnFocus}
+          showSoftInputOnFocus={showSoftInputOnFocus}
           // react-native-web ignores showSoftInputOnFocus. Browsers keep the
           // soft keyboard down for an input whose inputmode is none.
           inputMode={
-            Platform.OS === 'web' && props.showSoftInputOnFocus === false
+            Platform.OS === 'web' && showSoftInputOnFocus === false
               ? 'none'
               : undefined
           }

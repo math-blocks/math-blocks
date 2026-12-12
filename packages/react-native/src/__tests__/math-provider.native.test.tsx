@@ -1,0 +1,512 @@
+// MathProvider on iOS and Android: the keypad shows while an editor
+// inside it has the focus, in place of the system keyboard, and its keys type
+// into that editor. These run in Jest with React Native's preset; see
+// math-editor.native.test.tsx.
+import {
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  jest,
+  test,
+} from '@jest/globals';
+import * as React from 'react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native/pure';
+import { Skia } from '@shopify/react-native-skia';
+import { ScrollView, Text, View } from 'react-native';
+
+import * as Editor from '@math-blocks/editor';
+import type { FontData } from '@math-blocks/opentype';
+import * as Tex from '@math-blocks/tex';
+
+import { MathEditor } from '../math-editor';
+import type { MathEditorHandle } from '../math-editor';
+import { MathInput } from '../math-input';
+import { MathProvider } from '../math-provider';
+import type { MathProviderProps } from '../math-provider';
+import { MathProviderContext } from '../math-provider-context';
+import type { MathProviderContextValue } from '../math-provider-context';
+import { MathScrollView } from '../math-scroll-view';
+import { FontProvider } from './font-provider';
+import { loadStix } from './fonts';
+
+let stix: FontData;
+beforeAll(async () => {
+  stix = await loadStix();
+});
+afterEach(cleanup);
+
+const hidden = { includeHiddenElements: true };
+
+// Waits out the keypad's delay after a blur, and its slide.
+const wait = (ms: number): Promise<void> =>
+  act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+
+const renderWithKeypad = async (
+  children: React.ReactNode,
+  keypadStyle?: MathProviderProps['keypadStyle'],
+): Promise<void> => {
+  await render(
+    <FontProvider value={stix}>
+      <MathProvider testID="provider" keypadStyle={keypadStyle}>
+        {children}
+      </MathProvider>
+    </FontProvider>,
+  );
+  // Jest lays nothing out, so give the provider a phone's size: the keys
+  // are only drawn once it knows its width.
+  await fireEvent(screen.getByTestId('provider'), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 800 } },
+  });
+  await fireEvent(screen.getByTestId('provider-keypad', hidden), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 500, width: 390, height: 300 } },
+  });
+};
+
+const getInput = (testID = 'editor'): ReturnType<typeof screen.getByTestId> =>
+  screen.getByTestId(`${testID}-input`, hidden);
+
+const isKeypadShown = (): boolean => {
+  const keypad = screen.getByTestId('provider-keypad', hidden);
+  return keypad.props['aria-hidden'] === false;
+};
+
+const tex = (handle: React.RefObject<MathEditorHandle | null>): string =>
+  Tex.print(handle.current!.getState().row);
+
+const pressKey = (name: string): Promise<void> =>
+  fireEvent.press(screen.getByRole('button', { name }));
+
+describe('MathProvider', () => {
+  test('shows the keypad while an editor has the focus', async () => {
+    await renderWithKeypad(
+      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+    );
+    expect(isKeypadShown()).toBe(false);
+    // Keys that are down aren't there for screen readers.
+    expect(screen.queryByRole('button', { name: '7' })).toBeNull();
+
+    await fireEvent(getInput(), 'focus');
+    expect(isKeypadShown()).toBe(true);
+    expect(screen.getByRole('button', { name: '7' })).toBeTruthy();
+
+    await fireEvent(getInput(), 'blur');
+    await wait(100);
+    expect(isKeypadShown()).toBe(false);
+  });
+
+  test('draws the math on the keys once it has the font', async () => {
+    // Skia's Jest mock records no picture and can't play one into a
+    // surface, so the picture and the surface are stand-ins.
+    // The module object itself: an import of it gets a copy.
+    const SkiaModule = jest.requireMock<
+      typeof import('@shopify/react-native-skia')
+    >('@shopify/react-native-skia');
+    const picture = jest
+      .spyOn(SkiaModule, 'drawAsPicture')
+      .mockImplementation(
+        async () =>
+          ({ dispose: () => {} }) as unknown as Awaited<
+            ReturnType<typeof SkiaModule.drawAsPicture>
+          >,
+      );
+    const image = { dispose: () => {} };
+    const make = jest.spyOn(Skia.Surface, 'Make').mockImplementation(
+      () =>
+        ({
+          getCanvas: () => ({ drawPicture: () => {} }),
+          flush: () => {},
+          makeImageSnapshot: () => image,
+          dispose: () => {},
+        }) as unknown as ReturnType<typeof Skia.Surface.Make>,
+    );
+    // A label size of its own, so that no label is in the cache from
+    // another test, where drawing it failed.
+    await renderWithKeypad(
+      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+      { labelSize: 23 },
+    );
+    await fireEvent(getInput(), 'focus');
+    await wait(500);
+    // One image per math label, at the label's size: a fraction is taller
+    // than it's wide.
+    const sizes = make.mock.calls.map(([width, height]) => ({ width, height }));
+    expect(sizes.length).toBeGreaterThan(50);
+    expect(sizes.every(({ width, height }) => width > 0 && height > 0)).toBe(
+      true,
+    );
+    make.mockRestore();
+    picture.mockRestore();
+  });
+
+  test('draws no math on the keys without a font', async () => {
+    const make = jest.spyOn(Skia.Surface, 'Make');
+    await render(
+      <MathProvider testID="provider">
+        <Text>No editors</Text>
+      </MathProvider>,
+    );
+    await fireEvent(screen.getByTestId('provider'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 800 } },
+    });
+    await wait(100);
+    expect(make).not.toHaveBeenCalled();
+    make.mockRestore();
+  });
+
+  test('keys do nothing while no editor has the focus', async () => {
+    await renderWithKeypad(
+      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+    );
+    // The keys are there while the keypad is down, out of sight.
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Hide keypad', ...hidden }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: '7', ...hidden }));
+    expect(isKeypadShown()).toBe(false);
+    expect(getInput().props.showSoftInputOnFocus).toBe(false);
+  });
+
+  test('tells what reads its context which editor has the focus', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    let focused: MathProviderContextValue['focused'] = null;
+    const Reader = (): null => {
+      focused = React.useContext(MathProviderContext)?.focused ?? null;
+      return null;
+    };
+    await renderWithKeypad(
+      <>
+        <MathEditor
+          ref={handle}
+          row={Editor.builders.row([])}
+          testID="editor"
+        />
+        <Reader />
+      </>,
+    );
+    expect(focused).toBeNull();
+    await fireEvent(getInput(), 'focus');
+    expect(focused!.handle).toBe(handle.current);
+    await fireEvent(getInput(), 'blur');
+    await wait(100);
+    expect(focused).toBeNull();
+  });
+
+  test('keeps the system keyboard down', async () => {
+    await renderWithKeypad(
+      <MathEditor row={Editor.builders.row([])} testID="editor" />,
+    );
+    expect(getInput().props.showSoftInputOnFocus).toBe(false);
+  });
+
+  test('stays up while the focus moves to another editor', async () => {
+    await renderWithKeypad(
+      <>
+        <MathInput testID="a" />
+        <MathInput testID="b" />
+      </>,
+    );
+    await fireEvent(getInput('a-editor'), 'focus');
+    // The first editor loses the focus before the second gets it.
+    await fireEvent(getInput('a-editor'), 'blur');
+    await fireEvent(getInput('b-editor'), 'focus');
+    await wait(100);
+    expect(isKeypadShown()).toBe(true);
+  });
+
+  test('types into the editor with the focus', async () => {
+    const a = React.createRef<MathEditorHandle>();
+    const b = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <>
+        <MathInput ref={a} testID="a" />
+        <MathInput ref={b} testID="b" />
+      </>,
+    );
+    await fireEvent(getInput('b-editor'), 'focus');
+    // A key shows that it's pressed while the finger is on it.
+    await fireEvent(screen.getByRole('button', { name: '7' }), 'pressIn');
+    await fireEvent(screen.getByRole('button', { name: '7' }), 'pressOut');
+    await pressKey('7');
+    await pressKey('Plus');
+    await pressKey('Fraction');
+    await pressKey('1');
+    expect(tex(a)).toBe('');
+    expect(tex(b)).toBe('7+\\frac{1}{}');
+  });
+
+  test('shows numbers and arithmetic first, and other palettes in tabs', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    for (const name of ['0', '9', 'Plus', 'Minus', 'Times', 'Divide']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    }
+    expect(screen.queryByRole('button', { name: 'alpha' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Greek letters' }));
+    expect(screen.queryByRole('button', { name: '7' })).toBeNull();
+    await pressKey('alpha');
+    expect(tex(handle)).toBe('\\alpha');
+  });
+
+  test('moves into and out of a fraction, and between its rows', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    await pressKey('Fraction');
+    await pressKey('1');
+    await pressKey('Move down');
+    await pressKey('2');
+    await pressKey('Move up');
+    await pressKey('3');
+    await pressKey('Move out, forward');
+    await pressKey('Plus');
+    expect(tex(handle)).toBe('\\frac{13}{2}+');
+
+    // Into the denominator from the right, then out backward.
+    await pressKey('Delete');
+    await pressKey('Move left');
+    await pressKey('4');
+    await pressKey('Move out, backward');
+    await pressKey('5');
+    expect(tex(handle)).toBe('5\\frac{13}{24}');
+  });
+
+  test('visits each slot in turn with the slot keys', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    await pressKey('Fraction');
+    await pressKey('1');
+    await pressKey('Next slot');
+    await pressKey('2');
+    // To the start of the denominator, then of the numerator.
+    await pressKey('Previous slot');
+    await pressKey('Previous slot');
+    await pressKey('3');
+    expect(tex(handle)).toBe('\\frac{31}{2}');
+  });
+
+  test('moves between the cells of a matrix', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Matrices' }));
+    await pressKey('2×2 matrix with brackets');
+    // Into the last cell, then up to the cell above it.
+    await pressKey('Move left');
+    await pressKey('Move up');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Numbers' }));
+    await pressKey('7');
+    // To the end of the next cell.
+    await pressKey('Next slot');
+    await pressKey('8');
+    expect(tex(handle)).toBe('\\begin{bmatrix}1&07\\\\08&1\\end{bmatrix}');
+  });
+
+  test('has a tab of letters, and never shows the system keyboard', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Letters' }));
+    for (const name of ['a', 'm', 'z']) {
+      await pressKey(name);
+    }
+    expect(tex(handle)).toBe('amz');
+    expect(
+      screen.queryByRole('button', { name: 'Letters keyboard' }),
+    ).toBeNull();
+    expect(getInput().props.showSoftInputOnFocus).toBe(false);
+  });
+
+  test('the hide key takes the focus from the editor', async () => {
+    const handle = React.createRef<MathEditorHandle>();
+    await renderWithKeypad(
+      <MathEditor ref={handle} row={Editor.builders.row([])} testID="editor" />,
+    );
+    await fireEvent(getInput(), 'focus');
+    const blur = jest.spyOn(handle.current!, 'blur');
+    await pressKey('Hide keypad');
+    expect(blur).toHaveBeenCalled();
+  });
+
+  test("isn't used by an editor that chooses its keyboard, or can't be typed in", async () => {
+    await renderWithKeypad(
+      <>
+        <MathEditor
+          row={Editor.builders.row([])}
+          showSoftInputOnFocus={true}
+          testID="system"
+        />
+        <MathEditor
+          row={Editor.builders.row([])}
+          readonly={true}
+          testID="readonly"
+        />
+      </>,
+    );
+    await fireEvent(getInput('system'), 'focus');
+    expect(isKeypadShown()).toBe(false);
+    expect(getInput('system').props.showSoftInputOnFocus).toBe(true);
+    await fireEvent(getInput('system'), 'blur');
+
+    await fireEvent(getInput('readonly'), 'focus');
+    expect(isKeypadShown()).toBe(false);
+  });
+
+  test('hides when the focused editor is unmounted', async () => {
+    const row = Editor.builders.row([]);
+    const tree = (shown: boolean): React.ReactElement => (
+      <FontProvider value={stix}>
+        <MathProvider testID="provider">
+          {shown && <MathEditor row={row} testID="editor" />}
+        </MathProvider>
+      </FontProvider>
+    );
+    await render(tree(true));
+    await fireEvent(getInput(), 'focus');
+    expect(isKeypadShown()).toBe(true);
+    // Without a blur event, as when a screen with the editor goes away.
+    await screen.rerender(tree(false));
+    await wait(100);
+    expect(isKeypadShown()).toBe(false);
+  });
+
+  test('hides when the focused editor is disabled', async () => {
+    const row = Editor.builders.row([]);
+    const tree = (disabled: boolean): React.ReactElement => (
+      <FontProvider value={stix}>
+        <MathProvider testID="provider">
+          <MathEditor row={row} disabled={disabled} testID="editor" />
+        </MathProvider>
+      </FontProvider>
+    );
+    await render(tree(false));
+    await fireEvent(getInput(), 'focus');
+    expect(isKeypadShown()).toBe(true);
+    await screen.rerender(tree(true));
+    await wait(100);
+    expect(isKeypadShown()).toBe(false);
+  });
+});
+
+// Where each view, by testID, is in the window: y and height. Jest lays
+// nothing out, and React Native's preset mocks View as a class whose
+// measureInWindow does nothing.
+const placeInWindow = (boxes: Record<string, [number, number]>): void => {
+  const MockView = View as unknown as {
+    prototype: {
+      measureInWindow: (
+        callback: (x: number, y: number, w: number, h: number) => void,
+      ) => void;
+    };
+  };
+  jest
+    .spyOn(MockView.prototype, 'measureInWindow')
+    .mockImplementation(function (
+      this: { props: { testID?: string } },
+      callback,
+    ) {
+      const [y, height] = boxes[this.props.testID ?? ''] ?? [0, 0];
+      callback(0, y, 390, height);
+    });
+};
+
+describe('MathScrollView', () => {
+  // React Native's Jest preset mocks ScrollView as a class with none of
+  // the methods reveal uses, so they're stubbed here: the ScrollView's top
+  // is at the window's top, its content view is `content`, and the editor
+  // is at y 600 to 650 in that content.
+  const stubScrollView = (): jest.Mock => {
+    const content = {};
+    const proto = ScrollView.prototype as unknown as Record<string, unknown>;
+    const scrollTo = jest.fn();
+    Object.assign(proto, {
+      scrollTo,
+      getInnerViewRef: () => content,
+      measureInWindow: (
+        callback: (x: number, y: number, w: number, h: number) => void,
+      ) => callback(0, 0, 390, 800),
+    });
+    const MockView = View as unknown as {
+      prototype: { measureLayout: (...args: unknown[]) => void };
+    };
+    jest
+      .spyOn(MockView.prototype, 'measureLayout')
+      .mockImplementation(function (
+        this: { props: { testID?: string } },
+        relativeTo: unknown,
+        callback: unknown,
+      ) {
+        if (relativeTo === content && this.props.testID === 'input-editor') {
+          (callback as (x: number, y: number, w: number, h: number) => void)(
+            0,
+            600,
+            390,
+            50,
+          );
+        }
+      });
+    return scrollTo;
+  };
+  afterEach(() => {
+    const proto = ScrollView.prototype as unknown as Record<string, unknown>;
+    delete proto.scrollTo;
+    delete proto.getInnerViewRef;
+    delete proto.measureInWindow;
+    jest.restoreAllMocks();
+  });
+
+  test('scrolls the focused editor above the keypad, once', async () => {
+    const scrollTo = stubScrollView();
+    await renderWithKeypad(
+      <MathScrollView testID="scroll">
+        <MathInput testID="input" />
+      </MathScrollView>,
+    );
+    // The keypad's top is at 500: the provider is 800 high and the keypad
+    // 300.
+    placeInWindow({ provider: [0, 800] });
+    await fireEvent(getInput('input-editor'), 'focus');
+    await wait(50);
+    // 650 plus a margin of 16, less the 500 above the keypad.
+    expect(scrollTo).toHaveBeenCalledWith({ y: 166, animated: true });
+
+    // A second reveal before the scroll reports where it got to goes to the
+    // same place, rather than adding to where the first one was going.
+    await fireEvent(getInput('input-editor'), 'blur');
+    await fireEvent(getInput('input-editor'), 'focus');
+    await wait(50);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  test('passes scroll events on', async () => {
+    const onScroll = jest.fn();
+    await renderWithKeypad(
+      <MathScrollView testID="scroll" onScroll={onScroll}>
+        <MathInput testID="input" />
+      </MathScrollView>,
+    );
+    await fireEvent.scroll(screen.getByTestId('scroll'), {
+      nativeEvent: { contentOffset: { x: 0, y: 40 } },
+    });
+    expect(onScroll).toHaveBeenCalledTimes(1);
+  });
+});
