@@ -15,12 +15,14 @@ vi.unmock('../draws-on-cpu');
 let Skia: typeof import('@shopify/react-native-skia').Skia;
 let rasterizePicture: typeof PictureCanvasModule.rasterizePicture;
 let PictureCanvas: typeof PictureCanvasModule.PictureCanvas;
+let getCanvasSize: typeof PictureCanvasModule.getCanvasSize;
 
 beforeAll(async () => {
   await LoadSkiaWeb();
   // Imported after LoadSkiaWeb, which sets up the CanvasKit they draw with.
   ({ Skia } = await import('@shopify/react-native-skia'));
-  ({ rasterizePicture, PictureCanvas } = await import('../picture-canvas'));
+  ({ rasterizePicture, PictureCanvas, getCanvasSize } =
+    await import('../picture-canvas'));
 });
 
 // A picture of a red square, 4 by 4, at (2, 2).
@@ -71,6 +73,50 @@ describe('rasterizePicture', () => {
     const make = vi.spyOn(Skia.Surface, 'Make').mockReturnValue(null);
     expect(rasterizePicture(square(), 8, 8, 1)).toBeNull();
     make.mockRestore();
+  });
+});
+
+describe('getCanvasSize', () => {
+  test('is the math’s size at the screen’s density, rounded up', () => {
+    expect(getCanvasSize(100.2, 40, 2)).toEqual({
+      pixelWidth: 201,
+      pixelHeight: 80,
+      ratio: 2,
+    });
+  });
+
+  test('draws long math at a lower density, within 16384 pixels a side', () => {
+    // Long math in an editor: 10,000 points wide is 30,000 pixels at 3x.
+    const size = getCanvasSize(10_000, 60, 3);
+    expect(size.pixelWidth).toBeLessThanOrEqual(16384);
+    expect(size.pixelWidth).toBeGreaterThan(16300);
+    expect(size.ratio).toBeCloseTo(1.6384, 2);
+    expect(size.pixelHeight).toBe(Math.ceil(60 * size.ratio));
+  });
+
+  test('keeps the canvas within 16,777,216 pixels in all', () => {
+    const size = getCanvasSize(5000, 2000, 2);
+    expect(size.pixelWidth * size.pixelHeight).toBeLessThanOrEqual(16_777_216);
+    expect(size.pixelWidth * size.pixelHeight).toBeGreaterThan(16_700_000);
+    expect(size.pixelWidth).toBeLessThanOrEqual(16384);
+  });
+
+  test('fits however the size rounds', () => {
+    for (const width of [16384.4, 8192.3, 12345.67, 4097.1]) {
+      const size = getCanvasSize(width, 4096.7, 3);
+      expect(size.pixelWidth).toBeLessThanOrEqual(16384);
+      expect(size.pixelWidth * size.pixelHeight).toBeLessThanOrEqual(
+        16_777_216,
+      );
+    }
+  });
+
+  test('is empty for empty math', () => {
+    expect(getCanvasSize(0, 30, 2)).toEqual({
+      pixelWidth: 0,
+      pixelHeight: 60,
+      ratio: 2,
+    });
   });
 });
 

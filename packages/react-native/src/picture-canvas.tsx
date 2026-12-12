@@ -4,16 +4,16 @@ import {
   Canvas,
   ColorType,
   Picture,
-  Skia,
 } from '@shopify/react-native-skia';
 import type { SkPicture } from '@shopify/react-native-skia';
 import { PixelRatio } from 'react-native';
 
 import { drawsOnCpu } from './draws-on-cpu';
+import { drawPictureToImage } from './raster-image';
 
 /**
- * Plays `picture` back on the CPU, with a raster surface, and reads its
- * pixels, as the keypad's key images are drawn.
+ * Plays `picture` back on the CPU, with a raster surface (see
+ * `drawPictureToImage`), and reads its pixels.
  *
  * @param picture The picture to draw, with its top-left corner at (0, 0).
  * @param width The width of the image, in pixels.
@@ -29,19 +29,10 @@ export const rasterizePicture = (
   height: number,
   scale: number,
 ): Uint8Array | null => {
-  if (width <= 0 || height <= 0) {
+  const image = drawPictureToImage(picture, width, height, scale);
+  if (!image) {
     return null;
   }
-  const surface = Skia.Surface.Make(width, height);
-  if (!surface) {
-    return null;
-  }
-  const canvas = surface.getCanvas();
-  canvas.clear(Skia.Color('transparent'));
-  canvas.scale(scale, scale);
-  canvas.drawPicture(picture);
-  surface.flush();
-  const image = surface.makeImageSnapshot();
   const pixels = image.readPixels(0, 0, {
     width,
     height,
@@ -49,8 +40,64 @@ export const rasterizePicture = (
     alphaType: AlphaType.Unpremul,
   });
   image.dispose();
-  surface.dispose();
   return pixels instanceof Uint8Array ? pixels : null;
+};
+
+// The largest <canvas> that every browser draws: Safari's limits are 16384
+// pixels a side and 16,777,216 pixels in all, the smallest of the major
+// browsers'. A bigger one draws nothing.
+const MAX_CANVAS_SIDE = 16384;
+const MAX_CANVAS_AREA = 16_777_216;
+
+/** The size of a canvas, and how many of its pixels a point is drawn as. */
+export type CanvasSize = {
+  readonly pixelWidth: number;
+  readonly pixelHeight: number;
+  readonly ratio: number;
+};
+
+/**
+ * The size of the canvas to draw math `width` by `height` points in size
+ * into: at the screen's density, or less, if that would make a canvas bigger
+ * than a browser draws. Long math is then a little blurry rather than blank.
+ * The ratio is then the largest within each limit, made a little smaller
+ * until the rounded-up size fits too.
+ *
+ * @param width The math's width, in points.
+ * @param height The math's height, in points.
+ * @param pixelRatio The screen's pixels per point.
+ * @returns The canvas's size in pixels, and the pixels per point it's drawn
+ *   at.
+ */
+export const getCanvasSize = (
+  width: number,
+  height: number,
+  pixelRatio: number,
+): CanvasSize => {
+  const sizeAt = (ratio: number): CanvasSize => ({
+    pixelWidth: Math.ceil(width * ratio),
+    pixelHeight: Math.ceil(height * ratio),
+    ratio,
+  });
+  const fits = ({ pixelWidth, pixelHeight }: CanvasSize): boolean =>
+    pixelWidth <= MAX_CANVAS_SIDE &&
+    pixelHeight <= MAX_CANVAS_SIDE &&
+    pixelWidth * pixelHeight <= MAX_CANVAS_AREA;
+  let size = sizeAt(pixelRatio);
+  if (fits(size)) {
+    return size;
+  }
+  let ratio = Math.min(
+    MAX_CANVAS_SIDE / width,
+    MAX_CANVAS_SIDE / height,
+    Math.sqrt(MAX_CANVAS_AREA / (width * height)),
+  );
+  size = sizeAt(ratio);
+  while (!fits(size)) {
+    ratio *= 0.999;
+    size = sizeAt(ratio);
+  }
+  return size;
 };
 
 type Props = {
@@ -61,18 +108,21 @@ type Props = {
 
 // A <canvas> with a 2D context, which the picture is drawn into on the CPU.
 // It takes no WebGL context, so a page can have any number of them. It's
-// drawn at the screen's density, so that it's as sharp as a Skia Canvas, and
-// in a layout effect, before the browser paints, so that a new picture, such
-// as the editor's after a key press, never shows a frame of the old one.
+// drawn at the screen's density, so that it's as sharp as a Skia Canvas,
+// unless that would be bigger than a browser draws (see getCanvasSize). It's
+// drawn in a layout effect, before the browser paints, so that a new picture,
+// such as the editor's after a key press, never shows a frame of the old one.
 //
 // The comments are up here rather than in the function: Jest, whose tests
 // never take this path, counts comment lines in an uncovered function as
 // missed, and Codecov merges that with Vitest's coverage.
 const CpuCanvas = ({ picture, width, height }: Props): React.ReactElement => {
   const ref = React.useRef<HTMLCanvasElement>(null);
-  const ratio = PixelRatio.get();
-  const pixelWidth = Math.ceil(width * ratio);
-  const pixelHeight = Math.ceil(height * ratio);
+  const { pixelWidth, pixelHeight, ratio } = getCanvasSize(
+    width,
+    height,
+    PixelRatio.get(),
+  );
   React.useLayoutEffect(() => {
     const context = ref.current?.getContext('2d');
     if (!context) {

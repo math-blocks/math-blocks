@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Group, Skia, drawAsPicture } from '@shopify/react-native-skia';
+import { Group, drawAsPicture } from '@shopify/react-native-skia';
 import type { SkImage, SkSize } from '@shopify/react-native-skia';
 import { PixelRatio } from 'react-native';
 
@@ -8,31 +8,24 @@ import * as TeX from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import { drawScene } from './draw-scene';
+import { drawPictureToImage } from './raster-image';
 
 // The keypad's math labels are typeset once and drawn off screen into
 // images. Each frame then draws one image per key, rather than typesetting
 // the label and drawing every glyph outline again.
 
-// Records `element` and plays it back into an image, off screen. It's
-// drawAsImage from Skia, except that it draws on the CPU, with a raster
-// surface. On the web, drawAsImage's Surface.MakeOffscreen makes a new WebGL
-// context for every image: drawing 16 labels took about 2 seconds, and past
-// the browser's limit of about 16 contexts it starts losing old ones. Labels
-// are small, so drawing them on the CPU costs little, on any platform.
+// Records `element` and plays it back into an image, off screen, on the CPU
+// (see drawPictureToImage). drawAsImage from Skia would draw it with
+// Surface.MakeOffscreen, which on the web makes a new WebGL context for every
+// image: drawing 16 labels took about 2 seconds, and past the browser's limit
+// of about 16 contexts it starts losing old ones. Labels are small, so drawing
+// them on the CPU costs little, on any platform.
 const drawAsRasterImage = async (
   element: React.ReactElement,
   size: SkSize,
 ): Promise<SkImage | null> => {
   const picture = await drawAsPicture(element);
-  const surface = Skia.Surface.Make(size.width, size.height);
-  if (!surface) {
-    picture.dispose();
-    return null;
-  }
-  surface.getCanvas().drawPicture(picture);
-  surface.flush();
-  const image = surface.makeImageSnapshot();
-  surface.dispose();
+  const image = drawPictureToImage(picture, size.width, size.height);
   picture.dispose();
   return image;
 };
