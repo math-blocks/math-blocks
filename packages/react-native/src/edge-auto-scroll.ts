@@ -13,6 +13,22 @@ export const EDGE_ZONE = 32;
  */
 export const MAX_EDGE_SPEED = 600;
 
+/**
+ * How fast to scroll, in points a second, negative to the left, for a drag
+ * at `seenX` in the part of the math in view, which is `width` wide. The
+ * edge zone is a quarter of the width in a view too narrow for `EDGE_ZONE`.
+ */
+export const getEdgeSpeed = (seenX: number, width: number): number => {
+  const zone = Math.min(EDGE_ZONE, width / 4);
+  if (seenX < zone) {
+    return -MAX_EDGE_SPEED * Math.min(1, (zone - seenX) / zone);
+  }
+  if (seenX > width - zone) {
+    return MAX_EDGE_SPEED * Math.min(1, (seenX - (width - zone)) / zone);
+  }
+  return 0;
+};
+
 type Point = { readonly x: number; readonly y: number };
 
 /**
@@ -81,19 +97,6 @@ export const useEdgeAutoScroll = (
   }, []);
   React.useEffect(() => stop, [stop]);
 
-  // How fast to scroll, in points a second, negative to the left, for a drag
-  // at `seenX` in a view `width` wide.
-  const getSpeed = (seenX: number, width: number): number => {
-    const zone = Math.min(EDGE_ZONE, width / 4);
-    if (seenX < zone) {
-      return -MAX_EDGE_SPEED * Math.min(1, (zone - seenX) / zone);
-    }
-    if (seenX > width - zone) {
-      return MAX_EDGE_SPEED * Math.min(1, (seenX - (width - zone)) / zone);
-    }
-    return 0;
-  };
-
   const tick = (): void => {
     frame.current = null;
     const current = drag.current;
@@ -104,7 +107,7 @@ export const useEdgeAutoScroll = (
     if (!current || width === null || !scroller) {
       return;
     }
-    const speed = getSpeed(current.seenX, width);
+    const speed = getEdgeSpeed(current.seenX, width);
     const now = Date.now();
     // A frame's worth at most, so that a slow frame doesn't jump.
     const seconds = Math.min((now - lastTime.current) / 1000, 1 / 30);
