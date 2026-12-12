@@ -7,8 +7,8 @@ import type { PanGesture } from 'react-native-gesture-handler';
 import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
 
-import { MathProviderContext } from './math-provider-context';
 import type { ViewRef } from './math-provider-context';
+import { useOverlayBoxes } from './overlay-boxes';
 import { OverlayPortal } from './overlay-portal';
 
 /**
@@ -80,61 +80,11 @@ type Props = {
   readonly apply: (action: Editor.Action) => Editor.State;
   /** Called with the selection after each change a handle makes. */
   readonly onChange: (selection: Editor.Selection) => void;
-};
-
-const sameRect = (a: LayoutRectangle, b: LayoutRectangle): boolean =>
-  a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
-
-type Boxes = { readonly view: LayoutRectangle; readonly clip: LayoutRectangle };
-
-// Where `view` and `clip` are in the overlay, measured each frame while
-// `shown`, since the editor can move without telling anything: a scroll view
-// around it, or the editor's own, can scroll.
-const useOverlayBoxes = (
-  shown: boolean,
-  view: React.RefObject<ViewRef | null>,
-  clip: React.RefObject<ViewRef | null>,
-): Boxes | null => {
-  const overlay = React.useContext(MathProviderContext)?.overlay;
-  const [boxes, setBoxes] = React.useState<Boxes | null>(null);
-  React.useEffect(() => {
-    if (!shown || !overlay) {
-      setBoxes(null);
-      return;
-    }
-    let stopped = false;
-    let frame = 0;
-    const tick = (): void => {
-      const viewNode = view.current;
-      const clipNode = clip.current;
-      if (viewNode && clipNode) {
-        overlay.measure(viewNode, (viewRect) => {
-          overlay.measure(clipNode, (clipRect) => {
-            if (stopped) {
-              return;
-            }
-            setBoxes((prev) => {
-              if (
-                prev &&
-                sameRect(prev.view, viewRect) &&
-                sameRect(prev.clip, clipRect)
-              ) {
-                return prev;
-              }
-              return { view: viewRect, clip: clipRect };
-            });
-          });
-        });
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    tick();
-    return () => {
-      stopped = true;
-      cancelAnimationFrame(frame);
-    };
-  }, [shown, overlay, view, clip]);
-  return boxes;
+  /**
+   * Called while a handle is dragged, with where its end is in `view`, for
+   * the loupe to follow, and with null when it's let go.
+   */
+  readonly onLoupe: (fingerX: number | null) => void;
 };
 
 // Drags one end of the selection, keeping the other where it is.
@@ -186,13 +136,14 @@ const useHandleDrag = (
         touch: { x: e.absoluteX, y: e.absoluteY },
       };
       setDragging(side);
+      latest.current.onLoupe(grab.current.caret.x);
     },
     onUpdate: (e) => {
       const from = grab.current;
       if (!from) {
         return;
       }
-      const { getScene, apply, onChange } = latest.current;
+      const { getScene, apply, onChange, onLoupe } = latest.current;
       // The caret moves as far as the touch, rather than jumping to it, so
       // that the end doesn't move when the handle is grabbed off centre. The
       // touch is measured in the window, since the handle moves under it.
@@ -226,8 +177,12 @@ const useHandleDrag = (
         });
       }
       onChange(next.selection);
+      onLoupe(point.x);
     },
     onFinalize: () => {
+      if (grab.current) {
+        latest.current.onLoupe(null);
+      }
       grab.current = null;
       setDragging(null);
     },

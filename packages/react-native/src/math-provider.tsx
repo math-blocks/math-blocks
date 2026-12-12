@@ -14,6 +14,7 @@ import { MathProviderContext } from './math-provider-context';
 import type {
   MathProviderContextValue,
   FocusedEditor,
+  Insets,
   OverlayHost,
   ViewRef,
 } from './math-provider-context';
@@ -24,17 +25,14 @@ export type MathProviderProps = {
   /** Changes the keypad's look. Defaults to `MATH_KEYPAD_STYLES.light`. */
   readonly keypadStyle?: Partial<MathKeypadStyle>;
   /**
-   * Space to leave under the keys, such as the bottom safe area inset from
-   * `useSafeAreaInsets()`, so that they stay clear of the home indicator.
+   * Space to leave at the edges of the screen, such as the safe area insets
+   * from `useSafeAreaInsets()`, which can be passed as they are. The keys
+   * stay clear of the bottom, left and right ones, for the home indicator and
+   * for a notch when the phone is turned sideways. The loupe stays clear of
+   * the top, left and right ones, for the status bar and the notch. Any left
+   * out is 0.
    */
-  readonly bottomInset?: number;
-  /**
-   * Space to leave beside the keys, such as the left and right safe area
-   * insets, so that they stay clear of a notch when the phone is turned
-   * sideways.
-   */
-  readonly leftInset?: number;
-  readonly rightInset?: number;
+  readonly insets?: Partial<Insets>;
   readonly style?: StyleProp<ViewStyle>;
   /**
    * Finds the keypad in tests: its view gets the ID with `-keypad` added.
@@ -58,7 +56,7 @@ const BLUR_DELAY_MS = 50;
  *
  * ```tsx
  * <FontDataContext.Provider value={fontData}>
- *   <MathProvider bottomInset={insets.bottom}>
+ *   <MathProvider insets={useSafeAreaInsets()}>
  *     <MathScrollView>
  *       <MathInput />
  *     </MathScrollView>
@@ -84,8 +82,9 @@ const BLUR_DELAY_MS = 50;
  *
  * Above the children and below the keypad, it draws a layer for what an
  * editor shows outside its own bounds, such as selection handles, which a
- * `ScrollView` around the editor would otherwise clip. The keypad covers
- * it, as the system keyboard covers a text field's handles.
+ * `ScrollView` around the editor would otherwise clip, and the loupe that
+ * magnifies the math while a finger moves the cursor. The keypad covers it,
+ * as the system keyboard covers a text field's handles and loupe.
  *
  * An editor that sets `showSoftInputOnFocus` doesn't use the keypad, nor does
  * a read-only or disabled one. It reads the font for its labels from
@@ -93,7 +92,13 @@ const BLUR_DELAY_MS = 50;
  */
 export const MathProvider = (props: MathProviderProps): React.ReactElement => {
   const keypadStyle = { ...MATH_KEYPAD_STYLES.light, ...props.keypadStyle };
-  const { testID, bottomInset = 0, leftInset = 0, rightInset = 0 } = props;
+  const { testID } = props;
+  const {
+    top: topInset = 0,
+    right: rightInset = 0,
+    bottom: bottomInset = 0,
+    left: leftInset = 0,
+  } = props.insets ?? {};
 
   const [target, setTarget] = React.useState<FocusedEditor | null>(null);
   const targetRef = React.useRef(target);
@@ -129,14 +134,25 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
       measure: (view, callback) => {
         // The layer is there from the provider's first render on, before an
         // editor inside it can ask.
-        overlayRef.current?.measureInWindow((layerX, layerY) => {
-          view.measureInWindow((x, y, width, height) => {
-            callback({ x: x - layerX, y: y - layerY, width, height });
-          });
-        });
+        overlayRef.current?.measureInWindow(
+          (layerX, layerY, layerWidth, layerHeight) => {
+            view.measureInWindow((x, y, width, height) => {
+              callback(
+                { x: x - layerX, y: y - layerY, width, height },
+                { width: layerWidth, height: layerHeight },
+              );
+            });
+          },
+        );
+      },
+      insets: {
+        top: topInset,
+        right: rightInset,
+        bottom: bottomInset,
+        left: leftInset,
       },
     }),
-    [],
+    [topInset, rightInset, bottomInset, leftInset],
   );
 
   const context = React.useMemo(

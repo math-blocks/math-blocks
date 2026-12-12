@@ -120,9 +120,7 @@ const Demo = (): React.ReactElement => {
   const keypad = (
     <MathProvider
       keypadStyle={MATH_KEYPAD_STYLES[keypadTheme]}
-      bottomInset={insets.bottom}
-      leftInset={insets.left}
-      rightInset={insets.right}
+      insets={insets}
       testID="keypad-provider"
     >
       {content}

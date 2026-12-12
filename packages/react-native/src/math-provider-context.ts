@@ -44,13 +44,33 @@ export type OverlayHost = {
   readonly remove: (key: string) => void;
   /**
    * Measures `view` in the overlay's coordinates, and calls `callback` with
-   * its box. Like `measureInWindow`, it may never call back for a view that
+   * its box and the overlay's size. Like `measureInWindow`, it may never call back for a view that
    * isn't mounted.
    */
   readonly measure: (
     view: ViewRef,
-    callback: (rect: LayoutRectangle) => void,
+    callback: (rect: LayoutRectangle, layer: LayerSize) => void,
   ) => void;
+  /**
+   * How far from each edge of the overlay something drawn in it, such as a
+   * loupe, keeps clear of: the `MathProvider`'s `insets`, with 0 for any it
+   * leaves out.
+   */
+  readonly insets: Insets;
+};
+
+/** The overlay's size, which `OverlayHost.measure` also gives. */
+export type LayerSize = { readonly width: number; readonly height: number };
+
+/**
+ * Space at each edge of the screen, such as the safe area insets from
+ * `useSafeAreaInsets()`, which have this shape.
+ */
+export type Insets = {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
 };
 
 /**
@@ -67,8 +87,8 @@ export type MathProviderContextValue = {
   /** Called when an editor loses the focus. */
   readonly blur: (handle: MathEditorHandle) => void;
   /**
-   * The layer above the app and below the keypad. It's the same on every
-   * render.
+   * The layer above the app and below the keypad. It changes only when the
+   * provider's insets do.
    */
   readonly overlay: OverlayHost;
 };

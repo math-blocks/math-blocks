@@ -1,0 +1,223 @@
+import type { LayoutRectangle } from 'react-native';
+
+import type { LayerSize, Insets } from './math-provider-context';
+
+// The card's size and corners, in points. It's as wide as a phone's loupe,
+// and tall enough for a fraction or two at the loupe's zoom.
+export const LOUPE_WIDTH = 210;
+export const LOUPE_MAX_HEIGHT = 110;
+// How tall the card is when it shrinks to the cursor's row, near the top.
+export const LOUPE_ROW_HEIGHT = 56;
+export const LOUPE_RADIUS = 14;
+// Space above and below the math inside the card.
+const PADDING = 8;
+// The pointer from the card to the cursor: how far it sticks out, and how
+// wide it is where it meets the card.
+export const POINTER_LENGTH = 10;
+export const POINTER_WIDTH = 20;
+// How far the card's bottom is above the editor.
+const GAP_ABOVE_EDITOR = 12;
+// How far the card stays inside the insets at each edge of the overlay.
+const EDGE_MARGIN = 12;
+// How far, beside the finger, the card is when there's no room above.
+const SIDE_GAP = 28;
+// How much less a card beside the finger has to run off the screen on the
+// other side before it flips there, once it runs off on its own side, so
+// that it doesn't flicker between them.
+const FLIP_ROOM = 40;
+// How tall the cursor is in the loupe, which sets the zoom, and the zoom's
+// limits. At MathEditor's default font size the cursor is already about as
+// tall, so the loupe only lifts the math out from under the finger.
+const CURSOR_HEIGHT = 32;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 2;
+// Room left around the card and pointer in the loupe's canvas for the shadow.
+export const SHADOW_MARGIN = 16;
+
+const clamp = (value: number, min: number, max: number): number =>
+  Math.min(Math.max(value, min), Math.max(min, max));
+
+/** Which side of the finger the card is on when it doesn't fit above it. */
+export type LoupeSide = 'left' | 'right';
+
+export type LoupeInput = {
+  readonly layer: LayerSize;
+  readonly insets: Insets;
+  /** The view the math is drawn in, in the overlay. */
+  readonly view: LayoutRectangle;
+  /** The editor, in the overlay. The card goes above it. */
+  readonly clip: LayoutRectangle;
+  /** The size of the drawing of the math. */
+  readonly drawing: { readonly width: number; readonly height: number };
+  /** The caret the loupe follows, in the drawing. */
+  readonly caret: LayoutRectangle;
+  /**
+   * Where the math's first and last carets are, in the drawing. The loupe
+   * doesn't follow the finger past them.
+   */
+  readonly firstX: number;
+  readonly lastX: number;
+  /** Where the finger is, in the drawing. */
+  readonly fingerX: number;
+  /**
+   * The side the card was on in the last layout of this drag, if it was
+   * beside the finger.
+   */
+  readonly side: LoupeSide | null;
+};
+
+export type LoupeLayout = {
+  /** Above the editor, or beside the finger when there's no room above. */
+  readonly placement: 'above' | LoupeSide;
+  /** The card, in the overlay. */
+  readonly card: LayoutRectangle;
+  /** The tip of the pointer, in the overlay. */
+  readonly tip: { readonly x: number; readonly y: number };
+  /**
+   * Where the pointer meets the card: its middle, along the card's bottom
+   * when it's above the editor, or along the side facing the finger.
+   */
+  readonly base: { readonly x: number; readonly y: number };
+  readonly zoom: number;
+  /**
+   * Moves the drawing into the card, after scaling it by `zoom`: a point at
+   * (x, y) in the drawing is at (x * zoom + translateX, y * zoom +
+   * translateY) from the card's top-left corner.
+   */
+  readonly translateX: number;
+  readonly translateY: number;
+  /** What the canvas that draws the card and its shadow covers. */
+  readonly bounds: LayoutRectangle;
+  /** The side to pass in with the next layout of this drag. */
+  readonly side: LoupeSide | null;
+};
+
+// Where the drawing goes, vertically, in a card `height` tall: the whole
+// math, centred, when it fits, or else the caret's row, centred, without
+// leaving a gap above or below the math.
+const getTranslateY = (
+  height: number,
+  zoom: number,
+  input: LoupeInput,
+): number => {
+  const mathHeight = input.drawing.height * zoom;
+  if (mathHeight + 2 * PADDING <= height) {
+    return (height - mathHeight) / 2;
+  }
+  const caretMiddle = (input.caret.y + input.caret.height / 2) * zoom;
+  return clamp(
+    height / 2 - caretMiddle,
+    height - PADDING - mathHeight,
+    PADDING,
+  );
+};
+
+/**
+ * Where the loupe goes, and how it draws the math, while a finger at
+ * `fingerX` moves the cursor or drags a selection.
+ */
+export const layOutLoupe = (input: LoupeInput): LoupeLayout => {
+  const { layer, insets, view, clip, caret } = input;
+  const zoom = clamp(CURSOR_HEIGHT / caret.height, MIN_ZOOM, MAX_ZOOM);
+  const fingerX = clamp(input.fingerX, input.firstX, input.lastX);
+  // The finger and the caret in the overlay.
+  const x = view.x + fingerX;
+  const caretY = view.y + caret.y + caret.height / 2;
+
+  const minLeft = insets.left + EDGE_MARGIN;
+  const maxRight = layer.width - insets.right - EDGE_MARGIN;
+  const minTop = insets.top + EDGE_MARGIN;
+  const fullHeight = Math.min(
+    input.drawing.height * zoom + 2 * PADDING,
+    LOUPE_MAX_HEIGHT,
+  );
+  const bottom = clip.y - GAP_ABOVE_EDITOR - POINTER_LENGTH;
+
+  const finish = (
+    placement: LoupeLayout['placement'],
+    card: LayoutRectangle,
+    base: { x: number; y: number },
+  ): LoupeLayout => {
+    const tip =
+      placement === 'above'
+        ? { x: base.x, y: base.y + POINTER_LENGTH }
+        : placement === 'right'
+          ? { x: base.x - POINTER_LENGTH, y: base.y }
+          : { x: base.x + POINTER_LENGTH, y: base.y };
+    const left = Math.min(card.x, tip.x) - SHADOW_MARGIN;
+    const top = Math.min(card.y, tip.y) - SHADOW_MARGIN;
+    const right = Math.max(card.x + card.width, tip.x) + SHADOW_MARGIN;
+    const lower = Math.max(card.y + card.height, tip.y) + SHADOW_MARGIN;
+    const translateY = getTranslateY(card.height, zoom, input);
+    // The caret's column is drawn over the pointer when the card is above,
+    // and in the card's middle when it's beside the finger.
+    const column = placement === 'above' ? base.x - card.x : card.width / 2;
+    return {
+      placement,
+      card,
+      tip,
+      base,
+      zoom,
+      translateX: column - fingerX * zoom,
+      translateY,
+      bounds: { x: left, y: top, width: right - left, height: lower - top },
+      side: placement === 'above' ? input.side : placement,
+    };
+  };
+
+  // Above the editor, the whole math if it fits, or else just the caret's
+  // row.
+  for (const height of [fullHeight, Math.min(fullHeight, LOUPE_ROW_HEIGHT)]) {
+    if (bottom - height >= minTop) {
+      const left = clamp(x - LOUPE_WIDTH / 2, minLeft, maxRight - LOUPE_WIDTH);
+      const card = { x: left, y: bottom - height, width: LOUPE_WIDTH, height };
+      const inset = LOUPE_RADIUS + POINTER_WIDTH / 2;
+      const base = {
+        x: clamp(x, left + inset, left + LOUPE_WIDTH - inset),
+        y: bottom,
+      };
+      return finish('above', card, base);
+    }
+  }
+
+  // Beside the finger: on the side it was on, if any, or else the side with
+  // more room. It flips once it runs off the screen there, if it runs off
+  // less on the other side.
+  const overflow = (side: LoupeSide): number =>
+    side === 'right'
+      ? x + SIDE_GAP + LOUPE_WIDTH - maxRight
+      : minLeft - (x - SIDE_GAP - LOUPE_WIDTH);
+  const other = (side: LoupeSide): LoupeSide =>
+    side === 'right' ? 'left' : 'right';
+  let side: LoupeSide =
+    input.side ?? (overflow('right') <= overflow('left') ? 'right' : 'left');
+  if (
+    overflow(side) > 0 &&
+    (overflow(other(side)) <= 0 ||
+      overflow(other(side)) < overflow(side) - FLIP_ROOM)
+  ) {
+    side = other(side);
+  }
+  const height = fullHeight;
+  const top = clamp(
+    caretY - height / 2,
+    minTop,
+    layer.height - EDGE_MARGIN - height,
+  );
+  // On a narrow screen it may not fit on either side; it then stays on the
+  // screen, over the finger's side.
+  const left = clamp(
+    side === 'right'
+      ? x + SIDE_GAP - POINTER_LENGTH
+      : x - SIDE_GAP + POINTER_LENGTH - LOUPE_WIDTH,
+    minLeft,
+    maxRight - LOUPE_WIDTH,
+  );
+  const card = { x: left, y: top, width: LOUPE_WIDTH, height };
+  const inset = LOUPE_RADIUS + POINTER_WIDTH / 2;
+  const base = {
+    x: side === 'right' ? left : left + LOUPE_WIDTH,
+    y: clamp(caretY, top + inset, top + height - inset),
+  };
+  return finish(side, card, base);
+};

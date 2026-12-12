@@ -113,4 +113,71 @@ test.describe('on a touch screen', () => {
 
     expect(errors).toEqual([]);
   });
+
+  // The loupe's place comes from where the editor really is on the page,
+  // which Jest can't lay out.
+  test('a drag from the cursor moves it, with the loupe above it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 400, height: 760 });
+    const errors = collectErrors(page);
+    await page.goto('/#editor');
+
+    const math = page.getByTestId('editor-math');
+    const canvas = math.locator('canvas');
+    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    const before = (await math.boundingBox())!;
+    await page.touchscreen.tap(
+      before.x + before.width - 5,
+      before.y + before.height / 2,
+    );
+    await expect(page.getByTestId('editor-input')).toBeFocused();
+    const tex = await page.getByTestId('editor-tex').textContent();
+
+    // The keypad came up and scrolled the editor above it. Once it's still,
+    // the cursor is at the end of the math, which is the canvas's right
+    // edge, unless the math is wider than the editor, and scrolled to it.
+    await expect(async () => {
+      const a = await math.boundingBox();
+      await page.waitForTimeout(100);
+      expect(await math.boundingBox()).toEqual(a);
+    }).toPass();
+    const box = (await math.boundingBox())!;
+    const drawn = (await canvas.boundingBox())!;
+    const x = Math.min(drawn.x + drawn.width, box.x + box.width) - 2;
+    const y = box.y + box.height / 2;
+    const client = await page.context().newCDPSession(page);
+    const touch = (
+      type: 'touchStart' | 'touchMove' | 'touchEnd',
+      at: number,
+    ): Promise<unknown> =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x: at, y }],
+      });
+    await touch('touchStart', x);
+    for (let step = 1; step <= 10; step++) {
+      await touch('touchMove', x - step * 6);
+    }
+
+    const loupe = page.getByTestId('math-loupe');
+    await expect(loupe).toBeVisible();
+    const editor = (await page.getByTestId('editor').boundingBox())!;
+    const shown = (await loupe.boundingBox())!;
+    // Above the editor, give or take the room its canvas leaves for the
+    // shadow, and over the finger.
+    expect(shown.y + shown.height).toBeLessThan(editor.y + 20);
+    expect(shown.x).toBeLessThan(x - 60);
+    expect(shown.x + shown.width).toBeGreaterThan(x - 60);
+
+    await touch('touchEnd', x - 60);
+    await expect(loupe).toHaveCount(0);
+    // The cursor moved back into the math: typing goes there, not at the
+    // end.
+    await page.keyboard.type('9');
+    await expect(page.getByTestId('editor-tex')).not.toHaveText(`${tex}9`);
+    await expect(page.getByTestId('editor-tex')).toHaveText(/9/);
+
+    expect(errors).toEqual([]);
+  });
 });

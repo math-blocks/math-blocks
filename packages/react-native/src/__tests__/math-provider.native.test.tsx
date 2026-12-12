@@ -517,7 +517,7 @@ describe('MathProvider turned sideways', () => {
   test('keeps the keys clear of the sides', async () => {
     await render(
       <FontProvider value={stix}>
-        <MathProvider testID="provider" leftInset={59} rightInset={47}>
+        <MathProvider testID="provider" insets={{ left: 59, right: 47 }}>
           <MathEditor row={Editor.builders.row([])} testID="editor" />
         </MathProvider>
       </FontProvider>,
@@ -744,11 +744,31 @@ describe('OverlayPortal', () => {
     );
     // The overlay starts 100 down the window, under a header.
     placeInWindow({ 'provider-overlay': [100, 700], target: [250, 40] });
-    const rect = await new Promise((resolve) => {
-      host!.measure(target.current!, resolve);
+    const measured = await new Promise((resolve) => {
+      host!.measure(target.current!, (rect, layer) => resolve({ rect, layer }));
     });
-    expect(rect).toEqual({ x: 0, y: 150, width: 390, height: 40 });
+    // The view's box, and the overlay's size.
+    expect(measured).toEqual({
+      rect: { x: 0, y: 150, width: 390, height: 40 },
+      layer: { width: 390, height: 700 },
+    });
     jest.restoreAllMocks();
+  });
+
+  test('passes its insets on, for the loupe to keep clear of', async () => {
+    const insets: unknown[] = [];
+    const Probe = (): null => {
+      insets.push(React.useContext(MathProviderContext)?.overlay.insets);
+      return null;
+    };
+    await render(
+      <FontProvider value={stix}>
+        <MathProvider insets={{ top: 47, left: 10, right: 20 }}>
+          <Probe />
+        </MathProvider>
+      </FontProvider>,
+    );
+    expect(insets.at(-1)).toEqual({ top: 47, right: 20, bottom: 0, left: 10 });
   });
 
   test('gives editors the same overlay while the focus moves', async () => {
