@@ -1,5 +1,23 @@
 # @math-blocks/react
 
+## 0.4.1
+
+### Patch Changes
+
+- e3531bf: Support React 19 as well as React 18: the `react` peer dependency is now `^18.0.0 || ^19.0.0`. SVG element IDs are the same on both versions.
+- b8a0703: With `emptyRowPlaceholders` set to `"solid"` (the default) or `"dashed"`, the placeholder box in an empty row is now as tall as the cursor, and the cursor inside it is as tall as the cursor anywhere else, instead of about half as tall.
+- 9fdf136: `MathEditor`, `MathRenderer` and their copy and paste use the key mapping, commands, handle core and clipboard TeX now exported from `@math-blocks/editor` and `@math-blocks/tex`. `MathEditorHandle` and `EditorCommand` are still exported, and behaviour doesn't change.
+- 765d2ca: `MathEditor` and `MathRenderer` hit-test, clamp drags and scroll to the cursor with the functions now exported from `@math-blocks/typesetter`. Their behaviour doesn't change.
+- e1cf91c: `MathRenderer`, `MathEditor` and `MathInput` draw scenes with the helpers now exported from `@math-blocks/typesetter` and `@math-blocks/opentype`. What they draw doesn't change.
+- 7e496b7: `FontDataContext` and `MathEditor`'s state and undo history now come from `@math-blocks/react-common`. `FontDataContext` is still exported from `@math-blocks/react`, so imports don't change.
+- Updated dependencies
+  - @math-blocks/typesetter@0.2.2
+  - @math-blocks/editor@0.3.1
+  - @math-blocks/opentype@0.3.1
+  - @math-blocks/react-common@0.0.1
+  - @math-blocks/semantic@0.4.1
+  - @math-blocks/tex@0.4.1
+
 ## 0.4.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
     "name": "@math-blocks/typesetter",
-    "version": "0.2.1",
+    "version": "0.2.2",
     "description": "Lays out math editor trees as renderer-agnostic scene graphs",
     "repository": {
         "type": "git",

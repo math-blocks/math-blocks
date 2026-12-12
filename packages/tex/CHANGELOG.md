@@ -1,5 +1,14 @@
 # @math-blocks/tex
 
+## 0.4.1
+
+### Patch Changes
+
+- f4764d2: `parse` puts the contents of a brace group into the row around it, so `parse('{-3z-z}')` gives the same row as `parse('-3z-z')` instead of a row nested in a row. The editor can't edit a nested row, so clicking such math in `MathEditor` or `MathInput` hid all of it. A command whose result is several nodes, such as `\textcolor{red}{ab}` or `\mathbb{RC}`, is spliced into the row the same way.
+- 9fdf136: Export `operators`, the macros that stand for themselves (such as `sin` and `lim`), for the typesetter context, and the TeX side of copying and pasting: `selectionToTeX(row, selection)` and `rowFromClipboard(text)`, which reads pasted TeX and drops delimiters such as `$…# @math-blocks/tex.
+- Updated dependencies
+  - @math-blocks/editor@0.3.1
+
 ## 0.4.0
 
 ### Minor Changes

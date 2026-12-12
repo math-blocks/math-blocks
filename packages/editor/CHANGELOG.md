@@ -1,5 +1,24 @@
 # @math-blocks/editor
 
+## 0.3.1
+
+### Patch Changes
+
+- 9fdf136: Export the editing behaviour that editor components share, so `@math-blocks/react` and React Native can use the same code: `keyToAction(key, modifiers)` and `keyUpToAction(key)` map key presses to actions from plain values, `runCommand` and the `EditorCommand` type run the named commands that shortcuts use, `createEditorHandle` and `EditorHandleCore` give the platform-independent part of an editor's imperative handle, and `SelectionUtils.getSelectedRow` returns the nodes a selection covers.
+- c485aa3: Add a `derivatives` option to `Editor.parse` that reads Leibniz's notation as derivatives: `dy/dx` and `d²y/dx²` become `Derivative` nodes, `∂z/∂x` and `∂²z/∂x∂y` become `PartialDerivative` nodes, and the operator `d/dx` applies to the parentheses after it, or else to the rest of the product. Without it, `d` is still a variable, and `∂` now throws "'∂' isn't supported yet" instead of "Unexpected character".
+- b4f143a: `Editor.parse` takes two new options, so the caller can say what a letter means in the problem at hand:
+
+  - `functions`: the letters that name functions, e.g. `['f', 'g']`. A listed letter followed by parentheses is a `Function` node, so `f(x) = x^2` defines `f`, and `f(x, y)` has two arguments. Any other letter followed by parentheses is still a product, so `a(x)` is `a·x`.
+  - `constants`: `['e']` makes `e` Euler's number, an `E` node, as in `y = e^x`. Without it `e` is a variable, as in factoring `e^2 - 4`.
+
+  Both default to none, so parsing is unchanged unless they're passed. `Editor.print` prints `Function` and `E` nodes instead of throwing.
+
+- 17bc735: `Editor.print` prints `Derivative` and `PartialDerivative` nodes instead of throwing. The derivative of a function application uses primes, as in `f′(x)`; the derivative of a variable is a fraction, as in `dy/dx` or `∂z/∂x`; and the derivative of any other expression is `d/dx` or `∂/∂x` followed by the expression in parentheses. A minus sign in front of a derivative adds no parentheses.
+- ad33d61: `isOperator` now includes the middle dot `·` (U+00B7) that typing `*` inserts, like `⋅` (`\cdot`) and `×` (`\times`). Typing `/` after a product written with `*`, such as `1*5`, takes only the factor after the last `·` as the numerator, and the typesetter puts the same space around `·` as around `⋅`.
+- a0d0d04: `print` prints `\pm` and `\mp` signs (`UnaryPlusMinus` and `UnaryMinusPlus` nodes), such as `x = \pm 2`, instead of throwing. A negated root, such as `-\sqrt{7}`, is printed without parentheses.
+- Updated dependencies
+  - @math-blocks/semantic@0.4.1
+
 ## 0.3.0
 
 ### Minor Changes
