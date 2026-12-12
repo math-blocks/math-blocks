@@ -114,7 +114,8 @@ export type TouchSelection = {
  *   that dragging past it selects up to its start or end.
  * - On a focused editor with no selection, a touch that starts on the caret,
  *   or within `CARET_SLOP` of it, and drags moves the cursor straight away,
- *   with no long press, and doesn't scroll.
+ *   with no long press, and doesn't scroll. If it stays still for a long
+ *   press instead, it selects, as a long press anywhere else does.
  * - While a finger moves the cursor, or a drag selects, `onDrag` says where
  *   it is, for a loupe that shows the math under it and to scroll the math
  *   when it holds near an edge.
@@ -341,10 +342,20 @@ export const useTouchSelection = ({
     },
     onActivate: (e) => {
       // On the web, only a focused editor selects with a drag. Otherwise the
-      // drag does nothing, as a drag on text that isn't editable. A drag that
-      // moves the cursor doesn't select either.
-      if ((web && !activeAtBegin.current) || cursorGrab.current) {
+      // drag does nothing, as a drag on text that isn't editable.
+      if (web && !activeAtBegin.current) {
         return;
+      }
+      if (cursorGrab.current) {
+        // A drag that moves the cursor doesn't select. But on iOS and
+        // Android, a touch near the caret that stays still for a long press
+        // selects, as one anywhere else does, rather than waiting to move
+        // the cursor.
+        if (web || cursorMoved.current) {
+          return;
+        }
+        cursorGrab.current = null;
+        setMovingCursor(false);
       }
       // The selection starts where the touch went down, not where the drag
       // activated, which is a little way along it.

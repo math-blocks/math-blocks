@@ -99,14 +99,19 @@ const frame = (): Promise<void> =>
   act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
 const renderEditor = async (
-  options: { focus?: boolean; tex?: string } = {},
+  options: { focus?: boolean; tex?: string; fontSize?: number } = {},
 ): Promise<React.RefObject<MathEditorHandle | null>> => {
-  const { focus = true, tex = 'abc' } = options;
+  const { focus = true, tex = 'abc', fontSize } = options;
   const handle = React.createRef<MathEditorHandle>();
   await render(
     <FontProvider value={stix}>
       <MathProvider testID="provider">
-        <MathEditor ref={handle} row={Tex.parse(tex)} testID="editor" />
+        <MathEditor
+          ref={handle}
+          row={Tex.parse(tex)}
+          fontSize={fontSize}
+          testID="editor"
+        />
       </MathProvider>
     </FontProvider>,
   );
@@ -268,6 +273,51 @@ describe('the loupe', () => {
     ).toBeGreaterThan(0);
     await select([['end', { ...END, pointerType: PointerType.TOUCH }]]);
   });
+  test('zooms smoothly when the caret changes size', async () => {
+    // Small enough for the loupe to zoom in, and for the card to grow
+    // with the zoom rather than stop at its tallest.
+    const handle = await renderEditor({ tex: 'x^{2}a', fontSize: 20 });
+    const drag = startGesture(GESTURE_TEST_IDS.cursorDrag);
+    const from = caretAtEnd();
+    // Past the end, which leaves the cursor there.
+    await drag([
+      ['begin', from],
+      ['activate', from],
+      ['update', { translationX: 20, translationY: 0 }],
+    ]);
+    expect(handle.current!.getState().selection.focus.path).toEqual([]);
+    expect(loupeShown()).toBe(true);
+    // The card is as tall as the math, zoomed, so it grows with the zoom.
+    const height = (): number =>
+      (
+        StyleSheet.flatten(
+          screen.getByTestId(LOUPE_TEST_ID, hidden).props.style,
+        ) as { height: number }
+      ).height;
+    const before = height();
+    // The clock only moves when the test moves it, so that slow renders
+    // don't skip the animation.
+    jest.useFakeTimers({ now: Date.now() });
+    try {
+      // Into the superscript, whose smaller caret the loupe zooms in more
+      // on.
+      await act(() => handle.current!.run('moveLeft'));
+      await act(() => handle.current!.run('moveLeft'));
+      expect(handle.current!.getState().selection.focus.path.length).toBe(2);
+      // It doesn't jump to the new zoom, but grows to it.
+      expect(height()).toBe(before);
+      await act(() => jest.advanceTimersByTime(50));
+      const during = height();
+      await act(() => jest.advanceTimersByTime(200));
+      const after = height();
+      expect(after).toBeGreaterThan(before);
+      expect(during).toBeGreaterThan(before);
+      expect(during).toBeLessThan(after);
+    } finally {
+      jest.useRealTimers();
+    }
+    await drag([['end', {}]]);
+  });
 });
 
 describe('a drag that starts on the caret', () => {
@@ -327,7 +377,7 @@ describe('a drag that starts on the caret', () => {
     expect(selection(handle)).toEqual([0, 0]);
   });
 
-  test("a long press that follows it doesn't select", async () => {
+  test("a long press after it has moved the cursor doesn't select", async () => {
     const handle = await renderEditor();
     const cursorDrag = startGesture(GESTURE_TEST_IDS.cursorDrag);
     const drag = startGesture(GESTURE_TEST_IDS.drag);
@@ -335,6 +385,7 @@ describe('a drag that starts on the caret', () => {
     await cursorDrag([
       ['begin', from],
       ['activate', from],
+      ['update', { translationX: -40, translationY: 0 }],
     ]);
     await drag([
       ['begin', from],
@@ -348,6 +399,34 @@ describe('a drag that starts on the caret', () => {
     expect(anchor).toBe(focus);
     await drag([['end', START]]);
     await cursorDrag([['end', {}]]);
+  });
+
+  test('a long press on the caret that stays still selects instead', async () => {
+    const handle = await renderEditor();
+    const cursorDrag = startGesture(GESTURE_TEST_IDS.cursorDrag);
+    const drag = startGesture(GESTURE_TEST_IDS.drag);
+    const from = caretAtEnd();
+    await cursorDrag([
+      ['begin', from],
+      ['activate', from],
+    ]);
+    await drag([
+      ['begin', from],
+      ['activate', from],
+    ]);
+    expect(loupeShown()).toBe(true);
+    expect(scrollEnabled()).toBe(false);
+    // Moving on extends a selection from the press, rather than moving the
+    // cursor.
+    await cursorDrag([
+      ['update', { translationX: -mathWidth(), translationY: 0 }],
+    ]);
+    await drag([['update', START]]);
+    const [anchor, focus] = selection(handle);
+    expect(anchor).not.toBe(focus);
+    await drag([['end', START]]);
+    await cursorDrag([['end', {}]]);
+    expect(loupeShown()).toBe(false);
   });
 });
 

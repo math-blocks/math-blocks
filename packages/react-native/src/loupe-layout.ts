@@ -64,7 +64,19 @@ export type LoupeInput = {
    * beside the finger.
    */
   readonly side: LoupeSide | null;
+  /**
+   * The zoom to draw at, while it moves to `getLoupeZoom` of the caret's
+   * height after the caret changes size. It's that zoom when left out.
+   */
+  readonly zoom?: number;
 };
+
+/**
+ * How much the loupe magnifies the math around a caret `caretHeight` tall:
+ * enough to draw the caret about CURSOR_HEIGHT tall, within the limits.
+ */
+export const getLoupeZoom = (caretHeight: number): number =>
+  clamp(CURSOR_HEIGHT / caretHeight, MIN_ZOOM, MAX_ZOOM);
 
 export type LoupeLayout = {
   /** Above the editor, or beside the finger when there's no room above. */
@@ -118,7 +130,7 @@ const getTranslateY = (
  */
 export const layOutLoupe = (input: LoupeInput): LoupeLayout => {
   const { layer, insets, view, clip, caret } = input;
-  const zoom = clamp(CURSOR_HEIGHT / caret.height, MIN_ZOOM, MAX_ZOOM);
+  const zoom = input.zoom ?? getLoupeZoom(caret.height);
   const fingerX = clamp(input.fingerX, input.firstX, input.lastX);
   // The finger and the caret in the overlay.
   const x = view.x + fingerX;
