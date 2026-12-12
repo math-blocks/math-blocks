@@ -269,8 +269,37 @@ type MarkProps = {
   // The end's caret-wide box, in the math's view.
   readonly edge: LayoutRectangle;
   readonly color: string;
-  readonly opacity: Animated.AnimatedInterpolation<number> | number;
+  /** The math's scroll offset, which hides the mark once its end is out. */
+  readonly scrollX: Animated.Value;
+  /** The ScrollView's width, or null until it's known. */
+  readonly viewportWidth: number | null;
+  /** Whether this handle is being dragged, which keeps it shown. */
+  readonly dragging: boolean;
 };
+
+// A mark whose end is scrolled out of the editor is hidden, but kept while
+// it's dragged. It fades on the UI thread, as the math scrolls: it shows
+// while `scrollX` keeps its end in the editor. The interpolation is made
+// again only when the end or the width changes, not on every render, since
+// with the native driver each new one is set up on the native side.
+const useMarkOpacity = (
+  centerX: number,
+  scrollX: Animated.Value,
+  viewportWidth: number | null,
+  dragging: boolean,
+): Animated.AnimatedInterpolation<number> | number =>
+  React.useMemo(() => {
+    if (dragging || viewportWidth === null) {
+      return 1;
+    }
+    const from = centerX - viewportWidth - 1;
+    const to = Math.max(centerX + 1, from);
+    return scrollX.interpolate({
+      inputRange: [from - 0.01, from, to, to + 0.01],
+      outputRange: [0, 1, 1, 0],
+      extrapolate: 'clamp',
+    });
+  }, [centerX, scrollX, viewportWidth, dragging]);
 
 // What a handle looks like. It's drawn with the math, so that it moves with
 // it, in the same frame, when the math or the page around it scrolls.
@@ -278,10 +307,18 @@ const HandleMark = ({
   side,
   edge,
   color,
-  opacity,
+  scrollX,
+  viewportWidth,
+  dragging,
 }: MarkProps): React.ReactElement => {
   const android = isAndroid();
   const { x, knob } = getHandleShape(side, edge);
+  const opacity = useMarkOpacity(
+    edge.x + edge.width / 2,
+    scrollX,
+    viewportWidth,
+    dragging,
+  );
   const knobStyle = android
     ? {
         width: DROP_SIZE,
@@ -385,12 +422,16 @@ export const SelectionHandles = (props: Props): React.ReactElement | null => {
   // under it, so that its gesture goes on.
   const shown = props.shown || dragging !== null;
   const boxes = useOverlayBoxes(shown, props.view, props.clip);
+  // The marks' layer moves against the math's scroll offset, so that they
+  // stay over their ends.
+  const { scrollX } = props;
+  const layerX = React.useMemo(() => Animated.multiply(scrollX, -1), [scrollX]);
   const hasOverlay = React.useContext(MathProviderContext) !== null;
   if (!shown || !hasOverlay) {
     return null;
   }
 
-  const { scene, scrollX, viewportWidth } = props;
+  const { scene, viewportWidth } = props;
   const start = scene.selectionStart ?? (dragging ? scene.cursor : null);
   const end = scene.selectionEnd ?? (dragging ? scene.cursor : null);
   if (!start || !end) {
@@ -406,25 +447,6 @@ export const SelectionHandles = (props: Props): React.ReactElement | null => {
   const startEdge = inMath(start);
   const endEdge = inMath(end);
 
-  // A handle whose end is scrolled out of the editor is hidden, but kept
-  // while it's dragged. The marks fade on the UI thread, as the math
-  // scrolls: one shows while `scrollX` keeps its end in the editor.
-  const opacity = (
-    side: Side,
-    edge: LayoutRectangle,
-  ): Animated.AnimatedInterpolation<number> | number => {
-    if (dragging === side || viewportWidth === null) {
-      return 1;
-    }
-    const x = edge.x + edge.width / 2;
-    const from = x - viewportWidth - 1;
-    const to = Math.max(x + 1, from);
-    return scrollX.interpolate({
-      inputRange: [from - 0.01, from, to, to + 0.01],
-      outputRange: [0, 1, 1, 0],
-      extrapolate: 'clamp',
-    });
-  };
   // The touch targets, in the overlay, are hidden the same way, from where
   // the editor was last measured.
   const toOverlay = (edge: LayoutRectangle): LayoutRectangle | null =>
@@ -450,7 +472,7 @@ export const SelectionHandles = (props: Props): React.ReactElement | null => {
         pointerEvents="none"
         style={[
           StyleSheet.absoluteFill,
-          { transform: [{ translateX: Animated.multiply(scrollX, -1) }] },
+          { transform: [{ translateX: layerX }] },
         ]}
         testID="selection-handles"
       >
@@ -458,13 +480,17 @@ export const SelectionHandles = (props: Props): React.ReactElement | null => {
           side="start"
           edge={startEdge}
           color={props.color}
-          opacity={opacity('start', startEdge)}
+          scrollX={scrollX}
+          viewportWidth={viewportWidth}
+          dragging={dragging === 'start'}
         />
         <HandleMark
           side="end"
           edge={endEdge}
           color={props.color}
-          opacity={opacity('end', endEdge)}
+          scrollX={scrollX}
+          viewportWidth={viewportWidth}
+          dragging={dragging === 'end'}
         />
       </Animated.View>
       {startTarget && endTarget && (
