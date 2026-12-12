@@ -51,6 +51,19 @@ export const getSceneSize = (
   height: scene.height,
 });
 
+/**
+ * The size of what a renderer draws for the scene, and where the math's
+ * baseline is in it, in pixels: {@link getSceneSize} and
+ * {@link getSceneBaseline} in one call.
+ */
+export const getSceneMetrics = (
+  scene: Scene,
+): {
+  readonly width: number;
+  readonly height: number;
+  readonly baseline: number;
+} => ({ ...getSceneSize(scene), baseline: getSceneBaseline(scene) });
+
 type Stroked = {
   readonly strokeWidth?: number;
   readonly size: number;

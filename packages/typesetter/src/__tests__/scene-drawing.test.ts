@@ -166,6 +166,20 @@ describe('getSceneBaseline', () => {
   });
 });
 
+describe('getSceneMetrics', () => {
+  test('is the size and baseline of the drawing', () => {
+    const b = Editor.builders;
+    const scene = typeset(
+      b.row([b.frac([b.char('1')], [b.char('y')])]),
+      makeContext(stix),
+    );
+    expect(SceneGraph.getSceneMetrics(scene)).toEqual({
+      ...SceneGraph.getSceneSize(scene),
+      baseline: SceneGraph.getSceneBaseline(scene),
+    });
+  });
+});
+
 describe('getStroke and getStrokeInFontUnits', () => {
   test('are 0 without a glyph stroke', () => {
     const glyph = Layout.makeGlyph('x', 1, makeContext(stix));

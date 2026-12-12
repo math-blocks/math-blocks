@@ -112,7 +112,7 @@ export const typesetMath = (
     showActivePlaceholder: options.showActivePlaceholder ?? false,
     selectionColor: options.selectionColor,
   });
-  const { width, height } = Typesetter.SceneGraph.getSceneSize(scene);
-  const baseline = Typesetter.SceneGraph.getSceneBaseline(scene);
+  const { width, height, baseline } =
+    Typesetter.SceneGraph.getSceneMetrics(scene);
   return { scene, width, height, baseline, missingGlyphs };
 };
