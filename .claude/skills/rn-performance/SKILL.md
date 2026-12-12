@@ -1,6 +1,6 @@
 ---
 name: rn-performance
-description: How to find and fix slow rendering, dropped frames and memory growth in @math-blocks/react-native (MathEditor, MathRenderer, loupe, selection handles, keypad), and how to measure it on the web demo and on a phone. Use it before optimizing or profiling anything in packages/react-native or apps/native-demo, or when a phone test reports low JS fps.
+description: How to find and fix slow rendering, dropped frames and memory growth in @math-blocks/react-native (MathInput and its internal MathEditor, MathView, loupe, selection handles, keypad), and how to measure it on the web demo and on a phone. Use it before optimizing or profiling anything in packages/react-native or apps/native-demo, or when a phone test reports low JS fps.
 ---
 
 # React Native performance
