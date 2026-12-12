@@ -31,6 +31,10 @@ import { drawScene } from './draw-scene';
 import type { EmptyRowPlaceholders } from './draw-scene';
 import { MathProviderContext, ScrollerContext } from './math-provider-context';
 import type { MathProviderContextValue } from './math-provider-context';
+import {
+  DEFAULT_SELECTION_HANDLE_COLOR,
+  SelectionHandles,
+} from './selection-handles';
 import { useTouchSelection } from './use-touch-selection';
 
 /**
@@ -107,6 +111,11 @@ export type MathEditorProps = {
   readonly color?: string;
   /** The color to highlight a selection with. Defaults to light blue. */
   readonly selectionColor?: string;
+  /**
+   * The color of the handles at the ends of a selection made by touch.
+   * Defaults to the platform's blue.
+   */
+  readonly selectionHandleColor?: string;
   /** The placeholders' colors; see `MathRenderer`. */
   readonly placeholderColors?: Partial<Typesetter.SceneGraph.PlaceholderColors>;
   /** Draws the bounding box of each group and glyph. */
@@ -404,6 +413,12 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
 
     const latestScene = React.useRef(scene);
     latestScene.current = scene;
+
+    // The selection a touch made, or a handle changed last. Handles show
+    // while it's still the editor's selection, so that typing, a key, or a
+    // mouse changing the selection hides them.
+    const [touchSelection, setTouchSelection] =
+      React.useState<Editor.Selection | null>(null);
     const { gesture, selecting } = useTouchSelection({
       view: canvasViewRef,
       getScene: () => latestScene.current,
@@ -412,6 +427,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       focus: handle.focus,
       apply: handle.apply,
       run: handle.run,
+      onTouchSelect: () => setTouchSelection(handle.getState().selection),
     });
 
     // The math scrolls sideways in a ScrollView when it's wider than the
@@ -589,6 +605,22 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
             </GestureDetector>
           </ScrollView>
         </GestureHandlerRootView>
+        <SelectionHandles
+          shown={
+            active &&
+            !selecting &&
+            touchSelection !== null &&
+            touchSelection === state.selection
+          }
+          color={props.selectionHandleColor ?? DEFAULT_SELECTION_HANDLE_COLOR}
+          view={canvasViewRef}
+          clip={rootRef}
+          scene={scene}
+          getScene={() => latestScene.current}
+          getState={handle.getState}
+          apply={handle.apply}
+          onChange={setTouchSelection}
+        />
       </Pressable>
     );
   },
