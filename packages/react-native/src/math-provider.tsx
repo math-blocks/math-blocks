@@ -27,6 +27,12 @@ type OverlayStore = {
   readonly getEntries: () => ReadonlyMap<string, React.ReactNode>;
 };
 
+/**
+ * Makes an overlay store with no entries.
+ *
+ * @returns The store. `getEntries` returns a new map after each change, and
+ *   the same one until then.
+ */
 const makeOverlayStore = (): OverlayStore => {
   let entries: ReadonlyMap<string, React.ReactNode> = new Map();
   const listeners = new Set<() => void>();

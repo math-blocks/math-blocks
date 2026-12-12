@@ -1088,6 +1088,14 @@ const getBounds = (child: Group | Rect, translation: Point): Bounds => {
 // kept.
 const extents = new WeakMap<Group, Bounds>();
 
+/**
+ * Finds how far a hitbox, and every hitbox inside it, reaches.
+ *
+ * @param child The hitbox, a group or a rect.
+ * @param translation What's added to `child`'s coordinates to put the result
+ *   in the caller's.
+ * @returns The smallest box around `child`'s bounds and its children's.
+ */
 const getExtent = (child: Group | Rect, translation: Point): Bounds => {
   const own = getBounds(child, translation);
   if (child.type !== 'group') {

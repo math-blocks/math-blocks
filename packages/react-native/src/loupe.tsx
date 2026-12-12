@@ -79,12 +79,16 @@ const makeOutline = (
  * with a pointer and a shadow, showing `picture`, the editor's drawing of its
  * math, magnified. The canvas they're drawn in covers `layout.bounds`, so its
  * top-left corner is there.
+ *
+ * @param layout Where the loupe goes, and how far it magnifies.
+ * @param picture The editor's drawing of its math, from `recordScene`.
+ * @param slideY How far the drawing is moved down from where the layout puts
+ *   it, while it slides to another row.
+ * @returns The loupe's Skia elements.
  */
 export const drawLoupe = (
   layout: LoupeLayout,
   picture: SkPicture,
-  // How far the drawing is moved down from where the layout puts it, while
-  // it slides to another row.
   slideY = 0,
 ): React.ReactElement => {
   const origin = { x: layout.bounds.x, y: layout.bounds.y };
@@ -210,6 +214,11 @@ export type FingerStore = {
   readonly subscribe: (listener: () => void) => () => void;
 };
 
+/**
+ * Makes a store for where the finger is, which starts with no finger.
+ *
+ * @returns The store. Its listeners are called only when the value changes.
+ */
 export const makeFingerStore = (): FingerStore => {
   let x: number | null = null;
   const listeners = new Set<() => void>();

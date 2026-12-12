@@ -129,6 +129,10 @@ export type TouchSelection = {
  * A touch only places the cursor when it ends as a tap, or when a long press
  * or a drag starts, rather than as soon as it starts, so that a swipe doesn't
  * move it.
+ *
+ * @param options The editor's view, scene and callbacks. See `Options`.
+ * @returns The gesture for the math's view, and whether a drag is selecting
+ *   or moving the cursor. See `TouchSelection`.
  */
 export const useTouchSelection = ({
   view,
