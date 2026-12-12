@@ -39,7 +39,7 @@ import * as TeX from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import type { DrawSceneOptions, EmptyRowPlaceholders } from './draw-scene';
-import { recordScene } from './record-scene';
+import { useRecordedScene } from './record-scene';
 import { useEdgeAutoScroll } from './edge-auto-scroll';
 import type { Drag } from './edge-auto-scroll';
 import { Loupe, makeFingerStore } from './loupe';
@@ -494,10 +494,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     );
     // Recorded as a picture with Skia's canvas calls, which is much quicker
     // than rendering drawScene's elements, and which the loupe draws too.
-    const picture = React.useMemo(
-      () => recordScene(scene, drawOptions),
-      [scene, drawOptions],
-    );
+    const picture = useRecordedScene(scene, drawOptions);
 
     const latestScene = React.useRef(scene);
     latestScene.current = scene;

@@ -1,3 +1,4 @@
+import * as React from 'react';
 import {
   PaintStyle,
   Skia,
@@ -342,5 +343,42 @@ const record = (
   }
   const picture = recorder.finishRecordingAsPicture();
   recorder.dispose();
+  return picture;
+};
+
+/**
+ * Records `scene` with {@link recordScene} each time it or `options` change,
+ * and disposes of each picture once it's been replaced and nothing draws it
+ * any more.
+ *
+ * On the web, a picture lives in CanvasKit's memory, which isn't garbage
+ * collected, so a picture that isn't disposed of is never freed. On iOS and
+ * Android it's freed once its JavaScript object is collected, which may be
+ * long after it's replaced. An editor makes a new picture on each edit and
+ * each move of the cursor, so either way the old ones would pile up.
+ *
+ * A picture is disposed of a frame after it's replaced, or after the
+ * component unmounts, rather than at once: by then the canvases that drew it,
+ * the editor's and the loupe's, have drawn the new one.
+ *
+ * @param scene The scene to draw.
+ * @param options How to draw it, as for `drawScene`.
+ * @returns The picture of the scene, the same one until `scene` or `options`
+ *   changes.
+ */
+export const useRecordedScene = (
+  scene: SceneGraph.Scene,
+  options: DrawSceneOptions,
+): SkPicture => {
+  const picture = React.useMemo(
+    () => recordScene(scene, options),
+    [scene, options],
+  );
+  React.useEffect(
+    () => () => {
+      requestAnimationFrame(() => picture.dispose?.());
+    },
+    [picture],
+  );
   return picture;
 };
