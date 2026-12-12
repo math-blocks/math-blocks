@@ -81,16 +81,21 @@ const makeOutline = (
  * Returns the Skia elements that draw the loupe laid out as `layout`: a card
  * with a pointer and a shadow, showing `scene` magnified. The canvas they're
  * drawn in covers `layout.bounds`, so its top-left corner is there.
+ *
+ * @param scene The editor's scene.
+ * @param layout Where the loupe goes, and how far it magnifies.
+ * @param options How the scene is drawn.
+ * @param slideY How far the drawing is moved down from where the layout puts
+ *   it, while it slides to another row.
+ * @param picture The scene drawn already, by `useScenePicture`, which is much
+ *   quicker to draw again than the scene. Without it, the scene is drawn.
+ * @returns The loupe's Skia elements.
  */
 export const drawLoupe = (
   scene: Typesetter.SceneGraph.Scene,
   layout: LoupeLayout,
   options: DrawSceneOptions = {},
-  // How far the drawing is moved down from where the layout puts it, while
-  // it slides to another row.
   slideY = 0,
-  // The scene drawn already, by useScenePicture, which is much quicker to
-  // draw again than the scene.
   picture: SkPicture | null = null,
 ): React.ReactElement => {
   const origin = { x: layout.bounds.x, y: layout.bounds.y };
@@ -122,11 +127,16 @@ export const drawLoupe = (
   );
 };
 
-// The scene drawn as a picture, made again when the scene changes. The loupe
-// draws again each time the finger moves, and as it slides, and drawing the
-// whole scene each time is too slow on a phone for long math. Until the
-// picture of a new scene is ready, which takes a moment, the last one is
-// returned, or null for the first.
+/**
+ * The scene drawn as a picture, made again when the scene changes. The loupe
+ * draws again each time the finger moves, and as it slides, and drawing the
+ * whole scene each time is too slow on a phone for long math.
+ *
+ * @param scene The editor's scene.
+ * @param options How the scene is drawn.
+ * @returns The picture of the scene. Until the picture of a new scene is
+ *   ready, which takes a moment, it's the last one, or null for the first.
+ */
 const useScenePicture = (
   scene: Typesetter.SceneGraph.Scene,
   options: DrawSceneOptions,
@@ -250,6 +260,11 @@ export type FingerStore = {
   readonly subscribe: (listener: () => void) => () => void;
 };
 
+/**
+ * Makes a store for where the finger is, which starts with no finger.
+ *
+ * @returns The store. Its listeners are called only when the value changes.
+ */
 export const makeFingerStore = (): FingerStore => {
   let x: number | null = null;
   const listeners = new Set<() => void>();
