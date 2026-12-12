@@ -1,0 +1,571 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`drawScene calls > a pending glyph is drawn at half opacity 1`] = `
+"
+save
+  save
+    translate 1 1
+    save
+      translate 0 46.2
+      save
+        translate 0 0
+        save
+          translate 0 0
+          scale 0.06 -0.06
+          fillStyle = "black"
+          fill path(46.295 -230 287.086 1000)
+        restore
+        save
+          translate 21.81 0
+          save
+            translate 0 0
+            scale 0.06 -0.06
+            fillStyle = "black"
+            fill path(23 -10 517 489)
+          restore
+          save
+            translate 33.54 0
+            save
+              translate 15 0
+              scale 0.06 -0.06
+              fillStyle = "black"
+              fill path(62 -40 596 598)
+            restore
+          restore
+          save
+            translate 106.74 0
+            scale 0.06 -0.06
+            fillStyle = "black"
+            fill path(74 0 352 639)
+          restore
+        restore
+        save
+          globalAlpha = 0.5
+          save
+            translate 158.25 0
+            scale 0.06 -0.06
+            fillStyle = "black"
+            fill path(30.118 -230 287.086 1000)
+          restore
+        restore
+      restore
+    restore
+  restore
+restore
+"
+`;
+
+exports[`drawScene calls > a selection 1`] = `
+"
+save
+  save
+    translate 1 0.3
+    save
+      translate 0 42.3
+      fillStyle = "#b4d5fe"
+      fillRect 0 -46.2 106.5 60
+      save
+        translate 33.3 0
+      restore
+    restore
+    save
+      translate 0 42.3
+      save
+        translate 0 0
+        scale 0.06 -0.06
+        fillStyle = "black"
+        fill path(49 -12 490 491)
+      restore
+      save
+        translate 33.3 0
+        save
+          translate 15 0
+          scale 0.06 -0.06
+          fillStyle = "black"
+          fill path(62 -40 596 598)
+        restore
+      restore
+      save
+        translate 106.5 0
+        scale 0.06 -0.06
+        fillStyle = "black"
+        fill path(46 -12 437 717)
+      restore
+    restore
+  restore
+restore
+"
+`;
+
+exports[`drawScene calls > an interpolated glyph 1`] = `
+"
+save
+  save
+    translate 1 0.44
+    save
+      translate 0 70.98
+      save
+        translate 0 0
+        save
+          translate 0 0
+          scale 0.06 -0.06
+          fillStyle = "black"
+          fill path(62.026 -643 348.864 1826)
+        restore
+        save
+          translate 26.546 0
+          save
+            translate 0 -15.48
+            save
+              translate 0 -11.76
+              save
+                translate 4.08 0
+                scale 0.06 -0.06
+                fillStyle = "black"
+                fill path(49 -12 490 491)
+              restore
+            restore
+            save
+              translate 0 0
+              save
+                beginPath
+                moveTo 0 0
+                lineTo 41.46 0
+                strokeStyle = "black"
+                lineWidth = 4.08
+                lineCap = "butt"
+                stroke
+              restore
+            restore
+            save
+              translate 0 53.34
+              save
+                translate 5.19 0
+                scale 0.06 -0.06
+                fillStyle = "black"
+                fill path(46 -12 437 717)
+              restore
+            restore
+          restore
+        restore
+        save
+          translate 68.006 0
+          scale 0.06 -0.06
+          fillStyle = "black"
+          fill path(31.548 -643 348.864 1826)
+        restore
+      restore
+    restore
+  restore
+restore
+"
+`;
+
+exports[`drawScene calls > characters the font can't draw are drawn as placeholders 1`] = `
+"
+save
+  save
+    translate 1 0.58
+    save
+      translate 0 35.22
+      save
+        beginPath
+        roundRect 5.04 -33.18 25.5 35.34 5.1
+        strokeStyle = "black"
+        lineWidth = 4.08
+        stroke
+      restore
+      save
+        translate 9.075 -1.629
+        scale 0.042 -0.042
+        fillStyle = "black"
+        fill path(30 -8 355 677)
+      restore
+      save
+        translate 35.58 0
+        save
+          translate 15 0
+          scale 0.06 -0.06
+          fillStyle = "black"
+          fill path(62 -40 596 598)
+        restore
+      restore
+      save
+        globalAlpha = 0.5
+        save
+          beginPath
+          roundRect 113.82 -33.18 25.5 35.34 5.1
+          strokeStyle = "black"
+          lineWidth = 4.08
+          stroke
+        restore
+        save
+          translate 117.855 -1.629
+          scale 0.042 -0.042
+          fillStyle = "black"
+          fill path(30 -8 355 677)
+        restore
+      restore
+    restore
+  restore
+restore
+"
+`;
+
+exports[`drawScene calls > empty row placeholders > dashed 1`] = `
+"
+save
+  save
+    translate 1 0.72
+    save
+      translate 0 90.12
+      save
+        translate 0 -15.48
+        save
+          translate 0 -26.64
+        restore
+        save
+          translate 0 0
+        restore
+        save
+          translate 0 59.04
+        restore
+      restore
+    restore
+    save
+      translate 0 90.12
+      save
+        translate 0 -15.48
+        save
+          translate 0 -26.64
+          save
+            beginPath
+            roundRect 6.48 -48 33.3 63.6 2
+            fillStyle = "#eaf1fd"
+            fill
+            strokeStyle = "#2f6fdf"
+            lineWidth = 1.5
+            setLineDash [3, 2]
+            stroke
+          restore
+          fillStyle = "black"
+          fillRect 10.975 -46.2 1 60
+        restore
+        save
+          translate 0 0
+          save
+            beginPath
+            moveTo 0 0
+            lineTo 46.26 0
+            strokeStyle = "black"
+            lineWidth = 4.08
+            lineCap = "butt"
+            stroke
+          restore
+        restore
+        save
+          translate 0 59.04
+          save
+            beginPath
+            roundRect 6.48 -48 33.3 63.6 2
+            strokeStyle = "#9a9fa8"
+            lineWidth = 1.5
+            setLineDash [3, 2]
+            stroke
+          restore
+        restore
+      restore
+    restore
+  restore
+restore
+"
+`;
+
+exports[`drawScene calls > empty row placeholders > solid 1`] = `
+"
+save
+  save
+    translate 1 0.72
+    save
+      translate 0 90.12
+      save
+        translate 0 -15.48
+        save
+          translate 0 -26.64
+        restore
+        save
+          translate 0 0
+        restore
+        save
+          translate 0 59.04
+        restore
+      restore
+    restore
+    save
+      translate 0 90.12
+      save
+        translate 0 -15.48
+        save
+          translate 0 -26.64
+          fillStyle = "black"
+          fillRect 10.975 -46.2 1 60
+        restore
+        save
+          translate 0 0
+          save
+            beginPath
+            moveTo 0 0
+            lineTo 46.26 0
+            strokeStyle = "black"
+            lineWidth = 4.08
+            lineCap = "butt"
+            stroke
+          restore
+        restore
+        save
+          translate 0 59.04
+          save
+            beginPath
+            roundRect 6.48 -48 33.3 63.6 2
+            fillStyle = "#cfcfcf"
+            fill
+          restore
+        restore
+      restore
+    restore
+  restore
+restore
+"
+`;
+
+exports[`drawScene calls > glyph strokes 1`] = `
+"
+save
+  save
+    translate 1 0.72
+    save
+      translate 0 64.71
+      save
+        translate 0.45 0
+        scale 0.06 -0.06
+        fillStyle = "black"
+        fill path(29 -11 498 453)
+        strokeStyle = "black"
+        lineWidth = 15
+        lineJoin = "round"
+        stroke path(29 -11 498 453)
+      restore
+      save
+        translate 35.22 0
+        save
+          translate 0 -21.78
+          save
+            translate 0.315 0
+            scale 0.042 -0.042
+            fillStyle = "black"
+            fill path(50 0 399 666)
+            strokeStyle = "black"
+            lineWidth = 15
+            lineJoin = "round"
+            stroke path(50 0 399 666)
+          restore
+        restore
+      restore
+      save
+        translate 56.85 0
+        save
+          translate 15.45 0
+          scale 0.06 -0.06
+          fillStyle = "black"
+          fill path(56 -83 666 666)
+          strokeStyle = "black"
+          lineWidth = 15
+          lineJoin = "round"
+          stroke path(56 -83 666 666)
+        restore
+      restore
+      save
+        translate 134.43 -15
+        save
+          translate 0 -9.3
+          save
+            translate 2.85 0
+            scale 0.06 -0.06
+            fillStyle = "black"
+            fill path(89 0 330 666)
+            strokeStyle = "black"
+            lineWidth = 15
+            lineJoin = "round"
+            stroke path(89 0 330 666)
+          restore
+        restore
+        save
+          translate 0 0
+          save
+            beginPath
+            moveTo 0 0
+            lineTo 35.7 0
+            strokeStyle = "black"
+            lineWidth = 3.3
+            lineCap = "butt"
+            stroke
+          restore
+        restore
+        save
+          translate 0 35.82
+          save
+            translate 3.15 0
+            scale 0.06 -0.06
+            fillStyle = "black"
+            fill path(29 -205 461 647)
+            strokeStyle = "black"
+            lineWidth = 15
+            lineJoin = "round"
+            stroke path(29 -205 461 647)
+          restore
+        restore
+      restore
+    restore
+  restore
+restore
+"
+`;
+
+exports[`drawScene calls > glyphs, a fraction rule and a radical 1`] = `
+"
+save
+  save
+    translate 1 0
+    save
+      translate 0 71.22
+      save
+        translate 0 -15.48
+        save
+          translate 0 -13.44
+          save
+            translate 4.08 0
+            scale 0.06 -0.06
+            fillStyle = "black"
+            fill path(49 -12 490 491)
+          restore
+          save
+            translate 37.38 0
+            save
+              translate 15 0
+              scale 0.06 -0.06
+              fillStyle = "black"
+              fill path(62 -40 596 598)
+            restore
+          restore
+          save
+            translate 110.58 0
+            scale 0.06 -0.06
+            fillStyle = "black"
+            fill path(46 -12 437 717)
+          restore
+        restore
+        save
+          translate 0 0
+          save
+            beginPath
+            moveTo 0 0
+            lineTo 145.74 0
+            strokeStyle = "black"
+            lineWidth = 4.08
+            lineCap = "butt"
+            stroke
+          restore
+        restore
+        save
+          translate 0 65.25
+          save
+            translate 34.59 0
+            save
+              translate 0 1.11
+              save
+                translate 0 0
+                scale 0.06 -0.06
+                fillStyle = "black"
+                fill path(18 -265 811 1187)
+              restore
+            restore
+            save
+              translate 47.64 0
+              save
+                beginPath
+                moveTo 0 -52.17
+                lineTo 28.92 -52.17
+                strokeStyle = "black"
+                lineWidth = 4.08
+                lineCap = "butt"
+                stroke
+              restore
+              save
+                translate 0 0
+                save
+                  translate 0 0
+                  scale 0.06 -0.06
+                  fillStyle = "black"
+                  fill path(26 -12 378 491)
+                restore
+              restore
+            restore
+          restore
+        restore
+      restore
+    restore
+  restore
+restore
+"
+`;
+
+exports[`drawScene calls > hitboxes 1`] = `
+"
+save
+  save
+    translate 1 0.752
+    save
+      translate 0 48.648
+      save
+        translate 0 0
+        scale 0.06 -0.06
+        fillStyle = "black"
+        fill path(23 -10 517 489)
+      restore
+      save
+        translate 33.54 0
+        save
+          translate 0 -21.6
+          save
+            translate 0 0
+            scale 0.042 -0.042
+            fillStyle = "black"
+            fill path(38 0 426 644)
+          restore
+        restore
+      restore
+    restore
+  restore
+  translate 1 0
+  save
+    translate 0 48.648
+    save
+      strokeStyle = "red"
+      lineWidth = 1
+      strokeRect 0 -28.74 33.54 29.34
+    restore
+    save
+      translate 33.54 0
+      save
+        translate 0 -21.6
+        save
+          strokeStyle = "red"
+          lineWidth = 1
+          strokeRect 0 -27.048 20.79 27.048
+        restore
+      restore
+    restore
+  restore
+restore
+"
+`;
