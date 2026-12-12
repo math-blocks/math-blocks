@@ -18,11 +18,7 @@ import type {
 } from 'react-native';
 
 import * as Editor from '@math-blocks/editor';
-import {
-  useEditorState,
-  useFontData,
-  useMissingGlyphs,
-} from '@math-blocks/react-common';
+import { useEditorState, useFontData } from '@math-blocks/react-common';
 import type { MissingGlyphCallback } from '@math-blocks/react-common';
 import * as TeX from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
@@ -225,7 +221,6 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     });
     const [active, setActive] = React.useState(false);
     const fontData = useFontData('MathEditor');
-    const recordMissingGlyph = useMissingGlyphs(props.onMissingGlyph);
 
     const inputRef = React.useRef<TextInputInstance>(null);
     const rootRef = React.useRef<React.ComponentRef<typeof View>>(null);
@@ -413,9 +408,20 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       placeholderColors,
     } = props;
     const showActivePlaceholder = active && !props.readonly;
-    const scene = React.useMemo(
-      () =>
-        Typesetter.typeset(
+    // The characters the font can't draw are recorded as the math is
+    // typeset, rather than with useMissingGlyphs, whose callback is new on
+    // each render and would typeset the math again on every render.
+    const reportsMissingGlyphs = props.onMissingGlyph !== undefined;
+    const { scene, missingGlyphs } = React.useMemo(() => {
+      const missing = new Map<string, readonly [string, string | undefined]>();
+      const recordMissingGlyph = reportsMissingGlyphs
+        ? (char: string, group: string | undefined): void => {
+            missing.set(`${char}\u0000${group ?? ''}`, [char, group]);
+          }
+        : undefined;
+      return {
+        missingGlyphs: missing,
+        scene: Typesetter.typeset(
           state.row,
           {
             fontData,
@@ -441,23 +447,41 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
             selectionColor,
           },
         ),
-      [
-        state.row,
-        state.selection,
-        fontData,
-        fontVariations,
-        fontSize,
-        inline,
-        renderMode,
-        radicalDegreeAlgorithm,
-        glyphStrokeWidth,
-        emptyRowPlaceholders,
-        recordMissingGlyph,
-        cursorVisible,
-        showActivePlaceholder,
-        selectionColor,
-      ],
-    );
+      };
+    }, [
+      state.row,
+      state.selection,
+      fontData,
+      fontVariations,
+      fontSize,
+      inline,
+      renderMode,
+      radicalDegreeAlgorithm,
+      glyphStrokeWidth,
+      emptyRowPlaceholders,
+      reportsMissingGlyphs,
+      cursorVisible,
+      showActivePlaceholder,
+      selectionColor,
+    ]);
+    // onMissingGlyph is called after render, with the characters missing
+    // from the math as last typeset, each once, and again only when they
+    // change, so it can set state without a render loop.
+    const lastMissingGlyphs = React.useRef('');
+    React.useEffect(() => {
+      const { onMissingGlyph } = propsRef.current;
+      if (!onMissingGlyph) {
+        return;
+      }
+      const key = [...missingGlyphs.keys()].sort().join('\u0001');
+      if (key === lastMissingGlyphs.current) {
+        return;
+      }
+      lastMissingGlyphs.current = key;
+      for (const [char, group] of missingGlyphs.values()) {
+        onMissingGlyph(char, group);
+      }
+    }, [missingGlyphs]);
     const size = Typesetter.SceneGraph.getSceneSize(scene);
     const drawOptions = React.useMemo(
       (): DrawSceneOptions => ({
