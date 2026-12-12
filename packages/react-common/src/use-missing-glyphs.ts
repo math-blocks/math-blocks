@@ -12,7 +12,13 @@ export type MissingGlyphCallback = (
  */
 export type MissingGlyphs = Map<string, readonly [string, string | undefined]>;
 
-/** Adds a character the typesetter reports missing to `recorded`. */
+/**
+ * Adds a character the typesetter reports missing to `recorded`.
+ *
+ * @param recorded The map to add it to. It's changed in place.
+ * @param char The missing character.
+ * @param group The glyph group the character is in, if it's in one.
+ */
 export const addMissingGlyph = (
   recorded: MissingGlyphs,
   char: string,
@@ -27,6 +33,10 @@ export const addMissingGlyph = (
  * It's called again only when the set of missing characters changes, for
  * example after a new character is typed, so setting state in it can't cause
  * a render loop.
+ *
+ * @param recorded The missing characters, keyed as {@link addMissingGlyph}
+ *   keys them.
+ * @param onMissingGlyph The app's callback. Nothing is reported without one.
  */
 export const useReportMissingGlyphs = (
   recorded: ReadonlyMap<string, readonly [string, string | undefined]>,
@@ -63,7 +73,9 @@ export const useReportMissingGlyphs = (
  * in a `useMemo`, records with {@link addMissingGlyph} into a map made with
  * the scene instead, and reports it with {@link useReportMissingGlyphs}.
  *
- * Returns undefined when there's no `onMissingGlyph`.
+ * @param onMissingGlyph The app's callback, if it has one.
+ * @returns The callback for the typesetting context, or undefined when
+ *   there's no `onMissingGlyph`.
  */
 export const useMissingGlyphs = (
   onMissingGlyph: MissingGlyphCallback | undefined,
