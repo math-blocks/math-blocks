@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Canvas } from '@shopify/react-native-skia';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useAnimatedRef } from 'react-native-reanimated';
 import {
   GestureDetector,
   GestureHandlerRootView,
@@ -229,6 +230,24 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     const inputRef = React.useRef<TextInputInstance>(null);
     const rootRef = React.useRef<React.ComponentRef<typeof View>>(null);
     const canvasViewRef = React.useRef<React.ComponentRef<typeof View>>(null);
+    // The same two views, for the UI thread to measure, so that the
+    // selection handles follow them in the same frame as a scroll.
+    const liveRoot = useAnimatedRef<View>();
+    const liveCanvas = useAnimatedRef<View>();
+    const setRootRef = React.useCallback(
+      (node: React.ComponentRef<typeof View> | null): void => {
+        rootRef.current = node;
+        liveRoot(node);
+      },
+      [liveRoot],
+    );
+    const setCanvasRef = React.useCallback(
+      (node: React.ComponentRef<typeof View> | null): void => {
+        canvasViewRef.current = node;
+        liveCanvas(node);
+      },
+      [liveCanvas],
+    );
     const propsRef = React.useRef(props);
     propsRef.current = props;
 
@@ -563,7 +582,10 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
 
     return (
       <Pressable
-        ref={rootRef}
+        ref={setRootRef}
+        // Android would otherwise flatten it away, leaving nothing for the
+        // UI thread to measure.
+        collapsable={false}
         // Pressing the editor focuses it, which shows the soft keyboard.
         // Touches on the math are handled by the view the math is drawn in,
         // so this is for a press around the math, or a screen reader's.
@@ -629,7 +651,8 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           >
             <GestureDetector gesture={gesture}>
               <View
-                ref={canvasViewRef}
+                ref={setCanvasRef}
+                collapsable={false}
                 // As wide as the math, and at least as wide as the ScrollView.
                 // Short math then still fills the editor, so a tap in the empty
                 // space right of it reaches the gestures, which put the
@@ -653,8 +676,8 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
             touchSelection === state.selection
           }
           color={props.selectionHandleColor ?? DEFAULT_SELECTION_HANDLE_COLOR}
-          view={canvasViewRef}
-          clip={rootRef}
+          view={liveCanvas}
+          clip={liveRoot}
           scene={scene}
           getScene={() => latestScene.current}
           getState={handle.getState}

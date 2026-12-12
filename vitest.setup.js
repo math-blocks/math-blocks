@@ -11,3 +11,17 @@ if (typeof window !== 'undefined') {
       ? document.createElement('div').style
       : getComputedStyle(element);
 }
+
+// jsdom has no matchMedia, which Reanimated's web build calls as it loads,
+// to check the "reduce motion" setting. Nothing matches, as in a browser
+// with no media features turned on.
+if (typeof window !== 'undefined' && !window.matchMedia) {
+  window.matchMedia = (query) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  });
+}

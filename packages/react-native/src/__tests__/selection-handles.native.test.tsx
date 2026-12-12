@@ -411,6 +411,22 @@ describe('selection handles', () => {
     expect(handlesShown()).toBe(true);
   });
 
+  test('are laid out in the math, in a layer moved to where it is', async () => {
+    await renderEditor();
+    boxes = { 'editor-math': [30, 200, 390, 100] };
+    await doubleTap();
+    // The layer around both handles, which the UI thread moves to where the
+    // math is each frame.
+    let layer = queryHandle('start')!.parent;
+    const translate = (): unknown =>
+      (StyleSheet.flatten(layer!.props.style) as { transform?: unknown })
+        ?.transform;
+    while (layer && !JSON.stringify(translate() ?? '').includes('200')) {
+      layer = layer.parent;
+    }
+    expect(translate()).toEqual([{ translateX: 30 }, { translateY: 200 }]);
+  });
+
   test('a handle scrolled out of the editor is hidden', async () => {
     await renderEditor();
     // The editor shows only the first 20 points of the math.
@@ -421,7 +437,11 @@ describe('selection handles', () => {
       StyleSheet.flatten(queryHandle(side)!.parent!.parent!.props.style);
     expect(style('start')).not.toMatchObject({ opacity: 0 });
     expect(style('end')).toMatchObject({ opacity: 0 });
-    expect(queryHandle('end')!.props.pointerEvents).toBe('none');
+    // It's moved far off the screen, so that it can't be grabbed.
+    const [{ translateX }] = (
+      style('end') as { transform: [{ translateX: number }] }
+    ).transform;
+    expect(translateX).toBeLessThan(-10000);
   });
 
   test('on Android, are teardrops under the ends, with bigger targets', async () => {

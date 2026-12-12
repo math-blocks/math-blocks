@@ -62,6 +62,11 @@ export default {
     ['lcov', { projectRoot: path.join(import.meta.dirname, '../..') }],
   ],
   moduleNameMapper: {
+    // Reanimated needs native modules, or a DOM, that Jest doesn't have.
+    '^react-native-reanimated$': '<rootDir>/src/__tests__/reanimated-mock.tsx',
+    // Measures the editor on the JavaScript thread instead of Reanimated's
+    // UI thread; see that file.
+    '^\\./live-overlay-boxes$': '<rootDir>/src/__tests__/live-overlay-boxes.ts',
     // The other @math-blocks packages are tested from their source, as in
     // Vitest, so that their dist doesn't need building first.
     '^@math-blocks/([^/]+)$': '<rootDir>/../$1/src',

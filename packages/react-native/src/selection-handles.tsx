@@ -3,13 +3,16 @@ import { Platform, StyleSheet, View } from 'react-native';
 import type { LayoutRectangle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import type { PanGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import type { SharedValue } from 'react-native-reanimated';
 
 import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import type { Drag } from './edge-auto-scroll';
-import type { ViewRef } from './math-provider-context';
-import { useOverlayBoxes } from './overlay-boxes';
+import { useLiveOverlayBoxes } from './live-overlay-boxes';
+import type { LiveViewRef } from './live-overlay-boxes';
+import type { OverlayBoxes } from './overlay-boxes';
 import { OverlayPortal } from './overlay-portal';
 
 /**
@@ -71,9 +74,9 @@ type Props = {
   readonly shown: boolean;
   readonly color: string;
   /** The view the math is drawn in. */
-  readonly view: React.RefObject<ViewRef | null>;
+  readonly view: LiveViewRef;
   /** The editor's view. A handle past either of its sides is hidden. */
-  readonly clip: React.RefObject<ViewRef | null>;
+  readonly clip: LiveViewRef;
   readonly scene: Typesetter.SceneGraph.Scene;
   /** Returns the scene that's drawn now, for the gesture callbacks. */
   readonly getScene: () => Typesetter.SceneGraph.Scene;
@@ -213,25 +216,48 @@ const useHandleDrag = (
 
 type HandleProps = {
   readonly side: Side;
-  // The end's caret-wide box, in the overlay.
+  // The end's caret-wide box, in the view the math is drawn in.
   readonly edge: LayoutRectangle;
   readonly color: string;
   readonly gesture: PanGesture;
-  readonly hidden: boolean;
+  // Where the editor is, measured each frame on the UI thread.
+  readonly boxes: SharedValue<OverlayBoxes | null>;
+  // Whether the handle shows even when its end is scrolled out of the
+  // editor, as it does while it's dragged.
+  readonly keep: boolean;
 };
+
+// Far enough off the screen that a handle moved there can't be seen or
+// grabbed.
+const AWAY = -100000;
 
 const Handle = ({
   side,
   edge,
   color,
   gesture,
-  hidden,
+  boxes,
+  keep,
 }: HandleProps): React.ReactElement => {
   const android = isAndroid();
   const targetSize = android ? ANDROID_TARGET_SIZE : IOS_TARGET_SIZE;
   const x = edge.x + edge.width / 2;
   const top = edge.y;
   const bottom = edge.y + edge.height;
+  // A handle whose end is scrolled out of the editor is hidden, and moved
+  // away so that it can't be grabbed. That's decided on the UI thread, in
+  // the same frame as the scroll.
+  const away = useAnimatedStyle(() => {
+    const box = boxes.value;
+    const outside =
+      !keep &&
+      box !== null &&
+      (box.view.x + x < box.clip.x - 1 ||
+        box.view.x + x > box.clip.x + box.clip.width + 1);
+    return outside
+      ? { opacity: 0, transform: [{ translateX: AWAY }] }
+      : { opacity: 1, transform: [{ translateX: 0 }] };
+  }, [boxes, keep, x]);
   // The middle of the knob, which the touch target is centred on.
   const knob: Point = android
     ? {
@@ -263,9 +289,9 @@ const Handle = ({
         backgroundColor: color,
       };
   return (
-    <View
+    <Animated.View
       pointerEvents="box-none"
-      style={[StyleSheet.absoluteFill, hidden && styles.hidden]}
+      style={[StyleSheet.absoluteFill, away]}
     >
       {!android && (
         <View
@@ -282,8 +308,6 @@ const Handle = ({
       )}
       <GestureDetector gesture={gesture}>
         <View
-          // A hidden handle can't be grabbed.
-          pointerEvents={hidden ? 'none' : 'auto'}
           style={[
             styles.target,
             {
@@ -298,7 +322,7 @@ const Handle = ({
           <View style={knobStyle} testID={`${HANDLE_TEST_IDS[side]}-knob`} />
         </View>
       </GestureDetector>
-    </View>
+    </Animated.View>
   );
 };
 
@@ -306,6 +330,10 @@ const Handle = ({
  * Draws a handle at each end of a selection, in the overlay of the
  * `MathProvider` around the editor, and lets the user drag either end. Without
  * a `MathProvider`, it draws nothing.
+ *
+ * The handles are laid out in the math's view, and a layer around them is
+ * moved to where that view is in the overlay on the UI thread, every frame,
+ * so that they keep up with a scroll in the same frame.
  */
 export const SelectionHandles = (props: Props): React.ReactElement | null => {
   const latest = React.useRef(props);
@@ -317,8 +345,18 @@ export const SelectionHandles = (props: Props): React.ReactElement | null => {
   // A handle that's being dragged stays, even if the selection collapses
   // under it, so that its gesture goes on.
   const shown = props.shown || dragging !== null;
-  const boxes = useOverlayBoxes(shown, props.view, props.clip);
-  if (!shown || !boxes) {
+  const boxes = useLiveOverlayBoxes(shown, props.view, props.clip);
+  // Hidden until the view has been measured.
+  const follow = useAnimatedStyle(() => {
+    const box = boxes.value;
+    return box
+      ? {
+          opacity: 1,
+          transform: [{ translateX: box.view.x }, { translateY: box.view.y }],
+        }
+      : { opacity: 0, transform: [{ translateX: AWAY }, { translateY: 0 }] };
+  }, [boxes]);
+  if (!shown) {
     return null;
   }
 
@@ -329,39 +367,36 @@ export const SelectionHandles = (props: Props): React.ReactElement | null => {
     return null;
   }
   const offset = Typesetter.SceneGraph.getSceneOffset(scene);
-  const toOverlay = (
-    box: Typesetter.SceneGraph.CursorBox,
-  ): LayoutRectangle => ({
-    x: boxes.view.x + offset.x + box.x,
-    y: boxes.view.y + offset.y + box.y,
+  const inView = (box: Typesetter.SceneGraph.CursorBox): LayoutRectangle => ({
+    x: offset.x + box.x,
+    y: offset.y + box.y,
     width: box.width,
     height: box.height,
   });
-  // A handle whose end is scrolled out of the editor is hidden, but kept
-  // while it's dragged.
-  const outside = (edge: LayoutRectangle): boolean => {
-    const x = edge.x + edge.width / 2;
-    return x < boxes.clip.x - 1 || x > boxes.clip.x + boxes.clip.width + 1;
-  };
-  const startEdge = toOverlay(start);
-  const endEdge = toOverlay(end);
 
   return (
     <OverlayPortal>
-      <Handle
-        side="start"
-        edge={startEdge}
-        color={props.color}
-        gesture={startGesture}
-        hidden={dragging !== 'start' && outside(startEdge)}
-      />
-      <Handle
-        side="end"
-        edge={endEdge}
-        color={props.color}
-        gesture={endGesture}
-        hidden={dragging !== 'end' && outside(endEdge)}
-      />
+      <Animated.View
+        pointerEvents="box-none"
+        style={[StyleSheet.absoluteFill, follow]}
+      >
+        <Handle
+          side="start"
+          edge={inView(start)}
+          color={props.color}
+          gesture={startGesture}
+          boxes={boxes}
+          keep={dragging === 'start'}
+        />
+        <Handle
+          side="end"
+          edge={inView(end)}
+          color={props.color}
+          gesture={endGesture}
+          boxes={boxes}
+          keep={dragging === 'end'}
+        />
+      </Animated.View>
     </OverlayPortal>
   );
 };
@@ -372,5 +407,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hidden: { opacity: 0 },
 });

@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useAnimatedRef } from 'react-native-reanimated';
 
 import type { KeypadKey } from './keypad-keys';
 import {
@@ -119,6 +120,14 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
     ReadonlyMap<string, React.ReactNode>
   >(() => new Map());
   const overlayRef = React.useRef<ViewRef>(null);
+  const layer = useAnimatedRef<View>();
+  const setOverlayRef = React.useCallback(
+    (node: ViewRef | null): void => {
+      overlayRef.current = node;
+      layer(node);
+    },
+    [layer],
+  );
   const overlay = React.useMemo(
     (): OverlayHost => ({
       set: (key, content) => {
@@ -151,8 +160,9 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
         bottom: bottomInset,
         left: leftInset,
       },
+      layer,
     }),
-    [topInset, rightInset, bottomInset, leftInset],
+    [topInset, rightInset, bottomInset, leftInset, layer],
   );
 
   const context = React.useMemo(
@@ -282,7 +292,10 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
             lets touches through to what's below everywhere it draws
             nothing. */}
         <View
-          ref={overlayRef}
+          ref={setOverlayRef}
+          // Android would otherwise flatten it away, leaving nothing for the
+          // UI thread to measure.
+          collapsable={false}
           pointerEvents="box-none"
           style={StyleSheet.absoluteFill}
           testID={testID ? `${testID}-overlay` : undefined}

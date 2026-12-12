@@ -89,7 +89,13 @@ export default defineConfig({
       deps: {
         // Transform React Native Skia instead of loading it with Node's
         // require(), so that its imports of react-native get the alias above.
-        inline: [/@shopify\/react-native-skia/],
+        // Reanimated and worklets too, whose ES modules import files without
+        // their extensions, and pick web builds by them, which Node can't do.
+        inline: [
+          /@shopify\/react-native-skia/,
+          /react-native-reanimated/,
+          /react-native-worklets/,
+        ],
       },
     },
     coverage: {

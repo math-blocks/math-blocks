@@ -16,12 +16,18 @@ editor and fonts with `@math-blocks/react`. The plan is in the
 - React Native 0.88 or later
 - `@shopify/react-native-skia` 2.14 or later
 - `react-native-gesture-handler` 3.3 or later
+- `react-native-reanimated` 4.7 or later, with `react-native-worklets` 0.13
+  or later
 
 These follow the versions Expo's SDK 58 lists. In an Expo app, install the
 native ones with `npx expo install`, so that they match the app's SDK.
 `MathEditor` and `MathInput` recognize touches with gesture-handler and wrap
 themselves in its `GestureHandlerRootView`, so an app doesn't need its own,
-though one around the app does no harm. `expo` and `expo-asset` are
+though one around the app does no harm. The selection handles follow the
+editor with Reanimated, which measures it on the UI thread every frame, so
+that they keep up with a scroll. Reanimated needs the worklets Babel plugin,
+which `babel-preset-expo` adds by itself; outside Expo, add
+`react-native-worklets/plugin` to the app's Babel config. `expo` and `expo-asset` are
 optional: only `@math-blocks/react-native/expo` needs them (see below).
 
 ## Loading a font

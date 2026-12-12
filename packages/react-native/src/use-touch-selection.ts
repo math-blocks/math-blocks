@@ -57,6 +57,13 @@ export const GESTURE_TEST_IDS = {
 
 type Point = { readonly x: number; readonly y: number };
 
+// A gesture hook's settings, with the `touchAction` its web build reads but
+// its types leave out.
+type Settings<Hook extends (settings: never) => unknown> =
+  Parameters<Hook>[0] & {
+    readonly touchAction: string;
+  };
+
 type Options = {
   // The view the math is drawn in, which the gesture is on.
   readonly view: React.RefObject<React.ComponentRef<typeof View> | null>;
@@ -281,8 +288,8 @@ export const useTouchSelection = ({
     return () => node.removeEventListener('touchend', noMouseEvents);
   }, [view, web]);
 
-  // The callbacks run on the JavaScript thread, as React state changes. The
-  // package doesn't use Reanimated.
+  // The callbacks run on the JavaScript thread, as React state changes,
+  // rather than as Reanimated worklets.
   //
   // On the web, gesture-handler sets the view's CSS `touch-action`, which
   // decides whether the browser may scroll on a touch that starts there. It
@@ -291,15 +298,18 @@ export const useTouchSelection = ({
   // may pan instead: a swipe over the math scrolls the page or the math. The
   // three gestures share the view, so they all set the same value. Taps
   // still work, and `pan-x pan-y` leaves out the browser's double-tap zoom.
-  const common = {
+  //
+  // The settings the gestures share are written out in each, rather than
+  // spread from one object: Reanimated's Babel plugin looks through a
+  // gesture's settings for worklets, and stops the build at a spread. These
+  // callbacks run on the JavaScript thread, and aren't worklets.
+  const touchAction = active ? 'none' : 'pan-x pan-y';
+
+  const tapSettings: Settings<typeof useTapGesture> = {
     enabled,
     runOnJS: true,
     disableReanimated: true,
-    touchAction: active ? 'none' : 'pan-x pan-y',
-  } as const;
-
-  const tap = useTapGesture({
-    ...common,
+    touchAction,
     testID: GESTURE_TEST_IDS.tap,
     maxDistance: TAP_SLOP,
     onActivate: (e) => {
@@ -309,10 +319,14 @@ export const useTouchSelection = ({
       placeFocus({ x: e.x, y: e.y }, false);
       latest.current.focus();
     },
-  });
+  };
+  const tap = useTapGesture(tapSettings);
 
-  const doubleTap = useTapGesture({
-    ...common,
+  const doubleTapSettings: Settings<typeof useTapGesture> = {
+    enabled,
+    runOnJS: true,
+    disableReanimated: true,
+    touchAction,
     testID: GESTURE_TEST_IDS.doubleTap,
     numberOfTaps: 2,
     maxDelay: DOUBLE_TAP_MS,
@@ -325,16 +339,15 @@ export const useTouchSelection = ({
         latest.current.onTouchSelect();
       }
     },
-  });
+  };
+  const doubleTap = useTapGesture(doubleTapSettings);
 
-  const drag = usePanGesture({
-    ...common,
+  const dragSettings: Settings<typeof usePanGesture> = {
+    enabled,
+    runOnJS: true,
+    disableReanimated: true,
+    touchAction,
     testID: GESTURE_TEST_IDS.drag,
-    // On iOS and Android, the touch has to stay still for a long press
-    // before the drag selects; moving sooner fails the gesture, which leaves
-    // the touch to the scroll view. On the web it selects as soon as the
-    // mouse moves.
-    ...(web ? { minDistance: 1 } : { activateAfterLongPress: LONG_PRESS_MS }),
     onBegin: (e) => {
       activeAtBegin.current = activeRef.current;
       dragStart.current = { x: e.x, y: e.y };
@@ -372,14 +385,29 @@ export const useTouchSelection = ({
     // Called when the drag ends, and when it fails or a scroll view takes
     // the touch.
     onFinalize: stopSelecting,
-  });
+  };
+  // On iOS and Android, the touch has to stay still for a long press before
+  // the drag selects; moving sooner fails the gesture, which leaves the
+  // touch to the scroll view. On the web it selects as soon as the mouse
+  // moves. Only the setting for this platform is given, rather than the
+  // other as undefined, which gesture-handler would pass on to its native
+  // module.
+  const drag = usePanGesture(
+    Object.assign(
+      dragSettings,
+      web ? { minDistance: 1 } : { activateAfterLongPress: LONG_PRESS_MS },
+    ),
+  );
 
   // Moves the cursor with a finger that starts on it. It decides as the
   // touch goes down, so that it can stop the scroll view taking the touch:
   // it activates at once for a touch on the caret, and fails for any other,
   // which leaves the touch to the other gestures and the scroll view.
-  const cursorDrag = usePanGesture({
-    ...common,
+  const cursorDragSettings: Settings<typeof usePanGesture> = {
+    enabled,
+    runOnJS: true,
+    disableReanimated: true,
+    touchAction,
     testID: GESTURE_TEST_IDS.cursorDrag,
     manualActivation: true,
     onBegin: (e) => {
@@ -429,7 +457,8 @@ export const useTouchSelection = ({
       }
     },
     onFinalize: stopMovingCursor,
-  });
+  };
+  const cursorDrag = usePanGesture(cursorDragSettings);
 
   const gesture = useSimultaneousGestures(tap, doubleTap, drag, cursorDrag);
   return { gesture, selecting, movingCursor };

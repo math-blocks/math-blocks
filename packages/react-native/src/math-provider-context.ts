@@ -1,5 +1,6 @@
 import * as React from 'react';
 import type { LayoutRectangle, View } from 'react-native';
+import type { AnimatedRef } from 'react-native-reanimated';
 
 import type { MathEditorHandle } from './math-editor';
 
@@ -57,6 +58,11 @@ export type OverlayHost = {
    * leaves out.
    */
   readonly insets: Insets;
+  /**
+   * The overlay's view, which the UI thread measures, so that what's drawn
+   * in it can follow an editor without lagging behind a scroll.
+   */
+  readonly layer: AnimatedRef<View>;
 };
 
 /** The overlay's size, which `OverlayHost.measure` also gives. */
