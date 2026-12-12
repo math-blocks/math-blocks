@@ -17,12 +17,14 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react-native/pure';
 import { Skia } from '@shopify/react-native-skia';
 import { ScrollView, Text, View } from 'react-native';
 
 import * as Editor from '@math-blocks/editor';
 import type { FontData } from '@math-blocks/opentype';
+import { FontDataContext } from '@math-blocks/react-common';
 import * as Tex from '@math-blocks/tex';
 
 import { MathEditor } from '../math-editor';
@@ -31,8 +33,12 @@ import { MathInput } from '../math-input';
 import { MathProvider } from '../math-provider';
 import type { MathProviderProps } from '../math-provider';
 import { MathProviderContext } from '../math-provider-context';
-import type { MathProviderContextValue } from '../math-provider-context';
+import type {
+  MathProviderContextValue,
+  ViewRef,
+} from '../math-provider-context';
 import { MathScrollView } from '../math-scroll-view';
+import { OverlayPortal } from '../overlay-portal';
 import { FontProvider } from './font-provider';
 import { loadStix } from './fonts';
 
@@ -508,5 +514,137 @@ describe('MathScrollView', () => {
       nativeEvent: { contentOffset: { x: 0, y: 40 } },
     });
     expect(onScroll).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('OverlayPortal', () => {
+  const overlay = (): ReturnType<typeof within> =>
+    within(screen.getByTestId('provider-overlay'));
+
+  test('draws its children in the overlay, above the app and below the keypad', async () => {
+    await renderWithKeypad(
+      <View testID="app">
+        <OverlayPortal>
+          <Text>handle</Text>
+        </OverlayPortal>
+      </View>,
+    );
+    expect(overlay().getByText('handle')).toBeTruthy();
+    expect(within(screen.getByTestId('app')).queryByText('handle')).toBeNull();
+    // Drawn after the app and before the keypad, so the keypad covers it.
+    const root = screen.getByTestId('provider');
+    const layers = (root.children as { props: { testID?: string } }[]).map(
+      (layer) => layer.props.testID,
+    );
+    expect(layers.slice(-2)).toEqual(['provider-overlay', 'provider-keypad']);
+  });
+
+  test('follows its children, and goes when it unmounts', async () => {
+    const tree = (label: string | null): React.ReactElement => (
+      <FontProvider value={stix}>
+        <MathProvider testID="provider">
+          {label !== null && (
+            <OverlayPortal>
+              <Text>{label}</Text>
+            </OverlayPortal>
+          )}
+        </MathProvider>
+      </FontProvider>
+    );
+    await render(tree('start'));
+    expect(overlay().getByText('start')).toBeTruthy();
+
+    await screen.rerender(tree('end'));
+    expect(overlay().queryByText('start')).toBeNull();
+    expect(overlay().getByText('end')).toBeTruthy();
+
+    await screen.rerender(tree(null));
+    expect(overlay().queryByText('end')).toBeNull();
+  });
+
+  test('keeps entries apart', async () => {
+    await renderWithKeypad(
+      <>
+        <OverlayPortal>
+          <Text>first</Text>
+        </OverlayPortal>
+        <OverlayPortal>
+          <Text>second</Text>
+        </OverlayPortal>
+      </>,
+    );
+    expect(overlay().getByText('first')).toBeTruthy();
+    expect(overlay().getByText('second')).toBeTruthy();
+  });
+
+  test('forwards the font from where it is rendered', async () => {
+    const other: FontData = { ...stix, fontFamily: 'Other' };
+    const FontName = (): React.ReactElement => {
+      const fontData = React.useContext(
+        FontDataContext as unknown as React.Context<FontData>,
+      );
+      return <Text>{fontData.fontFamily}</Text>;
+    };
+    await renderWithKeypad(
+      <FontProvider value={other}>
+        <OverlayPortal>
+          <FontName />
+        </OverlayPortal>
+      </FontProvider>,
+    );
+    expect(overlay().getByText('Other')).toBeTruthy();
+  });
+
+  test('draws nothing without a MathProvider', async () => {
+    await render(
+      <View testID="app">
+        <OverlayPortal>
+          <Text>handle</Text>
+        </OverlayPortal>
+      </View>,
+    );
+    expect(screen.queryByText('handle')).toBeNull();
+  });
+
+  test("measures views from the overlay's corner", async () => {
+    let host: MathProviderContextValue['overlay'] | null = null;
+    const Probe = (): null => {
+      host = React.useContext(MathProviderContext)?.overlay ?? null;
+      return null;
+    };
+    const target = React.createRef<ViewRef>();
+    await renderWithKeypad(
+      <View ref={target} testID="target">
+        <Probe />
+      </View>,
+    );
+    // The overlay starts 100 down the window, under a header.
+    placeInWindow({ 'provider-overlay': [100, 700], target: [250, 40] });
+    const rect = await new Promise((resolve) => {
+      host!.measure(target.current!, resolve);
+    });
+    expect(rect).toEqual({ x: 0, y: 150, width: 390, height: 40 });
+    jest.restoreAllMocks();
+  });
+
+  test('gives editors the same overlay while the focus moves', async () => {
+    const hosts = new Set<MathProviderContextValue['overlay']>();
+    const Probe = (): null => {
+      const value = React.useContext(MathProviderContext);
+      if (value) {
+        hosts.add(value.overlay);
+      }
+      return null;
+    };
+    await renderWithKeypad(
+      <>
+        <Probe />
+        <MathEditor row={Editor.builders.row([])} testID="editor" />
+      </>,
+    );
+    await fireEvent(getInput(), 'focus');
+    await fireEvent(getInput(), 'blur');
+    await wait(100);
+    expect(hosts.size).toBe(1);
   });
 });

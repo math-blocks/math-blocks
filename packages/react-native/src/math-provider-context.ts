@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { View } from 'react-native';
+import type { LayoutRectangle, View } from 'react-native';
 
 import type { MathEditorHandle } from './math-editor';
 
@@ -28,6 +28,32 @@ export type FocusedEditor = {
 };
 
 /**
+ * The layer `MathProvider` draws above the app and below the keypad, for
+ * what an editor shows outside its own bounds, such as selection handles and a
+ * loupe. An editor's `ScrollView` clips what's inside it, and so can the
+ * views an app puts around the editor, so these go here instead. React
+ * Native has no portals, so `OverlayPortal` stands in for one.
+ */
+export type OverlayHost = {
+  /**
+   * Shows `content` in the overlay, as the entry `key`, or replaces what that
+   * entry shows.
+   */
+  readonly set: (key: string, content: React.ReactNode) => void;
+  /** Removes the entry `key`. */
+  readonly remove: (key: string) => void;
+  /**
+   * Measures `view` in the overlay's coordinates, and calls `callback` with
+   * its box. Like `measureInWindow`, it may never call back for a view that
+   * isn't mounted.
+   */
+  readonly measure: (
+    view: ViewRef,
+    callback: (rect: LayoutRectangle) => void,
+  ) => void;
+};
+
+/**
  * What `MathProvider` gives the editors inside it. Editors report focus and
  * blur here, since React Native has no `document.activeElement`, and
  * whatever the provider shows for the focused editor, the keypad today,
@@ -40,6 +66,11 @@ export type MathProviderContextValue = {
   readonly focus: (target: FocusedEditor) => void;
   /** Called when an editor loses the focus. */
   readonly blur: (handle: MathEditorHandle) => void;
+  /**
+   * The layer above the app and below the keypad. It's the same on every
+   * render.
+   */
+  readonly overlay: OverlayHost;
 };
 
 export const MathProviderContext =
