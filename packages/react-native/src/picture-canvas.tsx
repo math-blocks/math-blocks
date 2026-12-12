@@ -112,6 +112,8 @@ type Props = {
 // unless that would be bigger than a browser draws (see getCanvasSize). It's
 // drawn in a layout effect, before the browser paints, so that a new picture,
 // such as the editor's after a key press, never shows a frame of the old one.
+// ImageData gets a view of the pixels, not a copy: readPixels makes a new
+// ArrayBuffer, never a SharedArrayBuffer, so the cast is safe.
 //
 // The comments are up here rather than in the function: Jest, whose tests
 // never take this path, counts comment lines in an uncovered function as
@@ -134,7 +136,15 @@ const CpuCanvas = ({ picture, width, height }: Props): React.ReactElement => {
       return;
     }
     context.putImageData(
-      new ImageData(new Uint8ClampedArray(pixels), pixelWidth, pixelHeight),
+      new ImageData(
+        new Uint8ClampedArray(
+          pixels.buffer as ArrayBuffer,
+          pixels.byteOffset,
+          pixels.length,
+        ),
+        pixelWidth,
+        pixelHeight,
+      ),
       0,
       0,
     );
