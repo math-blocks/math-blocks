@@ -76,6 +76,25 @@ describe('hitTestScene', () => {
     ).toBe(3);
   });
 
+  test("reaches an integral's limits, including the lower one tucked under it", () => {
+    // The lower limit sits left of the box the limits are laid out in, under
+    // the sign, so the box alone would never let a point reach it.
+    const row = b.row([
+      b.limits(b.char('\u222B'), [b.char('0')], [b.char('1')]),
+      b.char('x'),
+    ]);
+    const scene = typeset(row, makeContext());
+    const reached = new Set<string>();
+    for (let x = 1; x < scene.width; x += 2) {
+      for (let y = 1; y < scene.height; y += 2) {
+        reached.add(cursorAt(row, scene, { x, y }).focus.path.join('.'));
+      }
+    }
+    // [0, 0] is the lower limit's row, and [0, 1] the upper one's.
+    expect(reached).toContain('0.0');
+    expect(reached).toContain('0.1');
+  });
+
   test('finds nothing outside the scene', () => {
     const { scene } = typesetRow();
     expect(hitTestScene(scene, { x: -10, y: -10 })).toEqual([]);
