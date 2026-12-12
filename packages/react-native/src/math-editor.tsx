@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Canvas } from '@shopify/react-native-skia';
+import { Canvas, Picture } from '@shopify/react-native-skia';
 import {
   Animated,
   Platform,
@@ -30,8 +30,8 @@ import type { MissingGlyphCallback } from '@math-blocks/react-common';
 import * as TeX from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
-import { drawScene } from './draw-scene';
 import type { DrawSceneOptions, EmptyRowPlaceholders } from './draw-scene';
+import { recordScene } from './record-scene';
 import { useEdgeAutoScroll } from './edge-auto-scroll';
 import type { Drag } from './edge-auto-scroll';
 import { Loupe, makeFingerStore } from './loupe';
@@ -500,8 +500,10 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       }),
       [color, showHitboxes, emptyRowPlaceholders, placeholderColors],
     );
-    const drawing = React.useMemo(
-      () => drawScene(scene, drawOptions),
+    // Recorded as a picture with Skia's canvas calls, which is much quicker
+    // than rendering drawScene's elements, and which the loupe draws too.
+    const picture = React.useMemo(
+      () => recordScene(scene, drawOptions),
       [scene, drawOptions],
     );
 
@@ -737,7 +739,9 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
               >
                 {/* Skia's web Canvas puts its style straight on a <div>, so it must
               be one plain object. */}
-                <Canvas style={size}>{drawing}</Canvas>
+                <Canvas style={size}>
+                  <Picture picture={picture} />
+                </Canvas>
               </View>
             </GestureDetector>
           </AnimatedScrollView>
@@ -771,7 +775,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           scene={scene}
           view={canvasViewRef}
           clip={rootRef}
-          options={drawOptions}
+          picture={picture}
           fontSize={fontSize}
         />
       </Pressable>

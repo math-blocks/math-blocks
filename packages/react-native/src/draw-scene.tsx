@@ -23,7 +23,7 @@ import { SceneGraph } from '@math-blocks/typesetter';
 // with CanvasKit into a <canvas>; on iOS and Android it draws with the native
 // Skia module, from the same code.
 
-const skiaPathFromFontPath = (path: OpenType.Path): SkPath => {
+export const skiaPathFromFontPath = (path: OpenType.Path): SkPath => {
   const builder = Skia.PathBuilder.Make();
   for (const cmd of path) {
     switch (cmd.type) {
@@ -51,7 +51,7 @@ const skiaPathFromFontPath = (path: OpenType.Path): SkPath => {
 // of the SVG renderer's <defs>.
 const pathCache = new WeakMap<OpenType.Font, Map<number, SkPath>>();
 
-const getPath = (font: OpenType.Font, glyphID: number): SkPath => {
+export const getPath = (font: OpenType.Font, glyphID: number): SkPath => {
   let paths = pathCache.get(font);
   if (!paths) {
     paths = new Map();
@@ -79,7 +79,7 @@ const getPath = (font: OpenType.Font, glyphID: number): SkPath => {
  */
 export type EmptyRowPlaceholders = 'dashed' | 'solid' | 'none';
 
-type DrawContext = {
+export type DrawContext = {
   // The color that SVG's `currentColor` resolves to: the color the scene is
   // drawn in, or the color of the nearest group that sets one.
   readonly color: string;
@@ -94,7 +94,7 @@ type DrawContext = {
 const PENDING_LAYER = <Paint opacity={0.5} />;
 
 // The width of a dashed placeholder's outline, as in the SVG renderer.
-const PLACEHOLDER_BORDER_WIDTH = 1.5;
+export const PLACEHOLDER_BORDER_WIDTH = 1.5;
 
 const isNone = (color: string | undefined): boolean => color === 'none';
 
@@ -370,6 +370,18 @@ export type DrawSceneOptions = {
   readonly placeholderColors?: Partial<SceneGraph.PlaceholderColors>;
 };
 
+// The colors and placeholder style a scene is drawn with, from the options.
+export const getSceneDrawContext = (
+  options: DrawSceneOptions,
+): DrawContext => ({
+  color: options.color ?? 'black',
+  placeholders: options.placeholders ?? 'solid',
+  placeholderColors: {
+    ...SceneGraph.PLACEHOLDER_COLORS.light,
+    ...options.placeholderColors,
+  },
+});
+
 /**
  * Returns the Skia elements that draw `scene`, with the top-left corner of the
  * drawing at (0, 0). The drawing is `SceneGraph.getSceneSize(scene)` in size.
@@ -382,18 +394,10 @@ export const drawScene = (
   scene: SceneGraph.Scene,
   options: DrawSceneOptions = {},
 ): React.ReactElement => {
-  const { color = 'black', showHitboxes, highlight, placeholders } = options;
+  const { showHitboxes, highlight } = options;
   const { width, height } = SceneGraph.getSceneSize(scene);
   const { x: padding, y: yAdjust } = SceneGraph.getSceneOffset(scene);
-
-  const context: DrawContext = {
-    color,
-    placeholders: placeholders ?? 'solid',
-    placeholderColors: {
-      ...SceneGraph.PLACEHOLDER_COLORS.light,
-      ...options.placeholderColors,
-    },
-  };
+  const context = getSceneDrawContext(options);
 
   return (
     <Group>

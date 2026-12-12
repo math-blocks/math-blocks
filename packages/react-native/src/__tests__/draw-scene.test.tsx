@@ -14,12 +14,14 @@ import * as Tex from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import type * as DrawScene from '../draw-scene';
+import type * as RecordScene from '../record-scene';
 import { loadLatinModern, loadStix, loadStixBaseOnly } from './fonts';
 import { expectToMatchImageSnapshot } from './image-snapshot';
 
 type Headless = typeof import('@shopify/react-native-skia/lib/module/headless');
 
 let drawScene: typeof DrawScene.drawScene;
+let recordScene: typeof RecordScene.recordScene;
 let headless: Headless;
 let stix: FontData;
 
@@ -28,6 +30,7 @@ beforeAll(async () => {
   // Skia's web build and the headless module read the CanvasKit instance
   // that LoadSkiaWeb sets up, so they're imported after it.
   ({ drawScene } = await import('../draw-scene'));
+  ({ recordScene } = await import('../record-scene'));
   headless = await import('@shopify/react-native-skia/lib/module/headless');
   stix = await loadStix();
 });
@@ -364,6 +367,20 @@ describe('drawing with CanvasKit', () => {
   });
 });
 
+describe('recordScene', () => {
+  test('makes one paint for each way of painting, not one per glyph', async () => {
+    const { Skia } = await import('@shopify/react-native-skia');
+    const makePaint = vi.spyOn(Skia, 'Paint');
+    try {
+      // Eleven glyphs, all in black, filled.
+      recordScene(typeset(Tex.parse('a+b+c+d+e+f')));
+      expect(makePaint).toHaveBeenCalledTimes(1);
+    } finally {
+      makePaint.mockRestore();
+    }
+  });
+});
+
 // One PNG per feature that drawScene draws, at a small size, so that a change
 // to how any of them looks shows in a PR as a before and after image.
 describe('PNG snapshots', () => {
@@ -478,7 +495,26 @@ describe('PNG snapshots', () => {
     }),
   };
 
-  test.each(Object.keys(cases))('%s', async (name) => {
+  // recordScene draws the same as drawScene, so each PNG is checked against
+  // both.
+  const drawings = {
+    drawScene: (
+      scene: Typesetter.SceneGraph.Scene,
+      options?: DrawScene.DrawSceneOptions,
+    ): React.ReactElement => drawScene(scene, options),
+    recordScene: (
+      scene: Typesetter.SceneGraph.Scene,
+      options?: DrawScene.DrawSceneOptions,
+    ): React.ReactElement => (
+      <headless.Picture picture={recordScene(scene, options)} />
+    ),
+  };
+
+  test.each(
+    Object.keys(cases).flatMap((name) =>
+      (['drawScene', 'recordScene'] as const).map((by) => [name, by] as const),
+    ),
+  )('%s, drawn by %s', async (name, by) => {
     const { scene, options } = await cases[name]();
     const { width, height } = Typesetter.SceneGraph.getSceneSize(scene);
     const surface = headless.makeOffscreenSurface(
@@ -491,7 +527,7 @@ describe('PNG snapshots', () => {
       surface,
       <headless.Group>
         <headless.Fill color="white" />
-        {drawScene(scene, options)}
+        {drawings[by](scene, options)}
       </headless.Group>,
     );
     expectToMatchImageSnapshot(headless, image, name);

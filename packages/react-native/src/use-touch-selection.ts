@@ -14,6 +14,8 @@ import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import type { Drag } from './edge-auto-scroll';
+import { useFrameThrottle } from './frame-throttle';
+import { useStableConfig } from './use-stable-config';
 
 // How far, in pixels, a touch can move and still count as a tap rather than
 // a drag. It's about the slop React Native's Pressable allows.
@@ -263,6 +265,34 @@ export const useTouchSelection = ({
     }
   };
 
+  // The drags act on at most one move a frame; see useFrameThrottle.
+  const extend = useFrameThrottle((point: Point): void => {
+    if (selectingRef.current) {
+      placeFocus(point, true);
+      reportSelecting(point);
+    }
+  });
+  const moveCursor = useFrameThrottle((point: Point): void => {
+    if (!cursorGrab.current) {
+      return;
+    }
+    placeFocus(point, false);
+    if (cursorMoved.current) {
+      latest.current.onDrag({
+        ...point,
+        move: (to) => placeFocus(to, false),
+        byMouse: false,
+      });
+    }
+  });
+
+  // A tap acts on the touch as a whole, so a drag's move from the same
+  // touch that's waiting for the frame to end is dropped.
+  const cancelMoves = (): void => {
+    extend.cancel();
+    moveCursor.cancel();
+  };
+
   const web = Platform.OS === 'web';
 
   // On a touch screen, after a tap, a browser sends the mouse events the
@@ -298,138 +328,150 @@ export const useTouchSelection = ({
     touchAction: active ? 'none' : 'pan-x pan-y',
   } as const;
 
-  const tap = useTapGesture({
-    ...common,
-    testID: GESTURE_TEST_IDS.tap,
-    maxDistance: TAP_SLOP,
-    onActivate: (e) => {
-      if (Date.now() - lastDoubleTap.current < DOUBLE_TAP_MS) {
-        return;
-      }
-      placeFocus({ x: e.x, y: e.y }, false);
-      latest.current.focus();
-    },
-  });
-
-  const doubleTap = useTapGesture({
-    ...common,
-    testID: GESTURE_TEST_IDS.doubleTap,
-    numberOfTaps: 2,
-    maxDelay: DOUBLE_TAP_MS,
-    maxDistance: DOUBLE_TAP_SLOP,
-    onActivate: (e) => {
-      lastDoubleTap.current = Date.now();
-      latest.current.focus();
-      latest.current.run('selectAll');
-      if (e.pointerType !== PointerType.MOUSE) {
-        latest.current.onTouchSelect();
-      }
-    },
-  });
-
-  const drag = usePanGesture({
-    ...common,
-    testID: GESTURE_TEST_IDS.drag,
-    // On iOS and Android, the touch has to stay still for a long press
-    // before the drag selects; moving sooner fails the gesture, which leaves
-    // the touch to the scroll view. On the web it selects as soon as the
-    // mouse moves.
-    ...(web ? { minDistance: 1 } : { activateAfterLongPress: LONG_PRESS_MS }),
-    onBegin: (e) => {
-      activeAtBegin.current = activeRef.current;
-      dragStart.current = { x: e.x, y: e.y };
-      dragByMouse.current = e.pointerType === PointerType.MOUSE;
-    },
-    onActivate: (e) => {
-      // On the web, only a focused editor selects with a drag. Otherwise the
-      // drag does nothing, as a drag on text that isn't editable.
-      if (web && !activeAtBegin.current) {
-        return;
-      }
-      if (cursorGrab.current) {
-        // A drag that moves the cursor doesn't select. But on iOS and
-        // Android, a touch near the caret that stays still for a long press
-        // selects, as one anywhere else does, rather than waiting to move
-        // the cursor.
-        if (web || cursorMoved.current) {
+  const tap = useTapGesture(
+    useStableConfig({
+      ...common,
+      testID: GESTURE_TEST_IDS.tap,
+      maxDistance: TAP_SLOP,
+      onActivate: (e) => {
+        if (Date.now() - lastDoubleTap.current < DOUBLE_TAP_MS) {
           return;
         }
-        cursorGrab.current = null;
-        setMovingCursor(false);
-      }
-      // The selection starts where the touch went down, not where the drag
-      // activated, which is a little way along it.
-      startSelecting(dragStart.current ?? { x: e.x, y: e.y });
-      latest.current.focus();
-      reportSelecting({ x: e.x, y: e.y });
-    },
-    onUpdate: (e) => {
-      if (selectingRef.current) {
-        placeFocus({ x: e.x, y: e.y }, true);
+        cancelMoves();
+        placeFocus({ x: e.x, y: e.y }, false);
+        latest.current.focus();
+      },
+    }),
+  );
+
+  const doubleTap = useTapGesture(
+    useStableConfig({
+      ...common,
+      testID: GESTURE_TEST_IDS.doubleTap,
+      numberOfTaps: 2,
+      maxDelay: DOUBLE_TAP_MS,
+      maxDistance: DOUBLE_TAP_SLOP,
+      onActivate: (e) => {
+        // A move of the cursor waiting for the frame to end comes from the
+        // same touch, and would put the cursor back where it was.
+        cancelMoves();
+        lastDoubleTap.current = Date.now();
+        latest.current.focus();
+        latest.current.run('selectAll');
+        if (e.pointerType !== PointerType.MOUSE) {
+          latest.current.onTouchSelect();
+        }
+      },
+    }),
+  );
+
+  const drag = usePanGesture(
+    useStableConfig({
+      ...common,
+      testID: GESTURE_TEST_IDS.drag,
+      // On iOS and Android, the touch has to stay still for a long press
+      // before the drag selects; moving sooner fails the gesture, which leaves
+      // the touch to the scroll view. On the web it selects as soon as the
+      // mouse moves.
+      ...(web ? { minDistance: 1 } : { activateAfterLongPress: LONG_PRESS_MS }),
+      onBegin: (e) => {
+        activeAtBegin.current = activeRef.current;
+        dragStart.current = { x: e.x, y: e.y };
+        dragByMouse.current = e.pointerType === PointerType.MOUSE;
+      },
+      onActivate: (e) => {
+        // On the web, only a focused editor selects with a drag. Otherwise the
+        // drag does nothing, as a drag on text that isn't editable.
+        if (web && !activeAtBegin.current) {
+          return;
+        }
+        if (cursorGrab.current) {
+          // A drag that moves the cursor doesn't select. But on iOS and
+          // Android, a touch near the caret that stays still for a long press
+          // selects, as one anywhere else does, rather than waiting to move
+          // the cursor.
+          if (web || cursorMoved.current) {
+            return;
+          }
+          cursorGrab.current = null;
+          setMovingCursor(false);
+        }
+        // The selection starts where the touch went down, not where the drag
+        // activated, which is a little way along it.
+        startSelecting(dragStart.current ?? { x: e.x, y: e.y });
+        latest.current.focus();
         reportSelecting({ x: e.x, y: e.y });
-      }
-    },
-    // Called when the drag ends, and when it fails or a scroll view takes
-    // the touch.
-    onFinalize: stopSelecting,
-  });
+      },
+      onUpdate: (e) => {
+        if (selectingRef.current) {
+          extend.run({ x: e.x, y: e.y });
+        }
+      },
+      // Called when the drag ends, and when it fails or a scroll view takes
+      // the touch.
+      onFinalize: () => {
+        extend.flush();
+        stopSelecting();
+      },
+    }),
+  );
 
   // Moves the cursor with a finger that starts on it. It decides as the
   // touch goes down, so that it can stop the scroll view taking the touch:
   // it activates at once for a touch on the caret, and fails for any other,
   // which leaves the touch to the other gestures and the scroll view.
-  const cursorDrag = usePanGesture({
-    ...common,
-    testID: GESTURE_TEST_IDS.cursorDrag,
-    manualActivation: true,
-    onBegin: (e) => {
-      const caret =
-        e.pointerType !== PointerType.MOUSE && activeRef.current
-          ? caretNear({ x: e.x, y: e.y })
-          : null;
-      if (!caret) {
-        GestureStateManager.fail(e.handlerTag);
-        return;
-      }
-      cursorGrab.current = {
-        caret,
-        scrollX: latest.current.getScrollX(),
-      };
-      cursorMoved.current = false;
-      setMovingCursor(true);
-      GestureStateManager.activate(e.handlerTag);
-    },
-    onUpdate: (e) => {
-      const grab = cursorGrab.current;
-      if (!grab) {
-        return;
-      }
-      // The caret moves as far as the finger, rather than jumping to it, so
-      // that it doesn't move when the touch lands beside it. The math may
-      // have scrolled under the finger since, which moves it further.
-      const point = {
-        x:
-          grab.caret.x +
-          e.translationX +
-          latest.current.getScrollX() -
-          grab.scrollX,
-        y: grab.caret.y + e.translationY,
-      };
-      placeFocus(point, false);
-      if (
-        cursorMoved.current ||
-        Math.hypot(e.translationX, e.translationY) > TAP_SLOP
-      ) {
-        cursorMoved.current = true;
-        latest.current.onDrag({
-          ...point,
-          move: (to) => placeFocus(to, false),
-          byMouse: false,
-        });
-      }
-    },
-    onFinalize: stopMovingCursor,
-  });
+  const cursorDrag = usePanGesture(
+    useStableConfig({
+      ...common,
+      testID: GESTURE_TEST_IDS.cursorDrag,
+      manualActivation: true,
+      onBegin: (e) => {
+        const caret =
+          e.pointerType !== PointerType.MOUSE && activeRef.current
+            ? caretNear({ x: e.x, y: e.y })
+            : null;
+        if (!caret) {
+          GestureStateManager.fail(e.handlerTag);
+          return;
+        }
+        cursorGrab.current = {
+          caret,
+          scrollX: latest.current.getScrollX(),
+        };
+        cursorMoved.current = false;
+        setMovingCursor(true);
+        GestureStateManager.activate(e.handlerTag);
+      },
+      onUpdate: (e) => {
+        const grab = cursorGrab.current;
+        if (!grab) {
+          return;
+        }
+        // The caret moves as far as the finger, rather than jumping to it, so
+        // that it doesn't move when the touch lands beside it. The math may
+        // have scrolled under the finger since, which moves it further.
+        const point = {
+          x:
+            grab.caret.x +
+            e.translationX +
+            latest.current.getScrollX() -
+            grab.scrollX,
+          y: grab.caret.y + e.translationY,
+        };
+        if (
+          cursorMoved.current ||
+          Math.hypot(e.translationX, e.translationY) > TAP_SLOP
+        ) {
+          cursorMoved.current = true;
+        }
+        moveCursor.run(point);
+      },
+      onFinalize: () => {
+        moveCursor.flush();
+        stopMovingCursor();
+      },
+    }),
+  );
 
   const gesture = useSimultaneousGestures(tap, doubleTap, drag, cursorDrag);
   return { gesture, selecting, movingCursor };
