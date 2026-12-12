@@ -26,6 +26,7 @@ import {
   screen,
 } from '@testing-library/react-native/pure';
 import { Platform, ScrollView, StyleSheet } from 'react-native';
+import { PointerType } from 'react-native-gesture-handler';
 import {
   createGestureController,
   getByGestureTestId,
@@ -306,6 +307,13 @@ describe('touches on MathEditor', () => {
     expect(scrollEnabled()).toBe(false);
     await step('update', { x: 0, y: 20 });
     await step('update', END);
+    // A second move in the same frame may wait for the frame to end.
+    await act(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => resolve());
+        }),
+    );
     expect(selection(handle)).toEqual([0, 3]);
     await step('end', END);
     expect(selection(handle)).toEqual([0, 3]);
@@ -389,6 +397,35 @@ describe('touches on MathEditor', () => {
     await tapGesture('doubleTap', START);
     await tap(START);
     expect(selection(handle)).toEqual([0, 3]);
+  });
+
+  // A tap on the caret starts the drag that moves the cursor too, which
+  // acts on one move a frame. A move from the second tap, still waiting for
+  // the frame to end, mustn't put the cursor back after the double tap.
+  test('a double tap on the caret selects all, with a move of the cursor waiting', async () => {
+    // The cursor drag sets its gesture's state through this function, which
+    // gesture-handler's native module installs on iOS and Android.
+    const g = globalThis as unknown as { _setGestureStateSync?: () => void };
+    g._setGestureStateSync = () => {};
+    const handle = await renderFocusedEditor();
+    await tap(START);
+    // The frame doesn't end during the test.
+    jest.spyOn(globalThis, 'requestAnimationFrame').mockReturnValue(1);
+    jest.spyOn(globalThis, 'cancelAnimationFrame').mockReturnValue();
+    const onCaret = { x: 1, y: 20, pointerType: PointerType.TOUCH };
+    const controller = createGestureController(GESTURE_TEST_IDS.cursorDrag);
+    const step = (method: keyof GestureController): Promise<void> =>
+      act(() => {
+        controller[method](onCaret);
+      });
+    await step('begin');
+    await step('activate');
+    await step('update');
+    await step('update');
+    await tapGesture('doubleTap', START);
+    await step('end');
+    expect(selection(handle)).toEqual([0, 3]);
+    delete g._setGestureStateSync;
   });
 
   test('a disabled editor ignores touches', async () => {

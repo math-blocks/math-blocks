@@ -3,7 +3,6 @@
 // loupe.native.test.tsx, and where it goes in loupe-layout.test.ts.
 import * as React from 'react';
 import { LoadSkiaWeb } from '@shopify/react-native-skia/lib/module/web';
-import type * as Skia from '@shopify/react-native-skia';
 import type { SkImage } from '@shopify/react-native-skia';
 
 import * as Editor from '@math-blocks/editor';
@@ -11,17 +10,16 @@ import type { FontData } from '@math-blocks/opentype';
 import * as Tex from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
-import type * as DrawScene from '../draw-scene';
 import type * as Loupe from '../loupe';
 import { layOutLoupe } from '../loupe-layout';
+import type * as RecordScene from '../record-scene';
 import { loadStix } from './fonts';
 import { expectToMatchImageSnapshot } from './image-snapshot';
 
 type Headless = typeof import('@shopify/react-native-skia/lib/module/headless');
 
 let drawLoupe: typeof Loupe.drawLoupe;
-let drawScene: typeof DrawScene.drawScene;
-let drawAsPicture: typeof Skia.drawAsPicture;
+let recordScene: typeof RecordScene.recordScene;
 let headless: Headless;
 let stix: FontData;
 
@@ -29,8 +27,7 @@ beforeAll(async () => {
   await LoadSkiaWeb();
   // Imported after LoadSkiaWeb, which sets up the CanvasKit they draw with.
   ({ drawLoupe } = await import('../loupe'));
-  ({ drawScene } = await import('../draw-scene'));
-  ({ drawAsPicture } = await import('@shopify/react-native-skia'));
+  ({ recordScene } = await import('../record-scene'));
   headless = await import('@shopify/react-native-skia/lib/module/headless');
   stix = await loadStix();
 });
@@ -67,9 +64,6 @@ const drawCase = async (
   fingerX: number,
   // How far down the screen the editor is.
   editorTop = 390,
-  // Whether the loupe draws a picture of the scene, as it does once one is
-  // made, rather than the scene.
-  fromPicture = false,
 ): Promise<SkImage> => {
   const offset = Typesetter.SceneGraph.getSceneOffset(scene);
   const drawing = Typesetter.SceneGraph.getSceneSize(scene);
@@ -98,9 +92,6 @@ const drawCase = async (
     fontSize,
   });
   const { bounds } = layout;
-  const picture = fromPicture
-    ? await drawAsPicture(drawScene(scene, {}))
-    : null;
   const surface = headless.makeOffscreenSurface(
     Math.ceil(bounds.width),
     Math.ceil(bounds.height),
@@ -110,7 +101,7 @@ const drawCase = async (
     surface,
     <headless.Group>
       <headless.Fill color="#e5e5ea" />
-      {drawLoupe(scene, layout, {}, 0, picture)}
+      {drawLoupe(layout, recordScene(scene))}
     </headless.Group>,
   );
 };
@@ -119,12 +110,6 @@ describe('drawLoupe', () => {
   test('magnifies small math the most', async () => {
     const scene = typeset('x^2+\\frac{1}{2}', 16, 2);
     const image = await drawCase(scene, 16, scene.cursor!.x);
-    expectToMatchImageSnapshot(headless, image, 'loupe-small-font');
-  });
-
-  test('draws the same from a picture of the scene', async () => {
-    const scene = typeset('x^2+\\frac{1}{2}', 16, 2);
-    const image = await drawCase(scene, 16, scene.cursor!.x, 390, true);
     expectToMatchImageSnapshot(headless, image, 'loupe-small-font');
   });
 

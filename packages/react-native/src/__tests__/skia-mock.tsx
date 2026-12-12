@@ -48,7 +48,18 @@ export const Rect = element('sk-rect');
 export const RoundedRect = element('sk-rounded-rect');
 export const DashPathEffect = element('sk-dash');
 export const Paint = element('sk-paint');
-export const Picture = element('sk-picture');
+// A picture from the PictureRecorder below, which draws each of the calls
+// recorded in it as the element for the same shape, so that the tests see
+// what the editor's recorded drawing has in it as they see drawScene's.
+type MockPicture = { readonly calls: readonly string[] };
+
+export const Picture = ({
+  picture,
+}: {
+  readonly picture: MockPicture;
+}): React.ReactElement => (
+  <>{picture.calls.map((name, i) => React.createElement(name, { key: i }))}</>
+);
 export const drawAsPicture = (): Promise<object> => Promise.resolve({});
 
 export const vec = (
@@ -65,7 +76,45 @@ type PathBuilder = {
   readonly build: () => object;
 };
 
+export const PaintStyle = { Fill: 0, Stroke: 1 };
+export const StrokeCap = { Butt: 0, Round: 1, Square: 2 };
+export const StrokeJoin = { Bevel: 0, Miter: 1, Round: 2 };
+
+const noop = (): void => {};
+
 export const Skia = {
+  Paint: (): Record<string, () => void> => new Proxy({}, { get: () => noop }),
+  Color: (color: string): string => color,
+  XYWHRect: (x: number, y: number, width: number, height: number): object => ({
+    x,
+    y,
+    width,
+    height,
+  }),
+  RRectXY: (rect: object): object => rect,
+  PathEffect: { MakeDash: (): object => ({}) },
+  PictureRecorder: (): object => {
+    const calls: string[] = [];
+    const record = (name: string) => (): void => {
+      calls.push(name);
+    };
+    const canvas = {
+      save: noop,
+      saveLayer: noop,
+      restore: noop,
+      translate: noop,
+      scale: noop,
+      drawPath: record('sk-path'),
+      drawRect: record('sk-rect'),
+      drawRRect: record('sk-rounded-rect'),
+      drawLine: record('sk-line'),
+    };
+    return {
+      beginRecording: () => canvas,
+      finishRecordingAsPicture: (): MockPicture => ({ calls }),
+      dispose: noop,
+    };
+  },
   PathBuilder: {
     Make: (): PathBuilder => {
       const builder: PathBuilder = {

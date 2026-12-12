@@ -7,7 +7,6 @@ import {
   Picture,
   Shadow,
   Skia,
-  drawAsPicture,
 } from '@shopify/react-native-skia';
 import type { SkPicture } from '@shopify/react-native-skia';
 import { Animated, Easing, StyleSheet } from 'react-native';
@@ -15,8 +14,6 @@ import type { LayoutRectangle } from 'react-native';
 
 import * as Typesetter from '@math-blocks/typesetter';
 
-import { drawScene } from './draw-scene';
-import type { DrawSceneOptions } from './draw-scene';
 import { layOutLoupe, LOUPE_RADIUS, POINTER_WIDTH } from './loupe-layout';
 import type { LoupeLayout, LoupeSide } from './loupe-layout';
 import { MathProviderContext } from './math-provider-context';
@@ -79,24 +76,20 @@ const makeOutline = (
 
 /**
  * Returns the Skia elements that draw the loupe laid out as `layout`: a card
- * with a pointer and a shadow, showing `scene` magnified. The canvas they're
- * drawn in covers `layout.bounds`, so its top-left corner is there.
+ * with a pointer and a shadow, showing `picture`, the editor's drawing of its
+ * math, magnified. The canvas they're drawn in covers `layout.bounds`, so its
+ * top-left corner is there.
  *
- * @param scene The editor's scene.
  * @param layout Where the loupe goes, and how far it magnifies.
- * @param options How the scene is drawn.
+ * @param picture The editor's drawing of its math, from `recordScene`.
  * @param slideY How far the drawing is moved down from where the layout puts
  *   it, while it slides to another row.
- * @param picture The scene drawn already, by `useScenePicture`, which is much
- *   quicker to draw again than the scene. Without it, the scene is drawn.
  * @returns The loupe's Skia elements.
  */
 export const drawLoupe = (
-  scene: Typesetter.SceneGraph.Scene,
   layout: LoupeLayout,
-  options: DrawSceneOptions = {},
+  picture: SkPicture,
   slideY = 0,
-  picture: SkPicture | null = null,
 ): React.ReactElement => {
   const origin = { x: layout.bounds.x, y: layout.bounds.y };
   const { card, zoom } = layout;
@@ -120,44 +113,11 @@ export const drawLoupe = (
             { scale: zoom },
           ]}
         >
-          {picture ? <Picture picture={picture} /> : drawScene(scene, options)}
+          <Picture picture={picture} />
         </Group>
       </Group>
     </Group>
   );
-};
-
-/**
- * The scene drawn as a picture, made again when the scene changes. The loupe
- * draws again each time the finger moves, and as it slides, and drawing the
- * whole scene each time is too slow on a phone for long math.
- *
- * @param scene The editor's scene.
- * @param options How the scene is drawn.
- * @returns The picture of the scene. Until the picture of a new scene is
- *   ready, which takes a moment, it's the last one, or null for the first.
- */
-const useScenePicture = (
-  scene: Typesetter.SceneGraph.Scene,
-  options: DrawSceneOptions,
-): SkPicture | null => {
-  const [picture, setPicture] = React.useState<SkPicture | null>(null);
-  React.useEffect(() => {
-    let current = true;
-    // Skia's Jest mock of drawAsPicture returns nothing.
-    const drawn = drawAsPicture(drawScene(scene, options)) as
-      | Promise<SkPicture>
-      | undefined;
-    void drawn?.then((next) => {
-      if (current) {
-        setPicture(next);
-      }
-    });
-    return () => {
-      current = false;
-    };
-  }, [scene, options]);
-  return picture;
 };
 
 // Follows `target`, sliding to a new value over SLIDE_MS rather than jumping
@@ -190,17 +150,12 @@ const useSlide = (target: number): number => {
 };
 
 type CardProps = {
-  readonly scene: Typesetter.SceneGraph.Scene;
   readonly layout: LoupeLayout;
-  readonly options: DrawSceneOptions;
+  readonly picture: SkPicture;
 };
 
 // The loupe's canvas, which fades and grows in when it's first shown.
-const LoupeCanvas = ({
-  scene,
-  layout,
-  options,
-}: CardProps): React.ReactElement => {
+const LoupeCanvas = ({ layout, picture }: CardProps): React.ReactElement => {
   const shown = React.useRef(new Animated.Value(0)).current;
   React.useEffect(() => {
     Animated.timing(shown, {
@@ -213,7 +168,6 @@ const LoupeCanvas = ({
   // The drawing slides when it moves to another row, but follows the finger
   // along a row at once.
   const slideY = useSlide(layout.translateY);
-  const picture = useScenePicture(scene, options);
   const { bounds, tip } = layout;
   // It grows from the pointer's tip.
   const pivot = { x: tip.x - bounds.x, y: tip.y - bounds.y };
@@ -242,7 +196,7 @@ const LoupeCanvas = ({
       testID={LOUPE_TEST_ID}
     >
       <Canvas style={{ width: size.width, height: size.height }}>
-        {drawLoupe(scene, layout, options, slideY, picture)}
+        {drawLoupe(layout, picture, slideY)}
       </Canvas>
     </Animated.View>
   );
@@ -295,8 +249,11 @@ type Props = {
   readonly view: React.RefObject<ViewRef | null>;
   /** The editor's view. The loupe goes above it. */
   readonly clip: React.RefObject<ViewRef | null>;
-  /** How the editor draws the math, which the loupe draws the same way. */
-  readonly options: DrawSceneOptions;
+  /**
+   * The editor's drawing of the math, which the loupe draws again as the
+   * finger moves, rather than drawing the math each time.
+   */
+  readonly picture: SkPicture;
   /** The editor's font size, which sets the loupe's zoom. */
   readonly fontSize: number;
 };
@@ -353,7 +310,7 @@ export const Loupe = (props: Props): React.ReactElement | null => {
   }
   return (
     <OverlayPortal>
-      <LoupeCanvas scene={scene} layout={layout} options={props.options} />
+      <LoupeCanvas layout={layout} picture={props.picture} />
     </OverlayPortal>
   );
 };
