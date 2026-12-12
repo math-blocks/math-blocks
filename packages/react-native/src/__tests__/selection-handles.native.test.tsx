@@ -260,23 +260,33 @@ describe('selection handles', () => {
     expect(handlesShown()).toBe(true);
   });
 
+  // Types over the selection, to check that the editor still works after a
+  // drag, and returns the math as TeX.
+  const typeOver = async (
+    handle: React.RefObject<MathEditorHandle | null>,
+  ): Promise<string> => {
+    await act(() => {
+      handle.current!.insert('x');
+    });
+    return Tex.print(handle.current!.getState().row);
+  };
+
   test('dragging the end handle moves the end and keeps the start', async () => {
     const handle = await renderEditor();
     await doubleTap();
-    // Back past the start collapses the selection, and the handles stay
-    // while the drag goes on.
     const controller = createGestureController(HANDLE_TEST_IDS.end);
     await fire(
       HANDLE_TEST_IDS.end,
       [
         ['begin', { absoluteX: 0, absoluteY: 0 }],
         ['activate', { absoluteX: 0, absoluteY: 0 }],
-        ['update', { absoluteX: -10000, absoluteY: 0 }],
+        ['update', { absoluteX: -mathWidth() / 2, absoluteY: 0 }],
       ],
       controller,
     );
-    expect(selection(handle)).toEqual([0, 0]);
-    expect(handlesShown()).toBe(true);
+    const [, middle] = selection(handle);
+    expect([1, 2]).toContain(middle);
+    expect(selection(handle)[0]).toBe(0);
     await fire(
       HANDLE_TEST_IDS.end,
       [
@@ -289,27 +299,94 @@ describe('selection handles', () => {
     expect(handlesShown()).toBe(true);
   });
 
-  test('a drag that ends with the selection collapsed hides them', async () => {
-    await renderEditor();
-    await doubleTap();
-    await dragHandle('end', [{ x: -10000, y: 0 }]);
-    expect(handlesShown()).toBe(false);
+  describe.each(['ios', 'web'] as const)('on %s', (os) => {
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', os);
+    });
+
+    test('a dragged end stops at the other one, keeping one node', async () => {
+      const handle = await renderEditor();
+      await doubleTap();
+      // The end handle, back past the start: "a" stays selected.
+      await dragHandle('end', [{ x: -10000, y: 0 }]);
+      expect(selection(handle)).toEqual([0, 1]);
+      expect(handlesShown()).toBe(true);
+      // The start handle, on past the end: "c" stays selected.
+      await doubleTap();
+      await dragHandle('start', [{ x: 10000, y: 0 }]);
+      expect(selection(handle)).toEqual([3, 2]);
+      expect(handlesShown()).toBe(true);
+      expect(await typeOver(handle)).toBe('abx');
+    });
+
+    test('a dragged end that stops next to a fraction keeps it whole', async () => {
+      const handle = await renderEditor({ tex: '\\frac{1}{2}+a' });
+      await doubleTap();
+      // The end handle, back past the start: the node next to the start is
+      // the fraction, which stays selected whole.
+      await dragHandle('end', [{ x: -10000, y: 0 }]);
+      expect(handlesShown()).toBe(true);
+      expect(await typeOver(handle)).toBe('x+a');
+    });
   });
 
-  test('dragging one end past the other flips the selection', async () => {
-    const handle = await renderEditor();
-    // From the end to the middle of the math, which selects "c", or "bc".
-    await longPressDrag(END, { x: mathWidth() / 2, y: 20 });
-    const [, middle] = selection(handle);
-    expect([1, 2]).toContain(middle);
-    // The start handle, past the end: the end stays, as the anchor, and the
-    // start goes to the end of the math.
-    await dragHandle('start', [{ x: 10000, y: 0 }]);
-    expect(selection(handle)).toEqual([3, 3]);
-    // The end handle, past the start.
-    await longPressDrag(END, { x: mathWidth() / 2, y: 20 });
-    await dragHandle('end', [{ x: -10000, y: 0 }]);
-    expect(selection(handle)).toEqual([middle, 0]);
+  describe('on Android', () => {
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+    });
+
+    test('the ends can meet, and the handles stay while the drag goes on', async () => {
+      const handle = await renderEditor();
+      await doubleTap();
+      const controller = createGestureController(HANDLE_TEST_IDS.end);
+      await fire(
+        HANDLE_TEST_IDS.end,
+        [
+          ['begin', { absoluteX: 0, absoluteY: 0 }],
+          ['activate', { absoluteX: 0, absoluteY: 0 }],
+          ['update', { absoluteX: -10000, absoluteY: 0 }],
+        ],
+        controller,
+      );
+      expect(selection(handle)).toEqual([0, 0]);
+      expect(handlesShown()).toBe(true);
+      await fire(
+        HANDLE_TEST_IDS.end,
+        [
+          ['update', { absoluteX: 10000, absoluteY: 0 }],
+          ['end', { absoluteX: 10000, absoluteY: 0 }],
+        ],
+        controller,
+      );
+      expect(selection(handle)).toEqual([0, 3]);
+      expect(handlesShown()).toBe(true);
+    });
+
+    test('a drag that ends with the selection collapsed hides them', async () => {
+      const handle = await renderEditor();
+      await doubleTap();
+      await dragHandle('end', [{ x: -10000, y: 0 }]);
+      expect(handlesShown()).toBe(false);
+      expect(await typeOver(handle)).toBe('xabc');
+    });
+
+    test('dragging one end past the other flips the selection', async () => {
+      const handle = await renderEditor();
+      // From the end to the middle of the math, which selects "c", or "bc".
+      await longPressDrag(END, { x: mathWidth() / 2, y: 20 });
+      const [, middle] = selection(handle);
+      expect([1, 2]).toContain(middle);
+      // The start handle, past the end: the end stays, as the anchor, and
+      // the start goes to the end of the math.
+      await dragHandle('start', [{ x: 10000, y: 0 }]);
+      expect(selection(handle)).toEqual([3, 3]);
+      // The end handle, past the start.
+      await longPressDrag(END, { x: mathWidth() / 2, y: 20 });
+      await dragHandle('end', [{ x: -10000, y: 0 }]);
+      expect(selection(handle)).toEqual([middle, 0]);
+      expect(handlesShown()).toBe(true);
+      expect(await typeOver(handle)).toBe(middle === 1 ? 'xbc' : 'xc');
+    });
   });
 
   test('grabbing either end keeps a selection widened to a whole fraction', async () => {

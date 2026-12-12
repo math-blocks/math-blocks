@@ -40,6 +40,29 @@ const ANDROID_TARGET_SIZE = 48;
 
 type Side = 'start' | 'end';
 
+// Compares two carets in reading order: negative when `a` comes first. A
+// caret's path and offset, read as one list, sort like the document: a
+// caret inside node i of a row comes after offset i of that row, and before
+// offset i + 1.
+const compareCarets = (
+  a: Editor.Selection['anchor'],
+  b: Editor.Selection['anchor'],
+): number => {
+  const x = [...a.path, a.offset];
+  const y = [...b.path, b.offset];
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    if (x[i] !== y[i]) {
+      return x[i] - y[i];
+    }
+  }
+  return x.length - y.length;
+};
+
+// On iOS, and on the web, which draws iOS's handles, a dragged end stops at
+// the other one and keeps one node selected, as iOS's text selection does.
+// Android lets the ends cross, and the selection flips.
+const endsCanCross = (): boolean => isAndroid();
+
 type Point = { readonly x: number; readonly y: number };
 
 type Props = {
@@ -178,7 +201,7 @@ const useHandleDrag = (
         y: from.caret.y + e.absoluteY - from.touch.y,
       };
       const scene = getScene();
-      const next = apply({
+      let next = apply({
         type: 'UpdateSelection',
         intersections: Typesetter.hitTestScene(
           scene,
@@ -186,6 +209,22 @@ const useHandleDrag = (
         ),
         selecting: true,
       });
+      const { anchor, focus } = next.selection;
+      const order = compareCarets(focus, anchor);
+      if (!endsCanCross() && (side === 'end' ? order <= 0 : order >= 0)) {
+        // The end reached or passed the other one: keep the node next to the
+        // anchor, on the dragged end's side.
+        next = apply({
+          type: 'SetSelection',
+          selection: {
+            anchor,
+            focus: {
+              path: anchor.path,
+              offset: anchor.offset + (side === 'end' ? 1 : -1),
+            },
+          },
+        });
+      }
       onChange(next.selection);
     },
     onFinalize: () => {
