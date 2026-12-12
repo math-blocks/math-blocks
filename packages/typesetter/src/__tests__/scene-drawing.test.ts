@@ -99,9 +99,9 @@ describe('getSceneBaseline', () => {
     return SceneGraph.getSceneOffset(scene).y + scene.content.y + glyph.y;
   };
 
-  // The baseline and the drawing's height, in pixels, at 64px in STIX Two
-  // Math. The height is rounded up to a whole pixel, and the baseline is
-  // that far from the bottom less the math's depth.
+  // The baseline, in pixels down from the top edge of the drawing, and the
+  // drawing's height, at 64px in STIX Two Math. The height is rounded up to a
+  // whole pixel; the math's depth, height - baseline, is below the baseline.
   test.each<[string, Editor.types.CharNode[], number, number]>([
     ['a single letter', [x], 31.36, 32],
     // The "+" is taller than the "x", so the baseline is lower.
