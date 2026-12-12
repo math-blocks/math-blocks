@@ -16,7 +16,15 @@ export const updateSelection = (
       state.row,
       {
         exit(node, path) {
-          if (node.id === lastInt.id) {
+          if (node.id === lastInt.id && node.type === 'row') {
+            // A row is hit where none of its children are, such as in the
+            // gap before its first child: the caret goes to the row's end
+            // on that side.
+            newFocus = {
+              path: path,
+              offset: lastInt.side === 'left' ? 0 : node.children.length,
+            };
+          } else if (node.id === lastInt.id) {
             newFocus = {
               path: path.slice(0, -1),
               offset: path[path.length - 1],

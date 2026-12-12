@@ -4,8 +4,15 @@
 import { renderHook } from '@testing-library/react';
 import type { RenderHookResult } from '@testing-library/react';
 
-import { useMissingGlyphs } from '../use-missing-glyphs';
-import type { MissingGlyphCallback } from '../use-missing-glyphs';
+import {
+  addMissingGlyph,
+  useMissingGlyphs,
+  useReportMissingGlyphs,
+} from '../use-missing-glyphs';
+import type {
+  MissingGlyphCallback,
+  MissingGlyphs,
+} from '../use-missing-glyphs';
 
 type Chars = readonly (readonly [string, string?])[];
 
@@ -66,6 +73,40 @@ describe('useMissingGlyphs', () => {
     expect(onMissingGlyph.mock.calls.slice(1)).toEqual([
       ['α', 'greek'],
       ['β', 'greek'],
+    ]);
+  });
+});
+
+describe('useReportMissingGlyphs', () => {
+  const recorded = (...chars: Chars): MissingGlyphs => {
+    const map: MissingGlyphs = new Map();
+    for (const [char, group] of chars) {
+      addMissingGlyph(map, char, group);
+    }
+    return map;
+  };
+
+  test('reports a map kept from render to render once, and again when the set changes', () => {
+    const onMissingGlyph = vi.fn<MissingGlyphCallback>();
+    const first = recorded(['θ', 'greek'], ['θ', 'greek']);
+    const { rerender } = renderHook(
+      ({ map }: { map: MissingGlyphs }) =>
+        useReportMissingGlyphs(map, onMissingGlyph),
+      { initialProps: { map: first } },
+    );
+    expect(onMissingGlyph.mock.calls).toEqual([['θ', 'greek']]);
+
+    // The same map, as when the math wasn't typeset again, and a new map
+    // with the same characters.
+    rerender({ map: first });
+    rerender({ map: recorded(['θ', 'greek']) });
+    expect(onMissingGlyph).toHaveBeenCalledTimes(1);
+
+    rerender({ map: recorded(['θ', 'greek'], ['π', 'greek']) });
+    expect(onMissingGlyph.mock.calls).toEqual([
+      ['θ', 'greek'],
+      ['θ', 'greek'],
+      ['π', 'greek'],
     ]);
   });
 });

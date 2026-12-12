@@ -18,6 +18,8 @@ import {
   render,
   screen,
 } from '@testing-library/react-native/pure';
+import * as Skia from '@shopify/react-native-skia';
+import type { SkPicture } from '@shopify/react-native-skia';
 import { StyleSheet, View } from 'react-native';
 import { PointerType, State } from 'react-native-gesture-handler';
 import { createGestureController } from 'react-native-gesture-handler/jest-utils';
@@ -99,14 +101,19 @@ const frame = (): Promise<void> =>
   act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
 const renderEditor = async (
-  options: { focus?: boolean; tex?: string } = {},
+  options: { focus?: boolean; tex?: string; fontSize?: number } = {},
 ): Promise<React.RefObject<MathEditorHandle | null>> => {
-  const { focus = true, tex = 'abc' } = options;
+  const { focus = true, tex = 'abc', fontSize } = options;
   const handle = React.createRef<MathEditorHandle>();
   await render(
     <FontProvider value={stix}>
       <MathProvider testID="provider">
-        <MathEditor ref={handle} row={Tex.parse(tex)} testID="editor" />
+        <MathEditor
+          ref={handle}
+          row={Tex.parse(tex)}
+          fontSize={fontSize}
+          testID="editor"
+        />
       </MathProvider>
     </FontProvider>,
   );
@@ -216,6 +223,66 @@ describe('the loupe', () => {
     expect(loupeShown()).toBe(false);
   });
 
+  test("a move that leaves the cursor where it was doesn't change the state", async () => {
+    const handle = await renderEditor();
+    const drag = startGesture(GESTURE_TEST_IDS.cursorDrag);
+    const from = caretAtEnd();
+    await drag([
+      ['begin', from],
+      ['activate', from],
+      ['update', { translationX: -mathWidth() / 2, translationY: 0 }],
+    ]);
+    const state = handle.current!.getState();
+    await drag([
+      ['update', { translationX: -mathWidth() / 2 + 0.5, translationY: 0 }],
+    ]);
+    // The same state, so the editor doesn't render, or lay out its math,
+    // again.
+    expect(handle.current!.getState()).toBe(state);
+    expect(loupeShown()).toBe(true);
+    await drag([['end', {}]]);
+  });
+
+  test('draws a picture of the math, made once it changes', async () => {
+    const picture = {} as SkPicture;
+    // The module itself, rather than the copy `import * as` makes of it.
+    const skia = jest.requireMock<typeof Skia>('@shopify/react-native-skia');
+    const draw = jest
+      .spyOn(skia, 'drawAsPicture')
+      .mockReturnValue(Promise.resolve(picture));
+    try {
+      await renderEditor();
+      const drag = startGesture(GESTURE_TEST_IDS.cursorDrag);
+      const from = caretAtEnd();
+      await drag([
+        ['begin', from],
+        ['activate', from],
+        ['update', { translationX: -mathWidth() / 2, translationY: 0 }],
+      ]);
+      expect(loupeShown()).toBe(true);
+      expect(draw).toHaveBeenCalled();
+      // Once the picture is made, the loupe draws it, rather than the scene.
+      await act(() => Promise.resolve());
+      const drawsPicture = (node: unknown): boolean => {
+        if (Array.isArray(node)) {
+          return node.some(drawsPicture);
+        }
+        if (node === null || typeof node !== 'object') {
+          return false;
+        }
+        const { props, children } = node as {
+          readonly props?: { readonly picture?: unknown };
+          readonly children?: unknown;
+        };
+        return props?.picture === picture || drawsPicture(children ?? null);
+      };
+      expect(drawsPicture(screen.toJSON())).toBe(true);
+      await drag([['end', {}]]);
+    } finally {
+      draw.mockRestore();
+    }
+  });
+
   test('sits above the editor', async () => {
     await renderEditor();
     const drag = startGesture(GESTURE_TEST_IDS.cursorDrag);
@@ -267,6 +334,35 @@ describe('the loupe', () => {
       handle.current!.getState().selection.focus.path.length,
     ).toBeGreaterThan(0);
     await select([['end', { ...END, pointerType: PointerType.TOUCH }]]);
+  });
+  test('keeps its zoom when the caret changes size', async () => {
+    // Small enough for the card to grow with the zoom rather than stop at
+    // its tallest, if it changed.
+    const handle = await renderEditor({ tex: 'x^{2}a', fontSize: 20 });
+    const drag = startGesture(GESTURE_TEST_IDS.cursorDrag);
+    const from = caretAtEnd();
+    // Past the end, which leaves the cursor there.
+    await drag([
+      ['begin', from],
+      ['activate', from],
+      ['update', { translationX: 20, translationY: 0 }],
+    ]);
+    expect(handle.current!.getState().selection.focus.path).toEqual([]);
+    expect(loupeShown()).toBe(true);
+    const height = (): number =>
+      (
+        StyleSheet.flatten(
+          screen.getByTestId(LOUPE_TEST_ID, hidden).props.style,
+        ) as { height: number }
+      ).height;
+    const before = height();
+    // Into the superscript, whose caret is smaller.
+    await act(() => handle.current!.run('moveLeft'));
+    await act(() => handle.current!.run('moveLeft'));
+    expect(handle.current!.getState().selection.focus.path.length).toBe(2);
+    await frame();
+    expect(height()).toBe(before);
+    await drag([['end', {}]]);
   });
 });
 
@@ -327,7 +423,7 @@ describe('a drag that starts on the caret', () => {
     expect(selection(handle)).toEqual([0, 0]);
   });
 
-  test("a long press that follows it doesn't select", async () => {
+  test("a long press after it has moved the cursor doesn't select", async () => {
     const handle = await renderEditor();
     const cursorDrag = startGesture(GESTURE_TEST_IDS.cursorDrag);
     const drag = startGesture(GESTURE_TEST_IDS.drag);
@@ -335,6 +431,7 @@ describe('a drag that starts on the caret', () => {
     await cursorDrag([
       ['begin', from],
       ['activate', from],
+      ['update', { translationX: -40, translationY: 0 }],
     ]);
     await drag([
       ['begin', from],
@@ -348,6 +445,34 @@ describe('a drag that starts on the caret', () => {
     expect(anchor).toBe(focus);
     await drag([['end', START]]);
     await cursorDrag([['end', {}]]);
+  });
+
+  test('a long press on the caret that stays still selects instead', async () => {
+    const handle = await renderEditor();
+    const cursorDrag = startGesture(GESTURE_TEST_IDS.cursorDrag);
+    const drag = startGesture(GESTURE_TEST_IDS.drag);
+    const from = caretAtEnd();
+    await cursorDrag([
+      ['begin', from],
+      ['activate', from],
+    ]);
+    await drag([
+      ['begin', from],
+      ['activate', from],
+    ]);
+    expect(loupeShown()).toBe(true);
+    expect(scrollEnabled()).toBe(false);
+    // Moving on extends a selection from the press, rather than moving the
+    // cursor.
+    await cursorDrag([
+      ['update', { translationX: -mathWidth(), translationY: 0 }],
+    ]);
+    await drag([['update', START]]);
+    const [anchor, focus] = selection(handle);
+    expect(anchor).not.toBe(focus);
+    await drag([['end', START]]);
+    await cursorDrag([['end', {}]]);
+    expect(loupeShown()).toBe(false);
   });
 });
 

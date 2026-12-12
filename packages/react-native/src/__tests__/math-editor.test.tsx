@@ -16,7 +16,7 @@ import * as Tex from '@math-blocks/tex';
 
 import type { MathEditorHandle, MathEditorProps } from '../math-editor';
 import { FontProvider } from './font-provider';
-import { loadStix } from './fonts';
+import { loadStix, loadStixBaseOnly } from './fonts';
 
 vi.mock('@shopify/react-native-skia', () => import('./skia-mock'));
 
@@ -349,5 +349,36 @@ describe('MathEditor', () => {
     type(input, 'b');
     rerender({ row: Tex.parse('c') });
     expect(tex(handle.current!.getState())).toEqual('c');
+  });
+});
+
+describe('onMissingGlyph', () => {
+  test('reports each character the font can’t draw once, as the math changes', async () => {
+    const base = await loadStixBaseOnly();
+    const onMissingGlyph = vi.fn();
+    const element = (callback: typeof onMissingGlyph): React.ReactElement => (
+      <FontProvider value={base}>
+        <MathEditor
+          row={Tex.parse('\\theta+\\theta')}
+          onMissingGlyph={callback}
+          testID="editor"
+        />
+      </FontProvider>
+    );
+    const { rerender } = render(element(onMissingGlyph));
+    expect(onMissingGlyph).toHaveBeenCalledTimes(1);
+    expect(onMissingGlyph).toHaveBeenCalledWith('θ', 'trig-geometry');
+
+    // Typing changes the math, but not what's missing from it.
+    const input = screen.getByTestId<HTMLInputElement>('editor-input');
+    fireEvent.focus(input);
+    type(input, 'x');
+    expect(onMissingGlyph).toHaveBeenCalledTimes(1);
+
+    // A new callback is called with the same characters only once they
+    // change.
+    const next = vi.fn();
+    rerender(element(next));
+    expect(next).not.toHaveBeenCalled();
   });
 });
