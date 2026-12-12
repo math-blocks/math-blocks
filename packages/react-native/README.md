@@ -1,16 +1,40 @@
 # @math-blocks/react-native
 
 React Native components for rendering and editing math, drawn with
-[React Native Skia](https://shopify.github.io/react-native-skia/). They'll run
+[React Native Skia](https://shopify.github.io/react-native-skia/). They run
 on iOS and Android, including in Expo Go, and on the web with
-react-native-web.
+react-native-web for development and testing (see [On the web](#on-the-web)).
 
-**This package is being built.** It exports `MathRenderer`, `MathEditor`,
-`MathInput`, `drawScene` and `loadMathFont` so far, sharing the typesetter,
-editor and fonts with `@math-blocks/react`. The plan is in the
-[React Native milestone](https://github.com/math-blocks/math-blocks/milestone/21).
+It exports:
 
-## Requirements
+- `MathRenderer`, which draws math;
+- `MathEditor`, which edits it, with touch selection, handles and a loupe;
+- `MathInput`, a `MathEditor` in a box that looks like a text field;
+- `MathProvider`, which goes around the app and shows a math keypad in place
+  of the system keyboard, and `MathScrollView`, which keeps the focused
+  editor above the keypad;
+- `drawScene`, for drawing typeset math in a Skia drawing of your own;
+- `loadMathFont`, from `@math-blocks/react-native/expo`.
+
+It shares the typesetter, the editing model and the fonts with
+`@math-blocks/react`, so math looks and edits the same on the web and on a
+phone. The package is below 1.0, so its API may still change in a minor
+release; the changelog says when it does.
+
+## Installation
+
+```sh
+npm install @math-blocks/react-native @math-blocks/react-common @math-blocks/fonts @math-blocks/tex
+npx expo install @shopify/react-native-skia react-native-gesture-handler expo expo-asset
+```
+
+`@math-blocks/react-common` has `FontDataContext`, which every component reads
+the font from, `@math-blocks/fonts` the fonts, and `@math-blocks/tex`
+`parse`, to write math as TeX. An app without Expo installs the native
+packages with its package manager and leaves out `expo` and `expo-asset`
+(see [Without Expo](#without-expo)).
+
+### Requirements
 
 - React 19
 - React Native 0.88 or later
@@ -272,9 +296,10 @@ names, do, as `Text` does.
 ## MathProvider
 
 `MathProvider` goes around the app, or a screen, and gives the editors inside
-it what a phone needs around them. For now, that's an on-screen keypad for
-math, shown in place of the system keyboard while a `MathEditor` or
-`MathInput` inside it has the focus. Put one around the app rather than one
+it what a phone needs around them: an on-screen keypad for math, shown in
+place of the system keyboard while a `MathEditor` or `MathInput` inside it has
+the focus, and the layer that the selection handles and the loupe are drawn
+in. Put one around the app rather than one
 per input, inside `FontDataContext`, whose font it draws the math on its keys
 in:
 
@@ -374,6 +399,21 @@ The scene is drawn as one Skia picture, recorded with canvas calls, rather
 than as an element for each glyph, which is several times quicker to draw.
 The picture is recorded again only when the scene or one of the options
 changes, and disposed of once it's replaced or the element unmounts.
+
+## Not supported yet
+
+- **Copy, cut and paste** of math
+  ([#1490](https://github.com/math-blocks/math-blocks/issues/1490)).
+- **Color and cancel** from the keypad, which the web keypad's Style palette
+  has ([#1491](https://github.com/math-blocks/math-blocks/issues/1491)).
+- **A hardware keyboard's arrow keys and shortcuts** on iOS and Android,
+  which React Native's `TextInput` doesn't report. Typing works.
+- **Selecting** math drawn by `MathRenderer`, which the web renderer allows
+  along with the page's text.
+- **Android's insertion handle**, the teardrop under the cursor after a tap
+  ([#1477](https://github.com/math-blocks/math-blocks/issues/1477)).
+- **Reading font settings from CSS**, such as the web editor's `refresh`:
+  React Native has no CSS, so fonts, sizes and colors are props.
 
 ## Development
 
