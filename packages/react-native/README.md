@@ -257,8 +257,11 @@ Touches on the math work like this:
   cursor, or close to it, moves the cursor straight away, with no long press,
   and doesn't scroll.
 - While a finger moves the cursor, drags to select, or drags a selection
-  handle, a loupe above the editor shows the math under it, magnified so
-  that the cursor is about 32 pt tall (at least 1×, at most 2×). It hides when
+  handle, a loupe above the editor shows the math under it, magnified to
+  look like a 40 pt font (at least 1.25×, at most 2.5×). When there isn't
+  room above the editor for the math at that size, the loupe zooms out, down
+  to 1×, and if it still doesn't fit, it goes beside the finger instead. It
+  never goes below the editor, where the finger would hide it. It hides when
   the finger lifts. A mouse gets no loupe. Like the selection handles, it's
   drawn by the `MathProvider` around the editor, so an editor without one
   has none.
