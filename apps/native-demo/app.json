@@ -10,6 +10,12 @@
       "android",
       "web"
     ],
+    "ios": {
+      "bundleIdentifier": "org.mathblocks.nativedemo"
+    },
+    "android": {
+      "package": "org.mathblocks.nativedemo"
+    },
     "web": {
       "bundler": "metro",
       "output": "single"

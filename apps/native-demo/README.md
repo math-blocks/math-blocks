@@ -20,9 +20,63 @@ That starts Expo's dev server and prints a QR code.
 - **On a phone:** install Expo Go from the App Store or Google Play. Scan the
   QR code with the Camera app on iOS, or from Expo Go on Android. The phone
   has to be on the same network as the computer. If it can't reach the
-  computer, run `start -- --tunnel` instead.
+  computer, run `start -- --tunnel` instead. Expo Go turns off some of the
+  DevTools panels; see [Development build](#development-build) for an app
+  that has them all.
 - **In a browser:** press `w` in the terminal, or run
   `pnpm --filter @math-blocks/native-demo web`.
+
+## Development build
+
+Expo Go runs its own home screen as a second React Native host next to the
+app. React Native DevTools (press `j` in the terminal, or "Open DevTools" in
+the dev menu) turns off its Network and Performance panels when there's more
+than one host, saying the app "has registered multiple React Native hosts".
+A development build is the demo app on its own, with
+[`expo-dev-client`](https://docs.expo.dev/versions/latest/sdk/dev-client/) in
+place of Expo Go's home screen, so every DevTools panel works. It's also how
+to try a native module, or a version of one, that Expo Go doesn't ship.
+
+Build it once and install it on a phone, a simulator or an emulator. After
+that it loads the JavaScript from the dev server, like Expo Go does, and only
+needs building again when a native dependency or `app.json` changes.
+
+- **On your computer,** with Xcode for iOS or Android Studio for Android:
+
+  ```sh
+  pnpm --filter @math-blocks/native-demo ios      # or android
+  ```
+
+  That runs `expo run:ios`, which generates `ios/` (or `android/`) from
+  `app.json`, builds the app, installs it on a simulator and starts the dev
+  server. Add `-- --device` to pick a phone plugged in by USB. An iPhone
+  needs a free Apple developer account set as the signing team in Xcode. The
+  generated folders are ignored by git; `npx expo prebuild --clean` makes
+  them again from scratch.
+- **With [EAS Build](https://docs.expo.dev/develop/development-builds/create-a-build/),**
+  which builds in Expo's cloud and needs an Expo account:
+
+  ```sh
+  cd apps/native-demo
+  npx eas-cli build --profile development --platform ios  # or android
+  ```
+
+  `eas.json` has a `development` profile for phones, installed from the link
+  EAS prints, and a `development-simulator` profile for the iOS simulator.
+  Registering an iPhone for an internal build needs a paid Apple developer
+  account; Android has no such step.
+
+Then start the dev server for the development build, rather than for Expo
+Go, and open the app:
+
+```sh
+pnpm --filter @math-blocks/native-demo start:dev
+```
+
+`start` stays on Expo Go. Pressing `s` in the terminal switches between the
+two.
+
+## Web export
 
 `pnpm --filter @math-blocks/native-demo build:web` exports a static web
 build to `dist/`, and `serve` serves it. Skia needs WebGL there, which every

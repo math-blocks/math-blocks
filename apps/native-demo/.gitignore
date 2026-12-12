@@ -3,3 +3,8 @@
 # Expo
 .expo/
 dist/
+# Native projects that `expo prebuild`, `expo run:ios` and `expo run:android`
+# generate from app.json for a development build. They're made again from it,
+# so they aren't checked in.
+/ios
+/android
