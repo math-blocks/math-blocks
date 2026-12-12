@@ -34,38 +34,67 @@ const { getStroke, getStrokeInFontUnits } = SceneGraph;
 
 const isNone = (color: string | undefined): boolean => color === 'none';
 
-const makePaint = (
-  color: string,
-  stroke?: {
-    readonly width: number;
-    readonly join?: StrokeJoin;
-    readonly cap?: StrokeCap;
-  },
-): SkPaint => {
-  const paint = Skia.Paint();
-  paint.setAntiAlias(true);
-  paint.setColor(Skia.Color(color));
-  if (stroke) {
-    paint.setStyle(PaintStyle.Stroke);
-    paint.setStrokeWidth(stroke.width);
-    if (stroke.join !== undefined) {
-      paint.setStrokeJoin(stroke.join);
-    }
-    if (stroke.cap !== undefined) {
-      paint.setStrokeCap(stroke.cap);
-    }
+type Stroke = {
+  readonly width: number;
+  readonly join?: StrokeJoin;
+  readonly cap?: StrokeCap;
+  // A dashed outline, as a dashed placeholder's.
+  readonly dashed?: boolean;
+};
+
+// The paints made for the recording in progress, by what they paint, so
+// that each glyph, rule and box of a color reuses one, rather than making a
+// native paint each. A picture keeps its own copy of each paint it's drawn
+// with, so they're disposed of once the recording ends.
+let paints: Map<string, SkPaint> | null = null;
+
+const getPaint = (key: string, make: () => SkPaint): SkPaint => {
+  let paint = paints?.get(key);
+  if (!paint) {
+    paint = make();
+    paints?.set(key, paint);
   }
   return paint;
 };
+
+const makePaint = (color: string, stroke?: Stroke): SkPaint =>
+  getPaint(
+    stroke
+      ? `${color} ${stroke.width} ${stroke.join} ${stroke.cap} ${stroke.dashed}`
+      : color,
+    () => {
+      const paint = Skia.Paint();
+      paint.setAntiAlias(true);
+      paint.setColor(Skia.Color(color));
+      if (stroke) {
+        paint.setStyle(PaintStyle.Stroke);
+        paint.setStrokeWidth(stroke.width);
+        if (stroke.join !== undefined) {
+          paint.setStrokeJoin(stroke.join);
+        }
+        if (stroke.cap !== undefined) {
+          paint.setStrokeCap(stroke.cap);
+        }
+        if (stroke.dashed) {
+          paint.setPathEffect(Skia.PathEffect.MakeDash([3, 2], 0));
+        }
+      }
+      return paint;
+    },
+  );
 
 // The layer a pending glyph or group is drawn in, which composites it at half
 // opacity as a whole.
 const saveLayer = (canvas: SkCanvas, pending: boolean | undefined): void => {
   if (pending) {
-    const paint = Skia.Paint();
-    paint.setAntiAlias(true);
-    paint.setAlphaf(0.5);
-    canvas.saveLayer(paint);
+    canvas.saveLayer(
+      getPaint('pending layer', () => {
+        const paint = Skia.Paint();
+        paint.setAntiAlias(true);
+        paint.setAlphaf(0.5);
+        return paint;
+      }),
+    );
   } else {
     canvas.save();
   }
@@ -174,12 +203,13 @@ const drawPlaceholder = (
   if (state === 'active') {
     canvas.drawRRect(box, makePaint(colors.activeBackground));
   }
-  const border = makePaint(
-    state === 'active' ? colors.activeBorderColor : colors.borderColor,
-    { width: PLACEHOLDER_BORDER_WIDTH },
+  canvas.drawRRect(
+    box,
+    makePaint(
+      state === 'active' ? colors.activeBorderColor : colors.borderColor,
+      { width: PLACEHOLDER_BORDER_WIDTH, dashed: true },
+    ),
   );
-  border.setPathEffect(Skia.PathEffect.MakeDash([3, 2], 0));
-  canvas.drawRRect(box, border);
 };
 
 const drawRect = (
@@ -257,6 +287,25 @@ export const recordScene = (
 ): SkPicture => {
   const { width, height } = SceneGraph.getSceneSize(scene);
   const { x: padding, y: yAdjust } = SceneGraph.getSceneOffset(scene);
+  paints = new Map();
+  try {
+    return record(scene, options, width, height, padding, yAdjust);
+  } finally {
+    for (const paint of paints.values()) {
+      paint.dispose?.();
+    }
+    paints = null;
+  }
+};
+
+const record = (
+  scene: SceneGraph.Scene,
+  options: DrawSceneOptions,
+  width: number,
+  height: number,
+  padding: number,
+  yAdjust: number,
+): SkPicture => {
   const context = getSceneDrawContext(options);
   const recorder = Skia.PictureRecorder();
   // Without bounds, as drawAsPicture records, so that nothing drawn past

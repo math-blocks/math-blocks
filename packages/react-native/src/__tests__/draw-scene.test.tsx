@@ -367,6 +367,20 @@ describe('drawing with CanvasKit', () => {
   });
 });
 
+describe('recordScene', () => {
+  test('makes one paint for each way of painting, not one per glyph', async () => {
+    const { Skia } = await import('@shopify/react-native-skia');
+    const makePaint = vi.spyOn(Skia, 'Paint');
+    try {
+      // Eleven glyphs, all in black, filled.
+      recordScene(typeset(Tex.parse('a+b+c+d+e+f')));
+      expect(makePaint).toHaveBeenCalledTimes(1);
+    } finally {
+      makePaint.mockRestore();
+    }
+  });
+});
+
 // One PNG per feature that drawScene draws, at a small size, so that a change
 // to how any of them looks shows in a PR as a before and after image.
 describe('PNG snapshots', () => {
