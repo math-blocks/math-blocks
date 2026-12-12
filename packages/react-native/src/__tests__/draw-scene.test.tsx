@@ -416,6 +416,59 @@ describe('drawSceneToPicture', () => {
   });
 });
 
+describe('drawSceneOnCanvas', () => {
+  // Draws `element` off screen and returns its pixels.
+  const pixelsOf = async (element: React.ReactElement): Promise<Uint8Array> => {
+    const surface = headless.makeOffscreenSurface(200, 120);
+    const image: SkImage = await headless.drawOffscreen(surface, element);
+    return image.readPixels(0, 0, image.getImageInfo()) as Uint8Array;
+  };
+
+  test('drawn into a recording at an offset, matches drawScene there', async () => {
+    const { Skia } = await import('@shopify/react-native-skia');
+    const scene = typeset(Tex.parse('\\frac{a+b}{\\sqrt{c}}+x^2'), {
+      baseFontSize: 32,
+    });
+    const options: DrawScene.DrawSceneOptions = {
+      color: 'teal',
+      highlight: 'yellow',
+    };
+    const [x, y] = [37, 21];
+
+    // A background and the scene, recorded as one picture.
+    const recorder = Skia.PictureRecorder();
+    const canvas = recorder.beginRecording();
+    const white = Skia.Paint();
+    white.setColor(Skia.Color('white'));
+    canvas.drawPaint(white);
+    canvas.save();
+    canvas.translate(x, y);
+    drawSceneOnCanvas(canvas, scene, options);
+    canvas.restore();
+    // The canvas is as it was before: this is drawn at the origin.
+    const red = Skia.Paint();
+    red.setColor(Skia.Color('red'));
+    canvas.drawRect(Skia.XYWHRect(0, 0, 4, 4), red);
+    const picture = recorder.finishRecordingAsPicture();
+
+    const recorded = await pixelsOf(<headless.Picture picture={picture} />);
+    const expected = await pixelsOf(
+      <headless.Group>
+        <headless.Fill color="white" />
+        <headless.Group transform={[{ translateX: x }, { translateY: y }]}>
+          {drawScene(scene, options)}
+        </headless.Group>
+        <headless.Rect x={0} y={0} width={4} height={4} color="red" />
+      </headless.Group>,
+    );
+    // Something was drawn, and it's the same, pixel for pixel.
+    expect(new Set(recorded).size).toBeGreaterThan(2);
+    expect(Buffer.from(recorded).equals(Buffer.from(expected))).toBe(true);
+    picture.dispose();
+    recorder.dispose();
+  });
+});
+
 // One PNG per feature that drawScene draws, at a small size, so that a change
 // to how any of them looks shows in a PR as a before and after image.
 describe('PNG snapshots', () => {

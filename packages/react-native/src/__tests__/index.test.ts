@@ -14,5 +14,8 @@ test('exports', { timeout: 20_000 }, async () => {
     'MathScrollView',
     'MathView',
     'drawScene',
+    'drawSceneOnCanvas',
+    'drawSceneToPicture',
+    'useScenePicture',
   ]);
 });

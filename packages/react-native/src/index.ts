@@ -3,8 +3,9 @@
 export { MathView } from './math-view';
 export type { MathViewProps } from './math-view';
 export type { FontScalingProps } from './font-scale';
-export { drawScene } from './draw-scene';
+export { drawScene, useScenePicture } from './draw-scene';
 export type { DrawSceneOptions, EmptyRowPlaceholders } from './draw-scene';
+export { drawSceneOnCanvas, drawSceneToPicture } from './draw-scene-to-picture';
 export type { CursorRect } from './math-editor';
 export { MathInput, MATH_INPUT_COLORS } from './math-input';
 export type {

@@ -403,8 +403,15 @@ const drawNode = (
 
 /**
  * Draws a scene on a canvas, with the top-left corner of the drawing at the
- * canvas's origin. {@link drawSceneToPicture} draws it on a picture recorder's
- * canvas; tests draw it on a canvas that writes down each call.
+ * canvas's origin, and leaves the canvas's state (its transform and clip) as
+ * it found it. The drawing is `SceneGraph.getSceneSize(scene)` in size.
+ *
+ * Use it to draw math as part of a drawing of your own, recorded with Skia's
+ * canvas calls: for example, a diagram's background, then each of its math
+ * labels, translated to its place, all in one picture recorder's canvas. That's
+ * much quicker than a `drawScene` element for each label. The canvas can also
+ * be one that `drawSceneToPicture` doesn't make, such as a test's, which
+ * writes down each call.
  *
  * @param canvas The canvas to draw on.
  * @param scene The scene to draw.
@@ -451,8 +458,17 @@ export const drawSceneOnCanvas = (
 };
 
 /**
- * Records a scene as a picture. `drawScene` draws one, and `MathEditor` and
- * its loupe draw the one `useScenePicture` keeps.
+ * Records a scene as a picture, which a Skia `Picture` element draws.
+ * `drawScene` draws one, and `MathEditor` and its loupe draw the one
+ * `useScenePicture` keeps.
+ *
+ * The caller owns the picture and must dispose of it, with `dispose()`, once
+ * nothing draws it any more: on the web a picture lives in CanvasKit's memory,
+ * which isn't garbage collected, and on iOS and Android it's freed only when
+ * its JavaScript object is collected. Dispose of a replaced picture a frame
+ * after the new one is drawn, not at once, as `useScenePicture` does, since a
+ * canvas may still be drawing it. In a component, `useScenePicture` does all
+ * of this.
  *
  * @param scene The scene to draw.
  * @param options How to draw it.
