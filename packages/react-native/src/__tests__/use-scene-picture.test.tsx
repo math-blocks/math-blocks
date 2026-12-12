@@ -73,6 +73,30 @@ describe('useScenePicture', () => {
     expect(isDisposed(first)).toBe(false);
   });
 
+  test('keeps the picture for new options objects with the same values', () => {
+    const scene = typeset('x^2');
+    const { result, rerender } = renderHook(
+      ({ options }) => useScenePicture(scene, options),
+      {
+        initialProps: {
+          options: {
+            color: 'teal',
+            placeholderColors: { borderColor: 'gray' },
+          } as DrawSceneOptions,
+        },
+      },
+    );
+    const first = result.current;
+    rerender({
+      options: { color: 'teal', placeholderColors: { borderColor: 'gray' } },
+    });
+    expect(result.current).toBe(first);
+    rerender({
+      options: { color: 'teal', placeholderColors: { borderColor: 'red' } },
+    });
+    expect(result.current).not.toBe(first);
+  });
+
   test('disposes of a picture a frame after a new scene replaces it', () => {
     const { result, rerender } = renderHook(
       ({ scene }) => useScenePicture(scene, options),

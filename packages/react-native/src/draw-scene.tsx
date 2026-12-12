@@ -46,8 +46,11 @@ export const useScenePicture = (
   scene: SceneGraph.Scene,
   options: DrawSceneOptions,
 ): SkPicture => {
-  const { color, showHitboxes, highlight, placeholders, placeholderColors } =
-    options;
+  const { color, showHitboxes, highlight, placeholders } = options;
+  // The placeholder colors are compared one by one, so that an object written
+  // out in a component's props, new on each render, keeps the picture.
+  const { borderColor, activeBorderColor, activeBackground, solidBackground } =
+    options.placeholderColors ?? {};
   const picture = React.useMemo(
     () =>
       drawSceneToPicture(scene, {
@@ -55,9 +58,27 @@ export const useScenePicture = (
         showHitboxes,
         highlight,
         placeholders,
-        placeholderColors,
+        // Without the ones left out, which take the defaults.
+        placeholderColors: Object.fromEntries(
+          Object.entries({
+            borderColor,
+            activeBorderColor,
+            activeBackground,
+            solidBackground,
+          }).filter(([, value]) => value !== undefined),
+        ),
       }),
-    [scene, color, showHitboxes, highlight, placeholders, placeholderColors],
+    [
+      scene,
+      color,
+      showHitboxes,
+      highlight,
+      placeholders,
+      borderColor,
+      activeBorderColor,
+      activeBackground,
+      solidBackground,
+    ],
   );
   React.useEffect(
     () => () => {
