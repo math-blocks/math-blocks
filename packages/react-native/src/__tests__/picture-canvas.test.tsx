@@ -66,16 +66,24 @@ describe('rasterizePicture', () => {
     expect(rasterizePicture(square(), 0, 10, 1)).toBeNull();
     expect(rasterizePicture(square(), 10, 0, 1)).toBeNull();
   });
+
+  test('returns null when Skia can’t make a surface', () => {
+    const make = vi.spyOn(Skia.Surface, 'Make').mockReturnValue(null);
+    expect(rasterizePicture(square(), 8, 8, 1)).toBeNull();
+    make.mockRestore();
+  });
 });
 
 describe('PictureCanvas on the web', () => {
   let putImageData: ReturnType<typeof vi.fn>;
+  let clearRect: ReturnType<typeof vi.fn>;
   beforeEach(() => {
     putImageData = vi.fn();
+    clearRect = vi.fn();
     // jsdom has no 2D context or ImageData.
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
       putImageData,
-      clearRect: vi.fn(),
+      clearRect,
     } as never);
     vi.stubGlobal(
       'ImageData',
@@ -130,5 +138,20 @@ describe('PictureCanvas on the web', () => {
     ]);
     rerender(<PictureCanvas picture={picture} width={10} height={8} />);
     expect(putImageData).toHaveBeenCalledTimes(3);
+  });
+
+  test('clears the canvas when there’s nothing to draw', () => {
+    render(<PictureCanvas picture={square()} width={0} height={8} />);
+    expect(putImageData).not.toHaveBeenCalled();
+    expect(clearRect).toHaveBeenCalledTimes(1);
+  });
+
+  test('draws nothing when the canvas has no 2D context', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const { container } = render(
+      <PictureCanvas picture={square()} width={8} height={8} />,
+    );
+    expect(container.querySelector('canvas')).not.toBeNull();
+    expect(putImageData).not.toHaveBeenCalled();
   });
 });
