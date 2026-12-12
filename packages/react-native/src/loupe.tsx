@@ -228,33 +228,39 @@ export const Loupe = (props: Props): React.ReactElement | null => {
   const boxes = useOverlayBoxes(shown, props.view, props.clip);
   const insets = React.useContext(MathProviderContext)?.overlay.insets;
   // Which side of the finger the card is on, when it's beside it, kept for
-  // the whole drag.
+  // the whole drag. It's stored after each committed render, so that a
+  // render React throws away or repeats doesn't change it.
   const side = React.useRef<LoupeSide | null>(null);
   const { scene, fingerX } = props;
   const caret = scene.cursor;
-  if (fingerX === null || !boxes || !insets || !caret) {
-    side.current = null;
+  let layout: LoupeLayout | null = null;
+  if (fingerX !== null && boxes && insets && caret) {
+    const offset = Typesetter.SceneGraph.getSceneOffset(scene);
+    layout = layOutLoupe({
+      layer: boxes.layer,
+      insets,
+      view: boxes.view,
+      clip: boxes.clip,
+      drawing: Typesetter.SceneGraph.getSceneSize(scene),
+      caret: {
+        x: offset.x + caret.x,
+        y: offset.y + caret.y,
+        width: caret.width,
+        height: caret.height,
+      },
+      firstX: offset.x,
+      lastX: offset.x + scene.width,
+      fingerX,
+      side: side.current,
+    });
+  }
+  const nextSide = layout?.side ?? null;
+  React.useLayoutEffect(() => {
+    side.current = nextSide;
+  }, [nextSide]);
+  if (!layout) {
     return null;
   }
-  const offset = Typesetter.SceneGraph.getSceneOffset(scene);
-  const layout = layOutLoupe({
-    layer: boxes.layer,
-    insets,
-    view: boxes.view,
-    clip: boxes.clip,
-    drawing: Typesetter.SceneGraph.getSceneSize(scene),
-    caret: {
-      x: offset.x + caret.x,
-      y: offset.y + caret.y,
-      width: caret.width,
-      height: caret.height,
-    },
-    firstX: offset.x,
-    lastX: offset.x + scene.width,
-    fingerX,
-    side: side.current,
-  });
-  side.current = layout.side;
   return (
     <OverlayPortal>
       <LoupeCanvas scene={scene} layout={layout} options={props.options} />
