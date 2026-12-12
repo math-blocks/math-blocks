@@ -272,9 +272,14 @@ const getCells = (
   ];
 };
 
-// The icons, as SVG paths in a 24 by 24 box: U-turn arrows, back to the
-// left for undo and on to the right for redo.
+// The icons, as SVG paths in a 24 by 24 box, drawn with the same stroke
+// so that they weigh the same: arrows, and U-turn arrows back to the left
+// for undo and on to the right for redo.
 const ICON_PATHS: Record<KeypadIcon, string> = {
+  left: 'M19 12H5M11 6L5 12L11 18',
+  right: 'M5 12H19M13 6L19 12L13 18',
+  up: 'M12 19V5M6 11L12 5L18 11',
+  down: 'M12 5V19M6 13L12 19L18 13',
   undo: 'M9 13L4 8L9 3M4 8H14.5A5.5 5.5 0 0 1 14.5 19H10',
   redo: 'M15 13L20 8L15 3M20 8H9.5A5.5 5.5 0 0 0 9.5 19H14',
 };
@@ -283,9 +288,9 @@ const ICON_PATHS: Record<KeypadIcon, string> = {
 const LABEL_MARGIN = 3;
 
 // An icon's size and stroke, in points, for a text size of 17, the size
-// the arrow keys' labels are drawn at: about as big and as heavy as them.
+// the other navigation keys' labels are drawn at.
 const ICON_SIZE = 20 / 17;
-const ICON_STROKE = 1.6 / 17;
+const ICON_STROKE = 1.3 / 17;
 
 export type KeypadProps = {
   /** The width of the provider, from edge to edge. */

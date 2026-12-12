@@ -3,7 +3,7 @@ import * as Editor from '@math-blocks/editor';
 import type { MathEditorHandle } from './math-editor';
 
 /** An icon drawn on a key, for actions that have no character. */
-export type KeypadIcon = 'undo' | 'redo';
+export type KeypadIcon = 'undo' | 'redo' | 'left' | 'right' | 'up' | 'down';
 
 /** A key on the keypad. */
 export type KeypadKey = {
@@ -12,8 +12,9 @@ export type KeypadKey = {
   /**
    * What the key shows. `tex` is typeset in the math font and drawn with
    * Skia; empty rows, as in `\frac{}{}`, are drawn as placeholders. `text` is
-   * drawn as plain text in the system font, for keys such as arrows. `icon`
-   * is drawn with lines, for keys such as undo.
+   * drawn as plain text in the system font, for keys such as "‹ out".
+   * `icon` is drawn with lines, for the arrows and undo and redo, so that
+   * they look alike whatever the fonts.
    */
   readonly label:
     | { readonly tex: string }
@@ -401,9 +402,9 @@ export const NAVIGATION_KEYS = {
   }),
   // To just after it.
   exitForward: run('exitRowForward', 'Move out, forward', { text: 'out ›' }),
-  left: run('moveLeft', 'Move left', { text: '←' }),
-  right: run('moveRight', 'Move right', { text: '→' }),
+  left: run('moveLeft', 'Move left', { icon: 'left' }),
+  right: run('moveRight', 'Move right', { icon: 'right' }),
   // Between a numerator and its denominator, and between matrix rows.
-  up: run('moveUp', 'Move up', { text: '↑' }),
-  down: run('moveDown', 'Move down', { text: '↓' }),
+  up: run('moveUp', 'Move up', { icon: 'up' }),
+  down: run('moveDown', 'Move down', { icon: 'down' }),
 } as const satisfies Record<string, KeypadKey>;
