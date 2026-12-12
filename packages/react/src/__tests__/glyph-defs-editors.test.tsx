@@ -74,9 +74,9 @@ const type = (keys: readonly string[]): void => {
 test('typing in one of several editors changes only its own SVG', () => {
   const { container } = render(
     <FontDataContext.Provider value={fontData}>
-      <MathEditor row={parseTex('x+y')} readonly={false} />
-      <MathEditor row={parseTex('2a')} readonly={false} />
-      <MathView row={parseTex('x+1')} />
+      <MathEditor math={parseTex('x+y')} readonly={false} />
+      <MathEditor math={parseTex('2a')} readonly={false} />
+      <MathView math={parseTex('x+1')} />
     </FontDataContext.Provider>,
   );
   const [editor1, editor2, renderer] = Array.from(

@@ -100,7 +100,7 @@ const drag = (svg: Element, fromX: number, toX: number, y = 30): void => {
 const expectedHighlight = (selection: Editor.Selection): string => {
   const { container } = render(
     <FontDataContext.Provider value={fontData}>
-      <MathView row={math} selection={selection} selectable={false} />
+      <MathView math={math} selection={selection} selectable={false} />
     </FontDataContext.Provider>,
   );
   const result = drawing(container);
@@ -114,13 +114,13 @@ const anchor2focus5: Editor.Selection = {
 };
 
 test('draws no selection highlight until the user selects something', () => {
-  const { container } = renderMath(<MathView row={math} />);
+  const { container } = renderMath(<MathView math={math} />);
 
   expect(highlights(container)).toHaveLength(0);
 });
 
 test('dragging across the math selects it with the editor’s selection model', () => {
-  const { container } = renderMath(<MathView row={math} />);
+  const { container } = renderMath(<MathView math={math} />);
 
   drag(getSvg(container), 67, 257);
 
@@ -129,7 +129,7 @@ test('dragging across the math selects it with the editor’s selection model', 
 });
 
 test('dragging past the end of the math selects up to its end', () => {
-  const { container } = renderMath(<MathView row={math} />);
+  const { container } = renderMath(<MathView math={math} />);
 
   drag(getSvg(container), 67, 5000);
 
@@ -142,7 +142,7 @@ test('dragging past the end of the math selects up to its end', () => {
 });
 
 test('a click without a drag selects nothing', () => {
-  const { container } = renderMath(<MathView row={math} />);
+  const { container } = renderMath(<MathView math={math} />);
 
   drag(getSvg(container), 67, 67);
 
@@ -150,7 +150,7 @@ test('a click without a drag selects nothing', () => {
 });
 
 test('moving the mouse after the button comes up changes nothing', () => {
-  const { container } = renderMath(<MathView row={math} />);
+  const { container } = renderMath(<MathView math={math} />);
   drag(getSvg(container), 67, 257);
   const selected = drawing(container);
 
@@ -160,7 +160,7 @@ test('moving the mouse after the button comes up changes nothing', () => {
 });
 
 test('a move with no button held ends the drag, as after a lost mouseup', () => {
-  const { container } = renderMath(<MathView row={math} />);
+  const { container } = renderMath(<MathView math={math} />);
   const svg = getSvg(container);
   fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
   fireEvent.mouseMove(window, { buttons: 1, clientX: 257, clientY: 30 });
@@ -176,7 +176,7 @@ test('a move with no button held ends the drag, as after a lost mouseup', () => 
 });
 
 test('shift-clicking extends the selection', () => {
-  const { container } = renderMath(<MathView row={math} />);
+  const { container } = renderMath(<MathView math={math} />);
   const svg = getSvg(container);
   drag(svg, 67, 67);
 
@@ -187,7 +187,7 @@ test('shift-clicking extends the selection', () => {
 });
 
 test('a mouse down elsewhere on the page clears the selection', () => {
-  const { container } = renderMath(<MathView row={math} />);
+  const { container } = renderMath(<MathView math={math} />);
   drag(getSvg(container), 67, 257);
 
   fireEvent.mouseDown(container.querySelector('button') as Element);
@@ -198,8 +198,8 @@ test('a mouse down elsewhere on the page clears the selection', () => {
 test('selecting in one renderer clears the selection in another', () => {
   const { container } = render(
     <FontDataContext.Provider value={fontData}>
-      <MathView row={math} />
-      <MathView row={math} />
+      <MathView math={math} />
+      <MathView math={math} />
     </FontDataContext.Provider>,
   );
   const [first, second] = Array.from(container.querySelectorAll('svg'));
@@ -212,7 +212,7 @@ test('selecting in one renderer clears the selection in another', () => {
 });
 
 test('starting a selection clears the page’s text selection', () => {
-  const { container } = renderMath(<MathView row={math} />);
+  const { container } = renderMath(<MathView math={math} />);
   const range = document.createRange();
   range.selectNodeContents(container.querySelector('p') as Node);
   window.getSelection()?.addRange(range);
@@ -223,7 +223,7 @@ test('starting a selection clears the page’s text selection', () => {
 });
 
 test('only the left button selects', () => {
-  const { container } = renderMath(<MathView row={math} />);
+  const { container } = renderMath(<MathView math={math} />);
   const svg = getSvg(container);
 
   fireEvent.mouseDown(svg, { clientX: 67, clientY: 30, button: 2 });
@@ -234,10 +234,10 @@ test('only the left button selects', () => {
 });
 
 test('updating the math being rendered clears the selection', () => {
-  const { container, rerender } = renderMath(<MathView row={math} />);
+  const { container, rerender } = renderMath(<MathView math={math} />);
   drag(getSvg(container), 67, 257);
 
-  rerender(<MathView row={row([char('1'), char('+'), char('2')])} />);
+  rerender(<MathView math={row([char('1'), char('+'), char('2')])} />);
 
   expect(highlights(container)).toHaveLength(0);
 });
@@ -255,25 +255,25 @@ const buildMath = (): Editor.types.CharRow =>
   ]);
 
 test('the same math as a new row keeps the selection', () => {
-  const { container, rerender } = renderMath(<MathView row={math} />);
+  const { container, rerender } = renderMath(<MathView math={math} />);
   drag(getSvg(container), 67, 257);
   const selected = highlights(container).length;
 
   // E.g. a parent that builds the row on each render.
-  rerender(<MathView row={buildMath()} />);
+  rerender(<MathView math={buildMath()} />);
 
   expect(selected).toBeGreaterThan(0);
   expect(highlights(container)).toHaveLength(selected);
 });
 
 test('a drag carries on across rerenders with the same math', () => {
-  const { container, rerender } = renderMath(<MathView row={buildMath()} />);
+  const { container, rerender } = renderMath(<MathView math={buildMath()} />);
   const svg = getSvg(container);
 
   fireEvent.mouseDown(svg, { clientX: 67, clientY: 30 });
-  rerender(<MathView row={buildMath()} />);
+  rerender(<MathView math={buildMath()} />);
   fireEvent.mouseMove(window, { buttons: 1, clientX: 257, clientY: 30 });
-  rerender(<MathView row={buildMath()} />);
+  rerender(<MathView math={buildMath()} />);
   fireEvent.mouseUp(window);
 
   // The rows' node IDs differ, so leave them out.
@@ -285,7 +285,7 @@ test('a drag carries on across rerenders with the same math', () => {
 });
 
 test('selectable={false} turns selecting off', () => {
-  const { container } = renderMath(<MathView row={math} selectable={false} />);
+  const { container } = renderMath(<MathView math={math} selectable={false} />);
 
   drag(getSvg(container), 67, 257);
 
@@ -298,7 +298,7 @@ test('the selection prop is drawn in place of what the user selects', () => {
     focus: { path: [], offset: 1 },
   };
   const { container } = renderMath(
-    <MathView row={math} selection={selection} />,
+    <MathView math={math} selection={selection} />,
   );
 
   drag(getSvg(container), 67, 257);
@@ -309,7 +309,7 @@ test('the selection prop is drawn in place of what the user selects', () => {
 test('with the selection prop, a mouse down leaves the page alone', () => {
   const { container } = renderMath(
     <MathView
-      row={math}
+      math={math}
       selection={{
         anchor: { path: [], offset: 0 },
         focus: { path: [], offset: 1 },
@@ -339,7 +339,7 @@ describe.each([
   ],
 ])('inside %s', (_, wrap) => {
   test('a mouse down is left to the control and selects nothing', () => {
-    const { container } = renderMath(wrap(<MathView row={math} />));
+    const { container } = renderMath(wrap(<MathView math={math} />));
     const svg = getSvg(container);
 
     const notCancelled = fireEvent.mouseDown(svg, {
@@ -355,22 +355,22 @@ describe.each([
 });
 
 test('changing the math and back again leaves the selection cleared', () => {
-  const { container, rerender } = renderMath(<MathView row={math} />);
+  const { container, rerender } = renderMath(<MathView math={math} />);
   drag(getSvg(container), 67, 257);
 
-  rerender(<MathView row={row([char('1'), char('+'), char('2')])} />);
-  rerender(<MathView row={math} />);
+  rerender(<MathView math={row([char('1'), char('+'), char('2')])} />);
+  rerender(<MathView math={math} />);
 
   expect(highlights(container)).toHaveLength(0);
 });
 
 test('changing one character of the math clears the selection', () => {
-  const { container, rerender } = renderMath(<MathView row={math} />);
+  const { container, rerender } = renderMath(<MathView math={math} />);
   drag(getSvg(container), 67, 257);
 
   rerender(
     <MathView
-      row={row([
+      math={row([
         char('2'),
         char('x'),
         char('+'),
@@ -396,7 +396,7 @@ describe('double click', () => {
   };
 
   test('selects all of the math', () => {
-    const { container } = renderMath(<MathView row={math} />);
+    const { container } = renderMath(<MathView math={math} />);
 
     doubleClick(getSvg(container), 67);
 
@@ -409,7 +409,7 @@ describe('double click', () => {
   });
 
   test('a drag after it starts a new selection', () => {
-    const { container } = renderMath(<MathView row={math} />);
+    const { container } = renderMath(<MathView math={math} />);
     doubleClick(getSvg(container), 67);
 
     drag(getSvg(container), 67, 257);
@@ -419,7 +419,7 @@ describe('double click', () => {
 
   test('selects nothing when the math is not selectable', () => {
     const { container } = renderMath(
-      <MathView row={math} selectable={false} />,
+      <MathView math={math} selectable={false} />,
     );
 
     doubleClick(getSvg(container), 67);
@@ -430,7 +430,7 @@ describe('double click', () => {
   test('selects nothing inside a link', () => {
     const { container } = renderMath(
       <a href="#here">
-        <MathView row={math} />
+        <MathView math={math} />
       </a>,
     );
 
@@ -440,7 +440,7 @@ describe('double click', () => {
   });
 
   test('selects nothing when there is no math', () => {
-    const { container } = renderMath(<MathView row={row([])} />);
+    const { container } = renderMath(<MathView math={row([])} />);
 
     doubleClick(getSvg(container), 1);
 
@@ -449,7 +449,7 @@ describe('double click', () => {
 });
 
 test('selecting leaves the MathML for screen readers unchanged', () => {
-  const { container } = renderMath(<MathView row={math} />);
+  const { container } = renderMath(<MathView math={math} />);
   const mathml = container.querySelector('math')?.parentElement?.outerHTML;
 
   drag(getSvg(container), 67, 257);
@@ -463,7 +463,7 @@ test('selecting leaves the MathML for screen readers unchanged', () => {
 
 test('the ref still points at the SVG', () => {
   const ref = React.createRef<SVGSVGElement>();
-  const { container } = renderMath(<MathView row={math} ref={ref} />);
+  const { container } = renderMath(<MathView math={math} ref={ref} />);
 
   expect(ref.current).toBe(getSvg(container));
 });
@@ -472,7 +472,7 @@ test('a callback ref gets the SVG too', () => {
   let svg: SVGSVGElement | null = null;
   const { container } = renderMath(
     <MathView
-      row={math}
+      math={math}
       ref={(element) => {
         svg = element;
       }}

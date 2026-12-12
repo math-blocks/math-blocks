@@ -52,7 +52,7 @@ const toMarkup = (
   ReactDOMServer.renderToStaticMarkup(
     <FontDataContext.Provider value={fontData}>
       <MathView
-        row={row}
+        math={row}
         fontSize={FONT_SIZE}
         glyphStrokeWidth={glyphStrokeWidth}
       />
@@ -128,7 +128,7 @@ describe('glyphStrokeWidth', () => {
     test('glyphs are stroked in their fill colour', () => {
       const svg = renderSvg(
         <MathView
-          row={parseTex('x')}
+          math={parseTex('x')}
           fontSize={FONT_SIZE}
           glyphStrokeWidth={STROKE_WIDTH}
         />,
@@ -153,7 +153,7 @@ describe('glyphStrokeWidth', () => {
       const row = b.row([{ ...x, style: { color: 'red' } }]);
       const svg = renderSvg(
         <MathView
-          row={row}
+          math={row}
           fontSize={FONT_SIZE}
           glyphStrokeWidth={STROKE_WIDTH}
         />,
@@ -187,7 +187,7 @@ describe('glyphStrokeWidth', () => {
       const row = b.row([b.char('x'), b.char('2', true)]);
       const svg = renderSvg(
         <MathView
-          row={row}
+          math={row}
           fontSize={FONT_SIZE}
           glyphStrokeWidth={STROKE_WIDTH}
         />,
@@ -274,7 +274,7 @@ describe('glyphStrokeWidth', () => {
       const row = b.row([b.char('x'), b.char('θ', true)]);
       const svg = renderSvg(
         <MathView
-          row={row}
+          math={row}
           fontSize={FONT_SIZE}
           glyphStrokeWidth={STROKE_WIDTH}
         />,
@@ -312,7 +312,7 @@ describe('glyphStrokeWidth', () => {
       ]);
       const svg = renderSvg(
         <MathView
-          row={row}
+          math={row}
           fontSize={FONT_SIZE}
           glyphStrokeWidth={STROKE_WIDTH}
         />,
@@ -338,7 +338,7 @@ describe('glyphStrokeWidth', () => {
       const row = b.row([b.delimited(content, b.char('('), b.char(')', true))]);
       const svg = renderSvg(
         <MathView
-          row={row}
+          math={row}
           fontSize={FONT_SIZE}
           glyphStrokeWidth={STROKE_WIDTH}
         />,

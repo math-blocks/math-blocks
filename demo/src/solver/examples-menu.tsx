@@ -229,7 +229,7 @@ const ExamplesMenuWithRef = (
                       }}
                     >
                       <span className={styles.math} aria-hidden="true">
-                        <MathView row={rows.get(example)!} fontSize={19} />
+                        <MathView math={rows.get(example)!} fontSize={19} />
                       </span>
                       {(example.note || checked) && (
                         <span className={styles.end}>

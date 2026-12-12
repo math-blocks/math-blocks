@@ -184,7 +184,7 @@ test("dragging in MathEditor highlights the selection as MathView's selection pr
   const math = getMath();
   const { container } = render(
     <FontDataContext.Provider value={fontData}>
-      <MathEditor row={math} readonly={false} />
+      <MathEditor math={math} readonly={false} />
     </FontDataContext.Provider>,
   );
   // jsdom puts every element at (0, 0), so client coordinates are the same as
@@ -197,7 +197,7 @@ test("dragging in MathEditor highlights the selection as MathView's selection pr
   const expected = render(
     <FontDataContext.Provider value={fontData}>
       <MathView
-        row={math}
+        math={math}
         renderMode={Typesetter.RenderMode.Dynamic}
         // As in MathEditor, by default: in dynamic mode, rows are as tall as
         // the placeholders, so that filling one in doesn't change the height.

@@ -50,7 +50,7 @@ const renderSvg = (
   const { container, unmount } = render(
     <FontDataContext.Provider value={fontData}>
       <MathView
-        row={row}
+        math={row}
         mathStyle={mathStyle}
         onMissingGlyph={(char, group) => missing.push([char, group])}
       />
@@ -310,7 +310,7 @@ describe('onMissingGlyph', () => {
     readonly onMissingGlyph: (char: string, group: string | undefined) => void;
   }): React.ReactElement => (
     <FontDataContext.Provider value={fontData}>
-      <MathView row={parseTex(tex)} onMissingGlyph={onMissingGlyph} />
+      <MathView math={parseTex(tex)} onMissingGlyph={onMissingGlyph} />
     </FontDataContext.Provider>
   );
 
@@ -433,7 +433,7 @@ test('an integral in a limits node with fewer than two size variants uses its ba
 describe('useFontData', () => {
   test('explains that a font is needed when there is no provider', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    expect(() => render(<MathView row={parseTex('x')} />)).toThrow(
+    expect(() => render(<MathView math={parseTex('x')} />)).toThrow(
       'MathView needs a font: render it inside a FontDataContext.Provider',
     );
   });

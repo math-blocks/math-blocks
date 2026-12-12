@@ -299,7 +299,7 @@ describe('copying from a MathView', () => {
     render(
       <FontDataContext.Provider value={fontData}>
         <p>
-          Solve <MathView row={linear} {...props} /> for x.
+          Solve <MathView math={linear} {...props} /> for x.
         </p>
       </FontDataContext.Provider>,
     ).container;

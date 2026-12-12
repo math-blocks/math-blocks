@@ -45,7 +45,7 @@ const svgHeight = (
   const { container, unmount } = render(
     <FontDataContext.Provider value={fontData}>
       <MathEditor
-        row={row([char(letter), char('c')])}
+        math={row([char(letter), char('c')])}
         readonly={false}
         renderMode={renderMode}
       />

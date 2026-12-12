@@ -60,7 +60,7 @@ const NarrowEditorPage: React.FunctionComponent = () => {
         </p>
         <div style={row}>
           <MathEditor
-            row={math}
+            math={math}
             readonly={false}
             fontSize={48}
             style={{ maxWidth: MAX_WIDTH }}
@@ -85,7 +85,7 @@ const NarrowEditorPage: React.FunctionComponent = () => {
           style={{ width: CONTAINER_WIDTH, outline: '1px dashed gray' }}
           data-testid="grow-container"
         >
-          <MathEditor row={short} readonly={false} fontSize={48} />
+          <MathEditor math={short} readonly={false} fontSize={48} />
         </div>
       </section>
     </FontDataContext.Provider>

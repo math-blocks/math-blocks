@@ -81,14 +81,14 @@ MathML, hidden visually but not from assistive technology, and marks the SVG
 `aria-hidden` so the math is read once:
 
 ```tsx
-<MathView row={row} />
+<MathView math={row} />
 // <svg aria-hidden="true" ...>...</svg>
 // <span style="position: absolute; width: 1px; height: 1px; ...">
 //   <math display="block"><mfrac>...</mfrac></math>
 // </span>
 ```
 
-The MathML is built from `row`, the same tree that's drawn, so it works for
+The MathML is built from `math`, the same tree that's drawn, so it works for
 incomplete input such as an empty fraction slot.
 
 Screen readers with MathML support read the math, let users move through its
@@ -139,7 +139,7 @@ puts the cursor where it was clicked. Pass a `ref` to get the editor's
 
 | Prop | Description |
 | --- | --- |
-| `row` | The math it starts with. Defaults to an empty row. |
+| `math` | The math it starts with. Defaults to empty math. |
 | `placeholder` | Text or any React node, shown in the page's font while the row is empty. A string is also the textbox's `aria-placeholder`. |
 | `size` | `'small'`, `'medium'` (the default) or `'large'`: the padding, minimum height, radius and math font size (16, 22 or 30 px). |
 | `variant` | `'outlined'` (the default), `'filled'` or `'underlined'`. |
@@ -376,7 +376,7 @@ A read-only editor has no shortcuts.
 
 Undo and redo step through changes to the math. Moving the cursor isn't a
 step, and undo puts the cursor back where it was before the change. Passing a
-new `row` starts a new history.
+new `math` starts a new history.
 
 #### Changing them
 
@@ -387,7 +387,7 @@ defaults.
 
 ```tsx
 <MathEditor
-  row={row}
+  math={row}
   readonly={false}
   shortcuts={{
     redo: ['Mod+Shift+Z'], // only Cmd+Shift+Z or Ctrl+Shift+Z
@@ -436,7 +436,7 @@ To draw it somewhere else, set its axes, by tag, with the `fontVariations`
 prop:
 
 ```tsx
-<MathEditor row={row} readonly={false} fontVariations={{ wght: 600 }} />
+<MathEditor math={row} readonly={false} fontVariations={{ wght: 600 }} />
 ```
 
 Axes the prop leaves out take the font's Regular instance. Static fonts and
@@ -454,7 +454,7 @@ the component or any ancestor, if their `cssFontSettings` prop asks them to:
 ```
 
 ```tsx
-<MathView row={row} cssFontSettings="observe" />
+<MathView math={row} cssFontSettings="observe" />
 ```
 
 Glyphs are drawn as SVG paths, which the browser doesn't apply

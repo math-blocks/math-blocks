@@ -51,9 +51,8 @@ export type CursorRect = {
 };
 
 type Props = {
-  // The initial value for the editor
-  // consider renaming to `content` or something like that
-  readonly row: Editor.types.CharRow;
+  // The math the editor starts with. A new `math` starts the editor over.
+  readonly math: Editor.types.CharRow;
   // TODO: add a `selection` prop
   // consider grouping row/content and selection together into
   // an `Editor` type.
@@ -164,7 +163,7 @@ const MathEditorWithRef = (
   // the ref. So each change is applied to the latest state, recorded in the
   // undo history and passed to onChange the same way.
   const { state, handle: core } = useEditorState({
-    row: props.row,
+    row: props.math,
     onChange: props.onChange,
   });
   const [active, setActive] = useState<boolean>(false);

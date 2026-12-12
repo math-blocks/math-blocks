@@ -113,7 +113,7 @@ const renderer = (
   font = fontData,
 ): React.ReactElement => (
   <FontDataContext.Provider value={font}>
-    <MathView row={math} cssFontSettings="observe" {...props} />
+    <MathView math={math} cssFontSettings="observe" {...props} />
   </FontDataContext.Provider>
 );
 
@@ -314,7 +314,7 @@ describe('MathEditor', () => {
     <FontDataContext.Provider value={fontData}>
       <MathEditor
         ref={ref}
-        row={math}
+        math={math}
         readonly={false}
         fontVariations={fontVariations}
         cssFontSettings="read"

@@ -12,7 +12,7 @@ import type * as Editor from '@math-blocks/editor';
  *
  * ```tsx
  * const editorRef = useRef<MathEditorHandle>(null);
- * <MathEditor ref={editorRef} row={row} readonly={false} />;
+ * <MathEditor ref={editorRef} math={row} readonly={false} />;
  * editorRef.current?.insert('x=');
  * editorRef.current?.run('insertFraction');
  * ```

@@ -61,7 +61,7 @@ const selectAllAndGetFill = (selectionColor?: string): string | null => {
   const { container } = render(
     <FontDataContext.Provider value={fontData}>
       <MathEditor
-        row={row([char('x'), char('+'), char('1')])}
+        math={row([char('x'), char('+'), char('1')])}
         readonly={false}
         selectionColor={selectionColor}
       />

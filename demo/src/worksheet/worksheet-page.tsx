@@ -56,7 +56,7 @@ const Worksheet: React.FunctionComponent = () => {
           <li key={tex} style={{ marginBottom: 12 }}>
             <MathView
               ref={i === 0 ? firstProblem : undefined}
-              row={Tex.parse(tex)}
+              math={Tex.parse(tex)}
               fontSize={24}
             />
           </li>
@@ -67,7 +67,7 @@ const Worksheet: React.FunctionComponent = () => {
         <div key={i} style={{ marginBottom: 8 }}>
           <MathEditor
             readonly={false}
-            row={Tex.parse(`x=${i + 1}`)}
+            math={Tex.parse(`x=${i + 1}`)}
             fontSize={24}
             style={{ minWidth: 300 }}
           />

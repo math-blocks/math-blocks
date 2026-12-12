@@ -36,7 +36,7 @@ const InlineMath = ({
 }): React.ReactElement => (
   <span className={styles.inlineMath}>
     <MathView
-      row={Editor.print(
+      math={Editor.print(
         color ? { ...node, style: { ...node.style, color } } : node,
       )}
       fontSize={17}

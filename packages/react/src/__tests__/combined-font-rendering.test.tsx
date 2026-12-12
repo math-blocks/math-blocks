@@ -100,7 +100,7 @@ const render = (
   expandGlyphUses(
     ReactDOMServer.renderToStaticMarkup(
       <FontDataContext.Provider value={fontData}>
-        <MathView row={row} mathStyle={mathStyle} />
+        <MathView math={row} mathStyle={mathStyle} />
       </FontDataContext.Provider>,
     ),
   );

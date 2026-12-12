@@ -67,7 +67,7 @@ const setupEditor = (
   const { container } = render(
     withFont(
       <MathEditor
-        row={props.row ?? math()}
+        math={props.row ?? math()}
         readonly={props.readonly ?? false}
         emptyRowPlaceholders={props.emptyRowPlaceholders}
       />,
@@ -159,17 +159,17 @@ describe('MathEditor', () => {
 describe('MathInput', () => {
   test('passes emptyRowPlaceholders through to the editor', () => {
     const { container, rerender } = render(
-      withFont(<MathInput row={math()} />),
+      withFont(<MathInput math={math()} />),
     );
     expect(placeholdersIn(container)).toHaveLength(2);
-    rerender(withFont(<MathInput row={math()} emptyRowPlaceholders="none" />));
+    rerender(withFont(<MathInput math={math()} emptyRowPlaceholders="none" />));
     expect(placeholdersIn(container)).toEqual([]);
   });
 });
 
 describe('MathView', () => {
   test("doesn't draw placeholders by default", () => {
-    const { container } = render(withFont(<MathView row={math()} />));
+    const { container } = render(withFont(<MathView math={math()} />));
     expect(placeholdersIn(container)).toEqual([]);
   });
 
@@ -177,7 +177,7 @@ describe('MathView', () => {
     const { container } = render(
       withFont(
         <MathView
-          row={math()}
+          math={math()}
           emptyRowPlaceholders="dashed"
           showCursor={true}
           selection={Editor.SelectionUtils.makeSelection([2, 0], 0)}
@@ -190,7 +190,9 @@ describe('MathView', () => {
   test("placeholders add nothing to the hidden MathML that's read aloud", () => {
     const mathml = (placeholders: EmptyRowPlaceholders): string => {
       const { container, unmount } = render(
-        withFont(<MathView row={math()} emptyRowPlaceholders={placeholders} />),
+        withFont(
+          <MathView math={math()} emptyRowPlaceholders={placeholders} />,
+        ),
       );
       const html = container.querySelector('math')?.outerHTML ?? '';
       unmount();

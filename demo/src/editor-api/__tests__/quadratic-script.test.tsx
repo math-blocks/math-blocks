@@ -32,7 +32,7 @@ const renderEditor = (): MathEditorHandle => {
   const ref = React.createRef<MathEditorHandle>();
   render(
     <FontDataContext.Provider value={fontData}>
-      <MathEditor ref={ref} row={Editor.builders.row([])} readonly={false} />
+      <MathEditor ref={ref} math={Editor.builders.row([])} readonly={false} />
     </FontDataContext.Provider>,
   );
   if (!ref.current) {

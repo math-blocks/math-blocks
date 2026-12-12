@@ -184,7 +184,7 @@ const EditorPage: React.FunctionComponent = () => {
                   className={styles.editor}
                   fontSize={fontSize}
                   readonly={false}
-                  row={math}
+                  math={math}
                   radicalDegreeAlgorithm={radicalDegreeAlgorithm}
                   showHitboxes={showHitboxes}
                   inline={inline}

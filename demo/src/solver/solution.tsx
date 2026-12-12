@@ -147,7 +147,7 @@ const LineMath = ({
       />
       <span className={styles.math}>
         <MathView
-          row={row}
+          math={row}
           fontSize={fontSize}
           style={{ marginLeft: -axis.left }}
         />
@@ -512,7 +512,7 @@ const InlineMath = ({
   readonly node: Semantic.types.Node;
 }): React.ReactElement => (
   <span className={styles.sectionMath}>
-    <MathView row={Editor.print(node)} fontSize={16} />
+    <MathView math={Editor.print(node)} fontSize={16} />
   </span>
 );
 
@@ -770,7 +770,7 @@ const SolutionSteps = ({
                     data-testid="solution-answer"
                   >
                     <span className={styles.answerLabel}>Answer</span>
-                    <MathView row={answer} fontSize={26} />
+                    <MathView math={answer} fontSize={26} />
                   </div>
                 )}
               </div>

@@ -50,7 +50,7 @@ const MathLabel = ({ text }: { readonly text: string }): React.ReactElement => {
   }
   return (
     <MathView
-      row={row}
+      math={row}
       fontSize={26}
       mathStyle={Typesetter.MathStyle.Text}
       selectable={false}
@@ -351,7 +351,7 @@ type Props = {
  *
  * ```tsx
  * const editorRef = useRef<MathEditorHandle>(null);
- * <MathEditor ref={editorRef} row={row} readonly={false} />
+ * <MathEditor ref={editorRef} math={row} readonly={false} />
  * <MathKeypad editor={editorRef} />
  * ```
  *

@@ -57,7 +57,7 @@ const isHidden = (element: Element): boolean =>
 describe('MathView accessibility', () => {
   test('the SVG is hidden from assistive technology', () => {
     const { container } = render(
-      withFont(<MathView row={parseTex('\\frac{1}{\\sqrt{2}}')} />),
+      withFont(<MathView math={parseTex('\\frac{1}{\\sqrt{2}}')} />),
     );
 
     const svg = container.querySelector('svg');
@@ -68,7 +68,7 @@ describe('MathView accessibility', () => {
 
   test('screen readers get MathML for the math instead', () => {
     const { container } = render(
-      withFont(<MathView row={parseTex('x^2+1')} />),
+      withFont(<MathView math={parseTex('x^2+1')} />),
     );
 
     const math = getMath(container);
@@ -85,7 +85,7 @@ describe('MathView accessibility', () => {
   });
 
   test('the MathML is hidden visually, but not with display or visibility', () => {
-    const { container } = render(withFont(<MathView row={parseTex('x')} />));
+    const { container } = render(withFont(<MathView math={parseTex('x')} />));
 
     const wrapper = getMath(container).parentElement;
     expect(wrapper?.tagName).toBe('SPAN');
@@ -101,13 +101,13 @@ describe('MathView accessibility', () => {
 
   test('display matches the math style', () => {
     const { container, rerender } = render(
-      withFont(<MathView row={parseTex('x')} />),
+      withFont(<MathView math={parseTex('x')} />),
     );
     expect(getMath(container).getAttribute('display')).toBe('block');
 
     rerender(
       withFont(
-        <MathView row={parseTex('x')} mathStyle={Typesetter.MathStyle.Text} />,
+        <MathView math={parseTex('x')} mathStyle={Typesetter.MathStyle.Text} />,
       ),
     );
     expect(getMath(container).getAttribute('display')).toBe('inline');
@@ -115,7 +115,7 @@ describe('MathView accessibility', () => {
 
   test('aria-hidden leaves out the MathML', () => {
     const { container } = render(
-      withFont(<MathView row={parseTex('x^2')} aria-hidden={true} />),
+      withFont(<MathView math={parseTex('x^2')} aria-hidden={true} />),
     );
 
     expect(container.querySelector('math')).toBeNull();
@@ -127,17 +127,17 @@ describe('MathView accessibility', () => {
 
   test('the MathML updates when the math changes', () => {
     const { container, rerender } = render(
-      withFont(<MathView row={parseTex('x')} />),
+      withFont(<MathView math={parseTex('x')} />),
     );
     expect(getMath(container).textContent).toBe('x');
 
-    rerender(withFont(<MathView row={parseTex('y')} />));
+    rerender(withFont(<MathView math={parseTex('y')} />));
     expect(getMath(container).textContent).toBe('y');
   });
 
   test('the MathML is in server-rendered markup', () => {
     const markup = ReactDOMServer.renderToStaticMarkup(
-      withFont(<MathView row={parseTex('x^2')} />),
+      withFont(<MathView math={parseTex('x^2')} />),
     );
 
     expect(markup).toMatch(/^<svg [^>]*aria-hidden="true"/);
@@ -150,7 +150,7 @@ describe('MathView accessibility', () => {
   test('renders without React warnings', () => {
     // A fraction of two single elements once gave both parts the same key.
     const error = vi.spyOn(console, 'error');
-    render(withFont(<MathView row={parseTex('\\frac{1}{2}+x_1^2')} />));
+    render(withFont(<MathView math={parseTex('\\frac{1}{2}+x_1^2')} />));
     expect(error).not.toHaveBeenCalled();
     error.mockRestore();
   });
@@ -158,7 +158,7 @@ describe('MathView accessibility', () => {
   test('a forwarded ref still points at the SVG', () => {
     const ref = React.createRef<SVGSVGElement>();
     const { container } = render(
-      withFont(<MathView ref={ref} row={parseTex('x')} />),
+      withFont(<MathView ref={ref} math={parseTex('x')} />),
     );
 
     expect(ref.current).toBe(container.querySelector('svg'));

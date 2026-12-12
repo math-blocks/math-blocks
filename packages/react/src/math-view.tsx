@@ -14,7 +14,7 @@ import { useRendererSelection } from './use-renderer-selection';
 import { useNativeSelection, useSelectionColor } from './native-selection';
 
 type Props = {
-  readonly row: Editor.types.CharRow;
+  readonly math: Editor.types.CharRow;
   readonly fontSize?: number;
   readonly showCursor?: boolean;
   readonly radicalDegreeAlgorithm?: Typesetter.RadicalDegreeAlgorithm;
@@ -106,7 +106,7 @@ export const MathView = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
     mathStyle === Typesetter.MathStyle.Display ? 'block' : 'inline';
 
   const userSelection = useRendererSelection({
-    row: props.row,
+    row: props.math,
     // A selection passed as a prop is drawn in place of the user's, so the
     // user can't select anything.
     selectable: selectable && props.selection === undefined,
@@ -121,7 +121,7 @@ export const MathView = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
   // side.
   const inTextSelection = useNativeSelection({
     enabled: selectable,
-    row: props.row,
+    row: props.math,
     display,
     svgRef,
     mathmlRef,
@@ -130,7 +130,7 @@ export const MathView = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
   const highlighted =
     props.selection === undefined &&
     inTextSelection &&
-    props.row.children.length > 0;
+    props.math.children.length > 0;
   const selection =
     props.selection ?? (highlighted ? undefined : userSelection.selection);
   // Any highlight, of the math in a text selection or of a selection inside
@@ -164,7 +164,7 @@ export const MathView = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
     selectionColor: highlightColor,
   };
 
-  const scene = Typesetter.typeset(props.row, context, options);
+  const scene = Typesetter.typeset(props.math, context, options);
 
   const { depth } = scene.content.bounds;
 
@@ -195,7 +195,7 @@ export const MathView = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
         }}
       />
       {!props['aria-hidden'] && (
-        <HiddenMathml ref={mathmlRef} row={props.row} display={display} />
+        <HiddenMathml ref={mathmlRef} row={props.math} display={display} />
       )}
       {fontSettings.probe}
     </>

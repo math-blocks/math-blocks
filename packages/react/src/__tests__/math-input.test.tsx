@@ -97,7 +97,7 @@ describe('placeholder', () => {
   });
 
   test('is hidden while there is math', () => {
-    const { root } = setup({ placeholder: 'Enter an expression', row: abc() });
+    const { root } = setup({ placeholder: 'Enter an expression', math: abc() });
     expect(root.querySelector('[data-part="placeholder"]')).toBeNull();
   });
 
@@ -115,9 +115,9 @@ describe('placeholder', () => {
 
   test('follows a new row', () => {
     const { root, rerender } = setup({ placeholder: '?' });
-    rerender({ placeholder: '?', row: abc() });
+    rerender({ placeholder: '?', math: abc() });
     expect(root.querySelector('[data-part="placeholder"]')).toBeNull();
-    rerender({ placeholder: '?', row: row([]) });
+    rerender({ placeholder: '?', math: row([]) });
     expect(root.querySelector('[data-part="placeholder"]')).not.toBeNull();
   });
 
@@ -159,7 +159,7 @@ describe('data attributes', () => {
 
   test('match the props', () => {
     const { root, textbox } = setup({
-      row: abc(),
+      math: abc(),
       size: 'large',
       variant: 'underlined',
       invalid: true,
@@ -223,7 +223,7 @@ describe('data attributes', () => {
 
 describe('click to focus', () => {
   test('a click after the math focuses the editor at the end', () => {
-    const { root, input, handle } = setup({ row: abc() });
+    const { root, input, handle } = setup({ math: abc() });
     placeMath(root, 20, 60);
     fireEvent.mouseDown(root, { button: 0, clientX: 200 });
     expect(input).toHaveFocus();
@@ -231,7 +231,7 @@ describe('click to focus', () => {
   });
 
   test('a click before the math focuses the editor at the start', () => {
-    const { root, input, handle } = setup({ row: abc() });
+    const { root, input, handle } = setup({ math: abc() });
     act(() => {
       handle.run('moveToEnd');
     });
@@ -242,7 +242,7 @@ describe('click to focus', () => {
   });
 
   test('keeps focus from going to the page', () => {
-    const { root } = setup({ row: abc() });
+    const { root } = setup({ math: abc() });
     placeMath(root, 20, 60);
     const event = new MouseEvent('mousedown', {
       bubbles: true,
@@ -257,7 +257,7 @@ describe('click to focus', () => {
   });
 
   test('dragging from the padding into the math selects from that end', () => {
-    const { root, handle } = setup({ row: abc() });
+    const { root, handle } = setup({ math: abc() });
     placeMath(root, 20, 60);
     // After the math, so the drag starts at its end.
     fireEvent.mouseDown(root, { button: 0, clientX: 200, clientY: 30 });
@@ -283,7 +283,7 @@ describe('click to focus', () => {
   });
 
   test('a click on the math is left to the editor', () => {
-    const { textbox, handle } = setup({ row: abc() });
+    const { textbox, handle } = setup({ math: abc() });
     const run = vi.spyOn(handle, 'run');
     // The editor puts the cursor where the math was clicked, rather than at
     // an end of it.
@@ -293,7 +293,7 @@ describe('click to focus', () => {
 
   test('a click on a control in the suffix is left to it', () => {
     const { root, input } = setup({
-      row: abc(),
+      math: abc(),
       suffix: <button type="button">Clear</button>,
     });
     placeMath(root, 20, 60);
@@ -312,7 +312,7 @@ describe('click to focus', () => {
   });
 
   test('a click on text in the suffix focuses the editor', () => {
-    const { root, input } = setup({ row: abc(), suffix: 'cm' });
+    const { root, input } = setup({ math: abc(), suffix: 'cm' });
     placeMath(root, 20, 60);
     const suffix = root.querySelector('[data-part="suffix"]') as HTMLElement;
     fireEvent.mouseDown(suffix, { button: 0, clientX: 200 });
@@ -321,7 +321,7 @@ describe('click to focus', () => {
 
   test('does nothing for a disabled or read-only input, or another button', () => {
     for (const props of [{ disabled: true }, { readOnly: true }, {}]) {
-      const { root, input } = setup({ row: abc(), ...props });
+      const { root, input } = setup({ math: abc(), ...props });
       placeMath(root, 20, 60);
       const button = 'disabled' in props || 'readOnly' in props ? 0 : 2;
       fireEvent.mouseDown(root, { button, clientX: 200 });

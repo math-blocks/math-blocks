@@ -92,7 +92,7 @@ const renderers = (
 ): React.ReactElement => (
   <>
     {expressions.map((row, i) => (
-      <MathView key={i} row={typeof row === 'string' ? parseTex(row) : row} />
+      <MathView key={i} math={typeof row === 'string' ? parseTex(row) : row} />
     ))}
   </>
 );
@@ -127,8 +127,8 @@ describe('GlyphDefsProvider', () => {
       <FontDataContext.Provider value={fontData}>
         <GlyphDefsProvider>
           {renderers(EXPRESSIONS)}
-          <MathEditor row={parseTex('x=1')} readonly={false} />
-          <MathEditor row={parseTex('x=2')} readonly={false} />
+          <MathEditor math={parseTex('x=1')} readonly={false} />
+          <MathEditor math={parseTex('x=2')} readonly={false} />
         </GlyphDefsProvider>
       </FontDataContext.Provider>,
     );
@@ -158,11 +158,11 @@ describe('GlyphDefsProvider', () => {
         <GlyphDefsProvider>
           {EXPRESSIONS.map((tex) => (
             <React.Profiler key={tex} id={tex} onRender={onRender}>
-              <MathView row={parseTex(tex)} />
+              <MathView math={parseTex(tex)} />
             </React.Profiler>
           ))}
-          <MathEditor row={parseTex('x=1')} readonly={false} />
-          <MathEditor row={parseTex('x=2')} readonly={false} />
+          <MathEditor math={parseTex('x=1')} readonly={false} />
+          <MathEditor math={parseTex('x=2')} readonly={false} />
         </GlyphDefsProvider>
       </FontDataContext.Provider>,
     );
@@ -192,10 +192,10 @@ describe('GlyphDefsProvider', () => {
     const { container } = render(
       <GlyphDefsProvider>
         <FontDataContext.Provider value={fontData}>
-          <MathView row={parseTex('x')} />
+          <MathView math={parseTex('x')} />
         </FontDataContext.Provider>
         <FontDataContext.Provider value={lm}>
-          <MathView row={parseTex('x')} />
+          <MathView math={parseTex('x')} />
         </FontDataContext.Provider>
       </GlyphDefsProvider>,
     );
@@ -211,7 +211,7 @@ describe('GlyphDefsProvider', () => {
       expandGlyphUses(
         ReactDOMServer.renderToStaticMarkup(
           <FontDataContext.Provider value={data}>
-            <MathView row={parseTex('x')} />
+            <MathView math={parseTex('x')} />
           </FontDataContext.Provider>,
         ),
       );

@@ -27,7 +27,7 @@ const font = await loadFontSubsets(
 );
 
 <FontDataContext.Provider value={getFontData(font, 'stix-two-math')}>
-  <MathView row={row} />
+  <MathView math={row} />
 </FontDataContext.Provider>;
 ```
 

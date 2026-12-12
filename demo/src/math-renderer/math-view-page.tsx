@@ -24,7 +24,7 @@ const Inline: React.FunctionComponent<{
   readonly row: types.CharRow;
   readonly fontSize?: number;
 }> = ({ row, fontSize = 19 }) => (
-  <MathView row={row} fontSize={fontSize} mathStyle={MathStyle.Text} />
+  <MathView math={row} fontSize={fontSize} mathStyle={MathStyle.Text} />
 );
 
 // A display equation, centered, with its number at the right.
@@ -33,7 +33,7 @@ const Equation: React.FunctionComponent<{
   readonly number: number;
 }> = ({ row, number }) => (
   <div className={styles.equation}>
-    <MathView row={row} fontSize={28} mathStyle={MathStyle.Display} />
+    <MathView math={row} fontSize={28} mathStyle={MathStyle.Display} />
     <span className={styles.equationNumber}>({number})</span>
   </div>
 );
@@ -121,7 +121,7 @@ const Examples: React.FunctionComponent = () => (
       </h3>
       <div className={styles.copyTarget}>
         <MathView
-          row={quadraticFormula()}
+          math={quadraticFormula()}
           fontSize={30}
           mathStyle={MathStyle.Display}
         />
@@ -141,7 +141,7 @@ const Examples: React.FunctionComponent = () => (
       <h3 id="steps-title" className={styles.exampleTitle}>
         Solve{' '}
         <MathView
-          row={b.row(chars('2x+6=10'))}
+          math={b.row(chars('2x+6=10'))}
           fontSize={19}
           mathStyle={MathStyle.Text}
         />
@@ -152,7 +152,7 @@ const Examples: React.FunctionComponent = () => (
             <span className={styles.prose}>{step.text}</span>
             <div className={styles.stepMath}>
               <MathView
-                row={step.row}
+                math={step.row}
                 fontSize={26}
                 mathStyle={MathStyle.Display}
               />
@@ -187,7 +187,7 @@ const PennstanderSpecimen: React.FunctionComponent = () => {
       {fontData && (
         <FontDataContext.Provider value={fontData}>
           <MathView
-            row={parabolaArea()}
+            math={parabolaArea()}
             fontSize={24}
             mathStyle={MathStyle.Display}
           />
@@ -211,7 +211,7 @@ const MissingGlyphSpecimen: React.FunctionComponent = () => {
       }
     >
       <MathView
-        row={b.row(chars('x∈\u{1F642}'))}
+        math={b.row(chars('x∈\u{1F642}'))}
         fontSize={26}
         mathStyle={MathStyle.Display}
         onMissingGlyph={(char) =>
@@ -244,7 +244,7 @@ const Reference: React.FunctionComponent = () => (
         }
       >
         <MathView
-          row={baselSum()}
+          math={baselSum()}
           fontSize={26}
           mathStyle={MathStyle.Display}
         />
@@ -257,7 +257,7 @@ const Reference: React.FunctionComponent = () => (
           </>
         }
       >
-        <MathView row={baselSum()} fontSize={26} mathStyle={MathStyle.Text} />
+        <MathView math={baselSum()} fontSize={26} mathStyle={MathStyle.Text} />
       </Specimen>
     </div>
 
@@ -266,7 +266,7 @@ const Reference: React.FunctionComponent = () => (
       {[16, 24, 34].map((size) => (
         <Specimen key={size} caption={<code>fontSize=&#123;{size}&#125;</code>}>
           <MathView
-            row={parabolaArea()}
+            math={parabolaArea()}
             fontSize={size}
             mathStyle={MathStyle.Display}
           />
@@ -287,7 +287,7 @@ const Reference: React.FunctionComponent = () => (
         }
       >
         <MathView
-          row={eulersIdentity()}
+          math={eulersIdentity()}
           fontSize={26}
           mathStyle={MathStyle.Display}
         />
@@ -302,7 +302,7 @@ const Reference: React.FunctionComponent = () => (
         }
       >
         <MathView
-          row={quadraticFormula()}
+          math={quadraticFormula()}
           fontSize={22}
           mathStyle={MathStyle.Display}
           showHitboxes

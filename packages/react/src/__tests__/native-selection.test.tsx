@@ -51,13 +51,13 @@ const renderPage = (
       <p>
         Solve{' '}
         <MathView
-          row={quadratic}
+          math={quadratic}
           mathStyle={Typesetter.MathStyle.Text}
           {...first}
         />{' '}
         for x, then{' '}
         <MathView
-          row={parseTex('y-1')}
+          math={parseTex('y-1')}
           mathStyle={Typesetter.MathStyle.Text}
           {...second}
         />
@@ -320,7 +320,7 @@ describe('the highlight’s color', () => {
       <FontDataContext.Provider value={fontData}>
         <p>
           <MathView
-            row={quadratic}
+            math={quadratic}
             selection={Editor.SelectionUtils.selectAll(quadratic)}
             {...props}
           />
@@ -478,7 +478,7 @@ describe('copying', () => {
     const page = (row: Editor.types.CharRow): React.ReactElement => (
       <FontDataContext.Provider value={fontData}>
         <p>
-          Solve <MathView row={row} /> now.
+          Solve <MathView math={row} /> now.
         </p>
       </FontDataContext.Provider>
     );
@@ -494,7 +494,7 @@ describe('copying', () => {
     const { container, unmount } = render(
       <FontDataContext.Provider value={fontData}>
         <p>
-          Solve <MathView row={parseTex('x')} /> now.
+          Solve <MathView math={parseTex('x')} /> now.
         </p>
       </FontDataContext.Provider>,
     );
@@ -525,7 +525,7 @@ describe('before hydration', () => {
   test('the hidden MathML can’t be selected, so it isn’t copied as text', () => {
     const markup = ReactDOMServer.renderToStaticMarkup(
       <FontDataContext.Provider value={fontData}>
-        <MathView row={parseTex('x^2')} />
+        <MathView math={parseTex('x^2')} />
       </FontDataContext.Provider>,
     );
 

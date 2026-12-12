@@ -22,7 +22,7 @@ const PreviewMath: React.FunctionComponent<{
   readonly fontSize?: number;
 }> = ({ row, fontSize = 22 }) => (
   <MathView
-    row={row}
+    math={row}
     fontSize={fontSize}
     mathStyle={MathStyle.Display}
     aria-hidden

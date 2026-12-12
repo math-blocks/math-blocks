@@ -44,7 +44,7 @@ const setup = ({ readonly = false } = {}): {
     <FontDataContext.Provider value={fontData}>
       <MathEditor
         ref={ref}
-        row={row([char('a'), char('b'), char('c')])}
+        math={row([char('a'), char('b'), char('c')])}
         readonly={readonly}
       />
     </FontDataContext.Provider>,
@@ -285,7 +285,7 @@ describe('frameRef', () => {
         <div ref={frameRef} data-testid="frame" style={{ padding: 20 }}>
           <MathEditor
             ref={ref}
-            row={row([char('a'), char('b'), char('c')])}
+            math={row([char('a'), char('b'), char('c')])}
             readonly={false}
             frameRef={withFrameRef ? frameRef : undefined}
           />

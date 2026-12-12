@@ -89,7 +89,7 @@ const limit = (): types.CharRow =>
 
 const Text: React.FunctionComponent<{ readonly row: types.CharRow }> = ({
   row,
-}) => <MathView row={row} fontSize={17} mathStyle={MathStyle.Text} />;
+}) => <MathView math={row} fontSize={17} mathStyle={MathStyle.Text} />;
 
 const Gallery: React.FunctionComponent = () => {
   const [specimen, setSpecimen] = React.useState<Specimen>('formula');
@@ -129,14 +129,14 @@ const Gallery: React.FunctionComponent = () => {
                   <div className={styles.specimen}>
                     {specimen === 'formula' && (
                       <MathView
-                        row={quadraticFormula()}
+                        math={quadraticFormula()}
                         fontSize={26}
                         mathStyle={MathStyle.Display}
                       />
                     )}
                     {specimen === 'glyphs' && (
                       <MathView
-                        row={GLYPHS}
+                        math={GLYPHS}
                         fontSize={20}
                         mathStyle={MathStyle.Display}
                       />
@@ -175,7 +175,7 @@ const Gallery: React.FunctionComponent = () => {
                 <WithFont folder={font.folder}>
                   {() => (
                     <MathView
-                      row={eulersIdentity()}
+                      math={eulersIdentity()}
                       fontSize={18}
                       mathStyle={MathStyle.Text}
                     />
@@ -256,7 +256,7 @@ const Display = (props: {
   readonly fontSize?: number;
 }): React.ReactElement => (
   <MathView
-    row={props.row}
+    math={props.row}
     fontSize={props.fontSize ?? 30}
     mathStyle={MathStyle.Display}
   />
@@ -289,7 +289,7 @@ const VariableFont: React.FunctionComponent = () => {
             {WEIGHTS.map((weight) => (
               <Example key={weight.label} caption={weight.label}>
                 <MathView
-                  row={fraction}
+                  math={fraction}
                   fontSize={28}
                   mathStyle={MathStyle.Display}
                   fontVariations={weight.location}
@@ -311,7 +311,7 @@ const VariableFont: React.FunctionComponent = () => {
           />
           <div className={styles.centered}>
             <MathView
-              row={quadratic}
+              math={quadratic}
               fontSize={34}
               mathStyle={MathStyle.Display}
               fontVariations={{ wght: 400, MLNT: slant }}
@@ -337,7 +337,7 @@ const MissingGlyph: React.FunctionComponent = () => {
       }
     >
       <MathView
-        row={b.row(chars('x∈\u{1F642}'))}
+        math={b.row(chars('x∈\u{1F642}'))}
         fontSize={30}
         mathStyle={MathStyle.Display}
         onMissingGlyph={(char) =>
@@ -367,7 +367,7 @@ const Features: React.FunctionComponent = () => (
               <p className={styles.prose}>
                 The Basel sum{' '}
                 <MathView
-                  row={baselSum()}
+                  math={baselSum()}
                   fontSize={18}
                   mathStyle={MathStyle.Text}
                 />{' '}
@@ -448,7 +448,7 @@ const Features: React.FunctionComponent = () => (
                   {['a', 'b', 'g'].map((letter) => (
                     <span key={letter} className={styles.bounds}>
                       <MathView
-                        row={b.row(chars(letter))}
+                        math={b.row(chars(letter))}
                         fontSize={56}
                         renderMode={mode}
                       />
@@ -487,7 +487,7 @@ const Features: React.FunctionComponent = () => (
                       caption={stroke === 0 ? 'No stroke' : `${stroke} em`}
                     >
                       <MathView
-                        row={b.row([b.frac(chars('∂u'), chars('∂x'))])}
+                        math={b.row([b.frac(chars('∂u'), chars('∂x'))])}
                         fontSize={34}
                         mathStyle={MathStyle.Display}
                         glyphStrokeWidth={stroke}
@@ -511,7 +511,7 @@ const Features: React.FunctionComponent = () => (
               ].map(({ algorithm, label }) => (
                 <Example key={label} caption={label}>
                   <MathView
-                    row={b.row([b.root(chars('3'), chars('x'))])}
+                    math={b.row([b.root(chars('3'), chars('x'))])}
                     fontSize={34}
                     mathStyle={MathStyle.Display}
                     radicalDegreeAlgorithm={algorithm}

@@ -66,7 +66,7 @@ const renderPage = (): HTMLElement =>
   render(
     <FontDataContext.Provider value={fontData}>
       <p>
-        <span>Solve</span> <MathView row={math} /> <span>for x.</span>
+        <span>Solve</span> <MathView math={math} /> <span>for x.</span>
       </p>
     </FontDataContext.Provider>,
   ).container;

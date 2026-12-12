@@ -123,14 +123,14 @@ const EditorApiPage: React.FunctionComponent = () => {
         >
           <pre className={`${pageStyles.card} ${classes.snippet}`}>
             {`const editor = useRef<MathEditorHandle>(null);
-<MathEditor ref={editor} row={row} readonly />;
+<MathEditor ref={editor} math={row} readonly />;
 editor.current.insert('x');`}
           </pre>
 
           <section className={pageStyles.panel}>
             <MathEditor
               ref={editorRef}
-              row={row}
+              math={row}
               readonly
               fontSize={64}
               className={classes.editor}

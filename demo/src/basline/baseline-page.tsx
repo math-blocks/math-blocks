@@ -45,7 +45,7 @@ const BaselinePage: React.FunctionComponent = () => {
           Hello,{' '}
           <MathView
             fontSize={fontSize}
-            row={simpleRow}
+            math={simpleRow}
             radicalDegreeAlgorithm={RadicalDegreeAlgorithm.OpenType}
             showHitboxes={false}
             mathStyle={MathStyle.Display}
@@ -59,7 +59,7 @@ const BaselinePage: React.FunctionComponent = () => {
           minim veniam, quis nostrud exercitation{' '}
           <MathView
             fontSize={fontSize}
-            row={simpleRow}
+            math={simpleRow}
             radicalDegreeAlgorithm={RadicalDegreeAlgorithm.OpenType}
             showHitboxes={false}
             mathStyle={MathStyle.Display}
@@ -68,7 +68,7 @@ const BaselinePage: React.FunctionComponent = () => {
           ullamco laboris nisi ut aliquip ex{' '}
           <MathView
             fontSize={fontSize}
-            row={simpleRow}
+            math={simpleRow}
             radicalDegreeAlgorithm={RadicalDegreeAlgorithm.OpenType}
             showHitboxes={false}
             mathStyle={MathStyle.Display}
@@ -83,7 +83,7 @@ const BaselinePage: React.FunctionComponent = () => {
           With the page’s own selection color: Hello,{' '}
           <MathView
             fontSize={fontSize}
-            row={simpleRow}
+            math={simpleRow}
             radicalDegreeAlgorithm={RadicalDegreeAlgorithm.OpenType}
             showHitboxes={false}
             mathStyle={MathStyle.Display}
