@@ -42,6 +42,68 @@ CI's "React Native demo" workflow runs on changes to the packages or the app.
 It typechecks the app, exports it for every platform (iOS and Android as
 Hermes bytecode) and runs these tests.
 
+## Checking it on a phone
+
+The e2e tests run on the web build only, so check these by hand in Expo Go,
+on an iPhone and on an Android phone, before a release of
+`@math-blocks/react-native` and after changes to touch handling, the keypad
+or drawing. File a bug for anything that fails, saying which phone and OS.
+
+**Fonts and drawing**
+
+- [ ] The app opens and every font in the font picker loads and draws on each
+      page.
+- [ ] The Renderer page draws the TeX typed into it, and its size,
+      placeholder, hitbox and selection controls change the drawing.
+
+**Typing**
+
+- [ ] Tapping an editor brings up the math keypad, with the editor scrolled
+      above it, and the system keyboard stays down.
+- [ ] Each keypad tab types what its keys show, including fractions, roots,
+      matrices and the trig tab.
+- [ ] Backspace, undo, redo and the arrow keys, including in and out of a
+      fraction, work from the keypad.
+- [ ] With the system keyboard switch on (Editor page), typing works with the
+      soft keyboard, including `/`, `^` and `_`, and autocomplete or
+      dictation types text.
+- [ ] With a hardware keyboard (Bluetooth, or the simulator's), typing works.
+- [ ] Rotating to landscape and back lays the keypad out again and keeps the
+      editor above it.
+- [ ] The keypad theme picker switches it between light and dark.
+
+**Touch**
+
+- [ ] A tap puts the cursor where it was tapped, also to the right of the
+      math, which goes to the end.
+- [ ] A double tap selects all of the math.
+- [ ] A long press then a drag selects, and a plain swipe scrolls long math
+      without moving the cursor.
+- [ ] Dragging the cursor moves it, with the loupe above the finger.
+- [ ] After a selection, both handles show at its ends, drag, stay with the
+      math while the page or the math scrolls, and show the loupe.
+- [ ] Holding a drag near the editor's left or right edge scrolls long math
+      (the "Every kind of node" input).
+- [ ] Scrolling the page while an editor has the focus keeps the keypad up
+      and the handles in place.
+
+**MathInput**
+
+- [ ] Each font size, variant and state (disabled, read-only, invalid) looks
+      right, in the light and the dark system appearance.
+- [ ] Pressing the box outside the math focuses it, with the cursor at the
+      nearer end.
+- [ ] The input in a sentence checks the answer when Enter is pressed.
+- [ ] With a larger system text size (Dynamic Type on iOS, font size on
+      Android), the math and the inputs grow, and shrink again when it's set
+      back.
+
+**Performance**
+
+- [ ] Dragging the cursor or a handle on the "Every kind of node" input stays
+      smooth. Expo Go's performance monitor (shake, then "Toggle performance
+      monitor") shows the JS frame rate.
+
 ## What's here
 
 The app has a page for each component. A font picker at the top switches the
@@ -54,7 +116,7 @@ scrolls the editor above it.
   the renderer's size, empty-row placeholders, hitboxes and selection.
 - **MathEditor** (`src/pages/editor-page.tsx`): an editor with its TeX below
   it, and a switch to use the system keyboard in place of the keypad.
-- **MathInput** (`src/pages/input-page.tsx`): each size, variant and state, and
+- **MathInput** (`src/pages/input-page.tsx`): a few font sizes, each variant and state, and
   an input in a sentence that checks the answer when you press Enter.
 
 On the web, the page is in the URL's hash: `#renderer`, `#editor` or `#input`.
