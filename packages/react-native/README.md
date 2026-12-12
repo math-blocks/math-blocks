@@ -13,8 +13,9 @@ It exports:
 - `MathProvider`, which goes around the app and shows a math keypad in place
   of the system keyboard, and `MathScrollView`, which keeps the focused
   editor above the keypad;
-- `drawScene`, `drawSceneOnCanvas`, `drawSceneToPicture` and
-  `useScenePicture`, for drawing typeset math in a Skia drawing of your own;
+- `useMathScene` and `typesetMath`, which typeset math as `MathView` does,
+  and `drawScene`, `drawSceneOnCanvas`, `drawSceneToPicture` and
+  `useScenePicture`, for drawing it in a Skia drawing of your own;
 - `loadMathFont`, from `@math-blocks/react-native/expo`.
 
 It shares the typesetter, the editing model and the fonts with
@@ -386,7 +387,41 @@ popover libraries in a mode that doesn't use `Modal`. Render them inside
 `MathProvider`, though: an overlay whose portal host is outside the provider
 can draw over the keypad.
 
-## drawScene
+## Drawing math yourself
+
+To draw math as part of a Skia drawing of your own, such as labels in a
+diagram, typeset it with `useMathScene(math, options)`, then draw the scene
+with `drawScene` or `drawSceneOnCanvas`. The hook takes the props of
+`MathView` that change how the math is laid out: `fontSize` (scaled by the
+system text size, with `allowFontScaling` and `maxFontSizeMultiplier`),
+`mathStyle`, `renderMode`, `radicalDegreeAlgorithm`, `glyphStrokeWidth`,
+`fontVariations`, `emptyRowPlaceholders`, `selection`, `selectionColor` and
+`onMissingGlyph`. `MathView` uses it too, so the math matches a `MathView`
+with the same props. It reads the font from `FontDataContext`, and typesets
+again only when the math or one of the options' values changes.
+
+```tsx
+import { Canvas, Group } from '@shopify/react-native-skia';
+import { drawScene, useMathScene } from '@math-blocks/react-native';
+import { parse } from '@math-blocks/tex';
+
+const Label = ({ x, y }: { x: number; y: number }) => {
+  const { scene, width } = useMathScene(parse('\\frac{1}{2}'), {
+    fontSize: 20,
+  });
+  return (
+    <Group transform={[{ translateX: x - width / 2 }, { translateY: y }]}>
+      {drawScene(scene, { color: 'navy' })}
+    </Group>
+  );
+};
+```
+
+`typesetMath(math, options)` does the same without React: it takes the font
+as `fontData` and the final `fontSize`, after any scaling, and returns the
+characters the font can't draw as `missingGlyphs` rather than reporting them.
+
+### drawScene
 
 `drawScene(scene, options)` returns the Skia element that draws a typeset
 scene, without a `Canvas`, for drawing math as part of something else, or
@@ -399,7 +434,7 @@ than as an element for each glyph, which is several times quicker to draw.
 The picture is recorded again only when the scene or one of the options
 changes, and disposed of once it's replaced or the element unmounts.
 
-### Drawing several scenes in one picture
+#### Drawing several scenes in one picture
 
 A drawing with several pieces of math in it, such as a diagram with math
 labels over a background, is quickest recorded as one picture, rather than

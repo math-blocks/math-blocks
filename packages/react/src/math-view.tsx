@@ -2,8 +2,11 @@ import * as React from 'react';
 
 import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
-import { operators } from '@math-blocks/tex';
-import { useFontData, useMissingGlyphs } from '@math-blocks/react-common';
+import {
+  typesetMath,
+  useFontData,
+  useReportMissingGlyphs,
+} from '@math-blocks/react-common';
 
 import { useFontSettings } from './font-settings';
 import type { CssFontSettings } from './font-settings';
@@ -71,7 +74,6 @@ type Props = {
 // TODO: add an onBlur prop
 export const MathView = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
   const fontData = useFontData('MathView');
-  const recordMissingGlyph = useMissingGlyphs(props.onMissingGlyph);
   const {
     style,
     fontSize = 64,
@@ -143,28 +145,20 @@ export const MathView = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
   );
   const highlightColor = props.selectionColor ?? pageColor;
 
-  const context: Typesetter.Context = {
-    fontData: fontData,
+  const { scene, missingGlyphs } = typesetMath(props.math, {
+    fontData,
     fontVariations: fontSettings.fontVariations,
-    baseFontSize: fontSize,
-    mathStyle: mathStyle,
-    cramped: false,
-    renderMode: renderMode,
+    fontSize,
+    mathStyle,
+    renderMode,
     radicalDegreeAlgorithm: props.radicalDegreeAlgorithm,
     glyphStrokeWidth: props.glyphStrokeWidth,
-    selection: selection,
+    selection,
     emptyRowPlaceholders: emptyRowPlaceholders !== 'none',
-    operators: operators,
-    recordMissingGlyph,
-  };
-
-  const options: Typesetter.Options = {
     showCursor: props.showCursor,
-    showActivePlaceholder: false,
     selectionColor: highlightColor,
-  };
-
-  const scene = Typesetter.typeset(props.math, context, options);
+  });
+  useReportMissingGlyphs(missingGlyphs, props.onMissingGlyph);
 
   const { depth } = scene.content.bounds;
 

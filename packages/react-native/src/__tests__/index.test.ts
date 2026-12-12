@@ -16,6 +16,8 @@ test('exports', { timeout: 20_000 }, async () => {
     'drawScene',
     'drawSceneOnCanvas',
     'drawSceneToPicture',
+    'typesetMath',
+    'useMathScene',
     'useScenePicture',
   ]);
 });

@@ -28,7 +28,8 @@
     "dependencies": {
         "@math-blocks/editor": "workspace:^",
         "@math-blocks/opentype": "workspace:^",
-        "@math-blocks/tex": "workspace:^"
+        "@math-blocks/tex": "workspace:^",
+        "@math-blocks/typesetter": "workspace:^"
     },
     "peerDependencies": {
         "react": "^18.0.0 || ^19.0.0"
