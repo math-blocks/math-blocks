@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { Canvas, Picture } from '@shopify/react-native-skia';
 import {
   Animated,
   Platform,
@@ -47,6 +46,7 @@ import type { FontScalingProps } from './font-scale';
 import { Loupe, makeFingerStore } from './loupe';
 import { MathProviderContext, ScrollerContext } from './math-provider-context';
 import type { MathProviderContextValue } from './math-provider-context';
+import { PictureCanvas } from './picture-canvas';
 import {
   DEFAULT_SELECTION_HANDLE_COLOR,
   SelectionHandles,
@@ -733,11 +733,11 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
                 style={[size, { minWidth: scrollViewWidth ?? 0 }]}
                 testID={props.testID ? `${props.testID}-math` : undefined}
               >
-                {/* Skia's web Canvas puts its style straight on a <div>, so it must
-              be one plain object. */}
-                <Canvas style={size}>
-                  <Picture picture={picture} />
-                </Canvas>
+                <PictureCanvas
+                  picture={picture}
+                  width={size.width}
+                  height={size.height}
+                />
               </View>
             </GestureDetector>
           </AnimatedScrollView>

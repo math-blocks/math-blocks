@@ -24,6 +24,7 @@ export default {
     // driven with fireGestureHandler.
     'react-native-gesture-handler/jestSetup.js',
     '<rootDir>/src/__tests__/jest-font-scale.ts',
+    '<rootDir>/src/__tests__/jest-draws-on-cpu.ts',
   ],
   // Babel, with React Native's preset, rather than a faster transpiler such
   // as SWC or esbuild: React Native ships its source as Flow, which only

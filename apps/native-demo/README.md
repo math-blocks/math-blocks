@@ -35,7 +35,8 @@ Playwright tests on it (`e2e/native-demo/`): CanvasKit and the fonts load,
 math draws, a `MathInput` takes a click and typed keys, the keypad comes up
 on a phone-sized screen with the focused input scrolled above it, types into
 it and redraws its labels in a new theme, and every font in the font picker
-loads and draws. The components themselves are tested in
+loads and draws, and a page with more math than browsers have WebGL contexts
+for draws all of it. The components themselves are tested in
 `packages/react-native`.
 
 CI's "React Native demo" workflow runs on changes to the packages or the app.

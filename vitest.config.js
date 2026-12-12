@@ -81,6 +81,7 @@ export default defineConfig({
         test: {
           name: 'react-native',
           include: [REACT_NATIVE_TESTS],
+          setupFiles: ['./packages/react-native/src/__tests__/vitest-setup.ts'],
           exclude: [REACT_NATIVE_JEST_TESTS],
         },
       },

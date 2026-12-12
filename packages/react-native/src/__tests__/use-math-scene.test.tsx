@@ -15,14 +15,14 @@ import { FontProvider } from './font-provider';
 import { loadStix, loadStixBaseOnly } from './fonts';
 
 vi.mock('@shopify/react-native-skia', () => import('./skia-mock'));
-// drawScene, wrapped so that the tests see the scene MathView draws.
+// useScenePicture, wrapped so that the tests see the scene MathView draws.
 vi.mock('../draw-scene', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../draw-scene')>();
-  return { ...actual, drawScene: vi.fn(actual.drawScene) };
+  return { ...actual, useScenePicture: vi.fn(actual.useScenePicture) };
 });
 
 const { MathView } = await import('../math-view');
-const { drawScene } = await import('../draw-scene');
+const { useScenePicture } = await import('../draw-scene');
 const { useMathScene } = await import('../use-math-scene');
 
 let stix: FontData;
@@ -68,10 +68,10 @@ describe('useMathScene', () => {
     ],
   ])('makes the scene MathView draws, with %s', (_, tex, options) => {
     const math = Tex.parse(tex);
-    vi.mocked(drawScene).mockClear();
+    vi.mocked(useScenePicture).mockClear();
     render(<MathView math={math} {...options} />, { wrapper: withFont(stix) });
-    // The scene MathView passed to drawScene, the last time it rendered.
-    const [drawn] = vi.mocked(drawScene).mock.lastCall ?? [];
+    // The scene MathView drew, the last time it rendered.
+    const [drawn] = vi.mocked(useScenePicture).mock.lastCall ?? [];
     expect(drawn).toBeDefined();
 
     const { result } = renderHook(() => useMathScene(math, options), {
@@ -84,11 +84,11 @@ describe('useMathScene', () => {
 
   test('makes a different scene from MathView when an option differs', () => {
     const math = Tex.parse('x^2');
-    vi.mocked(drawScene).mockClear();
+    vi.mocked(useScenePicture).mockClear();
     render(<MathView math={math} fontSize={30} />, {
       wrapper: withFont(stix),
     });
-    const [drawn] = vi.mocked(drawScene).mock.lastCall ?? [];
+    const [drawn] = vi.mocked(useScenePicture).mock.lastCall ?? [];
     const { result } = renderHook(() => useMathScene(math, { fontSize: 31 }), {
       wrapper: withFont(stix),
     });
