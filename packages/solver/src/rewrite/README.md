@@ -342,24 +342,6 @@ runs, following the Ideas framework's services:
   which side of a relation is which. `ready(node)` says whether a student
   has finished: a polynomial written as its canonical form would be, or a
   relation with the variable alone on one side.
-- `mistakeRules` in `mistakes.ts` model common algebra mistakes, such as
-  `(a + b)^2 -> a^2 + b^2`, for explaining a student's wrong step. A
-  `MistakeRule` isn't a `Rule`, and its steps aren't `DraftStep`s, so no
-  strategy can use one.
-- `diagnose(before, after, strategy)` describes a student's step. Whether
-  it's accepted depends only on `checkValidity` (`areEquivalent` or
-  `haveSameSolutions`). A valid step is 'expected' if it matches a step from
-  `nextSteps`, or the whole expression after one of that step's substeps
-  (a micro-step); a 'detour' if a simplify rule anywhere, or the same
-  operation on both sides, explains it; and 'unrecognized' otherwise. A
-  wrong step is a 'mistake' if a mistake rule anywhere explains it, and
-  'invalid' otherwise.
-- `explainStep(before, after)` searches short sequences of rules (3 by
-  default), breadth first, for every one that reaches a student's step
-  that combines several. `diagnose` uses it for a valid step no single rule
-  explains ('combined'), and, with mistake rules too, for a wrong one. `diagnoseSteps` follows the strategy across a
-  student's steps, and starts it again from the student's expression after
-  any step that isn't one of the strategy's own.
 
 The preferred step is chosen by strategy order first: a step offered earlier
 wins. Steps the strategy ranks equally share a `tieGroup` on their branch.
