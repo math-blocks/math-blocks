@@ -238,12 +238,43 @@ const LoupeCanvas = ({
   );
 };
 
+/**
+ * Where the finger is, in the view the math is drawn in, while it moves the
+ * cursor or a selection's end, or null when no finger is. It's kept outside
+ * React's state, so that a move of the finger renders only the loupe, rather
+ * than the editor around it.
+ */
+export type FingerStore = {
+  readonly get: () => number | null;
+  readonly set: (x: number | null) => void;
+  readonly subscribe: (listener: () => void) => () => void;
+};
+
+export const makeFingerStore = (): FingerStore => {
+  let x: number | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => x,
+    set: (next) => {
+      if (next !== x) {
+        x = next;
+        for (const listener of listeners) {
+          listener();
+        }
+      }
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+};
+
 type Props = {
-  /**
-   * Where the finger is, in the view the math is drawn in, while it moves
-   * the cursor or a selection's end, or null to hide the loupe.
-   */
-  readonly fingerX: number | null;
+  /** Where the finger is. The loupe shows while it's set. */
+  readonly finger: FingerStore;
+  /** Whether the loupe can show: false while the editor isn't focused. */
+  readonly enabled: boolean;
   readonly scene: Typesetter.SceneGraph.Scene;
   /** The view the math is drawn in. */
   readonly view: React.RefObject<ViewRef | null>;
@@ -258,17 +289,23 @@ type Props = {
 /**
  * Shows the math around the cursor, or the selection's moving end,
  * magnified above the editor, in the overlay of the `MathProvider` around
- * it, while `fingerX` is set. Without a `MathProvider`, it draws nothing.
+ * it, while the finger is set. Without a `MathProvider`, it draws nothing.
  */
 export const Loupe = (props: Props): React.ReactElement | null => {
-  const shown = props.fingerX !== null;
+  const x = React.useSyncExternalStore(
+    props.finger.subscribe,
+    props.finger.get,
+    props.finger.get,
+  );
+  const fingerX = props.enabled ? x : null;
+  const shown = fingerX !== null;
   const boxes = useOverlayBoxes(shown, props.view, props.clip);
   const insets = React.useContext(MathProviderContext)?.overlay.insets;
   // Which side of the finger the card is on, when it's beside it, kept for
   // the whole drag. It's stored after each committed render, so that a
   // render React throws away or repeats doesn't change it.
   const side = React.useRef<LoupeSide | null>(null);
-  const { scene, fingerX } = props;
+  const { scene } = props;
   const caret = scene.cursor;
   let layout: LoupeLayout | null = null;
   if (fingerX !== null && boxes && insets && caret) {
