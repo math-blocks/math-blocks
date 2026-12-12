@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
 import type { LayoutRectangle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import type { PanGesture } from 'react-native-gesture-handler';
@@ -8,6 +8,7 @@ import * as Editor from '@math-blocks/editor';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import type { Drag } from './edge-auto-scroll';
+import { MathProviderContext } from './math-provider-context';
 import type { ViewRef } from './math-provider-context';
 import { useOverlayBoxes } from './overlay-boxes';
 import { OverlayPortal } from './overlay-portal';
@@ -70,7 +71,9 @@ type Props = {
   /** Whether the handles show, unless one is being dragged. */
   readonly shown: boolean;
   readonly color: string;
-  /** The view the math is drawn in. */
+  /**
+   * The view the math is drawn in, at the start of the ScrollView's content.
+   */
   readonly view: React.RefObject<ViewRef | null>;
   /** The editor's view. A handle past either of its sides is hidden. */
   readonly clip: React.RefObject<ViewRef | null>;
@@ -89,6 +92,13 @@ type Props = {
   readonly onDrag: (drag: Drag | null) => void;
   /** The math's ScrollView's offset, which can change under the handle. */
   readonly getScrollX: () => number;
+  /**
+   * The same offset, which follows the ScrollView on the UI thread, to move
+   * the handles with the math.
+   */
+  readonly scrollX: Animated.Value;
+  /** The ScrollView's width, once it's known. */
+  readonly viewportWidth: number | null;
 };
 
 // Drags one end of the selection, keeping the other where it is.
@@ -211,40 +221,94 @@ const useHandleDrag = (
   });
 };
 
-type HandleProps = {
-  readonly side: Side;
-  // The end's caret-wide box, in the overlay.
-  readonly edge: LayoutRectangle;
-  readonly color: string;
-  readonly gesture: PanGesture;
-  readonly hidden: boolean;
-};
-
-const Handle = ({
-  side,
-  edge,
-  color,
-  gesture,
-  hidden,
-}: HandleProps): React.ReactElement => {
+// Where a handle is drawn for an end whose caret-wide box is `edge`: the bar
+// along the end, on iOS and the web, and the knob, which the touch target is
+// centred on.
+const getHandleShape = (
+  side: Side,
+  edge: LayoutRectangle,
+): {
+  readonly x: number;
+  readonly knob: Point;
+  readonly targetSize: number;
+} => {
   const android = isAndroid();
-  const targetSize = android ? ANDROID_TARGET_SIZE : IOS_TARGET_SIZE;
   const x = edge.x + edge.width / 2;
   const top = edge.y;
   const bottom = edge.y + edge.height;
-  // The middle of the knob, which the touch target is centred on.
-  const knob: Point = android
-    ? {
-        x: side === 'start' ? x - DROP_SIZE / 2 : x + DROP_SIZE / 2,
-        y: bottom + DROP_SIZE / 2,
-      }
-    : {
-        x,
-        y:
-          side === 'start'
-            ? top - DOT_SIZE / 2 + DOT_OVERLAP
-            : bottom + DOT_SIZE / 2 - DOT_OVERLAP,
-      };
+  return {
+    x,
+    knob: android
+      ? {
+          x: side === 'start' ? x - DROP_SIZE / 2 : x + DROP_SIZE / 2,
+          y: bottom + DROP_SIZE / 2,
+        }
+      : {
+          x,
+          y:
+            side === 'start'
+              ? top - DOT_SIZE / 2 + DOT_OVERLAP
+              : bottom + DOT_SIZE / 2 - DOT_OVERLAP,
+        },
+    targetSize: android ? ANDROID_TARGET_SIZE : IOS_TARGET_SIZE,
+  };
+};
+
+type MarkProps = {
+  readonly side: Side;
+  // The end's caret-wide box, in the math's view.
+  readonly edge: LayoutRectangle;
+  readonly color: string;
+  /** The math's scroll offset, which hides the mark once its end is out. */
+  readonly scrollX: Animated.Value;
+  /** The ScrollView's width, or null until it's known. */
+  readonly viewportWidth: number | null;
+  /** Whether this handle is being dragged, which keeps it shown. */
+  readonly dragging: boolean;
+};
+
+// A mark whose end is scrolled out of the editor is hidden, but kept while
+// it's dragged. It fades on the UI thread, as the math scrolls: it shows
+// while `scrollX` keeps its end in the editor. The interpolation is made
+// again only when the end or the width changes, not on every render, since
+// with the native driver each new one is set up on the native side.
+const useMarkOpacity = (
+  centerX: number,
+  scrollX: Animated.Value,
+  viewportWidth: number | null,
+  dragging: boolean,
+): Animated.AnimatedInterpolation<number> | number =>
+  React.useMemo(() => {
+    if (dragging || viewportWidth === null) {
+      return 1;
+    }
+    const from = centerX - viewportWidth - 1;
+    const to = Math.max(centerX + 1, from);
+    return scrollX.interpolate({
+      inputRange: [from - 0.01, from, to, to + 0.01],
+      outputRange: [0, 1, 1, 0],
+      extrapolate: 'clamp',
+    });
+  }, [centerX, scrollX, viewportWidth, dragging]);
+
+// What a handle looks like. It's drawn with the math, so that it moves with
+// it, in the same frame, when the math or the page around it scrolls.
+const HandleMark = ({
+  side,
+  edge,
+  color,
+  scrollX,
+  viewportWidth,
+  dragging,
+}: MarkProps): React.ReactElement => {
+  const android = isAndroid();
+  const { x, knob } = getHandleShape(side, edge);
+  const opacity = useMarkOpacity(
+    edge.x + edge.width / 2,
+    scrollX,
+    viewportWidth,
+    dragging,
+  );
   const knobStyle = android
     ? {
         width: DROP_SIZE,
@@ -254,58 +318,88 @@ const Handle = ({
         ...(side === 'start'
           ? { borderTopRightRadius: 0 }
           : { borderTopLeftRadius: 0 }),
-        backgroundColor: color,
       }
-    : {
-        width: DOT_SIZE,
-        height: DOT_SIZE,
-        borderRadius: DOT_SIZE / 2,
-        backgroundColor: color,
-      };
+    : { width: DOT_SIZE, height: DOT_SIZE, borderRadius: DOT_SIZE / 2 };
+  const knobSize = android ? DROP_SIZE : DOT_SIZE;
   return (
-    <View
-      pointerEvents="box-none"
-      style={[StyleSheet.absoluteFill, hidden && styles.hidden]}
+    <Animated.View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { opacity }]}
+      testID={`${HANDLE_TEST_IDS[side]}-mark`}
     >
       {!android && (
         <View
-          pointerEvents="none"
           style={{
             position: 'absolute',
             left: x - BAR_WIDTH / 2,
-            top,
+            top: edge.y,
             width: BAR_WIDTH,
             height: edge.height,
             backgroundColor: color,
           }}
         />
       )}
-      <GestureDetector gesture={gesture}>
-        <View
-          // A hidden handle can't be grabbed.
-          pointerEvents={hidden ? 'none' : 'auto'}
-          style={[
-            styles.target,
-            {
-              left: knob.x - targetSize / 2,
-              top: knob.y - targetSize / 2,
-              width: targetSize,
-              height: targetSize,
-            },
-          ]}
-          testID={HANDLE_TEST_IDS[side]}
-        >
-          <View style={knobStyle} testID={`${HANDLE_TEST_IDS[side]}-knob`} />
-        </View>
-      </GestureDetector>
-    </View>
+      <View
+        style={[
+          knobStyle,
+          {
+            position: 'absolute',
+            left: knob.x - knobSize / 2,
+            top: knob.y - knobSize / 2,
+            backgroundColor: color,
+          },
+        ]}
+        testID={`${HANDLE_TEST_IDS[side]}-knob`}
+      />
+    </Animated.View>
+  );
+};
+
+type TargetProps = {
+  readonly side: Side;
+  // The end's caret-wide box, in the overlay.
+  readonly edge: LayoutRectangle;
+  readonly gesture: PanGesture;
+  readonly hidden: boolean;
+};
+
+// Where a handle is grabbed: an invisible touch target in the overlay, above
+// the rest of the app, so that nothing around the editor takes its touches.
+// It's moved after a scroll, which takes a frame or two, but that doesn't
+// matter: nobody drags a handle while the page scrolls.
+const HandleTarget = ({
+  side,
+  edge,
+  gesture,
+  hidden,
+}: TargetProps): React.ReactElement => {
+  const { knob, targetSize } = getHandleShape(side, edge);
+  return (
+    <GestureDetector gesture={gesture}>
+      <View
+        // A hidden handle can't be grabbed.
+        pointerEvents={hidden ? 'none' : 'auto'}
+        style={[
+          styles.target,
+          {
+            left: knob.x - targetSize / 2,
+            top: knob.y - targetSize / 2,
+            width: targetSize,
+            height: targetSize,
+          },
+        ]}
+        testID={HANDLE_TEST_IDS[side]}
+      />
+    </GestureDetector>
   );
 };
 
 /**
- * Draws a handle at each end of a selection, in the overlay of the
- * `MathProvider` around the editor, and lets the user drag either end. Without
- * a `MathProvider`, it draws nothing.
+ * Draws a handle at each end of a selection, and lets the user drag either
+ * end. It goes over the math's ScrollView, and draws the handles there, moved
+ * by `scrollX` as the math scrolls; their touch targets go in the overlay of
+ * the `MathProvider` around the editor. Without a `MathProvider`, it draws
+ * nothing.
  */
 export const SelectionHandles = (props: Props): React.ReactElement | null => {
   const latest = React.useRef(props);
@@ -318,59 +412,99 @@ export const SelectionHandles = (props: Props): React.ReactElement | null => {
   // under it, so that its gesture goes on.
   const shown = props.shown || dragging !== null;
   const boxes = useOverlayBoxes(shown, props.view, props.clip);
-  if (!shown || !boxes) {
+  // The marks' layer moves against the math's scroll offset, so that they
+  // stay over their ends.
+  const { scrollX } = props;
+  const layerX = React.useMemo(() => Animated.multiply(scrollX, -1), [scrollX]);
+  const hasOverlay = React.useContext(MathProviderContext) !== null;
+  if (!shown || !hasOverlay) {
     return null;
   }
 
-  const { scene } = props;
+  const { scene, viewportWidth } = props;
   const start = scene.selectionStart ?? (dragging ? scene.cursor : null);
   const end = scene.selectionEnd ?? (dragging ? scene.cursor : null);
   if (!start || !end) {
     return null;
   }
   const offset = Typesetter.SceneGraph.getSceneOffset(scene);
-  const toOverlay = (
-    box: Typesetter.SceneGraph.CursorBox,
-  ): LayoutRectangle => ({
-    x: boxes.view.x + offset.x + box.x,
-    y: boxes.view.y + offset.y + box.y,
+  const inMath = (box: Typesetter.SceneGraph.CursorBox): LayoutRectangle => ({
+    x: offset.x + box.x,
+    y: offset.y + box.y,
     width: box.width,
     height: box.height,
   });
-  // A handle whose end is scrolled out of the editor is hidden, but kept
-  // while it's dragged.
+  const startEdge = inMath(start);
+  const endEdge = inMath(end);
+
+  // The touch targets, in the overlay, are hidden the same way, from where
+  // the editor was last measured.
+  const toOverlay = (edge: LayoutRectangle): LayoutRectangle | null =>
+    boxes && {
+      ...edge,
+      x: boxes.view.x + edge.x,
+      y: boxes.view.y + edge.y,
+    };
   const outside = (edge: LayoutRectangle): boolean => {
     const x = edge.x + edge.width / 2;
-    return x < boxes.clip.x - 1 || x > boxes.clip.x + boxes.clip.width + 1;
+    return (
+      boxes === null ||
+      x < boxes.clip.x - 1 ||
+      x > boxes.clip.x + boxes.clip.width + 1
+    );
   };
-  const startEdge = toOverlay(start);
-  const endEdge = toOverlay(end);
+  const startTarget = toOverlay(startEdge);
+  const endTarget = toOverlay(endEdge);
 
   return (
-    <OverlayPortal>
-      <Handle
-        side="start"
-        edge={startEdge}
-        color={props.color}
-        gesture={startGesture}
-        hidden={dragging !== 'start' && outside(startEdge)}
-      />
-      <Handle
-        side="end"
-        edge={endEdge}
-        color={props.color}
-        gesture={endGesture}
-        hidden={dragging !== 'end' && outside(endEdge)}
-      />
-    </OverlayPortal>
+    <>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          { transform: [{ translateX: layerX }] },
+        ]}
+        testID="selection-handles"
+      >
+        <HandleMark
+          side="start"
+          edge={startEdge}
+          color={props.color}
+          scrollX={scrollX}
+          viewportWidth={viewportWidth}
+          dragging={dragging === 'start'}
+        />
+        <HandleMark
+          side="end"
+          edge={endEdge}
+          color={props.color}
+          scrollX={scrollX}
+          viewportWidth={viewportWidth}
+          dragging={dragging === 'end'}
+        />
+      </Animated.View>
+      {startTarget && endTarget && (
+        <OverlayPortal>
+          <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+            <HandleTarget
+              side="start"
+              edge={startTarget}
+              gesture={startGesture}
+              hidden={dragging !== 'start' && outside(startTarget)}
+            />
+            <HandleTarget
+              side="end"
+              edge={endTarget}
+              gesture={endGesture}
+              hidden={dragging !== 'end' && outside(endTarget)}
+            />
+          </View>
+        </OverlayPortal>
+      )}
+    </>
   );
 };
 
 const styles = StyleSheet.create({
-  target: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hidden: { opacity: 0 },
+  target: { position: 'absolute' },
 });

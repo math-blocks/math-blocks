@@ -1,6 +1,13 @@
 import * as React from 'react';
 import { Canvas } from '@shopify/react-native-skia';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import {
   GestureDetector,
   GestureHandlerRootView,
@@ -513,6 +520,24 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>): void => {
       scrollX.current = e.nativeEvent.contentOffset.x;
     };
+    // The offset again, set on the UI thread as the math scrolls, for the
+    // selection handles to move with it in the same frame. The web has no UI
+    // thread, and follows the scroll events.
+    const [animatedScrollX] = React.useState(() => new Animated.Value(0));
+    const latestHandleScroll = React.useRef(handleScroll);
+    latestHandleScroll.current = handleScroll;
+    const onScroll = React.useMemo(
+      () =>
+        Animated.event(
+          [{ nativeEvent: { contentOffset: { x: animatedScrollX } } }],
+          {
+            useNativeDriver: Platform.OS !== 'web',
+            listener: (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+              latestHandleScroll.current(e),
+          },
+        ),
+      [animatedScrollX],
+    );
     const handleLayout = (e: LayoutChangeEvent): void => {
       setScrollViewWidth(e.nativeEvent.layout.width);
     };
@@ -686,10 +711,10 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           GestureHandlerRootView. The editor has its own, so that apps don't
           need one; one inside another does nothing more. */}
         <GestureHandlerRootView style={styles.gestureRoot}>
-          <ScrollView
+          <AnimatedScrollView
             ref={scrollRef}
             horizontal
-            onScroll={handleScroll}
+            onScroll={onScroll}
             scrollEventThrottle={16}
             onLayout={handleLayout}
             // A drag that's selecting, or moving the cursor, doesn't scroll.
@@ -715,26 +740,31 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
                 <Canvas style={size}>{drawing}</Canvas>
               </View>
             </GestureDetector>
-          </ScrollView>
+          </AnimatedScrollView>
+          {/* The handles are drawn over the ScrollView, rather than in the
+            overlay, so that they move with the math, and with any ScrollView
+            around the editor, in the same frame. */}
+          <SelectionHandles
+            shown={
+              active &&
+              !selecting &&
+              touchSelection !== null &&
+              touchSelection === state.selection
+            }
+            color={props.selectionHandleColor ?? DEFAULT_SELECTION_HANDLE_COLOR}
+            view={canvasViewRef}
+            clip={rootRef}
+            scene={scene}
+            getScene={() => latestScene.current}
+            getState={handle.getState}
+            apply={handle.apply}
+            onChange={setTouchSelection}
+            onDrag={handleDrag}
+            getScrollX={getScrollX}
+            scrollX={animatedScrollX}
+            viewportWidth={scrollViewWidth}
+          />
         </GestureHandlerRootView>
-        <SelectionHandles
-          shown={
-            active &&
-            !selecting &&
-            touchSelection !== null &&
-            touchSelection === state.selection
-          }
-          color={props.selectionHandleColor ?? DEFAULT_SELECTION_HANDLE_COLOR}
-          view={canvasViewRef}
-          clip={rootRef}
-          scene={scene}
-          getScene={() => latestScene.current}
-          getState={handle.getState}
-          apply={handle.apply}
-          onChange={setTouchSelection}
-          onDrag={handleDrag}
-          getScrollX={getScrollX}
-        />
         <Loupe
           finger={finger}
           enabled={active}
@@ -750,6 +780,10 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
 );
 
 MathEditor.displayName = 'MathEditor';
+
+// gesture-handler's ScrollView, which can set an Animated.Value on the UI
+// thread as it scrolls.
+const AnimatedScrollView = Animated.createAnimatedComponent(ScrollView);
 
 const baseReducer = Editor.getReducer(TeX.macros);
 
