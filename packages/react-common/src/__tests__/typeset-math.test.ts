@@ -101,13 +101,15 @@ describe('typesetMath', () => {
     );
   });
 
-  test('returns the size of the drawing', () => {
-    const { scene, width, height } = typesetMath(Tex.parse('x^2'), {
-      fontData: stix,
-    });
+  test('returns the size and baseline of the drawing', () => {
+    const { scene, width, height, baseline } = typesetMath(
+      Tex.parse('\\frac{1}{y}'),
+      { fontData: stix },
+    );
     expect({ width, height }).toEqual(
       Typesetter.SceneGraph.getSceneSize(scene),
     );
+    expect(baseline).toEqual(Typesetter.SceneGraph.getSceneBaseline(scene));
   });
 
   test('returns the characters the font can’t draw, once each', () => {

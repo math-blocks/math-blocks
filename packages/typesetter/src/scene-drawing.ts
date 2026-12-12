@@ -31,6 +31,16 @@ export const getSceneOffset = (
 };
 
 /**
+ * Where the math's baseline is in what a renderer draws, in pixels from its
+ * top: the line that a letter such as "x" sits on, and that text next to the
+ * math should sit on too. Below it is the math's depth, `height - baseline`,
+ * where descenders and the bottom of a fraction go.
+ */
+export const getSceneBaseline = (scene: Scene): number =>
+  // The content layer's origin is on the baseline.
+  getSceneOffset(scene).y + scene.content.y;
+
+/**
  * The size of what a renderer draws for the scene, in pixels: the scene with
  * room for the cursor at either end.
  */

@@ -136,11 +136,43 @@ It takes the props of the web `MathView` that don't need the DOM: `math`,
 `glyphStrokeWidth`, `fontVariations`, `emptyRowPlaceholders`, `selection`,
 `showHitboxes` and `onMissingGlyph`. React Native has no CSS for it to read
 colors from, so they're props too: `color`, `selectionColor` and
-`placeholderColors`.
+`placeholderColors`. `onLayoutMetrics` reports where the math's baseline is,
+for lining it up with text (see [Inline math in text](#inline-math-in-text)).
 
 Screen readers read it as an image whose label is the math's TeX, e.g.
 `\frac{1}{2}`. Pass `aria-hidden` to hide it from them, for example when the
 math is decorative or the app gives its own description.
+
+### Inline math in text
+
+`onLayoutMetrics` reports the math's `width`, `height` and `baseline` (the
+distance from the top of the view to the line the math sits on) after
+render, and again when they change. A view inside a `Text` is laid out
+inline with its bottom on the text's baseline, so move the math down by its
+depth, `height - baseline`, for it to sit on the same line as the text:
+
+```tsx
+const InlineMath = ({ math }: { math: CharRow }) => {
+  const [depth, setDepth] = React.useState(0);
+  return (
+    <MathView
+      math={math}
+      fontSize={18}
+      mathStyle={MathStyle.Text}
+      onLayoutMetrics={({ height, baseline }) => setDepth(height - baseline)}
+      style={{ transform: [{ translateY: depth }] }}
+    />
+  );
+};
+
+<Text style={{ fontSize: 18, lineHeight: 40 }}>
+  The roots of <InlineMath math={parse('ax^2+bx+c')} /> are…
+</Text>;
+```
+
+A transform doesn't change the line's height, so give the text a
+`lineHeight` with room for fractions above and below the line. The demo's
+MathView page has an example.
 
 ## MathInput
 
@@ -416,6 +448,11 @@ const Label = ({ x, y }: { x: number; y: number }) => {
   );
 };
 ```
+
+The hook also returns the math's `baseline`, in pixels from the top of the
+drawing, for lining it up with text or anchoring a label by its baseline.
+`SceneGraph.getSceneBaseline(scene)` in `@math-blocks/typesetter` gives it
+for any scene.
 
 `typesetMath(math, options)` does the same without React: it takes the font
 as `fontData` and the final `fontSize`, after any scaling, and returns the

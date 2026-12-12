@@ -1,6 +1,6 @@
 // The React Native demo on its web export: the on-screen keypad, which needs
-// a real browser to lay out, slide in and scroll the page, and the demo's
-// own font picker.
+// a real browser to lay out, slide in and scroll the page, the demo's own
+// font picker, and math in a line of text, which needs real text layout.
 import fs from 'fs';
 
 import { expect, test } from '@playwright/test';
@@ -137,6 +137,80 @@ test('the font picker loads and draws every font', async ({ page }) => {
     await page.getByRole('button', { name: font.name, exact: true }).click();
     await expectRedrawn(math, before);
   }
+
+  expect(errors).toEqual([]);
+});
+
+// The colors of the pixels in a screenshot, as [r, g, b, a] each, by row. The
+// page decodes it, so that the test doesn't need a PNG decoder of its own.
+const pixelRows = (page: Page, png: Buffer): Promise<number[][][]> =>
+  page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${base64}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      throw new Error('no 2D canvas');
+    }
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, image.width, image.height);
+    const rows: number[][][] = [];
+    for (let y = 0; y < image.height; y++) {
+      const row: number[][] = [];
+      for (let x = 0; x < image.width; x++) {
+        const i = (y * image.width + x) * 4;
+        row.push(Array.from(data.slice(i, i + 4)));
+      }
+      rows.push(row);
+    }
+    return rows;
+  }, png.toString('base64'));
+
+test('math in a sentence sits on the baseline of the text', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto('/#view');
+  // "x = (-b ± ...) / 2a", whose "x" sits on the baseline.
+  const math = page.getByTestId('view-inline-math');
+  await expect(math.locator('canvas')).toBeVisible({ timeout: 30_000 });
+  await math.scrollIntoViewIfNeeded();
+
+  // The text's baseline: the bottom of an empty inline block put next to the
+  // math sits on it.
+  const textBaseline = await math.evaluate((element) => {
+    const probe = document.createElement('span');
+    probe.style.cssText = 'display: inline-block; width: 0; height: 0';
+    element.after(probe);
+    const { bottom } = probe.getBoundingClientRect();
+    probe.remove();
+    return bottom;
+  });
+
+  // The bottom of the "x", the lowest dark pixel in the math's first few
+  // columns. The math is moved down by its depth once it has been laid out,
+  // so this is retried until it has.
+  await expect(async () => {
+    const box = await math.boundingBox();
+    if (!box) {
+      throw new Error('the math has no bounding box');
+    }
+    const rows = await pixelRows(
+      page,
+      await page.screenshot({
+        clip: { x: box.x, y: box.y, width: 9, height: box.height },
+      }),
+    );
+    const dark = rows
+      .map((row, y) => (row.some(([r, g, b]) => r + g + b < 300) ? y : -1))
+      .filter((y) => y >= 0);
+    expect(dark.length).toBeGreaterThan(0);
+    const bottomOfX = box.y + Math.max(...dark) + 1;
+    expect(Math.abs(bottomOfX - textBaseline)).toBeLessThanOrEqual(1.5);
+  }).toPass({ timeout: 10_000 });
 
   expect(errors).toEqual([]);
 });

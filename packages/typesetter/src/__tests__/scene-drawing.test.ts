@@ -81,6 +81,78 @@ describe('getSceneOffset and getSceneSize', () => {
   });
 });
 
+describe('getSceneBaseline', () => {
+  const b = Editor.builders;
+  const x = b.char('x');
+
+  // Where the glyph of the "x" (math italic, U+1D465) at the top level of
+  // the scene sits, in the
+  // drawing: the content layer is drawn moved down by the scene offset, and a
+  // glyph's y is its baseline.
+  const baselineOfX = (scene: SceneGraph.Scene): number => {
+    const glyph = scene.content.children.find(
+      (node): node is SceneGraph.Glyph =>
+        node.type === 'char' && node.glyph.char === '\u{1D465}',
+    );
+    if (!glyph) {
+      throw new Error('no x at the top level');
+    }
+    return SceneGraph.getSceneOffset(scene).y + scene.content.y + glyph.y;
+  };
+
+  test.each<[string, Editor.types.CharNode[]]>([
+    ['a single letter', [x]],
+    ['a letter with a descender', [x, b.char('+'), b.char('y')]],
+    ['a fraction', [b.frac([b.char('1')], [b.char('2')]), b.char('+'), x]],
+    [
+      'a tall matrix',
+      [
+        b.matrix(
+          [1, 2, 3, 4, 5, 6].map((n) => b.row([b.char(String(n))])),
+          1,
+          6,
+          { left: b.char('('), right: b.char(')') },
+        ),
+        x,
+      ],
+    ],
+  ])('is where the letters sit, with %s', (_, children) => {
+    const scene = typeset(b.row(children), makeContext(stix));
+    const baseline = SceneGraph.getSceneBaseline(scene);
+    expect(baseline).toBeCloseTo(baselineOfX(scene), 6);
+    expect(baseline).toBeGreaterThan(0);
+    expect(baseline).toBeLessThanOrEqual(scene.height);
+  });
+
+  test('a single letter has almost no depth', () => {
+    const scene = typeset(b.row([x]), makeContext(stix));
+    const depth = scene.height - SceneGraph.getSceneBaseline(scene);
+    expect(depth).toBeGreaterThanOrEqual(0);
+    expect(depth).toBeLessThan(64 * 0.05);
+  });
+
+  test('a descender, a fraction and a tall matrix go below it', () => {
+    const depthOf = (children: Editor.types.CharNode[]): number => {
+      const scene = typeset(b.row(children), makeContext(stix));
+      return scene.height - SceneGraph.getSceneBaseline(scene);
+    };
+    const letter = depthOf([x]);
+    const descender = depthOf([b.char('y')]);
+    const fraction = depthOf([b.frac([b.char('1')], [b.char('2')])]);
+    const matrix = depthOf([
+      b.matrix(
+        [1, 2, 3, 4, 5, 6].map((n) => b.row([b.char(String(n))])),
+        1,
+        6,
+      ),
+    ]);
+    expect(descender).toBeGreaterThan(letter + 64 * 0.15);
+    expect(fraction).toBeGreaterThan(descender);
+    // A matrix is centered on the math axis, so about half of it is below.
+    expect(matrix).toBeGreaterThan(fraction * 2);
+  });
+});
+
 describe('getStroke and getStrokeInFontUnits', () => {
   test('are 0 without a glyph stroke', () => {
     const glyph = Layout.makeGlyph('x', 1, makeContext(stix));

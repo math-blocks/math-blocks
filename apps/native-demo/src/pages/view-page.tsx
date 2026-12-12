@@ -4,7 +4,11 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 import * as Tex from '@math-blocks/tex';
 import type * as Editor from '@math-blocks/editor';
 import { MathView } from '@math-blocks/react-native';
-import type { EmptyRowPlaceholders } from '@math-blocks/react-native';
+import type {
+  EmptyRowPlaceholders,
+  MathLayoutMetrics,
+} from '@math-blocks/react-native';
+import * as Typesetter from '@math-blocks/typesetter';
 
 import { Chip, Choice, Toggle, styles } from '../ui';
 
@@ -33,6 +37,33 @@ const selectFirst = (count: number): Editor.Selection => ({
   anchor: { path: [], offset: 0 },
   focus: { path: [], offset: count },
 });
+
+const SENTENCE_FONT_SIZE = 18;
+
+// Math in a line of text, sitting on the text's baseline. A view inside a
+// Text is laid out inline with its bottom on the baseline, so it's moved down
+// by the math's depth, the part below its baseline.
+const InlineMath = ({
+  tex,
+  testID,
+}: {
+  readonly tex: string;
+  readonly testID?: string;
+}): React.ReactElement => {
+  const math = React.useMemo(() => Tex.parse(tex), [tex]);
+  const [metrics, setMetrics] = React.useState<MathLayoutMetrics | null>(null);
+  const depth = metrics ? metrics.height - metrics.baseline : 0;
+  return (
+    <MathView
+      math={math}
+      fontSize={SENTENCE_FONT_SIZE}
+      mathStyle={Typesetter.MathStyle.Text}
+      onLayoutMetrics={setMetrics}
+      style={{ transform: [{ translateY: depth }] }}
+      testID={testID}
+    />
+  );
+};
 
 /** `MathView`: TeX in, math out, with its options. */
 export const ViewPage = (): React.ReactElement => {
@@ -121,6 +152,25 @@ export const ViewPage = (): React.ReactElement => {
           </ScrollView>
         )}
       </View>
+
+      <Text style={styles.label}>In a sentence</Text>
+      <View style={styles.preview}>
+        <Text style={sentenceStyle} testID="view-sentence">
+          The roots of <InlineMath tex="ax^2+bx+c" /> are{' '}
+          <InlineMath
+            tex={'x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}'}
+            testID="view-inline-math"
+          />
+          , so <InlineMath tex="y_1" /> is real when the discriminant is
+          positive.
+        </Text>
+      </View>
     </>
   );
+};
+
+const sentenceStyle = {
+  fontSize: SENTENCE_FONT_SIZE,
+  // Room above and below each line for fractions.
+  lineHeight: SENTENCE_FONT_SIZE * 2.4,
 };

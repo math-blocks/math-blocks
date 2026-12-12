@@ -1,7 +1,7 @@
 // React Native components for rendering and editing math, drawn with React
 // Native Skia.
 export { MathView } from './math-view';
-export type { MathViewProps } from './math-view';
+export type { MathLayoutMetrics, MathViewProps } from './math-view';
 export type { FontScalingProps } from './font-scale';
 export { useMathScene } from './use-math-scene';
 export type { MathSceneOptions } from './use-math-scene';
