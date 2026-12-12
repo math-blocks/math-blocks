@@ -262,13 +262,9 @@ import {
   MathProvider,
   MathScrollView,
 } from '@math-blocks/react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-<MathProvider
-  bottomInset={insets.bottom}
-  topInset={insets.top}
-  leftInset={insets.left}
-  rightInset={insets.right}
->
+<MathProvider insets={useSafeAreaInsets()}>
   <MathScrollView>
     <MathInput placeholder="Your answer" />
   </MathScrollView>
@@ -303,11 +299,11 @@ import {
   system keyboard takes space from the screen. `MathScrollView` is a
   `ScrollView` that scrolls the focused editor above the keypad. It takes
   the same props as `ScrollView`.
-- `bottomInset` leaves space under the keys, such as the bottom safe area
-  inset, for the home indicator. `leftInset` and `rightInset` leave space
-  beside the keys, such as the side safe area insets, for a notch when the
-  phone is turned sideways. The loupe keeps clear of them too, and of
-  `topInset`, such as the top safe area inset, for the status bar.
+- `insets` is space to leave at the edges of the screen, such as the safe
+  area insets from `useSafeAreaInsets()`, passed as they are. The keys keep
+  clear of the bottom one, for the home indicator, and of the left and right
+  ones, for a notch when the phone is turned sideways. The loupe keeps clear
+  of the top, left and right ones.
 - `keypadStyle` changes the look: colors, sizes and the label size. The
   light and dark looks are in `MATH_KEYPAD_STYLES`.
 
@@ -332,7 +328,7 @@ the nearest provider, so its keypad shows above the modal's content:
 
 ```tsx
 <Modal visible={visible}>
-  <MathProvider bottomInset={insets.bottom}>
+  <MathProvider insets={insets}>
     <MathInput />
   </MathProvider>
 </Modal>

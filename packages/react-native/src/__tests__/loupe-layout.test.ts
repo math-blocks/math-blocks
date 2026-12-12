@@ -10,7 +10,7 @@ import type { LoupeInput, LoupeLayout } from '../loupe-layout';
 // and 80 tall, whose caret is 40 tall.
 const input = (changes: Partial<LoupeInput> = {}): LoupeInput => ({
   layer: { width: 390, height: 800 },
-  insets: { top: 0, left: 0, right: 0 },
+  insets: { top: 0, right: 0, bottom: 0, left: 0 },
   view: { x: 20, y: 400, width: 300, height: 80 },
   clip: { x: 10, y: 390, width: 370, height: 100 },
   drawing: { width: 302, height: 80 },
@@ -95,7 +95,7 @@ describe('layOutLoupe', () => {
 
   test('keeps clear of the insets', () => {
     const layout = layOutLoupe(
-      input({ fingerX: 1, insets: { top: 0, left: 44, right: 44 } }),
+      input({ fingerX: 1, insets: { top: 0, right: 44, bottom: 0, left: 44 } }),
     );
     expect(layout.card.x).toBe(44 + 12);
   });
@@ -103,7 +103,7 @@ describe('layOutLoupe', () => {
   test("shrinks to the caret's row near the top", () => {
     const layout = layOutLoupe(
       input({
-        insets: { top: 50, left: 0, right: 0 },
+        insets: { top: 50, right: 0, bottom: 0, left: 0 },
         clip: { x: 10, y: 150, width: 370, height: 100 },
         view: { x: 20, y: 160, width: 300, height: 80 },
       }),

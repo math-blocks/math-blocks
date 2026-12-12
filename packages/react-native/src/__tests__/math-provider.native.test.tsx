@@ -517,7 +517,7 @@ describe('MathProvider turned sideways', () => {
   test('keeps the keys clear of the sides', async () => {
     await render(
       <FontProvider value={stix}>
-        <MathProvider testID="provider" leftInset={59} rightInset={47}>
+        <MathProvider testID="provider" insets={{ left: 59, right: 47 }}>
           <MathEditor row={Editor.builders.row([])} testID="editor" />
         </MathProvider>
       </FontProvider>,
@@ -763,12 +763,12 @@ describe('OverlayPortal', () => {
     };
     await render(
       <FontProvider value={stix}>
-        <MathProvider topInset={47} leftInset={10} rightInset={20}>
+        <MathProvider insets={{ top: 47, left: 10, right: 20 }}>
           <Probe />
         </MathProvider>
       </FontProvider>,
     );
-    expect(insets.at(-1)).toEqual({ top: 47, left: 10, right: 20 });
+    expect(insets.at(-1)).toEqual({ top: 47, right: 20, bottom: 0, left: 10 });
   });
 
   test('gives editors the same overlay while the focus moves', async () => {
