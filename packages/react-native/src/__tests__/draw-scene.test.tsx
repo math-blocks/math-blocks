@@ -1,4 +1,4 @@
-// Tests for drawScene and recordScene. The text snapshots show the canvas
+// Tests for drawScene and drawSceneToPicture. The text snapshots show the canvas
 // calls that a scene is drawn with, which is what decides what's drawn, in a
 // short text form. The other tests
 // draw scenes with Skia's headless mode, which draws with CanvasKit (Skia
@@ -20,15 +20,15 @@ import * as Tex from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import type * as DrawScene from '../draw-scene';
-import type * as RecordScene from '../record-scene';
+import type * as DrawSceneToPicture from '../draw-scene-to-picture';
 import { loadLatinModern, loadStix, loadStixBaseOnly } from './fonts';
 import { expectToMatchImageSnapshot } from './image-snapshot';
 
 type Headless = typeof import('@shopify/react-native-skia/lib/module/headless');
 
 let drawScene: typeof DrawScene.drawScene;
-let drawSceneOnCanvas: typeof RecordScene.drawSceneOnCanvas;
-let recordScene: typeof RecordScene.recordScene;
+let drawSceneOnCanvas: typeof DrawSceneToPicture.drawSceneOnCanvas;
+let drawSceneToPicture: typeof DrawSceneToPicture.drawSceneToPicture;
 let headless: Headless;
 let stix: FontData;
 
@@ -37,7 +37,8 @@ beforeAll(async () => {
   // Skia's web build and the headless module read the CanvasKit instance
   // that LoadSkiaWeb sets up, so they're imported after it.
   ({ drawScene } = await import('../draw-scene'));
-  ({ drawSceneOnCanvas, recordScene } = await import('../record-scene'));
+  ({ drawSceneOnCanvas, drawSceneToPicture } =
+    await import('../draw-scene-to-picture'));
   headless = await import('@shopify/react-native-skia/lib/module/headless');
   stix = await loadStix();
 });
@@ -401,13 +402,13 @@ describe('drawing with CanvasKit', () => {
   });
 });
 
-describe('recordScene', () => {
+describe('drawSceneToPicture', () => {
   test('makes one paint for each way of painting, not one per glyph', async () => {
     const { Skia } = await import('@shopify/react-native-skia');
     const makePaint = vi.spyOn(Skia, 'Paint');
     try {
       // Eleven glyphs, all in black, filled.
-      recordScene(typeset(Tex.parse('a+b+c+d+e+f')));
+      drawSceneToPicture(typeset(Tex.parse('a+b+c+d+e+f')));
       expect(makePaint).toHaveBeenCalledTimes(1);
     } finally {
       makePaint.mockRestore();

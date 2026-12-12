@@ -15,13 +15,13 @@ import type { DrawSceneOptions } from '../draw-scene';
 import type * as DrawScene from '../draw-scene';
 import { loadStix } from './fonts';
 
-let useRecordedScene: typeof DrawScene.useRecordedScene;
+let useScenePicture: typeof DrawScene.useScenePicture;
 let stix: FontData;
 
 beforeAll(async () => {
   await LoadSkiaWeb();
   // Imported after LoadSkiaWeb, which sets up the CanvasKit it records with.
-  ({ useRecordedScene } = await import('../draw-scene'));
+  ({ useScenePicture } = await import('../draw-scene'));
   stix = await loadStix();
 });
 
@@ -37,7 +37,7 @@ const typeset = (tex: string): Typesetter.SceneGraph.Scene =>
 
 const options: DrawSceneOptions = {};
 
-describe('useRecordedScene', () => {
+describe('useScenePicture', () => {
   let frames: FrameRequestCallback[];
   beforeEach(() => {
     frames = [];
@@ -64,7 +64,7 @@ describe('useRecordedScene', () => {
   test('keeps the same picture while the scene is the same', () => {
     const scene = typeset('x^2');
     const { result, rerender } = renderHook(() =>
-      useRecordedScene(scene, options),
+      useScenePicture(scene, options),
     );
     const first = result.current;
     rerender();
@@ -75,7 +75,7 @@ describe('useRecordedScene', () => {
 
   test('disposes of a picture a frame after a new scene replaces it', () => {
     const { result, rerender } = renderHook(
-      ({ scene }) => useRecordedScene(scene, options),
+      ({ scene }) => useScenePicture(scene, options),
       { initialProps: { scene: typeset('x^2') } },
     );
     const first = result.current;
@@ -91,7 +91,7 @@ describe('useRecordedScene', () => {
 
   test('disposes of the last picture a frame after unmounting', () => {
     const { result, unmount } = renderHook(() =>
-      useRecordedScene(typeset('x^2'), options),
+      useScenePicture(typeset('x^2'), options),
     );
     const picture = result.current;
     unmount();

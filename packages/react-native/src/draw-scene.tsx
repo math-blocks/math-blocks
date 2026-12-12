@@ -4,10 +4,13 @@ import type { SkPicture } from '@shopify/react-native-skia';
 
 import type { SceneGraph } from '@math-blocks/typesetter';
 
-import { recordScene } from './record-scene';
-import type { DrawSceneOptions } from './record-scene';
+import { drawSceneToPicture } from './draw-scene-to-picture';
+import type { DrawSceneOptions } from './draw-scene-to-picture';
 
-export type { DrawSceneOptions, EmptyRowPlaceholders } from './record-scene';
+export type {
+  DrawSceneOptions,
+  EmptyRowPlaceholders,
+} from './draw-scene-to-picture';
 
 // Disposing of a picture waits for the next frame, by which time the canvases
 // that drew it have drawn the next one. Headless Skia, in Node, has no frames.
@@ -39,7 +42,7 @@ const afterNextFrame = (fn: () => void): void => {
  * @returns The picture of the scene, the same one until `scene` or one of
  *   `options`'s values changes.
  */
-export const useRecordedScene = (
+export const useScenePicture = (
   scene: SceneGraph.Scene,
   options: DrawSceneOptions,
 ): SkPicture => {
@@ -47,7 +50,7 @@ export const useRecordedScene = (
     options;
   const picture = React.useMemo(
     () =>
-      recordScene(scene, {
+      drawSceneToPicture(scene, {
         color,
         showHitboxes,
         highlight,
@@ -75,7 +78,7 @@ const ScenePicture = ({
   scene,
   options,
 }: ScenePictureProps): React.ReactElement => (
-  <Picture picture={useRecordedScene(scene, options)} />
+  <Picture picture={useScenePicture(scene, options)} />
 );
 
 /**

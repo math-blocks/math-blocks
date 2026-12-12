@@ -403,7 +403,7 @@ const drawNode = (
 
 /**
  * Draws a scene on a canvas, with the top-left corner of the drawing at the
- * canvas's origin. {@link recordScene} draws it on a picture recorder's
+ * canvas's origin. {@link drawSceneToPicture} draws it on a picture recorder's
  * canvas; tests draw it on a canvas that writes down each call.
  *
  * @param canvas The canvas to draw on.
@@ -452,14 +452,14 @@ export const drawSceneOnCanvas = (
 
 /**
  * Records a scene as a picture. `drawScene` draws one, and `MathEditor` and
- * its loupe draw the one `useRecordedScene` keeps.
+ * its loupe draw the one `useScenePicture` keeps.
  *
  * @param scene The scene to draw.
  * @param options How to draw it.
  * @returns The picture, `SceneGraph.getSceneSize(scene)` in size, with the
  *   drawing's top-left corner at (0, 0).
  */
-export const recordScene = (
+export const drawSceneToPicture = (
   scene: SceneGraph.Scene,
   options: DrawSceneOptions = {},
 ): SkPicture => {
