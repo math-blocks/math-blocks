@@ -81,6 +81,109 @@ describe('getSceneOffset and getSceneSize', () => {
   });
 });
 
+describe('getSceneBaseline', () => {
+  const b = Editor.builders;
+  const x = b.char('x');
+
+  // Where the glyph of the "x" (math italic, U+1D465) at the top level of
+  // the scene sits, in the drawing: the content layer is drawn moved down by
+  // the scene offset, and a glyph's y is its baseline.
+  const baselineOfX = (scene: SceneGraph.Scene): number => {
+    const glyph = scene.content.children.find(
+      (node): node is SceneGraph.Glyph =>
+        node.type === 'char' && node.glyph.char === '\u{1D465}',
+    );
+    if (!glyph) {
+      throw new Error('no x at the top level');
+    }
+    return SceneGraph.getSceneOffset(scene).y + scene.content.y + glyph.y;
+  };
+
+  // The baseline, in pixels down from the top edge of the drawing, and the
+  // drawing's height, at 64px in STIX Two Math. The height is rounded up to a
+  // whole pixel; the math's depth, height - baseline, is below the baseline.
+  test.each<[string, Editor.types.CharNode[], number, number]>([
+    ['a single letter', [x], 31.36, 32],
+    // The "+" is taller than the "x", so the baseline is lower.
+    ['a letter with a descender', [x, b.char('+'), b.char('y')], 35.92, 50],
+    [
+      'a fraction',
+      [b.frac([b.char('1')], [b.char('2')]), b.char('+'), x],
+      69.52,
+      106,
+    ],
+    [
+      'a tall matrix',
+      [
+        b.matrix(
+          [1, 2, 3, 4, 5, 6].map((n) => b.row([b.char(String(n))])),
+          1,
+          6,
+          { left: b.char('('), right: b.char(')') },
+        ),
+        x,
+      ],
+      // The matrix is centred on the math axis, 16.51px above the baseline
+      // (STIX's AxisHeight, 0.258em at 64px). It reaches 248.01px above the
+      // baseline and 214.99px below it, so the baseline is 248.013px down
+      // from the top: 16.51px below the middle of the 463px drawing.
+      248.013,
+      463,
+    ],
+  ])(
+    'is where the letters sit, with %s',
+    (_, children, expectedBaseline, expectedHeight) => {
+      const scene = typeset(b.row(children), makeContext(stix));
+      const baseline = SceneGraph.getSceneBaseline(scene);
+      expect(baseline).toBeCloseTo(expectedBaseline, 3);
+      expect(scene.height).toEqual(expectedHeight);
+      expect(baseline).toBeCloseTo(baselineOfX(scene), 6);
+    },
+  );
+
+  test('a single letter has almost no depth', () => {
+    const scene = typeset(b.row([x]), makeContext(stix));
+    const depth = scene.height - SceneGraph.getSceneBaseline(scene);
+    expect(depth).toBeGreaterThanOrEqual(0);
+    expect(depth).toBeLessThan(64 * 0.05);
+  });
+
+  test('a descender, a fraction and a tall matrix go below it', () => {
+    const depthOf = (children: Editor.types.CharNode[]): number => {
+      const scene = typeset(b.row(children), makeContext(stix));
+      return scene.height - SceneGraph.getSceneBaseline(scene);
+    };
+    const letter = depthOf([x]);
+    const descender = depthOf([b.char('y')]);
+    const fraction = depthOf([b.frac([b.char('1')], [b.char('2')])]);
+    const matrix = depthOf([
+      b.matrix(
+        [1, 2, 3, 4, 5, 6].map((n) => b.row([b.char(String(n))])),
+        1,
+        6,
+      ),
+    ]);
+    expect(descender).toBeGreaterThan(letter + 64 * 0.15);
+    expect(fraction).toBeGreaterThan(descender);
+    // A matrix is centered on the math axis, so about half of it is below.
+    expect(matrix).toBeGreaterThan(fraction * 2);
+  });
+});
+
+describe('getSceneMetrics', () => {
+  test('is the size and baseline of the drawing', () => {
+    const b = Editor.builders;
+    const scene = typeset(
+      b.row([b.frac([b.char('1')], [b.char('y')])]),
+      makeContext(stix),
+    );
+    expect(SceneGraph.getSceneMetrics(scene)).toEqual({
+      ...SceneGraph.getSceneSize(scene),
+      baseline: SceneGraph.getSceneBaseline(scene),
+    });
+  });
+});
+
 describe('getStroke and getStrokeInFontUnits', () => {
   test('are 0 without a glyph stroke', () => {
     const glyph = Layout.makeGlyph('x', 1, makeContext(stix));

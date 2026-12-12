@@ -76,6 +76,53 @@ describe('MathView', () => {
     expect(large).toBeGreaterThan(small * 3);
   });
 
+  test('reports its size and baseline, and again when they change', () => {
+    const onLayoutMetrics = vi.fn();
+    const { rerender } = renderWithFont(
+      <MathView
+        math={Tex.parse('\\frac{1}{y}')}
+        fontSize={40}
+        onLayoutMetrics={onLayoutMetrics}
+      />,
+    );
+    const scene = Typesetter.typeset(Tex.parse('\\frac{1}{y}'), {
+      fontData: stix,
+      baseFontSize: 40,
+      mathStyle: Typesetter.MathStyle.Display,
+      cramped: false,
+      renderMode: Typesetter.RenderMode.Static,
+      operators: Tex.operators,
+    });
+    expect(onLayoutMetrics).toHaveBeenCalledTimes(1);
+    expect(onLayoutMetrics).toHaveBeenCalledWith({
+      ...Typesetter.SceneGraph.getSceneSize(scene),
+      baseline: Typesetter.SceneGraph.getSceneBaseline(scene),
+    });
+    const [{ height, baseline }] = onLayoutMetrics.mock.calls[0];
+    // The denominator is below the baseline.
+    expect(baseline).toBeLessThan(height * 0.75);
+
+    // The same math, with a new callback, isn't reported again.
+    const next = vi.fn();
+    rerender(
+      <FontProvider value={stix}>
+        <MathView
+          math={Tex.parse('\\frac{1}{y}')}
+          fontSize={40}
+          onLayoutMetrics={next}
+        />
+      </FontProvider>,
+    );
+    expect(next).not.toHaveBeenCalled();
+
+    rerender(
+      <FontProvider value={stix}>
+        <MathView math={Tex.parse('x')} fontSize={40} onLayoutMetrics={next} />
+      </FontProvider>,
+    );
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
   test('keeps its own style', () => {
     renderWithFont(
       <MathView

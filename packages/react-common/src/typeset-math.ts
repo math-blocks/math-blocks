@@ -61,6 +61,12 @@ export type TypesetMathResult = {
   /** The height of the drawing, in pixels. */
   readonly height: number;
   /**
+   * Where the math's baseline is, in pixels from the top of the drawing:
+   * `SceneGraph.getSceneBaseline(scene)`. Line it up with the baseline of the
+   * text next to it. The math's depth below it is `height - baseline`.
+   */
+  readonly baseline: number;
+  /**
    * The characters the font can't draw, which are drawn as placeholders, keyed
    * as `addMissingGlyph` keys them. Report them after render with
    * `useReportMissingGlyphs`.
@@ -78,7 +84,7 @@ export type TypesetMathResult = {
  *
  * @param math The math to typeset.
  * @param options The font, the size and how to lay it out.
- * @returns The scene, its size and the missing characters.
+ * @returns The scene, its size and baseline, and the missing characters.
  */
 export const typesetMath = (
   math: Editor.types.CharRow,
@@ -106,6 +112,7 @@ export const typesetMath = (
     showActivePlaceholder: options.showActivePlaceholder ?? false,
     selectionColor: options.selectionColor,
   });
-  const { width, height } = Typesetter.SceneGraph.getSceneSize(scene);
-  return { scene, width, height, missingGlyphs };
+  const { width, height, baseline } =
+    Typesetter.SceneGraph.getSceneMetrics(scene);
+  return { scene, width, height, baseline, missingGlyphs };
 };

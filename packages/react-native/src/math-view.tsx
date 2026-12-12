@@ -12,6 +12,21 @@ import { drawScene } from './draw-scene';
 import { useMathScene } from './use-math-scene';
 import type { MathSceneOptions } from './use-math-scene';
 
+/**
+ * The size of a {@link MathView}'s math and where its baseline is, in
+ * pixels, as `onLayoutMetrics` reports them.
+ */
+export type MathLayoutMetrics = {
+  readonly width: number;
+  readonly height: number;
+  /**
+   * The distance from the top of the view to the math's baseline, the line
+   * that text next to it should sit on. The math's depth below it is
+   * `height - baseline`.
+   */
+  readonly baseline: number;
+};
+
 /** The props of {@link MathView}. */
 export type MathViewProps = MathSceneOptions & {
   /** The math to draw. */
@@ -28,6 +43,12 @@ export type MathViewProps = MathSceneOptions & {
 
   /** Draws the bounding box of each group and glyph. */
   readonly showHitboxes?: boolean;
+  /**
+   * Called, after rendering, with the math's size and baseline, and again
+   * each time one of them changes, so that a parent can line the math up with
+   * text. See "Inline math in text" in the README.
+   */
+  readonly onLayoutMetrics?: (metrics: MathLayoutMetrics) => void;
   /**
    * Hides the math from screen readers, for example when it's decorative or
    * the app already provides its own accessible alternative.
@@ -60,8 +81,14 @@ export const MathView = (props: MathViewProps): React.ReactElement => {
   // MathView.
   useFontData('MathView');
   const { math: row, emptyRowPlaceholders = 'none' } = props;
-  const { scene, width, height } = useMathScene(row, props);
+  const { scene, width, height, baseline } = useMathScene(row, props);
   const size = { width, height };
+
+  const onLayoutMetrics = React.useRef(props.onLayoutMetrics);
+  onLayoutMetrics.current = props.onLayoutMetrics;
+  React.useEffect(() => {
+    onLayoutMetrics.current?.({ width, height, baseline });
+  }, [width, height, baseline]);
 
   const hidden = props['aria-hidden'] === true;
   const label = React.useMemo(
