@@ -13,8 +13,8 @@ export const LOUPE_RADIUS = 14;
 const PADDING = 8;
 // The pointer from the card to the cursor: how far it sticks out, and how
 // wide it is where it meets the card.
-export const POINTER_LENGTH = 8;
-export const POINTER_WIDTH = 16;
+export const POINTER_LENGTH = 10;
+export const POINTER_WIDTH = 20;
 // How far the card's bottom is above the editor.
 const GAP_ABOVE_EDITOR = 12;
 // How far the card stays inside the insets at each edge of the overlay.
