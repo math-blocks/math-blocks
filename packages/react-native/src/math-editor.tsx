@@ -25,8 +25,16 @@ import type {
 } from 'react-native';
 
 import * as Editor from '@math-blocks/editor';
-import { useEditorState, useFontData } from '@math-blocks/react-common';
-import type { MissingGlyphCallback } from '@math-blocks/react-common';
+import {
+  addMissingGlyph,
+  useEditorState,
+  useFontData,
+  useReportMissingGlyphs,
+} from '@math-blocks/react-common';
+import type {
+  MissingGlyphCallback,
+  MissingGlyphs,
+} from '@math-blocks/react-common';
 import * as TeX from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
@@ -416,14 +424,15 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
     } = props;
     const showActivePlaceholder = active && !props.readonly;
     // The characters the font can't draw are recorded as the math is
-    // typeset, rather than with useMissingGlyphs, whose callback is new on
-    // each render and would typeset the math again on every render.
+    // typeset, into a map made with the scene, rather than with
+    // useMissingGlyphs, whose callback is new on each render and would
+    // typeset the math again on every render.
     const reportsMissingGlyphs = props.onMissingGlyph !== undefined;
     const { scene, missingGlyphs } = React.useMemo(() => {
-      const missing = new Map<string, readonly [string, string | undefined]>();
+      const missing: MissingGlyphs = new Map();
       const recordMissingGlyph = reportsMissingGlyphs
         ? (char: string, group: string | undefined): void => {
-            missing.set(`${char}\u0000${group ?? ''}`, [char, group]);
+            addMissingGlyph(missing, char, group);
           }
         : undefined;
       return {
@@ -471,24 +480,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
       showActivePlaceholder,
       selectionColor,
     ]);
-    // onMissingGlyph is called after render, with the characters missing
-    // from the math as last typeset, each once, and again only when they
-    // change, so it can set state without a render loop.
-    const lastMissingGlyphs = React.useRef('');
-    React.useEffect(() => {
-      const { onMissingGlyph } = propsRef.current;
-      if (!onMissingGlyph) {
-        return;
-      }
-      const key = [...missingGlyphs.keys()].sort().join('\u0001');
-      if (key === lastMissingGlyphs.current) {
-        return;
-      }
-      lastMissingGlyphs.current = key;
-      for (const [char, group] of missingGlyphs.values()) {
-        onMissingGlyph(char, group);
-      }
-    }, [missingGlyphs]);
+    useReportMissingGlyphs(missingGlyphs, props.onMissingGlyph);
     const size = Typesetter.SceneGraph.getSceneSize(scene);
     const drawOptions = React.useMemo(
       (): DrawSceneOptions => ({
