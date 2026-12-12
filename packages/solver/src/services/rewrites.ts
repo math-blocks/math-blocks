@@ -38,11 +38,12 @@ export const replaceNode = (root: Node, before: Node, after: Node): Node =>
 
 /**
  * Every step `apply` can take at every numeric node or relation of `root`,
- * parents
- * before children, left to right, with the whole expression after each.
+ * parents before children, left to right, with the whole expression after
+ * each.
  *
  * A rule that throws at a node is treated as not applying there: diagnosis
- * tries every rule everywhere, including places `simplify` never would.
+ * tries every rule everywhere, including places `simplify` never would. A
+ * step that can't be put back into `root` is skipped the same way.
  *
  * @param root The whole expression or relation.
  * @param apply Gives the steps that can be taken at a node, such as a rule's
@@ -68,7 +69,13 @@ export function* rewritesAnywhere<S extends Rewriting>(
         steps = [];
       }
       for (const step of steps) {
-        yield { step, path, node: replaceNode(root, step.before, step.after) };
+        let after: Node;
+        try {
+          after = replaceNode(root, step.before, step.after);
+        } catch {
+          continue;
+        }
+        yield { step, path, node: after };
       }
     }
     for (const child of childrenOf(node)) {
