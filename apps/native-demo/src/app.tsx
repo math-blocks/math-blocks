@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
 import {
   SafeAreaProvider,
   useSafeAreaInsets,
@@ -17,7 +17,7 @@ import { FONTS, useFont } from './fonts';
 import { InputPage } from './pages/input-page';
 import { UnstyledPage } from './pages/unstyled-page';
 import { ViewPage } from './pages/view-page';
-import { Chip, Choice, styles as ui } from './ui';
+import { Chip, Choice, useStyles, useTheme } from './ui';
 
 const PAGES = ['view', 'input', 'unstyled'] as const;
 type Page = (typeof PAGES)[number];
@@ -38,13 +38,9 @@ const getInitialPage = (): Page => {
   return PAGES.find((page) => page === hash) ?? 'view';
 };
 
-const KEYPAD_THEMES = ['light', 'dark'] as const;
-type KeypadTheme = (typeof KEYPAD_THEMES)[number];
-
 const Demo = (): React.ReactElement => {
   const [page, setPage] = React.useState(getInitialPage);
   const [folder, setFolder] = React.useState<FontFolder>('stix-two-math');
-  const [keypadTheme, setKeypadTheme] = React.useState<KeypadTheme>('light');
   const fontData = useFont(folder);
 
   const openPage = (next: Page): void => {
@@ -58,9 +54,14 @@ const Demo = (): React.ReactElement => {
   // the home indicator.
   const insets = useSafeAreaInsets();
 
+  // The page, its controls, the inputs and the keypad all follow the
+  // system's light or dark color scheme.
+  const theme = useTheme();
+  const ui = useStyles();
+
   const content = (
     <MathScrollView
-      style={styles.screen}
+      style={[styles.screen, { backgroundColor: theme.background }]}
       contentContainerStyle={[
         styles.page,
         {
@@ -75,7 +76,12 @@ const Demo = (): React.ReactElement => {
       // them takes the focus from the editor, which hides the keypad.
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.heading}>@math-blocks/react-native</Text>
+      <StatusBar
+        barStyle={theme.scheme === 'dark' ? 'light-content' : 'dark-content'}
+      />
+      <Text style={[styles.heading, { color: theme.muted }]}>
+        @math-blocks/react-native
+      </Text>
       <View style={[ui.row, styles.tabs]} accessibilityRole="tablist">
         {PAGES.map((name) => (
           <Chip
@@ -95,16 +101,9 @@ const Demo = (): React.ReactElement => {
           FONTS.find((font) => font.folder === value)?.name ?? value
         }
       />
-      <Choice
-        label="Keypad"
-        options={KEYPAD_THEMES}
-        value={keypadTheme}
-        onChange={setKeypadTheme}
-        format={(theme) => (theme === 'light' ? 'Light' : 'Dark')}
-      />
-      <View style={styles.divider} />
+      <View style={[styles.divider, { backgroundColor: theme.divider }]} />
       {fontData === null ? (
-        <Text>Loading font…</Text>
+        <Text style={ui.text}>Loading font…</Text>
       ) : (
         <>
           {page === 'view' && <ViewPage />}
@@ -119,7 +118,7 @@ const Demo = (): React.ReactElement => {
   // focus. It draws its labels in the font the page uses.
   const keypad = (
     <MathProvider
-      keypadStyle={MATH_KEYPAD_STYLES[keypadTheme]}
+      keypadStyle={MATH_KEYPAD_STYLES[theme.scheme]}
       insets={insets}
       testID="keypad-provider"
     >
@@ -145,11 +144,10 @@ const MAX_PAGE_WIDTH = 960;
 const PAGE_PADDING = 16;
 
 const styles = StyleSheet.create({
-  // An explicit background, since Expo Go's own is dark when the phone is in
-  // dark mode, and the math and text are drawn in dark colors.
-  screen: { flex: 1, backgroundColor: 'white' },
+  // The background is the theme's, set where it's used.
+  screen: { flex: 1 },
   page: { padding: PAGE_PADDING, gap: 8, maxWidth: MAX_PAGE_WIDTH },
-  heading: { fontSize: 14, color: '#555', fontFamily: 'monospace' },
+  heading: { fontSize: 14, fontFamily: 'monospace' },
   tabs: { marginBottom: 4 },
-  divider: { height: 1, backgroundColor: '#e2e2e2', marginVertical: 8 },
+  divider: { height: 1, marginVertical: 8 },
 });

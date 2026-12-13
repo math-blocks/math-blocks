@@ -3,6 +3,7 @@
 // show most of them.
 import { afterEach, beforeAll, expect, jest, test } from '@jest/globals';
 import * as React from 'react';
+import * as ReactNative from 'react-native';
 import { cleanup, render } from '@testing-library/react-native/pure';
 
 import type { FontData } from '@math-blocks/opentype';
@@ -75,4 +76,32 @@ test("MathInput's loupe is its color scheme's background by default", async () =
   expect(mockEditorProps.at(-1)?.loupeColor).toBe(
     MATH_INPUT_COLORS.light.background,
   );
+});
+
+test("MathInput's selection and placeholders follow a dark color scheme", async () => {
+  // React Native's Jest preset makes useColorScheme a mock that returns
+  // 'light'. That's put back afterwards, since every test shares the mock.
+  const useColorScheme = ReactNative.useColorScheme as unknown as jest.Mock<
+    () => string
+  >;
+  useColorScheme.mockImplementation(() => 'dark');
+  try {
+    await render(
+      <FontProvider value={stix}>
+        <MathInput
+          math={Tex.parse('x')}
+          placeholderColors={{ borderColor: '#999999' }}
+        />
+      </FontProvider>,
+    );
+    expect(mockEditorProps.at(-1)).toMatchObject({
+      selectionColor: MATH_INPUT_COLORS.dark.selection,
+      placeholderColors: {
+        ...Typesetter.SceneGraph.PLACEHOLDER_COLORS.dark,
+        borderColor: '#999999',
+      },
+    });
+  } finally {
+    useColorScheme.mockImplementation(() => 'light');
+  }
 });

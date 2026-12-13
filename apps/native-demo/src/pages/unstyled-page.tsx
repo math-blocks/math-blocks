@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import * as Tex from '@math-blocks/tex';
 import { MathInput } from '@math-blocks/react-native';
 
-import { Choice, Toggle, styles } from '../ui';
+import { Choice, Toggle, useStyles, useTheme } from '../ui';
 
 const INITIAL_ROW = Tex.parse('2x+\\frac{1}{3}=\\sqrt{y}');
 
@@ -14,6 +14,8 @@ const INITIAL_ROW = Tex.parse('2x+\\frac{1}{3}=\\sqrt{y}');
  * around the app, unless the system keyboard is turned on below.
  */
 export const UnstyledPage = (): React.ReactElement => {
+  const styles = useStyles();
+  const theme = useTheme();
   const [row, setRow] = React.useState(INITIAL_ROW);
   const [fontSize, setFontSize] = React.useState(32);
   const [readonly, setReadonly] = React.useState(false);
@@ -36,6 +38,8 @@ export const UnstyledPage = (): React.ReactElement => {
           unstyled
           math={INITIAL_ROW}
           fontSize={fontSize}
+          // The page's background, which the unstyled input doesn't draw.
+          loupeColor={theme.background}
           readonly={readonly}
           // Left out, the editor uses the keypad.
           showSoftInputOnFocus={systemKeyboard ? true : undefined}

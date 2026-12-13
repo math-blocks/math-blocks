@@ -28,14 +28,18 @@ That starts Expo's dev server and prints a QR code.
 build to `dist/`, and `serve` serves it. Skia needs WebGL there, which every
 current browser has. `export` bundles the app for the web, iOS and Android.
 
+The demo follows the system's light or dark mode. In a browser that's the
+computer's setting, or DevTools' "Emulate CSS media feature
+prefers-color-scheme" in Chrome's Rendering panel.
+
 ## Tests
 
 `pnpm e2e:native`, from the repo root, exports the web build and runs
 Playwright tests on it (`e2e/native-demo/`): CanvasKit and the fonts load,
 math draws, a `MathInput` takes a click and typed keys, the keypad comes up
 on a phone-sized screen with the focused input scrolled above it, types into
-it and redraws its labels in a new theme, and every font in the font picker
-loads and draws. The components themselves are tested in
+it and redraws its labels in a dark color scheme, and every font in the font
+picker loads and draws. The components themselves are tested in
 `packages/react-native`.
 
 CI's "React Native demo" workflow runs on changes to the packages or the app.
@@ -70,7 +74,8 @@ or drawing. File a bug for anything that fails, saying which phone and OS.
 - [ ] With a hardware keyboard (Bluetooth, or the simulator's), typing works.
 - [ ] Rotating to landscape and back lays the keypad out again and keeps the
       editor above it.
-- [ ] The keypad theme picker switches it between light and dark.
+- [ ] Switching the phone between light and dark mode while the app is open
+      switches the page, the inputs, the math and the keypad with it.
 
 **Touch**
 

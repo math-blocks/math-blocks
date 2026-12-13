@@ -6,7 +6,7 @@ import type * as Editor from '@math-blocks/editor';
 import { MathInput } from '@math-blocks/react-native';
 import type { MathInputVariant } from '@math-blocks/react-native';
 
-import { Choice, Toggle, styles } from '../ui';
+import { Choice, Toggle, useStyles } from '../ui';
 
 const SAMPLE = Tex.parse('\\frac{1}{2}+x^2');
 
@@ -29,6 +29,7 @@ type FontSize = (typeof FONT_SIZES)[number];
 
 /** `MathInput`: a math editor in a box, for answers in a form. */
 export const InputPage = (): React.ReactElement => {
+  const styles = useStyles();
   const [fontSize, setFontSize] = React.useState<FontSize>(22);
   const [variant, setVariant] = React.useState<MathInputVariant>('outlined');
   const [disabled, setDisabled] = React.useState(false);
@@ -116,7 +117,7 @@ export const InputPage = (): React.ReactElement => {
           marginTop: 8,
         }}
       >
-        <Text>Solve 2x + 3 = 7: x = </Text>
+        <Text style={styles.text}>Solve 2x + 3 = 7: x = </Text>
         <MathInput
           inline
           placeholder="?"
@@ -126,7 +127,7 @@ export const InputPage = (): React.ReactElement => {
           onSubmit={(state) => setAnswer({ row: state.row, checked: true })}
           testID="input-answer"
         />
-        <Text> and press Enter.</Text>
+        <Text style={styles.text}> and press Enter.</Text>
       </View>
       {answer?.checked && (
         <Text

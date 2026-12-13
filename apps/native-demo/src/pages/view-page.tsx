@@ -10,7 +10,7 @@ import type {
 } from '@math-blocks/react-native';
 import * as Typesetter from '@math-blocks/typesetter';
 
-import { Chip, Choice, Toggle, styles } from '../ui';
+import { Chip, Choice, Toggle, useMathColors, useStyles } from '../ui';
 
 const EXAMPLES = [
   'x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}',
@@ -51,11 +51,13 @@ const InlineMath = ({
   readonly testID?: string;
 }): React.ReactElement => {
   const math = React.useMemo(() => Tex.parse(tex), [tex]);
+  const mathColors = useMathColors();
   const [metrics, setMetrics] = React.useState<MathLayoutMetrics | null>(null);
   const depth = metrics ? metrics.height - metrics.baseline : 0;
   return (
     <MathView
       math={math}
+      {...mathColors}
       fontSize={SENTENCE_FONT_SIZE}
       mathStyle={Typesetter.MathStyle.Text}
       onLayoutMetrics={setMetrics}
@@ -67,6 +69,8 @@ const InlineMath = ({
 
 /** `MathView`: TeX in, math out, with its options. */
 export const ViewPage = (): React.ReactElement => {
+  const styles = useStyles();
+  const mathColors = useMathColors();
   const [tex, setTex] = React.useState(EXAMPLES[0]);
   const [fontSize, setFontSize] = React.useState(48);
   const [showHitboxes, setShowHitboxes] = React.useState(false);
@@ -139,6 +143,7 @@ export const ViewPage = (): React.ReactElement => {
           <ScrollView horizontal>
             <MathView
               math={parsed.row}
+              {...mathColors}
               fontSize={fontSize}
               showHitboxes={showHitboxes}
               emptyRowPlaceholders={placeholders}
@@ -155,7 +160,7 @@ export const ViewPage = (): React.ReactElement => {
 
       <Text style={styles.label}>In a sentence</Text>
       <View style={styles.preview}>
-        <Text style={sentenceStyle} testID="view-sentence">
+        <Text style={[styles.text, sentenceStyle]} testID="view-sentence">
           The roots of <InlineMath tex="ax^2+bx+c" /> are{' '}
           <InlineMath
             tex={'x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}'}
