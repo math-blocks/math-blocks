@@ -90,7 +90,10 @@ test("MathInput's selection and placeholders follow a dark color scheme", async 
       <FontProvider value={stix}>
         <MathInput
           math={Tex.parse('x')}
-          placeholderColors={{ borderColor: '#999999' }}
+          placeholderColors={{
+            borderColor: '#999999',
+            activeBorderColor: undefined,
+          }}
         />
       </FontProvider>,
     );

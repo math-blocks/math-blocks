@@ -367,13 +367,30 @@ export const MathInput = React.forwardRef<MathInputHandle, MathInputProps>(
     const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
     const colors = MATH_INPUT_COLORS[scheme];
     // The color scheme's placeholders, with any the app gives in their place.
-    const placeholderColors = React.useMemo(
-      () => ({
-        ...Typesetter.SceneGraph.PLACEHOLDER_COLORS[scheme],
-        ...props.placeholderColors,
-      }),
-      [scheme, props.placeholderColors],
-    );
+    // An undefined color keeps the scheme's. The colors are compared one by
+    // one, so that an object written out in the props, new on each render,
+    // keeps the same result.
+    const {
+      borderColor,
+      activeBorderColor,
+      activeBackground,
+      solidBackground,
+    } = props.placeholderColors ?? {};
+    const placeholderColors = React.useMemo(() => {
+      const defaults = Typesetter.SceneGraph.PLACEHOLDER_COLORS[scheme];
+      return {
+        borderColor: borderColor ?? defaults.borderColor,
+        activeBorderColor: activeBorderColor ?? defaults.activeBorderColor,
+        activeBackground: activeBackground ?? defaults.activeBackground,
+        solidBackground: solidBackground ?? defaults.solidBackground,
+      };
+    }, [
+      scheme,
+      borderColor,
+      activeBorderColor,
+      activeBackground,
+      solidBackground,
+    ]);
 
     const initial = React.useMemo(
       () => math ?? Editor.builders.row([]),
