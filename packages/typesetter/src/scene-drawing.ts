@@ -6,6 +6,7 @@ import { lerpPath } from '@math-blocks/opentype';
 import type { Font, FontData, Path } from '@math-blocks/opentype';
 
 import type {
+  Box,
   Node,
   Glyph,
   InterpolatedGlyph,
@@ -189,11 +190,7 @@ export const makeGlyphPathCache = <P>(
  * The rounded box that a placeholder in an empty row is drawn as (see the
  * context's `emptyRowPlaceholders`): a rect node whose `placeholder` is set.
  */
-export type PlaceholderBox = {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
+export type PlaceholderBox = Box & {
   /** The radius of its corners. */
   readonly radius: number;
 };
@@ -229,14 +226,7 @@ export type PlaceholderGlyphGeometry = {
    * The box's outline, in scene units. It's stroked, not filled, with
    * `strokeWidth`, so that its outside edge matches the glyph's metrics.
    */
-  readonly box: {
-    readonly x: number;
-    readonly y: number;
-    readonly width: number;
-    readonly height: number;
-    readonly radius: number;
-    readonly strokeWidth: number;
-  };
+  readonly box: PlaceholderBox & { readonly strokeWidth: number };
   /**
    * The "?" in the box: the outline of glyph `glyphID`, in font units, scaled
    * by `scale` and flipped vertically, with its origin at (`x`, `y`) in the
