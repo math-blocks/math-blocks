@@ -477,3 +477,103 @@ describe('PLACEHOLDER_COLORS', () => {
     );
   });
 });
+
+describe('getPlaceholderPaint', () => {
+  test.each<
+    [
+      SceneGraph.PlaceholderStyle,
+      'idle' | 'active',
+      SceneGraph.PlaceholderPaint,
+    ]
+  >([
+    ['solid', 'idle', { fill: 'solidBackground', stroke: null }],
+    // The cursor stands in for the active solid placeholder.
+    ['solid', 'active', { fill: null, stroke: null }],
+    ['dashed', 'idle', { fill: null, stroke: 'borderColor' }],
+    [
+      'dashed',
+      'active',
+      { fill: 'activeBackground', stroke: 'activeBorderColor' },
+    ],
+  ])('%s and %s', (style, state, paint) => {
+    expect(SceneGraph.getPlaceholderPaint(style, state)).toEqual(paint);
+  });
+});
+
+describe('colors', () => {
+  const line = (stroke?: string): SceneGraph.Line => ({
+    type: 'line',
+    x1: 0,
+    y1: 0,
+    x2: 10,
+    y2: 0,
+    thickness: 1,
+    style: { stroke },
+  });
+
+  const rect = (
+    style: { fill?: string; stroke?: string },
+    fill?: string,
+  ): SceneGraph.Rect => ({
+    type: 'rect',
+    x: 0,
+    y: 0,
+    width: 1,
+    height: 1,
+    fill,
+    style,
+  });
+
+  test("getGroupColor is the group's stroke, or else the inherited color", () => {
+    const group = (stroke?: string): SceneGraph.Group => ({
+      ...groupNode([]),
+      style: { stroke },
+    });
+    expect(SceneGraph.getGroupColor(group('red'), 'black')).toBe('red');
+    expect(SceneGraph.getGroupColor(group(), 'black')).toBe('black');
+    expect(SceneGraph.getGroupColor(group(''), 'black')).toBe('black');
+  });
+
+  test("getGlyphColor is the glyph's fill, or else the inherited color", () => {
+    const glyph = Layout.makeGlyph('x', 1, makeContext(stix));
+    expect(
+      SceneGraph.getGlyphColor(
+        { ...charNode(glyph), style: { fill: 'red' } },
+        'black',
+      ),
+    ).toBe('red');
+    expect(SceneGraph.getGlyphColor(charNode(glyph), 'black')).toBe('black');
+  });
+
+  test("getLineColor is the line's stroke, or else the inherited color, and null for 'none'", () => {
+    expect(SceneGraph.getLineColor(line('red'), 'black')).toBe('red');
+    expect(SceneGraph.getLineColor(line(), 'black')).toBe('black');
+    expect(SceneGraph.getLineColor(line(''), 'black')).toBe('black');
+    expect(SceneGraph.getLineColor(line('none'), 'black')).toBeNull();
+    expect(SceneGraph.getLineColor(line(), 'none')).toBeNull();
+  });
+
+  test('getRectPaint fills with style.fill, then fill, then the inherited color', () => {
+    expect(
+      SceneGraph.getRectPaint(rect({ fill: 'red' }, 'blue'), 'black'),
+    ).toEqual({ fill: 'red', stroke: null });
+    expect(SceneGraph.getRectPaint(rect({}, 'blue'), 'black')).toEqual({
+      fill: 'blue',
+      stroke: null,
+    });
+    expect(SceneGraph.getRectPaint(rect({}), 'black')).toEqual({
+      fill: 'black',
+      stroke: null,
+    });
+  });
+
+  test("getRectPaint outlines only with style.stroke, and draws nothing for 'none'", () => {
+    expect(
+      SceneGraph.getRectPaint(rect({ fill: 'none', stroke: 'red' }), 'black'),
+    ).toEqual({ fill: null, stroke: 'red' });
+    expect(SceneGraph.getRectPaint(rect({ stroke: 'none' }), 'black')).toEqual({
+      fill: 'black',
+      stroke: null,
+    });
+  });
+});

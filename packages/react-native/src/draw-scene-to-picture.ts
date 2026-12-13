@@ -82,7 +82,7 @@ export const getPath: (font: OpenType.Font, glyphID: number) => SkPath =
  * The same as `EmptyRowPlaceholders` in `@math-blocks/react`. The colors are
  * set with `placeholderColors`.
  */
-export type EmptyRowPlaceholders = 'dashed' | 'solid' | 'none';
+export type EmptyRowPlaceholders = SceneGraph.PlaceholderStyle | 'none';
 
 export type DrawContext = {
   // The color that SVG's `currentColor` resolves to: the color the scene is
@@ -134,8 +134,6 @@ export const getSceneDrawContext = (
 });
 
 const { PLACEHOLDER_BORDER_WIDTH, PLACEHOLDER_DASH } = SceneGraph;
-
-const isNone = (color: string | undefined): boolean => color === 'none';
 
 type Stroke = {
   readonly width: number;
@@ -234,8 +232,8 @@ const drawGlyph = (
   node: SceneGraph.Glyph,
   context: DrawContext,
 ): void => {
-  const { glyph, style } = node;
-  const color = style.fill ?? context.color;
+  const { glyph } = node;
+  const color = SceneGraph.getGlyphColor(node, context.color);
   const placeholder = SceneGraph.getPlaceholderGlyphGeometry(node);
   if (placeholder) {
     const { box, mark } = placeholder;
@@ -271,7 +269,7 @@ const drawInterpolatedGlyph = (
   drawOutline(
     canvas,
     skiaPathFromFontPath(SceneGraph.getInterpolatedGlyphPath(node)),
-    node.style.fill ?? context.color,
+    SceneGraph.getGlyphColor(node, context.color),
     SceneGraph.getGlyphDrawing(node),
   );
 };
@@ -283,24 +281,24 @@ const drawPlaceholder = (
   context: DrawContext,
 ): void => {
   const colors = context.placeholderColors;
+  const { fill, stroke } = SceneGraph.getPlaceholderPaint(
+    context.placeholders,
+    state,
+  );
   const { x, y, width, height, radius } = SceneGraph.getPlaceholderBox(node);
   const box = Skia.RRectXY(Skia.XYWHRect(x, y, width, height), radius, radius);
-  if (context.placeholders === 'solid') {
-    if (state === 'idle') {
-      canvas.drawRRect(box, makePaint(colors.solidBackground));
-    }
-    return;
+  if (fill !== null) {
+    canvas.drawRRect(box, makePaint(colors[fill]));
   }
-  if (state === 'active') {
-    canvas.drawRRect(box, makePaint(colors.activeBackground));
+  if (stroke !== null) {
+    canvas.drawRRect(
+      box,
+      makePaint(colors[stroke], {
+        width: PLACEHOLDER_BORDER_WIDTH,
+        dashed: true,
+      }),
+    );
   }
-  canvas.drawRRect(
-    box,
-    makePaint(
-      state === 'active' ? colors.activeBorderColor : colors.borderColor,
-      { width: PLACEHOLDER_BORDER_WIDTH, dashed: true },
-    ),
-  );
 };
 
 const drawRect = (
@@ -308,13 +306,12 @@ const drawRect = (
   node: SceneGraph.Rect,
   context: DrawContext,
 ): void => {
-  const fill = node.style.fill ?? node.fill ?? context.color;
-  const stroke = node.style.stroke;
+  const { fill, stroke } = SceneGraph.getRectPaint(node, context.color);
   const box = Skia.XYWHRect(node.x, node.y, node.width, node.height);
-  if (!isNone(fill)) {
+  if (fill !== null) {
     canvas.drawRect(box, makePaint(fill));
   }
-  if (stroke !== undefined && !isNone(stroke)) {
+  if (stroke !== null) {
     canvas.drawRect(box, makePaint(stroke, { width: 1 }));
   }
 };
@@ -324,9 +321,9 @@ const drawGroup = (
   node: SceneGraph.Group,
   context: DrawContext,
 ): void => {
-  const childContext = node.style.stroke
-    ? { ...context, color: node.style.stroke }
-    : context;
+  const color = SceneGraph.getGroupColor(node, context.color);
+  const childContext =
+    color === context.color ? context : { ...context, color };
   saveLayer(canvas, node.pending);
   canvas.translate(node.x, node.y);
   for (const child of node.children) {
@@ -347,18 +344,20 @@ const drawNode = (
       return drawInterpolatedGlyph(canvas, node, context);
     case 'group':
       return drawGroup(canvas, node, context);
-    case 'line':
-      canvas.drawLine(
-        node.x1,
-        node.y1,
-        node.x2,
-        node.y2,
-        makePaint(node.style.stroke || context.color, {
-          width: node.thickness,
-          cap: StrokeCap.Butt,
-        }),
-      );
+    case 'line': {
+      // A line whose stroke is 'none' isn't drawn, as in the SVG renderer.
+      const color = SceneGraph.getLineColor(node, context.color);
+      if (color !== null) {
+        canvas.drawLine(
+          node.x1,
+          node.y1,
+          node.x2,
+          node.y2,
+          makePaint(color, { width: node.thickness, cap: StrokeCap.Butt }),
+        );
+      }
       return;
+    }
     case 'rect':
       return node.placeholder
         ? drawPlaceholder(canvas, node, node.placeholder, context)
