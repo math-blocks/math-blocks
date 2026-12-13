@@ -64,6 +64,8 @@ const drawCase = async (
   fingerX: number,
   // How far down the screen the editor is.
   editorTop = 390,
+  // The card's color and the math's, for a dark color scheme.
+  colors?: { readonly card: string; readonly math: string },
 ): Promise<SkImage> => {
   const offset = Typesetter.SceneGraph.getSceneOffset(scene);
   const drawing = Typesetter.SceneGraph.getSceneSize(scene);
@@ -101,7 +103,12 @@ const drawCase = async (
     surface,
     <headless.Group>
       <headless.Fill color="#e5e5ea" />
-      {drawLoupe(layout, drawSceneToPicture(scene))}
+      {drawLoupe(
+        layout,
+        drawSceneToPicture(scene, { color: colors?.math }),
+        0,
+        colors?.card,
+      )}
     </headless.Group>,
   );
 };
@@ -129,5 +136,14 @@ describe('drawLoupe', () => {
     const scene = typeset('x^2+\\frac{1}{2}', 32, 2);
     const image = await drawCase(scene, 32, scene.cursor!.x, 10);
     expectToMatchImageSnapshot(headless, image, 'loupe-beside-finger');
+  });
+
+  test('draws light math on a card of the color given', async () => {
+    const scene = typeset('x^2+\\frac{1}{2}', 16, 2);
+    const image = await drawCase(scene, 16, scene.cursor!.x, 390, {
+      card: '#1e1e1c',
+      math: '#f3f3f0',
+    });
+    expectToMatchImageSnapshot(headless, image, 'loupe-dark');
   });
 });

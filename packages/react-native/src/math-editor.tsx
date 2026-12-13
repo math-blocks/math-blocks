@@ -136,6 +136,14 @@ export type MathEditorProps = FontScalingProps & {
    * Defaults to the platform's blue.
    */
   readonly selectionHandleColor?: string;
+  /**
+   * The background of the loupe that magnifies the math while a finger moves
+   * the cursor. `MathInput` defaults it to its color scheme's background;
+   * the editor on its own, to white. Set it whenever the math has a color of
+   * its own (`color`) or the host draws the background (`unstyled` on
+   * `MathInput`), so that the math shows up on it.
+   */
+  readonly loupeColor?: string;
   /** The placeholders' colors; see `MathView`. */
   readonly placeholderColors?: Partial<Typesetter.SceneGraph.PlaceholderColors>;
   /** Draws the bounding box of each group and glyph. */
@@ -773,6 +781,7 @@ export const MathEditor = React.forwardRef<MathEditorHandle, MathEditorProps>(
           clip={rootRef}
           picture={picture}
           fontSize={fontSize}
+          color={props.loupeColor}
         />
       </Pressable>
     );
