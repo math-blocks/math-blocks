@@ -17,6 +17,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react-native/pure';
 import { Skia } from '@shopify/react-native-skia';
@@ -105,6 +106,30 @@ describe('MathProvider', () => {
     await fireEvent(getInput(), 'blur');
     await wait(100);
     expect(isKeypadShown()).toBe(false);
+  });
+
+  test('makes room for the keypad only while the keypad covers it', async () => {
+    await renderWithKeypad(
+      <MathEditor math={Editor.builders.row([])} testID="editor" />,
+    );
+    // The view around the children, which leaves room at its bottom.
+    const room = (): unknown => {
+      const view = screen.getByTestId('provider', hidden).children[0];
+      return typeof view === 'string'
+        ? undefined
+        : StyleSheet.flatten(view.props.style).paddingBottom;
+    };
+
+    // While the keypad slides in, the children keep their height, so
+    // nothing behind them shows above the keypad.
+    await fireEvent(getInput(), 'focus');
+    expect(room()).toBe(0);
+    await waitFor(() => expect(room()).toBe(300));
+
+    // They take the room back as soon as it starts to slide out.
+    await fireEvent(getInput(), 'blur');
+    await wait(100);
+    expect(room()).toBe(0);
   });
 
   test('draws the math on the keys once it has the font', async () => {
@@ -620,15 +645,17 @@ describe('MathScrollView', () => {
     // 300.
     placeInWindow({ provider: [0, 800] });
     await fireEvent(getInput('input-editor'), 'focus');
-    await wait(50);
+    // Once the keypad has slid in and the children have made room for it.
     // 650 plus a margin of 16, less the 500 above the keypad.
-    expect(scrollTo).toHaveBeenCalledWith({ y: 166, animated: true });
+    await waitFor(() =>
+      expect(scrollTo).toHaveBeenCalledWith({ y: 166, animated: true }),
+    );
 
     // A second reveal before the scroll reports where it got to goes to the
     // same place, rather than adding to where the first one was going.
     await fireEvent(getInput('input-editor'), 'blur');
     await fireEvent(getInput('input-editor'), 'focus');
-    await wait(50);
+    await wait(400);
     expect(scrollTo).toHaveBeenCalledTimes(1);
   });
 
@@ -641,8 +668,10 @@ describe('MathScrollView', () => {
     );
     placeInWindow({ provider: [0, 800] });
     await fireEvent(getInput('input-editor'), 'focus');
-    await wait(50);
-    expect(scrollTo).toHaveBeenLastCalledWith({ y: 166, animated: true });
+    // Once the keypad has slid in and the children have made room for it.
+    await waitFor(() =>
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 166, animated: true }),
+    );
 
     // Turned sideways, the provider is 400 high, and the keypad's top,
     // still 300 high in this test, is at 100.
