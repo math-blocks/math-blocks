@@ -98,9 +98,10 @@ export const getStrokeInFontUnits = (
 ): number => (glyph.strokeWidth ?? 0) * font.head.unitsPerEm;
 
 /**
- * Where and how big to draw a glyph's outline. See {@link getGlyphPlacement}.
+ * How to draw a glyph's outline: where, how big, with what stroke, and
+ * whether it's dimmed as pending. See {@link getGlyphDrawing}.
  */
-export type GlyphPlacement = {
+export type GlyphDrawing = {
   /**
    * Where the outline's origin goes in the scene. A stroked outline is drawn
    * half the stroke to the right of the glyph's position, where the
@@ -124,15 +125,15 @@ export type GlyphPlacement = {
 };
 
 /**
- * Where and how big to draw the outline of a glyph or an interpolated glyph.
- * The outline is glyph `node.glyph.glyphID` in its font for a glyph, and
+ * How to draw the outline of a glyph or an interpolated glyph: where, how
+ * big, with what stroke, and whether it's pending. The outline is glyph `node.glyph.glyphID` in its font for a glyph, and
  * {@link getInterpolatedGlyphPath} for an interpolated glyph. A glyph the
  * font couldn't provide is drawn with {@link getPlaceholderGlyphGeometry}
  * instead.
  */
-export const getGlyphPlacement = (
+export const getGlyphDrawing = (
   node: Glyph | InterpolatedGlyph,
-): GlyphPlacement => {
+): GlyphDrawing => {
   const glyph = node.type === 'char' ? node.glyph : node.interpolatedGlyph;
   const { font } = glyph.fontData;
   return {
