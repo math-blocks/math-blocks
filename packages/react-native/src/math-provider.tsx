@@ -231,14 +231,16 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
   const visible = target !== null;
 
   // The keypad's height once laid out, and whether the children leave room
-  // for it at the bottom. They make room as soon as it starts to slide in,
-  // and keep it until it has slid out.
+  // for it at the bottom. They make room only while the keypad covers it:
+  // once it has slid in, and until it starts to slide out. Room made any
+  // sooner, or kept any longer, would show what's behind the children
+  // (often black or white) between them and the moving keypad.
   const [keypadHeight, setKeypadHeight] = React.useState(0);
   const [reserved, setReserved] = React.useState(false);
   const slide = React.useRef(new Animated.Value(0)).current;
   React.useEffect(() => {
-    if (visible) {
-      setReserved(true);
+    if (!visible) {
+      setReserved(false);
     }
     const animation = Animated.timing(slide, {
       toValue: visible ? 1 : 0,
@@ -247,8 +249,8 @@ export const MathProvider = (props: MathProviderProps): React.ReactElement => {
       useNativeDriver: Platform.OS !== 'web',
     });
     animation.start(({ finished }) => {
-      if (finished && !visible) {
-        setReserved(false);
+      if (finished && visible) {
+        setReserved(true);
       }
     });
     return () => animation.stop();

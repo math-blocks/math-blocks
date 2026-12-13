@@ -139,12 +139,14 @@ test.describe('on a touch screen', () => {
     await expect(page.getByTestId('unstyled-editor-input')).toBeFocused();
     const tex = await page.getByTestId('unstyled-tex').textContent();
 
-    // The keypad came up and scrolled the editor above it. Once it's still,
-    // the cursor is at the end of the math, which is the canvas's right
-    // edge, unless the math is wider than the editor, and scrolled to it.
+    // The keypad came up and scrolled the editor above it. The scroll only
+    // starts once the keypad has slid in, so the editor has to stay still
+    // for longer than the slide. Then the cursor is at the end of the math,
+    // which is the canvas's right edge, unless the math is wider than the
+    // editor, and scrolled to it.
     await expect(async () => {
       const a = await math.boundingBox();
-      await page.waitForTimeout(100);
+      await page.waitForTimeout(400);
       expect(await math.boundingBox()).toEqual(a);
     }).toPass();
     const box = (await math.boundingBox())!;
