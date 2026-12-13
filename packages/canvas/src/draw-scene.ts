@@ -287,11 +287,17 @@ const drawLine = (
   node: SceneGraph.Line,
   drawContext: DrawContext,
 ): void => {
+  // An empty stroke is unset, as in the SVG renderer, where `stroke="none"`
+  // draws nothing. Canvas would ignore 'none' and stroke in the last color.
+  const stroke = node.style.stroke || drawContext.color;
+  if (isNone(stroke)) {
+    return;
+  }
   context.save();
   context.beginPath();
   context.moveTo(node.x1, node.y1);
   context.lineTo(node.x2, node.y2);
-  context.strokeStyle = node.style.stroke || drawContext.color;
+  context.strokeStyle = stroke;
   context.lineWidth = node.thickness;
   context.lineCap = 'butt';
   context.stroke();

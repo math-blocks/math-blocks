@@ -338,6 +338,24 @@ describe('drawScene calls', () => {
     expect(text).not.toContain('"black"');
   });
 
+  test("draws nothing for a line whose stroke is 'none'", () => {
+    const scene = typeset(Tex.parse('\\frac{1}{2}'));
+    const hide = (
+      node: Typesetter.SceneGraph.Node,
+    ): Typesetter.SceneGraph.Node =>
+      node.type === 'line'
+        ? { ...node, style: { stroke: 'none' } }
+        : node.type === 'group'
+          ? { ...node, children: node.children.map(hide) }
+          : node;
+    const text = formatTree({
+      ...scene,
+      content: hide(scene.content) as Typesetter.SceneGraph.Group,
+    });
+    expect(formatTree(scene)).toContain('lineTo');
+    expect(text).not.toContain('lineTo');
+  });
+
   test('throws on a node of an unknown type', () => {
     const scene = typeset(Tex.parse('x'));
     const unknown = {
