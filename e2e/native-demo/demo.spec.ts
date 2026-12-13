@@ -88,7 +88,7 @@ test.describe('the keypad', () => {
     expect(errors).toEqual([]);
   });
 
-  test('draws its labels again in a new theme', async ({ page }) => {
+  test('draws its labels again in a dark color scheme', async ({ page }) => {
     const errors = collectErrors(page);
     const input = page.getByTestId('input-answer');
     const keypad = page.getByTestId('keypad-provider-keypad');
@@ -109,10 +109,10 @@ test.describe('the keypad', () => {
     };
     const light = await showKeypad();
 
-    // Pressing the theme takes the focus from the input, which hides the
-    // keypad.
-    await page.getByRole('button', { name: 'Dark', exact: true }).click();
+    await page.getByRole('button', { name: 'Hide keypad' }).click();
     await expect(keypad).toHaveAttribute('aria-hidden', 'true');
+    // The demo, and the keypad with it, follows the system's color scheme.
+    await page.emulateMedia({ colorScheme: 'dark' });
     const dark = await showKeypad();
     expect(dark.equals(light)).toBe(false);
 

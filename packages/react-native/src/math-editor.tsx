@@ -129,7 +129,10 @@ export type MathEditorProps = FontScalingProps & {
 
   /** The color of the math and the cursor. Defaults to black. */
   readonly color?: string;
-  /** The color to highlight a selection with. Defaults to light blue. */
+  /**
+   * The color to highlight a selection with. `MathInput` defaults it to its
+   * color scheme's `selection` color; the editor on its own, to light blue.
+   */
   readonly selectionColor?: string;
   /**
    * The color of the handles at the ends of a selection made by touch.
@@ -144,7 +147,10 @@ export type MathEditorProps = FontScalingProps & {
    * `MathInput`), so that the math shows up on it.
    */
   readonly loupeColor?: string;
-  /** The placeholders' colors; see `MathView`. */
+  /**
+   * The placeholders' colors; see `MathView`. `MathInput` fills in any left
+   * out from its color scheme's placeholders.
+   */
   readonly placeholderColors?: Partial<Typesetter.SceneGraph.PlaceholderColors>;
   /** Draws the bounding box of each group and glyph. */
   readonly showHitboxes?: boolean;

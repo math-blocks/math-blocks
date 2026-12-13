@@ -15,6 +15,7 @@ import type {
 } from 'react-native';
 
 import * as Editor from '@math-blocks/editor';
+import * as Typesetter from '@math-blocks/typesetter';
 
 import type { EmptyRowPlaceholders } from './draw-scene';
 import { useFontScale } from './font-scale';
@@ -56,6 +57,8 @@ export type MathInputColors = {
   readonly accent: string;
   readonly focusGlow: string;
   readonly invalid: string;
+  /** The fill behind selected math. */
+  readonly selection: string;
 };
 
 export const MATH_INPUT_COLORS: {
@@ -74,6 +77,7 @@ export const MATH_INPUT_COLORS: {
     accent: '#2b59c3',
     focusGlow: 'rgba(43, 89, 195, 0.1)',
     invalid: '#b42318',
+    selection: '#b4d5fe',
   },
   dark: {
     text: '#f3f3f0',
@@ -87,6 +91,7 @@ export const MATH_INPUT_COLORS: {
     accent: '#7c9cf0',
     focusGlow: 'rgba(124, 156, 240, 0.12)',
     invalid: '#f07466',
+    selection: '#34507f',
   },
 };
 
@@ -335,8 +340,9 @@ export const getMathInputBoxStyle = (
  * input's `MathInputHandle`.
  *
  * It reads the font from `FontDataContext`, as `MathView` does, and picks
- * its colors from the system's light or dark color scheme
- * (`MATH_INPUT_COLORS`).
+ * its colors, including the selection's and the empty rows' placeholders',
+ * from the system's light or dark color scheme (`MATH_INPUT_COLORS` and
+ * `SceneGraph.PLACEHOLDER_COLORS`).
  */
 export const MathInput = React.forwardRef<MathInputHandle, MathInputProps>(
   (props, ref) => {
@@ -358,10 +364,33 @@ export const MathInput = React.forwardRef<MathInputHandle, MathInputProps>(
     const fontSize =
       (unscaledFontSize ?? (inline ? INLINE_FONT_SIZE : DEFAULT_FONT_SIZE)) *
       useFontScale(props);
-    const colors =
-      useColorScheme() === 'dark'
-        ? MATH_INPUT_COLORS.dark
-        : MATH_INPUT_COLORS.light;
+    const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+    const colors = MATH_INPUT_COLORS[scheme];
+    // The color scheme's placeholders, with any the app gives in their place.
+    // An undefined color keeps the scheme's. The colors are compared one by
+    // one, so that an object written out in the props, new on each render,
+    // keeps the same result.
+    const {
+      borderColor,
+      activeBorderColor,
+      activeBackground,
+      solidBackground,
+    } = props.placeholderColors ?? {};
+    const placeholderColors = React.useMemo(() => {
+      const defaults = Typesetter.SceneGraph.PLACEHOLDER_COLORS[scheme];
+      return {
+        borderColor: borderColor ?? defaults.borderColor,
+        activeBorderColor: activeBorderColor ?? defaults.activeBorderColor,
+        activeBackground: activeBackground ?? defaults.activeBackground,
+        solidBackground: solidBackground ?? defaults.solidBackground,
+      };
+    }, [
+      scheme,
+      borderColor,
+      activeBorderColor,
+      activeBackground,
+      solidBackground,
+    ]);
 
     const initial = React.useMemo(
       () => math ?? Editor.builders.row([]),
@@ -465,10 +494,10 @@ export const MathInput = React.forwardRef<MathInputHandle, MathInputProps>(
             radicalDegreeAlgorithm={props.radicalDegreeAlgorithm}
             glyphStrokeWidth={props.glyphStrokeWidth}
             fontVariations={props.fontVariations}
-            selectionColor={props.selectionColor}
+            selectionColor={props.selectionColor ?? colors.selection}
             selectionHandleColor={props.selectionHandleColor}
             loupeColor={props.loupeColor ?? colors.background}
-            placeholderColors={props.placeholderColors}
+            placeholderColors={placeholderColors}
             showHitboxes={props.showHitboxes}
             onCursorMove={props.onCursorMove}
             onMissingGlyph={props.onMissingGlyph}
