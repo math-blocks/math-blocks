@@ -1,5 +1,13 @@
 # @math-blocks/react-native
 
+## 0.1.2
+
+### Patch Changes
+
+- d6d4181: `MathInput` draws its selection and its empty rows' placeholders in its color scheme's colors, so they no longer stay light in a dark color scheme. `MATH_INPUT_COLORS` has a new `selection` color for each scheme.
+- 1aaa871: The loupe's card can be colored with the new `loupeColor` prop on `MathInput`, which defaults to the color scheme's background, so light math in a dark color scheme no longer shows on a white card.
+- f54d657: `MathProvider` makes room for the keypad only once it has slid in, and gives the room back as soon as it starts to slide out, so no black or white band shows between the app and the moving keypad.
+
 ## 0.1.1
 
 ### Patch Changes
