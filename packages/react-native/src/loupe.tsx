@@ -30,7 +30,8 @@ const SLIDE_MS = 100;
 // How big the loupe starts when it grows in.
 const START_SCALE = 0.8;
 
-const CARD_COLOR = 'white';
+/** The loupe's card color when none is given. */
+export const DEFAULT_LOUPE_COLOR = 'white';
 const SHADOW_COLOR = 'rgba(0, 0, 0, 0.2)';
 
 // The card and its pointer, as one shape, in the canvas, whose top-left
@@ -90,6 +91,7 @@ export const drawLoupe = (
   layout: LoupeLayout,
   picture: SkPicture,
   slideY = 0,
+  color: string = DEFAULT_LOUPE_COLOR,
 ): React.ReactElement => {
   const origin = { x: layout.bounds.x, y: layout.bounds.y };
   const { card, zoom } = layout;
@@ -102,7 +104,7 @@ export const drawLoupe = (
   );
   return (
     <Group>
-      <Path path={makeOutline(layout, origin)} color={CARD_COLOR}>
+      <Path path={makeOutline(layout, origin)} color={color}>
         <Shadow dx={0} dy={1} blur={6} color={SHADOW_COLOR} />
       </Path>
       <Group clip={clip}>
@@ -152,10 +154,15 @@ const useSlide = (target: number): number => {
 type CardProps = {
   readonly layout: LoupeLayout;
   readonly picture: SkPicture;
+  readonly color?: string;
 };
 
 // The loupe's canvas, which fades and grows in when it's first shown.
-const LoupeCanvas = ({ layout, picture }: CardProps): React.ReactElement => {
+const LoupeCanvas = ({
+  layout,
+  picture,
+  color,
+}: CardProps): React.ReactElement => {
   const shown = React.useRef(new Animated.Value(0)).current;
   React.useEffect(() => {
     Animated.timing(shown, {
@@ -196,7 +203,7 @@ const LoupeCanvas = ({ layout, picture }: CardProps): React.ReactElement => {
       testID={LOUPE_TEST_ID}
     >
       <Canvas style={{ width: size.width, height: size.height }}>
-        {drawLoupe(layout, picture, slideY)}
+        {drawLoupe(layout, picture, slideY, color)}
       </Canvas>
     </Animated.View>
   );
@@ -256,6 +263,11 @@ type Props = {
   readonly picture: SkPicture;
   /** The editor's font size, which sets the loupe's zoom. */
   readonly fontSize: number;
+  /**
+   * The card's color, which the math is drawn on. Defaults to white, so
+   * math drawn in a light color needs a dark one.
+   */
+  readonly color?: string;
 };
 
 /**
@@ -310,7 +322,11 @@ export const Loupe = (props: Props): React.ReactElement | null => {
   }
   return (
     <OverlayPortal>
-      <LoupeCanvas layout={layout} picture={props.picture} />
+      <LoupeCanvas
+        layout={layout}
+        picture={props.picture}
+        color={props.color}
+      />
     </OverlayPortal>
   );
 };

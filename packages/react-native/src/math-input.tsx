@@ -106,6 +106,7 @@ type EditorProps = Pick<
   | 'fontVariations'
   | 'selectionColor'
   | 'selectionHandleColor'
+  | 'loupeColor'
   | 'placeholderColors'
   | 'showHitboxes'
   | 'onCursorMove'
@@ -466,6 +467,7 @@ export const MathInput = React.forwardRef<MathInputHandle, MathInputProps>(
             fontVariations={props.fontVariations}
             selectionColor={props.selectionColor}
             selectionHandleColor={props.selectionHandleColor}
+            loupeColor={props.loupeColor ?? colors.background}
             placeholderColors={props.placeholderColors}
             showHitboxes={props.showHitboxes}
             onCursorMove={props.onCursorMove}

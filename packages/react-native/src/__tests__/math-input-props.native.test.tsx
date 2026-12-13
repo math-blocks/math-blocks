@@ -10,7 +10,7 @@ import * as Tex from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import type { MathEditorProps } from '../math-editor';
-import { MathInput } from '../math-input';
+import { MATH_INPUT_COLORS, MathInput } from '../math-input';
 import type { MathInputProps } from '../math-input';
 import { FontProvider } from './font-provider';
 import { loadStix } from './fonts';
@@ -52,6 +52,7 @@ test('MathInput passes the editor props on to its editor', async () => {
     fontVariations: { wght: 600 },
     selectionColor: '#ffcc00',
     selectionHandleColor: '#00aa00',
+    loupeColor: '#123456',
     placeholderColors: { borderColor: '#999999' },
     showHitboxes: true,
     onCursorMove: () => {},
@@ -63,4 +64,15 @@ test('MathInput passes the editor props on to its editor', async () => {
     </FontProvider>,
   );
   expect(mockEditorProps.at(-1)).toMatchObject(passed);
+});
+
+test("MathInput's loupe is its color scheme's background by default", async () => {
+  await render(
+    <FontProvider value={stix}>
+      <MathInput math={Tex.parse('x')} />
+    </FontProvider>,
+  );
+  expect(mockEditorProps.at(-1)?.loupeColor).toBe(
+    MATH_INPUT_COLORS.light.background,
+  );
 });
