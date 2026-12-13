@@ -214,7 +214,7 @@ const drawOutline = (
   canvas: SkCanvas,
   path: SkPath,
   color: string,
-  { x, y, scale, strokeWidth, pending }: SceneGraph.GlyphPlacement,
+  { x, y, scale, strokeWidth, pending }: SceneGraph.GlyphDrawing,
 ): void => {
   saveLayer(canvas, pending);
   canvas.translate(x, y);
@@ -259,7 +259,7 @@ const drawGlyph = (
     canvas,
     getPath(glyph.fontData.font, glyph.glyphID),
     color,
-    SceneGraph.getGlyphPlacement(node),
+    SceneGraph.getGlyphDrawing(node),
   );
 };
 
@@ -272,7 +272,7 @@ const drawInterpolatedGlyph = (
     canvas,
     skiaPathFromFontPath(SceneGraph.getInterpolatedGlyphPath(node)),
     node.style.fill ?? context.color,
-    SceneGraph.getGlyphPlacement(node),
+    SceneGraph.getGlyphDrawing(node),
   );
 };
 

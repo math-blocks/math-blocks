@@ -208,7 +208,7 @@ const drawGlyph = (
   }
 
   const { x, y, scale, strokeWidth, pending } =
-    SceneGraph.getGlyphPlacement(node);
+    SceneGraph.getGlyphDrawing(node);
 
   // Always uses paths since browsers do weird things to glyphs when rendering
   // them in <text> elements. The outline itself lives in the SVG's <defs>;
@@ -236,7 +236,7 @@ const drawInterpolatedGlyph = (
 ): React.ReactElement => {
   const { interpolatedGlyph, style } = node;
   const { x, y, scale, strokeWidth, pending } =
-    SceneGraph.getGlyphPlacement(node);
+    SceneGraph.getGlyphDrawing(node);
 
   // Always uses paths since browsers do weird things to glyphs when rendering
   // them in <text> elements. As in drawGlyph, a stroked outline is drawn half

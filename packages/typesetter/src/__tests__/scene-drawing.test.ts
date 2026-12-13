@@ -226,14 +226,14 @@ const interpolatedNode = (
   style: STYLE,
 });
 
-describe('getGlyphPlacement', () => {
+describe('getGlyphDrawing', () => {
   test('scales a glyph from font units to its size, at its position', () => {
     const glyph = Layout.makeGlyph(
       'x',
       stix.font.getGlyphID('x'),
       makeContext(stix),
     );
-    expect(SceneGraph.getGlyphPlacement(charNode(glyph, 10, 20))).toEqual({
+    expect(SceneGraph.getGlyphDrawing(charNode(glyph, 10, 20))).toEqual({
       x: 10,
       y: 20,
       scale: glyph.size / stix.font.head.unitsPerEm,
@@ -248,16 +248,16 @@ describe('getGlyphPlacement', () => {
       stix.font.getGlyphID('x'),
       makeContext(stix, 0.02),
     );
-    const placement = SceneGraph.getGlyphPlacement(charNode(glyph, 10, 20));
-    expect(placement.x).toBeCloseTo(10 + SceneGraph.getStroke(glyph) / 2);
-    expect(placement.strokeWidth).toBe(
+    const drawing = SceneGraph.getGlyphDrawing(charNode(glyph, 10, 20));
+    expect(drawing.x).toBeCloseTo(10 + SceneGraph.getStroke(glyph) / 2);
+    expect(drawing.strokeWidth).toBe(
       SceneGraph.getStrokeInFontUnits(glyph, stix.font),
     );
   });
 
   test('places an interpolated glyph the same way, and says it is pending', () => {
     const node = interpolatedNode(stix, 0.5, 0.02);
-    expect(SceneGraph.getGlyphPlacement(node)).toEqual({
+    expect(SceneGraph.getGlyphDrawing(node)).toEqual({
       x: 10 + SceneGraph.getStroke(node.interpolatedGlyph) / 2,
       y: 20,
       scale: 64 / stix.font.head.unitsPerEm,
