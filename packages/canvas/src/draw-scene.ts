@@ -201,7 +201,7 @@ const drawOutline = (
   context: CanvasContext,
   path: Path2D,
   color: string,
-  { x, y, scale, strokeWidth, pending }: SceneGraph.GlyphPlacement,
+  { x, y, scale, strokeWidth, pending }: SceneGraph.GlyphDrawing,
 ): void => {
   const draw = (target: CanvasContext): void => {
     target.save();
@@ -245,7 +245,7 @@ const drawGlyph = (
       context,
       getPath(glyph.fontData.font, glyph.glyphID),
       color,
-      SceneGraph.getGlyphPlacement(node),
+      SceneGraph.getGlyphDrawing(node),
     );
     return;
   }
@@ -278,7 +278,7 @@ const drawInterpolatedGlyph = (
     context,
     pathFromFontPath(SceneGraph.getInterpolatedGlyphPath(node)),
     node.style.fill ?? drawContext.color,
-    SceneGraph.getGlyphPlacement(node),
+    SceneGraph.getGlyphDrawing(node),
   );
 };
 
