@@ -139,7 +139,9 @@ export type MathEditorProps = FontScalingProps & {
   /**
    * The background of the loupe that magnifies the math while a finger moves
    * the cursor. `MathInput` defaults it to its color scheme's background;
-   * the editor on its own, to white.
+   * the editor on its own, to white. Set it whenever the math has a color of
+   * its own (`color`) or the host draws the background (`unstyled` on
+   * `MathInput`), so that the math shows up on it.
    */
   readonly loupeColor?: string;
   /** The placeholders' colors; see `MathView`. */
