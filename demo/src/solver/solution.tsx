@@ -13,7 +13,13 @@ import {
   useNoteActivation,
 } from './active-step';
 import { measureRowAxis } from './line-axis';
-import { colourNodes, focusedStep, printLine } from './solution-lines';
+import {
+  colourNodes,
+  focusedStep,
+  printLine,
+  showsOwnLine,
+  shownLine,
+} from './solution-lines';
 import type { Solution, StepView } from './solution-lines';
 import { revealState } from './step-by-step';
 import type { Reveal } from './step-by-step';
@@ -316,8 +322,12 @@ const Step = ({
     ? state === 'earlier'
     : focus != null && view.num !== focus && !view.num.startsWith(`${focus}.`);
   const recallDimmed = dimmed || state === 'previous';
-  const recall = printLine(view.before) !== above;
+  // A step that shows a line of its own doesn't start from the line above.
+  const recall = !showsOwnLine(view.step) && printLine(view.before) !== above;
   const noteActivation = useNoteActivation(view, recall, activeStep);
+  // The next step starts from this step's line, unless this step shows a
+  // line of its own in its place.
+  const startOf = showsOwnLine(view.step) ? undefined : next;
   const canExpand = view.substeps.length > 0;
   const isExpanded = canExpand && expanded.has(view.num);
   const afterTag = view.tag ?? tag;
@@ -391,21 +401,21 @@ const Step = ({
           tags={[beforeTag]}
         />
         <Line
-          node={view.after}
+          node={shownLine(view)}
           dimmed={dimmed}
           view={view}
           viewRecalls
-          startOf={next}
+          startOf={startOf}
           tags={[afterTag]}
         />
       </div>
     ) : (
       <Line
-        node={view.after}
+        node={shownLine(view)}
         note={note}
         dimmed={dimmed}
         view={view}
-        startOf={next}
+        startOf={startOf}
         tags={[afterTag]}
       />
     );
@@ -485,7 +495,9 @@ const Steps = ({
         <Step
           key={view.num}
           view={view}
-          above={index === 0 ? above : printLine(steps[index - 1].after)}
+          // A step after one that shows a line of its own, such as a 'recall
+          // fact' step, recalls the line it starts from.
+          above={index === 0 ? above : printLine(shownLine(steps[index - 1]))}
           next={steps[index + 1] ?? next}
           depth={depth}
           expanded={expanded}

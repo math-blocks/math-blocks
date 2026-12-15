@@ -7,6 +7,7 @@ import {
   buildSolution,
   focusedStep,
   printLine,
+  shownLine,
   toggleStep,
 } from '../solution-lines';
 import type { StepView } from '../solution-lines';
@@ -263,6 +264,32 @@ describe('buildSolution', () => {
     );
     expect(new Set(inner).size).toEqual(3);
     expect(inner).not.toContain('var(--link-d)');
+  });
+
+  test('keeps a rule’s reminder, which shows the rule in place of its line', () => {
+    const given = Editor.parse(Tex.parse('y = \\frac{x}{x + 1}'));
+    const result = solve({
+      type: 'Differentiate',
+      relation: given as Semantic.types.Eq,
+      variable: Semantic.builders.identifier('x'),
+    });
+    const views = buildSolution(given, result.steps).steps;
+
+    expect(views[1].substeps.map((view) => view.step.kind)).toEqual([
+      Solver.StepKind.RecallFact,
+      Solver.StepKind.IdentifyFunctions,
+      Solver.StepKind.SubstituteIntoFact,
+      Solver.StepKind.Differentiate,
+      Solver.StepKind.Differentiate,
+      Solver.StepKind.SimplifyExpression,
+    ]);
+    const recall = views[1].substeps[0];
+    expect(printLine(shownLine(views[1].substeps[1]))).toMatchInlineSnapshot(
+      `"f\\left(x\\right)=x, g\\left(x\\right)=x+1"`,
+    );
+    expect(printLine(shownLine(recall))).toMatchInlineSnapshot(
+      `"\\frac{d}{dx}\\left(\\frac{f\\left(x\\right)}{g\\left(x\\right)}\\right)=\\frac{f′\\left(x\\right)g\\left(x\\right)-f\\left(x\\right)g′\\left(x\\right)}{\\left(g\\left(x\\right)\\right)^{2}}"`,
+    );
   });
 
   test('skips steps whose line prints the same before and after', () => {
