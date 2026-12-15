@@ -104,6 +104,22 @@ export const lastStopIn = (
 };
 
 /**
+ * The step whose substeps "Skip to the end of this step" skips through: the
+ * innermost step around `position` that has more stops after it. Null when
+ * there's none, so the button skips to the answer instead.
+ */
+export const stepToSkip = (
+  walk: readonly string[],
+  position: Position,
+): string | null => {
+  let parent = position == null ? null : parentOf(position);
+  while (parent != null && lastStopIn(walk, parent) === position) {
+    parent = parentOf(parent);
+  }
+  return parent;
+};
+
+/**
  * How a step shows in the Step by step view at `position`:
  *
  * - `current`: the step it's on, which is highlighted.
