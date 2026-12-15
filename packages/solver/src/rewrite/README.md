@@ -346,6 +346,16 @@ runs, following the Ideas framework's services:
   `(a + b)^2 -> a^2 + b^2`, for explaining a student's wrong step. A
   `MistakeRule` isn't a `Rule`, and its steps aren't `DraftStep`s, so no
   strategy can use one.
+- `diagnose(before, after, strategy)` describes a student's step. Whether
+  it's accepted depends only on `checkValidity` (`areEquivalent` or
+  `haveSameSolutions`). A valid step is 'expected' if it matches a step from
+  `nextSteps`, or the whole expression after one of that step's substeps
+  (a micro-step); a 'detour' if a simplify rule anywhere, or the same
+  operation on both sides, explains it; and 'unrecognized' otherwise. A
+  wrong step is a 'mistake' if a mistake rule anywhere explains it, and
+  'invalid' otherwise. `diagnoseSteps` follows the strategy across a
+  student's steps, and starts it again from the student's expression after
+  any step that isn't one of the strategy's own.
 
 The preferred step is chosen by strategy order first: a step offered earlier
 wins. Steps the strategy ranks equally share a `tieGroup` on their branch.
