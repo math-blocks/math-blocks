@@ -353,7 +353,11 @@ runs, following the Ideas framework's services:
   (a micro-step); a 'detour' if a simplify rule anywhere, or the same
   operation on both sides, explains it; and 'unrecognized' otherwise. A
   wrong step is a 'mistake' if a mistake rule anywhere explains it, and
-  'invalid' otherwise. `diagnoseSteps` follows the strategy across a
+  'invalid' otherwise.
+- `explainStep(before, after)` searches short sequences of rules (3 by
+  default), breadth first, for every one that reaches a student's step
+  that combines several. `diagnose` uses it for a valid step no single rule
+  explains ('combined'), and, with mistake rules too, for a wrong one. `diagnoseSteps` follows the strategy across a
   student's steps, and starts it again from the student's expression after
   any step that isn't one of the strategy's own.
 
