@@ -53,7 +53,7 @@ export type UnsolvedReason =
        *   or `x + 1 = 3` followed by `y + 1 = 3`.
        * - 'unsolved-relation': the solver can't solve the equation or
        *   inequality, such as a cubic, a quadratic inequality, or one with
-       *   the variable in an exponent or a denominator.
+       *   the variable in an exponent.
        */
       readonly reason: 'not-one-variable' | 'unsolved-relation';
     };
@@ -157,9 +157,10 @@ const canonicalString = (node: Semantic.types.Node): string => {
   if (node.type === NodeType.Number) {
     return node.value;
   }
-  // A quadratic with no real solutions, which matches a relation between
-  // numbers that's false.
-  if (node.type === NodeType.False) {
+  // No solutions, which matches a relation between numbers that's false:
+  // a quadratic with no real solutions, or a rational equation whose
+  // solutions were all extraneous.
+  if (node.type === NodeType.False || node.type === NodeType.EmptySet) {
     return 'false';
   }
   if (isNumericRelation(node) && getVariableNames(node).size === 0) {
@@ -221,6 +222,10 @@ const isSolvedFor = (
 ): boolean => {
   if (answer.type === 'Sequence') {
     return answer.args.every((arg) => isSolvedFor(arg, variable));
+  }
+  // A rational equation whose solutions were all extraneous.
+  if (answer.type === NodeType.EmptySet) {
+    return true;
   }
   if (!isNumericRelation(answer)) {
     return false;
@@ -320,6 +325,26 @@ const solveRelation = (
   if (relation.args.length !== 2) {
     // Chained relations such as `1 < x < 3` aren't supported.
     return undefined;
+  }
+
+  // An equation with the variable in a denominator, such as
+  // `\frac{1}{x} + 1 = 2`. Its answer leaves out the values that make a
+  // denominator zero, so `\frac{x}{x} = 1 -> x = x` isn't equivalent: the
+  // first holds for every `x` but 0, the second for every `x`.
+  if (relation.type === NodeType.Equals) {
+    const rational = Solver.solveProblem({
+      type: 'SolveRationalEquation',
+      relation,
+      variable,
+    });
+    if (Solver.isGaveUp(rational)) {
+      return rational;
+    }
+    if (rational) {
+      return isSolvedFor(rational.answer, variable)
+        ? rational.answer
+        : undefined;
+    }
   }
 
   // Move every term to the left and simplify, so that `x^2 + 5x = -6`
@@ -624,7 +649,8 @@ const isSimplifiedAnswer = (
 /**
  * Whether `prev` and `next` have the same answers, in any order, since a
  * quadratic's solutions can be listed either way. An answer listed twice
- * counts once, so `x = \pm 0` matches `x = 0`.
+ * counts once, so `x = \pm 0` matches `x = 0`, and `x = 6, x = 6` matches
+ * `x = 6`, which is how a rational equation lists it.
  */
 const sameNumericAnswers = (
   prev: readonly NumericAnswer[],

@@ -156,6 +156,7 @@ const describe = (
     case 'linear equation':
     case 'linear inequality':
     case 'quadratic equation':
+    case 'rational equation':
       return [text(`A ${kind}`), ...inVariables];
     case 'equation':
     case 'inequality':
@@ -182,6 +183,7 @@ const actionLabel = (problem: Solver.Problem): LabelPart[] => {
       return [text('Solve the system')];
     case 'SolveLinearRelation':
     case 'SolveQuadraticEquation':
+    case 'SolveRationalEquation':
       return [text('Solve for '), variable(problem.variable.name)];
   }
 };

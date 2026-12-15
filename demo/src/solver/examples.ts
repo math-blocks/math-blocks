@@ -91,6 +91,27 @@ export const EXAMPLE_GROUPS: readonly ExampleGroup[] = [
     ],
   },
   {
+    name: 'Rational equations',
+    examples: [
+      {
+        tex: '\\frac{1}{x} + 1 = 2',
+        label: '1/x + 1 = 2',
+        action: 'SolveRationalEquation',
+      },
+      {
+        tex: '\\frac{x}{x + 1} = 2',
+        label: 'x/(x + 1) = 2',
+        action: 'SolveRationalEquation',
+      },
+      {
+        tex: '\\frac{x}{x − 1} = \\frac{1}{x − 1}',
+        label: 'x/(x − 1) = 1/(x − 1)',
+        action: 'SolveRationalEquation',
+        note: 'extraneous solution',
+      },
+    ],
+  },
+  {
     name: 'Derivatives',
     examples: [
       {

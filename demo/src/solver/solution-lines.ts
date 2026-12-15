@@ -153,6 +153,10 @@ export const printLine = (node: Semantic.types.Node): string =>
 const isLine = (node: Semantic.types.Node): boolean =>
   node.type === 'Sequence' || Semantic.util.isNumericRelation(node);
 
+const isCheck = (step: Solver.Step): boolean =>
+  step.kind === Solver.StepKind.NoteRestrictions ||
+  step.kind === Solver.StepKind.CheckForExtraneousSolutions;
+
 // A step that only wraps one substep on one side, which the view shows as
 // that substep, e.g. "Collect like terms on the left".
 const unwrap = (
@@ -206,7 +210,9 @@ const buildSteps = (
     // Some steps don't change how the line prints, e.g. 'simplify
     // multiplication' when it only regroups the factors.
     // TODO(#906): drop this once the solver stops making these steps.
-    if (printLine(before) === printLine(after)) {
+    // Noting a rational equation's restrictions, or checking its solutions,
+    // doesn't change the line either, but its description says what it found.
+    if (printLine(before) === printLine(after) && !isCheck(step)) {
       continue;
     }
 

@@ -45,6 +45,7 @@ describe('getApplicableProblems', () => {
     ${'f(x,y)=x^2y'}      | ${'function'}                   | ${['x', 'y']}      | ${['Differentiate x', 'Differentiate y']}
     ${'y=e^x'}            | ${'equation'}                   | ${['x', 'y']}      | ${['Differentiate x']}
     ${'x=2y+3'}           | ${'linear equation'}            | ${['x', 'y']}      | ${['SolveLinearRelation y', 'Differentiate x', 'Differentiate y']}
+    ${'\\frac{1}{x}+1=2'} | ${'rational equation'}          | ${['x']}           | ${['SolveRationalEquation x']}
   `('$input', ({ input, kind, variables, problems }) => {
     expect(summarize(input)).toEqual({ kind, variables, problems });
   });
