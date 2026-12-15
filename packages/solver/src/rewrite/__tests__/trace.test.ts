@@ -100,6 +100,20 @@ describe('fromRule', () => {
     ).toEqual(['1', '2']);
   });
 
+  test('ranks the steps of one application equally', () => {
+    const node = parse('x');
+
+    const [a, b] = toArray(fromRule(oneOrTwo)(node, rootContext()));
+    const [c] = toArray(fromRule(oneOrTwo)(node, rootContext()));
+
+    expectStep(a);
+    expectStep(b);
+    expectStep(c);
+    expect(a.tieGroup).toBeDefined();
+    expect(a.tieGroup).toBe(b.tieGroup);
+    expect(c.tieGroup).not.toBe(a.tieGroup);
+  });
+
   test('each step finishes at the rewritten node', () => {
     const node = parse('x + 0');
 

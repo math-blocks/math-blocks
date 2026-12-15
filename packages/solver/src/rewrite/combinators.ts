@@ -98,6 +98,27 @@ export const choice = (...strategies: readonly Strategy[]): Strategy =>
     }
   };
 
+/**
+ * Unordered choice: every alternative of every strategy, with their steps
+ * ranked equally. The branches come in the order of the strategies, but
+ * their steps share one `tieGroup`, so the tutoring services choose between
+ * them by their own tie-break (see `services/next-steps.ts`) instead of by
+ * their order. This is the Ideas framework's `<|>`; `choice` is its
+ * left-biased `|>`. `run` still takes the first alternative.
+ *
+ * Fails only if every strategy fails. `unordered()` with no strategies
+ * always fails.
+ */
+export const unordered = (...strategies: readonly Strategy[]): Strategy =>
+  function* (node, context): Generator<Branch> {
+    const tieGroup = {};
+    for (const strategy of strategies) {
+      for (const branch of strategy(node, context)) {
+        yield branch.type === 'step' ? { ...branch, tieGroup } : branch;
+      }
+    }
+  };
+
 /** Applies `strategy` if it's applicable, otherwise finishes unchanged. */
 export const tryS = (strategy: Strategy): Strategy =>
   choice(strategy, identity);
