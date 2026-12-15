@@ -35,6 +35,16 @@ import { GESTURE_TEST_IDS } from '../use-touch-selection';
 import { FontProvider } from './font-provider';
 import { loadStix } from './fonts';
 
+// What the native driver is asked to do, which has no types of its own.
+const { API: nativeAnimated } = jest.requireActual<{
+  readonly default: {
+    readonly API: {
+      startListeningToAnimatedNodeValue: (tag: number) => void;
+      dropAnimatedNode: (tag: number) => void;
+    };
+  };
+}>('react-native/src/private/animated/NativeAnimatedHelper').default;
+
 let stix: FontData;
 beforeAll(async () => {
   stix = await loadStix();
@@ -432,6 +442,38 @@ describe('selection handles', () => {
     expect(StyleSheet.flatten(layer.props.style)).toMatchObject({
       transform: [{ translateX: -12 }],
     });
+  });
+
+  test('keep moving with the math after they hide and show again', async () => {
+    // On iOS and Android the ScrollView sets the offset's node on the UI
+    // thread. That node has to last as long as the editor: one made again
+    // when the handles show is one that the ScrollView doesn't set, which
+    // leaves the handles where the math was when they hid.
+    const listened: number[] = [];
+    const dropped: number[] = [];
+    jest
+      .spyOn(nativeAnimated, 'startListeningToAnimatedNodeValue')
+      .mockImplementation((tag: number) => {
+        listened.push(tag);
+      });
+    jest
+      .spyOn(nativeAnimated, 'dropAnimatedNode')
+      .mockImplementation((tag: number) => {
+        dropped.push(tag);
+      });
+    const handle = await renderEditor();
+    // The ScrollView's onScroll listens to the offset's node, to send its
+    // value to JavaScript.
+    expect(listened).toHaveLength(1);
+    const [scrollTag] = listened;
+    await doubleTap();
+    expect(handlesShown()).toBe(true);
+    // Typing hides the handles, and a double tap shows them again.
+    await typeOver(handle);
+    expect(handlesShown()).toBe(false);
+    await doubleTap();
+    expect(handlesShown()).toBe(true);
+    expect(dropped).not.toContain(scrollTag);
   });
 
   test('a handle scrolled out of the editor is hidden', async () => {
