@@ -337,6 +337,11 @@ runs, following the Ideas framework's services:
   `MoveTermsToOneSide`), then the first operation in it and the part of the
   expression it applies to, then the expression after the step. They're
   kinds and nodes: the caller words them for its students.
+- `similar(a, b)` says whether two expressions or relations are the same
+  apart from the order of terms and factors, grouping, parentheses and
+  which side of a relation is which. `ready(node)` says whether a student
+  has finished: a polynomial written as its canonical form would be, or a
+  relation with the variable alone on one side.
 
 The preferred step is chosen by strategy order first: a step offered earlier
 wins. Steps the strategy ranks equally share a `tieGroup` on their branch.
