@@ -454,6 +454,11 @@ type Props = {
 
   readonly onMouseDown?: React.MouseEventHandler<SVGSVGElement>;
   readonly onDoubleClick?: React.MouseEventHandler<SVGSVGElement>;
+  // For selecting with a long press of a finger or a pen.
+  readonly onPointerDown?: React.PointerEventHandler<SVGSVGElement>;
+  readonly onPointerMove?: React.PointerEventHandler<SVGSVGElement>;
+  readonly onPointerUp?: React.PointerEventHandler<SVGSVGElement>;
+  readonly onPointerCancel?: React.PointerEventHandler<SVGSVGElement>;
 };
 
 const SceneView = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
@@ -466,6 +471,10 @@ const SceneView = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
     placeholders,
     onMouseDown,
     onDoubleClick,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
   } = props;
   const { width, height } = SceneGraph.getSceneSize(scene);
   const { x: padding, y: yAdjust } = SceneGraph.getSceneOffset(scene);
@@ -516,6 +525,10 @@ const SceneView = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
       aria-hidden={accessibilityHidden ? true : undefined}
       onMouseDown={onMouseDown}
       onDoubleClick={onDoubleClick}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
     >
       {!shared && glyphDefs.length > 0 && (
         <defs>

@@ -183,6 +183,7 @@ export const MathView = React.forwardRef<SVGSVGElement, Props>((props, ref) => {
         }
         onMouseDown={userSelection.onMouseDown}
         onDoubleClick={userSelection.onDoubleClick}
+        {...userSelection.touch}
         style={{
           ...style,
           verticalAlign,
