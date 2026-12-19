@@ -120,16 +120,31 @@ test('a double tap selects all of the math rather than zooming', async ({
   const y = editor.y + editor.height / 2;
   // Focus the editor first, with a tap of its own, so that the double tap's
   // two taps aren't slowed down by the editor drawing its cursor for the
-  // first time. They have to be within the editor's DOUBLE_TAP_MS (300 ms),
-  // which a slow CI runner can miss otherwise.
+  // first time.
   await page.touchscreen.tap(x, y);
   await expect(caretOf(first)).toBeAttached();
-  await page.waitForTimeout(400);
-  await page.touchscreen.tap(x, y);
-  await page.touchscreen.tap(x, y);
-
-  // The selection is drawn as rectangles without a class.
-  await expect(first.locator('svg rect:not([class])').first()).toBeAttached();
+  // The two taps have to come within the editor's DOUBLE_TAP_MS (300 ms) of
+  // each other, which a slow CI runner can miss, so try again if they
+  // didn't. The times the taps lifted show in the message if it fails.
+  await page.evaluate(() => {
+    const ups: number[] = [];
+    (window as unknown as { ups: number[] }).ups = ups;
+    document.addEventListener('pointerup', (e) => ups.push(e.timeStamp));
+  });
+  const highlight = first.locator('svg rect:not([class])').first();
+  await expect(async () => {
+    // Long enough after any earlier tap not to pair with it.
+    await page.waitForTimeout(400);
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+    const ups = await page.evaluate(() =>
+      (window as unknown as { ups: number[] }).ups.map(Math.round),
+    );
+    // The selection is drawn as rectangles without a class.
+    await expect(highlight, `taps lifted at ${ups.join(', ')} ms`).toBeAttached(
+      { timeout: 1000 },
+    );
+  }).toPass({ timeout: 20_000 });
   expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
 });
 
