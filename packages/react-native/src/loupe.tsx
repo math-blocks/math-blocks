@@ -13,9 +13,12 @@ import { Animated, Easing, StyleSheet } from 'react-native';
 import type { LayoutRectangle } from 'react-native';
 
 import * as Typesetter from '@math-blocks/typesetter';
-
-import { layOutLoupe, LOUPE_RADIUS, POINTER_WIDTH } from './loupe-layout';
-import type { LoupeLayout, LoupeSide } from './loupe-layout';
+import {
+  layOutLoupe,
+  LOUPE_RADIUS,
+  POINTER_WIDTH,
+} from '@math-blocks/react-common';
+import type { LoupeLayout, LoupeSide } from '@math-blocks/react-common';
 import { MathProviderContext } from './math-provider-context';
 import type { ViewRef } from './math-provider-context';
 import { OverlayPortal } from './overlay-portal';

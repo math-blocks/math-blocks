@@ -27,7 +27,7 @@ import type { FontData } from '@math-blocks/opentype';
 import * as Tex from '@math-blocks/tex';
 
 import { LOUPE_TEST_ID } from '../loupe';
-import { SHADOW_MARGIN } from '../loupe-layout';
+import { SHADOW_MARGIN } from '@math-blocks/react-common';
 import { MathEditor } from '../math-editor';
 import type { MathEditorHandle } from '../math-editor';
 import { MathProvider } from '../math-provider';

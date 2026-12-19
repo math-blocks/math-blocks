@@ -1,6 +1,30 @@
-import type { LayoutRectangle } from 'react-native';
+// Where a loupe goes, and how it magnifies the math, while a finger moves the
+// cursor or a selection's end: plain geometry that MathEditor in
+// @math-blocks/react and in @math-blocks/react-native share. Sizes are in
+// CSS pixels on the web and points in React Native.
 
-import type { LayerSize, Insets } from './math-provider-context';
+/** A box: its top-left corner and its size. */
+export type LayoutRectangle = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+/** The size of what the loupe is drawn over: the screen, or an overlay. */
+export type LayerSize = { readonly width: number; readonly height: number };
+
+/**
+ * Space at each edge of the layer that the loupe keeps clear of, such as a
+ * phone's safe area insets, or the part of a web page that the keyboard or
+ * zooming hides.
+ */
+export type Insets = {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+};
 
 // The card's size and corners, in points. It's a little bigger than a
 // phone's loupe for text, and tall enough for a fraction or two at the

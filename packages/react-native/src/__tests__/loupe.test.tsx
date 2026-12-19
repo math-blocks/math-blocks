@@ -1,6 +1,7 @@
 // PNG snapshots of the loupe as drawLoupe draws it, with Skia's headless
 // mode; see draw-scene.test.tsx. Its behaviour is tested in
-// loupe.native.test.tsx, and where it goes in loupe-layout.test.ts.
+// loupe.native.test.tsx, and where it goes in loupe-layout.test.ts in
+// @math-blocks/react-common.
 import * as React from 'react';
 import { LoadSkiaWeb } from '@shopify/react-native-skia/lib/module/web';
 import type { SkImage } from '@shopify/react-native-skia';
@@ -11,7 +12,7 @@ import * as Tex from '@math-blocks/tex';
 import * as Typesetter from '@math-blocks/typesetter';
 
 import type * as Loupe from '../loupe';
-import { layOutLoupe } from '../loupe-layout';
+import { layOutLoupe } from '@math-blocks/react-common';
 import type * as DrawSceneToPicture from '../draw-scene-to-picture';
 import { loadStix } from './fonts';
 import { expectToMatchImageSnapshot } from './image-snapshot';
