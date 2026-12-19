@@ -1,3 +1,5 @@
+import { builders } from '@math-blocks/semantic';
+
 import { parse } from '../../test-util';
 import { UNDEFINED } from '../evaluate';
 import {
@@ -45,12 +47,25 @@ describe('evaluateNumeric', () => {
     '\\sqrt{-1}',
     '(-8)^{\\frac{1}{3}}',
     '0^{-1}',
+    '\\sqrt{\\arcsin 2}',
   ])('%s is undefined', (expr) => {
     expect(at(expr)).toBe(UNDEFINED);
   });
 
   test('rounds a value just outside [-1, 1] onto it', () => {
     expect(at('\\arcsin(\\sin x)', Math.PI / 2)).toBeCloseTo(Math.PI / 2, 6);
+  });
+
+  test('evaluates parentheses', () => {
+    const node = builders.sin(builders.parens(builders.identifier('x')));
+    expect(evaluateNumeric(node, new Map([['x', 1]]))).toBe(Math.sin(1));
+  });
+
+  test('throws for malformed numbers', () => {
+    const malformed = builders.number('0.(6)');
+    expect(() => evaluateNumeric(builders.sin(malformed), new Map())).toThrow(
+      'unsupported node: Number',
+    );
   });
 
   test('throws for nodes it does not handle', () => {

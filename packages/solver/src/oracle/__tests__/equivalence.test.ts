@@ -134,6 +134,8 @@ describe('areEquivalent with trig functions', () => {
     ['\\arcsin(\\sin x)', 'x'],
     ['\\sin \\frac{\\pi}{6}', '\\frac{\\sqrt{3}}{2}'],
     ['\\tan x', '\\frac{\\cos x}{\\sin x}'],
+    // 0^{x^2} is 0 except at x = 0, which only the special values try.
+    ['\\sin x + 0^{x^2}', '\\sin x'],
   ])('%s != %s', (a, b) => {
     expect(areEquivalent(parse(a), parse(b))).toBe('not-equivalent');
   });
