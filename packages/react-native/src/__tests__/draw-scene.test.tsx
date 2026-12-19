@@ -329,6 +329,24 @@ describe('drawScene', () => {
     expect(formatTree(scene, { showHitboxes: true })).toMatchSnapshot();
   });
 
+  test("draws nothing for a line whose stroke is 'none'", () => {
+    const scene = typeset(Tex.parse('\\frac{1}{2}'));
+    const hide = (
+      node: Typesetter.SceneGraph.Node,
+    ): Typesetter.SceneGraph.Node =>
+      node.type === 'line'
+        ? { ...node, style: { stroke: 'none' } }
+        : node.type === 'group'
+          ? { ...node, children: node.children.map(hide) }
+          : node;
+    const lines = formatCalls({
+      ...scene,
+      content: hide(scene.content) as Typesetter.SceneGraph.Group,
+    });
+    expect(formatCalls(scene).some((l) => l.includes('drawLine'))).toBe(true);
+    expect(lines.some((l) => l.includes('drawLine'))).toBe(false);
+  });
+
   test('a color and a highlight', async () => {
     const scene = typeset(Tex.parse('\\frac{1}{2}'));
     const lines = formatCalls(scene, { color: 'teal', highlight: 'yellow' });
