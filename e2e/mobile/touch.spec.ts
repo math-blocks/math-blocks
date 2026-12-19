@@ -84,6 +84,13 @@ test('a double tap selects all of the math rather than zooming', async ({
   const editor = await box(first);
   const x = editor.x + editor.width * 0.3;
   const y = editor.y + editor.height / 2;
+  // Focus the editor first, with a tap of its own, so that the double tap's
+  // two taps aren't slowed down by the editor drawing its cursor for the
+  // first time. They have to be within the editor's DOUBLE_TAP_MS (300 ms),
+  // which a slow CI runner can miss otherwise.
+  await page.touchscreen.tap(x, y);
+  await expect(caretOf(first)).toBeAttached();
+  await page.waitForTimeout(400);
   await page.touchscreen.tap(x, y);
   await page.touchscreen.tap(x, y);
 
