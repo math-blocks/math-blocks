@@ -24,6 +24,9 @@ export enum NodeType {
   Pi = 'Pi',
   Infinity = 'Infinity',
 
+  // Units of measure
+  Quantity = 'Quantity',
+
   // Pre-calculus
   AbsoluteValue = 'AbsoluteValue',
   Summation = 'Sum',

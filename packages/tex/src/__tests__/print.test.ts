@@ -37,6 +37,32 @@ describe('print', () => {
     expect(output).toEqual('x^{2}y^{2}');
   });
 
+  describe('degrees', () => {
+    test('° is a superscript \\circ', () => {
+      const output = print(
+        builders.row([
+          builders.char('3'),
+          builders.char('0'),
+          builders.char('\u00b0'),
+        ]),
+      );
+
+      expect(output).toEqual('30^{\\circ}');
+    });
+
+    test('° after a superscript has an empty base', () => {
+      const output = print(
+        builders.row([
+          builders.char('x'),
+          builders.subsup(undefined, [builders.char('2')]),
+          builders.char('\u00b0'),
+        ]),
+      );
+
+      expect(output).toEqual('x^{2}{}^{\\circ}');
+    });
+  });
+
   test('sup (nested)', () => {
     const output = print(
       builders.row([

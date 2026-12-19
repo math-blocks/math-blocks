@@ -140,6 +140,74 @@ describe('Editor.parse(Tex.parse(...))', () => {
       });
     });
 
+    describe('degrees', () => {
+      const deg = (value: string): Semantic.types.Node =>
+        b.quantity(num(value), 'degree');
+
+      test.each(['30°', '30^\\circ', '30^{\\circ}', '30\\degree'])(
+        '%s is 30 degrees',
+        (tex) => {
+          expectParse(tex, deg('30'));
+        },
+      );
+
+      test('\\sin 30^\\circ', () => {
+        expectParse('\\sin 30^\\circ', b.sin(deg('30')));
+      });
+
+      test('\\sin 30^\\circ\\cos 60^\\circ', () => {
+        expectParse(
+          '\\sin 30^\\circ\\cos 60^\\circ',
+          b.mul([b.sin(deg('30')), b.cos(deg('60'))], true),
+        );
+      });
+
+      test('-30^\\circ is the negation of 30°', () => {
+        expectParse('-30^\\circ', b.neg(deg('30')));
+      });
+
+      test('2x^\\circ applies the unit to x', () => {
+        expectParse(
+          '2x^\\circ',
+          b.mul([num('2'), b.quantity(x, 'degree')], true),
+        );
+      });
+
+      test('x+30^\\circ', () => {
+        expectParse('x+30^\\circ', b.add([x, deg('30')]));
+      });
+
+      test('(x+30)^\\circ applies the unit to the sum', () => {
+        expectParse(
+          '(x+30)^\\circ',
+          b.quantity(b.add([x, num('30')]), 'degree'),
+        );
+      });
+
+      test('a value with two units throws', () => {
+        expect(() => parse('30^\\circ^\\circ')).toThrow(
+          'A value can only have one unit',
+        );
+      });
+
+      // The solver can tell degrees from radians from the tree alone.
+      test.each([
+        ['\\sin 30^\\circ', 'degree'],
+        ['\\sin(-45^\\circ)', 'degree'],
+        ['\\sin\\left(\\frac{3\\pi}{2}\\right)', 'radian'],
+        ['\\sin\\left(\\frac{3}{2}\\pi\\right)', 'radian'],
+        ['\\cos\\frac{\\pi}{6}', 'radian'],
+        ['\\tan 2\\pi', 'radian'],
+        ['\\sin x', undefined],
+      ])('the angle in %s is in %s', (tex, unit) => {
+        const node = parse(tex);
+        if (!('arg' in node)) {
+          throw new Error(`${tex} has no arg`);
+        }
+        expect(Semantic.util.getAngleUnit(node.arg)).toEqual(unit);
+      });
+    });
+
     describe('other greek letters are identifiers', () => {
       test('2\\theta', () => {
         expectParse('2\\theta', b.mul([num('2'), b.identifier('θ')], true));
@@ -426,6 +494,11 @@ describe('Editor.parse(Tex.parse(...))', () => {
       ['|x-1|+2', '\\left|x-1\\right|+2'],
       ['a-b', 'a-b'],
       ['x^-2', 'x^{-2}'],
+      ['30\\degree', '30^{\\circ}'],
+      ['30^\\circ', '30^{\\circ}'],
+      ['-45^{\\circ}', '-45^{\\circ}'],
+      ['(x+30)^\\circ', '\\left(x+30\\right)^{\\circ}'],
+      ['\\frac{3\\pi}{2}', '\\frac{3\\pi}{2}'],
     ])('%s prints as %s and re-parses to the same tree', (tex, expected) => {
       const node = parse(tex);
       const printed = print(node);
@@ -695,7 +768,7 @@ describe('Editor.parse(Tex.parse(...))', () => {
       ['a\\approx b', "'≈' isn't supported yet"],
       ['a\\perp b', "'⊥' isn't supported yet"],
       ['a\\parallel b', "'∥' isn't supported yet"],
-      ['90^\\circ', "'∘' isn't supported yet"],
+      ['f\\circ g', "'∘' isn't supported yet"],
 
       // incomplete sums, products and limits
       [

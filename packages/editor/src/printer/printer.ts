@@ -220,6 +220,7 @@ export const print = (
           (expr.arg.type === Semantic.NodeType.Mul && expr.arg.implicit) ||
           expr.arg.type === Semantic.NodeType.Power || // pow has a higher precedence
           expr.arg.type === Semantic.NodeType.Root ||
+          expr.arg.type === Semantic.NodeType.Quantity || // so does °
           expr.arg.type === Semantic.NodeType.Function ||
           expr.arg.type === Semantic.NodeType.Derivative ||
           expr.arg.type === Semantic.NodeType.PartialDerivative ||
@@ -431,6 +432,29 @@ export const print = (
             ? '\u22ef'
             : '\u2026',
         );
+        break;
+      }
+      case Semantic.NodeType.Quantity: {
+        // e.g. 30°.  An arg that's more than a single number or letter is
+        // put in parens, e.g. (x + 30)°, so the unit applies to all of it.
+        const { arg } = expr;
+        const degree = makeChar('\u00B0');
+        if (
+          arg.type === Semantic.NodeType.Number ||
+          arg.type === Semantic.NodeType.Identifier ||
+          arg.type === Semantic.NodeType.Div
+        ) {
+          result = builders.row([..._getChildren(style, arg), degree]);
+        } else {
+          result = builders.row([
+            builders.delimited(
+              _getChildren(style, arg),
+              makeChar('('),
+              makeChar(')'),
+            ),
+            degree,
+          ]);
+        }
         break;
       }
       case Semantic.NodeType.Root: {
