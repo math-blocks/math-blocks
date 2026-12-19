@@ -8,6 +8,22 @@ import * as Semantic from '@math-blocks/semantic';
 
 type Node = Semantic.types.Node;
 
+/** SymPy's name for each trig function and inverse trig function. */
+const FUNCTIONS: Readonly<Record<string, string>> = {
+  Sin: 'sin',
+  Cos: 'cos',
+  Tan: 'tan',
+  Cot: 'cot',
+  Sec: 'sec',
+  Csc: 'csc',
+  ArcSin: 'asin',
+  ArcCos: 'acos',
+  ArcTan: 'atan',
+  ArcCot: 'acot',
+  ArcSec: 'asec',
+  ArcCsc: 'acsc',
+};
+
 const RELATIONS: Readonly<Record<string, string>> = {
   Equals: 'Eq',
   LessThan: 'Lt',
@@ -19,7 +35,8 @@ const RELATIONS: Readonly<Record<string, string>> = {
 /**
  * Writes `node` in SymPy's syntax, with every operation in parentheses so
  * that SymPy never has to guess how an implicit product groups.  Decimals
- * become fractions so that SymPy works with exact rationals.
+ * become fractions so that SymPy works with exact rationals.  Trig functions
+ * take their angles in radians.
  *
  * @param node The expression or relation to write.
  * @returns The SymPy source text, such as `Eq((2*x), 4)`.
@@ -64,7 +81,15 @@ export const toSympy = (node: Node): string => {
         : `root(${toSympy(node.radicand)}, ${toSympy(node.index)})`;
     case 'AbsoluteValue':
       return `Abs(${toSympy(node.arg)})`;
+    case 'Pi':
+      return 'pi';
+    // TODO(#1588): write an angle in degrees as `deg(30)`, once the semantic
+    // AST has a node for one.  `sympy_oracle.py` reads it as `30*pi/180`.
     default: {
+      const fn = FUNCTIONS[node.type];
+      if (fn && 'arg' in node) {
+        return `${fn}(${toSympy(node.arg)})`;
+      }
       const relation = RELATIONS[node.type];
       if (relation && 'args' in node && node.args.length === 2) {
         const [left, right] = node.args as readonly Node[];
@@ -88,6 +113,10 @@ export type Query =
       readonly a: string[];
       readonly b: string[];
       readonly var: string;
+      /** `[lo, hi, leftOpen, rightOpen]`: only solutions in it count. */
+      readonly interval?: readonly [string, string, boolean, boolean];
+      /** The integer parameters of a general solution, such as `k`. */
+      readonly integers?: readonly string[];
     }
   | { readonly op: 'equivalent'; readonly a: string; readonly b: string }
   | { readonly op: 'simplest'; readonly text: string; readonly value: string };
@@ -101,19 +130,56 @@ export type Answer = {
   readonly error?: string;
 };
 
+export type SolutionOptions = {
+  /**
+   * Only count solutions in this interval, such as `0 \le x < 2\pi` for
+   * `{ lo: 0, hi: 2\pi, rightOpen: true }`.  Both ends are closed unless
+   * `leftOpen` or `rightOpen` says otherwise.  It applies to both sides, so
+   * an answer `x = 2\pi` on `0 \le x < 2\pi` has no solutions.
+   */
+  readonly interval?: {
+    readonly lo: Node;
+    readonly hi: Node;
+    readonly leftOpen?: boolean;
+    readonly rightOpen?: boolean;
+  };
+  /**
+   * The integer parameters of a general solution, such as `k` in `x =
+   * \frac{\pi}{6} + 2k\pi`.  A relation with one of them stands for its
+   * solutions at every integer value of it.
+   */
+  readonly integers?: readonly string[];
+};
+
 /**
  * Asks whether two problems have the same solutions.
  *
  * @param a The first relation, or a `Sequence` of relations.
  * @param b The second relation, or a `Sequence` of relations.
  * @param variable The variable to solve for.
+ * @param options Restrict the solutions to an interval, or name the integer
+ *   parameters of a general solution.
  * @returns The query to pass to `ask`.
  */
-export const sameSolutions = (a: Node, b: Node, variable: string): Query => ({
+export const sameSolutions = (
+  a: Node,
+  b: Node,
+  variable: string,
+  { interval, integers }: SolutionOptions = {},
+): Query => ({
   op: 'same_solutions',
   a: relations(a),
   b: relations(b),
   var: variable,
+  ...(interval && {
+    interval: [
+      toSympy(interval.lo),
+      toSympy(interval.hi),
+      interval.leftOpen ?? false,
+      interval.rightOpen ?? false,
+    ],
+  }),
+  ...(integers && { integers }),
 });
 
 /**

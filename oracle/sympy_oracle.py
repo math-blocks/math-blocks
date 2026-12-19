@@ -3,17 +3,25 @@
 Reads one JSON query per line from stdin and writes one JSON answer per line
 to stdout, in the same order. Expressions arrive in SymPy syntax, written by
 `toSympy` in sympy.ts, so they parse without guessing at implicit products.
+Angles are in radians; `deg(x)` is the angle of `x` degrees, `x*pi/180`.
 
 Queries:
 
-- {"op": "same_solutions", "a": [rel, ...], "b": [rel, ...], "var": "x"}
+- {"op": "same_solutions", "a": [rel, ...], "b": [rel, ...], "var": "x",
+   "interval": [lo, hi, left_open, right_open], "integers": ["k", ...]}
   Whether the two problems have the same real solutions for `var`. Each side
   is a list of relations; a list with more than one relation means "any of
   these" (e.g. a quadratic's answer `x = -2, x = -3`).
+  `interval` and `integers` are optional. With `interval`, only solutions in
+  it count, e.g. ["0", "2*pi", false, true] for 0 <= x < 2*pi. `integers`
+  names the integer parameters of a general solution, such as `k` in
+  `x = pi/6 + 2*pi*k`: a relation with one is solved for `var` and its
+  solutions taken for every integer value of it.
   Answers {"result": true | false | null, "a": str, "b": str}; null means
   SymPy couldn't decide.
 - {"op": "equivalent", "a": expr, "b": expr}
-  Whether simplify(a - b) == 0. Answers {"result": true | false | null}.
+  Whether a - b simplifies to 0, with `simplify`, and with `trigsimp` after
+  `expand_trig` for trig identities. Answers {"result": true | false | null}.
 - {"op": "simplest", "text": str, "value": expr}
   Whether `text`, a number as the student wrote it (e.g. "10/4" or "2.5"),
   is the number `value` written in simplest form. Answers
@@ -25,7 +33,8 @@ import re
 import sys
 
 import sympy
-from sympy import Eq, Ge, Gt, Le, Lt, Rational, S, Symbol, solveset
+from sympy import Eq, Ge, Gt, Le, Lt, Rational, S, Symbol, pi, solveset
+from sympy.functions.elementary.trigonometric import TrigonometricFunction
 from sympy.parsing.sympy_parser import parse_expr
 
 SYMBOLS = {}
@@ -47,6 +56,20 @@ FUNCTIONS = {
     "sqrt": sympy.sqrt,
     "root": sympy.root,
     "Abs": sympy.Abs,
+    "pi": pi,
+    "deg": lambda x: x * pi / 180,
+    "sin": sympy.sin,
+    "cos": sympy.cos,
+    "tan": sympy.tan,
+    "cot": sympy.cot,
+    "sec": sympy.sec,
+    "csc": sympy.csc,
+    "asin": sympy.asin,
+    "acos": sympy.acos,
+    "atan": sympy.atan,
+    "acot": sympy.acot,
+    "asec": sympy.asec,
+    "acsc": sympy.acsc,
 }
 
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -61,10 +84,34 @@ def parse(text):
     return parse_expr(text, local_dict=local_dict, evaluate=True)
 
 
-def solution_set(relations, var):
+def general_solutions(relation, var, k):
+    """The solutions of `relation` for `var`, for every integer `k`."""
+    sets = solveset(relation, var, domain=S.Reals)
+    if isinstance(sets, sympy.FiniteSet):
+        return sympy.Union(
+            *(sympy.ImageSet(sympy.Lambda(k, x), S.Integers) for x in sets)
+        )
+    raise ValueError(f"can't solve {relation} for {var}")
+
+
+def solution_set(relations, var, domain, integers):
+    """The solutions in `domain` of any of `relations`.
+
+    A relation with one of the `integers` in it is a general solution, such
+    as `x = pi/6 + 2*pi*k`: it's solved for `var` and its solutions taken
+    for every integer value of that parameter.
+    """
     result = S.EmptySet
     for text in relations:
-        result = result.union(solveset(parse(text), var, domain=S.Reals))
+        relation = parse(text)
+        params = [k for k in integers if k in relation.free_symbols]
+        if len(params) > 1:
+            raise ValueError(f"more than one integer parameter in {text}")
+        if params:
+            solutions = general_solutions(relation, var, params[0])
+            result = result.union(solutions.intersect(domain))
+        else:
+            result = result.union(solveset(relation, var, domain=domain))
     return result
 
 
@@ -98,13 +145,106 @@ def same_items(a_items, b_items):
     return None
 
 
+# Where `window` looks for solutions of a periodic set. Its ends aren't near
+# a multiple of pi/12, so a solution such as 6*pi doesn't sit on one, where
+# rounding could put it inside for one set and outside for the other.
+WINDOW = (-20.3, 20.7)
+
+
+def window(solutions, bounds=WINDOW):
+    """The members of `solutions` between `bounds`, as sorted floats.
+
+    It handles what `solveset` returns for a trig equation: finite sets,
+    sets `{a*k + b | k in Integers}` with `a` non-zero, and unions and
+    intersections with intervals of those. Returns None for anything else,
+    such as a `ConditionSet`, or a set with free symbols.
+    """
+    lo, hi = bounds
+    if solutions.free_symbols:
+        return None
+    if solutions is S.EmptySet:
+        return []
+    if isinstance(solutions, sympy.FiniteSet):
+        values = [complex(sympy.N(x, 30)) for x in solutions]
+        if any(abs(v.imag) > 1e-12 for v in values):
+            return None
+        return sorted(v.real for v in values if lo <= v.real <= hi)
+    if isinstance(solutions, sympy.Union):
+        parts = [window(arg, bounds) for arg in solutions.args]
+        if any(part is None for part in parts):
+            return None
+        return sorted(x for part in parts for x in part)
+    if isinstance(solutions, sympy.Intersection):
+        intervals = [a for a in solutions.args if isinstance(a, sympy.Interval)]
+        others = [a for a in solutions.args if not isinstance(a, sympy.Interval)]
+        if len(others) != 1:
+            return None
+        members = window(others[0], bounds)
+        if members is None:
+            return None
+        return [
+            x
+            for x in members
+            if all(i.contains(sympy.Float(x, 30)) is S.true for i in intervals)
+        ]
+    if isinstance(solutions, sympy.ImageSet):
+        (k,) = solutions.lamda.variables
+        if solutions.base_sets != (S.Integers,):
+            return None
+        poly = sympy.Poly(solutions.lamda.expr, k)
+        if poly.degree() != 1:
+            return None
+        a, b = (float(c) for c in poly.all_coeffs())
+        # Every k whose a*k + b can land in the window.
+        ks = sorted(((lo - b) / a, (hi - b) / a))
+        values = (a * n + b for n in range(int(ks[0]) - 1, int(ks[1]) + 2))
+        return sorted(v for v in values if lo <= v <= hi)
+    return None
+
+
+def same_floats(a, b):
+    """Whether two sorted lists of floats are the same set, up to rounding."""
+
+    def dedupe(values):
+        result = []
+        for v in values:
+            if not result or abs(v - result[-1]) > 1e-9:
+                result.append(v)
+        return result
+
+    a, b = dedupe(a), dedupe(b)
+    return len(a) == len(b) and all(abs(x - y) <= 1e-9 for x, y in zip(a, b))
+
+
+def interval(bounds):
+    lo, hi, left_open, right_open = bounds
+    return sympy.Interval(parse(lo), parse(hi), left_open, right_open)
+
+
 def same_solutions(query):
     var = symbol(query["var"])
-    a = solution_set(query["a"], var)
-    b = solution_set(query["b"], var)
+    domain = interval(query["interval"]) if "interval" in query else S.Reals
+    integers = [symbol(name) for name in query.get("integers", [])]
+    a = solution_set(query["a"], var, domain, integers)
+    b = solution_set(query["b"], var, domain, integers)
     result = None
+    finite = (sympy.FiniteSet, sympy.EmptySet.__class__)
+    # Finite sets are compared whole. A periodic set is only compared in
+    # `WINDOW`.
+    bounds = (
+        (-float("inf"), float("inf"))
+        if isinstance(a, finite) and isinstance(b, finite)
+        else WINDOW
+    )
+    a_window, b_window = window(a, bounds), window(b, bounds)
     if a == b:
         result = True
+    elif a_window is not None and b_window is not None:
+        # Sets of numbers, or periodic sets such as {pi/6 + 2*pi*k}, which
+        # can be equal without comparing equal, e.g. {2*pi*k} | {pi + 2*pi*k}
+        # and {pi*k}. Their members in a window several periods wide are
+        # the same if the sets are.
+        result = same_floats(a_window, b_window)
     else:
         # Sets with parameters (other variables) may be equal without
         # comparing equal, e.g. {7/2 - 3y/2} and {(7 - 3y)/2}.
@@ -143,6 +283,10 @@ def is_nonzero(number):
 
 def equivalent(query):
     diff = sympy.simplify(parse(query["a"]) - parse(query["b"]))
+    if diff != 0 and diff.has(TrigonometricFunction):
+        # simplify misses some identities, such as sin(3x) = 3sin(x) -
+        # 4sin(x)^3, until the multiple angles are expanded.
+        diff = sympy.trigsimp(sympy.expand_trig(diff))
     if diff == 0:
         return {"result": True}
     if diff.is_number:
