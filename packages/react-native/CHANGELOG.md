@@ -1,5 +1,16 @@
 # @math-blocks/react-native
 
+## 0.1.3
+
+### Patch Changes
+
+- 1377e41: `MathEditor` typesets its math with `useEditorScene` from `@math-blocks/react-common`, the same hook as the web editor. Font variations written inline in the props no longer typeset the math again on every render.
+- 8daeb37: `drawScene`, `drawSceneOnCanvas` and `drawSceneToPicture` no longer draw a line whose stroke is `'none'`. They used to draw it in black, and the SVG renderer draws nothing. They also pick colors with the shared `SceneGraph` paint helpers from `@math-blocks/typesetter`.
+- d4dfa1e: `drawScene`, `drawSceneOnCanvas` and `drawSceneToPicture` draw glyphs and empty-row placeholders with the shared `SceneGraph` helpers from `@math-blocks/typesetter`. What they draw doesn't change.
+- Updated dependencies
+  - @math-blocks/react-common@0.0.3
+  - @math-blocks/typesetter@0.2.4
+
 ## 0.1.2
 
 ### Patch Changes
