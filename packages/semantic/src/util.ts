@@ -394,3 +394,64 @@ export const traverseNumeric = (
 
   return newNode;
 };
+
+/**
+ * Whether `node` is a rational multiple of π, such as `π`, `2π`, `-π`,
+ * `3π/2`, `\frac{3}{2}π` or `π/6`, or a sum of them, such as `π/6 + 2π`.
+ */
+export const isMultipleOfPi = (node: types.Node): boolean => {
+  switch (node.type) {
+    case NodeType.Pi:
+      return true;
+    case NodeType.Neg:
+    case NodeType.Parens:
+      return isMultipleOfPi(node.arg);
+    case NodeType.Mul: {
+      // One factor is π and the rest are rational numbers, e.g. `3π` or
+      // `\frac{3}{2}π`.
+      const pis = node.args.filter((arg) => arg.type === NodeType.Pi);
+      return (
+        pis.length === 1 &&
+        node.args.every((arg) => arg.type === NodeType.Pi || isRational(arg))
+      );
+    }
+    case NodeType.Div: {
+      // e.g. `\frac{3π}{2}` or `\frac{π}{6}`
+      const [num, den] = node.args;
+      return isMultipleOfPi(num) && isRational(den);
+    }
+    case NodeType.Add:
+      return node.args.every(isMultipleOfPi);
+    default:
+      return false;
+  }
+};
+
+/**
+ * The unit of an angle: degrees or radians.
+ */
+export type AngleUnit = 'degree' | 'radian';
+
+/**
+ * Returns the unit that the angle `node` is in, or undefined if it doesn't
+ * have one.
+ *
+ * - A Quantity in degrees, such as `30°` or `-30°`, is in degrees.
+ * - A multiple of π, such as `3π/2` or `\frac{3}{2}π`, is in radians.
+ *
+ * Anything else, such as `2` or `x`, has no unit of its own.  As the
+ * argument of a trig function, such as `\sin 2`, it's in radians.
+ *
+ * TODO(#1589): make reading multiples of π as radians configurable.
+ */
+export const getAngleUnit = (node: types.Node): AngleUnit | undefined => {
+  switch (node.type) {
+    case NodeType.Quantity:
+      return node.unit;
+    case NodeType.Neg:
+    case NodeType.Parens:
+      return getAngleUnit(node.arg);
+    default:
+      return isMultipleOfPi(node) ? 'radian' : undefined;
+  }
+};

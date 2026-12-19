@@ -139,6 +139,9 @@ export const summation = (loc: SourceLocation): TokenAtom =>
 export const product = (loc: SourceLocation): TokenAtom =>
   atom({ type: 'token', name: TokenKind.ProductOperator }, loc);
 
+export const degree = (loc: SourceLocation): TokenAtom =>
+  atom({ type: 'token', name: TokenKind.Degree }, loc);
+
 type TokenBuilder = (loc: SourceLocation) => TokenAtom;
 
 // Every single char that becomes a token with no value.  This is the only
@@ -183,6 +186,8 @@ const SYMBOL_TOKENS: ReadonlyMap<string, TokenBuilder> = new Map([
   // limits node, see `lex`.
   ['\u2211', summation], // ∑
   ['\u220F', product], // ∏
+  // A superscript `∘` on its own is also a degree sign, see `isDegreeSign`.
+  ['\u00B0', degree], // ° (\degree)
   // Three `.` chars in a row are also an ellipsis, see `tokenizeChars`.
   ['\u2026', ellipsis], // … (\ldots)
   ['\u22EF', ellipsis], // ⋯ (\cdots)
@@ -225,6 +230,7 @@ const UNSUPPORTED_CHARS: Record<string, string | undefined> = {
   '\u2248': undefined, // ≈ \approx
   '\u22A5': undefined, // ⊥ \perp
   '\u2225': undefined, // ∥ \parallel
+  // A superscript ∘ on its own is a degree sign, see `isDegreeSign`.
   '\u2218': undefined, // ∘ \circ
 };
 
@@ -463,6 +469,21 @@ const tokenizeChars = (
   return tokens;
 };
 
+/**
+ * Whether `sup`, the superscript of a subsup node with no subscript, is a
+ * degree sign: a single `∘` (`^\circ` in TeX) or `°`.
+ */
+const isDegreeSign = (sup: types.CharRow | null): boolean => {
+  if (sup?.children.length !== 1) {
+    return false;
+  }
+  const [child] = sup.children;
+  return (
+    child.type === 'char' &&
+    (child.value === '\u2218' || child.value === '\u00B0')
+  );
+};
+
 const lexChildren = (
   nodes: readonly types.CharNode[],
   path: readonly number[],
@@ -548,6 +569,10 @@ const lex = (
       };
     case NodeType.SubSup: {
       const [sub, sup] = node.children;
+      // `30^\circ` is `30°`.
+      if (!sub && isDegreeSign(sup)) {
+        return degree(location(path, offset, offset + 1));
+      }
       return {
         type: node.type,
         // TODO: use null-coalescing

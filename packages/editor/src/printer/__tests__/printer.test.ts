@@ -44,6 +44,55 @@ describe('print', () => {
     expect(node).toEqualEditorNode(Util.row('2πr'));
   });
 
+  describe('degrees', () => {
+    const { quantity, number, identifier, add, neg, div } = Semantic.builders;
+
+    test('30°', () => {
+      const node = print(quantity(number('30'), 'degree'));
+      expect(node).toEqualEditorNode(Util.row('30\u00B0'));
+    });
+
+    test('-30°', () => {
+      const node = print(neg(quantity(number('30'), 'degree')));
+      expect(node).toEqualEditorNode(Util.row('\u221230\u00B0'));
+    });
+
+    test('a fraction of a degree', () => {
+      const node = print(quantity(div(number('1'), number('2')), 'degree'));
+      expect(node).toEqualEditorNode(
+        builders.row([
+          builders.frac([builders.char('1')], [builders.char('2')]),
+          builders.char('\u00B0'),
+        ]),
+      );
+    });
+
+    test('(x+30)°', () => {
+      const node = print(
+        quantity(add([identifier('x'), number('30')]), 'degree'),
+      );
+      expect(node).toEqualEditorNode(
+        builders.row([
+          builders.delimited(
+            [
+              builders.char('x'),
+              builders.char('+'),
+              ...Util.row('30').children,
+            ],
+            builders.char('('),
+            builders.char(')'),
+          ),
+          builders.char('\u00B0'),
+        ]),
+      );
+    });
+
+    test('round trips through the parser', () => {
+      const ast = quantity(number('45'), 'degree');
+      expect(Semantic.util.deepEquals(parse(print(ast)), ast)).toBe(true);
+    });
+  });
+
   test('√x', () => {
     const ast = Semantic.builders.sqrt(Semantic.builders.identifier('x'));
 
