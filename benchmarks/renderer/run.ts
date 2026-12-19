@@ -1,5 +1,6 @@
 // Times math-blocks, KaTeX, MathJax SVG and MathJax CHTML in Node and in
-// Chromium, writes the results to results/, and prints a summary table. Run
+// Chromium, measures what they download and produce, writes the results to
+// results/, and prints a summary table. Run
 // it with `pnpm bench:renderer` from the repo root, which builds dist/ first.
 // README.md describes what's measured and the options.
 import fs from 'fs';
@@ -15,6 +16,8 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { CORPUS, PAGE } from './src/corpus';
 import type { BenchmarkPage, Timing } from './src/browser/common';
 import type { CreateRenderer, NodeRenderer } from './src/node/renderer';
+import { measureJavaScript, measureMarkup } from './sizes';
+import type { Dom, Download, Sizes } from './sizes';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../..');
@@ -57,6 +60,7 @@ export type Results = {
   readonly nodeCold?: Readonly<
     Record<string, Readonly<Record<string, Summary>>>
   >;
+  readonly sizes?: Sizes;
   readonly browser?: Readonly<
     Record<string, Readonly<Record<string, Summary>>>
   >;
@@ -263,9 +267,51 @@ const paint = async (page: Page, name: Call, i = 0): Promise<number> => {
   return timing.paint;
 };
 
+const FONT_OR_CSS = /\.(woff2?|ttf|otf|css)$/;
+
+// Loads the page without preloading any fonts, renders the 100 expressions,
+// and records the font and CSS files that were fetched and the DOM that was
+// built. math-blocks' own CSS is counted with its JavaScript instead.
+const measureLoad = async (
+  page: Page,
+  origin: string,
+  lib: Lib,
+): Promise<{ readonly download: Download; readonly dom: Dom }> => {
+  const fetched: Promise<readonly [string, number]>[] = [];
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (FONT_OR_CSS.test(pathname) && pathname !== '/mb.css') {
+      fetched.push(
+        response.body().then((body) => [pathname, body.length] as const),
+      );
+    }
+  });
+  await page.goto(`${origin}/?lib=${lib}`);
+  await page.waitForFunction(() => 'LIB' in window);
+  await page.evaluate(() =>
+    (window as unknown as { LIB: BenchmarkPage }).LIB.setup(false),
+  );
+  await call(page, 'page');
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page.waitForLoadState('networkidle');
+  const dom = await page.evaluate(() =>
+    (window as unknown as { LIB: BenchmarkPage }).LIB.dom(),
+  );
+  const files = await Promise.all(fetched);
+  return {
+    download: {
+      files: files.map(([file]) => file).sort(),
+      bytes: files.reduce((total, [, bytes]) => total + bytes, 0),
+    },
+    dom,
+  };
+};
+
 const runBrowser = async (): Promise<{
   readonly version: string;
   readonly results: Record<string, Record<string, Summary>>;
+  readonly download: Record<string, Download>;
+  readonly dom: Record<string, Dom>;
 }> => {
   const root = path.join(here, 'dist/www');
   const server = await serve(root);
@@ -307,7 +353,16 @@ const runBrowser = async (): Promise<{
   };
 
   const results: Record<string, Record<string, Summary>> = {};
+  const download: Record<string, Download> = {};
+  const dom: Record<string, Dom> = {};
   for (const lib of LIBS) {
+    {
+      const context = await browser.newContext();
+      const load = await measureLoad(await context.newPage(), origin, lib);
+      download[lib] = load.download;
+      dom[lib] = load.dom;
+      await context.close();
+    }
     const times: Record<string, number[]> = {
       setup: [],
       single: [],
@@ -368,7 +423,7 @@ const runBrowser = async (): Promise<{
   const version = browser.version();
   await browser.close();
   server.close();
-  return { version, results };
+  return { version, results, download, dom };
 };
 
 // --- Reporting ---
@@ -386,8 +441,12 @@ const formatMs = (ms: number): string =>
       ? `${ms.toFixed(2)} ms`
       : `${ms.toFixed(1)} ms`;
 
+const formatKb = (bytes: number): string => `${(bytes / 1000).toFixed(1)} kB`;
+
+const formatCount = (count: number): string => count.toLocaleString('en-US');
+
 const formatChange = (now: number, before: number | undefined): string =>
-  before === undefined
+  before === undefined || before === now
     ? ''
     : ` (${now >= before ? '+' : ''}${(((now - before) / before) * 100).toFixed(0)}%)`;
 
@@ -401,27 +460,129 @@ const medians = (byLib: ByLib | undefined, key: string): Row =>
     Object.entries(byLib).map(([lib, values]) => [lib, values[key].median]),
   );
 
-const ROWS: readonly (readonly [string, (r: Results) => Row])[] = [
-  ['Node: page-100, warm', (r) => r.nodeWarm?.['page-100']],
-  ['Node: simple, warm', (r) => r.nodeWarm?.simple],
-  ['Node: long (24 terms), warm', (r) => r.nodeWarm?.['long (24 terms)']],
-  ['Node: import, cold', (r) => medians(r.nodeCold, 'import')],
-  ['Node: setup, cold', (r) => medians(r.nodeCold, 'setup')],
-  ['Node: page-100, cold process', (r) => medians(r.nodeCold, 'page')],
-  ['Chromium: setup', (r) => medians(r.browser, 'setup')],
+// Picks one number from each renderer's entry in a size measurement.
+const field = <T>(
+  byLib: Readonly<Record<string, T>> | undefined,
+  get: (value: T) => number,
+  names: Readonly<Record<string, string>> = {},
+): Row =>
+  byLib &&
+  Object.fromEntries(
+    Object.entries(byLib).map(([lib, value]) => [
+      names[lib] ?? lib,
+      get(value),
+    ]),
+  );
+
+type TableRow = readonly [
+  label: string,
+  get: (r: Results) => Row,
+  format: (value: number) => string,
+];
+
+const ROWS: readonly TableRow[] = [
+  ['Node: page-100, warm', (r) => r.nodeWarm?.['page-100'], formatMs],
+  ['Node: simple, warm', (r) => r.nodeWarm?.simple, formatMs],
+  [
+    'Node: long (24 terms), warm',
+    (r) => r.nodeWarm?.['long (24 terms)'],
+    formatMs,
+  ],
+  ['Node: import, cold', (r) => medians(r.nodeCold, 'import'), formatMs],
+  ['Node: setup, cold', (r) => medians(r.nodeCold, 'setup'), formatMs],
+  [
+    'Node: page-100, cold process',
+    (r) => medians(r.nodeCold, 'page'),
+    formatMs,
+  ],
+  ['Chromium: setup', (r) => medians(r.browser, 'setup'), formatMs],
   [
     'Chromium: 1 expression, cold, to paint',
     (r) => medians(r.browser, 'single'),
+    formatMs,
   ],
-  ['Chromium: page-100, cold, to paint', (r) => medians(r.browser, 'page')],
-  ['Chromium: page-100, warm, to paint', (r) => medians(r.browser, 'warmPage')],
-  ['Chromium: edit, to paint', (r) => medians(r.browser, 'edit')],
+  [
+    'Chromium: page-100, cold, to paint',
+    (r) => medians(r.browser, 'page'),
+    formatMs,
+  ],
+  [
+    'Chromium: page-100, warm, to paint',
+    (r) => medians(r.browser, 'warmPage'),
+    formatMs,
+  ],
+  ['Chromium: edit, to paint', (r) => medians(r.browser, 'edit'), formatMs],
   [
     'Chromium 4× throttled: page-100, cold',
     (r) => medians(r.browser, 'throttledPage'),
+    formatMs,
   ],
-  ['Chromium 4× throttled: edit', (r) => medians(r.browser, 'throttledEdit')],
+  [
+    'Chromium 4× throttled: edit',
+    (r) => medians(r.browser, 'throttledEdit'),
+    formatMs,
+  ],
+  [
+    'JavaScript, gzipped',
+    (r) => field(r.sizes?.javascript, (b) => b.gzip),
+    formatKb,
+  ],
+  [
+    'JavaScript without React, gzipped',
+    (r) =>
+      field(r.sizes?.javascript, (b) => b.gzip, {
+        mb: 'mb with React',
+        'mb without React': 'mb',
+      }),
+    formatKb,
+  ],
+  [
+    'Fonts and CSS fetched for page-100',
+    (r) => field(r.sizes?.download, (d) => d.bytes),
+    formatKb,
+  ],
+  [
+    'Node: page-100 markup',
+    (r) => field(r.sizes?.markup, (m) => m.bytes),
+    formatKb,
+  ],
+  [
+    'Node: page-100 markup without MathML',
+    (r) => field(r.sizes?.markup, (m) => m.bytesWithoutMathml),
+    formatKb,
+  ],
+  [
+    'Node: page-100 markup, glyph paths once per page',
+    (r) =>
+      field(r.sizes?.markup, (m) => m.bytes, {
+        mjsvg: 'mjsvg local',
+        'mjsvg-global': 'mjsvg',
+      }),
+    formatKb,
+  ],
+  [
+    'Node: page-100 elements',
+    (r) => field(r.sizes?.markup, (m) => m.elements),
+    formatCount,
+  ],
+  [
+    'Chromium: page-100 DOM elements',
+    (r) => field(r.sizes?.dom, (d) => d.elements),
+    formatCount,
+  ],
+  [
+    'Chromium: page-100 DOM HTML',
+    (r) => field(r.sizes?.dom, (d) => d.bytes),
+    formatKb,
+  ],
 ];
+
+// Rows that only some renderers have show only those, e.g. the shared glyph
+// paths row only for MathJax SVG.
+const ONLY: Readonly<Record<string, readonly string[]>> = {
+  'JavaScript without React, gzipped': ['mb'],
+  'Node: page-100 markup, glyph paths once per page': ['mjsvg'],
+};
 
 /** A Markdown table of the main results, with the change from `baseline`. */
 export const table = (results: Results, baseline?: Results): string => {
@@ -431,14 +592,14 @@ export const table = (results: Results, baseline?: Results): string => {
     `| ${header.join(' | ')} |`,
     `|${header.map(() => '---').join('|')}|`,
   ];
-  for (const [label, get] of ROWS) {
+  for (const [label, get, format] of ROWS) {
     const now = get(results);
     if (!now) continue;
     const before = baseline ? get(baseline) : undefined;
     const cells = columns.map((lib) =>
-      now[lib] === undefined
+      now[lib] === undefined || (ONLY[label] && !ONLY[label].includes(lib))
         ? '–'
-        : formatMs(now[lib]) + formatChange(now[lib], before?.[lib]),
+        : format(now[lib]) + formatChange(now[lib], before?.[lib]),
     );
     lines.push(`| ${label} | ${cells.join(' | ')} |`);
   }
@@ -451,6 +612,10 @@ const main = async (): Promise<void> => {
   const only = option('--only');
   const nodeWarm = only === 'browser' ? undefined : await runNodeWarm();
   const nodeCold = only === 'browser' ? undefined : runNodeCold();
+  const markup =
+    only === 'browser'
+      ? undefined
+      : await measureMarkup(importRenderer, fontDir);
   const browser = only === 'node' ? undefined : await runBrowser();
   const cpus = os.cpus();
   const results: Results = {
@@ -474,6 +639,12 @@ const main = async (): Promise<void> => {
     },
     nodeWarm,
     nodeCold,
+    sizes: {
+      javascript: measureJavaScript(path.join(here, 'dist')),
+      markup,
+      download: browser?.download,
+      dom: browser?.dom,
+    },
     browser: browser?.results,
   };
 

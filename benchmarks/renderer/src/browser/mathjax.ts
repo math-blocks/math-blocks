@@ -42,7 +42,7 @@ export const makeMathJax = (
   };
 
   expose({
-    async setup() {
+    async setup(preload) {
       RegisterHTMLHandler(browserAdaptor());
       output = createOutput();
       doc = mathjax.document(document, {
@@ -50,7 +50,9 @@ export const makeMathJax = (
         OutputJax: output,
       }) as MathDocument<HTMLElement, Text, Document>;
       updateStyleSheet();
-      await preloadFonts?.();
+      if (preload) {
+        await preloadFonts?.();
+      }
     },
     render(container, texs) {
       for (const tex of texs) {
