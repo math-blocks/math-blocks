@@ -35,6 +35,10 @@ import {
 // oxlint-disable-next-line no-restricted-imports
 import { print } from '../packages/grader/src/testing';
 // oxlint-disable-next-line no-restricted-imports
+import { areEquivalent } from '../packages/solver/src/oracle/equivalence';
+// oxlint-disable-next-line no-restricted-imports
+import { parse } from '../packages/solver/src/test-util';
+// oxlint-disable-next-line no-restricted-imports
 import { seeds } from '../packages/solver/src/testing/random';
 import {
   ALL_MUTATIONS,
@@ -43,7 +47,14 @@ import {
   problem,
   type Problem,
 } from './problems';
-import { ask, sameSolutions, simplest, type Answer, type Query } from './sympy';
+import {
+  ask,
+  equivalent,
+  sameSolutions,
+  simplest,
+  type Answer,
+  type Query,
+} from './sympy';
 
 type Node = Semantic.types.Node;
 const { builders } = Semantic;
@@ -460,4 +471,111 @@ test('the solver and checkStep agree with SymPy', { timeout }, async () => {
     (_, i) => known[i].wrong === 0 && known[i].agree > 0,
   ).map((k) => k.reason);
   expect(fixed).toEqual([]);
+});
+
+describe('trig', () => {
+  /** Asks SymPy one query. */
+  const askOne = async (query: Query): Promise<Answer> =>
+    (await ask([query]))[0];
+
+  // Steps a student or the solver might take on a trig expression, and
+  // whether they're right.  SymPy and the step-equivalence checks
+  // (`areEquivalent`) must both get each one right.
+  const STEPS: readonly [string, string, boolean][] = [
+    ['\\sin^2 x + \\cos^2 x', '1', true],
+    ['\\sin 2x', '2 \\sin x \\cos x', true],
+    ['\\cos 2x', '2\\cos^2 x - 1', true],
+    ['\\sin 3x', '3\\sin x - 4\\sin^3 x', true],
+    ['\\sec^2 x', '1 + \\tan^2 x', true],
+    ['\\tan x', '\\frac{\\sin x}{\\cos x}', true],
+    ['\\sin(x + y)', '\\sin x \\cos y + \\cos x \\sin y', true],
+    ['\\sin \\frac{\\pi}{6}', '\\frac{1}{2}', true],
+    ['\\cos \\frac{\\pi}{4}', '\\frac{\\sqrt{2}}{2}', true],
+    ['\\arctan 1', '\\frac{\\pi}{4}', true],
+    ['\\sin 2x', '2 \\sin x', false],
+    ['\\sin^2 x + \\cos^2 x', '2', false],
+    ['\\sin(x + y)', '\\sin x + \\sin y', false],
+    ['\\cos 2x', '1 - \\sin^2 x', false],
+    ['\\tan x', '\\frac{\\cos x}{\\sin x}', false],
+    ['\\sin \\frac{\\pi}{6}', '\\frac{\\sqrt{3}}{2}', false],
+  ];
+
+  test('SymPy and areEquivalent agree on trig steps', async () => {
+    const answers = await ask(
+      STEPS.map(([a, b]) => equivalent(parse(a), parse(b))),
+    );
+    const results = STEPS.map(([a, b], i) => ({
+      step: `${a} -> ${b}`,
+      sympy: answers[i].result,
+      harness: areEquivalent(parse(a), parse(b)) === 'equivalent',
+    }));
+    expect(results).toEqual(
+      STEPS.map(([a, b, valid]) => ({
+        step: `${a} -> ${b}`,
+        sympy: valid,
+        harness: valid,
+      })),
+    );
+  });
+
+  test('SymPy reads angles in degrees', async () => {
+    const answer = await askOne({
+      op: 'equivalent',
+      a: 'sin(deg(30))',
+      b: '1/2',
+    });
+    expect(answer.result).toBe(true);
+  });
+
+  const HALF_OPEN_CIRCLE = {
+    lo: parse('0'),
+    hi: parse('2\\pi'),
+    rightOpen: true,
+  };
+
+  test.each([
+    [
+      '\\sin x = \\frac{1}{2}',
+      'x = \\frac{\\pi}{6}, x = \\frac{5\\pi}{6}',
+      true,
+    ],
+    ['\\sin x = \\frac{1}{2}', 'x = \\frac{\\pi}{6}', false],
+    ['2\\cos x + 1 = 0', 'x = \\frac{2\\pi}{3}, x = \\frac{4\\pi}{3}', true],
+    ['\\tan x = 1', 'x = \\frac{\\pi}{4}, x = \\frac{5\\pi}{4}', true],
+    // The interval applies to both sides, so 2\pi, which is outside it,
+    // doesn't count.
+    ['\\cos x = 1', 'x = 0, x = 2\\pi', true],
+    ['\\cos x = 1', 'x = 2\\pi', false],
+    ['\\cos x = 1', 'x = 0', true],
+  ])('on [0, 2pi): %s has solutions %s: %s', async (problem, answer, same) => {
+    const result = await askOne(
+      sameSolutions(parse(problem), parse(answer), 'x', {
+        interval: HALF_OPEN_CIRCLE,
+      }),
+    );
+    expect(result.result).toBe(same);
+  });
+
+  test.each([
+    [
+      '\\sin x = \\frac{1}{2}',
+      'x = \\frac{\\pi}{6} + 2k\\pi, x = \\frac{5\\pi}{6} + 2k\\pi',
+      true,
+    ],
+    ['\\sin x = \\frac{1}{2}', 'x = \\frac{\\pi}{6} + k\\pi', false],
+    // {2k\pi} and {\pi + 2k\pi} together, written as one set.
+    ['\\sin x = 0', 'x = k\\pi', true],
+    ['\\tan x = 1', 'x = \\frac{\\pi}{4} + k\\pi', true],
+    ['\\tan x = 1', 'x = \\frac{\\pi}{4} + 2k\\pi', false],
+    [
+      '2\\sin^2 x - \\sin x - 1 = 0',
+      'x = \\frac{\\pi}{2} + 2k\\pi, x = -\\frac{\\pi}{6} + 2k\\pi, x = \\frac{7\\pi}{6} + 2k\\pi',
+      true,
+    ],
+  ])('in general: %s has solutions %s: %s', async (problem, answer, same) => {
+    const result = await askOne(
+      sameSolutions(parse(problem), parse(answer), 'x', { integers: ['k'] }),
+    );
+    expect(result.result).toBe(same);
+  });
 });
