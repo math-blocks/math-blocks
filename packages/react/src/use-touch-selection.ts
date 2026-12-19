@@ -89,6 +89,9 @@ type Options = {
   // the selection's moving end as it drags them, and with null once the drag
   // ends, e.g. for a loupe to follow it.
   readonly onDrag?: (point: Point | null) => void;
+  // Called when a long press and drag has selected, as the finger lifts,
+  // e.g. to show handles at the ends of the selection.
+  readonly onSelectEnd?: () => void;
 };
 
 export type TouchSelectionHandlers = {
@@ -149,6 +152,7 @@ export const useTouchSelection = ({
   onDoubleTap,
   canMoveCursor,
   onDrag,
+  onSelectEnd,
 }: Options): TouchSelectionHandlers => {
   const [selecting, setSelecting] = React.useState(false);
   const [movingCursor, setMovingCursor] = React.useState(false);
@@ -164,6 +168,7 @@ export const useTouchSelection = ({
     onDoubleTap,
     canMoveCursor,
     onDrag,
+    onSelectEnd,
   });
   latest.current = {
     getScene,
@@ -173,6 +178,7 @@ export const useTouchSelection = ({
     onDoubleTap,
     canMoveCursor,
     onDrag,
+    onSelectEnd,
   };
   // When and where the last tap was, for a double tap.
   const lastTap = React.useRef<{ time: number; at: Point } | null>(null);
@@ -254,6 +260,9 @@ export const useTouchSelection = ({
       latest.current.dispatch({ type: 'StopSelecting' });
       setSelecting(false);
       latest.current.onDrag?.(null);
+      if (tap) {
+        latest.current.onSelectEnd?.();
+      }
       return;
     }
     if (current.movingCursor) {

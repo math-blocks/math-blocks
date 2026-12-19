@@ -12,6 +12,14 @@
 }
 
 /*
+ * The handles of a touch selection are positioned in the editor. :where()
+ * lets a class in `className` position the editor some other way.
+ */
+:where(.container) {
+  position: relative;
+}
+
+/*
  * The editor is no wider than its container (counting its border and
  * padding), and can shrink below its math's width in a flex or grid layout.
  * The math scrolls inside .scroller.
