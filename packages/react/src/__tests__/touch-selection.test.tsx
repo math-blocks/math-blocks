@@ -19,7 +19,12 @@ import { FontDataContext } from '@math-blocks/react-common';
 import MathEditor from '../math-editor';
 import MathView from '../math-view';
 import type { MathEditorHandle } from '../editor-handle';
-import { LONG_PRESS_MS, LONG_PRESS_SLOP } from '../use-touch-selection';
+import {
+  DOUBLE_TAP_MS,
+  DOUBLE_TAP_SLOP,
+  LONG_PRESS_MS,
+  LONG_PRESS_SLOP,
+} from '../use-touch-selection';
 
 const { row, char } = Editor.builders;
 const { getPathAndRange, isCollapsed } = Editor.SelectionUtils;
@@ -62,6 +67,21 @@ const overLastChar = (svg: Element) => ({
 });
 
 const touch = { pointerType: 'touch', pointerId: 7 } as const;
+
+// A finger going down and lifting at a point, and the touchend the browser
+// sends after the pointer up. Returns whether the touchend was cancelled,
+// which keeps the browser from sending the mouse events for the tap.
+const tap = (target: Element, point: { clientX: number; clientY: number }) => {
+  fireEvent.pointerDown(target, { ...touch, ...point });
+  fireEvent.pointerUp(target, { ...touch, ...point });
+  return !fireEvent.touchEnd(target);
+};
+
+const wait = (ms: number): void => {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+};
 
 const waitForLongPress = (): void => {
   act(() => {
@@ -212,6 +232,47 @@ describe('MathEditor', () => {
     expect(handle.getState().selection.focus.offset).toBe(3);
   });
 
+  test('a double tap selects all of the math', () => {
+    const { svg, handle } = setup();
+    expect(tap(svg, START)).toBe(false);
+    wait(DOUBLE_TAP_MS - 50);
+    // The browser's mouse events for the second tap would put the cursor
+    // back, so they're cancelled.
+    expect(tap(svg, START)).toBe(true);
+
+    expect(getPathAndRange(handle.getState().selection)).toEqual({
+      path: [],
+      start: 0,
+      end: 3,
+    });
+    // The next tap is a single one again.
+    wait(DOUBLE_TAP_MS + 1);
+    expect(tap(svg, START)).toBe(false);
+  });
+
+  test('two taps too far apart in time or space are two single taps', () => {
+    const { svg, handle } = setup();
+    tap(svg, START);
+    wait(DOUBLE_TAP_MS + 1);
+    expect(tap(svg, START)).toBe(false);
+    wait(50);
+    expect(
+      tap(svg, { clientX: START.clientX + DOUBLE_TAP_SLOP + 1, clientY: 30 }),
+    ).toBe(false);
+
+    expect(isCollapsed(handle.getState().selection)).toBe(true);
+  });
+
+  test("a swipe between taps doesn't make a double tap", () => {
+    const { svg, handle } = setup();
+    tap(svg, START);
+    fireEvent.pointerDown(svg, { ...touch, ...START });
+    fireEvent.pointerCancel(svg, touch);
+    expect(tap(svg, START)).toBe(false);
+
+    expect(isCollapsed(handle.getState().selection)).toBe(true);
+  });
+
   test("a touch move after the long press doesn't scroll", () => {
     const { textbox, svg } = setup();
     const before = new Event('touchmove', { cancelable: true });
@@ -235,12 +296,23 @@ describe('MathEditor', () => {
     expect(fireEvent.contextMenu(textbox)).toBe(true);
   });
 
-  test("the math can't start a text selection while a finger is down", () => {
+  test("the math can't start a text selection or a callout while a finger is down", () => {
     const { svg } = setup();
+    // jsdom drops -webkit-touch-callout, which only Safari has, so watch it
+    // being set instead.
+    const setProperty = vi.spyOn(svg.style, 'setProperty');
+    const callout = (): unknown =>
+      setProperty.mock.calls.findLast(
+        ([name]) => name === '-webkit-touch-callout',
+      )?.[1];
+
     fireEvent.pointerDown(svg, { ...touch, ...START });
-    expect(svg.style.userSelect).toBe('none');
+    expect(svg.style.getPropertyValue('user-select')).toBe('none');
+    expect(callout()).toBe('none');
+
     fireEvent.pointerUp(svg, { ...touch, ...START });
-    expect(svg.style.userSelect).toBe('');
+    expect(svg.style.getPropertyValue('user-select')).toBe('');
+    expect(callout()).toBe('');
   });
 });
 
@@ -270,6 +342,15 @@ describe('MathView', () => {
     waitForLongPress();
     fireEvent.pointerMove(svg, { ...touch, ...PAST_THE_END });
     fireEvent.pointerUp(svg, { ...touch, ...PAST_THE_END });
+
+    expect(highlights(svg).length).toBeGreaterThan(0);
+  });
+
+  test('a double tap selects all of the math', () => {
+    const { svg } = setup(<MathView math={math} />);
+    tap(svg, START);
+    expect(highlights(svg)).toHaveLength(0);
+    tap(svg, START);
 
     expect(highlights(svg).length).toBeGreaterThan(0);
   });

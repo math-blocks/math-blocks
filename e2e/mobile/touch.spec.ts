@@ -73,6 +73,25 @@ test('tapping an editor focuses it and puts the cursor near the tap', async ({
   }
 });
 
+test('a double tap selects all of the math rather than zooming', async ({
+  page,
+}) => {
+  // The editor asks for this so that a phone doesn't zoom on a double tap.
+  // Emulated Chromium doesn't zoom either way, so check the style too.
+  expect(await first.evaluate((el) => getComputedStyle(el).touchAction)).toBe(
+    'manipulation',
+  );
+  const editor = await box(first);
+  const x = editor.x + editor.width * 0.3;
+  const y = editor.y + editor.height / 2;
+  await page.touchscreen.tap(x, y);
+  await page.touchscreen.tap(x, y);
+
+  // The selection is drawn as rectangles without a class.
+  await expect(first.locator('svg rect:not([class])').first()).toBeAttached();
+  expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+});
+
 test('swiping scrolls math that overflows without moving the cursor', async ({
   page,
   browserName,
