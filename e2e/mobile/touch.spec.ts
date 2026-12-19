@@ -5,6 +5,8 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
+import { swipe } from './touch-util';
+
 type Box = { x: number; y: number; width: number; height: number };
 
 const box = async (locator: Locator): Promise<Box> => {
@@ -30,41 +32,6 @@ const scrollerOf = (editor: Locator): Locator =>
 const caretOf = (editor: Locator): Locator => editor.locator('rect.blink');
 
 const centreX = (b: Box): number => b.x + b.width / 2;
-
-/**
- * Drags a finger from one point to another. Playwright's touchscreen only
- * taps, so this sends the touches through the Chrome DevTools Protocol, which
- * only Chromium has. The browser treats them as a real finger, so a drag over
- * something that scrolls scrolls it.
- */
-const swipe = async (
-  page: Page,
-  from: { x: number; y: number },
-  to: { x: number; y: number },
-): Promise<void> => {
-  const cdp = await page.context().newCDPSession(page);
-  const steps = 10;
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [from],
-  });
-  for (let i = 1; i <= steps; i++) {
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [
-        {
-          x: from.x + ((to.x - from.x) * i) / steps,
-          y: from.y + ((to.y - from.y) * i) / steps,
-        },
-      ],
-    });
-  }
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchEnd',
-    touchPoints: [],
-  });
-  await cdp.detach();
-};
 
 let first: Locator;
 

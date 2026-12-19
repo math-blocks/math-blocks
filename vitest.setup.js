@@ -11,3 +11,18 @@ if (typeof window !== 'undefined') {
       ? document.createElement('div').style
       : getComputedStyle(element);
 }
+
+// jsdom has no PointerEvent, so React Testing Library's fireEvent.pointerDown
+// and friends would send a plain Event without pointerType or coordinates.
+// This is a MouseEvent with the pointer fields the components read.
+if (typeof window !== 'undefined' && !('PointerEvent' in window)) {
+  class PointerEvent extends window.MouseEvent {
+    constructor(type, init = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 1;
+      this.pointerType = init.pointerType ?? 'mouse';
+      this.isPrimary = init.isPrimary ?? true;
+    }
+  }
+  window.PointerEvent = PointerEvent;
+}

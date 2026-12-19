@@ -22,6 +22,7 @@ import {
   isButtonReleased,
   useMouseSelection,
 } from './use-mouse-selection';
+import { useTouchSelection } from './use-touch-selection';
 import {
   rowFromClipboard,
   selectionToClipboard,
@@ -270,6 +271,20 @@ const MathEditorWithRef = (
     svgRef,
     getScene: () => scene,
     dispatch: handle.apply,
+  });
+
+  // A long press with a finger or a pen focuses the editor and puts the
+  // cursor there, and a drag after it selects. A swipe scrolls instead.
+  const touchSelection = useTouchSelection({
+    targetRef: containerRef,
+    svgRef,
+    getScene: () => scene,
+    dispatch: handle.apply,
+    enabled: true,
+    onStart: () => {
+      inputRef.current?.focus();
+      setActive(true);
+    },
   });
 
   const {
@@ -552,6 +567,10 @@ const MathEditorWithRef = (
         }
         handle.run('selectAll');
       }}
+      onPointerDown={touchSelection.onPointerDown}
+      onPointerMove={touchSelection.onPointerMove}
+      onPointerUp={touchSelection.onPointerUp}
+      onPointerCancel={touchSelection.onPointerCancel}
       className={cx(classNames)}
       style={style}
       role="textbox"

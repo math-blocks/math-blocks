@@ -12,6 +12,7 @@ import {
   useMouseSelection,
 } from './use-mouse-selection';
 import type { MousePosition } from './use-mouse-selection';
+import { useTouchSelection } from './use-touch-selection';
 
 const { useCallback, useEffect, useRef, useState } = React;
 
@@ -206,6 +207,16 @@ export type RendererSelection = {
   readonly onMouseDown: React.MouseEventHandler<SVGSVGElement> | undefined;
   // Selects all of the math. Undefined when the math isn't selectable.
   readonly onDoubleClick: React.MouseEventHandler<SVGSVGElement> | undefined;
+  // Select with a long press of a finger or a pen, then a drag. Undefined
+  // when the math isn't selectable.
+  readonly touch:
+    | {
+        readonly onPointerDown: React.PointerEventHandler<SVGSVGElement>;
+        readonly onPointerMove: React.PointerEventHandler<SVGSVGElement>;
+        readonly onPointerUp: React.PointerEventHandler<SVGSVGElement>;
+        readonly onPointerCancel: React.PointerEventHandler<SVGSVGElement>;
+      }
+    | undefined;
 };
 
 /**
@@ -252,6 +263,24 @@ export const useRendererSelection = ({
     (): void => setState((prev) => initialState(prev.row)),
     [],
   );
+
+  // A long press and drag with a finger or a pen selects too, unless the
+  // math is inside a control, as for the mouse.
+  const touch = useTouchSelection({
+    targetRef: svgRef,
+    svgRef,
+    getScene,
+    dispatch: (action) =>
+      setState((prev) => reducer(withRow(prev, row), action)),
+    enabled: selectable,
+    // Only one selection shows on the page at a time, as with the mouse.
+    onStart: () => window.getSelection()?.removeAllRanges(),
+  });
+  const onTouchPointerDown = (e: React.PointerEvent<SVGSVGElement>): void => {
+    if (!e.currentTarget.closest(CONTROLS)) {
+      touch.onPointerDown(e);
+    }
+  };
 
   // While the button is down, follow the mouse anywhere on the page, not just
   // over the math, and stop when it comes up anywhere.
@@ -387,5 +416,13 @@ export const useRendererSelection = ({
     selection: hasSelection ? current.selection : undefined,
     onMouseDown: selectable ? onMouseDown : undefined,
     onDoubleClick: selectable ? onDoubleClick : undefined,
+    touch: selectable
+      ? {
+          onPointerDown: onTouchPointerDown,
+          onPointerMove: touch.onPointerMove,
+          onPointerUp: touch.onPointerUp,
+          onPointerCancel: touch.onPointerCancel,
+        }
+      : undefined,
   };
 };
