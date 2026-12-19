@@ -82,7 +82,12 @@ const NarrowEditorPage: React.FunctionComponent = () => {
           scrolls inside it.
         </p>
         <div
-          style={{ width: CONTAINER_WIDTH, outline: '1px dashed gray' }}
+          style={{
+            width: CONTAINER_WIDTH,
+            // On a phone the container is as wide as the page.
+            maxWidth: '100%',
+            outline: '1px dashed gray',
+          }}
           data-testid="grow-container"
         >
           <MathEditor math={short} readonly={false} fontSize={48} />
