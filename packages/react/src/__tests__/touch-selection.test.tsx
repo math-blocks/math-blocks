@@ -6,7 +6,7 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, renderHook } from '@testing-library/react';
 // In the jsdom environment, Vitest resolves 'buffer' to the npm polyfill, which
 // has no Blob, so ask for Node's module.
 import { Blob } from 'node:buffer';
@@ -24,6 +24,7 @@ import {
   DOUBLE_TAP_SLOP,
   LONG_PRESS_MS,
   LONG_PRESS_SLOP,
+  useTouchSelection,
 } from '../use-touch-selection';
 
 const { row, char } = Editor.builders;
@@ -401,4 +402,32 @@ describe('MathView', () => {
 
     expect(highlights(svg)).toHaveLength(0);
   });
+});
+
+test('before the math is drawn, a long press selects nothing', () => {
+  const dispatch = vi.fn();
+  const onStart = vi.fn();
+  const { result } = renderHook(() =>
+    useTouchSelection({
+      targetRef: { current: null },
+      svgRef: { current: null },
+      getScene: () => {
+        throw new Error('There is no scene');
+      },
+      dispatch,
+      enabled: true,
+      onStart,
+    }),
+  );
+  act(() => {
+    result.current.onPointerDown({
+      ...touch,
+      ...START,
+      currentTarget: document.createElement('div'),
+    } as unknown as React.PointerEvent);
+  });
+  waitForLongPress();
+
+  expect(onStart).toHaveBeenCalled();
+  expect(dispatch).not.toHaveBeenCalled();
 });
