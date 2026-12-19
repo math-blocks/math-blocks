@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig-base.json",
+  "exclude": ["dist", "out"],
+  "compilerOptions": {
+    "outDir": "out",
+    "rootDir": "src",
+    "tsBuildInfoFile": "../../.buildcache/canvas.tsbuildinfo",
+    "lib": ["esnext", "dom"],
+  },
+  "references": [
+    {"path": "../core"},
+    {"path": "../editor"},
+    {"path": "../opentype"},
+    {"path": "../tex"},
+    {"path": "../typesetter"}
+  ]
+}

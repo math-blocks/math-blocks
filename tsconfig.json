@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     {"path": "./demo"},
+    {"path": "./packages/canvas"},
     {"path": "./packages/core"},
     {"path": "./packages/editor"},
     {"path": "./packages/fonts"},
