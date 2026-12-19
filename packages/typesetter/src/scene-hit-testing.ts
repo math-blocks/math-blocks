@@ -165,22 +165,23 @@ export const hitTestSceneForTouch = (
   }
   const distances = candidates.map((candidate) => distanceTo(candidate, point));
   const nearest = Math.min(...distances);
-  let best: Candidate | undefined;
-  let bestDistance = Infinity;
-  candidates.forEach((candidate, i) => {
-    const distance = distances[i];
+  // The nearest is always one of them.
+  let bestIndex = distances.indexOf(nearest);
+  distances.forEach((distance, i) => {
     if (distance > nearest + TOUCH_TIE_PX) {
       return;
     }
     // Of the places about as near as the nearest, the innermost wins: the
     // edges of a fraction or a superscript reach as far as its parts do, so
     // they're about as near as the parts to a tap that's off the parts.
-    const depth = candidate.intersections.length;
-    const bestDepth = best?.intersections.length ?? -1;
-    if (depth > bestDepth || (depth === bestDepth && distance < bestDistance)) {
-      best = candidate;
-      bestDistance = distance;
+    const depth = candidates[i].intersections.length;
+    const bestDepth = candidates[bestIndex].intersections.length;
+    if (
+      depth > bestDepth ||
+      (depth === bestDepth && distance < distances[bestIndex])
+    ) {
+      bestIndex = i;
     }
   });
-  return best ? [...best.intersections] : hitTestScene(scene, point);
+  return [...candidates[bestIndex].intersections];
 };
