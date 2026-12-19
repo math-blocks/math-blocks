@@ -49,6 +49,7 @@ await esbuild.build({
     mb: 'src/node/mb.tsx',
     katex: 'src/node/katex.ts',
     mathjax: 'src/node/mathjax.ts',
+    cold: 'src/node/cold.ts',
   },
   outdir: path.join(dist, 'node'),
   outExtension: { '.js': '.mjs' },

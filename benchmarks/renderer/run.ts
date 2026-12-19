@@ -12,7 +12,7 @@ import { fileURLToPath } from 'url';
 import { chromium } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
 
-import { CORPUS, PAGE, SINGLE } from './src/corpus';
+import { CORPUS, PAGE } from './src/corpus';
 import type { BenchmarkPage, Timing } from './src/browser/common';
 import type { CreateRenderer, NodeRenderer } from './src/node/renderer';
 
@@ -111,26 +111,6 @@ type ColdRun = {
 
 const COLD_PROCESSES = 12;
 
-// The child process run by runNodeCold.
-const coldOne = async (lib: string): Promise<void> => {
-  const start = performance.now();
-  const create = await importRenderer(lib);
-  const imported = performance.now();
-  const renderer = await create(fontDir, lib === 'mjsvg' ? 'svg' : 'chtml');
-  const ready = performance.now();
-  renderer.render([SINGLE]);
-  const first = performance.now();
-  renderer.render(PAGE);
-  const page = performance.now();
-  const run: ColdRun = {
-    import: imported - start,
-    setup: ready - imported,
-    first: first - ready,
-    page: page - first,
-  };
-  console.log(JSON.stringify(run));
-};
-
 const runNodeCold = (): Record<string, Record<string, Summary>> => {
   const results: Record<string, Record<string, Summary>> = {};
   for (const lib of LIBS) {
@@ -138,7 +118,7 @@ const runNodeCold = (): Record<string, Record<string, Summary>> => {
     for (let i = 0; i < COLD_PROCESSES; i++) {
       const child = spawnSync(
         process.execPath,
-        ['--no-warnings', '--import', 'tsx', 'run.ts', '--cold-one', lib],
+        ['--no-warnings', 'dist/node/cold.mjs', lib, fontDir],
         { cwd: here, encoding: 'utf8' },
       );
       if (child.status !== 0) {
@@ -514,8 +494,4 @@ const main = async (): Promise<void> => {
   log(`\nWrote ${path.relative(process.cwd(), out)}`);
 };
 
-if (args[0] === '--cold-one') {
-  await coldOne(args[1]);
-} else {
-  await main();
-}
+await main();
