@@ -25,6 +25,10 @@ import {
 import { useTouchSelection } from './use-touch-selection';
 import { Loupe, makeFingerStore } from './loupe';
 import {
+  DEFAULT_SELECTION_HANDLE_COLOR,
+  SelectionHandles,
+} from './selection-handles';
+import {
   rowFromClipboard,
   selectionToClipboard,
   writeToClipboard,
@@ -105,6 +109,9 @@ type Props = {
   // pen drags the cursor or a selection's end. By default, it's white behind
   // dark math, and dark grey behind light math, as in dark mode.
   readonly loupeColor?: string;
+  // The color of the handles at each end of a selection made with a finger
+  // or a pen, which drag its ends. Defaults to iOS's blue.
+  readonly selectionHandleColor?: string;
 
   // Renders bounding boxes around each group and glyph.
   readonly showHitboxes?: boolean;
@@ -281,6 +288,10 @@ const MathEditorWithRef = (
   // Where the finger is while it drags the cursor or a selection's end, for
   // the loupe.
   const [finger] = useState(makeFingerStore);
+  // The selection a finger or a pen made, with a long press and drag or a
+  // handle. Its handles show while it's the editor's selection: any other
+  // change, such as typing or a mouse, makes a new one, which hides them.
+  const [handlesFor, setHandlesFor] = useState<Editor.Selection | null>(null);
 
   // A long press with a finger or a pen focuses the editor and puts the
   // cursor there, and a drag after it selects. A swipe scrolls instead. In a
@@ -304,6 +315,7 @@ const MathEditorWithRef = (
     onDoubleTap: () => handle.run('selectAll'),
     canMoveCursor: () => active && !props.readonly,
     onDrag: (point) => finger.set(point?.x ?? null),
+    onSelectEnd: () => setHandlesFor(handle.getState().selection),
   });
 
   const {
@@ -641,6 +653,25 @@ const MathEditorWithRef = (
         />
       </div>
       {fontSettings.probe}
+      <SelectionHandles
+        shown={
+          active &&
+          !touchSelection.selecting &&
+          handlesFor !== null &&
+          handlesFor === state.selection &&
+          !Editor.SelectionUtils.isCollapsed(state.selection)
+        }
+        color={props.selectionHandleColor ?? DEFAULT_SELECTION_HANDLE_COLOR}
+        scene={scene}
+        getScene={() => latestScene.current}
+        getState={handle.getState}
+        apply={handle.apply}
+        svgRef={svgRef}
+        containerRef={containerRef}
+        scrollerRef={scrollerRef}
+        onChange={setHandlesFor}
+        onDrag={(point) => finger.set(point?.x ?? null)}
+      />
       <Loupe
         finger={finger}
         scene={scene}

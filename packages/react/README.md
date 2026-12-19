@@ -341,11 +341,28 @@ write the rule for the editor's descendants, with a space before
 
 A page-wide `::selection` rule works everywhere.
 
-### Loupe
+### Touch screens
+
+#### Selection handles
+
+A selection made with a finger or a pen, with a long press and a drag, gets
+a handle at each end: a bar along the end with a dot above the start and
+below the end, as on iOS. Drag either one to move that end; the other stays
+where it is, and a dragged end stops next to the other one, so that at least
+one node stays selected. Holding a handle near the left or right edge of
+math that scrolls scrolls it. The handles hide when the selection changes
+any other way, such as by typing, the keypad or a mouse, when it collapses,
+and when the editor loses focus. Pass `selectionHandleColor` to change their
+color from iOS's blue.
+
+The handles are positioned in the editor, which is `position: relative`,
+unless a class in `className` positions it some other way.
+
+#### Loupe
 
 On a touch screen, a finger covers the cursor. So while a finger or a pen
-drags the cursor, or the end of a selection after a long press, the editor
-shows a loupe: a card above it with the math around the cursor magnified,
+drags the cursor, a selection handle, or the end of a selection after a long
+press, the editor shows a loupe: a card above it with the math around the cursor magnified,
 and a pointer down to the cursor. A drag that starts on the caret of a
 focused editor moves the cursor straight away, rather than scrolling the
 page. A mouse never gets the loupe.

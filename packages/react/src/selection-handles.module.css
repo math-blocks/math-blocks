@@ -1,0 +1,40 @@
+/*
+ * The handles at each end of a selection made with a finger or a pen. They're
+ * drawn over the editor, outside the part that scrolls, so that the dots
+ * above and below the math aren't cut off.
+ */
+.handles {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  line-height: 0;
+}
+
+.bar,
+.dot,
+.target {
+  position: absolute;
+}
+
+.dot {
+  border-radius: 50%;
+}
+
+/* Dragging a handle mustn't scroll or zoom the page. */
+.target {
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.hidden {
+  visibility: hidden;
+}
+
+.hidden .target {
+  pointer-events: none;
+}

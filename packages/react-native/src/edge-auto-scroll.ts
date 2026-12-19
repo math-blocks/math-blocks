@@ -1,33 +1,7 @@
 import * as React from 'react';
 import type { ScrollViewInstance } from 'react-native';
 
-/**
- * How near, in points, to the left or right edge of the part of the math in
- * view a drag has to be to scroll the math.
- */
-export const EDGE_ZONE = 32;
-
-/**
- * How fast, in points a second, the math scrolls with the drag right at the
- * edge. It's slower further in.
- */
-export const MAX_EDGE_SPEED = 600;
-
-/**
- * How fast to scroll, in points a second, negative to the left, for a drag
- * at `seenX` in the part of the math in view, which is `width` wide. The
- * edge zone is a quarter of the width in a view too narrow for `EDGE_ZONE`.
- */
-export const getEdgeSpeed = (seenX: number, width: number): number => {
-  const zone = Math.min(EDGE_ZONE, width / 4);
-  if (seenX < zone) {
-    return -MAX_EDGE_SPEED * Math.min(1, (zone - seenX) / zone);
-  }
-  if (seenX > width - zone) {
-    return MAX_EDGE_SPEED * Math.min(1, (seenX - (width - zone)) / zone);
-  }
-  return 0;
-};
+import { getEdgeSpeed } from '@math-blocks/react-common';
 
 type Point = { readonly x: number; readonly y: number };
 
