@@ -51,7 +51,7 @@ const getPath = SceneGraph.makeGlyphPathCache(svgPathFromFontPath);
  * The colors can be changed with CSS custom properties, set on the editor or
  * on any element around it (the package's README lists them).
  */
-export type EmptyRowPlaceholders = 'dashed' | 'solid' | 'none';
+export type EmptyRowPlaceholders = SceneGraph.PlaceholderStyle | 'none';
 
 // What the draw functions need besides the node they draw.
 //
@@ -263,7 +263,7 @@ const drawLine = (node: SceneGraph.Line, key: string): React.ReactElement => (
     x2={node.x2}
     y2={node.y2}
     className={node.className}
-    stroke={node.style.stroke || 'currentColor'}
+    stroke={SceneGraph.getLineColor(node, 'currentColor') ?? 'none'}
     strokeWidth={node.thickness}
     strokeLinecap="butt"
   />
@@ -286,37 +286,61 @@ const PLACEHOLDER_BORDER_WIDTH = placeholderVar(
 
 const PLACEHOLDER_DASH = SceneGraph.PLACEHOLDER_DASH.join(' ');
 
-// The placeholder's look for each style and state. The defaults for the
-// background and the active background differ between the styles: only the
-// solid style fills an idle placeholder, and only the dashed style fills an
-// active one.
+// Each placeholder color's custom property, without its prefix.
+const PLACEHOLDER_PROPERTIES: Record<
+  keyof SceneGraph.PlaceholderColors,
+  string
+> = {
+  borderColor: 'border-color',
+  activeBorderColor: 'active-border-color',
+  activeBackground: 'active-background',
+  solidBackground: 'solid-background',
+};
+
+// A placeholder color, as its custom property, with the light scheme's
+// color as the fallback.
+const placeholderColor = (key: keyof SceneGraph.PlaceholderColors): string =>
+  placeholderVar(PLACEHOLDER_PROPERTIES[key], LIGHT[key]);
+
+// The placeholder's look for a style and state, with the colors that
+// SceneGraph.getPlaceholderPaint picks. An idle dashed placeholder has no
+// fill by default, but the SVG renderer also lets an app give it one, with
+// --math-placeholder-background.
+const placeholderStyle = (
+  style: DrawContext['placeholders'],
+  state: NonNullable<SceneGraph.Rect['placeholder']>,
+): React.CSSProperties => {
+  const { fill, stroke } = SceneGraph.getPlaceholderPaint(style, state);
+  return {
+    fill:
+      fill !== null
+        ? placeholderColor(fill)
+        : style === 'dashed'
+          ? placeholderVar('background', 'none')
+          : 'none',
+    ...(stroke !== null
+      ? {
+          stroke: placeholderColor(stroke),
+          strokeWidth: PLACEHOLDER_BORDER_WIDTH,
+          strokeDasharray: PLACEHOLDER_DASH,
+        }
+      : { stroke: 'none' }),
+  };
+};
+
+// Made once, so that each placeholder's style is the same object on every
+// render.
 const PLACEHOLDER_STYLES: Record<
   DrawContext['placeholders'],
   Record<NonNullable<SceneGraph.Rect['placeholder']>, React.CSSProperties>
 > = {
   dashed: {
-    idle: {
-      fill: placeholderVar('background', 'none'),
-      stroke: placeholderVar('border-color', LIGHT.borderColor),
-      strokeWidth: PLACEHOLDER_BORDER_WIDTH,
-      strokeDasharray: PLACEHOLDER_DASH,
-    },
-    active: {
-      fill: placeholderVar('active-background', LIGHT.activeBackground),
-      stroke: placeholderVar('active-border-color', LIGHT.activeBorderColor),
-      strokeWidth: PLACEHOLDER_BORDER_WIDTH,
-      strokeDasharray: PLACEHOLDER_DASH,
-    },
+    idle: placeholderStyle('dashed', 'idle'),
+    active: placeholderStyle('dashed', 'active'),
   },
   solid: {
-    idle: {
-      fill: placeholderVar('solid-background', LIGHT.solidBackground),
-      stroke: 'none',
-    },
-    active: {
-      fill: 'none',
-      stroke: 'none',
-    },
+    idle: placeholderStyle('solid', 'idle'),
+    active: placeholderStyle('solid', 'active'),
   },
 };
 

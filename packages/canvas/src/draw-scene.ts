@@ -16,19 +16,13 @@ export type CanvasContext =
   | OffscreenCanvasRenderingContext2D;
 
 /**
- * How empty rows, such as an empty numerator or subscript, are drawn, when
- * the scene was typeset with the context's `emptyRowPlaceholders` on:
- * - `'solid'`: a light gray filled box, which disappears, leaving only the
- *   cursor, in the row the cursor is in while the editor has focus.
- * - `'dashed'`: a box with a dashed outline and no fill. In the row the cursor
- *   is in, while the editor has focus, the outline is blue and the box is
- *   filled light blue.
- *
- * The same as `EmptyRowPlaceholders` in `@math-blocks/react`, without
- * `'none'`: a scene typeset without placeholders has none to draw. The colors
- * are set with `placeholderColors`.
+ * How the placeholders in empty rows are drawn, when the scene was typeset
+ * with the context's `emptyRowPlaceholders` on: `'solid'` or `'dashed'`. The
+ * same as `EmptyRowPlaceholders` in `@math-blocks/react`, without `'none'`: a
+ * scene typeset without placeholders has none to draw. The colors are set
+ * with `placeholderColors`.
  */
-export type PlaceholderStyle = 'dashed' | 'solid';
+export type PlaceholderStyle = SceneGraph.PlaceholderStyle;
 
 /** Options for `drawScene` and `renderScene`. */
 export type DrawSceneOptions = {
@@ -89,8 +83,6 @@ const pathFromFontPath = (path: OpenType.Path): Path2D => {
 // Each glyph's Path2D is built once per font and reused by every drawing, the
 // role the SVG renderer's <defs> play.
 const getPath = SceneGraph.makeGlyphPathCache(pathFromFontPath);
-
-const isNone = (color: string | undefined): boolean => color === 'none';
 
 // The opacity pending glyphs and groups are drawn at.
 const PENDING_OPACITY = 0.5;
@@ -237,8 +229,8 @@ const drawGlyph = (
   node: SceneGraph.Glyph,
   drawContext: DrawContext,
 ): void => {
-  const { glyph, style } = node;
-  const color = style.fill ?? drawContext.color;
+  const { glyph } = node;
+  const color = SceneGraph.getGlyphColor(node, drawContext.color);
   const placeholder = SceneGraph.getPlaceholderGlyphGeometry(node);
   if (!placeholder) {
     drawOutline(
@@ -277,7 +269,7 @@ const drawInterpolatedGlyph = (
   drawOutline(
     context,
     pathFromFontPath(SceneGraph.getInterpolatedGlyphPath(node)),
-    node.style.fill ?? drawContext.color,
+    SceneGraph.getGlyphColor(node, drawContext.color),
     SceneGraph.getGlyphDrawing(node),
   );
 };
@@ -289,8 +281,8 @@ const drawLine = (
 ): void => {
   // An empty stroke is unset, as in the SVG renderer, where `stroke="none"`
   // draws nothing. Canvas would ignore 'none' and stroke in the last color.
-  const stroke = node.style.stroke || drawContext.color;
-  if (isNone(stroke)) {
+  const stroke = SceneGraph.getLineColor(node, drawContext.color);
+  if (stroke === null) {
     return;
   }
   context.save();
@@ -311,28 +303,25 @@ const drawPlaceholder = (
   drawContext: DrawContext,
 ): void => {
   const colors = drawContext.placeholderColors;
-  const box = SceneGraph.getPlaceholderBox(node);
-  if (drawContext.placeholders === 'solid') {
-    if (state === 'idle') {
-      context.save();
-      roundRect(context, box);
-      context.fillStyle = colors.solidBackground;
-      context.fill();
-      context.restore();
-    }
+  const { fill, stroke } = SceneGraph.getPlaceholderPaint(
+    drawContext.placeholders,
+    state,
+  );
+  if (fill === null && stroke === null) {
     return;
   }
   context.save();
-  roundRect(context, box);
-  if (state === 'active') {
-    context.fillStyle = colors.activeBackground;
+  roundRect(context, SceneGraph.getPlaceholderBox(node));
+  if (fill !== null) {
+    context.fillStyle = colors[fill];
     context.fill();
   }
-  context.strokeStyle =
-    state === 'active' ? colors.activeBorderColor : colors.borderColor;
-  context.lineWidth = SceneGraph.PLACEHOLDER_BORDER_WIDTH;
-  context.setLineDash([...SceneGraph.PLACEHOLDER_DASH]);
-  context.stroke();
+  if (stroke !== null) {
+    context.strokeStyle = colors[stroke];
+    context.lineWidth = SceneGraph.PLACEHOLDER_BORDER_WIDTH;
+    context.setLineDash([...SceneGraph.PLACEHOLDER_DASH]);
+    context.stroke();
+  }
   context.restore();
 };
 
@@ -341,14 +330,13 @@ const drawRect = (
   node: SceneGraph.Rect,
   drawContext: DrawContext,
 ): void => {
-  const fill = node.style.fill ?? node.fill ?? drawContext.color;
-  const stroke = node.style.stroke;
+  const { fill, stroke } = SceneGraph.getRectPaint(node, drawContext.color);
   const { x, y, width, height } = node;
-  if (!isNone(fill)) {
+  if (fill !== null) {
     context.fillStyle = fill;
     context.fillRect(x, y, width, height);
   }
-  if (stroke !== undefined && !isNone(stroke)) {
+  if (stroke !== null) {
     context.save();
     context.strokeStyle = stroke;
     context.lineWidth = 1;
@@ -362,9 +350,9 @@ const drawGroup = (
   node: SceneGraph.Group,
   drawContext: DrawContext,
 ): void => {
-  const childContext = node.style.stroke
-    ? { ...drawContext, color: node.style.stroke }
-    : drawContext;
+  const color = SceneGraph.getGroupColor(node, drawContext.color);
+  const childContext =
+    color === drawContext.color ? drawContext : { ...drawContext, color };
   const draw = (target: CanvasContext): void => {
     target.save();
     target.translate(node.x, node.y);

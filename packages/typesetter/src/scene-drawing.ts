@@ -7,6 +7,8 @@ import type { Font, FontData, Path } from '@math-blocks/opentype';
 
 import type {
   Box,
+  Group,
+  Line,
   Node,
   Glyph,
   InterpolatedGlyph,
@@ -382,4 +384,105 @@ export const PLACEHOLDER_COLORS: {
     activeBackground: 'rgba(124, 156, 240, 0.18)',
     solidBackground: '#4a4a47',
   },
+};
+
+/**
+ * How the placeholders in empty rows are drawn (see the context's
+ * `emptyRowPlaceholders`):
+ * - `'solid'`: a light gray filled box, which disappears, leaving only the
+ *   cursor, in the row the cursor is in while the editor has focus.
+ * - `'dashed'`: a box with a dashed outline and no fill. In the row the cursor
+ *   is in, while the editor has focus, the outline is blue and the box is
+ *   filled light blue.
+ */
+export type PlaceholderStyle = 'solid' | 'dashed';
+
+/**
+ * Which of the {@link PlaceholderColors} a placeholder is filled and outlined
+ * with. See {@link getPlaceholderPaint}.
+ */
+export type PlaceholderPaint = {
+  /** The color the box is filled with, or null to leave it unfilled. */
+  readonly fill: keyof PlaceholderColors | null;
+  /**
+   * The color of the box's outline, or null for none. The outline is
+   * {@link PLACEHOLDER_BORDER_WIDTH} wide and dashed with
+   * {@link PLACEHOLDER_DASH}.
+   */
+  readonly stroke: keyof PlaceholderColors | null;
+};
+
+const PLACEHOLDER_PAINTS: Record<
+  PlaceholderStyle,
+  Record<NonNullable<Rect['placeholder']>, PlaceholderPaint>
+> = {
+  solid: {
+    idle: { fill: 'solidBackground', stroke: null },
+    // The cursor stands in for the placeholder in the row it's in.
+    active: { fill: null, stroke: null },
+  },
+  dashed: {
+    idle: { fill: null, stroke: 'borderColor' },
+    active: { fill: 'activeBackground', stroke: 'activeBorderColor' },
+  },
+};
+
+/**
+ * Which colors to fill and outline the placeholder in an empty row with, by
+ * its style and whether it's the active one, the one in the row the cursor is
+ * in. The colors are named by their key in {@link PlaceholderColors}, so that
+ * a renderer can look them up in its own colors, or, as the SVG renderer
+ * does, in CSS custom properties.
+ */
+export const getPlaceholderPaint = (
+  style: PlaceholderStyle,
+  state: NonNullable<Rect['placeholder']>,
+): PlaceholderPaint => PLACEHOLDER_PAINTS[style][state];
+
+const isNone = (color: string): boolean => color === 'none';
+
+/**
+ * The color a group's children are drawn in where they don't give their own:
+ * the group's `style.stroke`, which the typesetter sets on a colored group,
+ * or else `inherited`, the color the group itself is drawn in.
+ */
+export const getGroupColor = (node: Group, inherited: string): string =>
+  node.style.stroke || inherited;
+
+/**
+ * The color a glyph or an interpolated glyph is filled, and stroked, with:
+ * its own `style.fill`, or else `inherited`.
+ */
+export const getGlyphColor = (
+  node: Glyph | InterpolatedGlyph,
+  inherited: string,
+): string => node.style.fill ?? inherited;
+
+/**
+ * The color to draw a line in, such as a fraction bar: its own
+ * `style.stroke`, or else `inherited`. An empty stroke counts as unset. Null
+ * when the color is `'none'`, for a line that isn't drawn.
+ */
+export const getLineColor = (node: Line, inherited: string): string | null => {
+  const color = node.style.stroke || inherited;
+  return isNone(color) ? null : color;
+};
+
+/**
+ * The colors to fill and outline a rect with, such as a selection highlight
+ * or a hitbox, which aren't placeholders (see {@link getPlaceholderPaint}).
+ * It's filled with its `style.fill`, or else its `fill`, or else
+ * `inherited`. It's outlined, 1 pixel wide, only when its `style.stroke` is
+ * set. Either is null when it isn't drawn, which `'none'` also means.
+ */
+export const getRectPaint = (
+  node: Rect,
+  inherited: string,
+): { readonly fill: string | null; readonly stroke: string | null } => {
+  const fill = node.style.fill ?? node.fill ?? inherited;
+  const stroke = node.style.stroke;
+  return {
+    fill: isNone(fill) ? null : fill,
+    stroke: stroke === undefined || isNone(stroke) ? null : stroke,
+  };
 };
