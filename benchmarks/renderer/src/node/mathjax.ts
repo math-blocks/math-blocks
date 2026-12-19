@@ -1,0 +1,36 @@
+// MathJax 4 in direct mode, without its loader, with the New Computer Modern
+// font. Each output gets its own document, so each can be timed on its own.
+import { mathjax } from '@mathjax/src/js/mathjax.js';
+import { TeX } from '@mathjax/src/js/input/tex.js';
+import { SVG } from '@mathjax/src/js/output/svg.js';
+import { CHTML } from '@mathjax/src/js/output/chtml.js';
+import { liteAdaptor } from '@mathjax/src/js/adaptors/liteAdaptor.js';
+import type { LiteElement } from '@mathjax/src/js/adaptors/lite/Element.js';
+import { RegisterHTMLHandler } from '@mathjax/src/js/handlers/html.js';
+import '@mathjax/src/js/input/tex/base/BaseConfiguration.js';
+import '@mathjax/src/js/input/tex/ams/AmsConfiguration.js';
+import { MathJaxNewcmFont as SvgFont } from '@mathjax/mathjax-newcm-font/js/svg.js';
+import { MathJaxNewcmFont as ChtmlFont } from '@mathjax/mathjax-newcm-font/js/chtml.js';
+
+import type { CreateRenderer } from './renderer';
+
+export const create: CreateRenderer = (_fontDir, output) => {
+  const adaptor = liteAdaptor();
+  RegisterHTMLHandler(adaptor);
+  const OutputJax =
+    output === 'svg'
+      ? new SVG({ fontData: SvgFont, fontCache: 'local' })
+      : new CHTML({ fontData: ChtmlFont });
+  const doc = mathjax.document('', {
+    InputJax: new TeX({ packages: ['base', 'ams'] }),
+    OutputJax,
+  });
+  return Promise.resolve({
+    render: (texs) =>
+      texs
+        .map((tex) =>
+          adaptor.outerHTML(doc.convert(tex, { display: true }) as LiteElement),
+        )
+        .join(''),
+  });
+};

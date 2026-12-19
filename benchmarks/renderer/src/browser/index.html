@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Renderer benchmark</title>
+<body style="margin: 0; font-size: 16px">
+  <div id="c"></div>
+  <script>
+    // ?lib=mb|katex|mjsvg|mjchtml picks the bundle to load.
+    const lib = new URLSearchParams(location.search).get('lib');
+    if (lib === 'mb') {
+      document.write('<link rel="stylesheet" href="./mb.css" />');
+    }
+    document.write(`<script src="./${lib}.js"><\/script>`);
+  </script>
+</body>
