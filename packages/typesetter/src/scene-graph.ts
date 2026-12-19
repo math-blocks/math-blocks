@@ -129,6 +129,17 @@ const processInterpolatedGlyph = (
 };
 
 /**
+ * A rectangle in the scene's coordinates, with y pointing down: its top-left
+ * corner and its size, in pixels.
+ */
+export type Box = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+/**
  * Where the cursor is, in the scene's coordinates (the same ones as its
  * layers, with y pointing down from the top of the scene).
  *
@@ -136,12 +147,7 @@ const processInterpolatedGlyph = (
  * nodes it's a caret-sized box at the selection's focus, the end that moves
  * when the selection is extended, so that it can be scrolled into view.
  */
-export type CursorBox = {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-};
+export type CursorBox = Box;
 
 export type LayoutCursor = {
   readonly parent: number;
@@ -158,13 +164,6 @@ const CURSOR_WIDTH = 1;
 // pixels for small placeholders, e.g. in a subscript.
 const PLACEHOLDER_CURSOR_INSET_X = 0.15;
 const PLACEHOLDER_CURSOR_MIN_INSET_X = 3;
-
-type Box = {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-};
 
 // The cursor inside the placeholder `rect`. It's as tall as the cursor in a
 // row with content, from `top` down to `top + height`, so that it doesn't
@@ -183,11 +182,11 @@ const getPlaceholderCursor = (rect: Box, top: number, height: number): Box => {
   };
 };
 
-type PlaceholderBox = types.HBox & {
+type PlaceholderHBox = types.HBox & {
   readonly emptyRowPlaceholder: types.EmptyRowPlaceholder;
 };
 
-const isPlaceholderBox = (node: types.Node): node is PlaceholderBox =>
+const isPlaceholderBox = (node: types.Node): node is PlaceholderHBox =>
   node.type === 'HBox' && node.emptyRowPlaceholder !== undefined;
 
 // Returns the selection highlight for a row whose `selected` nodes follow its
