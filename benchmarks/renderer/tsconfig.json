@@ -1,0 +1,22 @@
+{
+  "extends": "../../packages/tsconfig-base.json",
+  "include": [
+    "./*.ts",
+    "./src/**/*.ts",
+    "./src/**/*.tsx",
+    // The React package's declarations for MathML elements and CSS modules,
+    // which its source needs when it's checked from here.
+    "../../packages/react/src/global.d.ts",
+    "../../packages/react/src/mathml.d.ts",
+  ],
+  "compilerOptions": {
+    "rootDir": "../..",
+    "composite": false,
+    "incremental": false,
+    "declaration": false,
+    "noEmit": true,
+    "allowJs": true,
+    "lib": ["esnext", "dom"],
+    "types": ["node"],
+  },
+}

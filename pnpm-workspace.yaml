@@ -1,6 +1,7 @@
 packages:
   - 'packages/*'
   - 'apps/*'
+  - 'benchmarks/*'
 
 # pnpm 10 doesn't run dependencies' install scripts unless they're listed here.
 onlyBuiltDependencies:
