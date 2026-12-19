@@ -3,7 +3,12 @@ import * as SceneGraph from './scene-graph';
 export { SceneGraph };
 export { typeset } from './typeset';
 export { glyphGroupsForRow } from './glyph-groups';
-export { hitTestScene, clampToScene } from './scene-hit-testing';
+export {
+  hitTestScene,
+  hitTestSceneForTouch,
+  clampToScene,
+  TOUCH_TIE_PX,
+} from './scene-hit-testing';
 export { getScrollLeftToShow, getCursorMargin } from './scroll-to-cursor';
 export type { ScrollView } from './scroll-to-cursor';
 export type { Options } from './typeset';

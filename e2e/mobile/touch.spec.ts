@@ -73,6 +73,40 @@ test('tapping an editor focuses it and puts the cursor near the tap', async ({
   }
 });
 
+test('a tap a little off a small exponent puts the cursor in it', async ({
+  page,
+}) => {
+  const editor = editorIn(page, 'grow');
+  const caret = caretOf(editor);
+  // 2x+5=10: type an exponent at the end, 10^2, to learn where the cursor
+  // goes at the start of it.
+  const bounds = await box(editor);
+  await page.touchscreen.tap(
+    bounds.x + bounds.width - 5,
+    bounds.y + bounds.height / 2,
+  );
+  await expect(caret).toBeAttached();
+  await page.keyboard.type('^2');
+  await page.keyboard.press('ArrowLeft');
+  const start = await box(caret);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  const after = await box(caret);
+  // The exponent's cursor is smaller than the one on the baseline.
+  expect(start.height).toBeLessThan(after.height * 0.8);
+
+  // A tap level with the exponent, a little left of it, over the top of the
+  // 0, where a finger meaning the start of the exponent might land. A mouse
+  // click there would put the cursor after the 0.
+  await page.waitForTimeout(400);
+  await page.touchscreen.tap(start.x - 3, start.y + start.height / 2);
+
+  await expect
+    .poll(async () => (await box(caret)).height)
+    .toBeCloseTo(start.height, 0);
+  expect((await box(caret)).x).toBeCloseTo(start.x, 0);
+});
+
 test('a double tap selects all of the math rather than zooming', async ({
   page,
 }) => {
