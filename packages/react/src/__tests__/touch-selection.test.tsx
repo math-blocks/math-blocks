@@ -248,9 +248,22 @@ describe('MathEditor', () => {
     expect(handle.getState().selection.focus.offset).toBe(3);
   });
 
+  test('a tap focuses the editor and puts the cursor at the nearest place', () => {
+    const { svg, input, handle } = setup();
+    // The editor places the cursor itself, so the browser's mouse events for
+    // the tap are cancelled.
+    expect(tap(svg, START)).toBe(true);
+    expect(input).toHaveFocus();
+    expect(handle.getState().selection.focus).toEqual({ path: [], offset: 0 });
+
+    wait(DOUBLE_TAP_MS + 1);
+    tap(svg, PAST_THE_END);
+    expect(handle.getState().selection.focus).toEqual({ path: [], offset: 3 });
+  });
+
   test('a double tap selects all of the math', () => {
     const { svg, handle } = setup();
-    expect(tap(svg, START)).toBe(false);
+    tap(svg, START);
     wait(DOUBLE_TAP_MS - 50);
     // The browser's mouse events for the second tap would put the cursor
     // back, so they're cancelled.
@@ -263,20 +276,22 @@ describe('MathEditor', () => {
     });
     // The next tap is a single one again.
     wait(DOUBLE_TAP_MS + 1);
-    expect(tap(svg, START)).toBe(false);
+    tap(svg, START);
+    expect(isCollapsed(handle.getState().selection)).toBe(true);
   });
 
   test('two taps too far apart in time or space are two single taps', () => {
     const { svg, handle } = setup();
     tap(svg, START);
     wait(DOUBLE_TAP_MS + 1);
-    expect(tap(svg, START)).toBe(false);
-    wait(50);
-    expect(
-      tap(svg, { clientX: START.clientX + DOUBLE_TAP_SLOP + 1, clientY: 30 }),
-    ).toBe(false);
-
+    tap(svg, START);
     expect(isCollapsed(handle.getState().selection)).toBe(true);
+    wait(50);
+    tap(svg, { clientX: START.clientX + DOUBLE_TAP_SLOP + 1, clientY: 30 });
+
+    const { selection } = handle.getState();
+    expect(isCollapsed(selection)).toBe(true);
+    expect(selection.focus.offset).toBeGreaterThan(0);
   });
 
   test("a swipe between taps doesn't make a double tap", () => {
@@ -284,9 +299,17 @@ describe('MathEditor', () => {
     tap(svg, START);
     fireEvent.pointerDown(svg, { ...touch, ...START });
     fireEvent.pointerCancel(svg, touch);
-    expect(tap(svg, START)).toBe(false);
+    tap(svg, START);
 
     expect(isCollapsed(handle.getState().selection)).toBe(true);
+  });
+
+  test("a swipe's touchend isn't cancelled", () => {
+    const { svg, handle } = setup();
+    fireEvent.pointerDown(svg, { ...touch, ...START });
+    fireEvent.pointerCancel(svg, touch);
+    expect(fireEvent.touchEnd(svg)).toBe(true);
+    expect(handle.getState().selection.focus.offset).toBe(3);
   });
 
   test("a touch move after the long press doesn't scroll", () => {
@@ -360,6 +383,12 @@ describe('MathView', () => {
     fireEvent.pointerUp(svg, { ...touch, ...PAST_THE_END });
 
     expect(highlights(svg).length).toBeGreaterThan(0);
+  });
+
+  test('a tap is left to the mouse events the browser sends for it', () => {
+    const { svg } = setup(<MathView math={math} />);
+    expect(tap(svg, START)).toBe(false);
+    expect(highlights(svg)).toHaveLength(0);
   });
 
   test('a double tap selects all of the math', () => {

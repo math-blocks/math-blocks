@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import * as Typesetter from '@math-blocks/typesetter';
 
-import { clampToScene, hitTest } from './use-mouse-selection';
+import { clampToScene } from './use-mouse-selection';
 import type { SelectionAction } from './use-mouse-selection';
 
 /**
@@ -59,6 +59,11 @@ type Options = {
   // Called when a long press starts a selection, before its first action,
   // e.g. to focus the editor.
   readonly onStart?: () => void;
+  // Called after a tap has put the cursor where it was, e.g. to focus the
+  // editor. With it, the hook places the cursor for a tap itself, at the
+  // nearest place to the finger, rather than leaving the tap to the mouse
+  // events the browser sends for it. Without it, a tap is left to them.
+  readonly onTap?: () => void;
   // Called on a double tap, e.g. to select all of the math, as a double
   // click does. Not every mobile browser sends a dblclick for a double tap
   // (WebKit doesn't), so it's found here.
@@ -93,12 +98,16 @@ export const isTouchOrPen = (e: { readonly pointerType: string }): boolean =>
  *   captured, so the drag keeps selecting outside the math.
  * - A touch that moves sooner is a swipe. It's left to the browser, which
  *   scrolls the math, or the page, and the selection stays as it was.
- * - A tap is left to the mouse events the browser sends for it, but a double
- *   tap calls `onDoubleTap`.
+ * - With `onTap`, a tap puts the cursor at the nearest place to it, then
+ *   calls `onTap`. Without it, a tap is left to the mouse events the browser
+ *   sends for it. A double tap calls `onDoubleTap`.
+ * - Every place a finger puts the cursor is found with
+ *   `hitTestSceneForTouch`, which forgives a finger for being a few pixels
+ *   off a small part of the math, such as an exponent.
  *
  * While a press is held, the SVG can't start the browser's own text
- * selection or iOS's callout, and the browser's long-press menu is kept away, so that they
- * don't fight the selection. Once the long press has happened, touch moves
+ * selection or iOS's callout, and the browser's long-press menu is kept
+ * away, so that they don't fight the selection. Once the long press has happened, touch moves
  * are kept from scrolling.
  */
 export const useTouchSelection = ({
@@ -108,6 +117,7 @@ export const useTouchSelection = ({
   dispatch,
   enabled,
   onStart,
+  onTap,
   onDoubleTap,
 }: Options): TouchSelectionHandlers => {
   const [selecting, setSelecting] = React.useState(false);
@@ -115,13 +125,22 @@ export const useTouchSelection = ({
 
   // The callbacks read the latest props through a ref, since the long press
   // timer fires after the render that started it.
-  const latest = React.useRef({ getScene, dispatch, onStart, onDoubleTap });
-  latest.current = { getScene, dispatch, onStart, onDoubleTap };
+  const latest = React.useRef({
+    getScene,
+    dispatch,
+    onStart,
+    onTap,
+    onDoubleTap,
+  });
+  latest.current = { getScene, dispatch, onStart, onTap, onDoubleTap };
   // When and where the last tap was, for a double tap.
   const lastTap = React.useRef<{ time: number; at: Point } | null>(null);
   // Whether the touch that's ending was a double tap, whose mouse events
   // mustn't follow it.
   const doubleTapped = React.useRef(false);
+  // Where a single tap that's ending was, for its touchend to put the cursor
+  // there.
+  const tapped = React.useRef<Point | null>(null);
 
   const positionFocus = (point: Point, extend: boolean): void => {
     const svg = svgRef.current;
@@ -133,15 +152,22 @@ export const useTouchSelection = ({
       clientX: point.x,
       clientY: point.y,
     });
+    // A finger can't point as exactly as a mouse, so it gets the nearest
+    // place for the cursor rather than only what's under it.
+    const bounds = svg.getBoundingClientRect();
     latest.current.dispatch({
       type: 'UpdateSelection',
-      intersections: hitTest(svg, scene, {
-        x: clamped.clientX,
-        y: clamped.clientY,
+      intersections: Typesetter.hitTestSceneForTouch(scene, {
+        x: clamped.clientX - bounds.left,
+        y: clamped.clientY - bounds.top,
       }),
       selecting: extend,
     });
   };
+
+  // For the touchend listener, which is added once.
+  const latestPositionFocus = React.useRef(positionFocus);
+  latestPositionFocus.current = positionFocus;
 
   // Keeps the SVG from starting the browser's own text selection, e.g. iOS
   // selecting a word of the page's text near the math, or showing iOS's
@@ -187,6 +213,7 @@ export const useTouchSelection = ({
       latest.current.onDoubleTap?.();
     } else {
       lastTap.current = { time: now, at: start };
+      tapped.current = start;
     }
   };
 
@@ -216,14 +243,24 @@ export const useTouchSelection = ({
     };
     // After a tap, the browser sends the mouse events it stands for. After a
     // double tap they'd put the cursor back where the second tap was, undoing
-    // onDoubleTap. Cancelling the touch's end keeps the browser from sending
-    // them. It comes after the pointer up.
+    // onDoubleTap, and with onTap, the hook places the cursor for a tap
+    // itself. Cancelling the touch's end keeps the browser from sending them.
+    // It comes after the pointer up. A single tap is acted on here rather
+    // than on the pointer up, because iOS only opens the keyboard for a
+    // focus() during a touch event.
     const onTouchEnd = (e: Event): void => {
+      const point = tapped.current;
+      tapped.current = null;
       if (doubleTapped.current) {
         doubleTapped.current = false;
-        if (e.cancelable) {
-          e.preventDefault();
-        }
+      } else if (point && latest.current.onTap) {
+        latestPositionFocus.current(point, false);
+        latest.current.onTap();
+      } else {
+        return;
+      }
+      if (e.cancelable) {
+        e.preventDefault();
       }
     };
     target.addEventListener('touchmove', onTouchMove, { passive: false });
@@ -246,6 +283,7 @@ export const useTouchSelection = ({
       return;
     }
     doubleTapped.current = false;
+    tapped.current = null;
     const { pointerId } = e;
     const target = e.currentTarget;
     const current: Press = {

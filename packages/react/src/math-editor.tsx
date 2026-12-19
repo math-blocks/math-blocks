@@ -285,6 +285,11 @@ const MathEditorWithRef = (
       inputRef.current?.focus();
       setActive(true);
     },
+    // A tap focuses the editor, with the cursor at the nearest place to it.
+    onTap: () => {
+      inputRef.current?.focus();
+      setActive(true);
+    },
     // Selects all of the math, as a double click does.
     onDoubleTap: () => handle.run('selectAll'),
   });
