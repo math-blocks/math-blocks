@@ -4,6 +4,7 @@ import cx from 'classnames';
 import * as Editor from '@math-blocks/editor';
 
 import MathEditor from './math-editor';
+import type { KeypadKind } from './math-editor';
 import type { EmptyRowPlaceholders } from './scene-view';
 import type { MathEditorHandle } from './editor-handle';
 import styles from './math-input.module.css';
@@ -73,6 +74,11 @@ export type MathInputProps = {
   // Called when the input gains or loses focus.
   readonly onFocus?: (e: React.FocusEvent<HTMLDivElement>) => void;
   readonly onBlur?: (e: React.FocusEvent<HTMLDivElement>) => void;
+  // For an app that draws its own on-screen keypad, as for MathEditor: with
+  // `keypad="custom"`, the phone's keyboard stays closed, and
+  // `onKeypadRequest` says when to open and close the app's keypad.
+  readonly keypad?: KeypadKind;
+  readonly onKeypadRequest?: (open: boolean) => void;
 
   // Name the textbox with `aria-label`, or with `aria-labelledby` and the id
   // of a visible label. `aria-describedby` points at help or error text.
@@ -119,6 +125,8 @@ const MathInputWithRef = (
     onSubmit,
     onFocus,
     onBlur,
+    keypad,
+    onKeypadRequest,
     id,
     className,
     style,
@@ -192,6 +200,8 @@ const MathInputWithRef = (
           readonly={readonly || disabled}
           inline={inline}
           emptyRowPlaceholders={emptyRowPlaceholders}
+          keypad={keypad}
+          onKeypadRequest={onKeypadRequest}
           fontSize={fontSize ?? (inline ? INLINE_FONT_SIZE : FONT_SIZES[size])}
           onChange={(state) => {
             setCurrent(state.row);
