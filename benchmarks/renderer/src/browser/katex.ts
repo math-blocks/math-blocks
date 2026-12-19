@@ -21,7 +21,7 @@ const renderInto = (element: HTMLElement, tex: string): void =>
   katex.render(tex, element, { displayMode: true });
 
 expose({
-  async setup() {
+  async setup(preloadFonts) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = './katex/katex.min.css';
@@ -29,7 +29,9 @@ expose({
       link.onload = resolve;
       document.head.appendChild(link);
     });
-    await Promise.all(FONTS.map((font) => document.fonts.load(font)));
+    if (preloadFonts) {
+      await Promise.all(FONTS.map((font) => document.fonts.load(font)));
+    }
   },
   render(container, texs) {
     for (const tex of texs) {
