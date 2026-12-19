@@ -19,6 +19,18 @@ export const LONG_PRESS_MS = 500;
  */
 export const LONG_PRESS_SLOP = 10;
 
+/**
+ * How soon, in milliseconds, a second tap has to follow the first to make a
+ * double tap. The same as `@math-blocks/react-native`'s.
+ */
+export const DOUBLE_TAP_MS = 300;
+
+/**
+ * How close, in pixels, a second tap has to be to the first to make a double
+ * tap. The same as `@math-blocks/react-native`'s.
+ */
+export const DOUBLE_TAP_SLOP = 40;
+
 type Point = { readonly x: number; readonly y: number };
 
 // The press being tracked: a touch or pen that went down on the math and
@@ -47,6 +59,10 @@ type Options = {
   // Called when a long press starts a selection, before its first action,
   // e.g. to focus the editor.
   readonly onStart?: () => void;
+  // Called on a double tap, e.g. to select all of the math, as a double
+  // click does. Not every mobile browser sends a dblclick for a double tap
+  // (WebKit doesn't), so it's found here.
+  readonly onDoubleTap?: () => void;
 };
 
 export type TouchSelectionHandlers = {
@@ -77,10 +93,11 @@ export const isTouchOrPen = (e: { readonly pointerType: string }): boolean =>
  *   captured, so the drag keeps selecting outside the math.
  * - A touch that moves sooner is a swipe. It's left to the browser, which
  *   scrolls the math, or the page, and the selection stays as it was.
- * - A tap is left to the mouse events the browser sends for it.
+ * - A tap is left to the mouse events the browser sends for it, but a double
+ *   tap calls `onDoubleTap`.
  *
  * While a press is held, the SVG can't start the browser's own text
- * selection, and the browser's long-press menu is kept away, so that they
+ * selection or iOS's callout, and the browser's long-press menu is kept away, so that they
  * don't fight the selection. Once the long press has happened, touch moves
  * are kept from scrolling.
  */
@@ -91,14 +108,20 @@ export const useTouchSelection = ({
   dispatch,
   enabled,
   onStart,
+  onDoubleTap,
 }: Options): TouchSelectionHandlers => {
   const [selecting, setSelecting] = React.useState(false);
   const press = React.useRef<Press | null>(null);
 
   // The callbacks read the latest props through a ref, since the long press
   // timer fires after the render that started it.
-  const latest = React.useRef({ getScene, dispatch, onStart });
-  latest.current = { getScene, dispatch, onStart };
+  const latest = React.useRef({ getScene, dispatch, onStart, onDoubleTap });
+  latest.current = { getScene, dispatch, onStart, onDoubleTap };
+  // When and where the last tap was, for a double tap.
+  const lastTap = React.useRef<{ time: number; at: Point } | null>(null);
+  // Whether the touch that's ending was a double tap, whose mouse events
+  // mustn't follow it.
+  const doubleTapped = React.useRef(false);
 
   const positionFocus = (point: Point, extend: boolean): void => {
     const svg = svgRef.current;
@@ -121,22 +144,49 @@ export const useTouchSelection = ({
   };
 
   // Keeps the SVG from starting the browser's own text selection, e.g. iOS
-  // selecting a word of the page's text near the math, while a press is
-  // held. It's only set then, so that a text selection made some other way
-  // can still take in the math (see native-selection.ts).
-  const setUserSelect = (value: string): void => {
+  // selecting a word of the page's text near the math, or showing iOS's
+  // long-press callout, while a press is held. It's only set then, so that a
+  // text selection made some other way can still take in the math (see
+  // native-selection.ts).
+  const setPressing = (pressing: boolean): void => {
     const style = svgRef.current?.style;
+    const value = pressing ? 'none' : '';
     style?.setProperty('-webkit-user-select', value);
     style?.setProperty('user-select', value);
+    style?.setProperty('-webkit-touch-callout', value);
   };
 
-  const end = (current: Press): void => {
+  // Ends the press. `tap` says whether the finger lifted, rather than the
+  // browser taking it to scroll or a second finger coming down.
+  const end = (current: Press, tap = false): void => {
     press.current = null;
     clearTimeout(current.timer);
-    setUserSelect('');
+    setPressing(false);
     if (current.selecting) {
       latest.current.dispatch({ type: 'StopSelecting' });
       setSelecting(false);
+      return;
+    }
+    if (!tap) {
+      lastTap.current = null;
+      return;
+    }
+    // A press that lifts before the long press, without moving away, is a
+    // tap.
+    const now = Date.now();
+    const previous = lastTap.current;
+    const { start } = current;
+    if (
+      previous &&
+      now - previous.time <= DOUBLE_TAP_MS &&
+      Math.hypot(start.x - previous.at.x, start.y - previous.at.y) <=
+        DOUBLE_TAP_SLOP
+    ) {
+      lastTap.current = null;
+      doubleTapped.current = true;
+      latest.current.onDoubleTap?.();
+    } else {
+      lastTap.current = { time: now, at: start };
     }
   };
 
@@ -164,10 +214,24 @@ export const useTouchSelection = ({
         e.preventDefault();
       }
     };
+    // After a tap, the browser sends the mouse events it stands for. After a
+    // double tap they'd put the cursor back where the second tap was, undoing
+    // onDoubleTap. Cancelling the touch's end keeps the browser from sending
+    // them. It comes after the pointer up.
+    const onTouchEnd = (e: Event): void => {
+      if (doubleTapped.current) {
+        doubleTapped.current = false;
+        if (e.cancelable) {
+          e.preventDefault();
+        }
+      }
+    };
     target.addEventListener('touchmove', onTouchMove, { passive: false });
+    target.addEventListener('touchend', onTouchEnd, { passive: false });
     target.addEventListener('contextmenu', onContextMenu);
     return () => {
       target.removeEventListener('touchmove', onTouchMove);
+      target.removeEventListener('touchend', onTouchEnd);
       target.removeEventListener('contextmenu', onContextMenu);
     };
   }, [targetRef]);
@@ -181,6 +245,7 @@ export const useTouchSelection = ({
       end(press.current);
       return;
     }
+    doubleTapped.current = false;
     const { pointerId } = e;
     const target = e.currentTarget;
     const current: Press = {
@@ -206,7 +271,7 @@ export const useTouchSelection = ({
       positionFocus(current.start, false);
     }, LONG_PRESS_MS);
     press.current = current;
-    setUserSelect('none');
+    setPressing(true);
   };
 
   const onPointerMove = (e: React.PointerEvent): void => {
@@ -230,6 +295,14 @@ export const useTouchSelection = ({
   const onPointerUp = (e: React.PointerEvent): void => {
     const current = press.current;
     if (current?.pointerId === e.pointerId) {
+      end(current, true);
+    }
+  };
+
+  // The browser cancels the pointer when it takes the touch to scroll.
+  const onPointerCancel = (e: React.PointerEvent): void => {
+    const current = press.current;
+    if (current?.pointerId === e.pointerId) {
       end(current);
     }
   };
@@ -239,7 +312,6 @@ export const useTouchSelection = ({
     onPointerDown,
     onPointerMove,
     onPointerUp,
-    // The browser cancels the pointer when it takes the touch to scroll.
-    onPointerCancel: onPointerUp,
+    onPointerCancel,
   };
 };

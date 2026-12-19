@@ -285,6 +285,8 @@ const MathEditorWithRef = (
       inputRef.current?.focus();
       setActive(true);
     },
+    // Selects all of the math, as a double click does.
+    onDoubleTap: () => handle.run('selectAll'),
   });
 
   const {

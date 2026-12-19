@@ -264,6 +264,13 @@ export const useRendererSelection = ({
     [],
   );
 
+  const selectAll = (): void =>
+    setState((prev) => ({
+      ...withRow(prev, row),
+      selecting: false,
+      selection: Editor.SelectionUtils.selectAll(row),
+    }));
+
   // A long press and drag with a finger or a pen selects too, unless the
   // math is inside a control, as for the mouse.
   const touch = useTouchSelection({
@@ -275,6 +282,8 @@ export const useRendererSelection = ({
     enabled: selectable,
     // Only one selection shows on the page at a time, as with the mouse.
     onStart: () => window.getSelection()?.removeAllRanges(),
+    // Selects all of the math, as a double click does.
+    onDoubleTap: () => selectAll(),
   });
   const onTouchPointerDown = (e: React.PointerEvent<SVGSVGElement>): void => {
     if (!e.currentTarget.closest(CONTROLS)) {
@@ -405,11 +414,7 @@ export const useRendererSelection = ({
     if (e.button !== 0 || e.currentTarget.closest(CONTROLS)) {
       return;
     }
-    setState((prev) => ({
-      ...withRow(prev, row),
-      selecting: false,
-      selection: Editor.SelectionUtils.selectAll(row),
-    }));
+    selectAll();
   };
 
   return {

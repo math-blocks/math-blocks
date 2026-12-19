@@ -36,6 +36,17 @@
   cursor: text;
 }
 
+/*
+ * On a touch screen, a quick second tap moves the cursor again, or selects all
+ * of the math, rather than zooming the page, and a tap doesn't flash the
+ * grey highlight iOS gives clickable elements. Swiping and pinching still
+ * scroll and zoom.
+ */
+:where(.scroll) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .scroller {
   overflow-x: auto;
   overflow-y: hidden;
