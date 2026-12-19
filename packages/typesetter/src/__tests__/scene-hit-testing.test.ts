@@ -17,7 +17,7 @@ import { MathStyle, RenderMode } from '../enums';
 
 import type { FontData } from '@math-blocks/opentype';
 import type { Context } from '../types';
-import type { Group, Scene } from '../scene-graph';
+import type { Group, Node, Scene } from '../scene-graph';
 
 const b = Editor.builders;
 
@@ -310,6 +310,41 @@ describe('hitTestSceneForTouch', () => {
     const { row, scene } = typesetRow();
     const point = clampToScene(scene, { x: scene.width + 50, y: -50 });
     expect(tapAt(row, scene, point).focus).toEqual({ path: [], offset: 3 });
+  });
+
+  test('ignores lines and glyphs among the hitboxes', () => {
+    const { row, scene } = typesetRow();
+    // A line across the whole drawing, as a fraction bar is drawn.
+    const line: Node = {
+      type: 'line',
+      x1: 0,
+      y1: scene.height / 2,
+      x2: scene.width,
+      y2: scene.height / 2,
+      thickness: 1,
+      style: {},
+    };
+    const withGlyph: Scene = {
+      ...scene,
+      hitboxes: {
+        ...scene.hitboxes,
+        children: [...scene.hitboxes.children, line],
+      },
+    };
+    const point = { x: scene.width / 2, y: scene.height / 2 };
+    expect(tapAt(row, withGlyph, point)).toEqual(tapAt(row, scene, point));
+  });
+
+  test('without hitboxes, a tap goes where a click does', () => {
+    const { scene } = typesetRow();
+    const bare: Scene = {
+      ...scene,
+      hitboxes: { ...scene.hitboxes, children: [] },
+    };
+    const point = { x: scene.width / 2, y: scene.height / 2 };
+    expect(hitTestSceneForTouch(bare, point)).toEqual(
+      hitTestScene(bare, point),
+    );
   });
 
   test('an empty numerator is easy to tap into', () => {
