@@ -507,6 +507,55 @@ const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
 
 ## MathKeypad
 
-TODO:
-- Touch support
-- Extract library for simulating KeyboardEvents
+`MathKeypad` is an on-screen keypad for math. Each key is a `<button>` named
+for what it does, such as "Fraction" or "Backspace". By default the keys type
+into whichever `MathEditor` has focus, and pressing one doesn't take the focus
+from the editor. Pass `editor`, the same ref as a `MathEditor`'s, to tie the
+keypad to that editor.
+
+By default it has tabs for operators, structures such as fractions and roots,
+Greek letters, calculus, matrices, and style. Pass `palettes` for other keys.
+`ALGEBRA_KEYPAD_PALETTE` has what solving an equation needs: digits, `x` and
+`y`, `+ − ⋅ ÷`, `=`, fractions, exponents, parentheses, square roots, the
+arrow keys and Backspace. With one palette, the keypad has no tabs.
+
+```tsx
+<MathKeypad palettes={[ALGEBRA_KEYPAD_PALETTE]} />
+```
+
+Make palettes of your own from `KeypadKeys`, which has ready-made keys such as
+`KeypadKeys.fraction` and `KeypadKeys.backspace`, and makes keys that type
+text or run an editor command:
+
+```tsx
+const palette: KeypadPalette = {
+  id: 'linear',
+  name: 'Linear equations',
+  icon: 'x',
+  sections: [
+    {
+      columns: 4,
+      keys: [
+        KeypadKeys.insert('x', 'x'),
+        KeypadKeys.insert('=', 'Equals'),
+        KeypadKeys.fraction,
+        KeypadKeys.command('undo', 'Undo', <UndoIcon />),
+        // A key is a name, a label and what pressing it does.
+        { name: 'One half', label: '½', press: (editor) => editor.insert('1/2') },
+      ],
+    },
+  ],
+};
+```
+
+A string label is drawn in the math font from `FontDataContext`, like the math
+in the editor. If that character's glyph group isn't loaded, it's drawn as
+text instead, rather than as a placeholder box. Any other label, such as an
+icon, is drawn as it is.
+
+The keypad follows the system's light or dark setting, and an element around
+it with `data-theme="light"` or `data-theme="dark"` overrides that. `className`
+and `style` go on its root. The `--keypad-*` custom properties, such as
+`--keypad-accent`, `--keypad-key` and `--keypad-surface`, change its colors.
+
+On a touch screen, quick taps on its keys type rather than zoom the page.

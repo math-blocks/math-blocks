@@ -12,6 +12,16 @@ export type {
   MathInputVariant,
 } from './math-input';
 export type { CursorRect } from './math-editor';
+export {
+  ALGEBRA_KEYPAD_PALETTE,
+  DEFAULT_KEYPAD_PALETTES,
+  KeypadKeys,
+} from './keypad-palettes';
+export type {
+  KeypadKey,
+  KeypadPalette,
+  KeypadSection,
+} from './keypad-palettes';
 export type { EmptyRowPlaceholders } from './scene-view';
 export { FontDataContext } from '@math-blocks/react-common';
 export { GlyphDefsProvider, getStandaloneSvg } from './glyph-defs';

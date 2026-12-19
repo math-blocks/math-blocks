@@ -427,6 +427,25 @@ export const CancelOverlay = ({
   </svg>
 );
 
+export const BackspaceIcon = (): React.ReactElement => (
+  <Icon>
+    <path d="M9 5h10.5a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H9l-6-7z" />
+    <path d="M12 9.5l5 5M17 9.5l-5 5" />
+  </Icon>
+);
+
+export const ArrowLeftIcon = (): React.ReactElement => (
+  <Icon>
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  </Icon>
+);
+
+export const ArrowRightIcon = (): React.ReactElement => (
+  <Icon>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </Icon>
+);
+
 export const PlusIcon = (): React.ReactElement => (
   <Icon size={20}>
     <path d="M12 5v14M5 12h14" />
