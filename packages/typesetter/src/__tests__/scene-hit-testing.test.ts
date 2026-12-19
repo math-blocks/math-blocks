@@ -8,12 +8,16 @@ import { getFontData, parse } from '@math-blocks/opentype';
 
 import { typeset } from '../typeset';
 import { findIntersections } from '../scene-graph';
-import { hitTestScene, clampToScene } from '../scene-hit-testing';
+import {
+  hitTestScene,
+  hitTestSceneForTouch,
+  clampToScene,
+} from '../scene-hit-testing';
 import { MathStyle, RenderMode } from '../enums';
 
 import type { FontData } from '@math-blocks/opentype';
 import type { Context } from '../types';
-import type { Scene } from '../scene-graph';
+import type { Group, Node, Scene } from '../scene-graph';
 
 const b = Editor.builders;
 
@@ -128,5 +132,228 @@ describe('clampToScene', () => {
     const point = clampToScene(scene, { x: scene.width + 100, y: -100 });
     expect(hitTestScene(scene, point).length).toBeGreaterThan(0);
     expect(cursorAt(row, scene, point).focus.offset).toBe(3);
+  });
+});
+
+describe('hitTestSceneForTouch', () => {
+  // The demo's editors use 48px.
+  const touchContext = (): Context => ({ ...makeContext(), baseFontSize: 48 });
+
+  const tapAt = (
+    row: Editor.types.CharRow,
+    scene: Scene,
+    point: { readonly x: number; readonly y: number },
+  ): Editor.Selection => {
+    const state: Editor.State = {
+      row,
+      selection: Editor.SelectionUtils.makeSelection([], 0),
+      selecting: false,
+    };
+    return Editor.getReducer({})(state, {
+      type: 'UpdateSelection',
+      intersections: hitTestSceneForTouch(scene, point),
+      selecting: false,
+    }).selection;
+  };
+
+  type Box = {
+    readonly left: number;
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+  };
+
+  // The hitbox of the node with `id`, in the drawing's coordinates.
+  const boxOf = (scene: Scene, id: number): Box => {
+    const visit = (
+      group: Group,
+      origin: { x: number; y: number },
+    ): Box | undefined => {
+      for (const child of group.children) {
+        if (child.type !== 'group' && child.type !== 'rect') {
+          continue;
+        }
+        const box: Box =
+          child.type === 'group'
+            ? {
+                left: origin.x + child.x,
+                top: origin.y + child.y - child.bounds.height,
+                right: origin.x + child.x + child.bounds.width,
+                bottom: origin.y + child.y + child.bounds.depth,
+              }
+            : {
+                left: origin.x + child.x,
+                top: origin.y + child.y,
+                right: origin.x + child.x + child.width,
+                bottom: origin.y + child.y + child.height,
+              };
+        if (child.id === id) {
+          return box;
+        }
+        if (child.type === 'group') {
+          const found = visit(child, {
+            x: origin.x + child.x,
+            y: origin.y + child.y,
+          });
+          if (found) {
+            return found;
+          }
+        }
+      }
+      return undefined;
+    };
+    const { hitboxes } = scene;
+    const box = visit(hitboxes, { x: hitboxes.x, y: hitboxes.y });
+    if (!box) {
+      throw new Error(`No hitbox for ${id}`);
+    }
+    return box;
+  };
+
+  const middle = (box: Box): number => (box.top + box.bottom) / 2;
+
+  describe('x^2+1', () => {
+    const two = b.char('2');
+    const x = b.char('x');
+    const row = b.row([
+      x,
+      b.subsup(undefined, [two]),
+      b.char('+'),
+      b.char('1'),
+    ]);
+    let scene: Scene;
+    beforeAll(() => {
+      scene = typeset(row, touchContext());
+    });
+    // The exponent's row is the second child of the subsup, at index 1.
+    const EXPONENT = [1, 1];
+
+    test('a tap a few pixels above the exponent goes into it', () => {
+      const box = boxOf(scene, two.id);
+      const point = { x: box.left + 2, y: box.top - 6 };
+      expect(tapAt(row, scene, point).focus).toEqual({
+        path: EXPONENT,
+        offset: 0,
+      });
+      expect(
+        tapAt(row, scene, { x: box.right - 2, y: box.top - 6 }).focus,
+      ).toEqual({ path: EXPONENT, offset: 1 });
+    });
+
+    test('a tap level with the exponent, a little left of it, goes into it', () => {
+      const box = boxOf(scene, two.id);
+      const point = { x: box.left - 3, y: middle(box) };
+      expect(tapAt(row, scene, point).focus).toEqual({
+        path: EXPONENT,
+        offset: 0,
+      });
+    });
+
+    test('a tap on the baseline just after the base goes after the base', () => {
+      const base = boxOf(scene, x.id);
+      const point = { x: base.right + 1, y: base.bottom - 4 };
+      expect(tapAt(row, scene, point).focus).toEqual({ path: [], offset: 1 });
+    });
+
+    test('a tap on the baseline just after the exponent goes after it', () => {
+      const box = boxOf(scene, two.id);
+      const base = boxOf(scene, x.id);
+      const point = { x: box.right + 2, y: base.bottom - 4 };
+      expect(tapAt(row, scene, point).focus).toEqual({ path: [], offset: 2 });
+    });
+  });
+
+  describe('a fraction', () => {
+    const one = b.char('1');
+    const three = b.char('3');
+    const row = b.row([
+      b.char('y'),
+      b.char('='),
+      b.frac([one, b.char('2')], [three, b.char('4')]),
+    ]);
+    let scene: Scene;
+    beforeAll(() => {
+      scene = typeset(row, touchContext());
+    });
+
+    test('a tap just above the bar goes to the numerator', () => {
+      const numerator = boxOf(scene, one.id);
+      const denominator = boxOf(scene, three.id);
+      const bar = (numerator.bottom + denominator.top) / 2;
+      // Over the middle of the numerator's first character.
+      const x = (numerator.left + numerator.right) / 2;
+      expect(tapAt(row, scene, { x, y: bar - 3 }).focus.path).toEqual([2, 0]);
+      expect(tapAt(row, scene, { x, y: bar + 3 }).focus.path).toEqual([2, 1]);
+    });
+
+    test('a tap a few pixels above the numerator goes into it', () => {
+      const numerator = boxOf(scene, one.id);
+      expect(
+        tapAt(row, scene, { x: numerator.right - 2, y: numerator.top - 8 })
+          .focus,
+      ).toEqual({ path: [2, 0], offset: 1 });
+    });
+  });
+
+  test('on a plain row, a tap goes where a click does', () => {
+    const { row, scene } = typesetRow();
+    const y = scene.height / 2;
+    for (let x = 2; x < scene.width - 2; x += 3) {
+      expect({ x, ...tapAt(row, scene, { x, y }) }).toEqual({
+        x,
+        ...cursorAt(row, scene, { x, y }),
+      });
+    }
+  });
+
+  test('a tap past the end of the math goes to its end', () => {
+    const { row, scene } = typesetRow();
+    const point = clampToScene(scene, { x: scene.width + 50, y: -50 });
+    expect(tapAt(row, scene, point).focus).toEqual({ path: [], offset: 3 });
+  });
+
+  test('ignores lines and glyphs among the hitboxes', () => {
+    const { row, scene } = typesetRow();
+    // A line across the whole drawing, as a fraction bar is drawn.
+    const line: Node = {
+      type: 'line',
+      x1: 0,
+      y1: scene.height / 2,
+      x2: scene.width,
+      y2: scene.height / 2,
+      thickness: 1,
+      style: {},
+    };
+    const withGlyph: Scene = {
+      ...scene,
+      hitboxes: {
+        ...scene.hitboxes,
+        children: [...scene.hitboxes.children, line],
+      },
+    };
+    const point = { x: scene.width / 2, y: scene.height / 2 };
+    expect(tapAt(row, withGlyph, point)).toEqual(tapAt(row, scene, point));
+  });
+
+  test('without hitboxes, a tap goes where a click does', () => {
+    const { scene } = typesetRow();
+    const bare: Scene = {
+      ...scene,
+      hitboxes: { ...scene.hitboxes, children: [] },
+    };
+    const point = { x: scene.width / 2, y: scene.height / 2 };
+    expect(hitTestSceneForTouch(bare, point)).toEqual(
+      hitTestScene(bare, point),
+    );
+  });
+
+  test('an empty numerator is easy to tap into', () => {
+    const row = b.row([b.frac([], [b.char('2')])]);
+    const scene = typeset(row, touchContext());
+    // Above the top of the math, over the numerator.
+    expect(tapAt(row, scene, { x: scene.width / 2, y: 1 }).focus).toEqual({
+      path: [0, 0],
+      offset: 0,
+    });
   });
 });
