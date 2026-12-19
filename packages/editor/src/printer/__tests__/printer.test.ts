@@ -87,6 +87,37 @@ describe('print', () => {
       );
     });
 
+    test('2(3°) keeps the number apart from the degrees', () => {
+      const ast = Semantic.builders.mul(
+        [number('2'), quantity(number('3'), 'degree')],
+        true,
+      );
+      const node = print(ast);
+      expect(node).toEqualEditorNode(
+        builders.row([
+          builders.delimited(
+            [builders.char('2')],
+            builders.char('('),
+            builders.char(')'),
+          ),
+          builders.delimited(
+            [builders.char('3'), builders.char('\u00B0')],
+            builders.char('('),
+            builders.char(')'),
+          ),
+        ]),
+      );
+      expect(Semantic.util.deepEquals(parse(node), ast)).toBe(true);
+    });
+
+    test('2x° needs no parens', () => {
+      const ast = Semantic.builders.mul(
+        [number('2'), quantity(identifier('x'), 'degree')],
+        true,
+      );
+      expect(print(ast)).toEqualEditorNode(Util.row('2x\u00B0'));
+    });
+
     test('round trips through the parser', () => {
       const ast = quantity(number('45'), 'degree');
       expect(Semantic.util.deepEquals(parse(print(ast)), ast)).toBe(true);

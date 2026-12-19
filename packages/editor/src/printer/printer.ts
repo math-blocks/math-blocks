@@ -162,6 +162,15 @@ export const print = (
           if (arg.type === Semantic.NodeType.Number && index > 0) {
             return true;
           }
+          // `2·3°` would print as `23°`, so a number of degrees is wrapped
+          // like a number.
+          if (
+            arg.type === Semantic.NodeType.Quantity &&
+            arg.arg.type === Semantic.NodeType.Number &&
+            index > 0
+          ) {
+            return true;
+          }
           if (arg.type === Semantic.NodeType.Neg && (index > 0 || oneToOne)) {
             return true;
           }
