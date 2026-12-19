@@ -49,7 +49,7 @@ type Options = {
   // pointer here, and its touch moves are kept from scrolling.
   readonly targetRef: React.RefObject<Element | null>;
   // The SVG the scene is drawn in.
-  readonly svgRef: React.RefObject<Element | null>;
+  readonly svgRef: React.RefObject<SVGSVGElement | null>;
   // Returns the scene that's currently drawn.
   readonly getScene: () => Typesetter.SceneGraph.Scene;
   // Receives the actions to apply to the selection.
@@ -149,22 +149,16 @@ export const useTouchSelection = ({
   // text selection made some other way can still take in the math (see
   // native-selection.ts).
   const setPressing = (pressing: boolean): void => {
-    const svg = svgRef.current;
-    if (svg instanceof SVGElement || svg instanceof HTMLElement) {
-      const value = pressing ? 'none' : '';
-      svg.style.setProperty('-webkit-user-select', value);
-      svg.style.setProperty('user-select', value);
-      svg.style.setProperty('-webkit-touch-callout', value);
-    }
+    const style = svgRef.current?.style;
+    const value = pressing ? 'none' : '';
+    style?.setProperty('-webkit-user-select', value);
+    style?.setProperty('user-select', value);
+    style?.setProperty('-webkit-touch-callout', value);
   };
 
   // Ends the press. `tap` says whether the finger lifted, rather than the
   // browser taking it to scroll or a second finger coming down.
-  const end = (tap = false): void => {
-    const current = press.current;
-    if (!current) {
-      return;
-    }
+  const end = (current: Press, tap = false): void => {
     press.current = null;
     clearTimeout(current.timer);
     setPressing(false);
@@ -248,7 +242,7 @@ export const useTouchSelection = ({
     }
     // A second finger, e.g. to pinch, isn't a long press.
     if (press.current) {
-      end();
+      end(press.current);
       return;
     }
     doubleTapped.current = false;
@@ -261,10 +255,8 @@ export const useTouchSelection = ({
       selecting: false,
     };
     current.timer = setTimeout(() => {
+      // The press is still held: ending it clears the timer.
       current.timer = undefined;
-      if (press.current !== current) {
-        return;
-      }
       current.selecting = true;
       setSelecting(true);
       // Keep getting the pointer's moves when it leaves the math. jsdom has
@@ -296,20 +288,22 @@ export const useTouchSelection = ({
     // with.
     const { start } = current;
     if (Math.hypot(point.x - start.x, point.y - start.y) > LONG_PRESS_SLOP) {
-      end();
+      end(current);
     }
   };
 
   const onPointerUp = (e: React.PointerEvent): void => {
-    if (press.current?.pointerId === e.pointerId) {
-      end(true);
+    const current = press.current;
+    if (current?.pointerId === e.pointerId) {
+      end(current, true);
     }
   };
 
   // The browser cancels the pointer when it takes the touch to scroll.
   const onPointerCancel = (e: React.PointerEvent): void => {
-    if (press.current?.pointerId === e.pointerId) {
-      end();
+    const current = press.current;
+    if (current?.pointerId === e.pointerId) {
+      end(current);
     }
   };
 

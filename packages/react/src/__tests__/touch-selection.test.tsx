@@ -149,6 +149,21 @@ describe('MathEditor', () => {
     });
   });
 
+  test('the drag captures the pointer, and still selects if it cannot', () => {
+    const { textbox, svg, handle } = setup();
+    // jsdom has no pointer capture.
+    const capture = vi.fn((_: number) => {
+      throw new DOMException('No active pointer', 'NotFoundError');
+    });
+    Object.assign(textbox, { setPointerCapture: capture });
+    fireEvent.pointerDown(svg, { ...touch, ...START });
+    waitForLongPress();
+    expect(capture).toHaveBeenCalledWith(touch.pointerId);
+    fireEvent.pointerMove(svg, { ...touch, ...PAST_THE_END });
+
+    expect(isCollapsed(handle.getState().selection)).toBe(false);
+  });
+
   test('dragging past the math selects to its end', () => {
     const { svg, handle } = setup();
     fireEvent.pointerDown(svg, { ...touch, ...START });
