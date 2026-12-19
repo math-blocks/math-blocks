@@ -516,7 +516,7 @@ keypad to that editor.
 By default it has tabs for operators, structures such as fractions and roots,
 Greek letters, calculus, matrices, and style. Pass `palettes` for other keys.
 `ALGEBRA_KEYPAD_PALETTE` has what solving an equation needs: digits, `x` and
-`y`, `+ − ⋅ ÷`, `=`, fractions, exponents, parentheses, square roots, the
+`y`, `+ − × ÷`, `=`, fractions, exponents, parentheses, square roots, the
 arrow keys and Backspace. With one palette, the keypad has no tabs.
 
 ```tsx

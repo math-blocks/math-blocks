@@ -1,6 +1,8 @@
 import * as React from 'react';
 
 import {
+  ALGEBRA_KEYPAD_PALETTE,
+  DEFAULT_KEYPAD_PALETTES,
   FontDataContext,
   MathInput,
   MathKeypad,
@@ -32,6 +34,9 @@ const tex = (row: Editor.types.CharRow): string =>
 
 // The question's answers, as TeX without spaces.
 const FORMULA = tex(quadraticFormula());
+
+// The algebra palette first, for the answers on this page, then the rest.
+const PALETTES = [ALGEBRA_KEYPAD_PALETTE, ...DEFAULT_KEYPAD_PALETTES];
 const ROOTS = ['x=2,3', 'x=3,2'];
 
 type Result = 'correct' | 'incorrect' | undefined;
@@ -553,7 +558,7 @@ const MathInputPage: React.FunctionComponent = () => {
             <Reference />
           </main>
           <aside className={styles.keypad} aria-label="Keypad">
-            <MathKeypad />
+            <MathKeypad palettes={PALETTES} />
             <p className={styles.note}>Types into whichever field has focus.</p>
           </aside>
         </div>

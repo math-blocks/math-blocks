@@ -194,7 +194,7 @@ export const KeypadKeys = {
 } as const;
 
 /**
- * A palette for solving equations: digits, x and y, arithmetic, equals,
+ * A palette for solving equations: digits, x and y, + − × ÷, equals,
  * fractions, exponents, parentheses, square roots, the arrow keys and
  * Backspace. Pass it alone, `palettes={[ALGEBRA_KEYPAD_PALETTE]}`, for a
  * keypad with no tabs, or with other palettes.
@@ -215,7 +215,9 @@ export const ALGEBRA_KEYPAD_PALETTE: KeypadPalette = {
         symbol('4', '4'),
         symbol('5', '5'),
         symbol('6', '6'),
-        symbol('⋅', 'Times'),
+        // A cross rather than a dot, which would look like the decimal
+        // point.
+        symbol('×', 'Times'),
         KeypadKeys.superscript,
         symbol('1', '1'),
         symbol('2', '2'),

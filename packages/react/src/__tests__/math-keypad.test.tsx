@@ -549,7 +549,7 @@ describe('ALGEBRA_KEYPAD_PALETTE', () => {
       ['y', 'y'],
       ['Plus', '+'],
       ['Minus', '\u2212'],
-      ['Times', '\u22C5'],
+      ['Times', '\u00D7'],
       ['Divide', '\u00F7'],
       ['Equals', '='],
       ['Decimal point', '.'],
