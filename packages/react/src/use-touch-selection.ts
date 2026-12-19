@@ -37,7 +37,7 @@ type Options = {
   // pointer here, and its touch moves are kept from scrolling.
   readonly targetRef: React.RefObject<Element | null>;
   // The SVG the scene is drawn in.
-  readonly svgRef: React.RefObject<Element | null>;
+  readonly svgRef: React.RefObject<SVGSVGElement | null>;
   // Returns the scene that's currently drawn.
   readonly getScene: () => Typesetter.SceneGraph.Scene;
   // Receives the actions to apply to the selection.
@@ -125,18 +125,12 @@ export const useTouchSelection = ({
   // held. It's only set then, so that a text selection made some other way
   // can still take in the math (see native-selection.ts).
   const setUserSelect = (value: string): void => {
-    const svg = svgRef.current;
-    if (svg instanceof SVGElement || svg instanceof HTMLElement) {
-      svg.style.setProperty('-webkit-user-select', value);
-      svg.style.setProperty('user-select', value);
-    }
+    const style = svgRef.current?.style;
+    style?.setProperty('-webkit-user-select', value);
+    style?.setProperty('user-select', value);
   };
 
-  const end = (): void => {
-    const current = press.current;
-    if (!current) {
-      return;
-    }
+  const end = (current: Press): void => {
     press.current = null;
     clearTimeout(current.timer);
     setUserSelect('');
@@ -184,7 +178,7 @@ export const useTouchSelection = ({
     }
     // A second finger, e.g. to pinch, isn't a long press.
     if (press.current) {
-      end();
+      end(press.current);
       return;
     }
     const { pointerId } = e;
@@ -196,10 +190,8 @@ export const useTouchSelection = ({
       selecting: false,
     };
     current.timer = setTimeout(() => {
+      // The press is still held: ending it clears the timer.
       current.timer = undefined;
-      if (press.current !== current) {
-        return;
-      }
       current.selecting = true;
       setSelecting(true);
       // Keep getting the pointer's moves when it leaves the math. jsdom has
@@ -231,13 +223,14 @@ export const useTouchSelection = ({
     // with.
     const { start } = current;
     if (Math.hypot(point.x - start.x, point.y - start.y) > LONG_PRESS_SLOP) {
-      end();
+      end(current);
     }
   };
 
   const onPointerUp = (e: React.PointerEvent): void => {
-    if (press.current?.pointerId === e.pointerId) {
-      end();
+    const current = press.current;
+    if (current?.pointerId === e.pointerId) {
+      end(current);
     }
   };
 
