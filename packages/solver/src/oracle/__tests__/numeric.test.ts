@@ -48,6 +48,9 @@ describe('evaluateNumeric', () => {
     '(-8)^{\\frac{1}{3}}',
     '0^{-1}',
     '\\sqrt{\\arcsin 2}',
+    // The zeroth root would be x^{1/0}.
+    '\\sqrt[0]{\\frac{1}{2}}',
+    '\\sqrt[0]{2}',
   ])('%s is undefined', (expr) => {
     expect(at(expr)).toBe(UNDEFINED);
   });

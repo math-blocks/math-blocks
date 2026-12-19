@@ -151,42 +151,38 @@ def same_items(a_items, b_items):
 WINDOW = (-20.3, 20.7)
 
 
-def window(solutions, bounds=WINDOW):
-    """The members of `solutions` between `bounds`, as sorted floats.
+def members(solutions, bounds):
+    """The members of `solutions` between `bounds`, as exact SymPy numbers.
 
-    It handles what `solveset` returns for a trig equation: finite sets,
-    sets `{a*k + b | k in Integers}` with `a` non-zero, and unions and
-    intersections with intervals of those. Returns None for anything else,
-    such as a `ConditionSet`, or a set with free symbols.
+    Returns None for a set that `window` doesn't handle.
     """
     lo, hi = bounds
-    if solutions.free_symbols:
-        return None
     if solutions is S.EmptySet:
         return []
     if isinstance(solutions, sympy.FiniteSet):
-        values = [complex(sympy.N(x, 30)) for x in solutions]
-        if any(abs(v.imag) > 1e-12 for v in values):
+        values = [(x, complex(sympy.N(x, 30))) for x in solutions]
+        if any(abs(v.imag) > 1e-12 for _, v in values):
             return None
-        return sorted(v.real for v in values if lo <= v.real <= hi)
+        return [x for x, v in values if lo <= v.real <= hi]
     if isinstance(solutions, sympy.Union):
-        parts = [window(arg, bounds) for arg in solutions.args]
+        parts = [members(arg, bounds) for arg in solutions.args]
         if any(part is None for part in parts):
             return None
-        return sorted(x for part in parts for x in part)
+        return [x for part in parts for x in part]
     if isinstance(solutions, sympy.Intersection):
         intervals = [a for a in solutions.args if isinstance(a, sympy.Interval)]
         others = [a for a in solutions.args if not isinstance(a, sympy.Interval)]
         if len(others) != 1:
             return None
-        members = window(others[0], bounds)
-        if members is None:
+        inside = members(others[0], bounds)
+        if inside is None:
             return None
-        return [
-            x
-            for x in members
-            if all(i.contains(sympy.Float(x, 30)) is S.true for i in intervals)
-        ]
+        # Exact, so that 2*pi isn't inside [0, 2*pi) because its float is
+        # a little less than the true value.
+        contains = [[i.contains(x) for i in intervals] for x in inside]
+        if any(c not in (S.true, S.false) for row in contains for c in row):
+            return None
+        return [x for x, row in zip(inside, contains) if all(c is S.true for c in row)]
     if isinstance(solutions, sympy.ImageSet):
         (k,) = solutions.lamda.variables
         if solutions.base_sets != (S.Integers,):
@@ -195,11 +191,30 @@ def window(solutions, bounds=WINDOW):
         if poly.degree() != 1:
             return None
         a, b = (float(c) for c in poly.all_coeffs())
-        # Every k whose a*k + b can land in the window.
+        # Every k whose a*k + b can land between the bounds.
         ks = sorted(((lo - b) / a, (hi - b) / a))
-        values = (a * n + b for n in range(int(ks[0]) - 1, int(ks[1]) + 2))
-        return sorted(v for v in values if lo <= v <= hi)
+        return [
+            solutions.lamda(n)
+            for n in range(int(ks[0]) - 1, int(ks[1]) + 2)
+            if lo <= a * n + b <= hi
+        ]
     return None
+
+
+def window(solutions, bounds=WINDOW):
+    """The members of `solutions` between `bounds`, as sorted floats.
+
+    It handles what `solveset` returns for a trig equation: finite sets,
+    sets `{a*k + b | k in Integers}` with `a` non-zero, and unions and
+    intersections with intervals of those. Returns None for anything else,
+    such as a `ConditionSet`, or a set with free symbols.
+    """
+    if solutions.free_symbols:
+        return None
+    inside = members(solutions, bounds)
+    if inside is None:
+        return None
+    return sorted(float(sympy.re(sympy.N(x, 30))) for x in inside)
 
 
 def same_floats(a, b):

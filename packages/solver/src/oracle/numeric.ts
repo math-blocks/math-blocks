@@ -78,8 +78,8 @@ const inUnitInterval = (fn: (x: number) => number, x: number): NumericValue => {
  * @param env The value of each variable in `node`.
  * @returns The value of `node`, or `UNDEFINED` where it has no real value:
  *   dividing by zero, a pole such as `\tan \frac{\pi}{2}`, an inverse
- *   function outside its domain such as `\arcsin 2`, or an even root or a
- *   fractional power of a negative number.
+ *   function outside its domain such as `\arcsin 2`, a zeroth root, or an
+ *   even root or a fractional power of a negative number.
  * @throws UnsupportedError for nodes it doesn't handle, such as logarithms,
  *   and for variables missing from `env`.
  */
@@ -150,7 +150,7 @@ export const evaluateNumeric = (
     case 'Root': {
       const radicand = arg(node.radicand);
       const index = node.sqrt ? 2 : arg(node.index);
-      if (radicand === UNDEFINED || index === UNDEFINED) {
+      if (radicand === UNDEFINED || index === UNDEFINED || isZero(index)) {
         return UNDEFINED;
       }
       if (radicand < 0) {
