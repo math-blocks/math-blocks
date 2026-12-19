@@ -31,3 +31,6 @@ export type {
   LoupeLayout,
   LoupeSide,
 } from './loupe-layout';
+export { EDGE_ZONE, getEdgeSpeed, MAX_EDGE_SPEED } from './edge-speed';
+export { compareCarets, keepEndsApart } from './selection-ends';
+export type { SelectionSide } from './selection-ends';

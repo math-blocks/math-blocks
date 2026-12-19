@@ -1,4 +1,4 @@
-import { EDGE_ZONE, getEdgeSpeed, MAX_EDGE_SPEED } from '../edge-auto-scroll';
+import { EDGE_ZONE, getEdgeSpeed, MAX_EDGE_SPEED } from '../edge-speed';
 
 describe('getEdgeSpeed', () => {
   test("doesn't scroll away from the edges", () => {
