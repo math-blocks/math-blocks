@@ -31,7 +31,14 @@ export const DOUBLE_TAP_MS = 300;
  */
 export const DOUBLE_TAP_SLOP = 40;
 
-type Point = { readonly x: number; readonly y: number };
+/**
+ * How near, in pixels, a touch has to go down to the caret of a focused
+ * editor to grab it, so that a drag moves the cursor straight away rather
+ * than scrolling. The same as `@math-blocks/react-native`'s.
+ */
+export const CARET_SLOP = 22;
+
+export type Point = { readonly x: number; readonly y: number };
 
 // The press being tracked: a touch or pen that went down on the math and
 // hasn't come up.
@@ -42,6 +49,12 @@ type Press = {
   timer: ReturnType<typeof setTimeout> | undefined;
   // Whether the long press happened, so that moves select.
   selecting: boolean;
+  // Where the middle of the caret was, if the press went down on it, so that
+  // a drag moves the cursor.
+  readonly caret: Point | null;
+  // Whether a press on the caret has moved far enough to be a drag of the
+  // cursor, rather than a tap or a long press.
+  movingCursor: boolean;
 };
 
 type Options = {
@@ -68,12 +81,22 @@ type Options = {
   // click does. Not every mobile browser sends a dblclick for a double tap
   // (WebKit doesn't), so it's found here.
   readonly onDoubleTap?: () => void;
+  // Whether a touch on the caret grabs it, so that a drag moves the cursor
+  // at once, e.g. while the editor has the focus and can be edited. Without
+  // it, the caret can't be grabbed.
+  readonly canMoveCursor?: () => boolean;
+  // Called, in client coordinates, with where the finger puts the cursor or
+  // the selection's moving end as it drags them, and with null once the drag
+  // ends, e.g. for a loupe to follow it.
+  readonly onDrag?: (point: Point | null) => void;
 };
 
 export type TouchSelectionHandlers = {
   // Whether a touch or pen is selecting: it was held still for a long press
   // and hasn't come up.
   readonly selecting: boolean;
+  // Whether a touch or pen is dragging the cursor, having grabbed the caret.
+  readonly movingCursor: boolean;
   readonly onPointerDown: (e: React.PointerEvent) => void;
   readonly onPointerMove: (e: React.PointerEvent) => void;
   readonly onPointerUp: (e: React.PointerEvent) => void;
@@ -101,6 +124,11 @@ export const isTouchOrPen = (e: { readonly pointerType: string }): boolean =>
  * - With `onTap`, a tap puts the cursor at the nearest place to it, then
  *   calls `onTap`. Without it, a tap is left to the mouse events the browser
  *   sends for it. A double tap calls `onDoubleTap`.
+ * - With `canMoveCursor`, a touch on the caret, or within `CARET_SLOP` of
+ *   it, grabs it: a drag moves the cursor straight away, as far as the
+ *   finger moves, and the page doesn't scroll. A tap there is still a tap,
+ *   and a long press still selects.
+ * - `onDrag` follows where a drag puts the cursor or the selection's end.
  * - Every place a finger puts the cursor is found with
  *   `hitTestSceneForTouch`, which forgives a finger for being a few pixels
  *   off a small part of the math, such as an exponent.
@@ -119,8 +147,11 @@ export const useTouchSelection = ({
   onStart,
   onTap,
   onDoubleTap,
+  canMoveCursor,
+  onDrag,
 }: Options): TouchSelectionHandlers => {
   const [selecting, setSelecting] = React.useState(false);
+  const [movingCursor, setMovingCursor] = React.useState(false);
   const press = React.useRef<Press | null>(null);
 
   // The callbacks read the latest props through a ref, since the long press
@@ -131,8 +162,18 @@ export const useTouchSelection = ({
     onStart,
     onTap,
     onDoubleTap,
+    canMoveCursor,
+    onDrag,
   });
-  latest.current = { getScene, dispatch, onStart, onTap, onDoubleTap };
+  latest.current = {
+    getScene,
+    dispatch,
+    onStart,
+    onTap,
+    onDoubleTap,
+    canMoveCursor,
+    onDrag,
+  };
   // When and where the last tap was, for a double tap.
   const lastTap = React.useRef<{ time: number; at: Point } | null>(null);
   // Whether the touch that's ending was a double tap, whose mouse events
@@ -165,6 +206,27 @@ export const useTouchSelection = ({
     });
   };
 
+  // Where the middle of the caret is, in client coordinates, if `point` is
+  // within CARET_SLOP of it and nothing is selected.
+  const caretNear = (point: Point): Point | null => {
+    const svg = svgRef.current;
+    const scene = latest.current.getScene();
+    const { cursor } = scene;
+    if (!svg || !cursor || scene.selectionStart) {
+      return null;
+    }
+    const bounds = svg.getBoundingClientRect();
+    const offset = Typesetter.SceneGraph.getSceneOffset(scene);
+    const left = bounds.left + offset.x + cursor.x;
+    const top = bounds.top + offset.y + cursor.y;
+    const dx = Math.max(left - point.x, 0, point.x - (left + cursor.width));
+    const dy = Math.max(top - point.y, 0, point.y - (top + cursor.height));
+    if (Math.hypot(dx, dy) > CARET_SLOP) {
+      return null;
+    }
+    return { x: left + cursor.width / 2, y: top + cursor.height / 2 };
+  };
+
   // For the touchend listener, which is added once.
   const latestPositionFocus = React.useRef(positionFocus);
   latestPositionFocus.current = positionFocus;
@@ -191,6 +253,13 @@ export const useTouchSelection = ({
     if (current.selecting) {
       latest.current.dispatch({ type: 'StopSelecting' });
       setSelecting(false);
+      latest.current.onDrag?.(null);
+      return;
+    }
+    if (current.movingCursor) {
+      setMovingCursor(false);
+      latest.current.onDrag?.(null);
+      lastTap.current = null;
       return;
     }
     if (!tap) {
@@ -229,8 +298,18 @@ export const useTouchSelection = ({
     if (!target) {
       return;
     }
+    // A touch on the caret drags the cursor rather than scrolling. Chrome
+    // still scrolls when only the touch's moves are cancelled, so its start
+    // is cancelled too. The pointer down that comes before it has started
+    // the press.
+    const onTouchStart = (e: Event): void => {
+      if (press.current?.caret && e.cancelable) {
+        e.preventDefault();
+      }
+    };
     const onTouchMove = (e: Event): void => {
-      if (press.current?.selecting && e.cancelable) {
+      const current = press.current;
+      if ((current?.selecting || current?.caret) && e.cancelable) {
         e.preventDefault();
       }
     };
@@ -263,10 +342,12 @@ export const useTouchSelection = ({
         e.preventDefault();
       }
     };
+    target.addEventListener('touchstart', onTouchStart, { passive: false });
     target.addEventListener('touchmove', onTouchMove, { passive: false });
     target.addEventListener('touchend', onTouchEnd, { passive: false });
     target.addEventListener('contextmenu', onContextMenu);
     return () => {
+      target.removeEventListener('touchstart', onTouchStart);
       target.removeEventListener('touchmove', onTouchMove);
       target.removeEventListener('touchend', onTouchEnd);
       target.removeEventListener('contextmenu', onContextMenu);
@@ -286,27 +367,38 @@ export const useTouchSelection = ({
     tapped.current = null;
     const { pointerId } = e;
     const target = e.currentTarget;
+    const start = { x: e.clientX, y: e.clientY };
+    const caret = latest.current.canMoveCursor?.() ? caretNear(start) : null;
     const current: Press = {
       pointerId,
-      start: { x: e.clientX, y: e.clientY },
+      start,
       timer: undefined,
       selecting: false,
+      caret,
+      movingCursor: false,
     };
+    // Keep getting the pointer's moves when it leaves the math. jsdom has no
+    // pointer capture, and a pointer that has already come up can't be
+    // captured.
+    const capture = (): void => {
+      try {
+        target.setPointerCapture?.(pointerId);
+      } catch {
+        // The drag still works while it's over the target.
+      }
+    };
+    if (caret) {
+      capture();
+    }
     current.timer = setTimeout(() => {
       // The press is still held: ending it clears the timer.
       current.timer = undefined;
       current.selecting = true;
       setSelecting(true);
-      // Keep getting the pointer's moves when it leaves the math. jsdom has
-      // no pointer capture, and a pointer that has already come up can't be
-      // captured.
-      try {
-        target.setPointerCapture?.(pointerId);
-      } catch {
-        // The drag still selects while it's over the target.
-      }
+      capture();
       latest.current.onStart?.();
       positionFocus(current.start, false);
+      latest.current.onDrag?.(current.start);
     }, LONG_PRESS_MS);
     press.current = current;
     setPressing(true);
@@ -320,12 +412,32 @@ export const useTouchSelection = ({
     const point = { x: e.clientX, y: e.clientY };
     if (current.selecting) {
       positionFocus(point, true);
+      latest.current.onDrag?.(point);
+      return;
+    }
+    const { start, caret } = current;
+    const moved =
+      Math.hypot(point.x - start.x, point.y - start.y) > LONG_PRESS_SLOP;
+    if (caret && (current.movingCursor || moved)) {
+      if (!current.movingCursor) {
+        current.movingCursor = true;
+        clearTimeout(current.timer);
+        current.timer = undefined;
+        setMovingCursor(true);
+      }
+      // The caret moves as far as the finger, rather than jumping to it, so
+      // that it doesn't move when the touch lands beside it.
+      const to = {
+        x: caret.x + point.x - start.x,
+        y: caret.y + point.y - start.y,
+      };
+      positionFocus(to, false);
+      latest.current.onDrag?.(to);
       return;
     }
     // Moving before the long press is a swipe, which the browser scrolls
     // with.
-    const { start } = current;
-    if (Math.hypot(point.x - start.x, point.y - start.y) > LONG_PRESS_SLOP) {
+    if (moved && !caret) {
       end(current);
     }
   };
@@ -347,6 +459,7 @@ export const useTouchSelection = ({
 
   return {
     selecting,
+    movingCursor,
     onPointerDown,
     onPointerMove,
     onPointerUp,

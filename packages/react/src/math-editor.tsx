@@ -23,6 +23,7 @@ import {
   useMouseSelection,
 } from './use-mouse-selection';
 import { useTouchSelection } from './use-touch-selection';
+import { Loupe, makeFingerStore } from './loupe';
 import {
   rowFromClipboard,
   selectionToClipboard,
@@ -100,6 +101,10 @@ type Props = {
   // `.my-editor ::selection`), so that it matches selected text and text in
   // inputs, and the system's Highlight color otherwise.
   readonly selectionColor?: string;
+  // The background of the loupe that magnifies the math while a finger or a
+  // pen drags the cursor or a selection's end. By default, it's white behind
+  // dark math, and dark grey behind light math, as in dark mode.
+  readonly loupeColor?: string;
 
   // Renders bounding boxes around each group and glyph.
   readonly showHitboxes?: boolean;
@@ -273,8 +278,13 @@ const MathEditorWithRef = (
     dispatch: handle.apply,
   });
 
+  // Where the finger is while it drags the cursor or a selection's end, for
+  // the loupe.
+  const [finger] = useState(makeFingerStore);
+
   // A long press with a finger or a pen focuses the editor and puts the
-  // cursor there, and a drag after it selects. A swipe scrolls instead.
+  // cursor there, and a drag after it selects. A swipe scrolls instead. In a
+  // focused editor, a drag that starts on the caret moves the cursor.
   const touchSelection = useTouchSelection({
     targetRef: containerRef,
     svgRef,
@@ -292,6 +302,8 @@ const MathEditorWithRef = (
     },
     // Selects all of the math, as a double click does.
     onDoubleTap: () => handle.run('selectAll'),
+    canMoveCursor: () => active && !props.readonly,
+    onDrag: (point) => finger.set(point?.x ?? null),
   });
 
   const {
@@ -629,6 +641,18 @@ const MathEditorWithRef = (
         />
       </div>
       {fontSettings.probe}
+      <Loupe
+        finger={finger}
+        scene={scene}
+        svgRef={svgRef}
+        clipRef={containerRef}
+        scrollerRef={scrollerRef}
+        fontSize={fontSize}
+        placeholders={
+          emptyRowPlaceholders === 'none' ? undefined : emptyRowPlaceholders
+        }
+        color={props.loupeColor}
+      />
     </div>
   );
 };

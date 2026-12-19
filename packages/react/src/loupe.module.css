@@ -1,0 +1,56 @@
+/*
+ * The loupe that magnifies the math around the cursor while a finger drags
+ * it. It's drawn over the page, in a portal, and never takes a touch.
+ */
+.loupe {
+  position: fixed;
+  z-index: 2147483647;
+  pointer-events: none;
+  animation: loupe-in 100ms ease-out;
+}
+
+@keyframes loupe-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+/* The card and its pointer, drawn as one shape with one shadow. */
+.outline {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.2));
+}
+
+.card {
+  position: absolute;
+  overflow: hidden;
+}
+
+/* Slides the math to another row, rather than jumping there. */
+.slide {
+  transition: transform 100ms ease-out;
+}
+
+.zoom {
+  transform-origin: 0 0;
+  line-height: 0;
+}
+
+/* The cursor stays steady in the loupe, rather than blinking. */
+.zoom :global(.blink) {
+  animation: none;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loupe {
+    animation: none;
+  }
+
+  .slide {
+    transition: none;
+  }
+}

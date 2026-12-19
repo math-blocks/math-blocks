@@ -341,6 +341,20 @@ write the rule for the editor's descendants, with a space before
 
 A page-wide `::selection` rule works everywhere.
 
+### Loupe
+
+On a touch screen, a finger covers the cursor. So while a finger or a pen
+drags the cursor, or the end of a selection after a long press, the editor
+shows a loupe: a card above it with the math around the cursor magnified,
+and a pointer down to the cursor. A drag that starts on the caret of a
+focused editor moves the cursor straight away, rather than scrolling the
+page. A mouse never gets the loupe.
+
+The loupe draws the math in the editor's color, on a white card behind dark
+math and a dark grey one behind light math, as in dark mode. Pass
+`loupeColor` to give the card a color of your own. It's drawn over the page,
+in a portal to `document.body`, and is hidden from screen readers.
+
 ### Keyboard shortcuts
 
 `MathEditor` has keyboard shortcuts that follow the platform's own text

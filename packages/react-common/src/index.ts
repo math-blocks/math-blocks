@@ -13,3 +13,21 @@ export { typesetMath } from './typeset-math';
 export type { TypesetMathOptions, TypesetMathResult } from './typeset-math';
 export { useEditorScene } from './use-editor-scene';
 export type { EditorSceneOptions } from './use-editor-scene';
+export {
+  getLoupeZoom,
+  layOutLoupe,
+  LOUPE_MAX_HEIGHT,
+  LOUPE_RADIUS,
+  LOUPE_WIDTH,
+  POINTER_LENGTH,
+  POINTER_WIDTH,
+  SHADOW_MARGIN,
+} from './loupe-layout';
+export type {
+  Insets,
+  LayerSize,
+  LayoutRectangle,
+  LoupeInput,
+  LoupeLayout,
+  LoupeSide,
+} from './loupe-layout';
