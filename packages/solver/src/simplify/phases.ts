@@ -226,6 +226,16 @@ export const distributeDoesNotApply: RuleGuard = ruleDoesNotApply(
 );
 
 /**
+ * `pythagorean-identity` combines `\sin^2 x` and `\cos^2 x`, or `1` and
+ * `\cos^2 x`, before `collect-like-terms` adds anything, so
+ * `1 - \cos^2 x + 3` becomes `\sin^2 x + 3`, not `4 - \cos^2 x`.
+ */
+export const pythagoreanIdentityDoesNotApply: RuleGuard = ruleDoesNotApply(
+  'pythagorean-identity-does-not-apply',
+  'pythagorean-identity',
+);
+
+/**
  * The guards on each rule, by rule id. A rule without an entry has no
  * guards.
  */
@@ -253,6 +263,7 @@ export const RULE_GUARDS: ReadonlyMap<SimplifyRuleId, readonly RuleGuard[]> =
       [noZeroFactor, fewerThanTwoNumberFactors, noFractionFactor],
     ],
     ['divide-powers', [reduceFractionDoesNotApply]],
+    ['collect-like-terms', [pythagoreanIdentityDoesNotApply]],
     ['add-neg-to-sub', [noSumTerm]],
     ['drop-add-identity', [noSubtractedNegative]],
   ]);
@@ -301,6 +312,13 @@ export type TidyTimings = {
  * a negative, the negative of a negative and powers of one are tidied first,
  * and repeated factors once the arithmetic is done. No rule is attached, so distributing `x(x + 1)`
  * gives `xx + x`, and `xx -> x^2` is a step of its own after it.
+ *
+ * `\frac{\sin x}{\cos x} -> \tan x` and `\frac{1}{\sec x} -> \cos x` are
+ * deferred, as tidy rules are when they aren't listed, because
+ * `rewrite-trig-to-cancel` goes the other way to cancel a factor:
+ * `\frac{\sin x}{\cos x} \cos x` is multiplied out to
+ * `\frac{\sin x \cos x}{\cos x}` and reduced, rather than written as
+ * `\tan x \cos x` and back again.
  *
  * Powers of one are tidied first because the arithmetic rules can't evaluate
  * a power: `3^1 + 12` would throw if `3^1` were still there when the sum is
@@ -371,6 +389,7 @@ const PHASES: readonly PhaseSpec[] = [
       'distribute',
       'distribute-div',
       'regroup-factors',
+      'rewrite-trig-to-cancel',
     ],
   },
   {
@@ -390,6 +409,9 @@ const PHASES: readonly PhaseSpec[] = [
       'eval-root',
       'simplify-radical',
       'multiply-roots',
+      'pythagorean-identity',
+      'even-odd-identity',
+      'cofunction-identity',
     ],
   },
   // After the arithmetic, so that `(3)(3)` is evaluated to `9` rather than

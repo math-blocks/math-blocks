@@ -126,6 +126,19 @@ export enum StepKind {
   QuotientRule = 'quotient-rule',
   ChainRule = 'chain-rule',
   SumRule = 'sum-rule',
+
+  // trig identities
+  // `\sin^2 x + \cos^2 x -> 1`, `1 - \cos^2 x -> \sin^2 x`,
+  // `1 + \tan^2 x -> \sec^2 x` and the other ways of writing them.
+  PythagoreanIdentity = 'pythagorean-identity',
+  // `\tan x -> \frac{\sin x}{\cos x}`, or back.
+  QuotientIdentity = 'quotient-identity',
+  // `\sec x -> \frac{1}{\cos x}`, or `\frac{1}{\sec x} -> \cos x`.
+  ReciprocalIdentity = 'reciprocal-identity',
+  // `\sin(-x) -> -\sin x` and `\cos(-x) -> \cos x`.
+  EvenOddIdentity = 'even-odd-identity',
+  // `\sin(\frac{\pi}{2} - x) -> \cos x`.
+  CofunctionIdentity = 'cofunction-identity',
 }
 
 /**
@@ -396,7 +409,12 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.ProductRule, TNode>
   | StepType<StepKind.QuotientRule, TNode>
   | StepType<StepKind.ChainRule, TNode>
-  | StepType<StepKind.SumRule, TNode>;
+  | StepType<StepKind.SumRule, TNode>
+  | StepType<StepKind.PythagoreanIdentity, TNode>
+  | StepType<StepKind.QuotientIdentity, TNode>
+  | StepType<StepKind.ReciprocalIdentity, TNode>
+  | StepType<StepKind.EvenOddIdentity, TNode>
+  | StepType<StepKind.CofunctionIdentity, TNode>;
 
 /**
  * Options for a solve: `simplify`, `solveLinear`, `solveQuadratic` or

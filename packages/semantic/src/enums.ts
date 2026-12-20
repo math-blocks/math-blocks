@@ -13,6 +13,20 @@ export enum NodeType {
   Power = 'Power',
   Log = 'Log',
 
+  // Trig functions and their inverses
+  Sin = 'Sin',
+  Cos = 'Cos',
+  Tan = 'Tan',
+  Cot = 'Cot',
+  Sec = 'Sec',
+  Csc = 'Csc',
+  ArcSin = 'ArcSin',
+  ArcCos = 'ArcCos',
+  ArcTan = 'ArcTan',
+  ArcCot = 'ArcCot',
+  ArcSec = 'ArcSec',
+  ArcCsc = 'ArcCsc',
+
   PlusMinus = 'PlusMinus',
   MinusPlus = 'MinusPlus',
 
