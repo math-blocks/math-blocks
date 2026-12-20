@@ -48,6 +48,8 @@ describe('areEquivalent', () => {
     ['(x + 1)^{20}', '(x + 1)^{10} \\cdot (x + 1)^{10} + 1'],
     // Different values count first, even where the domains differ too.
     ['\\frac{x}{x}', '2'],
+    // Without variables, an undefined number isn't a different domain.
+    ['\\frac{1}{0}', '1'],
     // Points where `nm` is too large an exponent to compute are skipped.
     ['x^{-1 + n - m}', 'x^{nm}'],
   ])('%s != %s', (a, b) => {
@@ -68,7 +70,6 @@ describe('areEquivalent', () => {
     ['\\frac{xy}{y}', 'x'],
     // Undefined everywhere, while 1 is defined everywhere.
     ['\\frac{x}{0}', '1'],
-    ['\\frac{1}{0}', '1'],
   ])('%s and %s have different domains', (a, b) => {
     expect(areEquivalent(parse(a), parse(b))).toBe('different-domain');
   });
@@ -106,6 +107,83 @@ describe('areEquivalent', () => {
     const a = parse('x^2 + 1');
     const b = parse('x^2 + 1');
     expect(areEquivalent(a, b, { seed: 7 })).toBe('equivalent');
+  });
+});
+
+describe('areEquivalent with trig functions', () => {
+  test.each([
+    ['\\sin^2 x + \\cos^2 x', '1'],
+    ['\\sin 2x', '2 \\sin x \\cos x'],
+    ['\\cos 2x', '1 - 2\\sin^2 x'],
+
+    ['\\sec^2 x', '1 + \\tan^2 x'],
+    ['\\sin(\\pi - x)', '\\sin x'],
+    ['\\cos(x + y)', '\\cos x \\cos y - \\sin x \\sin y'],
+    ['\\arcsin(\\sin x)', '\\arcsin(\\sin x)'],
+    ['\\sin \\frac{\\pi}{6}', '\\frac{1}{2}'],
+    ['\\cos \\pi', '-1'],
+    ['2\\pi r', 'r \\cdot \\pi \\cdot 2'],
+  ])('%s = %s', (a, b) => {
+    expect(areEquivalent(parse(a), parse(b))).toBe('equivalent');
+  });
+
+  test.each([
+    ['\\sin 2x', '2 \\sin x'],
+    ['\\sin^2 x + \\cos^2 x', '2'],
+    ['\\cos 2x', '1 - \\sin^2 x'],
+    ['\\sin(x + y)', '\\sin x + \\sin y'],
+    ['\\arcsin(\\sin x)', 'x'],
+    ['\\sin \\frac{\\pi}{6}', '\\frac{\\sqrt{3}}{2}'],
+    ['\\tan x', '\\frac{\\cos x}{\\sin x}'],
+    // 0^{x^2} is 0 except at x = 0, which only the special values try.
+    ['\\sin x + 0^{x^2}', '\\sin x'],
+  ])('%s != %s', (a, b) => {
+    expect(areEquivalent(parse(a), parse(b))).toBe('not-equivalent');
+  });
+
+  test.each([
+    // Only the first is undefined at x = 0.
+    ['\\frac{\\sin x}{\\sin x}', '1'],
+    ['\\frac{\\sin x}{\\tan x}', '\\cos x'],
+    // Only the first is undefined at x = \frac{\pi}{2}.
+    ['\\tan x \\cos x', '\\sin x'],
+    // Only the first is undefined for |x| > 1.
+    ['\\sin(\\arcsin x)', 'x'],
+    ['\\arcsin x + \\arccos x', '\\frac{\\pi}{2}'],
+    // cot x is 0 at x = \frac{\pi}{2}, where tan x is undefined.
+    ['\\cot x', '\\frac{1}{\\tan x}'],
+  ])('%s and %s have different domains', (a, b) => {
+    expect(areEquivalent(parse(a), parse(b))).toBe('different-domain');
+  });
+
+  test.each([
+    // Both are undefined at their poles, such as tan x at \frac{\pi}{2},
+    // which doesn't count as a difference.
+    ['\\tan x', '\\frac{\\sin x}{\\cos x}'],
+    ['\\csc x', '\\frac{1}{\\sin x}'],
+  ])('%s and %s are undefined at the same points', (a, b) => {
+    expect(areEquivalent(parse(a), parse(b))).toBe('equivalent');
+  });
+
+  test('compares constants at a pole', () => {
+    // tan(pi/2) is undefined, since cos(pi/2) = 0, while 1 is a number.
+    // Without variables there's no domain to restrict, so they just differ.
+    expect(areEquivalent(parse('\\tan \\frac{\\pi}{2}'), parse('1'))).toBe(
+      'not-equivalent',
+    );
+    // Neither side is defined, so there's no value to compare.
+    expect(
+      areEquivalent(
+        parse('\\tan \\frac{\\pi}{2}'),
+        parse('\\sec \\frac{\\pi}{2}'),
+      ),
+    ).toBe('unknown');
+  });
+
+  test('is unknown for functions it does not evaluate yet', () => {
+    expect(
+      areEquivalent(parse('\\sin x + \\ln x'), parse('\\ln x + \\sin x')),
+    ).toBe('unknown');
   });
 });
 

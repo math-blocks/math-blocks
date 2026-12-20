@@ -35,6 +35,10 @@ import {
 // oxlint-disable-next-line no-restricted-imports
 import { print } from '../packages/grader/src/testing';
 // oxlint-disable-next-line no-restricted-imports
+import { areEquivalent } from '../packages/solver/src/oracle/equivalence';
+// oxlint-disable-next-line no-restricted-imports
+import { parse } from '../packages/solver/src/test-util';
+// oxlint-disable-next-line no-restricted-imports
 import { seeds } from '../packages/solver/src/testing/random';
 import {
   ALL_MUTATIONS,
@@ -43,7 +47,14 @@ import {
   problem,
   type Problem,
 } from './problems';
-import { ask, sameSolutions, simplest, type Answer, type Query } from './sympy';
+import {
+  ask,
+  equivalent,
+  sameSolutions,
+  simplest,
+  type Answer,
+  type Query,
+} from './sympy';
 
 type Node = Semantic.types.Node;
 const { builders } = Semantic;
@@ -460,4 +471,268 @@ test('the solver and checkStep agree with SymPy', { timeout }, async () => {
     (_, i) => known[i].wrong === 0 && known[i].agree > 0,
   ).map((k) => k.reason);
   expect(fixed).toEqual([]);
+});
+
+describe('trig', () => {
+  /** Asks SymPy one query. */
+  const askOne = async (query: Query): Promise<Answer> =>
+    (await ask([query]))[0];
+
+  // Steps a student or the solver might take on a trig expression, and
+  // whether they're right.  SymPy and the step-equivalence checks
+  // (`areEquivalent`) must both get each one right.
+  const STEPS: readonly [string, string, boolean][] = [
+    ['\\sin^2 x + \\cos^2 x', '1', true],
+    ['\\sin 2x', '2 \\sin x \\cos x', true],
+    ['\\cos 2x', '2\\cos^2 x - 1', true],
+    ['\\sin 3x', '3\\sin x - 4\\sin^3 x', true],
+    ['\\sec^2 x', '1 + \\tan^2 x', true],
+    ['\\tan x', '\\frac{\\sin x}{\\cos x}', true],
+    ['\\sin(x + y)', '\\sin x \\cos y + \\cos x \\sin y', true],
+    ['\\sin \\frac{\\pi}{6}', '\\frac{1}{2}', true],
+    ['\\cos \\frac{\\pi}{4}', '\\frac{\\sqrt{2}}{2}', true],
+    ['\\arctan 1', '\\frac{\\pi}{4}', true],
+    ['\\sin 2x', '2 \\sin x', false],
+    ['\\sin^2 x + \\cos^2 x', '2', false],
+    ['\\sin(x + y)', '\\sin x + \\sin y', false],
+    ['\\cos 2x', '1 - \\sin^2 x', false],
+    ['\\tan x', '\\frac{\\cos x}{\\sin x}', false],
+    ['\\sin \\frac{\\pi}{6}', '\\frac{\\sqrt{3}}{2}', false],
+  ];
+
+  test('SymPy and areEquivalent agree on trig steps', async () => {
+    const answers = await ask(
+      STEPS.map(([a, b]) => equivalent(parse(a), parse(b))),
+    );
+    const results = STEPS.map(([a, b], i) => ({
+      step: `${a} -> ${b}`,
+      sympy: answers[i].result,
+      harness: areEquivalent(parse(a), parse(b)) === 'equivalent',
+    }));
+    expect(results).toEqual(
+      STEPS.map(([a, b, valid]) => ({
+        step: `${a} -> ${b}`,
+        sympy: valid,
+        harness: valid,
+      })),
+    );
+  });
+
+  /**
+   * Expressions with several standard identities, each written every way a
+   * textbook or a student might.  Every form in a family equals every other,
+   * so SymPy must say so for each pair.  Each form also names where it's
+   * undefined: `areEquivalent` must say 'equivalent' for a pair with the
+   * same domain, and 'different-domain' for a pair without, e.g. `\cos 2x`
+   * is defined at `x = \frac{\pi}{2}` but `\frac{1 - \tan^2 x}{1 + \tan^2 x}`
+   * isn't.
+   */
+  const FAMILIES: Readonly<Record<string, readonly [string, string][]>> = {
+    'cos 2x': [
+      ['\\cos 2x', 'everywhere'],
+      ['\\cos^2 x - \\sin^2 x', 'everywhere'],
+      ['2\\cos^2 x - 1', 'everywhere'],
+      ['1 - 2\\sin^2 x', 'everywhere'],
+      ['\\cos^4 x - \\sin^4 x', 'everywhere'],
+      ['(\\cos x + \\sin x)(\\cos x - \\sin x)', 'everywhere'],
+      ['\\frac{1 - \\tan^2 x}{1 + \\tan^2 x}', 'cos x = 0'],
+    ],
+    'sin 2x': [
+      ['\\sin 2x', 'everywhere'],
+      ['2\\sin x \\cos x', 'everywhere'],
+      ['(\\sin x + \\cos x)^2 - 1', 'everywhere'],
+      ['\\frac{2\\tan x}{1 + \\tan^2 x}', 'cos x = 0'],
+    ],
+    'tan 2x': [
+      ['\\tan 2x', 'cos 2x = 0'],
+      ['\\frac{\\sin 2x}{\\cos 2x}', 'cos 2x = 0'],
+      ['\\frac{2\\sin x \\cos x}{\\cos^2 x - \\sin^2 x}', 'cos 2x = 0'],
+      ['\\frac{2\\tan x}{1 - \\tan^2 x}', 'cos 2x = 0 or cos x = 0'],
+    ],
+    'sin^2 x': [
+      ['\\sin^2 x', 'everywhere'],
+      ['1 - \\cos^2 x', 'everywhere'],
+      ['\\frac{1 - \\cos 2x}{2}', 'everywhere'],
+      ['\\sin x \\sin x', 'everywhere'],
+    ],
+    'cos^2 x': [
+      ['\\cos^2 x', 'everywhere'],
+      ['1 - \\sin^2 x', 'everywhere'],
+      ['\\frac{1 + \\cos 2x}{2}', 'everywhere'],
+    ],
+    'the Pythagorean identities': [
+      ['1', 'everywhere'],
+      ['\\sin^2 x + \\cos^2 x', 'everywhere'],
+      ['\\sec^2 x - \\tan^2 x', 'cos x = 0'],
+      ['\\csc^2 x - \\cot^2 x', 'sin x = 0'],
+    ],
+    'sec^2 x': [
+      ['\\sec^2 x', 'cos x = 0'],
+      ['1 + \\tan^2 x', 'cos x = 0'],
+      ['\\frac{1}{\\cos^2 x}', 'cos x = 0'],
+    ],
+    'sin 3x': [
+      ['\\sin 3x', 'everywhere'],
+      ['3\\sin x - 4\\sin^3 x', 'everywhere'],
+      ['3\\cos^2 x \\sin x - \\sin^3 x', 'everywhere'],
+      ['\\sin 2x \\cos x + \\cos 2x \\sin x', 'everywhere'],
+    ],
+    'cos 3x': [
+      ['\\cos 3x', 'everywhere'],
+      ['4\\cos^3 x - 3\\cos x', 'everywhere'],
+      ['\\cos^3 x - 3\\sin^2 x \\cos x', 'everywhere'],
+      ['\\cos 2x \\cos x - \\sin 2x \\sin x', 'everywhere'],
+    ],
+    'sin x': [
+      ['\\sin x', 'everywhere'],
+      ['\\cos(\\frac{\\pi}{2} - x)', 'everywhere'],
+      ['\\sin(\\pi - x)', 'everywhere'],
+      ['-\\sin(-x)', 'everywhere'],
+      ['2\\sin \\frac{x}{2} \\cos \\frac{x}{2}', 'everywhere'],
+      ['\\tan x \\cos x', 'cos x = 0'],
+    ],
+    'cos x': [
+      ['\\cos x', 'everywhere'],
+      ['\\sin(\\frac{\\pi}{2} - x)', 'everywhere'],
+      ['-\\cos(\\pi - x)', 'everywhere'],
+      ['\\cos(-x)', 'everywhere'],
+      ['\\cos^2 \\frac{x}{2} - \\sin^2 \\frac{x}{2}', 'everywhere'],
+      ['\\cot x \\sin x', 'sin x = 0'],
+    ],
+    'tan x/2': [
+      ['\\tan \\frac{x}{2}', 'cos x = -1'],
+      ['\\frac{\\sin x}{1 + \\cos x}', 'cos x = -1'],
+      ['\\frac{1 - \\cos x}{\\sin x}', 'sin x = 0'],
+    ],
+    'cos(x - y)': [
+      ['\\cos(x - y)', 'everywhere'],
+      ['\\cos x \\cos y + \\sin x \\sin y', 'everywhere'],
+      ['\\cos(y - x)', 'everywhere'],
+    ],
+    'tan(x + y)': [
+      ['\\tan(x + y)', 'cos(x + y) = 0'],
+      ['\\frac{\\sin(x + y)}{\\cos(x + y)}', 'cos(x + y) = 0'],
+      [
+        '\\frac{\\tan x + \\tan y}{1 - \\tan x \\tan y}',
+        'cos(x + y) = 0 or cos x = 0 or cos y = 0',
+      ],
+    ],
+    'sin x + sin y': [
+      ['\\sin x + \\sin y', 'everywhere'],
+      ['2\\sin \\frac{x + y}{2} \\cos \\frac{x - y}{2}', 'everywhere'],
+    ],
+    'cos x + cos y': [
+      ['\\cos x + \\cos y', 'everywhere'],
+      ['2\\cos \\frac{x + y}{2} \\cos \\frac{x - y}{2}', 'everywhere'],
+    ],
+    'sin x cos y': [
+      ['\\sin x \\cos y', 'everywhere'],
+      ['\\frac{\\sin(x + y) + \\sin(x - y)}{2}', 'everywhere'],
+    ],
+  };
+
+  const PAIRS = Object.entries(FAMILIES).flatMap(([family, forms]) =>
+    forms.flatMap(([a, domainA], i) =>
+      forms.slice(i + 1).map(([b, domainB]) => ({
+        family,
+        a,
+        b,
+        harness: domainA === domainB ? 'equivalent' : 'different-domain',
+      })),
+    ),
+  );
+
+  test(
+    'SymPy and areEquivalent accept every form of each identity',
+    { timeout: 120_000 },
+    async () => {
+      const answers = await ask(
+        PAIRS.map(({ a, b }) => equivalent(parse(a), parse(b))),
+      );
+      const results = PAIRS.map(({ family, a, b }, i) => ({
+        pair: `${family}: ${a} = ${b}`,
+        sympy: answers[i].result,
+        harness: areEquivalent(parse(a), parse(b)),
+      }));
+      expect(results).toEqual(
+        PAIRS.map(({ family, a, b, harness }) => ({
+          pair: `${family}: ${a} = ${b}`,
+          sympy: true,
+          harness,
+        })),
+      );
+    },
+  );
+
+  test('SymPy reads angles in degrees', async () => {
+    const answer = await askOne({
+      op: 'equivalent',
+      a: 'sin(deg(30))',
+      b: '1/2',
+    });
+    expect(answer.result).toBe(true);
+  });
+
+  const HALF_OPEN_CIRCLE = {
+    lo: parse('0'),
+    hi: parse('2\\pi'),
+    rightOpen: true,
+  };
+
+  test.each([
+    [
+      '\\sin x = \\frac{1}{2}',
+      'x = \\frac{\\pi}{6}, x = \\frac{5\\pi}{6}',
+      true,
+    ],
+    ['\\sin x = \\frac{1}{2}', 'x = \\frac{\\pi}{6}', false],
+    ['2\\cos x + 1 = 0', 'x = \\frac{2\\pi}{3}, x = \\frac{4\\pi}{3}', true],
+    ['\\tan x = 1', 'x = \\frac{\\pi}{4}, x = \\frac{5\\pi}{4}', true],
+    // The interval applies to both sides, so 2\pi, which is outside it,
+    // doesn't count.
+    ['\\cos x = 1', 'x = 0, x = 2\\pi', true],
+    ['\\cos x = 1', 'x = 2\\pi', false],
+    ['\\cos x = 1', 'x = 0', true],
+  ])('on [0, 2pi): %s has solutions %s: %s', async (problem, answer, same) => {
+    const result = await askOne(
+      sameSolutions(parse(problem), parse(answer), 'x', {
+        interval: HALF_OPEN_CIRCLE,
+      }),
+    );
+    expect(result.result).toBe(same);
+  });
+
+  test.each([
+    [
+      '\\sin x = \\frac{1}{2}',
+      'x = \\frac{\\pi}{6} + 2k\\pi, x = \\frac{5\\pi}{6} + 2k\\pi',
+      true,
+    ],
+    ['\\sin x = \\frac{1}{2}', 'x = \\frac{\\pi}{6} + k\\pi', false],
+    // {2k\pi} and {\pi + 2k\pi} together, written as one set.
+    ['\\sin x = 0', 'x = k\\pi', true],
+    ['\\tan x = 1', 'x = \\frac{\\pi}{4} + k\\pi', true],
+    ['\\tan x = 1', 'x = \\frac{\\pi}{4} + 2k\\pi', false],
+    [
+      '2\\sin^2 x - \\sin x - 1 = 0',
+      'x = \\frac{\\pi}{2} + 2k\\pi, x = -\\frac{\\pi}{6} + 2k\\pi, x = \\frac{7\\pi}{6} + 2k\\pi',
+      true,
+    ],
+    // Its period is 16\pi, so the sets only differ far from 0, at 8\pi + 16k\pi.
+    ['\\sin \\frac{x}{8} = 0', 'x = 16k\\pi', false],
+    ['\\sin \\frac{x}{8} = 0', 'x = 8k\\pi', true],
+    // Every solution from -6\pi to 6\pi, but not the ones past them.
+    [
+      '\\sin x = 0',
+      Array.from({ length: 13 }, (_, i) => `x = ${i - 6}\\pi`).join(', '),
+      false,
+    ],
+    // Steps with no common period can't be compared.
+    ['x = k', 'x = k\\pi', null],
+  ])('in general: %s has solutions %s: %s', async (problem, answer, same) => {
+    const result = await askOne(
+      sameSolutions(parse(problem), parse(answer), 'x', { integers: ['k'] }),
+    );
+    expect(result.result).toBe(same);
+  });
 });

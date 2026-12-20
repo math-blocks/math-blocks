@@ -14,6 +14,7 @@ import {
   ExponentTooLargeError,
 } from './evaluate';
 import { canonicalForm, printCanonical } from './canonical';
+import { close, evaluateNumeric, isTranscendental } from './numeric';
 import * as P from './poly';
 import { mulberry32, type Rng } from './prng';
 import { Rational } from './rational';
@@ -95,10 +96,15 @@ const MAX_TRIES = 50;
  *   'different-domain'.  So `\frac{x}{x}` and `1` are 'different-domain',
  *   because only one is defined at `x = 0`, while `\frac{x}{x}` and
  *   `\frac{2x}{2x}` are 'equivalent'.  Cancelling a factor gives this, so a
- *   caller can decide whether to allow it.  See `sameDomain`.
+ *   caller can decide whether to allow it.  See `sameDomain`.  Without
+ *   variables there's no domain to restrict, so `\frac{1}{0}` and `1` are
+ *   'not-equivalent' instead.
  * - It returns 'unknown' when either side has a node it can't handle yet
  *   (see `evaluate` and `P.toRationalFunction`), or when too few points are
  *   defined on both sides and the domains match.
+ *
+ * Expressions with trig functions or `\pi` can't be evaluated exactly, so
+ * they're compared in floating point instead (see `areEquivalentNumerically`).
  *
  * Two different polynomials agree at a random point only rarely, so 8
  * agreeing points make a false 'equivalent' very unlikely.  'not-equivalent'
@@ -120,8 +126,30 @@ export const areEquivalent = (
   if (exact) {
     return exact;
   }
-  const rng = mulberry32(seed);
   const variables = union(a, b);
+  const result = compareValues(a, b, variables, mulberry32(seed));
+  // Without variables, each side is a number or undefined, so there's no
+  // domain to restrict: `\frac{1}{0}` and `1` are different numbers.
+  return variables.length === 0 && result === 'different-domain'
+    ? 'not-equivalent'
+    : result;
+};
+
+/**
+ * `areEquivalent` after the canonical forms: compares the values of `a` and
+ * `b` at sample points, and then their domains.
+ */
+const compareValues = (
+  a: Node,
+  b: Node,
+  variables: readonly string[],
+  rng: Rng,
+): Equivalence => {
+  if (isTranscendental(a) || isTranscendental(b)) {
+    return unknownIfUnsupported(() =>
+      areEquivalentNumerically(a, b, variables, rng),
+    );
+  }
   return unknownIfUnsupported((): Equivalence => {
     let defined = 0;
     for (let i = 0; i < MAX_TRIES && defined < WANTED_POINTS; i++) {
@@ -156,6 +184,95 @@ export const areEquivalent = (
       ? 'equivalent'
       : 'unknown';
   });
+};
+
+/**
+ * A random real for a sample point in `areEquivalentNumerically`: half of
+ * them in `(-1, 1)`, where the inverse sine and cosine are defined, and the
+ * rest in `(-10, 10)`, which spans a few periods of the trig functions.
+ */
+const randomReal = (rng: Rng): number =>
+  rng() < 0.5 ? rng() * 2 - 1 : rng() * 20 - 10;
+
+/**
+ * Values where trig expressions are often undefined or special: multiples
+ * of `\frac{\pi}{6}` and `\frac{\pi}{4}`, and `0`, `\pm\frac{1}{2}` and
+ * `\pm 1`.  Random points almost never land on a pole, such as `\tan x` at
+ * `\frac{\pi}{2}`, so these are tried as well to compare domains.
+ */
+const SPECIAL_VALUES: readonly number[] = [
+  0,
+  ...[
+    1 / 2,
+    1,
+    ...[1, 2, 3, 4, 6, 8, 9, 12].map((n) => (n * Math.PI) / 6),
+  ].flatMap((v) => [v, -v]),
+  ...[1, 3, 5, 7].map((n) => (n * Math.PI) / 4).flatMap((v) => [v, -v]),
+];
+
+/**
+ * `areEquivalent` for expressions with trig functions or `\pi`.  It
+ * evaluates both sides in floating point (see `evaluateNumeric`) at random
+ * points, and then at each of `SPECIAL_VALUES` for each variable, with the
+ * other variables random.
+ *
+ * - 'not-equivalent' if the values differ at a point where both are defined,
+ *   by more than rounding (see `close`).
+ * - Otherwise 'different-domain' if one side is defined at a point where the
+ *   other isn't, e.g. `\frac{\sin x}{\sin x}` and `1` at `x = 0`.  A
+ *   difference only at points other than those tried, such as `\frac{\sin
+ *   x}{\sin x - \sin 1}` at `x = 1`, is missed.
+ * - Otherwise 'equivalent' if enough points are defined on both sides, and
+ *   'unknown' if not.
+ *
+ * @throws UnsupportedError when `evaluateNumeric` does.
+ */
+const areEquivalentNumerically = (
+  a: Node,
+  b: Node,
+  variables: readonly string[],
+  rng: Rng,
+): Equivalence => {
+  let defined = 0;
+  let domainsDiffer = false;
+  /** Whether the two sides differ at `env`. */
+  const differAt = (env: ReadonlyMap<string, number>): boolean => {
+    const left = evaluateNumeric(a, env);
+    const right = evaluateNumeric(b, env);
+    if (left === UNDEFINED || right === UNDEFINED) {
+      domainsDiffer ||= left !== right;
+      return false;
+    }
+    defined++;
+    return !close(left, right);
+  };
+  const randomPoint = (names: readonly string[]): Map<string, number> =>
+    new Map(names.map((name) => [name, randomReal(rng)]));
+
+  for (let i = 0; i < MAX_TRIES && defined < WANTED_POINTS; i++) {
+    if (differAt(randomPoint(variables))) {
+      return 'not-equivalent';
+    }
+    if (variables.length === 0) {
+      // Every point gives the same values.
+      break;
+    }
+  }
+  for (const variable of variables) {
+    const others = variables.filter((v) => v !== variable);
+    for (const value of SPECIAL_VALUES) {
+      const env = randomPoint(others).set(variable, value);
+      if (differAt(env)) {
+        return 'not-equivalent';
+      }
+    }
+  }
+  if (domainsDiffer) {
+    return 'different-domain';
+  }
+  return defined >= MIN_POINTS || (variables.length === 0 && defined > 0)
+    ? 'equivalent'
+    : 'unknown';
 };
 
 /**
