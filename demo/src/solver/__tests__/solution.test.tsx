@@ -173,13 +173,8 @@ describe('SolutionSteps', () => {
   });
 
   test.each([
-    // Each step's first line ends with its note.
-    ['SimplifyExpression', '\\sqrt{39}', ['≈6.24Round to 2 decimal places']],
-    [
-      'SolveQuadraticEquation',
-      'x^2 = 39',
-      ['x≈6.24Round to 2 decimal places', 'x≈−6.24'],
-    ],
+    ['SimplifyExpression', '\\sqrt{39}', ['≈6.24']],
+    ['SolveQuadraticEquation', 'x^2 = 39', ['x≈6.24', 'x≈−6.24']],
   ] as const)(
     'a rounded answer is written with ≈: %s %s',
     (type, tex, expected) => {
@@ -212,10 +207,17 @@ describe('SolutionSteps', () => {
         </FontDataContext.Provider>,
       );
 
+      // The math of each line, read from its MathML, without the step's
+      // note, which sits in its own column beside the step's first line.
       const lines = screen
         .getAllByTestId('solution-line')
-        .map((line) => line.textContent);
+        .map((line) => line.querySelector('math')?.textContent);
       expect(lines.slice(-expected.length)).toEqual(expected);
+      // The rounding step's note, which says what it rounded to.
+      const notes = screen
+        .getAllByTestId('step-note')
+        .map((note) => note.textContent);
+      expect(notes.at(-1)).toBe('Round to 2 decimal places');
     },
   );
 
