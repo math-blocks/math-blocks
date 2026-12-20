@@ -207,6 +207,17 @@ describe('Editor.parse(Tex.parse(...))', () => {
         }
         expect(Semantic.util.getAngleUnit(node.arg)).toEqual(unit);
       });
+
+      test('a multiple of π is a plain number with multiplesOfPi: number', () => {
+        const node = parse('\\sin\\left(\\frac{3\\pi}{2}\\right)');
+        if (!('arg' in node)) {
+          throw new Error('\\sin(3π/2) has no arg');
+        }
+        expect(Semantic.util.getAngleUnit(node.arg)).toEqual('radian');
+        expect(
+          Semantic.util.getAngleUnit(node.arg, { multiplesOfPi: 'number' }),
+        ).toBeUndefined();
+      });
     });
 
     describe('other greek letters are identifiers', () => {
