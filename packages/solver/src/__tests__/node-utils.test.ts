@@ -26,4 +26,20 @@ describe('withoutRepeatedIds', () => {
     const node = builders.add([builders.identifier('x'), builders.number('1')]);
     expect(withoutRepeatedIds(node)).toBe(node);
   });
+
+  test('keeps values in a list that are not nodes', () => {
+    const x = builders.identifier('x');
+    const sum = builders.add([x, x]);
+    // A field that lists other values next to nodes, as no node type does
+    // yet.
+    const node = { ...sum, args: [x, 'a', x] } as unknown as typeof sum;
+
+    const result = withoutRepeatedIds(node) as unknown as {
+      readonly args: readonly unknown[];
+    };
+
+    expect(result.args[0]).toBe(x);
+    expect(result.args[1]).toBe('a');
+    expect(result.args[2]).not.toBe(x);
+  });
 });
