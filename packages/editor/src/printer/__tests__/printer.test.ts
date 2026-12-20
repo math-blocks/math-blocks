@@ -179,6 +179,17 @@ describe('print', () => {
     expect(node).toEqualEditorNode(Util.row('x≠5'));
   });
 
+  test('x ≈ 9.14', () => {
+    const ast = Semantic.builders.approx([
+      Semantic.builders.identifier('x'),
+      Semantic.builders.number('9.14'),
+    ]);
+
+    const node = print(ast);
+
+    expect(node).toEqualEditorNode(Util.row('x≈9.14'));
+  });
+
   test('1', () => {
     const ast = Semantic.builders.number('1');
 

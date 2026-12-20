@@ -2,6 +2,11 @@
  * Random problems, and random student steps on them, for oracle.test.ts.
  */
 import * as Semantic from '@math-blocks/semantic';
+import type {
+  AnswerForm,
+  Precision,
+  Problem as SolverProblem,
+} from '@math-blocks/solver';
 
 // The packages don't export their test helpers, so import them by path.
 // oxlint-disable-next-line no-restricted-imports
@@ -338,3 +343,155 @@ export const ALL_MUTATIONS: readonly Mutation[] = [
   'distribute to the first term only',
   'divide both sides by the variable',
 ];
+
+export type ApproximateProblem = {
+  /** How to re-create it, e.g. `approximateProblem(12)`. */
+  readonly label: string;
+  /** What kind of answer it has, for the report. */
+  readonly kind: string;
+  /** The problem, with its `answerForm`. */
+  readonly problem: Extract<
+    SolverProblem,
+    {
+      readonly type:
+        | 'SolveLinearRelation'
+        | 'SolveQuadraticEquation'
+        | 'SimplifyExpression';
+    }
+  >;
+  /** The variable to solve for, for an equation. */
+  readonly variable?: string;
+};
+
+const ANSWER_FORMS: readonly (AnswerForm | undefined)[] = [
+  undefined,
+  { form: 'exact' },
+  { form: 'approximate' },
+  { form: 'both' },
+];
+
+/** A random answer form, mostly approximate or both, at a random precision. */
+const answerForm = (rng: Rng): AnswerForm | undefined => {
+  const form = pick(rng, ANSWER_FORMS);
+  if (form?.form !== 'approximate' && form?.form !== 'both') {
+    return form;
+  }
+  if (rng() < 0.2) {
+    return form;
+  }
+  const precision: Precision =
+    rng() < 0.6
+      ? { decimalPlaces: int(rng, 0, 5) }
+      : { significantFigures: int(rng, 1, 6) };
+  return { ...form, precision };
+};
+
+/**
+ * A random problem whose exact answer may need rounding: a linear or
+ * quadratic equation from `problem`, `ax^2 = b`, or a number with a root, `\pi`
+ * or a trig function in it to simplify.  It asks for a random answer form.
+ *
+ * @param seed Seeds the random number generator.
+ */
+export const approximateProblem = (seed: number): ApproximateProblem => {
+  const rng = mulberry32(seed);
+  const label = `approximateProblem(${seed})`;
+  const form = answerForm(rng);
+  const x = builders.identifier('x');
+  const kind = pick(rng, [
+    'linear equation',
+    'quadratic equation',
+    'square root',
+    'radical',
+    'pi',
+    'trig',
+  ] as const);
+  switch (kind) {
+    case 'linear equation':
+    case 'quadratic equation': {
+      // Reuse `problem`'s equations, which have rational roots.
+      let p = problem(seed);
+      for (let i = 1; p.type !== kind; i++) {
+        p = problem(seed * 7919 + i);
+      }
+      return {
+        label,
+        kind: `${kind}, ${form?.form ?? 'default'}`,
+        problem: {
+          type:
+            kind === 'linear equation'
+              ? 'SolveLinearRelation'
+              : 'SolveQuadraticEquation',
+          relation: p.node as Semantic.types.NumericRelation,
+          variable: builders.identifier(p.variable),
+          answerForm: form,
+        },
+        variable: p.variable,
+      };
+    }
+    case 'square root': {
+      // ax^2 = b, whose roots are usually irrational.
+      const a = int(rng, 1, 4);
+      const node = builders.eq([
+        times(a, builders.pow(x, builders.number('2'))),
+        num(a * int(rng, 1, 60) + int(rng, 0, a - 1)),
+      ]);
+      return {
+        label,
+        kind: `${kind}, ${form?.form ?? 'default'}`,
+        problem: {
+          type: 'SolveQuadraticEquation',
+          relation: node,
+          variable: x,
+          answerForm: form,
+        },
+        variable: 'x',
+      };
+    }
+    case 'radical': {
+      // a\sqrt{n}, or \frac{a}{\sqrt{n}}.
+      const root = builders.sqrt(num(int(rng, 2, 80)));
+      const a = num(nonZero(rng, -9, 9));
+      const expression =
+        rng() < 0.5 ? builders.mul([a, root], true) : builders.div(a, root);
+      return {
+        label,
+        kind: `${kind}, ${form?.form ?? 'default'}`,
+        problem: { type: 'SimplifyExpression', expression, answerForm: form },
+      };
+    }
+    case 'pi': {
+      // \frac{a\pi}{b}, an angle in radians.
+      const expression = builders.div(
+        builders.mul([num(int(rng, 1, 11)), builders.pi()], true),
+        num(int(rng, 2, 12)),
+      );
+      return {
+        label,
+        kind: `${kind}, ${form?.form ?? 'default'}`,
+        problem: { type: 'SimplifyExpression', expression, answerForm: form },
+      };
+    }
+    case 'trig': {
+      // a\sin b, \frac{a}{\cos b} or \arctan b, with b in radians.
+      const fn = pick(rng, ['sin', 'cos', 'tan', 'arctan'] as const);
+      const b = num(int(rng, 1, 9));
+      const value =
+        fn === 'sin'
+          ? builders.sin(b)
+          : fn === 'cos'
+            ? builders.cos(b)
+            : fn === 'tan'
+              ? builders.tan(b)
+              : builders.arctan(b);
+      const a = num(nonZero(rng, -9, 9));
+      const expression =
+        rng() < 0.5 ? builders.mul([a, value], true) : builders.div(a, value);
+      return {
+        label,
+        kind: `${kind}, ${form?.form ?? 'default'}`,
+        problem: { type: 'SimplifyExpression', expression, answerForm: form },
+      };
+    }
+  }
+};

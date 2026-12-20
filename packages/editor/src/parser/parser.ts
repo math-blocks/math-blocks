@@ -44,6 +44,7 @@ type Operator =
   | 'neg'
   | 'eq'
   | 'neq'
+  | 'approx'
   | 'lt'
   | 'lte'
   | 'gt'
@@ -67,6 +68,7 @@ type NAryOperator =
   | 'mul.imp'
   | 'eq'
   | 'neq'
+  | 'approx'
   | 'lt'
   | 'lte'
   | 'gt'
@@ -696,6 +698,8 @@ const parseNaryInfix =
         return Semantic.builders.eq([left, right, ...rest], loc);
       case 'neq':
         return Semantic.builders.neq([left, right, ...rest], loc);
+      case 'approx':
+        return Semantic.builders.approx([left, right, ...rest], loc);
       case 'lt':
         return Semantic.builders.lt([left, right, ...rest], loc);
       case 'lte':
@@ -726,6 +730,7 @@ const parseNaryInfix =
 const CHAIN_TOKENS: Partial<Record<NAryOperator, TokenKind>> = {
   eq: TokenKind.Equal,
   neq: TokenKind.NotEqual,
+  approx: TokenKind.ApproxEqual,
   // How do we deal with a mix of lt and lte, e.g. x < y <= z?
   lt: TokenKind.LessThan,
   // How do we deal with a mix of gt and gte, e.g. x > y >= z?
@@ -946,6 +951,8 @@ const getInfixParselet = (
           return { op: 'eq', parse: parseNaryInfix('eq') };
         case TokenKind.NotEqual:
           return { op: 'neq', parse: parseNaryInfix('neq') };
+        case TokenKind.ApproxEqual:
+          return { op: 'approx', parse: parseNaryInfix('approx') };
         case TokenKind.LessThan:
           return { op: 'lt', parse: parseNaryInfix('lt') };
         case TokenKind.LessThanOrEqual:
@@ -1126,6 +1133,7 @@ const getOpPrecedence = (op: Operator): number => {
       return 1;
     case 'eq':
     case 'neq':
+    case 'approx':
     case 'lt':
     case 'lte':
     case 'gt':

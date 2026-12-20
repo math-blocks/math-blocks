@@ -203,6 +203,7 @@ export interface NodeTypes {
   },
   readonly Eq: Common<'Equals'> & {readonly args: TwoOrMore<Node>}
   readonly Neq: Common<'NotEquals'> & {readonly args: TwoOrMore<Node>}
+  readonly Approx: Common<'ApproximatelyEquals'> & {readonly args: TwoOrMore<Node>}
   readonly Parens: Common<'Parens'> & {readonly arg: Node}
 }
 
@@ -306,6 +307,7 @@ export type Sum = NodeTypes['Sum'];
 export type Product = NodeTypes['Product'];
 export type Eq = NodeTypes['Eq'];
 export type Neq = NodeTypes['Neq'];
+export type Approx = NodeTypes['Approx'];
 export type Parens = NodeTypes['Parens'];
 export type NumericRelation =
   | NodeTypes['Eq']

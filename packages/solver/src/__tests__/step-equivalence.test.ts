@@ -9,8 +9,9 @@
  *
  * Some steps can't be checked yet: inequalities, a quadratic's solutions,
  * substitutions in a system of equations (which only hold given the other
- * equations), and anything with roots.  They don't fail the test.  The test
- * prints how many of each kind of step it couldn't check.
+ * equations), anything with roots, and rounding an approximate answer.  They
+ * don't fail the test.  The test prints how many of each kind of step it
+ * couldn't check.
  *
  * Run more random cases with e.g.
  * `FUZZ_RUNS=5000 pnpm vitest run packages/solver/src/__tests__/step-equivalence.test.ts`.
@@ -85,6 +86,11 @@ const check = (step: Step): Verdict => {
     return 'wrong';
   }
   if (usesOtherEquations(step)) {
+    return 'unchecked';
+  }
+  // Rounding changes the value on purpose.  The SymPy oracle checks that
+  // it rounds to the right digits (`pnpm test:oracle`).
+  if (step.kind === StepKind.Approximate) {
     return 'unchecked';
   }
   if (before.type === 'Equals' && after.type === 'Equals') {

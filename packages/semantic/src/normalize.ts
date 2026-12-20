@@ -59,6 +59,7 @@ export const print = (ast: Node): string => {
     case 'SetIntersection':
     case 'Equals':
     case 'NotEquals':
+    case 'ApproximatelyEquals':
     case 'LogicalAnd':
     case 'LogicalOr':
     case 'ExclusiveOr':

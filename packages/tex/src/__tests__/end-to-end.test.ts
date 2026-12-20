@@ -127,6 +127,12 @@ describe('Editor.parse(Tex.parse(...))', () => {
       });
     });
 
+    describe('\\approx', () => {
+      test('x\\approx 9.14', () => {
+        expectParse('x\\approx 9.14', b.approx([x, num('9.14')]));
+      });
+    });
+
     describe('\\pi', () => {
       test('2\\pi r', () => {
         expectParse(
@@ -497,6 +503,7 @@ describe('Editor.parse(Tex.parse(...))', () => {
       ['x\\le y', 'x\\leq y'],
       ['x\\ge y', 'x\\geq y'],
       ['x\\ne y', 'x\\neq y'],
+      ['x\\approx 9.14', 'x\\approx9.14'],
       ['2\\pi r', '2\\pi r'],
       ['\\pi', '\\pi'],
       ['\\sqrt{x}', '\\sqrt{x}'],
@@ -777,7 +784,6 @@ describe('Editor.parse(Tex.parse(...))', () => {
       ['\\{a\\}', "'{' isn't supported yet"],
 
       // other commands
-      ['a\\approx b', "'≈' isn't supported yet"],
       ['a\\perp b', "'⊥' isn't supported yet"],
       ['a\\parallel b', "'∥' isn't supported yet"],
       ['f\\circ g', "'∘' isn't supported yet"],

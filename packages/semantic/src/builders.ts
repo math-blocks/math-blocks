@@ -600,6 +600,15 @@ const builders = {
     args,
     loc,
   }),
+  approx: (
+    args: TwoOrMore<Node>,
+    loc?: SourceLocation,
+  ): NodeTypes['Approx'] => ({
+    type: 'ApproximatelyEquals',
+    id: getId(),
+    args,
+    loc,
+  }),
   parens: (arg: Node, loc?: SourceLocation): NodeTypes['Parens'] => ({
     type: 'Parens',
     id: getId(),

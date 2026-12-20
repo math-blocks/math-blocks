@@ -29,11 +29,22 @@ Queries:
   Whether `text`, a number as the student wrote it (e.g. "10/4" or "2.5"),
   is the number `value` written in simplest form. Answers
   {"result": true | false | null}; null when `value` isn't rational.
+- {"op": "rounded", "value": expr, "text": str,
+   "precision": {"decimalPlaces": n} | {"significantFigures": n},
+   "relation": "eq" | "approx" | null}
+  Whether `text`, a number as the solver wrote it (e.g. "6.24" or "-0.33"),
+  is `value`, a number with no variables, rounded to `precision`. With
+  "approx", for `x ≈ 6.24`, it must be the rounded value, with every digit
+  the precision asks for, and not the exact value. With "eq", for `x = 0.25`,
+  it must be exactly `value`, and round to it. With null, either. Halves
+  round away from zero. Answers {"result": true | false | null}; null when
+  `value` isn't a real number.
 """
 
 import json
 import re
 import sys
+from decimal import ROUND_HALF_UP, Decimal
 
 import sympy
 from sympy import Eq, Ge, Gt, Le, Lt, Rational, S, Symbol, pi, solveset
@@ -491,7 +502,61 @@ def simplest(query):
     return {"result": False}
 
 
-OPS = {"same_solutions": same_solutions, "equivalent": equivalent, "simplest": simplest}
+def round_to(value, precision):
+    """`value`, a real SymPy number, rounded to `precision` as text.
+
+    It keeps the trailing zeros that the precision asks for, e.g. 9.1 to 2
+    decimal places is "9.10", and never writes an exponent: 12345 to 2
+    significant figures is "12000".
+    """
+    digits = Decimal(str(sympy.N(value, 60)))
+    if "decimalPlaces" in precision:
+        quantum = Decimal(1).scaleb(-precision["decimalPlaces"])
+        rounded = digits.quantize(quantum, rounding=ROUND_HALF_UP)
+    elif digits == 0:
+        rounded = Decimal(0).quantize(
+            Decimal(1).scaleb(1 - precision["significantFigures"])
+        )
+    else:
+        figures = precision["significantFigures"]
+        exponent = digits.adjusted()
+        rounded = digits.quantize(
+            Decimal(1).scaleb(exponent - figures + 1), rounding=ROUND_HALF_UP
+        )
+        # Rounding up can add a digit in front, e.g. 9.996 -> 10.00, so
+        # there's one figure too many at the end.
+        if rounded.adjusted() > exponent:
+            rounded = rounded.quantize(
+                Decimal(1).scaleb(exponent - figures + 2), rounding=ROUND_HALF_UP
+            )
+    text = f"{rounded:f}"
+    return text[1:] if re.fullmatch(r"-0(\.0*)?", text) else text
+
+
+def rounded(query):
+    value = parse(query["value"])
+    if value.free_symbols or value.is_real is False:
+        return {"result": None}
+    text = query["text"].replace(" ", "")
+    is_exact = sympy.simplify(value - Rational(text)) == 0
+    is_rounding = text == round_to(value, query["precision"])
+    same_rounding = round_to(Rational(text), query["precision"]) == round_to(
+        value, query["precision"]
+    )
+    relation = query.get("relation")
+    if relation == "eq":
+        return {"result": is_exact and same_rounding}
+    if relation == "approx":
+        return {"result": is_rounding and not is_exact}
+    return {"result": is_rounding or (is_exact and same_rounding)}
+
+
+OPS = {
+    "same_solutions": same_solutions,
+    "equivalent": equivalent,
+    "simplest": simplest,
+    "rounded": rounded,
+}
 
 
 def main():

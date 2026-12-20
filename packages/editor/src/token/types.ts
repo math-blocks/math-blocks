@@ -24,6 +24,7 @@ export enum TokenKind {
   Divide = 'Divide',
   Equal = 'Equal',
   NotEqual = 'NotEqual',
+  ApproxEqual = 'ApproxEqual',
   LessThan = 'LessThan',
   LessThanOrEqual = 'LessThanOrEqual',
   GreaterThan = 'GreaterThan',
@@ -77,6 +78,7 @@ type MinusPlus = SimpleToken<TokenKind.MinusPlus>;
 type Times = SimpleToken<TokenKind.Times>;
 type Divide = SimpleToken<TokenKind.Divide>;
 type NotEqual = SimpleToken<TokenKind.NotEqual>;
+type ApproxEqual = SimpleToken<TokenKind.ApproxEqual>;
 type VerticalBar = SimpleToken<TokenKind.VerticalBar>;
 type Equal = SimpleToken<TokenKind.Equal>;
 type LessThan = SimpleToken<TokenKind.LessThan>;
@@ -115,6 +117,7 @@ export type Token =
   | Divide
   | Equal
   | NotEqual
+  | ApproxEqual
   | LessThan
   | LessThanOrEqual
   | GreaterThan

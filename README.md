@@ -67,9 +67,9 @@ pnpm start
 | `pnpm build`                | Builds the packages with tsdown.        |
 | `pnpm build-docs`           | Generates the API docs with TypeDoc.    |
 
-`pnpm test:oracle` checks the solver's answers and `checkStep`'s verdicts
-against [SymPy](https://www.sympy.org) on random problems. It needs Python
-with SymPy:
+`pnpm test:oracle` checks the solver's answers, its rounding of approximate
+answers, and `checkStep`'s verdicts against [SymPy](https://www.sympy.org) on
+random problems. It needs Python with SymPy:
 
 ```sh
 python3 -m venv .venv

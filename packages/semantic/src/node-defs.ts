@@ -320,6 +320,8 @@ export const definitions: Record<string, Descriptor> = {
   // Relations
   Eq: Relation('Equals', 'nary', ['arith', 'logic', 'set']),
   Neq: Relation('NotEquals', 'nary', ['arith', 'logic', 'set']),
+  // A rounded value, e.g. `x \approx 9.14`.
+  Approx: Relation('ApproximatelyEquals', 'nary', ['arith']),
 
   // TODO: Parens can be encompassing any expression
   Parens: Operation('Parens', 'unary', 'arith'),

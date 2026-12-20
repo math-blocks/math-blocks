@@ -317,7 +317,20 @@ export const describeStep = (
       return 'Use the chain rule';
     case Solver.StepKind.SumRule:
       return 'Differentiate each term';
+
+    // answers
+    case Solver.StepKind.Approximate:
+      return `Round to ${precisionText(step.precision)}`;
   }
+};
+
+/** A precision in words, e.g. `2 decimal places` or `1 significant figure`. */
+const precisionText = (precision: Solver.Precision): string => {
+  const [n, unit] =
+    'decimalPlaces' in precision
+      ? [precision.decimalPlaces, 'decimal place']
+      : [precision.significantFigures, 'significant figure'];
+  return n === 0 ? 'a whole number' : `${n} ${unit}${n === 1 ? '' : 's'}`;
 };
 
 /**

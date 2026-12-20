@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import * as Semantic from '@math-blocks/semantic';
+import type { Precision } from '@math-blocks/solver';
 
 type Node = Semantic.types.Node;
 
@@ -133,7 +134,14 @@ export type Query =
       readonly integers?: readonly string[];
     }
   | { readonly op: 'equivalent'; readonly a: string; readonly b: string }
-  | { readonly op: 'simplest'; readonly text: string; readonly value: string };
+  | { readonly op: 'simplest'; readonly text: string; readonly value: string }
+  | {
+      readonly op: 'rounded';
+      readonly value: string;
+      readonly text: string;
+      readonly precision: Precision;
+      readonly relation: 'eq' | 'approx' | null;
+    };
 
 export type Answer = {
   /** SymPy's answer, or null if it couldn't decide. */
@@ -218,12 +226,37 @@ export const simplest = (text: string, value: Node): Query => ({
 });
 
 /**
+ * Asks whether `text` is `value` rounded to `precision`.
+ *
+ * @param value The exact number, with no variables, such as `\sqrt{39}`.
+ * @param text The rounded number as the solver wrote it, such as `6.24`.
+ * @param precision What it was rounded to.
+ * @param relation How the solver wrote it: `approx` for `x \approx 6.24`,
+ *   which must be the rounded value and not the exact one; `eq` for `x =
+ *   0.25`, which must be the exact value; or `null` for a number on its own,
+ *   which may be either.
+ * @returns The query to pass to `ask`.
+ */
+export const rounded = (
+  value: Node,
+  text: string,
+  precision: Precision,
+  relation: 'eq' | 'approx' | null,
+): Query => ({
+  op: 'rounded',
+  value: toSympy(value),
+  text,
+  precision,
+  relation,
+});
+
+/**
  * Answers every query with one run of the Python script.  The interpreter is
  * `$ORACLE_PYTHON`, or `python3`.  It runs asynchronously so that a long run
  * doesn't block the test runner.
  *
- * @param queries The queries, built with `sameSolutions`, `equivalent` and
- *   `simplest`.
+ * @param queries The queries, built with `sameSolutions`, `equivalent`,
+ *   `simplest` and `rounded`.
  * @returns One answer for each query, in the same order.
  * @throws Error when the script fails, such as when SymPy isn't installed,
  *   or when it returns the wrong number of answers.
