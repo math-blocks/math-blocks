@@ -248,7 +248,10 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
           const run = runs[runs.length - 1];
           let tex = _print(child);
           // A `°` is printed as a superscript, which can't follow another
-          // one, e.g. `x^{2}^{\\circ}`, so it gets an empty base.
+          // one, so it gets an empty base: `x^{2}{}^{\\circ}`.  `Tex.parse`
+          // reads it the same as `x^{2}^{\\circ}`, but LaTeX stops with "Double
+          // superscript", and KaTeX and MathJax report one too, so without
+          // the `{}` the TeX couldn't be pasted into them.
           if (
             child.type === 'char' &&
             child.value === '\u00b0' &&
