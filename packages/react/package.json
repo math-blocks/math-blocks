@@ -1,6 +1,6 @@
 {
     "name": "@math-blocks/react",
-    "version": "0.5.1",
+    "version": "0.5.2",
     "description": "React components for rendering and editing math",
     "repository": {
         "type": "git",

@@ -1,5 +1,19 @@
 # @math-blocks/react
 
+## 0.5.2
+
+### Patch Changes
+
+- 8daeb37: `MathView` and `MathEditor` pick the colors of empty-row placeholders and lines with the shared `SceneGraph` paint helpers from `@math-blocks/typesetter`. What they draw doesn't change.
+- d4dfa1e: `MathView` and `MathEditor` draw glyphs and empty-row placeholders with the shared `SceneGraph` helpers from `@math-blocks/typesetter`. What they draw doesn't change.
+- 1377e41: `MathEditor` typesets its math with `useEditorScene` from `@math-blocks/react-common`, the same hook as the React Native editor. It now typesets again only when the state or a prop that changes the layout changes, rather than on every render.
+- Updated dependencies
+  - @math-blocks/editor@0.3.2
+  - @math-blocks/react-common@0.0.3
+  - @math-blocks/semantic@0.4.2
+  - @math-blocks/tex@0.5.0
+  - @math-blocks/typesetter@0.2.4
+
 ## 0.5.1
 
 ### Patch Changes

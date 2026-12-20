@@ -1,5 +1,12 @@
 # @math-blocks/semantic
 
+## 0.4.2
+
+### Patch Changes
+
+- adfd47a: `util.getAngleUnit` takes an optional `{multiplesOfPi}` option. It's `'radian'` by default, which reads a multiple of π such as `3π/2` as an angle in radians. `'number'` reads it as a plain number with no unit, for problems such as the area `9π` of a circle or the circumference `2πr`.
+- 32b359b: Add a `Quantity` node for a value with a unit of measure, built with `builders.quantity(arg, unit)`, and the `Unit` type for its units. Degrees are the first unit, so `30°` is `(Quantity 30 :unit degree)`. Add `util.isMultipleOfPi`, which tells whether a node is a multiple of π such as `3π/2` or `π/6 + 2kπ`, and `util.getAngleUnit`, which says whether an angle is in degrees or, as a multiple of π, in radians. The serializer and `util.normalize` print `Quantity` nodes.
+
 ## 0.4.1
 
 ### Patch Changes
