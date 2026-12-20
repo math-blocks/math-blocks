@@ -291,11 +291,12 @@ export const cancelDoubleNegRule = fromPatternRule(
   'tidy',
   cancelDoubleNeg,
 );
-export const pythagoreanIdentityRule = fromPatternRule(
-  'pythagorean-identity',
-  'evaluate',
-  pythagoreanIdentity,
-);
+export const pythagoreanIdentityRule: SimplifyRule = {
+  ...pythagoreanIdentity,
+  id: 'pythagorean-identity',
+  group: 'evaluate',
+  matches: [NodeType.Add],
+};
 export const rewriteTrigToCancelRule: SimplifyRule = {
   ...rewriteToCancel,
   id: 'rewrite-trig-to-cancel',

@@ -23,7 +23,7 @@
 import { builders, NodeType, util, type types } from '@math-blocks/semantic';
 
 import { cloneNode } from '../../node-utils';
-import { add, bind, div, num, rest } from '../../rewrite/pattern';
+import { bind, div, num } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
 import type { Rule } from '../../rewrite/types';
 import { StepKind, type NodeLink } from '../../types';
@@ -224,32 +224,42 @@ const squareTermNode = (term: SquareTerm, subtraction: boolean): Node => {
  * between them, that a Pythagorean identity combines (see `combineSquares`).
  * The result takes the place of the first of them.
  */
-export const pythagoreanIdentity = rule({
+export const pythagoreanIdentity: Rule = {
   id: 'pythagorean-identity',
   purpose: 'simplify',
-  kind: StepKind.PythagoreanIdentity,
-  match: add(
-    rest('before'),
-    bind('first'),
-    rest('between'),
-    bind('second'),
-    rest('after'),
-  ),
-  replace: ({ before, first, between, second, after }) => {
-    const a = squareTerm(first);
-    const b = a && squareTerm(second);
-    const result = a && b && combineSquares(a, b);
-    if (!result) {
-      return undefined;
+  *apply(node) {
+    if (node.type !== NodeType.Add) {
+      return;
     }
-    return builders.add([
-      ...before,
-      squareTermNode(result, before.length > 0),
-      ...between,
-      ...after,
-    ]);
+    // Reading each term once, rather than matching every pair of terms
+    // with a pattern, keeps a long sum with no squares of trig functions
+    // cheap: `simplify` tries this rule at a sum after every step inside it.
+    const terms = node.args.map(squareTerm);
+    if (!terms.some((term) => term && term.fn !== 'one')) {
+      return;
+    }
+    for (const [i, a] of terms.entries()) {
+      for (const [j, b] of terms.entries()) {
+        if (j <= i || !a || !b || (a.fn === 'one' && b.fn === 'one')) {
+          continue;
+        }
+        const result = combineSquares(a, b);
+        if (!result) {
+          continue;
+        }
+        const args = node.args.flatMap((arg, k) =>
+          k === i ? [squareTermNode(result, i > 0)] : k === j ? [] : [arg],
+        );
+        yield {
+          kind: StepKind.PythagoreanIdentity,
+          before: node,
+          after: builders.add(args),
+          substeps: [],
+        };
+      }
+    }
   },
-});
+};
 
 // Quotient and reciprocal identities
 
