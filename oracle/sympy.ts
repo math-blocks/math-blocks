@@ -107,14 +107,28 @@ export const toSympy = (node: Node): string => {
 const relations = (node: Node): string[] =>
   node.type === 'Sequence' ? node.args.map(toSympy) : [toSympy(node)];
 
+/**
+ * An interval from `lo` to `hi`.  Both ends are closed unless `leftOpen` or
+ * `rightOpen` says otherwise.
+ *
+ * @template T The type of the ends: a `Node` for callers, or its SymPy text
+ *   in a `Query`.
+ */
+export type Interval<T> = {
+  readonly lo: T;
+  readonly hi: T;
+  readonly leftOpen?: boolean;
+  readonly rightOpen?: boolean;
+};
+
 export type Query =
   | {
       readonly op: 'same_solutions';
       readonly a: string[];
       readonly b: string[];
       readonly var: string;
-      /** `[lo, hi, leftOpen, rightOpen]`: only solutions in it count. */
-      readonly interval?: readonly [string, string, boolean, boolean];
+      /** Only solutions in it count. */
+      readonly interval?: Interval<string>;
       /** The integer parameters of a general solution, such as `k`. */
       readonly integers?: readonly string[];
     }
@@ -133,16 +147,10 @@ export type Answer = {
 export type SolutionOptions = {
   /**
    * Only count solutions in this interval, such as `0 \le x < 2\pi` for
-   * `{ lo: 0, hi: 2\pi, rightOpen: true }`.  Both ends are closed unless
-   * `leftOpen` or `rightOpen` says otherwise.  It applies to both sides, so
+   * `{ lo: 0, hi: 2\pi, rightOpen: true }`.  It applies to both sides, so
    * an answer `x = 2\pi` on `0 \le x < 2\pi` has no solutions.
    */
-  readonly interval?: {
-    readonly lo: Node;
-    readonly hi: Node;
-    readonly leftOpen?: boolean;
-    readonly rightOpen?: boolean;
-  };
+  readonly interval?: Interval<Node>;
   /**
    * The integer parameters of a general solution, such as `k` in `x =
    * \frac{\pi}{6} + 2k\pi`.  A relation with one of them stands for its
@@ -172,12 +180,11 @@ export const sameSolutions = (
   b: relations(b),
   var: variable,
   ...(interval && {
-    interval: [
-      toSympy(interval.lo),
-      toSympy(interval.hi),
-      interval.leftOpen ?? false,
-      interval.rightOpen ?? false,
-    ],
+    interval: {
+      ...interval,
+      lo: toSympy(interval.lo),
+      hi: toSympy(interval.hi),
+    },
   }),
   ...(integers && { integers }),
 });

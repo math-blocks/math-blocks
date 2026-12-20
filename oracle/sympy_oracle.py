@@ -8,14 +8,16 @@ Angles are in radians; `deg(x)` is the angle of `x` degrees, `x*pi/180`.
 Queries:
 
 - {"op": "same_solutions", "a": [rel, ...], "b": [rel, ...], "var": "x",
-   "interval": [lo, hi, left_open, right_open], "integers": ["k", ...]}
+   "interval": {"lo": expr, "hi": expr, "leftOpen": bool, "rightOpen": bool},
+   "integers": ["k", ...]}
   Whether the two problems have the same real solutions for `var`. Each side
   is a list of relations; a list with more than one relation means "any of
   these" (e.g. a quadratic's answer `x = -2, x = -3`).
   `interval` and `integers` are optional. With `interval`, only solutions in
-  it count, e.g. ["0", "2*pi", false, true] for 0 <= x < 2*pi. `integers`
-  names the integer parameters of a general solution, such as `k` in
-  `x = pi/6 + 2*pi*k`: a relation with one is solved for `var` and its
+  it count, e.g. {"lo": "0", "hi": "2*pi", "rightOpen": true} for
+  0 <= x < 2*pi. Both ends are closed unless leftOpen or rightOpen is true.
+  `integers` names the integer parameters of a general solution, such as `k`
+  in `x = pi/6 + 2*pi*k`: a relation with one is solved for `var` and its
   solutions taken for every integer value of it.
   Answers {"result": true | false | null, "a": str, "b": str}; null means
   SymPy couldn't decide.
@@ -232,8 +234,12 @@ def same_floats(a, b):
 
 
 def interval(bounds):
-    lo, hi, left_open, right_open = bounds
-    return sympy.Interval(parse(lo), parse(hi), left_open, right_open)
+    return sympy.Interval(
+        parse(bounds["lo"]),
+        parse(bounds["hi"]),
+        bounds.get("leftOpen", False),
+        bounds.get("rightOpen", False),
+    )
 
 
 def same_solutions(query):
