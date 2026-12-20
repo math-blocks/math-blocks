@@ -3,6 +3,7 @@ import * as Semantic from '@math-blocks/semantic';
 import { toDecimal, usesDecimals } from '../eval-number';
 import { isNegative } from '../util';
 
+import { nonZero } from '../../restrictions';
 import { StepKind, type DraftStep } from '../../types';
 
 const { NodeType } = Semantic;
@@ -116,10 +117,19 @@ export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
     return;
   }
 
+  // Cancelling a factor drops the points where it's zero or undefined from
+  // the domain,
+  // unless the factor is still in the denominator.
+  const left = nonZero(denVars);
+  const restrictions = nonZero(commonFactors).filter(
+    (r) => !left.some((l) => Semantic.util.deepEquals(l, r)),
+  );
+
   return {
     kind: StepKind.ReduceFraction,
     before: node,
     after,
     substeps: [],
+    ...(restrictions.length > 0 ? { restrictions } : {}),
   };
 }

@@ -23,6 +23,7 @@ differently.
 | simplify-div-by-frac | reduce-fraction | 2 | phase: expand | `\frac{-2}{\frac{1}{y}}` at `\frac{-2}{\frac{1}{y}}`: `-2y` vs. `-2y` |
 | simplify-mul | eval-mul | 4 | phase: tidy first | `\frac{1}{12*1*y}` at `12*1*y`: `\frac{1}{12*y}` vs. `\frac{1}{12y}` |
 | simplify-mul | mul-fraction | 8 | phase: tidy first | `5*-2\geq\frac{x}{-2}*-2` at `\frac{x}{-2}*-2`: `-10\geq-(-\frac{x}{2}*2)` vs. `-10\geq x` |
+| mul-by-zero-is-zero | mul-fraction | 4 | guard on mul-fraction: no-zero-factor | `0*\frac{1}{x}` at `0*\frac{1}{x}`: `0` vs. `\frac{0}{x}` |
 | distribute-div | reduce-fraction | 1 | phase: expand | `(\frac{\frac{\frac{6}{8}+2}{x}}{\frac{x*5}{12}})^{2}` at `\frac{\frac{6}{8}+2}{x}`: `\frac{\frac{81}{5x^{2}}}{5x^{2}}+\frac{\frac{432}{5x^{2}}}{5x^{2}}+\frac{\frac{576}{5x^{2}}}{5x^{2}}` vs. `(\frac{33}{5x^{2}})^{2}` |
 | collect-like-terms | eval-add | 23 | guard on eval-add: only-number-terms | `6+4+x` at `6+4+x`: `10+x` vs. `x+10` |
 | collect-like-terms | sub-neg-to-add | 1 | phase: tidy first | `-(0-y--10)` at `0-y--10`: `-10+y` vs. `y-10` |
@@ -31,7 +32,7 @@ differently.
 | eval-mul | multiply-powers | 4 | guard on multiply-powers: fewer-than-two-number-factors, no-repeated-factor | `(3)(3)` at `(3)(3)`: `9` vs. `3^{2}` |
 | eval-add | add-neg-to-sub | 2 | guard on eval-add: only-number-terms | `x+0-7+y*11+-y` at `x+0-7+y*11+-y`: `x+10y-7` vs. `x-7+10y` |
 | eval-add | sub-neg-to-add | 2 | guard on eval-add: only-number-terms | `(10--10--y)^{2}` at `10--10--y`: `y^{2}+40y+400` vs. `400+40y+y^{2}` |
-| reduce-fraction | divide-powers | 25 | guard on divide-powers: reduce-fraction-does-not-apply | `\frac{1}{1}` at `\frac{1}{1}`: `1` vs. `1^{0}` |
+| reduce-fraction | divide-powers | 30 | guard on divide-powers: reduce-fraction-does-not-apply | `\frac{1}{1}` at `\frac{1}{1}`: `1` vs. `1^{0}` |
 | eval-div | divide-powers | 6 | guard on eval-div: reduce-fraction-does-not-apply; divide-powers: reduce-fraction-does-not-apply | `\frac{3}{3}` at `\frac{3}{3}`: `1` vs. `3^{0}` |
 | mul-to-pow | multiply-powers | 2 | guard on multiply-powers: fewer-than-two-number-factors, no-repeated-factor<br>guard on multiply-powers: no-repeated-factor | `(x*9*9)^{0}` at `x*9*9`: `(x9^{2})^{0}` vs. `(x*9^{2})^{0}` |
 

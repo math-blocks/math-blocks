@@ -17,4 +17,18 @@ describe('simplify division by fraction', () => {
     const result = applyRule(simplifyDivByFrac, parse(input))!;
     expect(print(result.after)).toEqual(output);
   });
+
+  // `\\frac{b}{c}` is undefined where `c = 0`, but `\\frac{c}{b}` isn't.
+  test.each`
+    input                                     | restrictions
+    ${'\\frac{2}{\\frac{1}{y}}'}              | ${['y\\neq0']}
+    ${'\\frac{\\frac{1}{x}}{-\\frac{1}{3y}}'} | ${['y\\neq0']}
+    ${'\\frac{x}{\\frac{y}{2}}'}              | ${[]}
+  `(
+    'simplifyDivByFrac($input) assumes $restrictions',
+    ({ input, restrictions }) => {
+      const result = applyRule(simplifyDivByFrac, parse(input))!;
+      expect((result.restrictions ?? []).map(print)).toEqual(restrictions);
+    },
+  );
 });

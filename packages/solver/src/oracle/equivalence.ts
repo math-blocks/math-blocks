@@ -4,7 +4,7 @@
  * use them to check a student's.  Neither check uses the solver itself, so a
  * bug in a solver strategy can't hide a bug in the step it produced.
  */
-import type * as Semantic from '@math-blocks/semantic';
+import * as Semantic from '@math-blocks/semantic';
 
 import {
   evaluate,
@@ -24,6 +24,44 @@ type Node = Semantic.types.Node;
 export type Options = {
   /** Seeds the random sample points, so that results are reproducible. */
   readonly seed?: number;
+};
+
+export type EquivalenceOptions = Options & {
+  /**
+   * Restrictions on the second expression, such as `x \neq 0`: it only
+   * counts as defined where they all hold.  A step that cancels a factor
+   * gives these (see `Step.restrictions`), so that `\frac{x}{x}` and `1`
+   * with `x \neq 0` are 'equivalent'.
+   */
+  readonly restrictions?: readonly Semantic.types.Neq[];
+};
+
+/**
+ * `node`, made undefined wherever one of `restrictions` fails: `l \neq r`
+ * adds `\frac{0}{l - r}`, which is 0 where `l \neq r` and undefined where
+ * `l = r`.  Every check below handles division, so none needs to know about
+ * restrictions.
+ */
+const restrict = (
+  node: Node,
+  restrictions: readonly Semantic.types.Neq[],
+): Node => {
+  const { builders } = Semantic;
+  const zero = builders.number('0');
+  // `a \neq b \neq c` says that `a \neq b` and `b \neq c`.
+  const guards = restrictions.flatMap(({ args }) =>
+    args
+      .slice(1)
+      .map((right, i) =>
+        builders.div(
+          zero,
+          Semantic.util.deepEquals(right, zero)
+            ? args[i]
+            : builders.add([args[i], builders.neg(right, true)]),
+        ),
+      ),
+  );
+  return guards.length > 0 ? builders.add([node, ...guards]) : node;
 };
 
 /**
@@ -95,8 +133,9 @@ const MAX_TRIES = 50;
  *   or raises zero to a negative power.  If they differ, it returns
  *   'different-domain'.  So `\frac{x}{x}` and `1` are 'different-domain',
  *   because only one is defined at `x = 0`, while `\frac{x}{x}` and
- *   `\frac{2x}{2x}` are 'equivalent'.  Cancelling a factor gives this, so a
- *   caller can decide whether to allow it.  See `sameDomain`.  Without
+ *   `\frac{2x}{2x}` are 'equivalent'.  Cancelling a factor gives this unless
+ *   the step's `restrictions` are passed in: `\frac{x}{x}` and `1` with `x
+ *   \neq 0` are 'equivalent'.  See `sameDomain`.  Without
  *   variables there's no domain to restrict, so `\frac{1}{0}` and `1` are
  *   'not-equivalent' instead.
  * - It returns 'unknown' when either side has a node it can't handle yet
@@ -115,13 +154,16 @@ const MAX_TRIES = 50;
  * @param a The first expression.
  * @param b The second expression.
  * @param options `seed` picks the sample points.  It defaults to 1.
+ *   `restrictions` limit the domain of `b`, e.g. to check a step that
+ *   cancels a factor.
  * @returns 'equivalent', 'not-equivalent', 'different-domain' or 'unknown'.
  */
 export const areEquivalent = (
   a: Node,
-  b: Node,
-  { seed = 1 }: Options = {},
+  unrestricted: Node,
+  { seed = 1, restrictions = [] }: EquivalenceOptions = {},
 ): Equivalence => {
+  const b = restrict(unrestricted, restrictions);
   const exact = compareCanonicalForms(a, b);
   if (exact) {
     return exact;
@@ -442,14 +484,22 @@ const isEquation = (node: Node): node is Semantic.types.Eq =>
  * @param a The first equation.
  * @param b The second equation.
  * @param options `seed` picks the values of the other variables.  It
- *   defaults to 1.
+ *   defaults to 1.  `restrictions` limit the solutions of `b`, e.g. to
+ *   check a step that cancels a factor.
  * @returns 'same', 'different' or 'unknown'.
  */
 export const haveSameSolutions = (
   a: Node,
-  b: Node,
-  { seed = 1 }: Options = {},
+  unrestricted: Node,
+  { seed = 1, restrictions = [] }: EquivalenceOptions = {},
 ): SameSolutions => {
+  const b =
+    isEquation(unrestricted) && restrictions.length > 0
+      ? Semantic.builders.eq([
+          restrict(unrestricted.args[0], restrictions),
+          unrestricted.args[1],
+        ])
+      : unrestricted;
   if (!isEquation(a) || !isEquation(b)) {
     return 'unknown';
   }

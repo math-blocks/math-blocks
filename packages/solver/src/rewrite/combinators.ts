@@ -15,6 +15,7 @@ type BaseStepField =
   | 'after'
   | 'substeps'
   | 'links'
+  | 'restrictions'
   | 'section'
   | 'inputs';
 

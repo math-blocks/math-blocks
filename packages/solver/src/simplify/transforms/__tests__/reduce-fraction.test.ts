@@ -40,4 +40,22 @@ describe('reduce fraction', () => {
       expect(reduceFraction(parse(input))).toBeUndefined();
     },
   );
+
+  // Cancelling a factor assumes it isn't zero, unless it's still in the
+  // denominator.
+  test.each`
+    input                    | restrictions
+    ${'\\frac{xyz}{xy}'}     | ${['x\\neq0', 'y\\neq0']}
+    ${'\\frac{x}{x}'}        | ${['x\\neq0']}
+    ${'\\frac{(x+1)y}{x+1}'} | ${['x+1\\neq0']}
+    ${'\\frac{x^2}{x^2}'}    | ${['x\\neq0']}
+    ${'\\frac{6x}{2}'}       | ${[]}
+    ${'\\frac{xy}{xxz}'}     | ${[]}
+  `(
+    'reduceFraction($input) assumes $restrictions',
+    ({ input, restrictions }) => {
+      const result = reduceFraction(parse(input))!;
+      expect((result.restrictions ?? []).map(print)).toEqual(restrictions);
+    },
+  );
 });

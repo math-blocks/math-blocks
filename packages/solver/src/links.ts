@@ -7,6 +7,7 @@ import {
   getNodes,
   getShape,
 } from './node-utils';
+import { collectRestrictions } from './restrictions';
 import type { DraftStep, NodeId, NodeLink, Step } from './types';
 
 type Node = Semantic.types.Node;
@@ -393,7 +394,8 @@ export const composeLinks = (
 
 /**
  * Fills in the links of `draft` and of all its substeps.  Links a draft sets
- * itself are kept.
+ * itself are kept.  It also gives each step the restrictions of its
+ * substeps, along with its own (see `Step.restrictions`).
  */
 export const finishStep = <TDraft extends DraftStep>(
   draft: TDraft,
@@ -404,10 +406,13 @@ export const finishStep = <TDraft extends DraftStep>(
     (substeps.length > 0
       ? composeLinks(draft.before, draft.after, substeps)
       : diffLinks(draft.before, draft.after));
-  return { ...draft, substeps, links } as unknown as Extract<
-    Step,
-    { kind: TDraft['kind'] }
-  >;
+  const restrictions = collectRestrictions(draft.restrictions, substeps);
+  return {
+    ...draft,
+    substeps,
+    links,
+    ...(restrictions ? { restrictions } : {}),
+  } as unknown as Extract<Step, { kind: TDraft['kind'] }>;
 };
 
 /**

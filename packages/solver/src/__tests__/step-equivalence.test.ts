@@ -88,7 +88,9 @@ const check = (step: Step): Verdict => {
     return 'unchecked';
   }
   if (before.type === 'Equals' && after.type === 'Equals') {
-    const result = haveSameSolutions(before, after);
+    const result = haveSameSolutions(before, after, {
+      restrictions: step.restrictions,
+    });
     return result === 'same'
       ? 'ok'
       : result === 'different'
@@ -96,14 +98,14 @@ const check = (step: Step): Verdict => {
         : 'unchecked';
   }
   if (isExpression(before) && isExpression(after)) {
-    const result = areEquivalent(before, after);
-    // TODO(#1270): stop allowing this once simplify keeps restrictions.
-    // Simplifying cancels factors, e.g. `\frac{x}{x}` to `1`, without keeping
-    // the restriction `x \neq 0`.  That's how algebra is usually written, so
-    // a step that only changes the domain is allowed.
-    return result === 'equivalent' || result === 'different-domain'
+    // A step that cancels a factor, e.g. `\frac{x}{x} -> 1`, says what it
+    // assumes, here `x \neq 0`, so the domains must match with that.
+    const result = areEquivalent(before, after, {
+      restrictions: step.restrictions,
+    });
+    return result === 'equivalent'
       ? 'ok'
-      : result === 'not-equivalent'
+      : result === 'not-equivalent' || result === 'different-domain'
         ? 'wrong'
         : 'unchecked';
   }
