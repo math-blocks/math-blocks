@@ -110,6 +110,8 @@ export const print = (ast: Node): string => {
       const args = ast.args.map(print);
       return `(${ast.type} ${args.join(' ')})`;
     }
+    case 'Quantity':
+      return `(${ast.type} ${print(ast.arg)} :unit ${ast.unit})`;
     case 'Root': {
       const radicand = print(ast.radicand);
       const index = print(ast.index);

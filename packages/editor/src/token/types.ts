@@ -47,6 +47,8 @@ export enum TokenKind {
   SummationOperator = 'SummationOperator',
   ProductOperator = 'ProductOperator',
   Lim = 'Lim',
+  // The degree sign, `°`, which is a postfix operator, e.g. `30°`.
+  Degree = 'Degree',
   EOL = 'EOL',
 }
 
@@ -99,6 +101,7 @@ type RightArrow = SimpleToken<TokenKind.RightArrow>;
 type SummationOperator = SimpleToken<TokenKind.SummationOperator>;
 type ProductOperator = SimpleToken<TokenKind.ProductOperator>;
 type Lim = SimpleToken<TokenKind.Lim>;
+type Degree = SimpleToken<TokenKind.Degree>;
 type EOL = SimpleToken<TokenKind.EOL>;
 
 export type Token =
@@ -135,6 +138,7 @@ export type Token =
   | SummationOperator
   | ProductOperator
   | Lim
+  | Degree
   | EOL;
 
 type Common = { readonly loc: SourceLocation };

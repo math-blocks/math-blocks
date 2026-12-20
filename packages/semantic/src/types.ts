@@ -16,6 +16,9 @@ export type Style = {
   readonly cancel?: boolean;
 };
 
+// The units of measure of a Quantity node, e.g. 'degree' for `30°`.
+export type Unit = 'degree';
+
 export type Common<T extends string> = {
   readonly type: T;
   readonly id: number;
@@ -83,6 +86,10 @@ export interface NodeTypes {
   readonly ArcCoth: Common<'ArcCoth'> & {readonly arg: Node}
   readonly ArcSech: Common<'ArcSech'> & {readonly arg: Node}
   readonly ArcCsch: Common<'ArcCsch'> & {readonly arg: Node}
+  readonly Quantity: Common<'Quantity'> & {
+    readonly arg: Node,
+    readonly unit: Unit,
+  },
   readonly Log: Common<'Log'> & {
     readonly base: Node,
     readonly arg: Node,
@@ -240,6 +247,7 @@ export type ArcTanh = NodeTypes['ArcTanh'];
 export type ArcCoth = NodeTypes['ArcCoth'];
 export type ArcSech = NodeTypes['ArcSech'];
 export type ArcCsch = NodeTypes['ArcCsch'];
+export type Quantity = NodeTypes['Quantity'];
 export type Log = NodeTypes['Log'];
 export type Ln = NodeTypes['Ln'];
 export type Exp = NodeTypes['Exp'];

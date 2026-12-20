@@ -994,6 +994,20 @@ const getInfixParselet = (
           return { op: 'mul.imp', parse: parseNaryInfix('mul.imp') };
         case TokenKind.Comma:
           return { op: 'comma', parse: parseNaryInfix('comma') };
+        case TokenKind.Degree:
+          // `°` binds as tightly as an exponent, so `2x°` is `2·(x°)` and
+          // `\sin 30°` is `sin(30°)`.
+          return {
+            op: 'supsub',
+            parse: (parser, left): Semantic.types.Node => {
+              parser.consume(); // '°'
+              if (left.type === Semantic.NodeType.Quantity) {
+                throw new Error('A value can only have one unit');
+              }
+              const loc = locFromRange(left.loc, node.loc);
+              return Semantic.builders.quantity(left, 'degree', loc);
+            },
+          };
         default:
           return null;
       }

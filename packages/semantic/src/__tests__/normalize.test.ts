@@ -232,6 +232,12 @@ describe('normalize node types', () => {
     expect(print(builders.neg(a, true))).toEqual('(neg.sub a)');
   });
 
+  test('quantity', () => {
+    expect(print(builders.quantity(builders.number('30'), 'degree'))).toEqual(
+      '(Quantity 30 :unit degree)',
+    );
+  });
+
   test('explicit and implicit multiplication', () => {
     expect(print(builders.mul([a, b]))).toEqual('(mul.exp a,b)');
     expect(print(builders.mul([a, b], true))).toEqual('(mul.imp a,b)');
