@@ -201,8 +201,16 @@ export const evaluateNumeric = (
 };
 
 /**
+ * How far apart, relative to their size, two values can be and still count
+ * as equal in `close`.  Rounding in a few dozen floating-point operations
+ * stays well below it, while two different expressions almost never agree
+ * this closely at a random point.
+ */
+export const TOLERANCE = 1e-9;
+
+/**
  * Whether two floating-point values are equal, allowing for rounding: their
- * difference is at most `1e-9` times the larger of them, or of 1.
+ * difference is at most `TOLERANCE` times the larger of them, or of 1.
  */
 export const close = (a: number, b: number): boolean =>
-  Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+  Math.abs(a - b) <= TOLERANCE * Math.max(1, Math.abs(a), Math.abs(b));

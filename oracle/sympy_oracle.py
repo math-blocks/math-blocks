@@ -342,18 +342,25 @@ def window(solutions, bounds):
     return sorted(float(sympy.re(sympy.N(x, 30))) for x in inside)
 
 
+# How far apart two floats in `same_floats` can be and still count as the
+# same number. Members are computed to 30 digits before they're rounded to
+# floats, so the same member from two sets differs only in the last few bits,
+# while two different solutions of a school trig problem are far apart.
+TOLERANCE = 1e-9
+
+
 def same_floats(a, b):
     """Whether two sorted lists of floats are the same set, up to rounding."""
 
     def dedupe(values):
         result = []
         for v in values:
-            if not result or abs(v - result[-1]) > 1e-9:
+            if not result or abs(v - result[-1]) > TOLERANCE:
                 result.append(v)
         return result
 
     a, b = dedupe(a), dedupe(b)
-    return len(a) == len(b) and all(abs(x - y) <= 1e-9 for x, y in zip(a, b))
+    return len(a) == len(b) and all(abs(x - y) <= TOLERANCE for x, y in zip(a, b))
 
 
 def interval(bounds):
