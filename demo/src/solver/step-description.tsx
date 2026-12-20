@@ -317,6 +317,16 @@ export const describeStep = (
       return 'Use the chain rule';
     case Solver.StepKind.SumRule:
       return 'Differentiate each term';
+    case Solver.StepKind.PythagoreanIdentity:
+      return 'Use a Pythagorean identity';
+    case Solver.StepKind.QuotientIdentity:
+      return 'Use a quotient identity';
+    case Solver.StepKind.ReciprocalIdentity:
+      return 'Use a reciprocal identity';
+    case Solver.StepKind.EvenOddIdentity:
+      return 'Use an even-odd identity';
+    case Solver.StepKind.CofunctionIdentity:
+      return 'Use a cofunction identity';
   }
 };
 

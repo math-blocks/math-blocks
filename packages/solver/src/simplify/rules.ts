@@ -27,6 +27,15 @@ import { dividePowers } from './transforms/divide-powers';
 import { powerOfPower } from './transforms/power-of-power';
 import { regroupFactors } from './transforms/regroup-factors';
 import { evalRoot, multiplyRoots, simplifyRadical } from './transforms/roots';
+import {
+  cofunctionIdentity,
+  evenOddIdentity,
+  pythagoreanIdentity,
+  quotientToTrig,
+  reciprocalToTrig,
+  rewriteToCancel,
+  TRIG_TYPES,
+} from './transforms/trig-identities';
 
 /**
  * What a `simplify` rule does to an expression, so that strategies can refer
@@ -81,7 +90,13 @@ export type SimplifyRuleId =
   | 'simplify-radical'
   | 'multiply-roots'
   | 'regroup-factors'
-  | 'cancel-double-neg';
+  | 'cancel-double-neg'
+  | 'pythagorean-identity'
+  | 'rewrite-trig-to-cancel'
+  | 'quotient-to-trig'
+  | 'reciprocal-to-trig'
+  | 'even-odd-identity'
+  | 'cofunction-identity';
 
 /** A rule that `simplify` uses, with the group it belongs to. */
 export type SimplifyRule = Rule & {
@@ -276,6 +291,39 @@ export const cancelDoubleNegRule = fromPatternRule(
   'tidy',
   cancelDoubleNeg,
 );
+export const pythagoreanIdentityRule = fromPatternRule(
+  'pythagorean-identity',
+  'evaluate',
+  pythagoreanIdentity,
+);
+export const rewriteTrigToCancelRule: SimplifyRule = {
+  ...rewriteToCancel,
+  id: 'rewrite-trig-to-cancel',
+  group: 'expand',
+  matches: [NodeType.Mul],
+};
+export const quotientToTrigRule = fromPatternRule(
+  'quotient-to-trig',
+  'tidy',
+  quotientToTrig,
+);
+export const reciprocalToTrigRule = fromPatternRule(
+  'reciprocal-to-trig',
+  'tidy',
+  reciprocalToTrig,
+);
+export const evenOddIdentityRule: SimplifyRule = {
+  ...evenOddIdentity,
+  id: 'even-odd-identity',
+  group: 'evaluate',
+  matches: TRIG_TYPES,
+};
+export const cofunctionIdentityRule: SimplifyRule = {
+  ...cofunctionIdentity,
+  id: 'cofunction-identity',
+  group: 'evaluate',
+  matches: TRIG_TYPES,
+};
 
 /**
  * The rules `simplify()` uses. Their order doesn't matter: `phases.ts` says
@@ -308,6 +356,12 @@ export const simplifyRules: readonly SimplifyRule[] = [
   multiplyRootsRule,
   regroupFactorsRule,
   cancelDoubleNegRule,
+  pythagoreanIdentityRule,
+  rewriteTrigToCancelRule,
+  quotientToTrigRule,
+  reciprocalToTrigRule,
+  evenOddIdentityRule,
+  cofunctionIdentityRule,
 ];
 
 /**

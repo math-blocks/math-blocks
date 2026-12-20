@@ -60,6 +60,12 @@ const transforms: readonly (readonly [
   ['multiply-roots', undefined, '\\sqrt{2}\\sqrt{3}'],
   ['regroup-factors', undefined, '(2x)(3x)'],
   ['cancel-double-neg', undefined, '--x'],
+  ['pythagorean-identity', undefined, '\\sin^2 x + \\cos^2 x'],
+  ['rewrite-trig-to-cancel', undefined, '\\tan x \\cos x'],
+  ['quotient-to-trig', undefined, '\\frac{\\sin x}{\\cos x}'],
+  ['reciprocal-to-trig', undefined, '\\frac{1}{\\sec x}'],
+  ['even-odd-identity', undefined, '\\sin(-x)'],
+  ['cofunction-identity', undefined, '\\sin(\\frac{\\pi}{2} - x)'],
 ];
 
 // What each rule made with `rule()` rewrites its input in `transforms` to.
@@ -87,6 +93,12 @@ const ruleAfters: { readonly [id: string]: string } = {
   'simplify-radical': '5\\sqrt{3}',
   'multiply-roots': '\\sqrt{2*3}',
   'regroup-factors': '(2)(3)(x)(x)',
+  'pythagorean-identity': '1',
+  'rewrite-trig-to-cancel': '\\frac{\\sin x}{\\cos x}\\cos x',
+  'quotient-to-trig': '\\tan x',
+  'reciprocal-to-trig': '\\cos x',
+  'even-odd-identity': '-\\sin x',
+  'cofunction-identity': '\\cos x',
 };
 
 const ruleFor = (id: string): Rule => {
@@ -159,6 +171,7 @@ describe('groups', () => {
         'distribute',
         'distribute-div',
         'regroup-factors',
+        'rewrite-trig-to-cancel',
       ],
       evaluate: [
         'mul-by-zero-is-zero',
@@ -174,6 +187,9 @@ describe('groups', () => {
         'eval-root',
         'simplify-radical',
         'multiply-roots',
+        'pythagorean-identity',
+        'even-odd-identity',
+        'cofunction-identity',
       ],
       tidy: [
         'drop-add-identity',
@@ -182,6 +198,8 @@ describe('groups', () => {
         'remove-pow-one',
         'sub-neg-to-add',
         'cancel-double-neg',
+        'quotient-to-trig',
+        'reciprocal-to-trig',
       ],
       cosmetic: ['drop-parens', 'add-neg-to-sub'],
     });

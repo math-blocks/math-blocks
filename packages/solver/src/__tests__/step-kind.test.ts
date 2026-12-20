@@ -78,6 +78,11 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.QuotientRule:
     case StepKind.ChainRule:
     case StepKind.SumRule:
+    case StepKind.PythagoreanIdentity:
+    case StepKind.QuotientIdentity:
+    case StepKind.ReciprocalIdentity:
+    case StepKind.EvenOddIdentity:
+    case StepKind.CofunctionIdentity:
       return step.kind;
     case StepKind.SolveForVariable:
     case StepKind.SolveSystem:
