@@ -148,6 +148,19 @@ def same_items(a_items, b_items):
     return None
 
 
+# How far apart two floats in `same_floats` can be and still count as the
+# same number. Members are computed to 30 digits before they're rounded to
+# floats, so the same member from two sets differs only in the last few bits,
+# while two different solutions of a school trig problem are far apart.
+TOLERANCE = 1e-9
+
+
+# How large a member's imaginary part can be, after it's evaluated to 30
+# digits, and still count as rounding error in a real number. A larger one
+# means the member isn't real, so `members` can't compare it.
+EPSILON = 1e-12
+
+
 # The most `window` searches on each side of 0. A larger common period, such
 # as that of sin(x/1000) = 0, isn't worth enumerating.
 MAX_WINDOW = 2000
@@ -286,7 +299,7 @@ def members(solutions, bounds):
         return []
     if isinstance(solutions, sympy.FiniteSet):
         values = [(x, complex(sympy.N(x, 30))) for x in solutions]
-        if any(abs(v.imag) > 1e-12 for _, v in values):
+        if any(abs(v.imag) > EPSILON for _, v in values):
             return None
         return [x for x, v in values if lo <= v.real <= hi]
     if isinstance(solutions, sympy.Union):
@@ -340,13 +353,6 @@ def window(solutions, bounds):
     if inside is None:
         return None
     return sorted(float(sympy.re(sympy.N(x, 30))) for x in inside)
-
-
-# How far apart two floats in `same_floats` can be and still count as the
-# same number. Members are computed to 30 digits before they're rounded to
-# floats, so the same member from two sets differs only in the last few bits,
-# while two different solutions of a school trig problem are far apart.
-TOLERANCE = 1e-9
 
 
 def same_floats(a, b):
