@@ -11,6 +11,7 @@ import { cancelDoubleNeg } from './transforms/cancel-double-neg';
 import { dropParens } from './transforms/drop-parens';
 import { dropAddIdentity } from './transforms/drop-add-identity';
 import { evalMul, evalAdd, evalDiv } from './transforms/eval';
+import { addDegrees } from './transforms/add-degrees';
 import { collectLikeTerms } from './transforms/collect-like-terms';
 import { distribute } from './transforms/distribute';
 import { expandPow } from './transforms/expand-pow';
@@ -76,6 +77,7 @@ export type SimplifyRuleId =
   | 'drop-parens'
   | 'eval-mul'
   | 'eval-add'
+  | 'add-degrees'
   | 'reduce-fraction'
   | 'mul-fraction'
   | 'eval-div'
@@ -220,6 +222,11 @@ export const dropParensRule = fromPatternRule(
 );
 export const evalMulRule = fromPatternRule('eval-mul', 'evaluate', evalMul);
 export const evalAddRule = fromPatternRule('eval-add', 'evaluate', evalAdd);
+export const addDegreesRule = fromPatternRule(
+  'add-degrees',
+  'evaluate',
+  addDegrees,
+);
 export const reduceFractionRule = fromTransform(
   'reduce-fraction',
   'simplify',
@@ -342,6 +349,7 @@ export const simplifyRules: readonly SimplifyRule[] = [
   dropParensRule,
   evalMulRule,
   evalAddRule,
+  addDegreesRule,
   reduceFractionRule,
   mulFractionRule,
   evalDivRule,

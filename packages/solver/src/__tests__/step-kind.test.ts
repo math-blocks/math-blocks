@@ -95,7 +95,17 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.ReciprocalIdentity:
     case StepKind.EvenOddIdentity:
     case StepKind.CofunctionIdentity:
+    case StepKind.ConvertDegreesToRadians:
+    case StepKind.ConvertRadiansToDegrees:
+    case StepKind.MultiplyByConversionFactor:
+    case StepKind.FindCoterminalAngle:
+    case StepKind.FindReferenceAngle:
       return step.kind;
+    case StepKind.AddFullTurns:
+    case StepKind.SubtractFullTurns:
+      return `${step.kind} (${step.turns})`;
+    case StepKind.WriteReferenceAngle:
+      return `${step.kind} (${step.quadrant})`;
     case StepKind.SolveForVariable:
     case StepKind.SolveSystem:
       return `${step.kind} (${step.numberOfSolutions})`;
@@ -178,6 +188,30 @@ describe('StepKind', () => {
           parse('x + 2y = -1'),
         ]),
       },
+    ],
+    [
+      'FindReferenceAngle',
+      { type: 'FindReferenceAngle', angle: parse('480^\\circ') },
+    ],
+    [
+      'ConvertAngle',
+      {
+        type: 'ConvertAngle',
+        angle: parse('\\frac{7\\pi}{4}'),
+        to: 'degree',
+      },
+    ],
+    [
+      'FindArcLength',
+      {
+        type: 'FindArcLength',
+        radius: parse('6'),
+        angle: parse('60^\\circ'),
+      },
+    ],
+    [
+      'FindCoterminalAngle',
+      { type: 'FindCoterminalAngle', angle: parse('-60^\\circ') },
     ],
   ])('every step from %s has a known kind', (_, problem) => {
     const solution = solved(solveProblem(problem));

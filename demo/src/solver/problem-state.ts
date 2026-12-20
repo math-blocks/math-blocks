@@ -160,6 +160,8 @@ const describe = (
     case 'equation':
     case 'inequality':
       return [text(`An ${kind}`), ...inVariables];
+    case 'angle':
+      return [text('An angle')];
     case 'other':
       return [text('Something the solver doesn’t know')];
   }
@@ -183,6 +185,18 @@ const actionLabel = (problem: Solver.Problem): LabelPart[] => {
     case 'SolveLinearRelation':
     case 'SolveQuadraticEquation':
       return [text('Solve for '), variable(problem.variable.name)];
+    case 'ConvertAngle':
+      return [
+        text(
+          problem.to === 'radian' ? 'Convert to radians' : 'Convert to degrees',
+        ),
+      ];
+    case 'FindCoterminalAngle':
+      return [text('Find the coterminal angle')];
+    case 'FindReferenceAngle':
+      return [text('Find the reference angle')];
+    case 'FindArcLength':
+      return [text('Find the arc length')];
   }
 };
 

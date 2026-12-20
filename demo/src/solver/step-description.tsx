@@ -351,6 +351,28 @@ export const describeStep = (
       return 'Use an even-odd identity';
     case Solver.StepKind.CofunctionIdentity:
       return 'Use a cofunction identity';
+
+    // angles
+    case Solver.StepKind.ConvertDegreesToRadians:
+      return 'Convert degrees to radians';
+    case Solver.StepKind.ConvertRadiansToDegrees:
+      return 'Convert radians to degrees';
+    case Solver.StepKind.MultiplyByConversionFactor:
+      return 'Multiply by the conversion factor';
+    case Solver.StepKind.FindCoterminalAngle:
+      return 'Find the coterminal angle';
+    case Solver.StepKind.AddFullTurns:
+      return step.turns === 1
+        ? 'Add a full turn'
+        : `Add ${step.turns} full turns`;
+    case Solver.StepKind.SubtractFullTurns:
+      return step.turns === 1
+        ? 'Subtract a full turn'
+        : `Subtract ${step.turns} full turns`;
+    case Solver.StepKind.FindReferenceAngle:
+      return 'Find the reference angle';
+    case Solver.StepKind.WriteReferenceAngle:
+      return `Use the reference angle for quadrant ${['I', 'II', 'III', 'IV'][step.quadrant - 1]}`;
   }
 };
 

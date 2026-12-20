@@ -6,6 +6,9 @@ import { getApplicableProblems } from '../applicable-problems';
 import type { Problem } from '../types';
 
 const describeProblem = (problem: Problem): string => {
+  if (problem.type === 'ConvertAngle') {
+    return `${problem.type} ${problem.to}`;
+  }
   return 'variable' in problem
     ? `${problem.type} ${problem.variable.name}`
     : problem.type;
@@ -73,6 +76,35 @@ describe('getApplicableProblems', () => {
         variable: expect.objectContaining({ type: 'Identifier', name: 'x' }),
       },
     ]);
+  });
+
+  describe('angles', () => {
+    it.each`
+      input                      | kind            | problems
+      ${'480^\\circ'}            | ${'angle'}      | ${['ConvertAngle radian', 'FindCoterminalAngle', 'FindReferenceAngle']}
+      ${'30^\\circ'}             | ${'angle'}      | ${['ConvertAngle radian']}
+      ${'90^\\circ'}             | ${'angle'}      | ${['ConvertAngle radian']}
+      ${'\\frac{7\\pi}{4}'}      | ${'angle'}      | ${['ConvertAngle degree', 'FindReferenceAngle']}
+      ${'\\frac{\\pi}{6}+2\\pi'} | ${'angle'}      | ${['SimplifyExpression', 'ConvertAngle degree', 'FindCoterminalAngle', 'FindReferenceAngle']}
+      ${'150^\\circ+30^\\circ'}  | ${'expression'} | ${['SimplifyExpression']}
+    `('$input', ({ input, kind, problems }) => {
+      const result = summarize(input);
+      expect({ kind: result.kind, problems: result.problems }).toEqual({
+        kind,
+        problems,
+      });
+    });
+
+    it('reads a multiple of π as a number when asked to', () => {
+      const { kind, problems } = getApplicableProblems(
+        parse('\\frac{\\pi}{6}+2\\pi'),
+        { multiplesOfPi: 'number' },
+      );
+      expect({ kind, problems: problems.map(describeProblem) }).toEqual({
+        kind: 'expression',
+        problems: ['SimplifyExpression'],
+      });
+    });
   });
 
   it("offers nothing for a node that isn't numeric", () => {

@@ -14,9 +14,12 @@ import type { Problem } from './types';
  * What kind of thing a node is, as far as the solver is concerned, e.g. a
  * linear equation or a system of linear equations. A relation that the solver
  * can't classify more closely is an `equation` or an `inequality`. A
- * `function` is the definition of one, such as `f(x) = x^2`.
+ * `function` is the definition of one, such as `f(x) = x^2`. An `angle` is
+ * one in degrees, such as `150°`, or in radians, such as `\frac{7\pi}{4}`
+ * (see `ApplicableProblemsOptions`).
  */
 export type NodeKind =
+  | 'angle'
   | 'expression'
   | 'function'
   | 'linear equation'
@@ -42,13 +45,48 @@ export type ApplicableProblems = {
 };
 
 /**
+ * Options for `getApplicableProblems`.
+ */
+export type ApplicableProblemsOptions = {
+  /**
+   * What a multiple of π, such as `\frac{7\pi}{4}` or `2\pi r`, is:
+   *
+   * - `'radian'` (the default): an angle in radians, which can be converted
+   *   to degrees, as well as simplified.
+   * - `'number'`: a plain number, such as the area `9\pi` of a circle, which
+   *   is only simplified.
+   *
+   * See `getAngleUnit` in `@math-blocks/semantic`.
+   */
+  readonly multiplesOfPi?: 'radian' | 'number';
+};
+
+/**
+ * The problems about an angle in `unit`: converting it to the other unit,
+ * and finding its coterminal and reference angles.
+ */
+const angleProblems = (angle: types.Node, unit: util.AngleUnit): Problem[] => [
+  {
+    type: 'ConvertAngle',
+    angle,
+    to: unit === 'degree' ? 'radian' : 'degree',
+  },
+  { type: 'FindCoterminalAngle', angle },
+  { type: 'FindReferenceAngle', angle },
+];
+
+/**
  * Every problem that could fit `node`, before checking that `solveProblem`
  * can solve it.
  */
 const getCandidates = (
   node: types.Node,
   variables: readonly string[],
+  options: ApplicableProblemsOptions,
 ): Problem[] => {
+  const unit = util.getAngleUnit(node, options);
+  const angle = unit ? angleProblems(node, unit) : [];
+
   if (node.type === 'Sequence') {
     return [{ type: 'SolveSystemOfEquations', equations: node }];
   }
@@ -97,17 +135,22 @@ const getCandidates = (
       candidates.push({ type: 'FactorPolynomial', expression: node });
     }
     candidates.push({ type: 'SimplifyExpression', expression: node });
-    return candidates;
+    return [...candidates, ...angle];
   }
 
-  return [];
+  return angle;
 };
 
 const getKind = (
   node: types.Node,
   variables: readonly string[],
   problems: readonly Problem[],
+  options: ApplicableProblemsOptions,
 ): NodeKind => {
+  if (util.getAngleUnit(node, options)) {
+    return 'angle';
+  }
+
   if (getFunctionDefinition(node)) {
     return 'function';
   }
@@ -154,11 +197,20 @@ const PROBE_TIME_LIMIT = 200;
  * simplified, and `2x + 3y - 7 = x - y + 1` is a linear equation that can be
  * solved for x or for y. A problem is only offered when its answer differs from
  * `node`, so `x + 1` can't be simplified and `x = 3` can't be solved for x.
+ * An angle such as `480°` can be converted, and has coterminal and reference
+ * angles.
+ *
+ * @param node The expression, relation or system.
+ * @param options How to read a multiple of π. See
+ *   `ApplicableProblemsOptions`.
  */
-export function getApplicableProblems(node: types.Node): ApplicableProblems {
+export function getApplicableProblems(
+  node: types.Node,
+  options: ApplicableProblemsOptions = {},
+): ApplicableProblems {
   const variables = getVariableNames(node);
 
-  const problems = getCandidates(node, variables).filter((problem) => {
+  const problems = getCandidates(node, variables, options).filter((problem) => {
     const solution = solveProblem(problem, {
       limits: { time: PROBE_TIME_LIMIT },
     });
@@ -175,5 +227,9 @@ export function getApplicableProblems(node: types.Node): ApplicableProblems {
     return !util.deepEquals(solution.answer, node);
   });
 
-  return { kind: getKind(node, variables, problems), variables, problems };
+  return {
+    kind: getKind(node, variables, problems, options),
+    variables,
+    problems,
+  };
 }

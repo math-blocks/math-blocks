@@ -553,3 +553,102 @@ export const trigProblem = (seed: number): TrigProblem => {
   }
   return { label, identity, node: parse(text) };
 };
+
+/** What an angle problem from `angleProblem` asks for. */
+export type AngleProblemType =
+  | 'degrees to radians'
+  | 'radians to degrees'
+  | 'coterminal angle'
+  | 'reference angle'
+  | 'arc length'
+  | 'sum of multiples of pi';
+
+export type AngleProblem = {
+  /** How to re-create it, e.g. `angleProblem(12)`. */
+  readonly label: string;
+  readonly type: AngleProblemType;
+  /** The angle, or for a sum of multiples of π, the sum to simplify. */
+  readonly node: Node;
+  /** For an arc length, the circle's radius. */
+  readonly radius?: Node;
+};
+
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
+/** `\frac{n\pi}{d}` in lowest terms, written the way a student would. */
+const piText = (n: number, d: number): string => {
+  const g = gcd(Math.abs(n), d);
+  const [num, den] = [n / g, d / g];
+  const sign = num < 0 ? '-' : '';
+  const k = Math.abs(num);
+  const top = k === 1 ? '\\pi' : `${k}\\pi`;
+  return den === 1 ? `${sign}${top}` : `${sign}\\frac{${top}}{${den}}`;
+};
+
+/** `n°`, e.g. `-60^\circ`. */
+const degreeText = (n: number): string =>
+  n < 0 ? `-${-n}^\\circ` : `${n}^\\circ`;
+
+const DENOMINATORS = [1, 2, 3, 4, 6, 12] as const;
+
+/** A random angle: degrees from -1080 to 1080, or a multiple of π. */
+const randomAngle = (rng: Rng, unit: 'degree' | 'radian'): string => {
+  if (unit === 'degree') {
+    return degreeText(nonZero(rng, -72, 72) * pick(rng, [5, 15, 15, 30]));
+  }
+  const d = pick(rng, DENOMINATORS);
+  return piText(nonZero(rng, -6 * d, 6 * d), d);
+};
+
+/**
+ * The random problem for `seed` about angles in degrees and radians, such as
+ * converting `150°` to radians or finding the reference angle of
+ * `\frac{7\pi}{6}`.
+ *
+ * @param seed Seeds the random number generator, so the same seed always
+ *   gives the same problem.
+ * @returns The problem, with a label that names the seed.
+ */
+export const angleProblem = (seed: number): AngleProblem => {
+  const rng = mulberry32(seed);
+  const label = `angleProblem(${seed})`;
+  const type = pick<AngleProblemType>(rng, [
+    'degrees to radians',
+    'radians to degrees',
+    'coterminal angle',
+    'reference angle',
+    'arc length',
+    'sum of multiples of pi',
+  ]);
+  const unit = pick(rng, ['degree', 'radian'] as const);
+  switch (type) {
+    case 'degrees to radians':
+      return { label, type, node: parse(randomAngle(rng, 'degree')) };
+    case 'radians to degrees':
+      return { label, type, node: parse(randomAngle(rng, 'radian')) };
+    case 'coterminal angle':
+    case 'reference angle':
+      return { label, type, node: parse(randomAngle(rng, unit)) };
+    case 'arc length': {
+      // A central angle from more than 0 up to a full turn.
+      const d = pick(rng, DENOMINATORS);
+      const angle =
+        unit === 'degree'
+          ? degreeText(int(rng, 1, 24) * 15)
+          : piText(int(rng, 1, 2 * d), d);
+      return {
+        label,
+        type,
+        node: parse(angle),
+        radius: num(int(rng, 1, 12)),
+      };
+    }
+    case 'sum of multiples of pi': {
+      const [d1, d2] = [pick(rng, DENOMINATORS), pick(rng, DENOMINATORS)];
+      const a = piText(nonZero(rng, -3 * d1, 3 * d1), d1);
+      const n = nonZero(rng, -3 * d2, 3 * d2);
+      const b = piText(Math.abs(n), d2);
+      return { label, type, node: parse(`${a} ${n < 0 ? '-' : '+'} ${b}`) };
+    }
+  }
+};

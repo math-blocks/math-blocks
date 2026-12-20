@@ -29,6 +29,13 @@ Queries:
   Whether `text`, a number as the student wrote it (e.g. "10/4" or "2.5"),
   is the number `value` written in simplest form. Answers
   {"result": true | false | null}; null when `value` isn't rational.
+- {"op": "coterminal", "a": expr, "b": expr}
+  Whether the angles `a` and `b` differ by a whole number of full turns,
+  e.g. deg(480) and deg(120). Answers {"result": true | false | null}.
+- {"op": "reference_angle", "a": expr, "b": expr}
+  Whether `b` is the reference angle of `a`, the acute angle between `a`
+  and the x-axis, e.g. deg(60) for deg(120). Answers
+  {"result": true | false | null}.
 """
 
 import json
@@ -520,7 +527,31 @@ def simplest(query):
     return {"result": False}
 
 
+def coterminal(query):
+    """Whether the angles `a` and `b` differ by a whole number of turns."""
+    difference = parse(query["a"]) - parse(query["b"])
+    turns = sympy.nsimplify(sympy.simplify(difference / (2 * pi)))
+    if not turns.is_number:
+        return {"result": None}
+    return {"result": bool(turns.is_integer)}
+
+
+def reference_angle(query):
+    """Whether `b` is the reference angle of `a`: `a`'s distance to the
+    nearest multiple of pi, when `a` isn't on an axis."""
+    a = parse(query["a"])
+    b = parse(query["b"])
+    if not (a.is_number and b.is_number):
+        return {"result": None}
+    # How far past a multiple of pi `a` is, from 0 up to pi.
+    past = sympy.simplify(a - pi * sympy.floor(a / pi))
+    reference = sympy.Min(past, pi - past)
+    return equal(reference, b)
+
+
 OPS = {
+    "coterminal": coterminal,
+    "reference_angle": reference_angle,
     "same_solutions": same_solutions,
     "equivalent": equivalent,
     "derivative": derivative,

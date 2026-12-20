@@ -88,6 +88,7 @@ test('every rule has a purpose', () => {
     Object.fromEntries(simplifyRules.map((rule) => [rule.id, rule.purpose])),
   ).toMatchInlineSnapshot(`
     {
+      "add-degrees": "simplify",
       "add-neg-to-sub": "simplify",
       "cancel-double-neg": "simplify",
       "cofunction-identity": "simplify",

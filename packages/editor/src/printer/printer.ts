@@ -321,6 +321,7 @@ export const print = (
         if (
           expr.arg.type === Semantic.NodeType.Number ||
           expr.arg.type === Semantic.NodeType.Identifier ||
+          expr.arg.type === Semantic.NodeType.Pi ||
           expr.arg.type === Semantic.NodeType.Ellipsis ||
           expr.arg.type === Semantic.NodeType.Div ||
           (expr.arg.type === Semantic.NodeType.Neg && !expr.arg.subtraction) ||

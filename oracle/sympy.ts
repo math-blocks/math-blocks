@@ -83,8 +83,13 @@ export const toSympy = (node: Node): string => {
       return `Abs(${toSympy(node.arg)})`;
     case 'Pi':
       return 'pi';
-    // TODO(#1588): write an angle in degrees as `deg(30)`, once the semantic
-    // AST has a node for one.  `sympy_oracle.py` reads it as `30*pi/180`.
+    case 'Quantity':
+      // `sympy_oracle.py` reads `deg(30)` as `30*pi/180`, so an angle in
+      // degrees equals the same angle in radians.
+      if (node.unit !== 'degree') {
+        throw new Error(`the unit ${String(node.unit)} is not supported`);
+      }
+      return `deg(${toSympy(node.arg)})`;
     default: {
       const fn = FUNCTIONS[node.type];
       if (fn && 'arg' in node) {
@@ -139,7 +144,13 @@ export type Query =
       readonly b: string;
       readonly var: string;
     }
-  | { readonly op: 'simplest'; readonly text: string; readonly value: string };
+  | { readonly op: 'simplest'; readonly text: string; readonly value: string }
+  | { readonly op: 'coterminal'; readonly a: string; readonly b: string }
+  | {
+      readonly op: 'reference_angle';
+      readonly a: string;
+      readonly b: string;
+    };
 
 export type Answer = {
   /** SymPy's answer, or null if it couldn't decide. */
@@ -239,12 +250,40 @@ export const simplest = (text: string, value: Node): Query => ({
 });
 
 /**
+ * Asks whether the angles `a` and `b` are coterminal: they differ by a whole
+ * number of full turns, such as `480°` and `120°`.
+ *
+ * @param a The first angle, in degrees or radians.
+ * @param b The second angle.
+ * @returns The query to pass to `ask`.
+ */
+export const coterminal = (a: Node, b: Node): Query => ({
+  op: 'coterminal',
+  a: toSympy(a),
+  b: toSympy(b),
+});
+
+/**
+ * Asks whether `b` is the reference angle of `a`: the acute angle between
+ * `a` and the x-axis, such as `60°` for `120°` or for `480°`.
+ *
+ * @param a The angle, in degrees or radians.
+ * @param b Its reference angle.
+ * @returns The query to pass to `ask`.
+ */
+export const referenceAngle = (a: Node, b: Node): Query => ({
+  op: 'reference_angle',
+  a: toSympy(a),
+  b: toSympy(b),
+});
+
+/**
  * Answers every query with one run of the Python script.  The interpreter is
  * `$ORACLE_PYTHON`, or `python3`.  It runs asynchronously so that a long run
  * doesn't block the test runner.
  *
  * @param queries The queries, built with `sameSolutions`, `equivalent`,
- *   `derivative` and `simplest`.
+ *   `derivative`, `simplest`, `coterminal` and `referenceAngle`.
  * @returns One answer for each query, in the same order.
  * @throws Error when the script fails, such as when SymPy isn't installed,
  *   or when it returns the wrong number of answers.
