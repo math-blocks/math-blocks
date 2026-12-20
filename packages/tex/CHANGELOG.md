@@ -1,5 +1,16 @@
 # @math-blocks/tex
 
+## 0.5.0
+
+### Minor Changes
+
+- 32b359b: `parse` reads `^\circ` and `^{\circ}` with no subscript as the degree sign `°`, rather than as a superscript `∘`, and reads the `\degree` command as `°`. `print` prints `°` as `^{\circ}`.
+
+### Patch Changes
+
+- Updated dependencies
+  - @math-blocks/editor@0.3.2
+
 ## 0.4.1
 
 ### Patch Changes

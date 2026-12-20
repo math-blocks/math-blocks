@@ -1,6 +1,6 @@
 {
     "name": "@math-blocks/canvas",
-    "version": "0.0.0",
+    "version": "0.0.1",
     "description": "Draws typeset math on an HTML canvas with the Canvas 2D API",
     "repository": {
         "type": "git",

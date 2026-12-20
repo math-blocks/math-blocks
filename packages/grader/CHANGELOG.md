@@ -1,5 +1,13 @@
 # @math-blocks/grader
 
+## 0.5.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @math-blocks/semantic@0.4.2
+  - @math-blocks/solver@0.4.1
+
 ## 0.5.1
 
 ### Patch Changes
