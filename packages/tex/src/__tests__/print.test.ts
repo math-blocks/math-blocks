@@ -50,6 +50,9 @@ describe('print', () => {
       expect(output).toEqual('30^{\\circ}');
     });
 
+    // `x^{2}^{\\circ}` would be a double superscript, which LaTeX, KaTeX
+    // and MathJax all reject, so the `{}` is what makes the TeX usable
+    // outside this package.
     test('° after a superscript has an empty base', () => {
       const output = print(
         builders.row([
