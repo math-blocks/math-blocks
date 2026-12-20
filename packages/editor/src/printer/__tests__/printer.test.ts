@@ -1013,4 +1013,59 @@ describe('print functions and constants', () => {
       '(x)',
     ]);
   });
+
+  describe('named functions', () => {
+    const y = b.identifier('y');
+    const two = b.number('2');
+    const twoX = b.mul([two, x], true);
+    // The printed row as text, with an operator's name after a backslash.
+    const text = (node: types.CharNode): string => {
+      switch (node.type) {
+        case 'char':
+          return node.value;
+        case 'operatorName':
+          return `\\${node.value} `;
+        case 'row':
+          return node.children.map(text).join('');
+        case 'delimited':
+          return `(${node.children[0].children.map(text).join('')})`;
+        case 'subsup':
+          return `^{${node.children[1]?.children.map(text).join('')}}`;
+        default:
+          return node.type;
+      }
+    };
+    const withoutIds = (node: Semantic.types.Node): unknown =>
+      JSON.parse(
+        JSON.stringify(node, (key, value: unknown) =>
+          key === 'id' || key === 'loc' ? undefined : value,
+        ),
+      );
+
+    test.each([
+      [b.sin(x), '\\sin x'],
+      [b.arcsec(x), '\\arcsec x'],
+      [b.sech(x), '\\sech x'],
+      [b.ln(x), '\\ln x'],
+      [b.cos(b.pi()), '\\cos π'],
+      [b.sin(twoX), '\\sin (2x)'],
+      [b.sin(b.pow(x, two)), '\\sin (x^{2})'],
+      [b.sin(b.cos(x)), '\\sin (\\cos x)'],
+      [b.pow(b.sin(x), two), '\\sin ^{2}x'],
+      [b.pow(b.tan(twoX), b.number('3')), '\\tan ^{3}(2x)'],
+      [b.pow(b.sin(x), b.neg(b.number('1'))), '(\\sin x)^{−1}'],
+      [b.mul([b.sin(x), b.cos(x)], true), '\\sin x\\cos x'],
+      [b.mul([b.sin(x), y], true), '(\\sin x)y'],
+      [b.mul([b.pow(b.sin(x), two), y], true), '(\\sin ^{2}x)y'],
+      [b.mul([b.pow(x, two), b.sin(x)], true), 'x^{2}\\sin x'],
+      [b.neg(b.sin(x)), '−\\sin x'],
+      [b.neg(b.pow(b.csc(x), two)), '−\\csc ^{2}x'],
+      [b.add([b.sin(x), b.number('1')]), '\\sin x+1'],
+      [b.div(b.sin(x), x), 'frac'],
+    ])('%#: prints %s as %s and parses back', (node, expected) => {
+      const row = print(node);
+      expect(text(row)).toBe(expected);
+      expect(withoutIds(parse(row))).toEqual(withoutIds(node));
+    });
+  });
 });
