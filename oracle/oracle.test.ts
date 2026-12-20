@@ -518,6 +518,152 @@ describe('trig', () => {
     );
   });
 
+  /**
+   * Expressions with several standard identities, each written every way a
+   * textbook or a student might.  Every form in a family equals every other,
+   * so SymPy must say so for each pair.  Each form also names where it's
+   * undefined: `areEquivalent` must say 'equivalent' for a pair with the
+   * same domain, and 'different-domain' for a pair without, e.g. `\cos 2x`
+   * is defined at `x = \frac{\pi}{2}` but `\frac{1 - \tan^2 x}{1 + \tan^2 x}`
+   * isn't.
+   */
+  const FAMILIES: Readonly<Record<string, readonly [string, string][]>> = {
+    'cos 2x': [
+      ['\\cos 2x', 'everywhere'],
+      ['\\cos^2 x - \\sin^2 x', 'everywhere'],
+      ['2\\cos^2 x - 1', 'everywhere'],
+      ['1 - 2\\sin^2 x', 'everywhere'],
+      ['\\cos^4 x - \\sin^4 x', 'everywhere'],
+      ['(\\cos x + \\sin x)(\\cos x - \\sin x)', 'everywhere'],
+      ['\\frac{1 - \\tan^2 x}{1 + \\tan^2 x}', 'cos x = 0'],
+    ],
+    'sin 2x': [
+      ['\\sin 2x', 'everywhere'],
+      ['2\\sin x \\cos x', 'everywhere'],
+      ['(\\sin x + \\cos x)^2 - 1', 'everywhere'],
+      ['\\frac{2\\tan x}{1 + \\tan^2 x}', 'cos x = 0'],
+    ],
+    'tan 2x': [
+      ['\\tan 2x', 'cos 2x = 0'],
+      ['\\frac{\\sin 2x}{\\cos 2x}', 'cos 2x = 0'],
+      ['\\frac{2\\sin x \\cos x}{\\cos^2 x - \\sin^2 x}', 'cos 2x = 0'],
+      ['\\frac{2\\tan x}{1 - \\tan^2 x}', 'cos 2x = 0 or cos x = 0'],
+    ],
+    'sin^2 x': [
+      ['\\sin^2 x', 'everywhere'],
+      ['1 - \\cos^2 x', 'everywhere'],
+      ['\\frac{1 - \\cos 2x}{2}', 'everywhere'],
+      ['\\sin x \\sin x', 'everywhere'],
+    ],
+    'cos^2 x': [
+      ['\\cos^2 x', 'everywhere'],
+      ['1 - \\sin^2 x', 'everywhere'],
+      ['\\frac{1 + \\cos 2x}{2}', 'everywhere'],
+    ],
+    'the Pythagorean identities': [
+      ['1', 'everywhere'],
+      ['\\sin^2 x + \\cos^2 x', 'everywhere'],
+      ['\\sec^2 x - \\tan^2 x', 'cos x = 0'],
+      ['\\csc^2 x - \\cot^2 x', 'sin x = 0'],
+    ],
+    'sec^2 x': [
+      ['\\sec^2 x', 'cos x = 0'],
+      ['1 + \\tan^2 x', 'cos x = 0'],
+      ['\\frac{1}{\\cos^2 x}', 'cos x = 0'],
+    ],
+    'sin 3x': [
+      ['\\sin 3x', 'everywhere'],
+      ['3\\sin x - 4\\sin^3 x', 'everywhere'],
+      ['3\\cos^2 x \\sin x - \\sin^3 x', 'everywhere'],
+      ['\\sin 2x \\cos x + \\cos 2x \\sin x', 'everywhere'],
+    ],
+    'cos 3x': [
+      ['\\cos 3x', 'everywhere'],
+      ['4\\cos^3 x - 3\\cos x', 'everywhere'],
+      ['\\cos^3 x - 3\\sin^2 x \\cos x', 'everywhere'],
+      ['\\cos 2x \\cos x - \\sin 2x \\sin x', 'everywhere'],
+    ],
+    'sin x': [
+      ['\\sin x', 'everywhere'],
+      ['\\cos(\\frac{\\pi}{2} - x)', 'everywhere'],
+      ['\\sin(\\pi - x)', 'everywhere'],
+      ['-\\sin(-x)', 'everywhere'],
+      ['2\\sin \\frac{x}{2} \\cos \\frac{x}{2}', 'everywhere'],
+      ['\\tan x \\cos x', 'cos x = 0'],
+    ],
+    'cos x': [
+      ['\\cos x', 'everywhere'],
+      ['\\sin(\\frac{\\pi}{2} - x)', 'everywhere'],
+      ['-\\cos(\\pi - x)', 'everywhere'],
+      ['\\cos(-x)', 'everywhere'],
+      ['\\cos^2 \\frac{x}{2} - \\sin^2 \\frac{x}{2}', 'everywhere'],
+      ['\\cot x \\sin x', 'sin x = 0'],
+    ],
+    'tan x/2': [
+      ['\\tan \\frac{x}{2}', 'cos x = -1'],
+      ['\\frac{\\sin x}{1 + \\cos x}', 'cos x = -1'],
+      ['\\frac{1 - \\cos x}{\\sin x}', 'sin x = 0'],
+    ],
+    'cos(x - y)': [
+      ['\\cos(x - y)', 'everywhere'],
+      ['\\cos x \\cos y + \\sin x \\sin y', 'everywhere'],
+      ['\\cos(y - x)', 'everywhere'],
+    ],
+    'tan(x + y)': [
+      ['\\tan(x + y)', 'cos(x + y) = 0'],
+      ['\\frac{\\sin(x + y)}{\\cos(x + y)}', 'cos(x + y) = 0'],
+      [
+        '\\frac{\\tan x + \\tan y}{1 - \\tan x \\tan y}',
+        'cos(x + y) = 0 or cos x = 0 or cos y = 0',
+      ],
+    ],
+    'sin x + sin y': [
+      ['\\sin x + \\sin y', 'everywhere'],
+      ['2\\sin \\frac{x + y}{2} \\cos \\frac{x - y}{2}', 'everywhere'],
+    ],
+    'cos x + cos y': [
+      ['\\cos x + \\cos y', 'everywhere'],
+      ['2\\cos \\frac{x + y}{2} \\cos \\frac{x - y}{2}', 'everywhere'],
+    ],
+    'sin x cos y': [
+      ['\\sin x \\cos y', 'everywhere'],
+      ['\\frac{\\sin(x + y) + \\sin(x - y)}{2}', 'everywhere'],
+    ],
+  };
+
+  const PAIRS = Object.entries(FAMILIES).flatMap(([family, forms]) =>
+    forms.flatMap(([a, domainA], i) =>
+      forms.slice(i + 1).map(([b, domainB]) => ({
+        family,
+        a,
+        b,
+        harness: domainA === domainB ? 'equivalent' : 'different-domain',
+      })),
+    ),
+  );
+
+  test(
+    'SymPy and areEquivalent accept every form of each identity',
+    { timeout: 120_000 },
+    async () => {
+      const answers = await ask(
+        PAIRS.map(({ a, b }) => equivalent(parse(a), parse(b))),
+      );
+      const results = PAIRS.map(({ family, a, b }, i) => ({
+        pair: `${family}: ${a} = ${b}`,
+        sympy: answers[i].result,
+        harness: areEquivalent(parse(a), parse(b)),
+      }));
+      expect(results).toEqual(
+        PAIRS.map(({ family, a, b, harness }) => ({
+          pair: `${family}: ${a} = ${b}`,
+          sympy: true,
+          harness,
+        })),
+      );
+    },
+  );
+
   test('SymPy reads angles in degrees', async () => {
     const answer = await askOne({
       op: 'equivalent',

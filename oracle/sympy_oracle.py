@@ -22,8 +22,9 @@ Queries:
   Answers {"result": true | false | null, "a": str, "b": str}; null means
   SymPy couldn't decide.
 - {"op": "equivalent", "a": expr, "b": expr}
-  Whether a - b simplifies to 0, with `simplify`, and with `trigsimp` after
-  `expand_trig` for trig identities. Answers {"result": true | false | null}.
+  Whether a - b simplifies to 0, with `simplify`, and for trig identities
+  with the rewrites in `TRIG_REWRITES`.
+  Answers {"result": true | false | null}.
 - {"op": "simplest", "text": str, "value": expr}
   Whether `text`, a number as the student wrote it (e.g. "10/4" or "2.5"),
   is the number `value` written in simplest form. Answers
@@ -302,12 +303,32 @@ def is_nonzero(number):
         return None
 
 
+# Ways to simplify a difference of trig expressions that `simplify` leaves
+# non-zero, tried in order until one gives 0. They're exact rewrites, so a 0
+# from any of them is a proof.
+TRIG_REWRITES = (
+    # Expands multiple angles, e.g. sin(3x) = 3sin(x) - 4sin(x)^3.
+    lambda d: sympy.trigsimp(sympy.expand_trig(d)),
+    # Writes everything with cos (and so sin) first, e.g.
+    # tan(2x) = 2tan(x)/(1 - tan(x)^2) and tan(x/2) = (1 - cos(x))/sin(x).
+    lambda d: sympy.simplify(sympy.expand_trig(d.rewrite(sympy.cos))),
+    # As exponentials, which turns any identity into algebra.
+    lambda d: sympy.simplify(d.rewrite(sympy.exp)),
+)
+
+
+def simplify_trig(diff):
+    """`diff`, or 0 if one of `TRIG_REWRITES` shows that it's 0."""
+    for rewrite in TRIG_REWRITES:
+        if rewrite(diff) == 0:
+            return S.Zero
+    return diff
+
+
 def equivalent(query):
     diff = sympy.simplify(parse(query["a"]) - parse(query["b"]))
     if diff != 0 and diff.has(TrigonometricFunction):
-        # simplify misses some identities, such as sin(3x) = 3sin(x) -
-        # 4sin(x)^3, until the multiple angles are expanded.
-        diff = sympy.trigsimp(sympy.expand_trig(diff))
+        diff = simplify_trig(diff)
     if diff == 0:
         return {"result": True}
     if diff.is_number:
