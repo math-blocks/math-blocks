@@ -314,10 +314,11 @@ const applyCircleFormula = (
     return;
   }
   const radians = conversion ? conversion.after : angle;
-  const substitute = substituteValues(formula, { r: radius, [THETA]: radians });
-  if (!substitute) {
-    return;
-  }
+  // The formula has both variables, so there's always a step.
+  const substitute = substituteValues(formula, {
+    r: radius,
+    [THETA]: radians,
+  }) as DraftStep;
   const [simplifySteps, answer] = simplified(substitute.after);
   return {
     steps: [...(conversion ? [conversion] : []), substitute, ...simplifySteps],

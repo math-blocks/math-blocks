@@ -11,8 +11,9 @@ type Node = Semantic.types.Node;
 const { builders, NodeType } = Semantic;
 
 /**
- * The number of degrees in `term`, if it's an angle such as `30°` or a
- * subtracted one such as the `- 30°` of `120° - 30°`: `30` or `-30`.
+ * The number of degrees in `term`, if it's an angle such as `30°` or
+ * `(30°)`, or a subtracted one such as the `- 30°` of `120° - 30°`: `30` or
+ * `-30`.
  */
 const degreesOf = (term: Node): Node | undefined => {
   if (
@@ -25,6 +26,9 @@ const degreesOf = (term: Node): Node | undefined => {
   if (term.type === NodeType.Neg) {
     const degrees = degreesOf(term.arg);
     return degrees && builders.neg(degrees);
+  }
+  if (term.type === NodeType.Parens) {
+    return degreesOf(term.arg);
   }
   return undefined;
 };

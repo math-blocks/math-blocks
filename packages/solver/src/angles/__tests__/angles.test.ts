@@ -1,3 +1,5 @@
+import { builders } from '@math-blocks/semantic';
+
 import { checkLinks, parse, print, printLinks, solved } from '../../test-util';
 import { solveProblem } from '../../solve-problem';
 import { StepKind } from '../../types';
@@ -89,6 +91,7 @@ describe('ConvertAngle', () => {
     ${'30^\\circ'}       | ${'degree'}
     ${'\\frac{\\pi}{6}'} | ${'radian'}
     ${'x+30^\\circ'}     | ${'radian'}
+    ${'\\pi+30^\\circ'}  | ${'degree'}
   `("doesn't convert $angle to $to", ({ angle, to }) => {
     expect(
       solveProblem({ type: 'ConvertAngle', angle: parse(angle), to }),
@@ -154,14 +157,22 @@ describe('FindCoterminalAngle', () => {
     expect(print(coterminal(angle).answer)).toBe(answer);
   });
 
-  it.each(['120^\\circ', '0^\\circ', '\\frac{\\pi}{6}', 'x^\\circ', '2'])(
-    'has nothing to do for %s',
-    (angle) => {
-      expect(
-        solveProblem({ type: 'FindCoterminalAngle', angle: parse(angle) }),
-      ).toBeUndefined();
-    },
-  );
+  it('measures an angle in parentheses', () => {
+    expect(print(coterminal('(480^\\circ)').answer)).toBe('120^{\\circ}');
+  });
+
+  it.each([
+    '120^\\circ',
+    '0^\\circ',
+    '\\frac{\\pi}{6}',
+    'x^\\circ',
+    '2',
+    '2k\\pi',
+  ])('has nothing to do for %s', (angle) => {
+    expect(
+      solveProblem({ type: 'FindCoterminalAngle', angle: parse(angle) }),
+    ).toBeUndefined();
+  });
 });
 
 describe('FindReferenceAngle', () => {
@@ -213,8 +224,9 @@ describe('FindReferenceAngle', () => {
     '180^\\circ',
     '0^\\circ',
     '\\frac{3\\pi}{2}',
+    'x^\\circ',
     '450^\\circ',
-  ])('has no reference angle for %s, on an axis', (angle) => {
+  ])('has no reference angle for %s, on an axis or unknown', (angle) => {
     expect(
       solveProblem({ type: 'FindReferenceAngle', angle: parse(angle) }),
     ).toBeUndefined();
@@ -255,6 +267,17 @@ describe('FindArcLength', () => {
       StepKind.SimplifyExpression,
     ]);
     expect(print(solution.steps[1].after)).toBe('s=(6)(\\frac{\\pi}{3})');
+  });
+
+  it("doesn't convert an angle it can't, such as -(-30°)", () => {
+    const angle = builders.neg(builders.neg(parse('30^\\circ')));
+
+    expect(
+      solveProblem({ type: 'FindArcLength', radius: parse('6'), angle }),
+    ).toBeUndefined();
+    expect(
+      solveProblem({ type: 'ConvertAngle', angle, to: 'radian' }),
+    ).toBeUndefined();
   });
 
   it('takes a plain number as radians', () => {
