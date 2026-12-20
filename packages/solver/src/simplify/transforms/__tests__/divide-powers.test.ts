@@ -39,6 +39,7 @@ describe('dividePowers', () => {
     ${'\\frac{x}{x^0}'}             | ${[]}
     ${'\\frac{x^{-1}y}{x^{-1}}'}    | ${['x\\neq0']}
     ${'\\frac{x^{\\sqrt{2}}}{x^2}'} | ${['x\\neq0']}
+    ${'\\frac{x^{2^2}}{x}'}         | ${['x\\neq0']}
   `('dividePowers($input) assumes $restrictions', ({ input, restrictions }) => {
     const result = applyRule(dividePowers, parse(input))!;
     expect((result.restrictions ?? []).map(print)).toEqual(restrictions);

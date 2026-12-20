@@ -2,7 +2,7 @@ import { util, types, builders, NodeType } from '@math-blocks/semantic';
 
 import { div, bind } from '../../rewrite/pattern';
 import { rule } from '../../rewrite/rule';
-import { dedupe, defined, nonZero } from '../../restrictions';
+import { dedupe, defined, nonZero, numericValue } from '../../restrictions';
 import { StepKind } from '../../types';
 
 const isPower = (node: types.Node): node is types.Pow =>
@@ -16,7 +16,7 @@ const getExp = (node: types.Node): types.Node =>
 
 // Whether `node` is a number less than zero, such as `2 - 5`.
 const isNegativeNumber = (node: types.Node): boolean =>
-  util.isRational(node) && util.evalNode(node).compare(0) < 0;
+  (numericValue(node) ?? 0) < 0;
 
 // The factors of `node`, grouped by base.
 const byBase = (node: types.Node): Map<string, types.Node[]> => {

@@ -15,8 +15,12 @@ const unwrap = (node: Node): Node =>
     ? unwrap(node.arg)
     : node;
 
-/** The value of a node made only of numbers, or `undefined`. */
-const numericValue = (node: Node): number | undefined => {
+/**
+ * The value of a node made only of numbers, or `undefined` if it has a
+ * variable or `evalNode` can't evaluate it, e.g. a power or a division by
+ * zero.
+ */
+export const numericValue = (node: Node): number | undefined => {
   if (!Semantic.util.isRational(node)) {
     return undefined;
   }
