@@ -236,6 +236,15 @@ export const pythagoreanIdentityDoesNotApply: RuleGuard = ruleDoesNotApply(
 );
 
 /**
+ * `add-degrees` adds angles in degrees as numbers, so `720° - 720°` becomes
+ * `0°`, not `collect-like-terms`'s `0`, which drops the unit.
+ */
+export const addDegreesDoesNotApply: RuleGuard = ruleDoesNotApply(
+  'add-degrees-does-not-apply',
+  'add-degrees',
+);
+
+/**
  * The guards on each rule, by rule id. A rule without an entry has no
  * guards.
  */
@@ -263,7 +272,10 @@ export const RULE_GUARDS: ReadonlyMap<SimplifyRuleId, readonly RuleGuard[]> =
       [noZeroFactor, fewerThanTwoNumberFactors, noFractionFactor],
     ],
     ['divide-powers', [reduceFractionDoesNotApply]],
-    ['collect-like-terms', [pythagoreanIdentityDoesNotApply]],
+    [
+      'collect-like-terms',
+      [pythagoreanIdentityDoesNotApply, addDegreesDoesNotApply],
+    ],
     ['add-neg-to-sub', [noSumTerm]],
     ['drop-add-identity', [noSubtractedNegative]],
   ]);
@@ -400,6 +412,7 @@ const PHASES: readonly PhaseSpec[] = [
       'collect-like-terms',
       'eval-mul',
       'eval-add',
+      'add-degrees',
       'reduce-fraction',
       'mul-fraction',
       'eval-div',

@@ -72,7 +72,7 @@ describe('simplifyPhases', () => {
     ).toEqual([
       'tidy first (tidy): drop-add-identity, simplify-mul, remove-pow-one, sub-neg-to-add, cancel-double-neg',
       'expand (expand): simplify-div-by-frac, expand-pow, distribute, distribute-div, regroup-factors, rewrite-trig-to-cancel',
-      'evaluate (evaluate): mul-by-zero-is-zero, collect-like-terms, eval-mul, eval-add, reduce-fraction, mul-fraction, eval-div, multiply-powers, divide-powers, power-of-power, eval-root, simplify-radical, multiply-roots, pythagorean-identity, even-odd-identity, cofunction-identity',
+      'evaluate (evaluate): mul-by-zero-is-zero, collect-like-terms, eval-mul, eval-add, add-degrees, reduce-fraction, mul-fraction, eval-div, multiply-powers, divide-powers, power-of-power, eval-root, simplify-radical, multiply-roots, pythagorean-identity, even-odd-identity, cofunction-identity',
       'tidy last (tidy): mul-to-pow, quotient-to-trig, reciprocal-to-trig',
       'cosmetic (cosmetic): drop-parens, add-neg-to-sub',
     ]);

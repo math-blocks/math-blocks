@@ -154,6 +154,31 @@ export enum StepKind {
   EvenOddIdentity = 'even-odd-identity',
   // `\sin(\frac{\pi}{2} - x) -> \cos x`.
   CofunctionIdentity = 'cofunction-identity',
+
+  // angles
+  // `150° -> \frac{5\pi}{6}`: multiplies by `\frac{\pi}{180}`, then
+  // simplifies.
+  ConvertDegreesToRadians = 'convert-degrees-to-radians',
+  // `\frac{7\pi}{4} -> 315°`: multiplies by `\frac{180}{\pi}`, then
+  // simplifies.
+  ConvertRadiansToDegrees = 'convert-radians-to-degrees',
+  // The first substep of a conversion: `150° -> 150 \cdot \frac{\pi}{180}`
+  // or `\frac{7\pi}{4} -> (\frac{7\pi}{4} \cdot \frac{180}{\pi})°`.
+  MultiplyByConversionFactor = 'multiply-by-conversion-factor',
+  // `480° -> 120°`: the angle from 0° up to 360°, or 0 up to 2π, that ends
+  // in the same place.  Its substeps add or subtract full turns, then
+  // simplify.
+  FindCoterminalAngle = 'find-coterminal-angle',
+  // `-60° -> -60° + 360°`.  `turns` says how many full turns it adds.
+  AddFullTurns = 'add-full-turns',
+  // `480° -> 480° - 360°`.  `turns` says how many full turns it subtracts.
+  SubtractFullTurns = 'subtract-full-turns',
+  // `480° -> 60°`: finds a coterminal angle first if it needs one, then
+  // writes the reference angle for its quadrant and simplifies.
+  FindReferenceAngle = 'find-reference-angle',
+  // `120° -> 180° - 120°`, for an angle in quadrant II.  `quadrant` says
+  // which quadrant the angle is in.
+  WriteReferenceAngle = 'write-reference-angle',
 }
 
 /**
@@ -441,7 +466,43 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.QuotientIdentity, TNode>
   | StepType<StepKind.ReciprocalIdentity, TNode>
   | StepType<StepKind.EvenOddIdentity, TNode>
-  | StepType<StepKind.CofunctionIdentity, TNode>;
+  | StepType<StepKind.CofunctionIdentity, TNode>
+  | StepType<StepKind.ConvertDegreesToRadians, TNode>
+  | StepType<StepKind.ConvertRadiansToDegrees, TNode>
+  | StepType<StepKind.MultiplyByConversionFactor, TNode>
+  | StepType<StepKind.FindCoterminalAngle, TNode>
+  | StepType<
+      StepKind.AddFullTurns,
+      TNode,
+      {
+        /** How many full turns, of 360° or 2π, it adds. */
+        readonly turns: number;
+      }
+    >
+  | StepType<
+      StepKind.SubtractFullTurns,
+      TNode,
+      {
+        /** How many full turns, of 360° or 2π, it subtracts. */
+        readonly turns: number;
+      }
+    >
+  | StepType<StepKind.FindReferenceAngle, TNode>
+  | StepType<
+      StepKind.WriteReferenceAngle,
+      TNode,
+      {
+        /** The quadrant of the step's `before`, which sets the formula. */
+        readonly quadrant: Quadrant;
+      }
+    >;
+
+/**
+ * A quadrant of the plane, counted counterclockwise from the positive
+ * x-axis: an angle from 0° to 90° is in quadrant 1, and one from 90° to 180°
+ * in quadrant 2.
+ */
+export type Quadrant = 1 | 2 | 3 | 4;
 
 /**
  * Options for a solve: `simplify`, `solveLinear`, `solveQuadratic` or
@@ -537,8 +598,54 @@ type Differentiate = {
   readonly variable: Semantic.types.Identifier;
 };
 
+type ConvertAngle = {
+  readonly type: 'ConvertAngle';
+  /**
+   * The angle to convert: one in degrees, such as `150°`, or one in radians,
+   * such as `\frac{7\pi}{4}` or `2`.
+   */
+  readonly angle: Semantic.types.Node;
+  /** The unit to convert it to. */
+  readonly to: Semantic.util.AngleUnit;
+};
+
+type FindCoterminalAngle = {
+  readonly type: 'FindCoterminalAngle';
+  /**
+   * The angle, such as `480°` or `\frac{13\pi}{6}`.  The answer is the
+   * angle that ends in the same place, from 0° up to 360° for an angle in
+   * degrees, or from 0 up to 2π for one in radians.
+   */
+  readonly angle: Semantic.types.Node;
+};
+
+type FindReferenceAngle = {
+  readonly type: 'FindReferenceAngle';
+  /**
+   * The angle, such as `120°` or `\frac{2\pi}{3}`.  The answer is the acute
+   * angle between it and the x-axis.  An angle on an axis, such as 90°, has
+   * none.
+   */
+  readonly angle: Semantic.types.Node;
+};
+
+type FindArcLength = {
+  readonly type: 'FindArcLength';
+  /** The radius of the circle, such as `6`. */
+  readonly radius: Semantic.types.Node;
+  /**
+   * The central angle, such as `\frac{\pi}{3}` or `60°`.  An angle in
+   * degrees is converted to radians first.
+   */
+  readonly angle: Semantic.types.Node;
+};
+
 export type Problem =
+  | ConvertAngle
   | Differentiate
+  | FindArcLength
+  | FindCoterminalAngle
+  | FindReferenceAngle
   | EvaluateExpression
   | FactorPolynomial
   | SimplifyExpression

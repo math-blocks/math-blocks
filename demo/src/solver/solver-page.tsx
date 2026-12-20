@@ -132,6 +132,11 @@ const problemNode = (problem: Solver.Problem): Semantic.types.Node => {
       return problem.relation;
     case 'SolveSystemOfEquations':
       return problem.equations;
+    case 'ConvertAngle':
+    case 'FindCoterminalAngle':
+    case 'FindReferenceAngle':
+    case 'FindArcLength':
+      return problem.angle;
   }
 };
 

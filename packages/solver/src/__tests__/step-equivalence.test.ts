@@ -9,7 +9,8 @@
  *
  * Some steps can't be checked yet: inequalities, a quadratic's solutions,
  * substitutions in a system of equations (which only hold given the other
- * equations), and anything with roots.  They don't fail the test.  The test
+ * equations), steps that find a coterminal or reference angle, and anything
+ * with roots.  They don't fail the test.  The test
  * prints how many of each kind of step it couldn't check.
  *
  * Run more random cases with e.g.
@@ -69,6 +70,18 @@ const isExpression = (node: Node): boolean =>
 const usesOtherEquations = (step: Step): boolean =>
   step.kind === StepKind.Substitute || step.substeps.some(usesOtherEquations);
 
+// Steps that change an angle on purpose: adding a full turn keeps it
+// coterminal, not equal, and a reference angle is a different angle. The
+// SymPy oracle checks them with its `coterminal` and `reference_angle`
+// queries.
+const ANGLE_KINDS: ReadonlySet<string> = new Set([
+  StepKind.FindCoterminalAngle,
+  StepKind.AddFullTurns,
+  StepKind.SubtractFullTurns,
+  StepKind.FindReferenceAngle,
+  StepKind.WriteReferenceAngle,
+]);
+
 type Verdict = 'ok' | 'wrong' | 'unchecked';
 
 // The parser only produces unsigned integers and decimals.  Anything else,
@@ -84,7 +97,7 @@ const check = (step: Step): Verdict => {
   if (hasMalformedNumber(after) && !hasMalformedNumber(before)) {
     return 'wrong';
   }
-  if (usesOtherEquations(step)) {
+  if (usesOtherEquations(step) || ANGLE_KINDS.has(step.kind)) {
     return 'unchecked';
   }
   if (before.type === 'Equals' && after.type === 'Equals') {

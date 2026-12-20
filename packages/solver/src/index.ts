@@ -11,6 +11,7 @@ export type {
   NodeId,
   NodeLink,
   Problem,
+  Quadrant,
   Section,
   Solution,
   SolveOptions,
@@ -19,4 +20,8 @@ export type {
 } from './types';
 export { groupLinks } from './links';
 export type { LinkGroup } from './links';
-export type { ApplicableProblems, NodeKind } from './applicable-problems';
+export type {
+  ApplicableProblems,
+  ApplicableProblemsOptions,
+  NodeKind,
+} from './applicable-problems';

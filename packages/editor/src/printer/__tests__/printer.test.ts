@@ -44,6 +44,15 @@ describe('print', () => {
     expect(node).toEqualEditorNode(Util.row('2πr'));
   });
 
+  test('-π and a - π have no parens around π', () => {
+    const { add, neg, pi, identifier } = Semantic.builders;
+
+    expect(print(neg(pi()))).toEqualEditorNode(Util.row('\u2212π'));
+    expect(print(add([identifier('a'), neg(pi(), true)]))).toEqualEditorNode(
+      Util.row('a\u2212π'),
+    );
+  });
+
   describe('degrees', () => {
     const { quantity, number, identifier, add, neg, div } = Semantic.builders;
 

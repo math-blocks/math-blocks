@@ -1,5 +1,11 @@
 import { types, util } from '@math-blocks/semantic';
 
+import {
+  convertAngle,
+  findArcLength,
+  findCoterminalAngle,
+  findReferenceAngle,
+} from './angles/angles';
 import { differentiateRelation } from './differentiate/differentiate-relation';
 import { substituteValues } from './evaluate/substitute-values';
 import { factor } from './factor/factor';
@@ -58,6 +64,37 @@ export function solveProblem(
 }
 
 const solve = (problem: Problem): Solution | void => {
+  if (
+    problem.type === 'ConvertAngle' ||
+    problem.type === 'FindCoterminalAngle' ||
+    problem.type === 'FindReferenceAngle'
+  ) {
+    const step =
+      problem.type === 'ConvertAngle'
+        ? convertAngle(problem.angle, problem.to)
+        : problem.type === 'FindCoterminalAngle'
+          ? findCoterminalAngle(problem.angle)
+          : findReferenceAngle(problem.angle);
+    if (step) {
+      return {
+        steps: [finishStep(step)],
+        answer: step.after,
+      };
+    }
+    return;
+  }
+
+  if (problem.type === 'FindArcLength') {
+    const result = findArcLength(problem.radius, problem.angle);
+    if (result) {
+      return {
+        steps: result.steps.map((step) => finishStep(step)),
+        answer: result.answer,
+      };
+    }
+    return;
+  }
+
   if (problem.type === 'Differentiate') {
     const step = differentiateRelation(problem.relation, problem.variable);
     if (step) {

@@ -25,6 +25,7 @@ differently.
 | simplify-mul | mul-fraction | 8 | phase: tidy first | `5*-2\geq\frac{x}{-2}*-2` at `\frac{x}{-2}*-2`: `-10\geq-(-\frac{x}{2}*2)` vs. `-10\geq x` |
 | distribute-div | reduce-fraction | 1 | phase: expand | `(\frac{\frac{\frac{6}{8}+2}{x}}{\frac{x*5}{12}})^{2}` at `\frac{\frac{6}{8}+2}{x}`: `\frac{\frac{81}{5x^{2}}}{5x^{2}}+\frac{\frac{432}{5x^{2}}}{5x^{2}}+\frac{\frac{576}{5x^{2}}}{5x^{2}}` vs. `(\frac{33}{5x^{2}})^{2}` |
 | collect-like-terms | eval-add | 23 | guard on eval-add: only-number-terms | `6+4+x` at `6+4+x`: `10+x` vs. `x+10` |
+| collect-like-terms | add-degrees | 2 | guard on collect-like-terms: add-degrees-does-not-apply | `30^{\circ}+30^{\circ}` at `30^{\circ}+30^{\circ}`: `(2)(30^{\circ})` vs. `60^{\circ}` |
 | collect-like-terms | sub-neg-to-add | 1 | phase: tidy first | `-(0-y--10)` at `0-y--10`: `-10+y` vs. `y-10` |
 | eval-mul | mul-fraction | 1 | guard on mul-fraction: fewer-than-two-number-factors | `-2-(\frac{2}{9}*x*(1+-\frac{12}{11}))` at `\frac{2}{9}*x*(1+-\frac{12}{11})`: `-2+\frac{2x}{99}` vs. `-2+\frac{\frac{2x}{11}}{9}` |
 | eval-mul | mul-to-pow | 4 | phase: evaluate | `(3)(3)` at `(3)(3)`: `9` vs. `3^{2}` |

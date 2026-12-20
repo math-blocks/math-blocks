@@ -14,6 +14,10 @@
  * uses a fundamental identity and that every step keeps the expression
  * equal.
  *
+ * For each random angle problem from `angleProblem`, it checks the answer
+ * and every step: a conversion keeps the angle equal, a full turn keeps it
+ * coterminal, and the reference angle step gives the reference angle.
+ *
  * Known bugs are listed below, so the test fails only on new ones.
  * `'unknown'` verdicts never fail it: it prints how many there were, for each
  * kind of step, along with how many steps `applySteps` can't replay.
@@ -52,6 +56,7 @@ import type { DraftStep } from '../packages/solver/src/types';
 import {
   ALL_MUTATIONS,
   VALID_MUTATIONS,
+  angleProblem,
   mutate,
   problem,
   trigDerivative,
@@ -60,8 +65,10 @@ import {
 } from './problems';
 import {
   ask,
+  coterminal,
   derivative,
   equivalent,
+  referenceAngle,
   sameSolutions,
   simplest,
   type Answer,
@@ -934,6 +941,192 @@ describe('trig derivatives', () => {
       }
       expect(unsolved).toEqual([]);
       expect(wrong).toEqual([]);
+    },
+  );
+});
+
+describe('angles', () => {
+  // Steps whose `after` ends in the same place as their `before`, a whole
+  // number of full turns away.
+  const TURN_KINDS: ReadonlySet<string> = new Set([
+    StepKind.FindCoterminalAngle,
+    StepKind.AddFullTurns,
+    StepKind.SubtractFullTurns,
+  ]);
+  // Steps whose `after` is the reference angle of their `before`.
+  const REFERENCE_KINDS: ReadonlySet<string> = new Set([
+    StepKind.FindReferenceAngle,
+    StepKind.WriteReferenceAngle,
+  ]);
+  // Steps that put values into a formula, which SymPy checks through the
+  // answer instead.
+  const SUBSTITUTE_KINDS: ReadonlySet<string> = new Set([
+    StepKind.SubstituteValues,
+    StepKind.Substitute,
+  ]);
+
+  /** The size of an angle in radians, as a JavaScript number. */
+  const radians = (node: Node): number => {
+    switch (node.type) {
+      case 'Number':
+        return Number(node.value);
+      case 'Pi':
+        return Math.PI;
+      case 'Neg':
+        return -radians(node.arg);
+      case 'Parens':
+        return radians(node.arg);
+      case 'Quantity':
+        return (radians(node.arg) * Math.PI) / 180;
+      case 'Add':
+        return node.args.reduce((sum, arg) => sum + radians(arg), 0);
+      case 'Mul':
+        return node.args.reduce((product, arg) => product * radians(arg), 1);
+      case 'Div':
+        return radians(node.args[0]) / radians(node.args[1]);
+      default:
+        throw new Error(`can't measure a ${node.type} node`);
+    }
+  };
+
+  const toProblem = (p: ReturnType<typeof angleProblem>) => {
+    switch (p.type) {
+      case 'degrees to radians':
+        return { type: 'ConvertAngle', angle: p.node, to: 'radian' } as const;
+      case 'radians to degrees':
+        return { type: 'ConvertAngle', angle: p.node, to: 'degree' } as const;
+      case 'coterminal angle':
+        return { type: 'FindCoterminalAngle', angle: p.node } as const;
+      case 'reference angle':
+        return { type: 'FindReferenceAngle', angle: p.node } as const;
+      case 'arc length':
+        return {
+          type: 'FindArcLength',
+          radius: p.radius ?? builders.number('1'),
+          angle: p.node,
+        } as const;
+      case 'sum of multiples of pi':
+        return { type: 'SimplifyExpression', expression: p.node } as const;
+    }
+  };
+
+  const query = (step: Step): Query | undefined => {
+    if (SUBSTITUTE_KINDS.has(step.kind)) {
+      return undefined;
+    }
+    if (TURN_KINDS.has(step.kind)) {
+      return coterminal(step.before, step.after);
+    }
+    if (REFERENCE_KINDS.has(step.kind)) {
+      return referenceAngle(step.before, step.after);
+    }
+    if (isRelation(step.before) && isRelation(step.after)) {
+      return sameSolutions(step.before, step.after, 's');
+    }
+    return equivalent(step.before, step.after);
+  };
+
+  test(
+    'every step of an angle problem agrees with SymPy',
+    { timeout },
+    async () => {
+      const failures: string[] = [];
+      const checks: { label: string; query: Query }[] = [];
+      for (const seed of SEEDS) {
+        const p = angleProblem(seed);
+        const label = `${p.label} (${p.type}) ${printExpr(p.node)}`;
+        const solution = solveProblem(toProblem(p));
+        if (isGaveUp(solution)) {
+          failures.push(`${label}: the solver gave up`);
+          continue;
+        }
+        if (!solution) {
+          // A reference angle on an axis, such as 90°, and an angle that's
+          // already in range have nothing to find.
+          const size = radians(p.node);
+          const quarters = size / (Math.PI / 2);
+          const onAxis = Math.abs(quarters - Math.round(quarters)) < 1e-9;
+          const inRange = size >= 0 && size < 2 * Math.PI;
+          if (
+            !(p.type === 'reference angle' && onAxis) &&
+            !(p.type === 'coterminal angle' && inRange)
+          ) {
+            failures.push(`${label}: no solution`);
+          }
+          continue;
+        }
+
+        const { answer } = solution;
+        const answerLabel = `${label}: the answer ${printExpr(answer)}`;
+        switch (p.type) {
+          case 'degrees to radians':
+          case 'radians to degrees':
+          case 'sum of multiples of pi':
+            checks.push({
+              label: answerLabel,
+              query: equivalent(p.node, answer),
+            });
+            break;
+          case 'coterminal angle': {
+            checks.push({
+              label: answerLabel,
+              query: coterminal(p.node, answer),
+            });
+            const size = radians(answer);
+            if (size < 0 || size >= 2 * Math.PI) {
+              failures.push(`${answerLabel} isn't from 0 up to a full turn`);
+            }
+            break;
+          }
+          case 'reference angle':
+            checks.push({
+              label: answerLabel,
+              query: referenceAngle(p.node, answer),
+            });
+            break;
+          case 'arc length':
+            if (answer.type !== 'Equals') {
+              failures.push(`${answerLabel} isn't an equation`);
+              break;
+            }
+            checks.push({
+              label: answerLabel,
+              query: equivalent(
+                answer.args[1],
+                builders.mul([p.radius ?? builders.number('1'), p.node]),
+              ),
+            });
+            break;
+        }
+
+        for (const step of allSteps(solution.steps)) {
+          const q = query(step);
+          if (q) {
+            checks.push({
+              label: `${label}: ${step.kind} ${printExpr(step.before)} -> ${printExpr(step.after)}`,
+              query: q,
+            });
+          }
+          // Each step with substeps breaks down into them.
+          if (
+            step.substeps.length > 0 &&
+            show(applySteps(step.before, step.substeps)) !== show(step.after)
+          ) {
+            failures.push(`${label}: ${step.kind}'s substeps don't replay`);
+          }
+        }
+      }
+
+      const answers = await ask(checks.map(({ query }) => query));
+      checks.forEach(({ label }, i) => {
+        if (answers[i].result !== true) {
+          failures.push(
+            `${label}: SymPy says ${String(answers[i].result)} ${answers[i].error ?? ''}`,
+          );
+        }
+      });
+      console.log(`Angle checks: ${checks.length}`);
+      expect(failures).toEqual([]);
     },
   );
 });
