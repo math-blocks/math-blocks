@@ -612,6 +612,39 @@ describe('isMultipleOfPi and getAngleUnit', () => {
     expect(util.isMultipleOfPi(node)).toBe(false);
     expect(util.getAngleUnit(node)).toEqual('degree');
   });
+
+  describe('with multiplesOfPi set to number', () => {
+    const r = builders.identifier('r');
+
+    test.each<[string, Node]>([
+      ['3π/2', builders.div(builders.mul([n('3'), pi], true), n('2'))],
+      ['-π', builders.neg(pi)],
+      ['9π', builders.mul([n('9'), pi], true)],
+      ['2πr', builders.mul([n('2'), pi, r], true)],
+    ])(
+      '%s is in radians by default and a plain number with the option',
+      (_, node) => {
+        expect(util.getAngleUnit(node)).toEqual('radian');
+        expect(util.getAngleUnit(node, { multiplesOfPi: 'radian' })).toEqual(
+          'radian',
+        );
+        expect(
+          util.getAngleUnit(node, { multiplesOfPi: 'number' }),
+        ).toBeUndefined();
+      },
+    );
+
+    test('a Quantity in degrees is still in degrees', () => {
+      expect(util.getAngleUnit(deg('30'), { multiplesOfPi: 'number' })).toEqual(
+        'degree',
+      );
+      expect(
+        util.getAngleUnit(builders.neg(builders.parens(deg('30'))), {
+          multiplesOfPi: 'number',
+        }),
+      ).toEqual('degree');
+    });
+  });
 });
 
 describe('NodeType', () => {
