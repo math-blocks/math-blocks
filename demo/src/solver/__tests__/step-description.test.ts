@@ -53,4 +53,22 @@ describe('describeStep', () => {
       'Add and subtract the numbers',
     ]);
   });
+
+  test.each([
+    [{ decimalPlaces: 2 }, 'Round to 2 decimal places'],
+    [{ decimalPlaces: 1 }, 'Round to 1 decimal place'],
+    [{ decimalPlaces: 0 }, 'Round to a whole number'],
+    [{ significantFigures: 3 }, 'Round to 3 significant figures'],
+  ] as const)('rounding to %j reads %s', (precision, text) => {
+    const result = Solver.solveProblem({
+      type: 'SimplifyExpression',
+      expression: parse('\\sqrt{2}'),
+      answerForm: { form: 'approximate', precision },
+    });
+    if (!result || Solver.isGaveUp(result)) {
+      throw new Error('no solution');
+    }
+    const [step] = result.steps;
+    expect(describeStep(step, step.after)).toBe(text);
+  });
 });

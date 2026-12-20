@@ -90,6 +90,13 @@ describe('approximate', () => {
     '7',
     // It has a variable in it.
     'y = 2x',
+    'x = 2y',
+    // The variable isn't alone on one side.
+    'x + 1 = \\sqrt{2}',
+    // A chain of equations.
+    'x = \\sqrt{2} = \\sqrt{2}',
+    // No root needs rounding.
+    'x = 1, x = -2',
     '\\sqrt{2}x',
     // Rounding a side of an inequality would change its solutions.
     'x < \\sqrt{2}',
@@ -242,6 +249,21 @@ describe('roundRational', () => {
     ['0', { significantFigures: 2 }, '0.0'],
   ])('%s to %j is %s', (value, precision, expected) => {
     expect(roundRational(Rational.parse(value)!, precision)).toBe(expected);
+  });
+
+  it('finds the first figure where floating point misplaces it', () => {
+    // `Number` rounds this up to 1, which suggests the first figure is the
+    // ones digit.  It's the tenths.
+    const nines = Rational.of(
+      BigInt('999999999999999999'),
+      BigInt(10) ** BigInt(18),
+    );
+    expect(roundRational(nines, { significantFigures: 2 })).toBe('1.0');
+    // Too large for `Number`.
+    const huge = Rational.of(BigInt(10) ** BigInt(400) * BigInt(3));
+    expect(roundRational(huge, { significantFigures: 1 })).toBe(
+      `3${'0'.repeat(400)}`,
+    );
   });
 
   it('rounds a fraction', () => {
