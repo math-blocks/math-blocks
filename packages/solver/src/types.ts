@@ -126,6 +126,13 @@ export enum StepKind {
   QuotientRule = 'quotient-rule',
   ChainRule = 'chain-rule',
   SumRule = 'sum-rule',
+
+  // answers
+  /**
+   * Round an exact answer, e.g. `x = \sqrt{39}` -> `x \approx 6.24`.  See
+   * `AnswerForm`.
+   */
+  Approximate = 'approximate',
 }
 
 /**
@@ -396,7 +403,51 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.ProductRule, TNode>
   | StepType<StepKind.QuotientRule, TNode>
   | StepType<StepKind.ChainRule, TNode>
-  | StepType<StepKind.SumRule, TNode>;
+  | StepType<StepKind.SumRule, TNode>
+  | StepType<
+      StepKind.Approximate,
+      TNode,
+      {
+        /** What the answer was rounded to. */
+        readonly precision: Precision;
+      }
+    >;
+
+/**
+ * How far to round an approximate answer: to a number of decimal places,
+ * e.g. `{ decimalPlaces: 2 }` for `9.14`, or of significant figures, e.g.
+ * `{ significantFigures: 3 }` for `36.9`.
+ */
+export type Precision =
+  | { readonly decimalPlaces: number }
+  | { readonly significantFigures: number };
+
+/**
+ * What form a problem's answer takes:
+ *
+ * - `exact`, e.g. `x = \frac{5\pi}{6}`, `\sqrt{39}` or
+ *   `x = \frac{7}{\cos 2}`
+ * - `approximate`, rounded to `precision`, e.g. `x \approx 6.24`
+ * - `both`, the exact answer and its approximation, e.g. `x = \sqrt{39}` and
+ *   `x \approx 6.24`
+ *
+ * `precision` defaults to `DEFAULT_PRECISION`, 2 decimal places.
+ *
+ * A problem that leaves it out gets an exact answer, unless that answer
+ * still has a trig function in it, such as `\frac{7}{\cos 2}` or
+ * `\arcsin 0.3`, which is then approximated as well.  Radicals and `\pi`
+ * stay exact.
+ *
+ * Only a number, or an equation that gives a variable a number, e.g.
+ * `x = \sqrt{39}`, can be approximated.  An answer with other variables in
+ * it, such as `y = \sqrt{2} x`, or an inequality, stays exact.
+ */
+export type AnswerForm =
+  | { readonly form: 'exact' }
+  | {
+      readonly form: 'approximate' | 'both';
+      readonly precision?: Precision;
+    };
 
 /**
  * Options for a solve: `simplify`, `solveLinear`, `solveQuadratic` or
@@ -429,6 +480,13 @@ export type Solution<T extends Semantic.types.Node = Semantic.types.Node> = {
    * equation with the square alone on one side. Left out for other problems.
    */
   readonly numberOfSolutions?: NumberOfSolutions;
+  /**
+   * The rounded answer, when the problem's `answerForm` is `both`, e.g.
+   * `x \approx 6.24` for `answer` `x = \sqrt{39}`.  It's the `after` of the
+   * last step, a `StepKind.Approximate` step.  With `approximate`, `answer`
+   * is the rounded answer and this is left out.
+   */
+  readonly approximateAnswer?: Semantic.types.Node;
 };
 
 /**
@@ -492,14 +550,25 @@ type Differentiate = {
   readonly variable: Semantic.types.Identifier;
 };
 
-export type Problem =
+/** Options that every kind of problem takes. */
+type ProblemOptions = {
+  /**
+   * Whether the answer should be exact, approximate, or both.  See
+   * `AnswerForm` for what happens when it's left out.
+   */
+  readonly answerForm?: AnswerForm;
+};
+
+export type Problem = (
   | Differentiate
   | EvaluateExpression
   | FactorPolynomial
   | SimplifyExpression
   | SolveLinearRelation
   | SolveQuadraticEquation
-  | SolveSystemOfEquations;
+  | SolveSystemOfEquations
+) &
+  ProblemOptions;
 
 /**
  * A step as the solver builds it, before `finishStep` fills in its links.  A

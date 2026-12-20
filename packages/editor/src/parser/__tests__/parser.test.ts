@@ -1026,6 +1026,14 @@ describe('EditorParser', () => {
     });
   });
 
+  describe('approximately equals', () => {
+    test('x≈9.14', () => {
+      expect(parser.parse(util.row('x≈9.14'))).toMatchInlineSnapshot(
+        `(ApproximatelyEquals x 9.14)`,
+      );
+    });
+  });
+
   describe('pi and greek letters', () => {
     test('2πr', () => {
       expect(parser.parse(util.row('2πr'))).toMatchInlineSnapshot(`

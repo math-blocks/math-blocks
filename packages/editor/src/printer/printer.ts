@@ -10,6 +10,7 @@ import * as builders from '../char/builders';
 const separators = {
   [Semantic.NodeType.Equals]: '=',
   [Semantic.NodeType.NotEquals]: '\u2260',
+  [Semantic.NodeType.ApproximatelyEquals]: '\u2248',
   [Semantic.NodeType.LessThan]: '<',
   [Semantic.NodeType.GreaterThan]: '>',
   [Semantic.NodeType.LessThanOrEquals]: '\u2264',
@@ -33,6 +34,7 @@ const CENTERED_DOTS_PARENTS: readonly Semantic.types.Node['type'][] = [
   Semantic.NodeType.Mul,
   Semantic.NodeType.Equals,
   Semantic.NodeType.NotEquals,
+  Semantic.NodeType.ApproximatelyEquals,
   Semantic.NodeType.LessThan,
   Semantic.NodeType.LessThanOrEquals,
   Semantic.NodeType.GreaterThan,
@@ -253,6 +255,7 @@ export const print = (
       case Semantic.NodeType.GreaterThanOrEquals:
       case Semantic.NodeType.Equals:
       case Semantic.NodeType.NotEquals:
+      case Semantic.NodeType.ApproximatelyEquals:
       case 'Sequence': {
         const children: types.CharNode[] = [];
         const separator = separators[expr.type];

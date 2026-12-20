@@ -1,5 +1,6 @@
 import { types, util } from '@math-blocks/semantic';
 
+import { approximate, resolveAnswerForm } from './approximate/approximate';
 import { differentiateRelation } from './differentiate/differentiate-relation';
 import { substituteValues } from './evaluate/substitute-values';
 import { factor } from './factor/factor';
@@ -42,9 +43,14 @@ const isNumberRelation = (node: types.Node): node is types.NumericRelation => {
 /**
  * Solves `problem`, showing the steps.
  *
+ * The answer is in the form the problem's `answerForm` asks for.  An
+ * approximate answer comes from the exact one in a last `Approximate` step,
+ * so every step before it keeps full precision.
+ *
  * @param problem What to solve, such as an expression to simplify or an
- *   equation to solve for a variable. `getApplicableProblems` lists the
- *   problems that make sense for an expression.
+ *   equation to solve for a variable, and the form of its answer.
+ *   `getApplicableProblems` lists the problems that make sense for an
+ *   expression.
  * @param options Limits on how much work the solver may do. See
  *   `SolveOptions`.
  * @returns The steps and the answer; nothing if the solver can't solve the
@@ -54,8 +60,40 @@ export function solveProblem(
   problem: Problem,
   options: SolveOptions = {},
 ): Solution | GaveUp | void {
-  return withBudget(options.limits, () => solve(problem));
+  return withBudget(options.limits, () => solveInForm(problem));
 }
+
+/**
+ * Solves `problem`, then rounds the exact answer if its `answerForm` asks for
+ * that.
+ */
+const solveInForm = (problem: Problem): Solution | void => {
+  const exact = solve(problem);
+  // An expression that's already as simple as it gets, such as `\sqrt{39}`,
+  // has no steps, but can still be rounded.
+  const start =
+    exact ??
+    (problem.type === 'SimplifyExpression' ||
+    problem.type === 'EvaluateExpression'
+      ? { steps: [], answer: problem.expression }
+      : undefined);
+  if (!start) {
+    return;
+  }
+  const form = resolveAnswerForm(problem.answerForm, start.answer);
+  const step = form && approximate(start.answer, form.precision);
+  if (!step) {
+    return exact;
+  }
+  const rounded = finishStep(step);
+  return {
+    ...start,
+    steps: [...start.steps, rounded],
+    ...(form.both
+      ? { approximateAnswer: rounded.after }
+      : { answer: rounded.after }),
+  };
+};
 
 const solve = (problem: Problem): Solution | void => {
   if (problem.type === 'Differentiate') {

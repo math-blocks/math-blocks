@@ -9,6 +9,8 @@
  * - `checkStep` gets the right verdict on student steps: each state the
  *   solver goes through, and valid and invalid rewrites of the problem
  * - `checkStep`'s `simplified` flag is right on answers such as `x = 10/4`
+ * - an approximate answer is the exact answer rounded to the precision the
+ *   problem asks for, in one last step
  *
  * Known bugs are listed below, so the test fails only on new ones.
  * `'unknown'` verdicts never fail it: it prints how many there were, for each
@@ -27,6 +29,7 @@ import {
   applySteps,
   isGaveUp,
   solveProblem,
+  StepKind,
   type Solution,
   type Step,
 } from '@math-blocks/solver';
@@ -43,6 +46,7 @@ import { seeds } from '../packages/solver/src/testing/random';
 import {
   ALL_MUTATIONS,
   VALID_MUTATIONS,
+  approximateProblem,
   mutate,
   problem,
   type Problem,
@@ -50,6 +54,7 @@ import {
 import {
   ask,
   equivalent,
+  rounded,
   sameSolutions,
   simplest,
   type Answer,
@@ -472,6 +477,209 @@ test('the solver and checkStep agree with SymPy', { timeout }, async () => {
   ).map((k) => k.reason);
   expect(fixed).toEqual([]);
 });
+
+/**
+ * The values that a rounding step rounds, and what it rounds each one to:
+ * the step's `before` and `after`, or the roots of a quadratic's answer that
+ * it rounds.
+ */
+const roundedPairs = (before: Node, after: Node): [Node, Node][] =>
+  before.type === 'Sequence' && after.type === 'Sequence'
+    ? before.args
+        .map((arg, i): [Node, Node] => [arg, after.args[i]])
+        .filter(([b, a]) => b !== a)
+    : [[before, after]];
+
+test(
+  'approximate answers are the exact answer, rounded at the end',
+  { timeout },
+  async () => {
+    type RoundingCheck = {
+      readonly label: string;
+      readonly kind: string;
+      readonly prev: Node;
+      readonly next: Node;
+      readonly query: Query;
+    };
+    const checks: RoundingCheck[] = [];
+    const errors: string[] = [];
+    const unsolved = new Map<string, number>();
+    const roundedCount = new Map<string, number>();
+
+    // Runs `fn`, and records what it throws instead of stopping.
+    const attempt = <T>(label: string, fn: () => T): T | undefined => {
+      try {
+        return fn();
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        if (!KNOWN_ERRORS.some((re) => re.test(message))) {
+          errors.push(`${label}: ${message}`);
+        }
+        return undefined;
+      }
+    };
+
+    // Records a check, unless SymPy can't be asked about it.
+    const push = (
+      check: Omit<RoundingCheck, 'query'>,
+      query: () => Query,
+    ): void => {
+      const q = attempt(check.label, query);
+      if (q) {
+        checks.push({ ...check, query: q });
+      }
+    };
+
+    for (const seed of SEEDS) {
+      const { label, kind, problem: p, variable } = approximateProblem(seed);
+      const solution = attempt(label, () => solveProblem(p));
+      if (isGaveUp(solution)) {
+        errors.push(
+          `${label}: the solver gave up: ran out of ${solution.reason}`,
+        );
+        continue;
+      }
+      if (!solution) {
+        increment(unsolved, kind);
+        continue;
+      }
+
+      // Rounding happens once, in the last step.  Every step before it is
+      // exact.
+      const last = solution.steps.at(-1);
+      const rounding = last?.kind === StepKind.Approximate ? last : undefined;
+      const early = allSteps(solution.steps).filter(
+        (step) =>
+          step.kind === StepKind.Approximate &&
+          step !== rounding &&
+          !rounding?.substeps.includes(step),
+      );
+      if (early.length > 0) {
+        errors.push(`${label}: rounds before the last step`);
+      }
+      const form = p.answerForm?.form;
+      const exact = rounding ? rounding.before : solution.answer;
+      if (rounding) {
+        increment(roundedCount, kind);
+        if (form === 'exact') {
+          errors.push(`${label}: rounds an answer that should be exact`);
+        }
+        const answersMatch =
+          form === 'both'
+            ? solution.answer === exact &&
+              solution.approximateAnswer === rounding.after
+            : solution.answer === rounding.after && !solution.approximateAnswer;
+        if (!answersMatch) {
+          errors.push(`${label}: answer isn't in the form it asks for`);
+        }
+      } else if (solution.approximateAnswer) {
+        errors.push(`${label}: approximateAnswer with no rounding step`);
+      }
+
+      // The exact answer is right.
+      const start = 'relation' in p ? p.relation : p.expression;
+      push(
+        {
+          label: `${label}: exact answer`,
+          kind: `${kind}: exact answer`,
+          prev: start,
+          next: exact,
+        },
+        () =>
+          variable
+            ? sameSolutions(start, exact, variable)
+            : equivalent(start, exact),
+      );
+
+      // Each rounded value has the digits the precision asks for.
+      if (rounding?.kind === StepKind.Approximate) {
+        for (const [before, after] of roundedPairs(
+          rounding.before,
+          rounding.after,
+        )) {
+          const isRelation =
+            after.type === 'Equals' || after.type === 'ApproximatelyEquals';
+          const value =
+            isRelation && 'args' in before ? before.args[1] : before;
+          const roundedValue = isRelation ? after.args[1] : after;
+          const text = numberText(roundedValue);
+          if (!text) {
+            errors.push(`${label}: rounds to ${show(after)}, not a number`);
+            continue;
+          }
+          const { precision } = rounding;
+          push(
+            {
+              label: `${label}: rounding`,
+              kind: `${kind}: rounding`,
+              prev: before,
+              next: after,
+            },
+            () =>
+              rounded(
+                value,
+                text,
+                precision,
+                !isRelation ? null : after.type === 'Equals' ? 'eq' : 'approx',
+              ),
+          );
+        }
+      }
+    }
+
+    const oracle = new Oracle();
+    checks.forEach((check) => oracle.add(check.query));
+    await oracle.run();
+
+    const counts = new Map<string, Count>();
+    const wrong: string[] = [];
+    for (const check of checks) {
+      const count = counts.get(check.kind) ?? {
+        agree: 0,
+        unknown: 0,
+        sympyUnknown: 0,
+        known: 0,
+        wrong: 0,
+      };
+      counts.set(check.kind, count);
+      const answer = oracle.get(check.query);
+      if (answer.result === null || answer.result === undefined) {
+        count.sympyUnknown++;
+        if (process.env.ORACLE_VERBOSE) {
+          console.log(
+            `SymPy couldn't decide ${check.label}: ${show(check.prev)}  ->  ${show(check.next)} ${answer.error ?? ''}`,
+          );
+        }
+      } else if (answer.result) {
+        count.agree++;
+      } else {
+        count.wrong++;
+        wrong.push(
+          `${check.label}\n    ${show(check.prev)}  ->  ${show(check.next)}`,
+        );
+      }
+    }
+
+    console.log(
+      [
+        'Check: agree / SymPy says unknown / wrong',
+        ...[...counts.entries()]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(
+            ([kind, c]) =>
+              `  ${kind}: ${c.agree} / ${c.sympyUnknown} / ${c.wrong}`,
+          ),
+        `Problems solveProblem didn't solve: ${list(unsolved)}`,
+        `Problems with a rounding step: ${list(roundedCount)}`,
+      ].join('\n'),
+    );
+
+    expect(wrong).toEqual([]);
+    expect(errors).toEqual([]);
+    // The run must round something, or it checks nothing.
+    expect(roundedCount.size).toBeGreaterThan(0);
+  },
+);
 
 describe('trig', () => {
   /** Asks SymPy one query. */

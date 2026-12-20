@@ -60,6 +60,7 @@ export enum NodeType {
   // Relation Operators (Logic Result)
   Equals = 'Equals',
   NotEquals = 'NotEquals',
+  ApproximatelyEquals = 'ApproximatelyEquals',
   LessThan = 'LessThan',
   LessThanOrEquals = 'LessThanOrEquals',
   GreaterThan = 'GreaterThan',

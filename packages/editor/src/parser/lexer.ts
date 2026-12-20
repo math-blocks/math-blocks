@@ -94,6 +94,9 @@ export const divide = (loc: SourceLocation): TokenAtom =>
 export const neq = (loc: SourceLocation): TokenAtom =>
   atom({ type: 'token', name: TokenKind.NotEqual }, loc);
 
+export const approx = (loc: SourceLocation): TokenAtom =>
+  atom({ type: 'token', name: TokenKind.ApproxEqual }, loc);
+
 export const verticalbar = (loc: SourceLocation): TokenAtom =>
   atom({ type: 'token', name: TokenKind.VerticalBar }, loc);
 
@@ -160,6 +163,7 @@ const SYMBOL_TOKENS: ReadonlyMap<string, TokenBuilder> = new Map([
   ['\u00F7', divide], // ÷
   ['=', eq],
   ['\u2260', neq], // ≠
+  ['\u2248', approx], // ≈
   ['<', lt],
   ['\u2264', lte], // ≤
   ['>', gt],
@@ -222,7 +226,6 @@ const UNSUPPORTED_CHARS: Record<string, string | undefined> = {
   '\u222B': undefined, // ∫ \int
   '\u222C': undefined, // ∬ \iint
   '\u222D': undefined, // ∭ \iiint
-  '\u2248': undefined, // ≈ \approx
   '\u22A5': undefined, // ⊥ \perp
   '\u2225': undefined, // ∥ \parallel
   '\u2218': undefined, // ∘ \circ

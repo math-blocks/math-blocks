@@ -118,6 +118,7 @@ const print = (
     case 'Biconditional':
     case 'Equals':
     case 'NotEquals':
+    case 'ApproximatelyEquals':
     case 'LessThan':
     case 'LessThanOrEquals':
     case 'GreaterThan':

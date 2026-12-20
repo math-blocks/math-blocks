@@ -91,6 +91,8 @@ const describeKind = (step: DraftStep): string => {
       return `${step.kind} (${step.substitution.type})`;
     case StepKind.SubstituteValues:
       return `${step.kind} (${Object.keys(step.values).join(', ')})`;
+    case StepKind.Approximate:
+      return `${step.kind} (${JSON.stringify(step.precision)})`;
     default: {
       const unreachable: never = step;
       return unreachable;

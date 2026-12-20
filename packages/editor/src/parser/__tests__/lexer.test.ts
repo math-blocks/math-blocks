@@ -421,7 +421,6 @@ describe('Lexer', () => {
       ['\u222b', "'\u222b' isn't supported yet"], // ∫ integral (\int)
       ['\u222c', "'\u222c' isn't supported yet"], // ∬ double integral (\iint)
       ['\u222d', "'\u222d' isn't supported yet"], // ∭ triple integral (\iiint)
-      ['\u2248', "'\u2248' isn't supported yet"], // ≈ almost equal to (\approx)
       ['\u22a5', "'\u22a5' isn't supported yet"], // ⊥ perpendicular (\perp)
       ['\u2225', "'\u2225' isn't supported yet"], // ∥ parallel to (\parallel)
       ['\u2218', "'\u2218' isn't supported yet"], // ∘ ring operator (\circ)
