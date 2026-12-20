@@ -56,8 +56,9 @@ const reciprocal = (x: number): NumericValue => (isZero(x) ? UNDEFINED : 1 / x);
 
 /**
  * `Math.asin` or `Math.acos`, which are only defined on `[-1, 1]`.  A value
- * just outside it, such as `\sin \frac{\pi}{2}` written as `1.0000000000000002`,
- * is rounded onto it.
+ * just outside it is rounded onto it: `\sqrt{2} \cos \frac{\pi}{4}` is exactly
+ * 1, but evaluates to `1.0000000000000002`, so `\arcsin(\sqrt{2} \cos
+ * \frac{\pi}{4})` is still `\frac{\pi}{2}`.
  */
 const inUnitInterval = (fn: (x: number) => number, x: number): NumericValue => {
   if (Math.abs(x) > 1 + EPSILON) {

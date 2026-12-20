@@ -56,6 +56,11 @@ describe('evaluateNumeric', () => {
   });
 
   test('rounds a value just outside [-1, 1] onto it', () => {
+    // Math.SQRT2 * Math.cos(Math.PI / 4) is 1.0000000000000002.
+    expect(at('\\arcsin(\\sqrt{2} \\cos \\frac{\\pi}{4})')).toBeCloseTo(
+      Math.PI / 2,
+      12,
+    );
     expect(at('\\arcsin(\\sin x)', Math.PI / 2)).toBeCloseTo(Math.PI / 2, 6);
   });
 
