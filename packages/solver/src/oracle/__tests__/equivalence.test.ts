@@ -48,6 +48,8 @@ describe('areEquivalent', () => {
     ['(x + 1)^{20}', '(x + 1)^{10} \\cdot (x + 1)^{10} + 1'],
     // Different values count first, even where the domains differ too.
     ['\\frac{x}{x}', '2'],
+    // Without variables, an undefined number isn't a different domain.
+    ['\\frac{1}{0}', '1'],
     // Points where `nm` is too large an exponent to compute are skipped.
     ['x^{-1 + n - m}', 'x^{nm}'],
   ])('%s != %s', (a, b) => {
@@ -68,7 +70,6 @@ describe('areEquivalent', () => {
     ['\\frac{xy}{y}', 'x'],
     // Undefined everywhere, while 1 is defined everywhere.
     ['\\frac{x}{0}', '1'],
-    ['\\frac{1}{0}', '1'],
   ])('%s and %s have different domains', (a, b) => {
     expect(areEquivalent(parse(a), parse(b))).toBe('different-domain');
   });
@@ -165,10 +166,10 @@ describe('areEquivalent with trig functions', () => {
   });
 
   test('compares constants at a pole', () => {
-    // Neither side has a variable, so each is either defined or not.
-    // tan(pi/2) is never defined, since cos(pi/2) = 0, while 1 always is.
+    // tan(pi/2) is undefined, since cos(pi/2) = 0, while 1 is a number.
+    // Without variables there's no domain to restrict, so they just differ.
     expect(areEquivalent(parse('\\tan \\frac{\\pi}{2}'), parse('1'))).toBe(
-      'different-domain',
+      'not-equivalent',
     );
     // Neither side is defined, so there's no value to compare.
     expect(

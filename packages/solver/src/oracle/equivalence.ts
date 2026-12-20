@@ -96,7 +96,9 @@ const MAX_TRIES = 50;
  *   'different-domain'.  So `\frac{x}{x}` and `1` are 'different-domain',
  *   because only one is defined at `x = 0`, while `\frac{x}{x}` and
  *   `\frac{2x}{2x}` are 'equivalent'.  Cancelling a factor gives this, so a
- *   caller can decide whether to allow it.  See `sameDomain`.
+ *   caller can decide whether to allow it.  See `sameDomain`.  Without
+ *   variables there's no domain to restrict, so `\frac{1}{0}` and `1` are
+ *   'not-equivalent' instead.
  * - It returns 'unknown' when either side has a node it can't handle yet
  *   (see `evaluate` and `P.toRationalFunction`), or when too few points are
  *   defined on both sides and the domains match.
@@ -124,8 +126,25 @@ export const areEquivalent = (
   if (exact) {
     return exact;
   }
-  const rng = mulberry32(seed);
   const variables = union(a, b);
+  const result = compareValues(a, b, variables, mulberry32(seed));
+  // Without variables, each side is a number or undefined, so there's no
+  // domain to restrict: `\frac{1}{0}` and `1` are different numbers.
+  return variables.length === 0 && result === 'different-domain'
+    ? 'not-equivalent'
+    : result;
+};
+
+/**
+ * `areEquivalent` after the canonical forms: compares the values of `a` and
+ * `b` at sample points, and then their domains.
+ */
+const compareValues = (
+  a: Node,
+  b: Node,
+  variables: readonly string[],
+  rng: Rng,
+): Equivalence => {
   if (isTranscendental(a) || isTranscendental(b)) {
     return unknownIfUnsupported(() =>
       areEquivalentNumerically(a, b, variables, rng),
