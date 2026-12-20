@@ -173,6 +173,15 @@ type StepType<
    */
   readonly links: readonly NodeLink[];
   /**
+   * What the step assumes about its variables, as `NotEquals` relations
+   * such as `x \neq 0`: the points where `before` is undefined but `after`
+   * isn't.  Cancelling a factor sets it, e.g. `\frac{x}{x} -> 1` with
+   * `x \neq 0`, so that `after` together with these means the same as
+   * `before`.  A parent step has the restrictions of all its substeps.  Left
+   * out when the step keeps the domain.
+   */
+  readonly restrictions?: readonly Semantic.types.Neq[];
+  /**
    * Set on a step that starts a new part of its parent's solution, e.g. each
    * equation of a system.  It says what that part sets out to do, starting
    * from this step's `before`.  The part runs until the next sibling step
@@ -505,7 +514,8 @@ export type Problem =
  * A step as the solver builds it, before `finishStep` fills in its links.  A
  * draft that sets `links` keeps them; one that leaves them out gets them
  * worked out from its `before` and `after` (a leaf step) or from its
- * substeps' links (a parent step).
+ * substeps' links (a parent step).  `finishStep` also adds its substeps'
+ * restrictions to its own.
  */
 export type DraftStep<TNode extends Semantic.types.Node = Semantic.types.Node> =
   Step<TNode> extends infer S

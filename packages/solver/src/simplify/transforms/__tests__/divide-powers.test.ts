@@ -27,4 +27,21 @@ describe('dividePowers', () => {
 
     expect(print(result.after)).toEqual(output);
   });
+
+  // Dividing by a power assumes it isn't zero, except when the new exponent
+  // is negative, which keeps the base out of the domain anyway.
+  test.each`
+    input                           | restrictions
+    ${'\\frac{x^5}{x^3}'}           | ${['x\\neq0']}
+    ${'\\frac{x^2}{x^{-3}}'}        | ${['x\\neq0']}
+    ${'\\frac{x^2}{x^3}'}           | ${[]}
+    ${'\\frac{x^2 y^n}{x^3 y^m}'}   | ${['y\\neq0']}
+    ${'\\frac{x}{x^0}'}             | ${[]}
+    ${'\\frac{x^{-1}y}{x^{-1}}'}    | ${['x\\neq0']}
+    ${'\\frac{x^{\\sqrt{2}}}{x^2}'} | ${['x\\neq0']}
+    ${'\\frac{x^{2^2}}{x}'}         | ${['x\\neq0']}
+  `('dividePowers($input) assumes $restrictions', ({ input, restrictions }) => {
+    const result = applyRule(dividePowers, parse(input))!;
+    expect((result.restrictions ?? []).map(print)).toEqual(restrictions);
+  });
 });

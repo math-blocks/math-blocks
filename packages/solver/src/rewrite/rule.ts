@@ -29,6 +29,12 @@ export type Replacement = {
    * `finishStep` fill them in.
    */
   readonly links?: readonly NodeLink[];
+  /**
+   * What the step assumes, such as `x \neq 0` for a factor `x` that it
+   * cancels (see `Step.restrictions`).  Leave it out when the step keeps the
+   * domain.
+   */
+  readonly restrictions?: readonly Semantic.types.Neq[];
 };
 
 /**
@@ -188,6 +194,9 @@ export const rule = <
       after: replacement.after,
       substeps: replacement.substeps,
       ...(replacement.links ? { links: replacement.links } : {}),
+      ...(replacement.restrictions?.length
+        ? { restrictions: replacement.restrictions }
+        : {}),
     } as unknown as DraftStep;
   };
   // Every step, one for each match with a different result.

@@ -1,4 +1,4 @@
-import { builders } from '@math-blocks/semantic';
+import { builders, type types as SemanticTypes } from '@math-blocks/semantic';
 
 import { parse } from '../../test-util';
 import { areEquivalent, haveSameSolutions } from '../equivalence';
@@ -256,5 +256,55 @@ describe('haveSameSolutions', () => {
     ['x_1 = 2', 'x_1 + 1 = 3'],
   ])('%s and %s: unknown', (a, b) => {
     expect(haveSameSolutions(parse(a), parse(b))).toBe('unknown');
+  });
+});
+
+describe('restrictions', () => {
+  const neq = (input: string): SemanticTypes.Neq =>
+    parse(input) as SemanticTypes.Neq;
+
+  test.each([
+    // The restrictions make up exactly what the second side drops.
+    ['\\frac{x}{x}', '1', ['x \\neq 0'], 'equivalent'],
+    ['\\frac{xy}{y}', 'x', ['y \\neq 0'], 'equivalent'],
+    ['\\frac{x(x - 5)}{x - 5}', 'x', ['x - 5 \\neq 0'], 'equivalent'],
+    ['\\frac{x(x - 5)}{x - 5}', 'x', ['x \\neq 5'], 'equivalent'],
+    ['\\frac{2}{\\frac{1}{y}}', '2y', ['y \\neq 0'], 'equivalent'],
+    // A restriction the first side already has changes nothing.
+    ['\\frac{1}{x}', '\\frac{1}{x}', ['x \\neq 0'], 'equivalent'],
+    // Too few, or too many.
+    ['\\frac{xy}{xy}', '1', ['x \\neq 0'], 'different-domain'],
+    ['\\frac{x}{x}', '1', ['x \\neq 0', 'y \\neq 0'], 'different-domain'],
+    ['\\frac{x}{x}', '1', ['x \\neq 1'], 'different-domain'],
+    ['2x', '2x', ['x \\neq 0'], 'different-domain'],
+    // Different values still count first.
+    ['\\frac{x}{x}', '2', ['x \\neq 0'], 'not-equivalent'],
+    // Trig is compared numerically: `\sin x` is zero at multiples of `\pi`.
+    ['\\frac{\\sin x}{\\sin x}', '1', ['\\sin x \\neq 0'], 'equivalent'],
+    ['\\frac{\\sin x}{\\sin x}', '1', ['x \\neq 0'], 'different-domain'],
+  ])('%s and %s with %j: %s', (a, b, restrictions, expected) => {
+    expect(
+      areEquivalent(parse(a), parse(b), {
+        restrictions: restrictions.map(neq),
+      }),
+    ).toBe(expected);
+  });
+
+  test.each([
+    ['\\frac{x}{x} = 1', '1 = 1', ['x \\neq 0'], 'same'],
+    ['2x = 0 \\cdot \\frac{1}{x} + 4', '2x = 4', ['x \\neq 0'], 'same'],
+    // The restriction is on a variable that's only on the right, and the
+    // left side of the restricted equation is a constant.
+    ['1 = \\frac{x}{x}', '1 = 1', ['x \\neq 0'], 'same'],
+    ['1 = \\frac{y}{y} + x', '1 = 1 + x', ['y \\neq 0'], 'same'],
+    ['1 = \\frac{x}{x}', '1 = 1', ['x \\neq 1'], 'different'],
+    // x = 0 is the only solution, so restricting it out leaves none.
+    ['x = 0', 'x = 0', ['x \\neq 0'], 'different'],
+  ])('%s and %s with %j: %s', (a, b, restrictions, expected) => {
+    expect(
+      haveSameSolutions(parse(a), parse(b), {
+        restrictions: restrictions.map(neq),
+      }),
+    ).toBe(expected);
   });
 });
