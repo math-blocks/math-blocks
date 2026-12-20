@@ -1,6 +1,7 @@
 import { types, builders, util } from '@math-blocks/semantic';
 
 import { StepKind, type DraftStep } from '../../types';
+import { productOf, sumOf } from './order';
 
 export const quotientRule = (
   differentiate: (node: types.Node) => DraftStep | void,
@@ -29,10 +30,15 @@ export const quotientRule = (
     return;
   }
 
+  // u′v − uv′.  When uv′ is negative, as in the `-\sin x` of `\cos x`′,
+  // students write `+` rather than `− −`.
+  const subtracted = productOf([num, denStep.after]);
   const after = builders.div(
-    builders.add([
-      builders.mul([numStep.after, den], true),
-      builders.neg(builders.mul([num, denStep.after], true), true),
+    sumOf([
+      productOf([numStep.after, den]),
+      subtracted.type === 'Neg'
+        ? subtracted.arg
+        : builders.neg(subtracted, true),
     ]),
     builders.pow(den, builders.number('2')),
   );

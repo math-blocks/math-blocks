@@ -456,10 +456,39 @@ def simplify_trig(diff):
     return diff
 
 
+def simplify_by_sign(diff):
+    """`diff`, or 0 if it's 0 both where its variable is positive and where
+    it's negative. Simplifying with a sign known takes apart `Abs(x)` and
+    `sqrt(x**2)`, e.g. the derivative of asec(x), 1/(x**2*sqrt(1 - 1/x**2)),
+    is 1/(Abs(x)*sqrt(x**2 - 1)). Only expressions in one variable are
+    tried."""
+    symbols = list(diff.free_symbols)
+    if len(symbols) != 1:
+        return diff
+    [s] = symbols
+    p = Symbol(f"{s.name}_positive", positive=True)
+    if all(sympy.simplify(diff.subs(s, sign * p)) == 0 for sign in (1, -1)):
+        return S.Zero
+    return diff
+
+
 def equivalent(query):
-    diff = sympy.simplify(parse(query["a"]) - parse(query["b"]))
+    return equal(parse(query["a"]), parse(query["b"]))
+
+
+def derivative(query):
+    """Whether `b` is the derivative of `a` with respect to `var`."""
+    return equal(sympy.diff(parse(query["a"]), symbol(query["var"])), parse(query["b"]))
+
+
+def equal(a, b):
+    """Whether expressions `a` and `b` are equal for every value of their
+    variables, or None if SymPy can't tell."""
+    diff = sympy.simplify(a - b)
     if diff != 0 and diff.has(TrigonometricFunction):
         diff = simplify_trig(diff)
+    if diff != 0 and diff.has(sympy.Abs, sympy.Pow):
+        diff = simplify_by_sign(diff)
     if diff == 0:
         return {"result": True}
     if diff.is_number:
@@ -491,7 +520,12 @@ def simplest(query):
     return {"result": False}
 
 
-OPS = {"same_solutions": same_solutions, "equivalent": equivalent, "simplest": simplest}
+OPS = {
+    "same_solutions": same_solutions,
+    "equivalent": equivalent,
+    "derivative": derivative,
+    "simplest": simplest,
+}
 
 
 def main():

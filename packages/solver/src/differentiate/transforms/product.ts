@@ -1,6 +1,7 @@
 import { types, builders, util } from '@math-blocks/semantic';
 
 import { StepKind, type DraftStep } from '../../types';
+import { productOf, sumOf } from './order';
 
 export const productRule = (
   differentiate: (node: types.Node) => DraftStep | void,
@@ -48,18 +49,16 @@ export const productRule = (
       return;
     }
 
-    const sol = builders.add([
-      builders.mul(
+    const sol = sumOf([
+      productOf(
         [leftStep.after, right].filter(
           (node) => !util.deepEquals(node, builders.number('1')),
         ),
-        true,
       ),
-      builders.mul(
+      productOf(
         [left, rightStep.after].filter(
           (node) => !util.deepEquals(node, builders.number('1')),
         ),
-        true,
       ),
     ]);
 

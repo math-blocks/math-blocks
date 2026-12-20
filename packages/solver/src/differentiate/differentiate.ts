@@ -5,8 +5,19 @@ import { StepKind, type DraftStep } from '../types';
 import { powerRule } from './transforms/power';
 import { productRule } from './transforms/product';
 import { quotientRule } from './transforms/quotient';
+import { isTrigFunction, trigRule } from './transforms/trig';
 import { simplifyKeepingRationalExpressions } from '../simplify/simplify';
 import { containsIdentifier } from '../solve-linear/solve-linear';
+import { withoutRepeatedIds } from '../node-utils';
+
+// A rule's step with no node in its `after` more than once.  The rules reuse
+// the parts of the expression they differentiate, e.g. the product rule's
+// `(uv)′ = u′v + uv′` has `u` and `v` in it twice, as well as any of their
+// nodes that `u′` and `v′` reuse.
+const uniqueIds = (step: DraftStep): DraftStep => ({
+  ...step,
+  after: withoutRepeatedIds(step.after),
+});
 
 /**
  * Differentiates `node` with respect to `variable`, treating every other
@@ -58,7 +69,7 @@ export function differentiate(
     case 'Power': {
       const step = powerRule(recurse, node, variable);
       if (step) {
-        substeps.push(step);
+        substeps.push(uniqueIds(step));
       }
       break;
     }
@@ -69,14 +80,14 @@ export function differentiate(
         (factor) => !containsIdentifier(factor, variable),
       );
       if (step) {
-        substeps.push(step);
+        substeps.push(uniqueIds(step));
       }
       break;
     }
     case 'Div': {
       const step = quotientRule(recurse, node);
       if (step) {
-        substeps.push(step);
+        substeps.push(uniqueIds(step));
       }
       break;
     }
@@ -102,6 +113,13 @@ export function differentiate(
       break;
     }
     default: {
+      if (isTrigFunction(node)) {
+        const step = trigRule(recurse, node, variable);
+        if (step) {
+          substeps.push(uniqueIds(step));
+        }
+        break;
+      }
       if (util.isNumber(node)) {
         return {
           kind: StepKind.Differentiate,

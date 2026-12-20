@@ -126,6 +126,21 @@ export enum StepKind {
   QuotientRule = 'quotient-rule',
   ChainRule = 'chain-rule',
   SumRule = 'sum-rule',
+  // The derivative of a trig or inverse trig function of the variable
+  // itself, e.g. `\sin x` -> `\cos x`.  Of anything else, it's a substep of
+  // 'chain-rule'.
+  SinRule = 'sin-rule',
+  CosRule = 'cos-rule',
+  TanRule = 'tan-rule',
+  CotRule = 'cot-rule',
+  SecRule = 'sec-rule',
+  CscRule = 'csc-rule',
+  ArcSinRule = 'arcsin-rule',
+  ArcCosRule = 'arccos-rule',
+  ArcTanRule = 'arctan-rule',
+  ArcCotRule = 'arccot-rule',
+  ArcSecRule = 'arcsec-rule',
+  ArcCscRule = 'arccsc-rule',
 
   // trig identities
   // `\sin^2 x + \cos^2 x -> 1`, `1 - \cos^2 x -> \sin^2 x`,
@@ -410,6 +425,18 @@ export type Step<TNode extends Semantic.types.Node = Semantic.types.Node> =
   | StepType<StepKind.QuotientRule, TNode>
   | StepType<StepKind.ChainRule, TNode>
   | StepType<StepKind.SumRule, TNode>
+  | StepType<StepKind.SinRule, TNode>
+  | StepType<StepKind.CosRule, TNode>
+  | StepType<StepKind.TanRule, TNode>
+  | StepType<StepKind.CotRule, TNode>
+  | StepType<StepKind.SecRule, TNode>
+  | StepType<StepKind.CscRule, TNode>
+  | StepType<StepKind.ArcSinRule, TNode>
+  | StepType<StepKind.ArcCosRule, TNode>
+  | StepType<StepKind.ArcTanRule, TNode>
+  | StepType<StepKind.ArcCotRule, TNode>
+  | StepType<StepKind.ArcSecRule, TNode>
+  | StepType<StepKind.ArcCscRule, TNode>
   | StepType<StepKind.PythagoreanIdentity, TNode>
   | StepType<StepKind.QuotientIdentity, TNode>
   | StepType<StepKind.ReciprocalIdentity, TNode>

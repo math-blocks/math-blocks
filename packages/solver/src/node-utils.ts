@@ -170,3 +170,47 @@ export const substitute = <T extends Node>(
   });
   return [result as T, links];
 };
+
+/**
+ * `root` with each node that's already appeared in it replaced by a copy
+ * with fresh ids, so that no two of its nodes share an id.  The first
+ * appearance keeps its ids, and a part of the tree with no repeats is kept
+ * as it is.  A rule that writes the same part of its `before` more than once
+ * in its `after`, such as the `x` in the power rule's `x^2` -> `2x^{2-1}`,
+ * can build its `after` freely and then pass it through this.
+ */
+export const withoutRepeatedIds = <T extends Node>(root: T): T => {
+  const seen = new Set<NodeId>();
+  const visit = (node: Node): Node => {
+    if (seen.has(node.id)) {
+      const copy = cloneNode(node, []);
+      for (const n of getNodes(copy)) {
+        seen.add(n.id);
+      }
+      return copy;
+    }
+    seen.add(node.id);
+    let changed = false;
+    const result: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(node) as [string, unknown][]) {
+      if (Array.isArray(value)) {
+        result[key] = (value as unknown[]).map((item) => {
+          if (!isNode(item)) {
+            return item;
+          }
+          const child = visit(item);
+          changed ||= child !== item;
+          return child;
+        });
+      } else if (isNode(value)) {
+        const child = visit(value);
+        changed ||= child !== value;
+        result[key] = child;
+      } else {
+        result[key] = value;
+      }
+    }
+    return changed ? (result as unknown as Node) : node;
+  };
+  return visit(root) as T;
+};
