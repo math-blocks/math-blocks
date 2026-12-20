@@ -198,6 +198,7 @@ describe('Editor.parse(Tex.parse(...))', () => {
         ['\\sin\\left(\\frac{3}{2}\\pi\\right)', 'radian'],
         ['\\cos\\frac{\\pi}{6}', 'radian'],
         ['\\tan 2\\pi', 'radian'],
+        ['\\sin\\left(\\frac{\\pi}{6}+2k\\pi\\right)', 'radian'],
         ['\\sin x', undefined],
       ])('the angle in %s is in %s', (tex, unit) => {
         const node = parse(tex);

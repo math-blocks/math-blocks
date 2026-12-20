@@ -537,6 +537,7 @@ describe('isMultipleOfPi and getAngleUnit', () => {
   const n = builders.number;
   const pi = builders.pi();
   const x = builders.identifier('x');
+  const k = builders.identifier('k');
   const deg = (value: string): Node => builders.quantity(n(value), 'degree');
 
   test.each<[string, Node]>([
@@ -555,6 +556,32 @@ describe('isMultipleOfPi and getAngleUnit', () => {
         builders.mul([n('2'), pi], true),
       ]),
     ],
+    ['kπ', builders.mul([k, pi], true)],
+    ['2kπ', builders.mul([n('2'), k, pi], true)],
+    ['-kπ', builders.neg(builders.mul([k, pi], true))],
+    ['kπ/2', builders.div(builders.mul([k, pi], true), n('2'))],
+    [
+      'π/6 + 2kπ',
+      builders.add([
+        builders.div(pi, n('6')),
+        builders.mul([n('2'), k, pi], true),
+      ]),
+    ],
+    [
+      '(2k + 1)π/2',
+      builders.div(
+        builders.mul(
+          [
+            builders.parens(
+              builders.add([builders.mul([n('2'), k], true), n('1')]),
+            ),
+            pi,
+          ],
+          true,
+        ),
+        n('2'),
+      ),
+    ],
   ])('%s is a multiple of π in radians', (_, node) => {
     expect(util.isMultipleOfPi(node)).toBe(true);
     expect(util.getAngleUnit(node)).toEqual('radian');
@@ -563,11 +590,14 @@ describe('isMultipleOfPi and getAngleUnit', () => {
   test.each<[string, Node]>([
     ['2', n('2')],
     ['x', x],
-    ['xπ', builders.mul([x, pi], true)],
     ['π²', builders.pow(pi, n('2'))],
     ['π·π', builders.mul([pi, pi])],
     ['π/x', builders.div(pi, x)],
     ['π + 1', builders.add([pi, n('1')])],
+    ['π + k', builders.add([pi, k])],
+    ['π/k', builders.div(pi, k)],
+    ['π^k', builders.pow(pi, k)],
+    ['sin(k)π', builders.mul([builders.sin(k), pi], true)],
   ])('%s is not a multiple of π and has no unit', (_, node) => {
     expect(util.isMultipleOfPi(node)).toBe(false);
     expect(util.getAngleUnit(node)).toBeUndefined();
