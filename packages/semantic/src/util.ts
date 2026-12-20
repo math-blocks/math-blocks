@@ -394,3 +394,115 @@ export const traverseNumeric = (
 
   return newNode;
 };
+
+/**
+ * Whether `node` can be the coefficient of π in an angle: a rational number,
+ * a variable such as the integer `k` in `2kπ`, or a sum or product of them,
+ * such as the `2k + 1` in `(2k + 1)π`.
+ */
+const isPiCoefficient = (node: types.Node): boolean => {
+  switch (node.type) {
+    case NodeType.Identifier:
+      return true;
+    case NodeType.Neg:
+    case NodeType.Parens:
+      return isPiCoefficient(node.arg);
+    case NodeType.Add:
+    case NodeType.Mul:
+      return node.args.every(isPiCoefficient);
+    case NodeType.Div:
+      return isPiCoefficient(node.args[0]) && isRational(node.args[1]);
+    default:
+      return isRational(node);
+  }
+};
+
+/**
+ * Whether `node` is a multiple of π, such as `π`, `2π`, `-π`, `3π/2`,
+ * `\frac{3}{2}π` or `π/6`, or a sum of them, such as `π/6 + 2π`.  The
+ * coefficient can have variables in it, as in the general solutions `2kπ`,
+ * `π/6 + 2kπ` and `(2k + 1)π/2`, where `k` is an integer.
+ *
+ * That also makes `2πr` a multiple of π.  To read a multiple of π as a
+ * plain number instead of an angle, such as the circumference `2πr`, pass
+ * `{multiplesOfPi: 'number'}` to `getAngleUnit`.
+ */
+export const isMultipleOfPi = (node: types.Node): boolean => {
+  switch (node.type) {
+    case NodeType.Pi:
+      return true;
+    case NodeType.Neg:
+    case NodeType.Parens:
+      return isMultipleOfPi(node.arg);
+    case NodeType.Mul: {
+      // One factor is π and the rest are its coefficient, e.g. `3π`,
+      // `\frac{3}{2}π`, `2kπ` or `(2k + 1)π`.
+      const pis = node.args.filter((arg) => arg.type === NodeType.Pi);
+      return (
+        pis.length === 1 &&
+        node.args.every(
+          (arg) => arg.type === NodeType.Pi || isPiCoefficient(arg),
+        )
+      );
+    }
+    case NodeType.Div: {
+      // e.g. `\frac{3π}{2}`, `\frac{π}{6}` or `\frac{kπ}{2}`
+      const [num, den] = node.args;
+      return isMultipleOfPi(num) && isRational(den);
+    }
+    case NodeType.Add:
+      return node.args.every(isMultipleOfPi);
+    default:
+      return false;
+  }
+};
+
+/**
+ * The unit of an angle: degrees or radians.
+ */
+export type AngleUnit = 'degree' | 'radian';
+
+/**
+ * Options for `getAngleUnit`.
+ */
+export type AngleUnitOptions = {
+  /**
+   * What a multiple of π, such as `3π/2` or `2πr`, means when it has no unit
+   * of its own:
+   *
+   * - `'radian'` (the default): an angle in radians.
+   * - `'number'`: a plain number, such as the area `9π` of a circle or the
+   *   length `2π`.  It has no unit, like `2` or `x`.
+   */
+  readonly multiplesOfPi?: 'radian' | 'number';
+};
+
+/**
+ * Returns the unit that the angle `node` is in, or undefined if it doesn't
+ * have one.
+ *
+ * - A Quantity in degrees, such as `30°` or `-30°`, is in degrees.
+ * - A multiple of π, such as `3π/2`, `\frac{3}{2}π` or `π/6 + 2kπ`, is in
+ *   radians, unless `options.multiplesOfPi` is `'number'`.
+ *
+ * Anything else, such as `2` or `x`, has no unit of its own.  As the
+ * argument of a trig function, such as `\sin 2`, it's in radians.
+ */
+export const getAngleUnit = (
+  node: types.Node,
+  options: AngleUnitOptions = {},
+): AngleUnit | undefined => {
+  switch (node.type) {
+    case NodeType.Quantity:
+      return node.unit;
+    case NodeType.Neg:
+    case NodeType.Parens:
+      return getAngleUnit(node.arg, options);
+    default: {
+      const { multiplesOfPi = 'radian' } = options;
+      return multiplesOfPi === 'radian' && isMultipleOfPi(node)
+        ? 'radian'
+        : undefined;
+    }
+  }
+};

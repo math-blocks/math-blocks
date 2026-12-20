@@ -273,6 +273,15 @@ describe('builders', () => {
     });
   });
 
+  test('quantity', () => {
+    const arg = builders.number('30');
+    expect(builders.quantity(arg, 'degree')).toMatchObject({
+      type: 'Quantity',
+      arg,
+      unit: 'degree',
+    });
+  });
+
   describe('binary operations', () => {
     test.each([
       ['div', 'Div'],

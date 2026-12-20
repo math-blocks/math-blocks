@@ -402,6 +402,41 @@ describe('Lexer', () => {
       });
     });
 
+    describe('degrees', () => {
+      it('should lex ° as a Degree token', () => {
+        const tokens = Lexer.lexRow(
+          row([char('3'), char('0'), char('\u00B0')]),
+        );
+        expect(tokens.children).toMatchObject([
+          { name: 'Number', value: '30', loc: { start: 0, end: 2 } },
+          { name: 'Degree', loc: { start: 2, end: 3 } },
+        ]);
+      });
+
+      it.each(['\u2218', '\u00B0'])(
+        'should lex a superscript %s on its own as a Degree token',
+        (sign) => {
+          const tokens = Lexer.lexRow(
+            row([char('3'), char('0'), subsup(undefined, [char(sign)])]),
+          );
+          expect(tokens.children).toMatchObject([
+            { name: 'Number', value: '30', loc: { start: 0, end: 2 } },
+            { name: 'Degree', loc: { start: 2, end: 3 } },
+          ]);
+        },
+      );
+
+      // Neither is a degree sign, so the ∘ in it is lexed, and throws.
+      it.each([
+        ['with a subscript', subsup([char('1')], [char('\u2218')])],
+        ['with more than ∘', subsup(undefined, [char('\u2218'), char('2')])],
+      ])('should lex the ∘ in a superscript %s', (_, node) => {
+        expect(() => Lexer.lexRow(row([char('x'), node]))).toThrow(
+          "'\u2218' isn't supported yet",
+        );
+      });
+    });
+
     it.each([
       ['/', "'/' isn't supported yet, use a fraction (\\frac in TeX) instead"],
       ['!', "'!' isn't supported yet"],
@@ -424,6 +459,7 @@ describe('Lexer', () => {
       ['\u2248', "'\u2248' isn't supported yet"], // ≈ almost equal to (\approx)
       ['\u22a5', "'\u22a5' isn't supported yet"], // ⊥ perpendicular (\perp)
       ['\u2225', "'\u2225' isn't supported yet"], // ∥ parallel to (\parallel)
+      // A ∘ that isn't a superscript on its own isn't a degree sign.
       ['\u2218', "'\u2218' isn't supported yet"], // ∘ ring operator (\circ)
       ['?', "Unexpected character '?' (U+003F)"],
     ])('should throw on %s', (symbol, message) => {

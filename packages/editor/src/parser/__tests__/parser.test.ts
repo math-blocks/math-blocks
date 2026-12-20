@@ -1041,6 +1041,55 @@ describe('EditorParser', () => {
     });
   });
 
+  describe('degrees', () => {
+    const degree = '\u00B0';
+
+    test('30°', () => {
+      const ast = parser.parse(util.row(`30${degree}`));
+      expect(ast).toMatchInlineSnapshot(`(Quantity 30 :unit degree)`);
+      expect(ast.loc).toEqual({ path: [], start: 0, end: 3 });
+    });
+
+    test('a superscript ∘', () => {
+      const ast = parser.parse(
+        row([char('3'), char('0'), subsup(undefined, [char('\u2218')])]),
+      );
+      expect(ast).toMatchInlineSnapshot(`(Quantity 30 :unit degree)`);
+    });
+
+    test('sin30°', () => {
+      expect(parser.parse(util.row(`sin30${degree}`))).toMatchInlineSnapshot(`
+        (Sin (Quantity 30 :unit degree))
+      `);
+    });
+
+    test('° binds more tightly than implicit multiplication', () => {
+      expect(parser.parse(util.row(`2x${degree}`))).toMatchInlineSnapshot(`
+        (mul.imp
+          2
+          (Quantity x :unit degree))
+      `);
+    });
+
+    test('−30° negates 30°', () => {
+      expect(parser.parse(util.row(`\u221230${degree}`))).toMatchInlineSnapshot(
+        `(neg (Quantity 30 :unit degree))`,
+      );
+    });
+
+    test('a value with two units throws', () => {
+      expect(() => parser.parse(util.row(`30${degree}${degree}`))).toThrow(
+        'A value can only have one unit',
+      );
+    });
+
+    test('° on its own throws', () => {
+      expect(() => parser.parse(util.row(degree))).toThrow(
+        "Unexpected 'Degree' atom",
+      );
+    });
+  });
+
   describe('functions', () => {
     test('a function typed one letter at a time', () => {
       expect(parser.parse(util.row('sinx'))).toMatchInlineSnapshot(`(Sin x)`);

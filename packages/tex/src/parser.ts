@@ -78,6 +78,14 @@ class Parser {
       case '^': {
         this.consume(); // '^'
         const sup = this.parseScript();
+        // `30^\\circ` and `30^{\\circ}` are `30°`.
+        if (
+          sup.length === 1 &&
+          sup[0].type === 'char' &&
+          sup[0].value === '\u2218'
+        ) {
+          return builders.char('\u00b0');
+        }
         return builders.subsup(undefined, sup);
       }
       case '\\': {
@@ -1018,6 +1026,9 @@ const NAMED_DELIMITERS: Record<string, string> = {
 // pick them.
 const PARSE_ONLY_MACROS: Record<string, string> = {
   ...NAMED_DELIMITERS,
+  // `\\degree` is from the gensymb package.  `Tex.print` prints `°` as
+  // `^{\\circ}`.
+  degree: '\u00b0',
   varepsilon: '\u03b5',
   varphi: '\u03c6',
   vartheta: '\u03b8',
