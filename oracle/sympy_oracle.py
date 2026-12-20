@@ -153,6 +153,15 @@ def same_items(a_items, b_items):
 MAX_WINDOW = 2000
 
 
+def largest(values):
+    """The largest of exact SymPy numbers, kept exact.
+
+    It compares them by their numeric values, since SymPy can't always order
+    two exact numbers such as 5*pi/6 and asin(1/3) itself.
+    """
+    return max(values, key=lambda v: float(sympy.N(v, 30)), default=S.Zero)
+
+
 def extent(solutions):
     """What `window` needs to see all of `solutions`.
 
@@ -166,13 +175,13 @@ def extent(solutions):
     ...     ImageSet(Lambda(n, 2*n*pi + pi/6), Integers),
     ...     ImageSet(Lambda(n, 2*n*pi + 5*pi/6), Integers),
     ... ))
-    ([2*pi, 2*pi], 2.6179938779914944)
+    ([2*pi, 2*pi], 5*pi/6)
 
-    Both parts repeat every 2*pi, and the largest offset is 5*pi/6, about
-    2.618. A finite part adds to the radius, but not to the steps:
+    Both parts repeat every 2*pi, and the largest offset is 5*pi/6. A finite
+    part adds to the radius, but not to the steps:
 
     >>> extent(Union(ImageSet(Lambda(n, n*pi), Integers), FiniteSet(-7)))
-    ([pi], 7.0)
+    ([pi], 7)
 
     A set it can't enumerate, such as a half-line, gives None:
 
@@ -180,30 +189,30 @@ def extent(solutions):
     True
     """
     if solutions is S.EmptySet:
-        return [], 0.0
+        return [], S.Zero
     if isinstance(solutions, sympy.FiniteSet):
-        return [], max(abs(complex(sympy.N(x, 30))) for x in solutions)
+        return [], largest(sympy.Abs(x) for x in solutions)
     if isinstance(solutions, sympy.ImageSet):
         (k,) = solutions.lamda.variables
         poly = sympy.Poly(solutions.lamda.expr, k)
         if solutions.base_sets != (S.Integers,) or poly.degree() != 1:
             return None
         a, b = poly.all_coeffs()
-        return [abs(a)], float(abs(b))
+        return [abs(a)], abs(b)
     if isinstance(solutions, (sympy.Union, sympy.Intersection)):
-        steps, radius = [], 0.0
+        steps, radii = [], []
         for arg in solutions.args:
             if isinstance(arg, sympy.Interval):
                 if not (arg.start.is_finite and arg.end.is_finite):
                     return None
-                radius = max(radius, float(abs(arg.start)), float(abs(arg.end)))
+                radii += [abs(arg.start), abs(arg.end)]
                 continue
             part = extent(arg)
             if part is None:
                 return None
             steps += part[0]
-            radius = max(radius, part[1])
-        return steps, radius
+            radii.append(part[1])
+        return steps, largest(radii)
     return None
 
 
@@ -261,7 +270,7 @@ def window_bounds(a, b):
     period = common_period(extents[0][0] + extents[1][0])
     if period is None:
         return None
-    reach = max(extents[0][1], extents[1][1]) + float(period)
+    reach = float(largest([extents[0][1], extents[1][1]]) + period)
     if reach > MAX_WINDOW:
         return None
     return (-reach - 0.3, reach + 0.7)
