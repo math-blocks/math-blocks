@@ -165,6 +165,8 @@ describe('areEquivalent with trig functions', () => {
   });
 
   test('compares constants at a pole', () => {
+    // Neither side has a variable, so each is either defined or not.
+    // tan(pi/2) is never defined, since cos(pi/2) = 0, while 1 always is.
     expect(areEquivalent(parse('\\tan \\frac{\\pi}{2}'), parse('1'))).toBe(
       'different-domain',
     );
