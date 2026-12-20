@@ -39,6 +39,88 @@ const CENTERED_DOTS_PARENTS: readonly Semantic.types.Node['type'][] = [
   Semantic.NodeType.GreaterThanOrEquals,
 ];
 
+// The name that each function of one argument is written with, e.g. `\sin`.
+const FUNCTION_NAMES: Readonly<
+  Partial<Record<Semantic.types.Node['type'], string>>
+> = {
+  Sin: 'sin',
+  Cos: 'cos',
+  Tan: 'tan',
+  Cot: 'cot',
+  Sec: 'sec',
+  Csc: 'csc',
+  ArcSin: 'arcsin',
+  ArcCos: 'arccos',
+  ArcTan: 'arctan',
+  ArcCot: 'arccot',
+  ArcSec: 'arcsec',
+  ArcCsc: 'arccsc',
+  Sinh: 'sinh',
+  Cosh: 'cosh',
+  Tanh: 'tanh',
+  Coth: 'coth',
+  Sech: 'sech',
+  Csch: 'csch',
+  ArcSinh: 'arcsinh',
+  ArcCosh: 'arccosh',
+  ArcTanh: 'arctanh',
+  ArcCoth: 'arccoth',
+  ArcSech: 'arcsech',
+  ArcCsch: 'arccsch',
+  Ln: 'ln',
+};
+
+type NamedFunction = Semantic.types.Node & {
+  readonly arg: Semantic.types.Node;
+};
+
+/**
+ * Whether `node` is a function of one argument that's written with its name,
+ * such as `\sin x` or `\ln x`.
+ */
+const isNamedFunction = (node: Semantic.types.Node): boolean =>
+  node.type in FUNCTION_NAMES;
+
+/**
+ * The named function that `node` starts with, if it's written as one, e.g.
+ * the `\sin` of `\sin x` or of `\sin^2 x`.
+ */
+const leadingFunction = (
+  node: Semantic.types.Node,
+): NamedFunction | undefined => {
+  if (isNamedFunction(node)) {
+    return node as NamedFunction;
+  }
+  if (node.type === Semantic.NodeType.Power && isPowerOfFunction(node)) {
+    return node.base as NamedFunction;
+  }
+  return undefined;
+};
+
+const isMinusOne = (node: Semantic.types.Node): boolean =>
+  (node.type === Semantic.NodeType.Neg &&
+    node.arg.type === Semantic.NodeType.Number &&
+    node.arg.value === '1') ||
+  (node.type === Semantic.NodeType.Number && node.value === '-1');
+
+/**
+ * Whether a power is written with its exponent on the function's name, as in
+ * `\sin^2 x`.  `\sin^{-1} x` is arcsin, so a power of -1 is `(\sin x)^{-1}`.
+ */
+const isPowerOfFunction = (node: Semantic.types.Pow): boolean =>
+  isNamedFunction(node.base) && !isMinusOne(node.exp);
+
+/**
+ * Whether a function's argument can be written without parentheses, as in
+ * `\sin x` or `\sin 2`.  Anything longer is written in parentheses, e.g.
+ * `\sin(2x)`, so that it reads the same to a student as to the parser.
+ */
+const isBareArg = (node: Semantic.types.Node): boolean =>
+  node.type === Semantic.NodeType.Identifier ||
+  node.type === Semantic.NodeType.Number ||
+  node.type === Semantic.NodeType.Pi ||
+  node.type === 'E';
+
 /**
  * Convert Semantic tree to CharNode tree.
  * @param {Semantic.types.Node} expr
@@ -187,10 +269,26 @@ export const print = (
           return false;
         });
 
-        for (const arg of expr.args) {
+        // `\sin x \cos x` is sin(x)·cos(x), but `\sin x y` and even
+        // `\sin(x) y` are sin(xy), so a function that another factor
+        // follows is put in parentheses, e.g. `(\sin x) y`, unless the next
+        // factor is a function too.
+        const wrapFunction = (index: number): boolean => {
+          const next = expr.args[index + 1];
+          return (
+            expr.implicit &&
+            next !== undefined &&
+            leadingFunction(expr.args[index]) !== undefined &&
+            leadingFunction(next) === undefined
+          );
+        };
+
+        for (const [index, arg] of expr.args.entries()) {
           // TODO: we probably also want to wrap things like (a * b)(x * y)
           const wrap =
-            (wrapAll && expr.implicit) || arg.type === Semantic.NodeType.Add;
+            (wrapAll && expr.implicit) ||
+            arg.type === Semantic.NodeType.Add ||
+            wrapFunction(index);
 
           if (wrap) {
             children.push(
@@ -231,6 +329,7 @@ export const print = (
           expr.arg.type === Semantic.NodeType.Root ||
           expr.arg.type === Semantic.NodeType.Quantity || // so does °
           expr.arg.type === Semantic.NodeType.Function ||
+          isNamedFunction(expr.arg) ||
           expr.arg.type === Semantic.NodeType.Derivative ||
           expr.arg.type === Semantic.NodeType.PartialDerivative ||
           expr.arg.type === 'E'
@@ -280,7 +379,15 @@ export const print = (
       case Semantic.NodeType.Power: {
         const { base, exp } = expr;
 
-        if (
+        if (isPowerOfFunction(expr)) {
+          // `\sin^2 x`, which is how students write (sin x)^2.
+          const func = base as NamedFunction;
+          result = builders.row([
+            builders.operatorName(FUNCTION_NAMES[func.type]!),
+            builders.subsup(undefined, _getChildren(style, exp)),
+            ..._printArg(style, func),
+          ]);
+        } else if (
           base.type === Semantic.NodeType.Identifier ||
           base.type === Semantic.NodeType.Number ||
           base.type === 'E'
@@ -493,6 +600,13 @@ export const print = (
         break;
       }
       default: {
+        if (isNamedFunction(expr)) {
+          result = builders.row([
+            builders.operatorName(FUNCTION_NAMES[expr.type]!),
+            ..._printArg(style, expr as NamedFunction),
+          ]);
+          break;
+        }
         throw new Error(`print doesn't handle ${expr.type} nodes yet`);
       }
     }
@@ -521,6 +635,21 @@ export const print = (
 
     return children;
   };
+
+  // A named function's argument, in parentheses unless it's a single symbol.
+  const _printArg = (
+    context: types.Style,
+    func: NamedFunction,
+  ): types.CharNode[] =>
+    isBareArg(func.arg)
+      ? _getChildren(context, func.arg)
+      : [
+          builders.delimited(
+            _getChildren(context, func.arg),
+            { ...builders.char('('), style: context },
+            { ...builders.char(')'), style: context },
+          ),
+        ];
 
   // A function's arguments, separated by commas.
   const _getArgs = (
