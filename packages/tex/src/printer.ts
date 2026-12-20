@@ -39,6 +39,9 @@ const PRINT_AS: Record<string, string> = {
   '\u211a': '\\mathbb{Q}', // ℚ
   '\u211d': '\\mathbb{R}', // ℝ
   '\u2124': '\\mathbb{Z}', // ℤ
+  // `\\degree` needs the gensymb package in LaTeX, but every TeX reader
+  // knows a superscript `\\circ`.
+  '\u00b0': '^{\\circ}', // °
 };
 
 // The TeX command for each Unicode spacing code point that has one. The
@@ -241,9 +244,21 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
         // printed as one group, e.g. `\\textcolor{red}{2x}` or `\\cancel{2}`.
         type Run = { style: types.Style; tex: string; last: string };
         const runs: Run[] = [];
-        for (const child of node.children) {
+        node.children.forEach((child, index) => {
           const run = runs[runs.length - 1];
-          const tex = _print(child);
+          let tex = _print(child);
+          // A `°` is printed as a superscript, which can't follow another
+          // one, so it gets an empty base: `x^{2}{}^{\\circ}`.  `Tex.parse`
+          // reads it the same as `x^{2}^{\\circ}`, but LaTeX stops with "Double
+          // superscript", and KaTeX and MathJax report one too, so without
+          // the `{}` the TeX couldn't be pasted into them.
+          if (
+            child.type === 'char' &&
+            child.value === '\u00b0' &&
+            node.children[index - 1]?.type === NodeType.SubSup
+          ) {
+            tex = `{}${tex}`;
+          }
           if (
             run &&
             run.style.color === child.style.color &&
@@ -254,7 +269,7 @@ export const print = (node: types.CharNode, options: Options = {}): string => {
           } else {
             runs.push({ style: child.style, tex, last: tex });
           }
-        }
+        });
         let result = '';
         let prev = '';
         for (const { style, tex, last } of runs) {

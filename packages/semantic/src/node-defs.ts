@@ -189,6 +189,14 @@ export const definitions: Record<string, Descriptor> = {
   ArcSech: Operation('ArcSech', 'unary', 'arith'),
   ArcCsch: Operation('ArcCsch', 'unary', 'arith'),
 
+  // A value with a unit of measure, e.g. `30°` is a Quantity with the arg 30
+  // and the unit 'degree'.  See `Unit` in types.ts for the units.  An angle
+  // without a unit, such as `3π/2`, is in radians, see `getAngleUnit` in
+  // util.ts.
+  Quantity: Operation('Quantity', 'unary', 'arith', undefined, {
+    unit: 'Unit',
+  }),
+
   Log: Operation('Log', 'binary', 'arith', ['base', 'arg']),
   Ln: Operation('Ln', 'unary', 'arith'),
   Exp: Operation('Exp', 'unary', 'arith'),
