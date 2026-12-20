@@ -90,6 +90,11 @@ const describeKind = (step: DraftStep): string => {
     case StepKind.ArcCotRule:
     case StepKind.ArcSecRule:
     case StepKind.ArcCscRule:
+    case StepKind.PythagoreanIdentity:
+    case StepKind.QuotientIdentity:
+    case StepKind.ReciprocalIdentity:
+    case StepKind.EvenOddIdentity:
+    case StepKind.CofunctionIdentity:
       return step.kind;
     case StepKind.SolveForVariable:
     case StepKind.SolveSystem:

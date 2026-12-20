@@ -341,6 +341,16 @@ export const describeStep = (
       return 'Use the derivative of arcsec';
     case Solver.StepKind.ArcCscRule:
       return 'Use the derivative of arccsc';
+    case Solver.StepKind.PythagoreanIdentity:
+      return 'Use a Pythagorean identity';
+    case Solver.StepKind.QuotientIdentity:
+      return 'Use a quotient identity';
+    case Solver.StepKind.ReciprocalIdentity:
+      return 'Use a reciprocal identity';
+    case Solver.StepKind.EvenOddIdentity:
+      return 'Use an even-odd identity';
+    case Solver.StepKind.CofunctionIdentity:
+      return 'Use a cofunction identity';
   }
 };
 

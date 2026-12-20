@@ -408,12 +408,13 @@ describe('differentiate', () => {
       `);
     });
 
-    test('D6: tan x as sin x over cos x, before the identities tidy it', () => {
-      // TODO(#1567): finish with \sec^2 x, using cos^2 x + sin^2 x = 1.
+    test('D6: tan x as sin x over cos x, with a Pythagorean identity', () => {
+      // `simplify` doesn't rewrite `\frac{1}{\cos^2 x}` as `\sec^2 x`: both
+      // are fine as answers.
       expect(printTree(diff('\\frac{\\sin x}{\\cos x}')).slice(0, 2))
         .toMatchInlineSnapshot(`
           [
-            "\\frac{\\sin x}{\\cos x} -> \\frac{\\cos^{2}x+\\sin^{2}x}{\\cos^{2}x} (differentiate)",
+            "\\frac{\\sin x}{\\cos x} -> \\frac{1}{\\cos^{2}x} (differentiate)",
             "  \\frac{\\sin x}{\\cos x} -> \\frac{\\cos x\\cos x+\\sin x\\sin x}{\\cos^{2}x} (quotient-rule)",
           ]
         `);

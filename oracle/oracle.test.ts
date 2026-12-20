@@ -10,6 +10,10 @@
  *   solver goes through, and valid and invalid rewrites of the problem
  * - `checkStep`'s `simplified` flag is right on answers such as `x = 10/4`
  *
+ * For each random trig problem from `trigProblem`, it checks that `simplify`
+ * uses a fundamental identity and that every step keeps the expression
+ * equal.
+ *
  * Known bugs are listed below, so the test fails only on new ones.
  * `'unknown'` verdicts never fail it: it prints how many there were, for each
  * kind of step, along with how many steps `applySteps` can't replay.
@@ -27,6 +31,7 @@ import {
   applySteps,
   isGaveUp,
   solveProblem,
+  StepKind,
   type Solution,
   type Step,
 } from '@math-blocks/solver';
@@ -43,13 +48,14 @@ import { seeds } from '../packages/solver/src/testing/random';
 // oxlint-disable-next-line no-restricted-imports
 import { differentiate } from '../packages/solver/src/differentiate/differentiate';
 // oxlint-disable-next-line no-restricted-imports
-import { StepKind, type DraftStep } from '../packages/solver/src/types';
+import type { DraftStep } from '../packages/solver/src/types';
 import {
   ALL_MUTATIONS,
   VALID_MUTATIONS,
   mutate,
   problem,
   trigDerivative,
+  trigProblem,
   type Problem,
 } from './problems';
 import {
@@ -678,6 +684,68 @@ describe('trig', () => {
     });
     expect(answer.result).toBe(true);
   });
+
+  // The step kinds of the fundamental identities, one of which each
+  // `trigProblem` must use.
+  const IDENTITY_KINDS: ReadonlySet<string> = new Set([
+    StepKind.PythagoreanIdentity,
+    StepKind.QuotientIdentity,
+    StepKind.ReciprocalIdentity,
+    StepKind.EvenOddIdentity,
+    StepKind.CofunctionIdentity,
+  ]);
+
+  test(
+    'simplifying with the fundamental identities keeps each step equal',
+    { timeout },
+    async () => {
+      const problems = SEEDS.map(trigProblem);
+      const checks: { label: string; prev: Node; next: Node }[] = [];
+      const failures: string[] = [];
+      for (const p of problems) {
+        const solution = solveProblem({
+          type: 'SimplifyExpression',
+          expression: p.node,
+        });
+        if (!solution || isGaveUp(solution)) {
+          failures.push(`${p.label}: didn't simplify ${show(p.node)}`);
+          continue;
+        }
+        const steps = allSteps(solution.steps);
+        if (!steps.some((step) => IDENTITY_KINDS.has(step.kind))) {
+          failures.push(
+            `${p.label}: used no identity on ${show(p.node)} -> ${show(solution.answer)}`,
+          );
+        }
+        checks.push({
+          label: `${p.label} (${p.identity}): the answer`,
+          prev: p.node,
+          next: solution.answer,
+        });
+        for (const step of steps) {
+          checks.push({
+            label: `${p.label} (${p.identity}): ${step.kind}`,
+            prev: step.before,
+            next: step.after,
+          });
+        }
+      }
+      const answers = await ask(
+        checks.map(({ prev, next }) => equivalent(prev, next)),
+      );
+      checks.forEach(({ label, prev, next }, i) => {
+        if (answers[i].result !== true) {
+          failures.push(
+            `${label}: SymPy says ${String(answers[i].result)} for ${show(prev)} -> ${show(next)} ${answers[i].error ?? ''}`,
+          );
+        }
+      });
+      console.log(
+        `Fundamental identities: ${problems.length} problems, ${checks.length} steps checked`,
+      );
+      expect(failures).toEqual([]);
+    },
+  );
 
   const HALF_OPEN_CIRCLE = {
     lo: parse('0'),

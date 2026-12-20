@@ -6,6 +6,8 @@ import * as Semantic from '@math-blocks/semantic';
 // The packages don't export their test helpers, so import them by path.
 // oxlint-disable-next-line no-restricted-imports
 import { mulberry32, type Rng } from '../packages/solver/src/oracle/prng';
+// oxlint-disable-next-line no-restricted-imports
+import { parse } from '../packages/solver/src/test-util';
 
 const { builders } = Semantic;
 type Node = Semantic.types.Node;
@@ -436,3 +438,118 @@ export const ALL_MUTATIONS: readonly Mutation[] = [
   'distribute to the first term only',
   'divide both sides by the variable',
 ];
+
+/** Which fundamental identity a trig problem from `trigProblem` is about. */
+export type TrigIdentity =
+  | 'pythagorean'
+  | 'quotient and reciprocal'
+  | 'several'
+  | 'even-odd'
+  | 'cofunction';
+
+export type TrigProblem = {
+  /** How to re-create it, e.g. `trigProblem(12)`. */
+  readonly label: string;
+  readonly identity: TrigIdentity;
+  /** The expression to simplify. */
+  readonly node: Node;
+};
+
+const TRIG_FUNCTIONS = ['sin', 'cos', 'tan', 'cot', 'sec', 'csc'] as const;
+
+/** `\sin u`, or `\sin^2 u` with `power`, written so that `u` parses alone. */
+const fn = (name: string, u: string, power?: string): string =>
+  `\\${name}${power ? `^${power}` : ''}(${u})`;
+
+/** `k` and `text` multiplied, written the way a student would: `2\sin x`. */
+const coeff = (k: number, text: string): string =>
+  k === 1 ? text : `${k}${text}`;
+
+/**
+ * The random problem for `seed` that simplifies with the fundamental trig
+ * identities, such as `1 - \cos^2 x` or `\tan x \cos x`.
+ *
+ * @param seed Seeds the random number generator, so the same seed always
+ *   gives the same problem.
+ * @returns The problem, with a label that names the seed and which identity
+ *   it's about.
+ */
+export const trigProblem = (seed: number): TrigProblem => {
+  const rng = mulberry32(seed);
+  const label = `trigProblem(${seed})`;
+  const u = pick(rng, ['x', '2x', '3x', '\\theta']);
+  const k = pick(rng, [1, 1, 2, 3, 5]);
+  const identity = pick<TrigIdentity>(rng, [
+    'pythagorean',
+    'quotient and reciprocal',
+    'several',
+    'even-odd',
+    'cofunction',
+  ]);
+  /** Shuffles two terms or factors, so both orders come up. */
+  const either = (a: string, b: string): [string, string] =>
+    rng() < 0.5 ? [a, b] : [b, a];
+  let text: string;
+  switch (identity) {
+    case 'pythagorean': {
+      const [first, second] = pick(rng, [
+        // a^2 + b^2 = c^2, in either order
+        either(coeff(k, fn('sin', u, '2')), coeff(k, fn('cos', u, '2'))),
+        either(String(k), coeff(k, fn('tan', u, '2'))),
+        either(String(k), coeff(k, fn('cot', u, '2'))),
+      ]);
+      const sums: string[] = [
+        `${first} + ${second}`,
+        // c^2 - a^2 = b^2
+        `${k} - ${coeff(k, fn(pick(rng, ['sin', 'cos']), u, '2'))}`,
+        `${coeff(k, fn('sec', u, '2'))} - ${pick(rng, [String(k), coeff(k, fn('tan', u, '2'))])}`,
+        `${coeff(k, fn('csc', u, '2'))} - ${pick(rng, [String(k), coeff(k, fn('cot', u, '2'))])}`,
+        // a^2 - c^2 = -b^2
+        `${coeff(k, fn(pick(rng, ['sin', 'cos']), u, '2'))} - ${k}`,
+      ];
+      text = pick(rng, sums);
+      // Sometimes with another term, which must be left alone.
+      if (rng() < 0.3) {
+        text = `${text} + ${pick(rng, ['y', '4', fn('sin', u)])}`;
+      }
+      break;
+    }
+    case 'quotient and reciprocal': {
+      const [f, g] = pick(rng, [
+        ['tan', 'cos'],
+        ['cot', 'sin'],
+        ['sec', 'cos'],
+        ['csc', 'sin'],
+        ['cot', 'tan'],
+      ]);
+      const [a, b] = either(fn(f, u), fn(g, u, rng() < 0.3 ? '2' : undefined));
+      text = coeff(k, `${a} ${b}`);
+      break;
+    }
+    case 'several':
+      text = pick(rng, [
+        `\\frac{${k} - ${coeff(k, fn('sin', u, '2'))}}{${fn('cos', u)}}`,
+        `\\frac{1 - ${fn('cos', u, '2')}}{${fn('sin', u)}}`,
+        `${fn('sin', u)} ${fn('csc', u)} - ${fn('cos', u, '2')}`,
+        `${fn('sec', u)} ${fn('cos', u)} - ${fn('sin', u, '2')}`,
+        `${fn('tan', u)} ${fn('cos', u)} + ${fn('sin', u)}`,
+        `\\frac{${fn('sec', u, '2')} - 1}{${fn('tan', u)}}`,
+      ]);
+      break;
+    case 'even-odd': {
+      const f = pick(rng, TRIG_FUNCTIONS);
+      text = pick(rng, [
+        coeff(k, fn(f, `-${u}`)),
+        `${fn(f, `-${u}`)} + ${fn(f, u)}`,
+        `${fn(f, `-${u}`)} - ${fn(f, u)}`,
+      ]);
+      break;
+    }
+    case 'cofunction': {
+      const f = pick(rng, TRIG_FUNCTIONS);
+      text = coeff(k, fn(f, `\\frac{\\pi}{2} - ${u}`));
+      break;
+    }
+  }
+  return { label, identity, node: parse(text) };
+};
