@@ -293,6 +293,11 @@ describe('restrictions', () => {
   test.each([
     ['\\frac{x}{x} = 1', '1 = 1', ['x \\neq 0'], 'same'],
     ['2x = 0 \\cdot \\frac{1}{x} + 4', '2x = 4', ['x \\neq 0'], 'same'],
+    // The restriction is on a variable that's only on the right, and the
+    // left side of the restricted equation is a constant.
+    ['1 = \\frac{x}{x}', '1 = 1', ['x \\neq 0'], 'same'],
+    ['1 = \\frac{y}{y} + x', '1 = 1 + x', ['y \\neq 0'], 'same'],
+    ['1 = \\frac{x}{x}', '1 = 1', ['x \\neq 1'], 'different'],
     // x = 0 is the only solution, so restricting it out leaves none.
     ['x = 0', 'x = 0', ['x \\neq 0'], 'different'],
   ])('%s and %s with %j: %s', (a, b, restrictions, expected) => {
