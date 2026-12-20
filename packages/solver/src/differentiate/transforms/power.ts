@@ -2,6 +2,8 @@ import { types, builders } from '@math-blocks/semantic';
 
 import { containsIdentifier } from '../../solve-linear/solve-linear';
 import { StepKind, type DraftStep } from '../../types';
+import { productOf } from './order';
+import { isTrigFunction } from './trig';
 
 export const powerRule = (
   differentiate: (node: types.Node) => DraftStep | void,
@@ -29,7 +31,9 @@ export const powerRule = (
   // The chain rule for a power of something other than the variable, such as
   // (2x + 1)^3: d/dx u^n = n·u′·u^(n−1). The exponent must be constant, as in
   // the power rule. u′ goes before the power so that its coefficient and
-  // variables are written at the front, e.g. 10x(x^2 + 1)^4.
+  // variables are written at the front, e.g. 10x(x^2 + 1)^4. For a power of a
+  // trig function, students write u′ after it instead, e.g.
+  // 2\sin x \cos x for \sin^2 x.
   if (
     containsIdentifier(node.base, variable) &&
     !containsIdentifier(node.exp, variable)
@@ -41,7 +45,9 @@ export const powerRule = (
     return {
       kind: StepKind.ChainRule,
       before: node,
-      after: builders.mul([node.exp, step.after, lowered], true),
+      after: isTrigFunction(node.base)
+        ? productOf([node.exp, lowered, step.after])
+        : builders.mul([node.exp, step.after, lowered], true),
       substeps: [step],
     };
   }

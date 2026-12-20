@@ -37,18 +37,24 @@ import { print } from '../packages/grader/src/testing';
 // oxlint-disable-next-line no-restricted-imports
 import { areEquivalent } from '../packages/solver/src/oracle/equivalence';
 // oxlint-disable-next-line no-restricted-imports
-import { parse } from '../packages/solver/src/test-util';
+import { parse, print as printExpr } from '../packages/solver/src/test-util';
 // oxlint-disable-next-line no-restricted-imports
 import { seeds } from '../packages/solver/src/testing/random';
+// oxlint-disable-next-line no-restricted-imports
+import { differentiate } from '../packages/solver/src/differentiate/differentiate';
+// oxlint-disable-next-line no-restricted-imports
+import { StepKind, type DraftStep } from '../packages/solver/src/types';
 import {
   ALL_MUTATIONS,
   VALID_MUTATIONS,
   mutate,
   problem,
+  trigDerivative,
   type Problem,
 } from './problems';
 import {
   ask,
+  derivative,
   equivalent,
   sameSolutions,
   simplest,
@@ -735,4 +741,131 @@ describe('trig', () => {
     );
     expect(result.result).toBe(same);
   });
+});
+
+describe('trig derivatives', () => {
+  // The steps whose `after` is the derivative of their `before`.  Any other
+  // step, such as 'simplify-expression' and its substeps, rewrites its
+  // `before` into something equal to it.
+  const DIFFERENTIATION_KINDS: ReadonlySet<string> = new Set([
+    StepKind.Differentiate,
+    StepKind.PowerRule,
+    StepKind.ProductRule,
+    StepKind.QuotientRule,
+    StepKind.ChainRule,
+    StepKind.SinRule,
+    StepKind.CosRule,
+    StepKind.TanRule,
+    StepKind.CotRule,
+    StepKind.SecRule,
+    StepKind.CscRule,
+    StepKind.ArcSinRule,
+    StepKind.ArcCosRule,
+    StepKind.ArcTanRule,
+    StepKind.ArcCotRule,
+    StepKind.ArcSecRule,
+    StepKind.ArcCscRule,
+  ]);
+
+  // A trig rule's step for a function of something other than x, such as
+  // `\sin(3x) -> \cos(3x)`, is the derivative with respect to that
+  // argument: the chain rule step around it multiplies by the argument's
+  // derivative.  So it's checked as `\sin u -> \cos u`.
+  const TRIG_RULE_KINDS: ReadonlySet<string> = new Set(
+    [...DIFFERENTIATION_KINDS].filter(
+      (kind) =>
+        ![
+          StepKind.Differentiate,
+          StepKind.PowerRule,
+          StepKind.ProductRule,
+          StepKind.QuotientRule,
+          StepKind.ChainRule,
+        ].includes(kind as StepKind),
+    ),
+  );
+  const u = builders.identifier('u');
+  const withoutIds = (node: Node): string =>
+    JSON.stringify(node, (key, value: unknown) =>
+      key === 'id' || key === 'loc' ? undefined : value,
+    );
+  const query = (step: DraftStep): Query => {
+    if (!DIFFERENTIATION_KINDS.has(step.kind)) {
+      return equivalent(step.before, step.after);
+    }
+    const arg = 'arg' in step.before ? step.before.arg : undefined;
+    if (
+      !TRIG_RULE_KINDS.has(step.kind) ||
+      !arg ||
+      (arg.type === 'Identifier' && arg.name === 'x')
+    ) {
+      return derivative(step.before, step.after, 'x');
+    }
+    const target = withoutIds(arg);
+    const replace = (node: Node): Node =>
+      Semantic.util.traverse(node, {
+        exit: (n) => (withoutIds(n) === target ? u : undefined),
+      });
+    return derivative(replace(step.before), replace(step.after), 'u');
+  };
+
+  const drafts = (step: DraftStep): DraftStep[] => [
+    step,
+    ...step.substeps.flatMap(drafts),
+  ];
+
+  test(
+    'every step of a trig derivative agrees with SymPy',
+    { timeout },
+    async () => {
+      const unsolved: string[] = [];
+      const checks: { label: string; query: Query }[] = [];
+      for (const seed of SEEDS) {
+        const { label, node } = trigDerivative(seed);
+        const step = differentiate(node, 'x');
+        if (!step) {
+          unsolved.push(`${label}: ${printExpr(node)}`);
+          continue;
+        }
+        for (const s of drafts(step)) {
+          checks.push({
+            label: `${label}: ${s.kind} ${printExpr(s.before)}  ->  ${printExpr(s.after)}`,
+            query: query(s),
+          });
+        }
+
+        // The same problem through the public API, as `y = …`.
+        const solution = solveProblem({
+          type: 'Differentiate',
+          relation: builders.eq([builders.identifier('y'), node]),
+          variable: builders.identifier('x'),
+        });
+        if (
+          !solution ||
+          isGaveUp(solution) ||
+          solution.answer.type !== 'Equals'
+        ) {
+          unsolved.push(`${label}: solveProblem y = ${printExpr(node)}`);
+          continue;
+        }
+        checks.push({
+          label: `${label}: solveProblem's answer ${printExpr(solution.answer)}`,
+          query: derivative(node, solution.answer.args[1], 'x'),
+        });
+      }
+
+      const answers = await ask(checks.map(({ query }) => query));
+      const wrong = checks
+        .filter((_, i) => answers[i].result === false)
+        .map(({ label }) => label);
+      const undecided = checks.filter((_, i) => answers[i].result === null);
+      console.log(
+        `Trig derivative checks: ${checks.length}, SymPy couldn't decide ${undecided.length}`,
+      );
+      if (process.env.ORACLE_VERBOSE) {
+        undecided.forEach(({ label }) => console.log(`  ${label}`));
+      }
+      expect(unsolved).toEqual([]);
+      expect(wrong).toEqual([]);
+    },
+  );
 });

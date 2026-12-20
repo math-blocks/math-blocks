@@ -183,6 +183,104 @@ export const problem = (seed: number): Problem => {
   }
 };
 
+/** The trig functions, by name, for `trigDerivative`. */
+const TRIG = ['sin', 'cos', 'tan', 'cot', 'sec', 'csc'] as const;
+const INVERSE_TRIG = [
+  'arcsin',
+  'arccos',
+  'arctan',
+  'arccot',
+  'arcsec',
+  'arccsc',
+] as const;
+
+/**
+ * A random trig or inverse trig function to differentiate, of one of the
+ * kinds the trig plan lists as D1 to D12: a trig function of x, a sum of
+ * two, a product with a power of x, a quotient, a function of a linear
+ * expression or of another function, a power of a function, or an inverse
+ * trig function.
+ *
+ * @param seed The random seed.  The same seed always gives the same
+ *   expression.
+ * @returns The expression, with a label that names the seed.  It's always in
+ *   `x`.
+ */
+export const trigDerivative = (
+  seed: number,
+): { readonly label: string; readonly node: Node } => {
+  const rng = mulberry32(seed);
+  const x = builders.identifier('x');
+  const label = `trigDerivative(${seed})`;
+  const f = (arg: Node): Node => builders[pick(rng, TRIG)](arg);
+  // `ax`, `ax + b` or `x^2`.
+  const inner = (): Node => {
+    switch (int(rng, 0, 2)) {
+      case 0:
+        return times(nonZero(rng, 2, 5), x);
+      case 1:
+        return sum([times(nonZero(rng, -4, 4), x), num(nonZero(rng, -5, 5))]);
+      default:
+        return builders.pow(x, builders.number('2'));
+    }
+  };
+  const power = (base: Node, n: number): Node =>
+    builders.pow(base, builders.number(String(n)));
+
+  let node: Node;
+  switch (int(rng, 0, 8)) {
+    case 0:
+      // D1, D2: \sin x
+      node = f(x);
+      break;
+    case 1:
+      // D3: 3\sin x - 2\cos x
+      node = sum([
+        times(nonZero(rng, -5, 5), f(x)),
+        times(nonZero(rng, -5, 5), f(x)),
+      ]);
+      break;
+    case 2:
+      // D4: x^2 \sin x
+      {
+        const n = int(rng, 1, 3);
+        node = builders.mul([n === 1 ? x : power(x, n), f(x)], true);
+      }
+      break;
+    case 3: {
+      // D5, D6: \frac{\sin x}{x} or \frac{\sin x}{\cos x}, with two
+      // different functions.
+      const [top, bottom] = [pick(rng, TRIG), pick(rng, TRIG)];
+      node = builders.div(
+        builders[top](x),
+        rng() < 0.5 || top === bottom ? x : builders[bottom](x),
+      );
+      break;
+    }
+    case 4:
+      // D7: \sin(3x)
+      node = f(inner());
+      break;
+    case 5:
+      // D8: \sin^2 x or \tan^3(2x)
+      node = power(
+        f(rng() < 0.5 ? x : times(nonZero(rng, 2, 4), x)),
+        int(rng, 2, 4),
+      );
+      break;
+    case 6:
+      // D9: \sin(\cos x)
+      node = f(f(x));
+      break;
+    default:
+      // D10 to D12: \arcsin x or \arctan(2x)
+      node = builders[pick(rng, INVERSE_TRIG)](
+        rng() < 0.5 ? x : times(nonZero(rng, 2, 5), x),
+      );
+  }
+  return { label, node };
+};
+
 export type Mutation =
   // Valid steps.
   | 'add to both sides'

@@ -317,6 +317,30 @@ export const describeStep = (
       return 'Use the chain rule';
     case Solver.StepKind.SumRule:
       return 'Differentiate each term';
+    case Solver.StepKind.SinRule:
+      return 'Use the derivative of sin';
+    case Solver.StepKind.CosRule:
+      return 'Use the derivative of cos';
+    case Solver.StepKind.TanRule:
+      return 'Use the derivative of tan';
+    case Solver.StepKind.CotRule:
+      return 'Use the derivative of cot';
+    case Solver.StepKind.SecRule:
+      return 'Use the derivative of sec';
+    case Solver.StepKind.CscRule:
+      return 'Use the derivative of csc';
+    case Solver.StepKind.ArcSinRule:
+      return 'Use the derivative of arcsin';
+    case Solver.StepKind.ArcCosRule:
+      return 'Use the derivative of arccos';
+    case Solver.StepKind.ArcTanRule:
+      return 'Use the derivative of arctan';
+    case Solver.StepKind.ArcCotRule:
+      return 'Use the derivative of arccot';
+    case Solver.StepKind.ArcSecRule:
+      return 'Use the derivative of arcsec';
+    case Solver.StepKind.ArcCscRule:
+      return 'Use the derivative of arccsc';
   }
 };
 

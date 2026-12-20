@@ -285,6 +285,18 @@ const termStep = (
     case StepKind.ProductRule:
     case StepKind.QuotientRule:
     case StepKind.ChainRule:
+    case StepKind.SinRule:
+    case StepKind.CosRule:
+    case StepKind.TanRule:
+    case StepKind.CotRule:
+    case StepKind.SecRule:
+    case StepKind.CscRule:
+    case StepKind.ArcSinRule:
+    case StepKind.ArcCosRule:
+    case StepKind.ArcTanRule:
+    case StepKind.ArcCotRule:
+    case StepKind.ArcSecRule:
+    case StepKind.ArcCscRule:
       return { ...rule, before, after, substeps: [], links };
     default:
       return {

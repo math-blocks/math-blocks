@@ -133,6 +133,12 @@ export type Query =
       readonly integers?: readonly string[];
     }
   | { readonly op: 'equivalent'; readonly a: string; readonly b: string }
+  | {
+      readonly op: 'derivative';
+      readonly a: string;
+      readonly b: string;
+      readonly var: string;
+    }
   | { readonly op: 'simplest'; readonly text: string; readonly value: string };
 
 export type Answer = {
@@ -203,6 +209,21 @@ export const equivalent = (a: Node, b: Node): Query => ({
 });
 
 /**
+ * Asks whether `b` is the derivative of `a`.
+ *
+ * @param a The expression to differentiate.
+ * @param b What its derivative should be.
+ * @param variable The variable to differentiate with respect to.
+ * @returns The query to pass to `ask`.
+ */
+export const derivative = (a: Node, b: Node, variable: string): Query => ({
+  op: 'derivative',
+  a: toSympy(a),
+  b: toSympy(b),
+  var: variable,
+});
+
+/**
  * Asks whether `text` is the number `value` in simplest form: a fraction in
  * lowest terms, or a decimal with that value.
  *
@@ -222,8 +243,8 @@ export const simplest = (text: string, value: Node): Query => ({
  * `$ORACLE_PYTHON`, or `python3`.  It runs asynchronously so that a long run
  * doesn't block the test runner.
  *
- * @param queries The queries, built with `sameSolutions`, `equivalent` and
- *   `simplest`.
+ * @param queries The queries, built with `sameSolutions`, `equivalent`,
+ *   `derivative` and `simplest`.
  * @returns One answer for each query, in the same order.
  * @throws Error when the script fails, such as when SymPy isn't installed,
  *   or when it returns the wrong number of answers.
