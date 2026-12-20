@@ -614,7 +614,6 @@ describe('isMultipleOfPi and getAngleUnit', () => {
   });
 
   describe('with multiplesOfPi set to number', () => {
-    const options = { multiplesOfPi: 'number' } as const;
     const r = builders.identifier('r');
 
     test.each<[string, Node]>([
@@ -629,14 +628,20 @@ describe('isMultipleOfPi and getAngleUnit', () => {
         expect(util.getAngleUnit(node, { multiplesOfPi: 'radian' })).toEqual(
           'radian',
         );
-        expect(util.getAngleUnit(node, options)).toBeUndefined();
+        expect(
+          util.getAngleUnit(node, { multiplesOfPi: 'number' }),
+        ).toBeUndefined();
       },
     );
 
     test('a Quantity in degrees is still in degrees', () => {
-      expect(util.getAngleUnit(deg('30'), options)).toEqual('degree');
+      expect(util.getAngleUnit(deg('30'), { multiplesOfPi: 'number' })).toEqual(
+        'degree',
+      );
       expect(
-        util.getAngleUnit(builders.neg(builders.parens(deg('30'))), options),
+        util.getAngleUnit(builders.neg(builders.parens(deg('30'))), {
+          multiplesOfPi: 'number',
+        }),
       ).toEqual('degree');
     });
   });
