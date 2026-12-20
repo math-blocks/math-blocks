@@ -1,6 +1,7 @@
 // Bundles each renderer for Node and for the browser into dist/, with
 // math-blocks built from the packages' source, and copies the fonts the
-// browser pages load.
+// browser pages load. dist/size/ has math-blocks without React, which is only
+// measured, never run.
 import fs from 'fs';
 import path from 'path';
 import { createRequire } from 'module';
@@ -73,6 +74,33 @@ await esbuild.build({
   outdir: www,
   platform: 'browser',
   format: 'iife',
+  minify: true,
+  loader: { '.module.css': 'local-css', '.woff': 'file' },
+});
+
+// math-blocks again without React and ReactDOM, only to measure its size: an
+// app that already uses React only adds math-blocks' own code.
+await esbuild.build({
+  ...common,
+  plugins: [
+    {
+      name: 'react-external',
+      setup(build) {
+        build.onResolve(
+          { filter: /^(react|react-dom|scheduler)(\/.*)?$/ },
+          (args) => ({
+            path: args.path,
+            external: true,
+          }),
+        );
+      },
+    },
+    sourcePlugin,
+  ],
+  entryPoints: { mb: 'src/browser/mb.tsx' },
+  outdir: path.join(dist, 'size'),
+  platform: 'browser',
+  format: 'esm',
   minify: true,
   loader: { '.module.css': 'local-css', '.woff': 'file' },
 });

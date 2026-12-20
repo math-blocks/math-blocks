@@ -8,8 +8,15 @@ export type Timing = { readonly script: number; readonly paint: number };
 
 /** What the runner calls, as window.LIB. */
 export type BenchmarkPage = {
-  readonly setup: () => Promise<number>;
+  /**
+   * Sets the library up and returns how long that took. With `preloadFonts`
+   * false, web fonts aren't loaded ahead of time, so the size measurement can
+   * see which ones rendering needs.
+   */
+  readonly setup: (preloadFonts?: boolean) => Promise<number>;
   readonly clear: () => void;
+  /** The number of elements, and the size of the HTML, in the container. */
+  readonly dom: () => { readonly elements: number; readonly bytes: number };
   readonly page: () => Promise<Timing>;
   readonly single: () => Promise<Timing>;
   readonly startEdit: () => Promise<void>;
@@ -18,7 +25,7 @@ export type BenchmarkPage = {
 
 /** What each library's page implements. */
 export type Library = {
-  readonly setup: () => Promise<void>;
+  readonly setup: (preloadFonts: boolean) => Promise<void>;
   readonly render: (container: HTMLElement, texs: readonly string[]) => void;
   readonly clear: (container: HTMLElement) => void;
   readonly startEdit: (container: HTMLElement, tex: string) => void;
@@ -50,12 +57,16 @@ export const expose = (library: Library): void => {
     throw new Error('The page has no #c container');
   }
   window.LIB = {
-    async setup() {
+    async setup(preloadFonts = true) {
       const start = performance.now();
-      await library.setup();
+      await library.setup(preloadFonts);
       return performance.now() - start;
     },
     clear: () => library.clear(container),
+    dom: () => ({
+      elements: container.querySelectorAll('*').length,
+      bytes: container.innerHTML.length,
+    }),
     page: () => time(() => library.render(container, PAGE)),
     single: () => time(() => library.render(container, [SINGLE])),
     async startEdit() {
