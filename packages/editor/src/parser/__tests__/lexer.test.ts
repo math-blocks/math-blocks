@@ -408,7 +408,7 @@ describe('Lexer', () => {
           row([char('3'), char('0'), char('\u00B0')]),
         );
         expect(tokens.children).toMatchObject([
-          { name: 'Number', value: '30' },
+          { name: 'Number', value: '30', loc: { start: 0, end: 2 } },
           { name: 'Degree', loc: { start: 2, end: 3 } },
         ]);
       });
@@ -420,7 +420,7 @@ describe('Lexer', () => {
             row([char('3'), char('0'), subsup(undefined, [char(sign)])]),
           );
           expect(tokens.children).toMatchObject([
-            { name: 'Number', value: '30' },
+            { name: 'Number', value: '30', loc: { start: 0, end: 2 } },
             { name: 'Degree', loc: { start: 2, end: 3 } },
           ]);
         },
