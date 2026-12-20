@@ -41,6 +41,9 @@ describe('round', () => {
     [9.996, { significantFigures: 3 }, '10.0'],
     [0, { significantFigures: 3 }, '0.00'],
     [-0.0001, { significantFigures: 1 }, '-0.0001'],
+    // Without an exponent, which `toFixed` writes from 1e21.
+    [1e21, { decimalPlaces: 1 }, `1${'0'.repeat(21)}.0`],
+    [-9.99e20, { significantFigures: 2 }, `-1${'0'.repeat(21)}`],
   ])('%s to %j is %s', (value, precision, expected) => {
     expect(round(value, precision)).toBe(expected);
   });

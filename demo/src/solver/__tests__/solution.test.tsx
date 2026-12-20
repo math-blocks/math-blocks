@@ -172,6 +172,53 @@ describe('SolutionSteps', () => {
     ]);
   });
 
+  test.each([
+    // Each step's first line ends with its note.
+    ['SimplifyExpression', '\\sqrt{39}', ['≈6.24Round to 2 decimal places']],
+    [
+      'SolveQuadraticEquation',
+      'x^2 = 39',
+      ['x≈6.24Round to 2 decimal places', 'x≈−6.24'],
+    ],
+  ] as const)(
+    'a rounded answer is written with ≈: %s %s',
+    (type, tex, expected) => {
+      const given = Editor.parse(Tex.parse(tex));
+      const result = Solver.solveProblem(
+        type === 'SimplifyExpression'
+          ? {
+              type,
+              expression: given,
+              answerForm: { form: 'approximate' },
+            }
+          : {
+              type,
+              relation: given as Semantic.types.NumericRelation,
+              variable: Semantic.builders.identifier('x'),
+              answerForm: { form: 'approximate' },
+            },
+      );
+      if (!result || Solver.isGaveUp(result)) {
+        throw new Error('no solution');
+      }
+      render(
+        <FontDataContext.Provider value={fontData}>
+          <SolutionSteps
+            solution={buildSolution(given, result.steps)}
+            answer={Editor.print(result.answer)}
+            expanded={new Set()}
+            onToggle={() => {}}
+          />
+        </FontDataContext.Provider>,
+      );
+
+      const lines = screen
+        .getAllByTestId('solution-line')
+        .map((line) => line.textContent);
+      expect(lines.slice(-expected.length)).toEqual(expected);
+    },
+  );
+
   test("a section's first step doesn't repeat the line its header shows", () => {
     render(<SystemSolution />);
 

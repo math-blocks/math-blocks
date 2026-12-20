@@ -99,6 +99,11 @@ const checkPrecision = (precision: Precision): void => {
  */
 export const round = (value: number, precision: Precision): string => {
   checkPrecision(precision);
+  // `toFixed` writes `1e21` and up with an exponent.  A float this large is
+  // a whole number, so `BigInt` holds it exactly.
+  if (Math.abs(value) >= Number.MAX_SAFE_INTEGER) {
+    return roundRational(Rational.of(BigInt(value)), precision);
+  }
   let text: string;
   if ('decimalPlaces' in precision) {
     text = value.toFixed(precision.decimalPlaces);

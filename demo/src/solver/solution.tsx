@@ -72,6 +72,7 @@ const Tag = ({
 const relationSymbols: Partial<Record<Semantic.types.Node['type'], string>> = {
   [Semantic.NodeType.Equals]: '=',
   [Semantic.NodeType.NotEquals]: '≠',
+  [Semantic.NodeType.ApproximatelyEquals]: '≈',
   [Semantic.NodeType.LessThan]: '<',
   [Semantic.NodeType.LessThanOrEquals]: '≤',
   [Semantic.NodeType.GreaterThan]: '>',
@@ -84,6 +85,9 @@ type LineMathProps = {
   // The first line of a solution, which isn't a continuation of the line
   // above, so an expression on its own isn't written as `= …`.
   readonly first: boolean;
+  // Whether an expression on its own rounds the line above, so it's written
+  // as `≈ …`.
+  readonly rounded: boolean;
 };
 
 /**
@@ -103,6 +107,7 @@ const LineMath = ({
   node,
   recalled,
   first,
+  rounded,
 }: LineMathProps): React.ReactElement => {
   const fontData = React.useContext(FontDataContext);
   const fontSize = recalled ? 21 : 24;
@@ -124,7 +129,7 @@ const LineMath = ({
     }
 
     const expression = Editor.print(node);
-    const equals = Editor.builders.char('=');
+    const equals = Editor.builders.char(rounded ? '≈' : '=');
     const continued = Editor.builders.row([equals, ...expression.children]);
     const continuedAxis = measureRowAxis(continued, equals, fontData, fontSize);
     if (!first) {
@@ -137,7 +142,7 @@ const LineMath = ({
         left: continuedAxis.after - continuedAxis.right,
       },
     };
-  }, [node, first, fontData, fontSize]);
+  }, [node, first, rounded, fontData, fontSize]);
 
   return (
     <>
@@ -210,6 +215,9 @@ const Line = ({
   const shown = isStart ? active.before : node;
   const coloured = isLinked ? colourNodes(shown, active.colours) : shown;
   const rows = coloured.type === 'Sequence' ? [...coloured.args] : [coloured];
+  // A number that a rounding step gives, e.g. `\sqrt{39}` then `≈ 6.24`.
+  const rounded =
+    view?.step.kind === Solver.StepKind.Approximate && node === view.after;
 
   const lines = rows.map((row, index) => (
     <div
@@ -225,7 +233,12 @@ const Line = ({
       data-linked={isLinked || undefined}
       {...(view ? activationHandlers(view, viewRecalls, activeStep) : {})}
     >
-      <LineMath node={row} recalled={recalled} first={first} />
+      <LineMath
+        node={row}
+        recalled={recalled}
+        first={first}
+        rounded={rounded}
+      />
       <Tag number={tags[index]} />
       <div className={styles.note}>{index === 0 && note}</div>
     </div>
