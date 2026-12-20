@@ -118,8 +118,7 @@ export function reduceFraction(node: Semantic.types.Node): DraftStep | void {
   }
 
   // Cancelling a factor drops the points where it's zero or undefined from
-  // the domain,
-  // unless the factor is still in the denominator.
+  // the domain, unless the factor is still in the denominator.
   const left = nonZero(denVars);
   const restrictions = nonZero(commonFactors).filter(
     (r) => !left.some((l) => Semantic.util.deepEquals(l, r)),
