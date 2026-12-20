@@ -191,7 +191,28 @@ def extent(solutions):
 def common_period(steps):
     """The least common multiple of `steps`, or None if they have none.
 
-    E.g. 2*pi for pi and 2*pi/3, and None for 1 and pi.
+    It's the smallest positive number that's a whole multiple of every step,
+    so every set `{a*k + b}` with one of the steps maps onto itself when
+    shifted by it. Each step is written as a fraction of the first one, and
+    the least common multiple of fractions in lowest terms is the lcm of
+    their numerators over the gcd of their denominators. For example:
+
+    >>> common_period([pi, 2*pi/3])
+    2*pi
+
+    - The ratios to pi are 1/1 and 2/3.
+    - lcm(1, 2) / gcd(1, 3) = 2.
+    - So the period is 2*pi: the multiples of pi are pi, 2*pi, 3*pi, ...,
+      and those of 2*pi/3 are 2*pi/3, 4*pi/3, 2*pi, ...
+
+    >>> common_period([1, pi]) is None
+    True
+
+    The ratio pi/1 = pi isn't rational, so no multiple of 1 is ever a
+    multiple of pi.
+
+    `ilcm` and `igcd` need at least two arguments, so 1 and 0 are passed as
+    well. They don't change the result: lcm(1, n) = n and gcd(0, n) = n.
     """
     if not steps:
         return S.Zero
