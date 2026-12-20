@@ -157,8 +157,27 @@ def extent(solutions):
     """What `window` needs to see all of `solutions`.
 
     Returns `(steps, radius)`: the step `a` of each set `{a*k + b}` in it,
-    and the largest absolute value of a finite member or of a bounded
-    interval's end, or None for a set that `members` doesn't handle.
+    and the largest absolute value of a finite member, of a bounded
+    interval's end, or of an offset `b`. Returns None for a set that
+    `members` doesn't handle. For example, `solveset` gives this for
+    `sin(x) = 1/2`:
+
+    >>> extent(Union(
+    ...     ImageSet(Lambda(n, 2*n*pi + pi/6), Integers),
+    ...     ImageSet(Lambda(n, 2*n*pi + 5*pi/6), Integers),
+    ... ))
+    ([2*pi, 2*pi], 2.6179938779914944)
+
+    Both parts repeat every 2*pi, and the largest offset is 5*pi/6, about
+    2.618. A finite part adds to the radius, but not to the steps:
+
+    >>> extent(Union(ImageSet(Lambda(n, n*pi), Integers), FiniteSet(-7)))
+    ([pi], 7.0)
+
+    A set it can't enumerate, such as a half-line, gives None:
+
+    >>> extent(Interval(0, oo)) is None
+    True
     """
     if solutions is S.EmptySet:
         return [], 0.0
