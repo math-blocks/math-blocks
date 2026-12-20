@@ -15,16 +15,8 @@ const getExp = (node: types.Node): types.Node =>
   isPower(node) ? node.exp : builders.number('1');
 
 // Whether `node` is a number less than zero, such as `2 - 5`.
-const isNegativeNumber = (node: types.Node): boolean => {
-  if (!util.isNumber(node)) {
-    return false;
-  }
-  try {
-    return util.evalNode(node).compare(0) < 0;
-  } catch {
-    return false;
-  }
-};
+const isNegativeNumber = (node: types.Node): boolean =>
+  util.isRational(node) && util.evalNode(node).compare(0) < 0;
 
 // The factors of `node`, grouped by base.
 const byBase = (node: types.Node): Map<string, types.Node[]> => {
