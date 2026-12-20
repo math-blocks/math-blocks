@@ -153,6 +153,14 @@ const print = (
         ? `(${ast.type} ${args.join(' ')} ${condition})`
         : `(${ast.type}\n${[...args, condition].map(indent).join('\n')})`;
     }
+    case 'Quantity': {
+      // e.g. (Quantity 30 :unit degree)
+      const arg = print(ast.arg, serialize, indent);
+      return ast.arg.type === NodeType.Identifier ||
+        ast.arg.type === NodeType.Number
+        ? `(${ast.type} ${arg} :unit ${ast.unit})`
+        : `(${ast.type}\n${indent(arg)}\n${indent(`:unit ${ast.unit}`)})`;
+    }
     case 'Root': {
       const radicand = print(ast.radicand, serialize, indent);
       const index = print(ast.index, serialize, indent);

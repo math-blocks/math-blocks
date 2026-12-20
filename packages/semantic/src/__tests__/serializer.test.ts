@@ -32,6 +32,29 @@ describe('serializer', () => {
     expect(ast).toMatchInlineSnapshot(`(ident a n)`);
   });
 
+  test('quantity', () => {
+    const ast = Semantic.builders.quantity(
+      Semantic.builders.number('30'),
+      'degree',
+    );
+    expect(ast).toMatchInlineSnapshot(`(Quantity 30 :unit degree)`);
+  });
+
+  test('quantity with a compound arg', () => {
+    const ast = Semantic.builders.quantity(
+      Semantic.builders.add([
+        Semantic.builders.identifier('x'),
+        Semantic.builders.number('30'),
+      ]),
+      'degree',
+    );
+    expect(ast).toMatchInlineSnapshot(`
+      (Quantity
+        (Add x 30)
+        :unit degree)
+    `);
+  });
+
   test('neg', () => {
     const ast = Semantic.builders.number('-12');
     expect(ast).toMatchInlineSnapshot(`(neg 12)`);

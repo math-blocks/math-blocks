@@ -663,6 +663,51 @@ describe('Parser', () => {
   });
 });
 
+describe('degrees', () => {
+  test.each(['30^\\circ', '30^{\\circ}', '30 ^ \\circ', '30\\degree'])(
+    '%s is 30 followed by the char °',
+    (tex) => {
+      expect(
+        util.isEqual(
+          parse(tex),
+          builders.row([
+            builders.char('3'),
+            builders.char('0'),
+            builders.char('\u00b0'),
+          ]),
+        ),
+      ).toBe(true);
+    },
+  );
+
+  test('a subscript keeps a superscript \\circ as a subsup', () => {
+    expect(
+      util.isEqual(
+        parse('x_1^\\circ'),
+        builders.row([
+          builders.char('x'),
+          builders.subsup([builders.char('1')], [builders.char('\u2218')]),
+        ]),
+      ),
+    ).toBe(true);
+  });
+
+  test('a superscript with more than \\circ in it stays a subsup', () => {
+    expect(
+      util.isEqual(
+        parse('f^{\\circ 2}'),
+        builders.row([
+          builders.char('f'),
+          builders.subsup(undefined, [
+            builders.char('\u2218'),
+            builders.char('2'),
+          ]),
+        ]),
+      ),
+    ).toBe(true);
+  });
+});
+
 describe('brace groups', () => {
   // The editor can't edit a row inside a row, so a group that's only a group
   // in TeX goes into the row around it.
