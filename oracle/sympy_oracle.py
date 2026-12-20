@@ -148,10 +148,83 @@ def same_items(a_items, b_items):
     return None
 
 
-# Where `window` looks for solutions of a periodic set. Its ends aren't near
-# a multiple of pi/12, so a solution such as 6*pi doesn't sit on one, where
-# rounding could put it inside for one set and outside for the other.
-WINDOW = (-20.3, 20.7)
+# The most `window` searches on each side of 0. A larger common period, such
+# as that of sin(x/1000) = 0, isn't worth enumerating.
+MAX_WINDOW = 2000
+
+
+def extent(solutions):
+    """What `window` needs to see all of `solutions`.
+
+    Returns `(steps, radius)`: the step `a` of each set `{a*k + b}` in it,
+    and the largest absolute value of a finite member or of a bounded
+    interval's end, or None for a set that `members` doesn't handle.
+    """
+    if solutions is S.EmptySet:
+        return [], 0.0
+    if isinstance(solutions, sympy.FiniteSet):
+        return [], max(abs(complex(sympy.N(x, 30))) for x in solutions)
+    if isinstance(solutions, sympy.ImageSet):
+        (k,) = solutions.lamda.variables
+        poly = sympy.Poly(solutions.lamda.expr, k)
+        if solutions.base_sets != (S.Integers,) or poly.degree() != 1:
+            return None
+        a, b = poly.all_coeffs()
+        return [abs(a)], float(abs(b))
+    if isinstance(solutions, (sympy.Union, sympy.Intersection)):
+        steps, radius = [], 0.0
+        for arg in solutions.args:
+            if isinstance(arg, sympy.Interval):
+                if not (arg.start.is_finite and arg.end.is_finite):
+                    return None
+                radius = max(radius, float(abs(arg.start)), float(abs(arg.end)))
+                continue
+            part = extent(arg)
+            if part is None:
+                return None
+            steps += part[0]
+            radius = max(radius, part[1])
+        return steps, radius
+    return None
+
+
+def common_period(steps):
+    """The least common multiple of `steps`, or None if they have none.
+
+    E.g. 2*pi for pi and 2*pi/3, and None for 1 and pi.
+    """
+    if not steps:
+        return S.Zero
+    base = steps[0]
+    ratios = [sympy.nsimplify(sympy.simplify(step / base)) for step in steps]
+    if not all(r.is_Rational for r in ratios):
+        return None
+    numerators = [r.p for r in ratios]
+    denominators = [r.q for r in ratios]
+    return base * sympy.ilcm(1, *numerators) / sympy.igcd(0, *denominators)
+
+
+def window_bounds(a, b):
+    """Bounds outside of which sets `a` and `b` can't differ.
+
+    Past the finite members and interval ends of both, each set is periodic
+    with the common period of all their steps. So if they agree on a stretch
+    one period long past those, they agree everywhere. The ends are offset by
+    0.3 and 0.7, so that they're never a multiple of pi/12, where rounding
+    could put a member inside for one set and outside for the other.
+
+    Returns None if there's no common period, or the bounds are too wide.
+    """
+    extents = [extent(a), extent(b)]
+    if None in extents:
+        return None
+    period = common_period(extents[0][0] + extents[1][0])
+    if period is None:
+        return None
+    reach = max(extents[0][1], extents[1][1]) + float(period)
+    if reach > MAX_WINDOW:
+        return None
+    return (-reach - 0.3, reach + 0.7)
 
 
 def members(solutions, bounds):
@@ -204,7 +277,7 @@ def members(solutions, bounds):
     return None
 
 
-def window(solutions, bounds=WINDOW):
+def window(solutions, bounds):
     """The members of `solutions` between `bounds`, as sorted floats.
 
     It handles what `solveset` returns for a trig equation: finite sets,
@@ -250,22 +323,16 @@ def same_solutions(query):
     a = solution_set(query["a"], var, domain, integers)
     b = solution_set(query["b"], var, domain, integers)
     result = None
-    finite = (sympy.FiniteSet, sympy.EmptySet.__class__)
-    # Finite sets are compared whole. A periodic set is only compared in
-    # `WINDOW`.
-    bounds = (
-        (-float("inf"), float("inf"))
-        if isinstance(a, finite) and isinstance(b, finite)
-        else WINDOW
-    )
-    a_window, b_window = window(a, bounds), window(b, bounds)
+    bounds = None if a.free_symbols or b.free_symbols else window_bounds(a, b)
+    a_window = window(a, bounds) if bounds else None
+    b_window = window(b, bounds) if bounds else None
     if a == b:
         result = True
     elif a_window is not None and b_window is not None:
         # Sets of numbers, or periodic sets such as {pi/6 + 2*pi*k}, which
         # can be equal without comparing equal, e.g. {2*pi*k} | {pi + 2*pi*k}
-        # and {pi*k}. Their members in a window several periods wide are
-        # the same if the sets are.
+        # and {pi*k}. See `window_bounds` for why comparing their members
+        # between its bounds is enough.
         result = same_floats(a_window, b_window)
     else:
         # Sets with parameters (other variables) may be equal without
@@ -276,7 +343,9 @@ def same_solutions(query):
             else:
                 diff = a.symmetric_difference(b)
                 result = (
-                    False if diff.is_empty is False else (True if diff.is_empty else None)
+                    False
+                    if diff.is_empty is False
+                    else (True if diff.is_empty else None)
                 )
         except Exception:  # noqa: BLE001 - SymPy raises many kinds of errors
             result = None

@@ -718,6 +718,17 @@ describe('trig', () => {
       'x = \\frac{\\pi}{2} + 2k\\pi, x = -\\frac{\\pi}{6} + 2k\\pi, x = \\frac{7\\pi}{6} + 2k\\pi',
       true,
     ],
+    // Its period is 16\pi, so the sets only differ far from 0, at 8\pi + 16k\pi.
+    ['\\sin \\frac{x}{8} = 0', 'x = 16k\\pi', false],
+    ['\\sin \\frac{x}{8} = 0', 'x = 8k\\pi', true],
+    // Every solution from -6\pi to 6\pi, but not the ones past them.
+    [
+      '\\sin x = 0',
+      Array.from({ length: 13 }, (_, i) => `x = ${i - 6}\\pi`).join(', '),
+      false,
+    ],
+    // Steps with no common period can't be compared.
+    ['x = k', 'x = k\\pi', null],
   ])('in general: %s has solutions %s: %s', async (problem, answer, same) => {
     const result = await askOne(
       sameSolutions(parse(problem), parse(answer), 'x', { integers: ['k'] }),
