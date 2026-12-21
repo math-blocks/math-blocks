@@ -342,6 +342,10 @@ runs, following the Ideas framework's services:
   which side of a relation is which. `ready(node)` says whether a student
   has finished: a polynomial written as its canonical form would be, or a
   relation with the variable alone on one side.
+- `mistakeRules` in `mistakes.ts` model common algebra mistakes, such as
+  `(a + b)^2 -> a^2 + b^2`, for explaining a student's wrong step. A
+  `MistakeRule` isn't a `Rule`, and its steps aren't `DraftStep`s, so no
+  strategy can use one.
 
 The preferred step is chosen by strategy order first: a step offered earlier
 wins. Steps the strategy ranks equally share a `tieGroup` on their branch.
