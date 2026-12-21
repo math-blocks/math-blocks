@@ -99,6 +99,19 @@ export type StepBranch = {
    * strategy can't finish after it (a dead end). See `run`.
    */
   readonly next: () => Trace;
+
+  /**
+   * Marks the steps that the strategy ranks equally. Step branches of one
+   * trace that share a `tieGroup` object are equally preferred, whatever
+   * order they come in, so the tutoring services break the tie between them
+   * with criteria of their own (see `services/next-steps.ts`). A branch
+   * without one is ranked by its place in the trace alone.
+   *
+   * `fromRule` gives every step of one rule application the same group,
+   * since a rule's matches are equally good ways to apply it, and
+   * `unordered` gives one group to every step of its strategies.
+   */
+  readonly tieGroup?: object;
 };
 
 export type Branch = DoneBranch | StepBranch;
