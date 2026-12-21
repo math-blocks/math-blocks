@@ -429,6 +429,38 @@ rendering on the server.
 The shortcuts are built on [TanStack Hotkeys](https://tanstack.com/hotkeys),
 but none of its types are part of this package's API.
 
+Keys the editor doesn't use, such as `Escape`, and `Tab` outside a part of the
+math, go on to the page's own listeners, so an app can handle them as usual.
+
+### An on-screen keypad of your own
+
+On a phone, focusing the editor opens the phone's keyboard. An app that draws
+its own keypad, such as `MathKeypad`, passes `keypad="custom"`: the phone's
+keyboard then stays closed, and the editor calls `onKeypadRequest` to say when
+the app's keypad should open and close.
+
+```tsx
+const [keypadOpen, setKeypadOpen] = React.useState(false);
+
+<MathEditor
+  math={row}
+  readonly={false}
+  keypad="custom"
+  onKeypadRequest={setKeypadOpen}
+/>
+{keypadOpen && <MathKeypad />}
+```
+
+It's called with `true` when a tap of a finger or a pen on the editor starts
+editing, or goes on editing, e.g. after `Escape` closed the keypad, and with
+`false` when `Escape` is pressed in the editor or the editor loses the focus.
+A mouse click doesn't ask for the keypad, since a computer has a keyboard. The
+app stays in charge of where its keypad goes and whether to show it at all.
+Its keys mustn't take the focus from the editor, as `MathKeypad`'s don't, or
+pressing one would close the keypad. A read-only editor never asks.
+
+`MathInput` takes the same two props.
+
 ## Variable fonts
 
 `MathView` and `MathEditor` draw a variable font at its Regular instance.

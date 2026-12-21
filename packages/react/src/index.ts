@@ -11,7 +11,7 @@ export type {
   MathInputSize,
   MathInputVariant,
 } from './math-input';
-export type { CursorRect } from './math-editor';
+export type { CursorRect, KeypadKind } from './math-editor';
 export type { EmptyRowPlaceholders } from './scene-view';
 export { FontDataContext } from '@math-blocks/react-common';
 export { GlyphDefsProvider, getStandaloneSvg } from './glyph-defs';

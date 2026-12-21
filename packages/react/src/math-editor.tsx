@@ -141,7 +141,28 @@ type Props = {
   // editor leaves it alone. Optional: most apps should use MathInput, which
   // passes its box. Only an app that draws its own frame needs this.
   readonly frameRef?: React.RefObject<HTMLElement | null>;
+
+  // Which on-screen keypad the editor is typed with on a touch screen.
+  // `'native'`, the default, is the phone's own keyboard, which opens when the
+  // editor takes the focus. `'custom'` is a keypad the app draws, such as
+  // MathKeypad: the phone's keyboard stays closed, and the editor calls
+  // `onKeypadRequest` to say when the app's keypad should open and close.
+  readonly keypad?: KeypadKind;
+  // With `keypad="custom"`, called with `true` when a tap of a finger or a
+  // pen on the editor starts editing, or goes on editing, and with `false` when
+  // Escape is pressed in the editor or the editor loses the focus. The app
+  // decides whether to act on it, e.g. only on touch screens, and where to
+  // draw its keypad. Its keypad's keys shouldn't take the focus from the
+  // editor, as MathKeypad's don't, or pressing one would close the keypad.
+  readonly onKeypadRequest?: (open: boolean) => void;
 };
+
+/** See MathEditor's `keypad` prop. */
+export type KeypadKind = 'native' | 'custom';
+
+// How far, in pixels, a finger can move between going down and lifting and
+// still count as a tap, which asks for the keypad, rather than a swipe.
+const KEYPAD_TAP_SLOP = 10;
 
 // The editor is never wider than its container (counting its border and
 // padding). Up to that width, or a max-width set in `style` or `className`,
@@ -215,6 +236,26 @@ const MathEditorWithRef = (
     run: handle.run,
   });
 
+  // Tells an app with its own keypad to open or close it. See the `keypad`
+  // and `onKeypadRequest` props.
+  const requestKeypad = useCallback((open: boolean): void => {
+    const { keypad, onKeypadRequest } = propsRef.current;
+    if (keypad === 'custom' && !propsRef.current.readonly) {
+      onKeypadRequest?.(open);
+    }
+  }, []);
+
+  // A touch or pen that went down on the editor and hasn't lifted, to tell a
+  // tap, which asks for the keypad, from a swipe.
+  const keypadPress = useRef<{
+    readonly pointerId: number;
+    readonly x: number;
+    readonly y: number;
+  } | null>(null);
+
+  // Whether a tap asked for the keypad before the editor had the focus.
+  const keypadOnFocus = useRef(false);
+
   const handleKeydown = useCallback(
     (e: KeyboardEvent): void => {
       if (active && !props.readonly) {
@@ -231,8 +272,13 @@ const MathEditorWithRef = (
           meta: e.metaKey,
         });
 
-        if (e.key === 'Enter' && props.onSubmit) {
-          props.onSubmit(handle.getState());
+        const submitted = e.key === 'Enter' && props.onSubmit !== undefined;
+        if (submitted) {
+          props.onSubmit?.(handle.getState());
+        }
+
+        if (e.key === 'Escape') {
+          requestKeypad(false);
         }
 
         // The handle calls onChange whenever the state changes, even when
@@ -244,11 +290,14 @@ const MathEditorWithRef = (
         }
 
         // Keep the page from also handling a key the editor used, e.g. a
-        // '/' shortcut that would move focus to a search box.
-        e.stopPropagation();
+        // '/' shortcut that would move focus to a search box. Keys it doesn't
+        // use, such as Escape and Tab, go on to the page's own listeners.
+        if (action || submitted) {
+          e.stopPropagation();
+        }
       }
     },
-    [props, active, isShortcut, handle],
+    [props, active, isShortcut, handle, requestKeypad],
   );
 
   const handleKeyUp = useCallback(
@@ -554,6 +603,37 @@ const MathEditorWithRef = (
       }}
       className={cx(classNames)}
       style={style}
+      // A tap of a finger or a pen asks an app with its own keypad to open
+      // it, even when the editor already has the focus, e.g. after Escape
+      // closed it. A swipe, which scrolls, doesn't.
+      onPointerDown={(e) => {
+        keypadOnFocus.current = false;
+        keypadPress.current =
+          e.pointerType === 'mouse'
+            ? null
+            : { pointerId: e.pointerId, x: e.clientX, y: e.clientY };
+      }}
+      onPointerUp={(e) => {
+        const press = keypadPress.current;
+        keypadPress.current = null;
+        if (
+          press?.pointerId === e.pointerId &&
+          Math.hypot(e.clientX - press.x, e.clientY - press.y) <=
+            KEYPAD_TAP_SLOP
+        ) {
+          // Ask once the editor has the focus, which the mouse events the
+          // browser sends after the tap give it, so that the request comes
+          // after another editor losing the focus asks to close.
+          if (document.activeElement === inputRef.current) {
+            requestKeypad(true);
+          } else {
+            keypadOnFocus.current = true;
+          }
+        }
+      }}
+      onPointerCancel={() => {
+        keypadPress.current = null;
+      }}
       role="textbox"
       aria-label={props['aria-label']}
       aria-labelledby={props['aria-labelledby']}
@@ -574,8 +654,19 @@ const MathEditorWithRef = (
           padding: 0,
           border: 'none',
         }}
-        onBlur={() => setActive(false)}
-        onFocus={() => setActive(true)}
+        onBlur={() => {
+          setActive(false);
+          requestKeypad(false);
+        }}
+        onFocus={() => {
+          setActive(true);
+          if (keypadOnFocus.current) {
+            keypadOnFocus.current = false;
+            requestKeypad(true);
+          }
+        }}
+        // With a keypad of the app's own, the phone's keyboard stays closed.
+        inputMode={props.keypad === 'custom' ? 'none' : undefined}
         onCopy={handleCopy}
         onCut={handleCut}
         onPaste={handlePaste}
