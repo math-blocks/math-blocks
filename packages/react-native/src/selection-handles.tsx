@@ -429,9 +429,9 @@ const HandleTarget = ({
  * end. It goes over the math's ScrollView, and draws the handles there, moved
  * by `scrollX` as the math scrolls; their touch targets go in the overlay of
  * the `MathProvider` around the editor. Without a `MathProvider`, it draws
- * nothing.
+ * no handles.
  */
-export const SelectionHandles = (props: Props): React.ReactElement | null => {
+export const SelectionHandles = (props: Props): React.ReactElement => {
   const latest = React.useRef(props);
   latest.current = props;
   const [dragging, setDragging] = React.useState<Side | null>(null);
@@ -447,15 +447,27 @@ export const SelectionHandles = (props: Props): React.ReactElement | null => {
   const { scrollX } = props;
   const layerX = React.useMemo(() => Animated.multiply(scrollX, -1), [scrollX]);
   const hasOverlay = React.useContext(MathProviderContext) !== null;
-  if (!shown || !hasOverlay) {
-    return null;
-  }
+
+  // The layer stays, empty, while the handles are hidden. With the native
+  // driver, the scroll offset's node on the UI thread is dropped once nothing
+  // uses it, and made again, with a new tag, when something does. The
+  // ScrollView's onScroll still sets the old node, so handles shown after
+  // that would stay where the math was when they were last hidden.
+  const layer = (children?: React.ReactNode): React.ReactElement => (
+    <Animated.View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { transform: [{ translateX: layerX }] }]}
+      testID="selection-handles"
+    >
+      {children}
+    </Animated.View>
+  );
 
   const { scene, viewportWidth } = props;
   const start = scene.selectionStart ?? (dragging ? scene.cursor : null);
   const end = scene.selectionEnd ?? (dragging ? scene.cursor : null);
-  if (!start || !end) {
-    return null;
+  if (!shown || !hasOverlay || !start || !end) {
+    return layer();
   }
   const offset = Typesetter.SceneGraph.getSceneOffset(scene);
   const inMath = (box: Typesetter.SceneGraph.CursorBox): LayoutRectangle => ({
@@ -488,31 +500,26 @@ export const SelectionHandles = (props: Props): React.ReactElement | null => {
 
   return (
     <>
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          { transform: [{ translateX: layerX }] },
-        ]}
-        testID="selection-handles"
-      >
-        <HandleMark
-          side="start"
-          edge={startEdge}
-          color={props.color}
-          scrollX={scrollX}
-          viewportWidth={viewportWidth}
-          dragging={dragging === 'start'}
-        />
-        <HandleMark
-          side="end"
-          edge={endEdge}
-          color={props.color}
-          scrollX={scrollX}
-          viewportWidth={viewportWidth}
-          dragging={dragging === 'end'}
-        />
-      </Animated.View>
+      {layer(
+        <>
+          <HandleMark
+            side="start"
+            edge={startEdge}
+            color={props.color}
+            scrollX={scrollX}
+            viewportWidth={viewportWidth}
+            dragging={dragging === 'start'}
+          />
+          <HandleMark
+            side="end"
+            edge={endEdge}
+            color={props.color}
+            scrollX={scrollX}
+            viewportWidth={viewportWidth}
+            dragging={dragging === 'end'}
+          />
+        </>,
+      )}
       {startTarget && endTarget && (
         <OverlayPortal>
           <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
