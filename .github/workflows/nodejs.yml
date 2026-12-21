@@ -205,10 +205,11 @@ jobs:
       - name: type coverage
         run: pnpm type-coverage
 
-  # One job per browser, so each installs only its own browser and system
-  # packages, and the three run at the same time.
+  # One job per Playwright project, so each installs only its own browser and
+  # system packages, and they all run at the same time. The mobile projects
+  # run only the touch specs in e2e/mobile/.
   e2e:
-    name: e2e (${{ matrix.browser }})
+    name: e2e (${{ matrix.project }})
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -217,10 +218,16 @@ jobs:
       # is in one browser or all of them.
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        include:
+          - { project: chromium, browser: chromium }
+          - { project: firefox, browser: firefox }
+          - { project: webkit, browser: webkit }
+          - { project: mobile-chromium, browser: chromium }
+          - { project: mobile-webkit, browser: webkit }
     env:
       CI: true
       BROWSER: ${{ matrix.browser }}
+      PROJECT: ${{ matrix.project }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -237,4 +244,4 @@ jobs:
       - name: Install the browser for Playwright
         run: pnpm playwright install --with-deps "$BROWSER"
       - name: e2e
-        run: pnpm e2e --project="$BROWSER"
+        run: pnpm e2e --project="$PROJECT"
