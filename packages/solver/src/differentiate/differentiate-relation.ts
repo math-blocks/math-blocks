@@ -11,6 +11,7 @@ import {
 import { StepKind, type DraftStep, type NodeLink } from '../types';
 
 import { differentiate } from './differentiate';
+import { applyProductRule, applyQuotientRule, type RuleContext } from './rules';
 
 /**
  * The names of `node`'s variables, sorted. A function's name, such as the `f`
@@ -237,12 +238,21 @@ export const differentiateRelation = (
     result = sum;
   }
 
+  const ctx: RuleContext = {
+    d,
+    // A partial derivative's functions take all of the variables, e.g.
+    // `f(x, y)`, so that the rules print as partial derivatives.
+    args: partial ? getVariableNames(expression) : [wrt.name],
+    names: ruleNames(relation),
+    differentiate: (inner, diff) =>
+      derivativeStep(inner, diff, wrt.name, ctx, false),
+  };
+
   for (const { inner, diff } of terms) {
-    const step = differentiate(inner, wrt.name);
-    if (!step) {
+    const draft = derivativeStep(inner, diff, wrt.name, ctx, terms.length > 1);
+    if (!draft) {
       return;
     }
-    const draft = termStep(step, diff, step.after);
     substeps.push(draft);
     result = applyStep(result, draft);
   }
@@ -262,24 +272,85 @@ export const differentiateRelation = (
   };
 };
 
+// Names for the functions that the product and quotient rules are stated
+// with, which `relation` doesn't use, so that they don't read as the
+// function being differentiated.
+const RULE_NAMES: readonly (readonly [string, string])[] = [
+  ['f', 'g'],
+  ['u', 'v'],
+  ['p', 'q'],
+];
+
+const ruleNames = (relation: types.Node): readonly [string, string] => {
+  const used = new Set(getVariableNames(relation));
+  const visit = (node: types.Node): void => {
+    if (node.type === 'Function' && node.func.type === 'Identifier') {
+      used.add(node.func.name);
+    }
+    getChildren(node).forEach(visit);
+  };
+  visit(relation);
+  return (
+    RULE_NAMES.find((names) => names.every((name) => !used.has(name))) ??
+    RULE_NAMES[0]
+  );
+};
+
+// The step from `diff`, the derivative of `inner` such as `d/dx(xe^x)`, to
+// `inner` differentiated. When the product or quotient rule is what
+// differentiates `inner` itself, the step has substeps that state the rule,
+// put `inner`'s parts into it and work out the result (see `applyRule`).
+// Otherwise it's one step (see `termStep`). `inSum` says whether `diff` is
+// a term of a sum.
+const derivativeStep = (
+  inner: types.Node,
+  diff: types.Node,
+  wrt: string,
+  ctx: RuleContext,
+  inSum: boolean,
+): DraftStep | void => {
+  const step = differentiate(inner, wrt);
+  if (!step) {
+    return;
+  }
+  const rule = findRule(step);
+  if (rule.before === inner) {
+    if (rule.kind === StepKind.ProductRule && inner.type === 'Mul') {
+      const factors = util.getFactors(inner);
+      if (factors.length === 2) {
+        const [left, right] = factors;
+        return applyProductRule(ctx, diff, [left, right], inSum);
+      }
+    }
+    if (rule.kind === StepKind.QuotientRule && inner.type === 'Div') {
+      return applyQuotientRule(ctx, diff, inner, inSum);
+    }
+  }
+  return termStep(rule, diff, step.after);
+};
+
+// Looks past the steps that only differentiate part of a term, e.g. `x^3` in
+// `4x^3`, for the rule that does the work.
+const findRule = (step: DraftStep): DraftStep => {
+  let rule = step;
+  while (rule.kind === StepKind.Differentiate && rule.substeps.length > 0) {
+    rule = rule.substeps[0];
+  }
+  return rule;
+};
+
 // The step from `before`, a term's derivative such as `d/dx(4x^3)`, to
-// `after`, the term differentiated. It's named for the first rule that
-// differentiating the term uses, e.g. the power rule for `4x^3`. A constant or
+// `after`, the term differentiated. It's named for `rule`, the first rule that
+// differentiating the term uses (see `findRule`), e.g. the power rule for `4x^3`. A constant or
 // the variable itself is just 'differentiate'.
 const termStep = (
-  step: DraftStep,
+  rule: DraftStep,
   before: types.Node,
   after: types.Node,
 ): DraftStep => {
   // The whole term's derivative becomes `after`, rather than the parts that
   // match, e.g. the `x` in `d/dx(6x)` and in `dx`.
   const links: NodeLink[] = [[before.id, after.id]];
-  // Look past the steps that only differentiate part of the term, e.g. `x^3`
-  // in `4x^3`, for the rule that does the work.
-  let rule = step;
-  while (rule.kind === StepKind.Differentiate && rule.substeps.length > 0) {
-    rule = rule.substeps[0];
-  }
   switch (rule.kind) {
     case StepKind.PowerRule:
     case StepKind.ProductRule:
