@@ -11,12 +11,18 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Blob } from 'node:buffer';
 
 import * as Editor from '@math-blocks/editor';
-import { getFontData, parse } from '@math-blocks/opentype';
+import { combineFonts, getFontData, parse } from '@math-blocks/opentype';
 import type { FontData } from '@math-blocks/opentype';
 import { print } from '@math-blocks/tex';
 import { FontDataContext } from '@math-blocks/react-common';
 
 import MathKeypad from '../math-keypad';
+import {
+  ALGEBRA_KEYPAD_PALETTE,
+  DEFAULT_KEYPAD_PALETTES,
+  KeypadKeys,
+} from '../keypad-palettes';
+import type { KeypadPalette } from '../keypad-palettes';
 import MathEditor from '../math-editor';
 import type { MathEditorHandle } from '../editor-handle';
 
@@ -424,5 +430,177 @@ describe('MathKeypad with a font', () => {
     render(<MathKeypad editor={{ current: null }} />);
 
     expect(key('Plus')).toHaveTextContent('+');
+  });
+});
+
+describe('MathKeypad with palettes of its own', () => {
+  const custom: KeypadPalette = {
+    id: 'custom',
+    name: 'Mine',
+    icon: 'm',
+    sections: [
+      {
+        columns: 3,
+        keys: [
+          KeypadKeys.insert('a', 'Letter a'),
+          KeypadKeys.command('undo', 'Undo', <span>undo</span>),
+          {
+            name: 'Two halves',
+            label: '½',
+            press: (editor) => editor.insert('1/2'),
+          },
+        ],
+      },
+    ],
+  };
+
+  test('shows the keys it is given, and they press as they say', async () => {
+    const { ref, handle } = fakeEditor();
+    render(<MathKeypad editor={ref} palettes={[custom]} />);
+
+    await userEvent.click(key('Letter a'));
+    await userEvent.click(key('Undo'));
+    await userEvent.click(key('Two halves'));
+
+    expect(handle.insert).toHaveBeenNthCalledWith(1, 'a');
+    expect(handle.run).toHaveBeenCalledWith('undo');
+    expect(handle.insert).toHaveBeenNthCalledWith(2, '1/2');
+    expect(key('Undo')).toHaveTextContent('undo');
+    expect(screen.queryByRole('button', { name: 'Plus' })).toBeNull();
+  });
+
+  test('with one palette, there are no tabs, and the keys are a named group', () => {
+    const { ref } = fakeEditor();
+    render(<MathKeypad editor={ref} palettes={[custom]} />);
+
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.getByRole('group', { name: 'Mine' })).toContainElement(
+      key('Letter a'),
+    );
+  });
+
+  test('with several palettes, there is a tab for each', async () => {
+    const { ref, handle } = fakeEditor();
+    render(
+      <MathKeypad editor={ref} palettes={[ALGEBRA_KEYPAD_PALETTE, custom]} />,
+    );
+
+    expect(
+      screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label')),
+    ).toEqual(['Algebra', 'Mine']);
+    await userEvent.click(tab('Mine'));
+    await userEvent.click(key('Letter a'));
+    expect(handle.insert).toHaveBeenCalledWith('a');
+  });
+
+  test('a section can set how many keys are in a row', () => {
+    const { ref } = fakeEditor();
+    render(<MathKeypad editor={ref} palettes={[custom]} />);
+    expect(key('Letter a').parentElement).toHaveStyle({
+      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+    });
+  });
+
+  test('fewer palettes than the selected tab select the last one', async () => {
+    const { ref } = fakeEditor();
+    const { rerender } = render(<MathKeypad editor={ref} />);
+    await userEvent.click(tab('Style'));
+    rerender(
+      <MathKeypad
+        editor={ref}
+        palettes={DEFAULT_KEYPAD_PALETTES.slice(0, 2)}
+      />,
+    );
+    expect(tab('Structures')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('no palettes draws nothing', () => {
+    const { ref } = fakeEditor();
+    const { container } = render(<MathKeypad editor={ref} palettes={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  test('className and style go on the root', () => {
+    const { ref } = fakeEditor();
+    const { container } = render(
+      <MathKeypad
+        editor={ref}
+        className="my-keypad"
+        style={{ '--keypad-accent': 'red' } as React.CSSProperties}
+      />,
+    );
+    const root = container.firstElementChild;
+    expect(root).toHaveClass('my-keypad');
+    expect(root).toHaveStyle({ '--keypad-accent': 'red' });
+  });
+});
+
+describe('ALGEBRA_KEYPAD_PALETTE', () => {
+  test('has what solving an equation needs', async () => {
+    const { ref, handle } = fakeEditor();
+    render(<MathKeypad editor={ref} palettes={[ALGEBRA_KEYPAD_PALETTE]} />);
+
+    for (const digit of '0123456789') {
+      await userEvent.click(key(digit));
+      expect(handle.insert).toHaveBeenLastCalledWith(digit);
+    }
+    const inserts: [string, string][] = [
+      ['x', 'x'],
+      ['y', 'y'],
+      ['Plus', '+'],
+      ['Minus', '\u2212'],
+      ['Times', '\u00D7'],
+      ['Divide', '\u00F7'],
+      ['Equals', '='],
+      ['Decimal point', '.'],
+      ['Parentheses', '('],
+    ];
+    for (const [name, text] of inserts) {
+      await userEvent.click(key(name));
+      expect(handle.insert).toHaveBeenLastCalledWith(text);
+    }
+    const commands: [string, Editor.EditorCommand][] = [
+      ['Fraction', 'insertFraction'],
+      ['Superscript', 'insertSuperscript'],
+      ['Square root', 'insertSqrt'],
+      ['Left', 'moveLeft'],
+      ['Right', 'moveRight'],
+      ['Backspace', 'deleteBackward'],
+    ];
+    for (const [name, command] of commands) {
+      await userEvent.click(key(name));
+      expect(handle.run).toHaveBeenLastCalledWith(command);
+    }
+  });
+});
+
+describe('a key whose glyph group is not loaded', () => {
+  let baseOnly: FontData;
+
+  beforeAll(async () => {
+    const subset = path.join(
+      __dirname,
+      '../../../fonts/subsets/stix-two-math/base.woff',
+    );
+    const base = await parse(new Blob([fs.readFileSync(subset)]));
+    baseOnly = getFontData(combineFonts({ base }), 'STIX2');
+  });
+
+  test('shows its symbol as text rather than a placeholder box', () => {
+    const { ref } = fakeEditor();
+    render(
+      <FontDataContext.Provider value={baseOnly}>
+        <MathKeypad
+          editor={ref}
+          palettes={DEFAULT_KEYPAD_PALETTES.slice(3, 4)}
+        />
+      </FontDataContext.Provider>,
+    );
+    // ∫ is in the calculus group, which isn't loaded.
+    expect(key('Integral').querySelector('svg')).toBeNull();
+    expect(key('Integral')).toHaveTextContent('\u222B');
+    // The letters of lim are in the base group, so they're drawn in the
+    // math font.
+    expect(key('Limit').querySelector('svg')).not.toBeNull();
   });
 });

@@ -96,6 +96,7 @@
 
 .tabs {
   display: grid;
+  /* MathKeypad sets the number of columns to the number of palettes. */
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 2px;
   padding: 3px;
@@ -172,6 +173,17 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
+}
+
+/*
+ * On a touch screen, tapping keys quickly, such as 2 then 2 again, types
+ * rather than zooming the page, and a key doesn't flash iOS's grey tap
+ * highlight on top of its own pressed color.
+ */
+.tab,
+.key {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .key {
