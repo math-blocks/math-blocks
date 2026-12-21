@@ -28,25 +28,15 @@ import {
 } from './parse-options';
 import type { SolverSettings } from './parse-options';
 import { SettingsPanel } from './settings-panel';
-import { buildSolution, toggleStep } from './solution-lines';
-import type { Solution } from './solution-lines';
-import StepControls from './step-controls';
 import {
-  lastStopIn,
-  nextPosition,
-  parentOf,
-  previousPosition,
-  progressAt,
-  revealFor,
-  stopFor,
-  walkSteps,
-} from './step-by-step';
-import type { Position } from './step-by-step';
+  initialSolutionState,
+  solutionReducer,
+  walkOf,
+} from './solution-state';
+import type { Mode } from './solution-state';
+import StepControls from './step-controls';
+import { progressAt, revealFor, stepToSkip } from './step-by-step';
 import styles from './solver-page.module.css';
-
-// How the Solution card shows the solution: every step at once, or one step
-// at a time.
-type Mode = 'all' | 'reveal';
 
 const AllStepsIcon = (): React.ReactElement => (
   <svg
@@ -77,22 +67,6 @@ const StepByStepIcon = (): React.ReactElement => (
     <path d="M4 6h7M4 12h11M4 18h16" />
   </svg>
 );
-
-/**
- * The step whose substeps "Skip to the end of this step" skips through: the
- * innermost step around `position` that has more stops after it. Null when
- * there's none, so the button skips to the answer instead.
- */
-const stepToSkip = (
-  walk: readonly string[],
-  position: Position,
-): string | null => {
-  let parent = position == null ? null : parentOf(position);
-  while (parent != null && lastStopIn(walk, parent) === position) {
-    parent = parentOf(parent);
-  }
-  return parent;
-};
 
 const operators = Object.keys(macros).filter((key) => key === macros[key]);
 
@@ -142,17 +116,14 @@ const SolverPage: React.FunctionComponent = () => {
   const [settings, setSettings] =
     React.useState<SolverSettings>(DEFAULT_SETTINGS);
   const [input, setInput] = React.useState(initialInput);
-  const [answer, setAnswer] = React.useState<Editor.types.CharRow | null>(null);
-  const [solution, setSolution] = React.useState<Solution | null>(null);
-  // The numbers of the steps whose substeps are showing.
-  const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(
-    () => new Set(),
+  // The solution and how it's showing: which steps are expanded, and where
+  // the Step by step view is.
+  const [state, dispatch] = React.useReducer(
+    solutionReducer,
+    initialSolutionState,
   );
-  const [error, setError] = React.useState<string | null>(null);
+  const { solution, answer, error, expanded, mode, position } = state;
   const examplesMenuRef = React.useRef<ExamplesMenuHandle>(null);
-  const [mode, setMode] = React.useState<Mode>('all');
-  // The step the Step by step view is on, or null once it shows the answer.
-  const [position, setPosition] = React.useState<Position>(null);
   // The step last hovered over, tapped, focused or expanded in the All
   // steps view, where the Step by step view starts. It's a ref, since
   // hovering doesn't change what the page shows.
@@ -164,7 +135,7 @@ const SolverPage: React.FunctionComponent = () => {
   const scrollToRef = React.useRef<string | null>(null);
 
   const walk = React.useMemo(
-    () => (solution ? walkSteps(solution.steps, expanded) : []),
+    () => walkOf({ solution, expanded }),
     [solution, expanded],
   );
 
@@ -184,39 +155,14 @@ const SolverPage: React.FunctionComponent = () => {
       : null;
   }, [input, settings]);
 
-  const showSteps = React.useCallback(
-    (given: Semantic.types.Node, steps: readonly Solver.Step[]) => {
-      const next = buildSolution(given, steps);
-      setSolution(next);
-      setExpanded(new Set());
-      setPosition(walkSteps(next.steps, new Set())[0] ?? null);
-      lastTouchedRef.current = null;
-    },
-    [],
-  );
-
-  // Expanding or collapsing steps changes the stops of the Step by step
-  // view. It stays on the same step: a step that's collapsed around it
-  // becomes the stop, and expanding the step it's on moves into its first
-  // substep.
-  const changeExpanded = React.useCallback(
-    (next: ReadonlySet<string>) => {
-      setExpanded(next);
-      if (solution && position != null) {
-        setPosition(stopFor(walkSteps(solution.steps, next), position));
-      }
-    },
-    [solution, position],
-  );
-
   const handleToggle = React.useCallback(
     (num: string) => {
       if (mode === 'all') {
         lastTouchedRef.current = num;
       }
-      changeExpanded(toggleStep(expanded, num));
+      dispatch({ type: 'toggle', num });
     },
-    [mode, expanded, changeExpanded],
+    [mode],
   );
 
   const handleStepTouch = React.useCallback((num: string) => {
@@ -231,25 +177,21 @@ const SolverPage: React.FunctionComponent = () => {
       if (next === mode) {
         return;
       }
-      if (next === 'reveal') {
-        setPosition(stopFor(walk, lastTouchedRef.current));
-      } else {
+      if (next === 'all') {
         lastTouchedRef.current = position;
         scrollToRef.current = position;
       }
-      setMode(next);
+      dispatch({
+        type: 'switchMode',
+        mode: next,
+        from: lastTouchedRef.current,
+      });
     },
-    [mode, walk, position],
+    [mode, position],
   );
 
-  const goBack = React.useCallback(
-    () => setPosition((current) => previousPosition(walk, current)),
-    [walk],
-  );
-  const goNext = React.useCallback(
-    () => setPosition((current) => nextPosition(walk, current)),
-    [walk],
-  );
+  const goBack = React.useCallback(() => dispatch({ type: 'back' }), []);
+  const goNext = React.useCallback(() => dispatch({ type: 'next' }), []);
 
   // ← and → move through the steps while the Solution card has focus.
   const handleSolutionKeyDown = (event: React.KeyboardEvent): void => {
@@ -289,25 +231,29 @@ const SolverPage: React.FunctionComponent = () => {
     });
   }, [mode, position]);
 
-  const showResult = React.useCallback(
-    (problem: Solver.Problem) => {
-      const result = Solver.solveProblem(problem);
-      if (!result) {
-        // getApplicableProblems only offers problems that solve, so this
-        // shouldn't happen.
-        setError('The solver couldn’t solve this.');
-        return;
-      }
-      if (Solver.isGaveUp(result)) {
-        setError('This is too complex for the solver to solve step by step.');
-        return;
-      }
-      setAnswer(Editor.print(result.answer));
-      showSteps(problemNode(problem), result.steps);
-      setError(null);
-    },
-    [showSteps],
-  );
+  const showResult = React.useCallback((problem: Solver.Problem) => {
+    const result = Solver.solveProblem(problem);
+    if (!result) {
+      // getApplicableProblems only offers problems that solve, so this
+      // shouldn't happen.
+      dispatch({ type: 'failed', error: 'The solver couldn’t solve this.' });
+      return;
+    }
+    if (Solver.isGaveUp(result)) {
+      dispatch({
+        type: 'failed',
+        error: 'This is too complex for the solver to solve step by step.',
+      });
+      return;
+    }
+    dispatch({
+      type: 'solved',
+      given: problemNode(problem),
+      steps: result.steps,
+      answer: Editor.print(result.answer),
+    });
+    lastTouchedRef.current = null;
+  }, []);
 
   // Picking an example fills the math field with it and solves it.
   const handleExample = React.useCallback(
@@ -331,9 +277,7 @@ const SolverPage: React.FunctionComponent = () => {
       } else {
         // Every example solves (examples.test.ts checks), but if one stops,
         // don't leave another problem's solution up.
-        setAnswer(null);
-        setSolution(null);
-        setError(null);
+        dispatch({ type: 'cleared' });
       }
     },
     [showResult],
@@ -433,7 +377,7 @@ const SolverPage: React.FunctionComponent = () => {
                   <button
                     type="button"
                     className={styles.collapseAll}
-                    onClick={() => changeExpanded(new Set())}
+                    onClick={() => dispatch({ type: 'collapseAll' })}
                   >
                     Collapse all
                   </button>
@@ -481,11 +425,8 @@ const SolverPage: React.FunctionComponent = () => {
                   inStep={stepToSkip(walk, position) != null}
                   onBack={goBack}
                   onNext={goNext}
-                  onSkip={() => {
-                    const step = stepToSkip(walk, position);
-                    setPosition(step ? lastStopIn(walk, step) : null);
-                  }}
-                  onStartOver={() => setPosition(walk[0] ?? null)}
+                  onSkip={() => dispatch({ type: 'skip' })}
+                  onStartOver={() => dispatch({ type: 'startOver' })}
                   onShowAll={() => switchMode('all')}
                 />
               )}
